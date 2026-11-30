@@ -97,7 +97,7 @@ func TestSyncRepoUpdatedAt(t *testing.T) {
 	}
 	index := "schema = \"gopanel.store/v1\"\nname = \"测试商店\"\n" +
 		"[[apps]]\nident = \"demo\"\nname = \"Demo\"\nfile = \"apps/demo.toml\"\n" +
-		"[[apps]]\nident = \"ext\"\nname = \"Ext\"\nfile = \"" + server.URL + "/GoPanel.toml\"\n"
+		"[[apps]]\nident = \"ext\"\nname = \"Ext\"\nconfig_type = \"repository\"\nfile = \"" + server.URL + "/GoPanel.toml\"\n"
 	if err := os.WriteFile(filepath.Join(dir, storeIndexFile), []byte(index), 0o644); err != nil {
 		t.Fatalf("写索引失败: %v", err)
 	}

@@ -15,15 +15,10 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Button, Popconfirm, Progress, Space, Typography, theme } from "antd";
-import {
-  CheckCircleFilled,
-  CloseCircleFilled,
-  MinusCircleFilled,
-  SyncOutlined,
-} from "@ant-design/icons";
 import { getTaskDetail, getTaskLogs } from "@/api/task";
 import { useStatusColors } from "@/hooks/useStatusColors";
 import { useTaskStop } from "@/hooks/useTaskStop";
+import { taskStatusView } from "./TaskProgressStatus";
 import type { TaskItem } from "@/types/task/response";
 import { formatDateTime } from "@/utils/format";
 import "./task-progress.css";
@@ -34,6 +29,17 @@ const { Text } = Typography;
 const POLL_INTERVAL = 2000;
 /** 任务日志轮询间隔（毫秒）：日志读的是文件，可以比状态更频繁 */
 const LOG_POLL_INTERVAL = 1000;
+/** 日志展示上限：仅保留最近 200KB，避免超长日志全量渲染造成卡顿 */
+const MAX_LOG_CHARS = 200_000;
+const FOLLOW_THRESHOLD = 40;
+
+function trimTaskLog(text: string): string {
+  if (text.length <= MAX_LOG_CHARS) return text;
+  return (
+    `…（仅显示最近 ${Math.round(MAX_LOG_CHARS / 1024)}KB）\n` +
+    text.slice(text.length - MAX_LOG_CHARS)
+  );
+}
 
 interface TaskProgressProps {
   /** 后台任务 ID（创建任务的接口返回） */
@@ -48,37 +54,6 @@ interface TaskProgressProps {
   runningHint?: string;
 }
 
-/** 状态图标与文案（颜色走主题 token，明暗主题都可读） */
-function statusView(
-  status: string,
-  subject: string,
-  runningHint: string,
-  colors: { success: string; error: string; warning: string; running: string },
-) {
-  switch (status) {
-    case "success":
-      return {
-        icon: <CheckCircleFilled style={{ color: colors.success }} />,
-        text: `${subject}成功`,
-      };
-    case "failed":
-      return {
-        icon: <CloseCircleFilled style={{ color: colors.error }} />,
-        text: `${subject}失败`,
-      };
-    case "canceled":
-      return {
-        icon: <MinusCircleFilled style={{ color: colors.warning }} />,
-        text: "任务已取消",
-      };
-    default:
-      return {
-        icon: <SyncOutlined spin style={{ color: colors.running }} />,
-        text: runningHint,
-      };
-  }
-}
-
 export default function TaskProgress({
   taskId,
   onSuccess,
@@ -90,6 +65,9 @@ export default function TaskProgress({
   const [logs, setLogs] = useState("");
   const logRef = useRef<HTMLPreElement>(null);
   const finishedRef = useRef(false);
+  const followRef = useRef(true);
+  const offsetRef = useRef(-1);
+  const logTaskIdRef = useRef("");
   // 终止后立刻补一次轮询，不等下一个周期
   const [pollKey, setPollKey] = useState(0);
   const { stopping, cancel, forceStop } = useTaskStop(() =>
@@ -99,6 +77,9 @@ export default function TaskProgress({
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
+    // 同一个组件实例可能切换到另一个 taskId：必须重置完成标记，
+    // 否则新任务结束时 onSuccess/onFail 会被误判为「已触发」而永远不回调。
+    finishedRef.current = false;
     const fire = (t: TaskItem, kind: "success" | "fail") => {
       if (finishedRef.current) {
         return;
@@ -141,41 +122,71 @@ export default function TaskProgress({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId, pollKey]);
 
-  // 任务日志：独立轮询日志文件（运行中才轮询，结束前补一次拿终态输出）
+  // 任务日志：独立轮询日志文件（运行中才轮询，结束前补一次拿终态输出）。
+  // 使用 offset 增量读取，避免每秒把 2MB 尾段重复传一遍。
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
+    let inFlight = false;
     const running = task?.status === "running" || task == null;
+    // 仅 taskId 变化时清空旧日志与偏移；状态 running→success 时保留 offset，
+    // 只增量补最后一帧，不能把整份日志再拉一遍。
+    if (logTaskIdRef.current !== taskId) {
+      logTaskIdRef.current = taskId;
+      setLogs("");
+      offsetRef.current = -1;
+    }
+
     const fetchLogs = async () => {
+      if (stopped || inFlight) return;
+      inFlight = true;
       try {
-        const resp = await getTaskLogs(taskId);
+        const resp = await getTaskLogs(
+          taskId,
+          offsetRef.current >= 0 ? offsetRef.current : undefined,
+        );
         if (!stopped) {
-          setLogs(resp.logs ?? "");
+          if (offsetRef.current < 0 || resp.reset) {
+            setLogs(trimTaskLog(resp.logs ?? ""));
+          } else if (resp.logs) {
+            setLogs((prev) => trimTaskLog(prev + resp.logs));
+          }
+          if (typeof resp.offset === "number") offsetRef.current = resp.offset;
         }
       } catch {
         // 单次读取失败不打断，下个周期重试
+      } finally {
+        inFlight = false;
       }
       if (!stopped && running) {
         timer = setTimeout(fetchLogs, LOG_POLL_INTERVAL);
       }
     };
-    fetchLogs();
+    void fetchLogs();
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
   }, [taskId, task?.status]);
 
-  // 日志自动滚到底部
+  // 日志自动滚动：仅当用户原本就在底部附近时跟随，避免翻看历史被拉回。
   useEffect(() => {
+    if (!followRef.current) return;
     if (logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
   }, [logs, task?.current_step]);
 
+  const handleLogScroll = () => {
+    const el = logRef.current;
+    if (!el) return;
+    followRef.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD;
+  };
+
   const { token } = theme.useToken();
   const { success, error, warning } = useStatusColors();
-  const view = statusView(task?.status ?? "running", subject, runningHint, {
+  const view = taskStatusView(task?.status ?? "running", subject, runningHint, {
     success,
     error,
     warning,
@@ -237,7 +248,11 @@ export default function TaskProgress({
       {task?.error_msg && (
         <div className="task-progress-error">{task.error_msg}</div>
       )}
-      <pre ref={logRef} className="task-progress-logs">
+      <pre
+        ref={logRef}
+        className="task-progress-logs"
+        onScroll={handleLogScroll}
+      >
         {logs || "正在启动后台任务…"}
       </pre>
       {task?.status !== "running" && task?.updated && (

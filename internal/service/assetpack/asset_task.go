@@ -132,7 +132,7 @@ func writeFullPackage(out *os.File, raw []byte, pkg *assetpack.Package) error {
 			return err
 		}
 	}
-	// 配置文件是可选内容：容器化部署下常常不存在，缺失就跳过
+	// 配置文件是可选内容：安装目录可能尚未生成配置，缺失就跳过
 	if cfg := storeConfigFile(); cfg != `` {
 		if err := addFileToZip(zw, cfg, `config/config.toml`); err != nil {
 			return err

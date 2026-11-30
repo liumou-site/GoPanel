@@ -2,6 +2,7 @@ package auth
 
 import (
 	"encoding/base64"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"testing"
@@ -44,7 +45,7 @@ func TestSetEntranceCookie(t *testing.T) {
 	w0 := httptest.NewRecorder()
 	c0, _ := gin.CreateTestContext(w0)
 	c0.Request = httptest.NewRequest("GET", "/x", nil)
-	setEntranceCookie(c0, "")
+	setEntranceCookie(c0, "", false)
 	if w0.Header().Get("Set-Cookie") != "" {
 		t.Fatal("空入口不应写 Cookie")
 	}
@@ -52,7 +53,7 @@ func TestSetEntranceCookie(t *testing.T) {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequest("GET", "/x", nil)
-	setEntranceCookie(c, "/secret-entry")
+	setEntranceCookie(c, "/secret-entry", true)
 	cookie := w.Result().Cookies()
 	var found bool
 	for _, ck := range cookie {
@@ -71,6 +72,12 @@ func TestSetEntranceCookie(t *testing.T) {
 		}
 		if !ck.HttpOnly {
 			t.Error("Entrance Cookie 应为 HttpOnly")
+		}
+		if !ck.Secure {
+			t.Error("HTTPS 配置下 Entrance Cookie 应为 Secure")
+		}
+		if ck.SameSite != http.SameSiteStrictMode {
+			t.Errorf("Entrance Cookie SameSite 应为 Strict，实际 %v", ck.SameSite)
 		}
 	}
 	if !found {

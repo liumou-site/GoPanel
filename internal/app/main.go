@@ -35,7 +35,6 @@ package app
 import (
 	"fmt"
 	"os"
-	"time"
 
 	"go.uber.org/zap"
 
@@ -262,34 +261,16 @@ func run(opts Options) int {
 
 	// SPA 资源：嵌入产物（入口经 SetAssets 注入），磁盘 spaAssetsDir 存在时叠加为优先读取
 	// （本地源码运行改完前端立即生效，见 server.WithAssetsDir）。
-	if err := server.Run(server.New(cfg, server.WithAssets(spaAssets), server.WithAssetsDir(spaAssetsDir)), fmt.Sprintf(":%d", cfg.Server.Port), initPanelTLS(cfg)); err != nil {
+	srv := server.New(cfg, server.WithAssets(spaAssets), server.WithAssetsDir(spaAssetsDir))
+	if srv.RBACErr != nil {
+		// 授权体系装载失败不能带病启动：继续运行只会让全部登录态请求 403，
+		// 或在没有策略时错误放行。直接退出，由 systemd 保留失败状态与日志。
+		logger.Error("RBAC 初始化失败，拒绝启动", zap.Error(srv.RBACErr))
+		return 1
+	}
+	if err := server.Run(srv, fmt.Sprintf(":%d", cfg.Server.Port), initPanelTLS(cfg)); err != nil {
 		logger.Error("服务退出异常", zap.Error(err))
 		return 1
 	}
 	return 0
-}
-
-// printVersionInfo 打印版本与构建信息。
-//
-// 首行保持纯版本号（脚本按行解析不破坏），其后附加构建信息：
-// dev 通道版本号恒为 dev，构建日期 / 提交才是区分构建的键；
-// 本地裸构建（未注入 ldflags）的占位值 unknown 不输出。
-// 构建时间以本地时区展示（括号保留原始 UTC 值），避免与面板
-// 本地时间显示相差时区小时数被误读为「时间对不上」。
-// 版本输出走 stdout（非日志库）：脚本按行读取。
-func printVersionInfo() {
-	_, _ = fmt.Fprintln(os.Stdout, bootstrap.Version())
-	if c := bootstrap.Commit(); c != `` && c != `unknown` {
-		_, _ = fmt.Fprintln(os.Stdout, `提交: `+c)
-	}
-	if t := bootstrap.BuildTime(); t != `` && t != `unknown` {
-		if at, err := time.Parse(time.RFC3339, t); err == nil {
-			_, _ = fmt.Fprintln(os.Stdout, `构建时间: `+at.Local().Format(`2006-01-02 15:04:05 -0700`)+`（`+t+`）`)
-		} else {
-			_, _ = fmt.Fprintln(os.Stdout, `构建时间: `+t)
-		}
-	}
-	if p := bootstrap.Package(); p != `` {
-		_, _ = fmt.Fprintln(os.Stdout, `发行包: `+p)
-	}
 }

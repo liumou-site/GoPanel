@@ -8,7 +8,9 @@ package middleware
 
 import (
 	"net/http"
+	"net/url"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -28,6 +30,37 @@ func statusType(status int) (zap.Field, func(string, ...zap.Field)) {
 	default:
 		return zap.Int(`status`, status), logger.Info
 	}
+}
+
+// sensitiveQueryKey 判断查询参数名是否属于凭据/票据类，必须脱敏后再入日志。
+func sensitiveQueryKey(key string) bool {
+	key = strings.ToLower(strings.TrimSpace(key))
+	switch key {
+	case `ticket`, `token`, `code`, `password`, `passwd`, `pwd`, `secret`, `key`,
+		`authorization`, `signature`, `sig`, `apikey`, `api_key`, `accesskey`, `access_key`, `api-key`:
+		return true
+	}
+	for _, suffix := range []string{`_token`, `_secret`, `_password`, `_key`} {
+		if strings.HasSuffix(key, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+// sanitizeQuery 对查询串做凭据脱敏：保留普通检索参数，敏感键统一替换为
+// [REDACTED]。解析失败的查询串直接丢弃原文，避免畸形编码绕过键名匹配。
+func sanitizeQuery(raw string) string {
+	values, err := url.ParseQuery(raw)
+	if err != nil {
+		return `[invalid-query-omitted]`
+	}
+	for key := range values {
+		if sensitiveQueryKey(key) {
+			values[key] = []string{`[REDACTED]`}
+		}
+	}
+	return values.Encode()
 }
 
 // AccessLog 访问日志中间件（zap 结构化输出）。
@@ -50,7 +83,7 @@ func AccessLog() gin.HandlerFunc {
 			zap.String(`client_ip`, c.ClientIP()),
 		}
 		if query != `` {
-			fields = append(fields, zap.String(`query`, query))
+			fields = append(fields, zap.String(`query`, sanitizeQuery(query)))
 		}
 		if ua := c.Request.UserAgent(); ua != `` {
 			fields = append(fields, zap.String(`user_agent`, ua))

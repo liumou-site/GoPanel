@@ -164,7 +164,7 @@ func taskStepCreateCheckImage(tc *containerCreateContext) tasksvc.StepFunc {
 		if !exists {
 			r.Logf(`镜像 %s 本地不存在，开始拉取`, tc.input.Image)
 		}
-		if err := pullViaMirror(ctx, cli, tc.input.Image, r); err != nil {
+		if err := Svc.pullViaMirror(ctx, cli, tc.input.Image, r); err != nil {
 			exists, existErr := imageExists(ctx, cli, tc.input.Image)
 			if existErr == nil && exists {
 				r.Logf(`⚠ 拉取失败（%v），使用本地已有镜像继续`, err)

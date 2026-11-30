@@ -70,6 +70,7 @@ func apiKeyPost(t *testing.T, e http.Handler, p apiKeyPostParams) (int, map[stri
 		reader = strings.NewReader(p.body)
 	}
 	req := httptest.NewRequest(p.method, p.path, reader)
+	withEntrance(req)
 	if p.body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -91,6 +92,7 @@ func TestApiKeyFlow(t *testing.T) {
 
 	// 未开启前：X-API-Key 一律 401
 	req := httptest.NewRequest(http.MethodGet, `/api/user/info`, nil)
+	withEntrance(req)
 	req.Header.Set(`X-API-Key`, `gpk_any`)
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
@@ -129,15 +131,30 @@ func TestApiKeyFlow(t *testing.T) {
 
 	// 白名单内来源：X-API-Key 访问业务接口放行
 	req = httptest.NewRequest(http.MethodGet, `/api/user/info`, nil)
+	withEntrance(req)
 	req.Header.Set(`X-API-Key`, created.Key)
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("白名单内 X-API-Key 应放行，得到 %d %s", rec.Code, rec.Body.String())
 	}
+	// /user/info 必须返回真实 RBAC 角色，而不是历史的固定 ["all"]；
+	// 同时钉住「授权按用户名查询」这条链路（CtxUserID 的当前语义）。
+	var info struct {
+		Data struct {
+			Roles []string `json:"roles"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil {
+		t.Fatalf("解析用户信息失败: %v", err)
+	}
+	if len(info.Data.Roles) != 1 || info.Data.Roles[0] != `admin` {
+		t.Fatalf("用户角色 = %v, want [admin]", info.Data.Roles)
+	}
 
 	// 白名单外来源：401
 	req = httptest.NewRequest(http.MethodGet, `/api/user/info`, nil)
+	withEntrance(req)
 	req.Header.Set(`X-API-Key`, created.Key)
 	req.RemoteAddr = `10.9.9.9:5555`
 	rec = httptest.NewRecorder()
@@ -151,6 +168,7 @@ func TestApiKeyFlow(t *testing.T) {
 		t.Fatalf("关闭开关失败: %d", code)
 	}
 	req = httptest.NewRequest(http.MethodGet, `/api/user/info`, nil)
+	withEntrance(req)
 	req.Header.Set(`X-API-Key`, created.Key)
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)

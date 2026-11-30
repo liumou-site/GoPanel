@@ -37,7 +37,7 @@ services:
       GOPANEL_DB_PORT: ${EXTERNAL_DB_PORT:-3306}
       GOPANEL_DB_USER: ${EXTERNAL_DB_USER:-gopanel}
       GOPANEL_DB_PASSWORD: ${EXTERNAL_DB_PASSWORD:-}
-      GOPANEL_DB_NAME: ${EXTERNAL_DB_NAME:-gopanel_statistics}
+      GOPANEL_DB_DATABASE: ${EXTERNAL_DB_NAME:-gopanel_statistics}
       # MySQL / MariaDB / TiDB 使用；PostgreSQL 忽略
       GOPANEL_DB_CHARSET: ${EXTERNAL_DB_CHARSET:-utf8mb4}
       # 外部库可能跨网络：重试次数与间隔比内置库更宽松

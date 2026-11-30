@@ -30,3 +30,13 @@ func TestDSNUnixSocket(t *testing.T) {
 		t.Fatalf("socket 模式不应回退 TCP，实际 %s", dsn)
 	}
 }
+
+func TestDSNIPv6Host(t *testing.T) {
+	dsn, err := DBInfo{Type: `mysql`, Address: `2001:db8::1`, Port: 3306, Username: `u`, Password: `p`}.DSN()
+	if err != nil {
+		t.Fatalf("IPv6 DSN 构建失败: %v", err)
+	}
+	if !strings.Contains(dsn, `tcp([2001:db8::1]:3306)`) {
+		t.Fatalf("IPv6 地址应加方括号，实际 %s", dsn)
+	}
+}

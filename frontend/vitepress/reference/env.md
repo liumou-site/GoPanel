@@ -1,7 +1,7 @@
 # 环境变量
 
-本项目所有环境变量统一使用 **`GOPANEL_` 前缀**。
-框架内部的表名 `nging_*`、OAuth2 标识 `nging` 属 webcore 既定约定，与程序名无关。
+本项目所有环境变量统一使用 **`GOPANEL_` 前缀**，不存在历史别名或裸名兜底。
+当前 RBAC 使用 `auth_role` / `auth_role_permission` / `auth_user_role`；仍在线上的 `nging_user` 等业务表是现行契约，旧任务/旧配置/旧角色表在启动迁移时清理。
 
 > 取值优先级：**环境变量 > 命令行参数 > 配置文件 > 内置默认值**。
 
@@ -9,9 +9,9 @@
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
-| `GOPANEL_PORT` | `12395` | 管理后台监听端口，等价 `GOPANEL_SERVER_PORT` / 配置文件 `server.port`；默认监听所有接口 `0.0.0.0/::` |
-| `GOPANEL_ENV` | `prod` | 运行模式，等价 `GOPANEL_SYS_ENV` / `sys.env` |
-| `GOPANEL_CONFIG` | `/etc/gopanel/config.toml` | 配置文件路径，优先于命令行 `-config`/`-c`；旧安装的相对路径 `config/config.toml` 兼容回退；兼容别名 `GOPANEL_CONFIG_FILE`，历史「配置目录」写法 `GOPANEL_CONF_DIR` / `GOPANEL_CONFIG_DIR` 按目录拼接 `config.toml`；面板自身状态（升级通道 / 忽略清单）不读环境变量，固定存放在 `/etc/gopanel`（不存在自动创建） |
+| `GOPANEL_SERVER_PORT` | `12395` | 管理后台监听端口，等价 `GOPANEL_SERVER_PORT` / 配置文件 `server.port`；默认监听所有接口 `0.0.0.0/::` |
+| `GOPANEL_SYS_ENV` | `prod` | 运行模式，等价 `GOPANEL_SYS_ENV` / `sys.env` |
+| `GOPANEL_CONFIG` | `/etc/gopanel/config.toml` | 配置文件路径，优先于命令行 `-config`/`-c`；面板自身状态（升级通道 / 忽略清单）固定存放在 `/etc/gopanel`（不存在自动创建） |
 | `GOPANEL_LOG_LEVEL` | `info` | 日志级别 |
 | `GOPANEL_LOG_FILE_LEVEL` | 随级别 | 日志文件级别 |
 | `GOPANEL_LOG_OUTPUT` | console + file | 日志输出目标 |
@@ -21,19 +21,16 @@
 
 ## 数据库
 
-`GOPANEL_DB_*` 优先于配置文件 `db` 段，同时兼容不带前缀的裸名（`DB_TYPE` / `DB_HOST` 等，
-1Panel 等平台直填变量的写法）。
+`GOPANEL_DB_*` 优先于配置文件 `db` 段；只认带 `GOPANEL_` 前缀的变量名，不兼容裸名（`DB_TYPE` / `DB_HOST` 等）。
 
 | 变量 | 说明 |
 |------|------|
 | `GOPANEL_DB_TYPE` | `sqlite` / `mysql` / `mariadb` / `postgres`，**未设置时默认 `sqlite`**（零外部依赖，数据文件见下） |
 | `GOPANEL_DB_HOST` | 主机，可写 `host:port`（如 `127.0.0.1:3306`） |
 | `GOPANEL_DB_PORT` | 端口，仅在主机未带端口时生效（默认 3306 / 5432） |
-| `GOPANEL_DB_USER` / `GOPANEL_DB_USERNAME` | 用户名 |
-| `GOPANEL_DB_PASSWORD` / `GOPANEL_DB_PASS` | 密码 |
-| `GOPANEL_DB_NAME` / `GOPANEL_DB_DATABASE` | 数据库名 |
-| `GOPANEL_DB_PATH`（兼容 `DB_PATH`） | SQLite 数据文件路径，默认 `data/gopanel.db`（相对工作目录；install.sh 生成的配置写绝对路径，宿主机安装建议绝对路径） |
-| `GOPANEL_DB_FILE` | SQLite 数据文件（等价写法） |
+| `GOPANEL_DB_USER` | 用户名 |
+| `GOPANEL_DB_PASSWORD` | 密码 |
+| `GOPANEL_DB_DATABASE` | 数据库名；SQLite 形态下即数据文件路径，默认 `data/gopanel.db`（相对工作目录；install.sh 生成的配置写绝对路径，宿主机安装建议绝对路径） |
 | `GOPANEL_DB_CHARSET` | 字符集 |
 | `GOPANEL_DB_PREFIX` | 表名前缀 |
 | `GOPANEL_DB_DEBUG` | SQL 调试日志 `true` / `false` |

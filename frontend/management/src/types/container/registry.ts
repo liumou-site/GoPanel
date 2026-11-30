@@ -41,3 +41,13 @@ export interface DockerRegistryInput {
   /** 密码；新增时 auth 启用必填，编辑留空表示保持不变 */
   password?: string;
 }
+
+/** 下行数据：镜像仓库凭据后台定时检测设置 */
+export interface DockerRegistryCheckSettings {
+  /** 是否启用后台定时检测 */
+  enabled: boolean;
+  /** 检测周期（分钟，5~1440） */
+  interval_minutes: number;
+  /** 最近一次修改时间（Unix 秒） */
+  updated_at?: number;
+}

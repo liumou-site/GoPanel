@@ -1,4 +1,4 @@
-// cli_flags.go 启动参数的 pflag 实现：历史写法归一 + FlagSet 定义。
+// cli_flags.go 启动参数的 pflag 实现：单横线写法归一 + FlagSet 定义。
 //
 // 位置约定：与 cli.go / usage.go 同属根包（package main）解析层——传参是入口
 // main.go 的职责，internal/app 只接收解析结果。
@@ -7,13 +7,12 @@
 // 不识别裸词子命令、可选值选项需要 NoOptDefVal 模拟——这些兼容层与「解析结果」
 // 是两个主题，分文件各自保持短小。
 //
-// 归一链路：normalizeArgs 把历史写法（单横线长选项 / 裸词子命令 / 裸标志）统一
-// 转成 pflag 可解析的规范形式，再交给 FlagSet.Parse；行为契约与手写解析器一致：
+// 归一链路：normalizeArgs 把单横线长选项 / 裸词子命令 / 裸标志统一转成
+// pflag 可解析的规范形式，再交给 FlagSet.Parse：
 //   - 裸词子命令（install / status / restart …）与 -键名 形式等价；
 //   - 可选值选项（-se[=URL] / -rp[=<值>] / -upgrade[=<动作>] …）裸写取 NoOptDefVal，
 //     不吞下一个参数；
-//   - 空格传值仅 -service（历史契约）与 -p（新增能力）支持，其余（-c config.toml
-//     等遗留写法）一律忽略，未知参数不会打断启动；
+//   - 空格传值仅 -service 与 -p 支持；-c config.toml 等空格写法不生效；
 //   - 未知 flag 容忍（仅提示），拼错的裸词子命令明确报错。
 package main
 
@@ -30,7 +29,7 @@ import (
 )
 
 // looksLikeCommand 判断一个无横线裸词是否「像一条命令 / 选项名」：
-// 只含字母与内部横线（uninstall、reset-entry）。
+// 只含字母与内部横线（uninstall、node-join）。
 // 含数字、点、斜杠、等号的一律按历史遗留值看待（12395、0.0.0.0、/opt/gopanel），
 // 静默忽略即可——脚本透传的遗留值很常见，不该为它们刷告警。
 // （与解析层同源：internal/app 里的启动编排不感知裸词判定，故此处持有。）
@@ -48,34 +47,29 @@ func looksLikeCommand(token string) bool {
 	return true
 }
 
-// flagAliases 历史写法 → 规范 flag 名（pflag 只定义规范名，别名在此归一）。
-// 覆盖旧解析器「= 传值」分支与裸标志分支的全部键名。
+// flagAliases 允许的单字符 / 规范写法 → 规范 flag 名。
+// 只保留当前规范名与标准短名（c/v/h/p），不再接受 entry / reset-entry /
+// disable-entry / reset-password / reset-security-code / update 等历史长名。
 var flagAliases = map[string]string{
-	`c`:                   `config`,
-	`config`:              `config`,
-	`v`:                   `version`,
-	`version`:             `version`,
-	`h`:                   `help`,
-	`help`:                `help`,
-	`se`:                  `se`,
-	`entry`:               `se`,
-	`sr`:                  `sr`,
-	`reset-entry`:         `sr`,
-	`sd`:                  `sd`,
-	`disable-entry`:       `sd`,
-	`rp`:                  `rp`,
-	`reset-password`:      `rp`,
-	`rsc`:                 `rsc`,
-	`reset-security-code`: `rsc`,
-	`upgrade`:             `upgrade`,
-	`update`:              `upgrade`,
-	`install`:             `install`,
-	`uninstall`:           `uninstall`,
-	`service`:             `service`,
-	`node-join`:           `node-join`,
-	`node-address`:        `node-address`,
-	`p`:                   `port`,
-	`port`:                `port`,
+	`c`:            `config`,
+	`config`:       `config`,
+	`v`:            `version`,
+	`version`:      `version`,
+	`h`:            `help`,
+	`help`:         `help`,
+	`se`:           `se`,
+	`sr`:           `sr`,
+	`sd`:           `sd`,
+	`rp`:           `rp`,
+	`rsc`:          `rsc`,
+	`upgrade`:      `upgrade`,
+	`install`:      `install`,
+	`uninstall`:    `uninstall`,
+	`service`:      `service`,
+	`node-join`:    `node-join`,
+	`node-address`: `node-address`,
+	`p`:            `port`,
+	`port`:         `port`,
 }
 
 // bareCommands 裸词子命令 → 归一后的 flag 形式（与 -键名 等价）。
@@ -84,27 +78,23 @@ var flagAliases = map[string]string{
 // pflag 原生把非 flag token 当位置参数，必须在归一层映射成 flag。
 // `service` 映射为裸 --service（动作名取下一个参数，缺参时 pflag 报错
 // → serviceInvalid），status / start / stop / restart 直接内联为动作值。
+// 安全入口只保留规范名 se / sr / sd / rp / rsc，不接受 entry / reset-entry 等长名。
 var bareCommands = map[string]string{
-	`help`:                `--help`,
-	`version`:             `--version`,
-	`upgrade`:             `--upgrade`,
-	`install`:             `--install`,
-	`uninstall`:           `--uninstall`,
-	`se`:                  `--se`,
-	`entry`:               `--se`,
-	`sr`:                  `--sr`,
-	`reset-entry`:         `--sr`,
-	`sd`:                  `--sd`,
-	`disable-entry`:       `--sd`,
-	`rp`:                  `--rp`,
-	`reset-password`:      `--rp`,
-	`rsc`:                 `--rsc`,
-	`reset-security-code`: `--rsc`,
-	`service`:             `--service`,
-	`status`:              `--service=status`,
-	`start`:               `--service=start`,
-	`stop`:                `--service=stop`,
-	`restart`:             `--service=restart`,
+	`help`:      `--help`,
+	`version`:   `--version`,
+	`upgrade`:   `--upgrade`,
+	`install`:   `--install`,
+	`uninstall`: `--uninstall`,
+	`se`:        `--se`,
+	`sr`:        `--sr`,
+	`sd`:        `--sd`,
+	`rp`:        `--rp`,
+	`rsc`:       `--rsc`,
+	`service`:   `--service`,
+	`status`:    `--service=status`,
+	`start`:     `--service=start`,
+	`stop`:      `--service=stop`,
+	`restart`:   `--service=restart`,
 }
 
 // unknownCommandHint 未知裸词的提示文案（与旧解析器保持同一份措辞）。
@@ -207,7 +197,7 @@ func newFlagSet() *flag.FlagSet {
 	// 列表能看到短写法；多字符单横线（-config / -install / -se 等）由
 	// normalizeArgs 归一为双横线长名，pflag 无需感知
 	fs.StringP("config", "c", "", "配置文件路径；等价环境变量 GOPANEL_CONFIG（默认 /etc/gopanel/config.toml）")
-	fs.IntP("port", "p", envPortDefault(), "面板监听端口；默认取环境变量 GOPANEL_PORT，否则内置默认值；显式传参覆盖环境变量（临时调试，持久化请改配置文件或安装脚本 -p/--port）")
+	fs.IntP("port", "p", envPortDefault(), "面板监听端口；默认取环境变量 GOPANEL_SERVER_PORT，否则内置默认值；显式传参覆盖环境变量（临时调试，持久化请改配置文件或安装脚本 -p/--port）")
 	fs.StringP("version", "v", "", "输出版本（=true/1/on 等布尔写法；其余取值视为检查更新的版本号而非开关）")
 	fs.BoolP("help", "h", false, "显示本帮助")
 	fs.String("se", "", "打印当前安全访问入口 URL；=URL 兼作站点地址前缀（域名 / 反代部署），=on 等布尔写法视为裸标志")
@@ -239,21 +229,17 @@ func newFlagSet() *flag.FlagSet {
 	return fs
 }
 
-// envPortDefault 端口 flag 的默认值：环境变量 GOPANEL_PORT / GOPANEL_SERVER_PORT
+// envPortDefault 端口 flag 的默认值：环境变量 GOPANEL_SERVER_PORT
 // 合法（1-65535）时取之——「环境变量作为 flag 默认值」：未显式传参时生效，
 // 显式传 -p/--port 则覆盖（临时调试）。非法值告警并回落内置默认端口，
 // 不阻断启动（配置层 viper 接线读到同一变量时会再按配置层校验）。
 func envPortDefault() int {
-	for _, key := range []string{config.EnvPort, config.EnvServerPort} {
-		value := strings.TrimSpace(os.Getenv(key))
-		if value == "" {
-			continue
-		}
+	if value := strings.TrimSpace(os.Getenv(config.EnvServerPort)); value != "" {
 		port, err := strconv.Atoi(value)
 		if err == nil && port >= 1 && port <= 65535 {
 			return port
 		}
-		fmt.Fprintf(os.Stderr, "警告: 环境变量 %s=%q 不是合法端口（1-65535），忽略\n", key, value)
+		fmt.Fprintf(os.Stderr, "警告: 环境变量 %s=%q 不是合法端口（1-65535），忽略\n", config.EnvServerPort, value)
 	}
 	return config.DefaultPort
 }

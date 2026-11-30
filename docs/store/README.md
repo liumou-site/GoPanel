@@ -35,8 +35,9 @@
 | Redis | `redis` | 缓存 | 商店内描述 | 内存键值数据库，支持 AOF 持久化 |
 | PostgreSQL | `postgresql` | 数据库 | 商店内描述 | 对象关系型数据库 |
 
-> **应用自注册**：应用项目根目录放一份 `GoPanel.toml`（`gopanel.store/v1`），
-> 商店索引只登记它的原始内容地址；改应用只需推自己的仓库，商店侧无需改动。
+> **应用自注册**：应用项目根目录放一份 `gopanel.toml`（`gopanel.store/v1`），
+> 商店索引声明 `config_type = "repository"` 并登记它的地址；CNB 文件页
+> `/-/blob/<分支>/gopanel.toml` 可直接填，面板同步时自动换算为 raw。
 > 详见[商店规范 1.3](spec.md)。
 > 应用卡片会展示「最后更新」（来自描述中的 `updated`，未声明时自动回退）。
 

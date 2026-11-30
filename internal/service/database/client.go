@@ -7,15 +7,16 @@ package database
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"database/sql"
 	"fmt"
+	"net"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
-	_ "github.com/jackc/pgx/v5/stdlib" // PG 标准驱动
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib" // PG 标准驱动
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -74,76 +75,64 @@ func (i DBInfo) DSN() (string, error) {
 			cfg.Addr = i.Address
 		} else {
 			cfg.Net = `tcp`
-			cfg.Addr = fmt.Sprintf(`%s:%d`, i.Address, port)
+			// net.JoinHostPort 自动给 IPv6 字面量加方括号，避免拼出
+			// 2001:db8::1:3306 这类无法解析的地址。
+			cfg.Addr = net.JoinHostPort(i.Address, strconv.FormatUint(uint64(port), 10))
 		}
 		cfg.Timeout = util.DurationSeconds(i.Timeout)
 		cfg.ReadTimeout = 30 * time.Second
 		cfg.ParseTime = true
 		if i.SSL {
-			tlsCfg, err := buildTLS(i.RootCert, i.ClientCert, i.ClientKey, i.SkipVerify)
+			serverName := ``
+			if !strings.HasPrefix(i.Address, `/`) {
+				serverName = i.Address
+			}
+			tlsCfg, err := buildTLS(tlsParams{rootCert: i.RootCert, clientCert: i.ClientCert, clientKey: i.ClientKey, skipVerify: i.SkipVerify, serverName: serverName})
 			if err != nil {
 				return ``, err
 			}
-			if err := mysql.RegisterTLSConfig(`gopanel-db`, tlsCfg); err != nil {
+			// 注册名按证书配置内容取哈希，避免固定全局名在并发/多实例间互相覆盖。
+			tlsKey := `gopanel-db-` + tlsConfigKey(tlsParams{rootCert: i.RootCert, clientCert: i.ClientCert, clientKey: i.ClientKey, skipVerify: i.SkipVerify, serverName: serverName})
+			if err := mysql.RegisterTLSConfig(tlsKey, tlsCfg); err != nil {
 				return ``, err
 			}
-			cfg.TLSConfig = `gopanel-db`
+			cfg.TLSConfig = tlsKey
 		} else {
 			cfg.TLSConfig = `false`
 		}
 		return cfg.FormatDSN(), nil
 	case `postgresql`:
-		sslMode := `disable`
-		if i.SSL {
-			sslMode = `require`
-			if i.SkipVerify {
-				sslMode = `prefer`
-			}
-		}
-		initDB := i.InitialDB
-		if initDB == `` {
-			initDB = `postgres`
-		}
-		connTimeout := i.Timeout
-		if connTimeout == 0 {
-			connTimeout = 30
-		}
-		return fmt.Sprintf(`host=%s port=%d user=%s password=%s dbname=%s sslmode=%s connect_timeout=%d`,
-			i.Address, port, i.Username, i.Password, initDB, sslMode, connTimeout), nil
+		// PostgreSQL 的 TLS 证书无法通过 libpq 关键字 DSN 注入；统一由
+		// postgresConnConfig() 构造 pgx ConnConfig（见 OpenSQL），这里直接报错
+		// 防止调用方绕过证书校验拿一个 sslmode=require 的「假安全」DSN。
+		return ``, fmt.Errorf(`PostgreSQL 连接请使用 OpenSQL()（TLS 配置需注入 pgx ConnConfig）`)
 	default:
 		return ``, fmt.Errorf(`不支持的数据库类型: %s`, i.Type)
 	}
 }
 
-// buildTLS 从 PEM 构造 TLS 配置。
-func buildTLS(rootCert, clientCert, clientKey string, skipVerify bool) (*tls.Config, error) {
-	cfg := &tls.Config{InsecureSkipVerify: skipVerify} // #nosec G402 -- 面板显式开关，默认校验证书
-	if rootCert != `` {
-		pool := x509.NewCertPool()
-		if !pool.AppendCertsFromPEM([]byte(rootCert)) {
-			return nil, fmt.Errorf(`CA 证书解析失败`)
-		}
-		cfg.RootCAs = pool
-	}
-	if clientCert != `` && clientKey != `` {
-		cert, err := tls.X509KeyPair([]byte(clientCert), []byte(clientKey))
-		if err != nil {
-			return nil, fmt.Errorf(`客户端证书解析失败: %w`, err)
-		}
-		cfg.Certificates = []tls.Certificate{cert}
-	}
-	return cfg, nil
-}
-
 // OpenSQL 打开 SQL 连接（mysql/pg 远程模式）并 Ping 校验。
 func (i DBInfo) OpenSQL() (*sql.DB, error) {
-	dsn, err := i.DSN()
-	if err != nil {
-		return nil, err
-	}
-	db, err := sql.Open(`mysql`, dsn)
+	var (
+		db  *sql.DB
+		err error
+	)
 	if i.Type == `postgresql` {
-		db, err = sql.Open(`pgx`, dsn)
+		// PostgreSQL 走 pgx ConnConfig，显式携带 TLS 配置：libpq DSN 的
+		// sslmode=require 在未提供 sslrootcert 时并不会校验证书，且无法把
+		// 已上传的 CA/客户端证书注入连接。这里直接构造 ConnConfig，保证
+		// 「启用 TLS 且未勾选跳过校验」时执行完整证书校验。
+		cfg, cfgErr := i.postgresConnConfig()
+		if cfgErr != nil {
+			return nil, cfgErr
+		}
+		db, err = sql.Open(`pgx`, stdlib.RegisterConnConfig(cfg))
+	} else {
+		dsn, dsnErr := i.DSN()
+		if dsnErr != nil {
+			return nil, dsnErr
+		}
+		db, err = sql.Open(`mysql`, dsn)
 	}
 	if err != nil {
 		return nil, err
@@ -155,6 +144,48 @@ func (i DBInfo) OpenSQL() (*sql.DB, error) {
 		return nil, err
 	}
 	return db, nil
+}
+
+// postgresConnConfig 构造 pgx 连接配置（TLS 语义与 MySQL/Mongo 对齐）。
+func (i DBInfo) postgresConnConfig() (*pgx.ConnConfig, error) {
+	port := i.Port
+	if port == 0 {
+		port = DefaultPort(i.Type)
+	}
+	initDB := i.InitialDB
+	if initDB == `` {
+		initDB = `postgres`
+	}
+	timeout := util.DurationSeconds(i.Timeout)
+	if timeout == 0 {
+		timeout = 30 * time.Second
+	}
+	// 先解析一个空 DSN 取得 pgx 默认配置，再覆盖全部连接字段；清空
+	// Fallbacks，避免环境变量 PG* 把连接悄悄切到其他主机。
+	cfg, err := pgx.ParseConfig(`host=localhost`)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Host = i.Address
+	if port > 65535 {
+		return nil, fmt.Errorf(`PostgreSQL 端口超出范围: %d`, port)
+	}
+	cfg.Port = uint16(port) // #nosec G115 -- 已校验 port 不超过 65535
+	cfg.User = i.Username
+	cfg.Password = i.Password
+	cfg.Database = initDB
+	cfg.ConnectTimeout = timeout
+	cfg.Fallbacks = nil
+	if i.SSL {
+		tlsCfg, tlsErr := buildTLS(tlsParams{rootCert: i.RootCert, clientCert: i.ClientCert, clientKey: i.ClientKey, skipVerify: i.SkipVerify, serverName: i.Address})
+		if tlsErr != nil {
+			return nil, tlsErr
+		}
+		cfg.TLSConfig = tlsCfg
+	} else {
+		cfg.TLSConfig = nil
+	}
+	return cfg, nil
 }
 
 // OpenRedis 打开 Redis 连接并 Ping 校验。
@@ -205,7 +236,7 @@ func (i DBInfo) OpenMongo() (*mongo.Client, error) {
 		opts.SetAuth(options.Credential{Username: i.Username, Password: i.Password, AuthSource: initDB})
 	}
 	if i.SSL {
-		tlsCfg, err := buildTLS(i.RootCert, i.ClientCert, i.ClientKey, i.SkipVerify)
+		tlsCfg, err := buildTLS(tlsParams{rootCert: i.RootCert, clientCert: i.ClientCert, clientKey: i.ClientKey, skipVerify: i.SkipVerify, serverName: i.Address})
 		if err != nil {
 			return nil, err
 		}

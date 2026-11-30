@@ -12,6 +12,7 @@ import (
 
 	userdata "cnb.cool/liumou178/GoPanel/internal/model/user"
 
+	rbacrepo "cnb.cool/liumou178/GoPanel/internal/repository/rbac"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 )
 
@@ -49,12 +50,18 @@ func (s *Service) Info(username string) (*userdata.InfoResponse, error) {
 	if err != nil {
 		return nil, ErrNotFound
 	}
+	// 角色来自正式 RBAC 绑定，不再返回固定的 all。查询失败时返回空集合，
+	// 由 Authz 继续按 fail-closed 判定；不能把查询异常伪装成「全权限」。
+	roles, _ := rbacrepo.New().RoleNamesForUser(u.Username)
+	if roles == nil {
+		roles = []string{}
+	}
 	return &userdata.InfoResponse{
 		ID:       u.Id,
 		Username: u.Username,
 		Name:     u.Username,
 		Mobile:   u.Mobile,
-		Roles:    []string{`all`},
+		Roles:    roles,
 	}, nil
 }
 

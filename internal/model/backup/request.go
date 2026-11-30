@@ -66,7 +66,7 @@ type BackupCreate struct {
 	TargetType string   `json:"target_type"` // 目标类型：app / database / directory
 	TargetId   uint     `json:"target_id"`   // 目标 ID（目录类为 0）
 	TargetPath string   `json:"target_path"` // 目录类的目标路径（白名单根内）
-	DbName     string   `json:"db_name"`     // 数据库类的库名（空 = 整实例 `*`）
+	DbName     string   `json:"db_name"`     // 数据库类的库名（空 = 整实例全部）
 	Excludes   []string `json:"excludes"`    // 目录类的排除规则
 	AccountIds []uint   `json:"account_ids"` // 上传账号（空 = 仅本地账号）
 	Remark     string   `json:"remark"`      // 备注

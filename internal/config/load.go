@@ -64,7 +64,7 @@ func Load(path string) (*Config, error) {
 	v.SetEnvPrefix(EnvPrefix)
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	// 关闭自动环境变量：它在「键从未出现在配置里」时不会把环境变量带入 Unmarshal 结果，
-	// 会让 GOPANEL_PORT / GOPANEL_DB_TYPE 这类变量静默失效。改为下方显式接线，行为可预期。
+	// 会让 GOPANEL_SERVER_PORT / GOPANEL_DB_TYPE 这类变量静默失效。改为下方显式接线，行为可预期。
 	v.AutomaticEnv()
 	v.SetConfigFile(path)
 	// 布尔型开关的缺省值只能在这里给：viper Unmarshal 无法区分

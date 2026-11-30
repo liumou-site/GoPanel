@@ -38,6 +38,10 @@ const (
 	// 避免「一天里零散失败 3 次」也被判定为爆破。
 )
 
+// loginLockMaxEntries 内存条目硬上限：超过后主动淘汰过期/未锁定的旧记录，
+// 防止伪造源 IP 把失败计数表撑爆。
+const loginLockMaxEntries = 10000
+
 // LoginLockState 单个 IP 的登录失败状态
 type LoginLockState struct {
 	IP          string    `json:"ip"`          // 客户端 IP
@@ -176,7 +180,10 @@ func (s *LoginLockService) State(ip string) LoginLockState {
 	if !ok {
 		return LoginLockState{IP: key}
 	}
-	s.evictExpiredLocked(entry)
+	if s.evictExpiredLocked(entry) {
+		delete(s.entries, key)
+		return LoginLockState{IP: key}
+	}
 	return *entry
 }
 
@@ -221,5 +228,6 @@ func (s *LoginLockService) Failure(ip string) LoginLockState {
 			zap.String(`locked_until`, entry.LockedUntil.Format(time.RFC3339)),
 		)
 	}
+	s.evictOverflowLocked(now, key)
 	return *entry
 }

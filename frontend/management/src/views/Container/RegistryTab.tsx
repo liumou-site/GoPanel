@@ -8,8 +8,10 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Button,
   Card,
+  InputNumber,
   Popconfirm,
   Space,
+  Switch,
   Table,
   Tag,
   Tooltip,
@@ -21,19 +23,18 @@ import type { ColumnsType } from "antd/es/table";
 import {
   checkDockerRegistry,
   getDockerRegistries,
+  getDockerRegistryCheckSettings,
   removeDockerRegistry,
+  saveDockerRegistryCheckSettings,
 } from "@/api/container_registry";
-import type { DockerRegistryItem } from "@/types/container/registry";
+import type {
+  DockerRegistryCheckSettings,
+  DockerRegistryItem,
+} from "@/types/container/registry";
 import { formatDateTime } from "@/utils/format";
 import { reportError } from "@/utils/error";
 import RegistryEditModal from "./RegistryEditModal";
-
-/** 检测状态展示元数据 */
-const STATUS_META: Record<string, { color: string; text: string }> = {
-  success: { color: "success", text: "检测通过" },
-  fail: { color: "error", text: "检测失败" },
-  unknown: { color: "default", text: "未检测" },
-};
+import { REGISTRY_STATUS_META } from "./registryMeta";
 
 export default function RegistryTab() {
   const [rows, setRows] = useState<DockerRegistryItem[]>([]);
@@ -41,6 +42,10 @@ export default function RegistryTab() {
   const [checkingId, setCheckingId] = useState<number | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [target, setTarget] = useState<DockerRegistryItem | null>(null);
+  const [checkSettings, setCheckSettings] = useState<
+    Pick<DockerRegistryCheckSettings, "enabled" | "interval_minutes">
+  >({ enabled: false, interval_minutes: 60 });
+  const [savingCheckSettings, setSavingCheckSettings] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,6 +61,39 @@ export default function RegistryTab() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    getDockerRegistryCheckSettings()
+      .then((settings) =>
+        setCheckSettings({
+          enabled: settings.enabled,
+          interval_minutes: settings.interval_minutes,
+        }),
+      )
+      .catch(() => {
+        // 设置读取失败不阻塞仓库列表，保留默认关闭状态
+      });
+  }, []);
+
+  const saveCheckSettings = async () => {
+    setSavingCheckSettings(true);
+    try {
+      const saved = await saveDockerRegistryCheckSettings(checkSettings);
+      setCheckSettings({
+        enabled: saved.enabled,
+        interval_minutes: saved.interval_minutes,
+      });
+      message.success(
+        saved.enabled
+          ? `已开启凭据定时检测，每 ${saved.interval_minutes} 分钟检查一次`
+          : "已关闭凭据定时检测",
+      );
+    } catch (err) {
+      message.error(reportError(err, "保存镜像仓库检测设置失败"));
+    } finally {
+      setSavingCheckSettings(false);
+    }
+  };
 
   /** 连通性检测：用返回的最新条目原地替换，避免整表刷新 */
   const handleCheck = async (record: DockerRegistryItem) => {
@@ -123,7 +161,8 @@ export default function RegistryTab() {
       dataIndex: "status",
       width: 140,
       render: (status: string, record) => {
-        const meta = STATUS_META[status] || STATUS_META.unknown;
+        const meta =
+          REGISTRY_STATUS_META[status] || REGISTRY_STATUS_META.unknown;
         return (
           <Tooltip title={record.message || undefined}>
             <Tag color={meta.color}>{meta.text}</Tag>
@@ -196,6 +235,46 @@ export default function RegistryTab() {
         </Space>
       }
     >
+      <div className="registry-check-settings">
+        <Space wrap size={10}>
+          <Typography.Text strong>凭据定时检测</Typography.Text>
+          <Switch
+            checked={checkSettings.enabled}
+            onChange={(enabled) =>
+              setCheckSettings((prev) => ({ ...prev, enabled }))
+            }
+          />
+          <Typography.Text>每</Typography.Text>
+          <InputNumber
+            min={5}
+            max={1440}
+            value={checkSettings.interval_minutes}
+            onChange={(value) =>
+              setCheckSettings((prev) => ({
+                ...prev,
+                interval_minutes:
+                  typeof value === "number" ? value : prev.interval_minutes,
+              }))
+            }
+            addonAfter="分钟"
+            style={{ width: 150 }}
+          />
+          <Typography.Text>检测一次</Typography.Text>
+          <Button
+            size="small"
+            loading={savingCheckSettings}
+            onClick={saveCheckSettings}
+          >
+            保存
+          </Button>
+        </Space>
+        <Typography.Text
+          type="secondary"
+          style={{ display: "block", marginTop: 6 }}
+        >
+          后台仅验证仓库登录凭据，不会拉取镜像；保存后立即检测一轮，之后按周期执行。
+        </Typography.Text>
+      </div>
       <Table<DockerRegistryItem>
         rowKey="id"
         loading={loading}

@@ -150,8 +150,8 @@
 
 | 文件 | 行号 | 字段 | 违规描述 | 建议修复 |
 |------|------|------|----------|----------|
-| `src/types/host/response.ts` | 5 | `HostNodeItem.token?: string` | 节点接入令牌随列表下发 | 实体只保留 `has_token: boolean`，token 仅上行；编辑回填用独立接口 |
-| `src/types/dns/account/response.ts` | 17 | `DNSAccountItem.access_key: string` | AccessKey 明文随列表下发（同文件已有 mask） | 删除 `access_key`，仅展示 `access_key_mask`，编辑留空沿用原值 |
+| ~~`src/types/host/response.ts`~~ | — | ~~`HostNodeItem.token?: string`~~ | **已修复**：HostNode 响应只返回 `has_api_key`，令牌仅网关内部使用 | — |
+| ~~`src/types/dns/account/response.ts`~~ | — | ~~`DNSAccountItem.access_key: string`~~ | **已修复**：仅下发 `access_key_mask`，编辑留空沿用原值 | — |
 
 > 例外：`src/types/ssh/response.ts` 的 `SSHGeneratedKey.private_key` 是一次性生成密钥，非落库凭据，属合理下发。
 
@@ -302,7 +302,7 @@
 
 按严重程度排序：
 
-1. **安全类**：hostnode Token 字段 `json:"-"`（后端）、前端 HostNodeItem.token / DNSAccountItem.access_key 从 response 移除 — 凭据泄露风险
+1. **安全类**：~~hostnode Token 字段 / 前端 HostNodeItem.token / DNSAccountItem.access_key 从 response 移除~~ — **已修复**，当前只下发 `has_api_key` / `*_mask`
 2. **架构类**：handler/user 跨层调用 repository — 违反分层架构
 3. **架构类**：store/upstream/hostnode service 直接透传 GORM model — 应使用 Input/View 结构体
 4. **健壮性类**：5 处 ParseUint 忽略错误 / 手写解析 — ID 解析可能静默失败

@@ -58,7 +58,7 @@ func (tc *imageUpdateContext) stepPull(ctx context.Context, r *tasksvc.Runner) e
 	}
 	// 失败原样带回引擎的话：不在这里另造一句「拉取失败，请检查……」——
 	// 用户要的是引擎到底说了什么
-	if err := pullViaMirror(pullCtx, cli, tc.tag, r); err != nil {
+	if err := tc.svc.pullViaMirror(pullCtx, cli, tc.tag, r); err != nil {
 		r.Logf(`✖ 拉取 %s 未成功，原始错误：%v`, tc.tag, err)
 		return fmt.Errorf(`拉取镜像 %s 失败，引擎原始响应：%v`, tc.tag, err)
 	}

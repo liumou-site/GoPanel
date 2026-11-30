@@ -13,12 +13,11 @@ import (
 
 // envBindings 环境变量 → 配置键接线表。
 //
-// 全部使用 GOPANEL_ 前缀写法（GOPANEL_DB_TYPE / GOPANEL_PORT / ...）：
-// 主程序只通过二进制部署，不再兼容 1Panel 等编排平台的裸名变量文件
-// （DB_TYPE / DB_HOST / ...）。
+// 全部使用 GOPANEL_ 前缀 + TOML 键名大写（GOPANEL_DB_TYPE /
+// GOPANEL_SERVER_PORT / ...），不存在历史别名或裸名兜底。
 //
 // 必须显式接线的原因：viper 的 AutomaticEnv 只在「配置里已存在同名键」时才生效，
-// 无配置文件（环境变量驱动形态）时 GOPANEL_DB_TYPE、GOPANEL_PORT 会被静默忽略——
+// 无配置文件（环境变量驱动形态）时 GOPANEL_DB_TYPE、GOPANEL_SERVER_PORT 会被静默忽略——
 // 这正是线上看到「环境变量已设置却报 不支持的数据库类型: ""」的根因。
 var envBindings = []struct {
 	// envs 候选环境变量名（按顺序取第一个非空值）
@@ -26,10 +25,8 @@ var envBindings = []struct {
 	// key 目标 viper 配置键（TOML 点分路径）
 	key string
 }{
-	// GOPANEL_SERVER_PORT / GOPANEL_SYS_ENV 为 viper 自动映射名，
-	// GOPANEL_PORT / GOPANEL_ENV 为文档与编排长期使用的别名；别名优先
-	{[]string{EnvSysEnvAlias, EnvSysEnv}, "sys.env"},
-	{[]string{EnvPort, EnvServerPort}, "server.port"},
+	{[]string{EnvSysEnv}, "sys.env"},
+	{[]string{EnvServerPort}, "server.port"},
 	// 站点访问地址：域名 / 反代部署时安装完成后的打印地址取它，
 	// 不再用「网卡 IP + 端口」硬凑（那种地址在反代场景一律不通）
 	{[]string{EnvBaseURL}, "server.site_url"},
@@ -39,14 +36,11 @@ var envBindings = []struct {
 	{[]string{"GOPANEL_DB_TYPE"}, "db.type"},
 	{[]string{"GOPANEL_DB_HOST"}, "db.host"},
 	{[]string{"GOPANEL_DB_PORT"}, "db.port"},
-	{[]string{"GOPANEL_DB_USER", "GOPANEL_DB_USERNAME"}, "db.user"},
-	{[]string{"GOPANEL_DB_PASSWORD", "GOPANEL_DB_PASS"}, "db.password"},
-	// db.database 的候选变量按数据库类型决定（DB_PATH 仅 sqlite 有效）：
-	// 以下条目只负责变量名登记（接线契约测试用），实际赋值见 applyDBDatabaseOverride
-	// （sqlite 形态下 GOPANEL_DB_PATH 语义更准确，故优先于 GOPANEL_DB_NAME）
-	{[]string{EnvDBPath}, "db.database"},
-	{[]string{"GOPANEL_DB_NAME", "GOPANEL_DB_DATABASE"}, "db.database"},
-	{[]string{"GOPANEL_DB_FILE"}, "db.file"},
+	{[]string{"GOPANEL_DB_USER"}, "db.user"},
+	{[]string{"GOPANEL_DB_PASSWORD"}, "db.password"},
+	// db.database 的唯一来源；SQLite 时该值即数据文件路径。
+	// 该条目只负责变量名登记（接线契约测试用），实际赋值见 applyDBDatabaseOverride。
+	{[]string{EnvDBDatabase}, "db.database"},
 	{[]string{"GOPANEL_DB_PREFIX"}, "db.prefix"},
 	{[]string{"GOPANEL_DB_DEBUG"}, "db.debug"},
 	{[]string{"GOPANEL_DB_CHARSET"}, "db.options.charset"},
@@ -63,11 +57,11 @@ var envBindings = []struct {
 	{[]string{"GOPANEL_DESKTOP_AUTO_START_VNC"}, "desktop.auto_start_vnc"},
 	{[]string{"GOPANEL_DESKTOP_DISPLAY"}, "desktop.display"},
 	{[]string{"GOPANEL_DESKTOP_VNC_ADDR"}, "desktop.vnc_addr"},
-	// guacd 视角的采集地址（容器化 guacd 与宿主不在同一 netns 时必填）
+	// guacd 视角的采集地址（guacd 与面板不在同一网络命名空间时必填）
 	{[]string{"GOPANEL_DESKTOP_VNC_ADDR_FOR_GUACD"}, "desktop.vnc_addr_for_guacd"},
 	{[]string{"GOPANEL_DESKTOP_VNC_PASSWORD"}, "desktop.vnc_password"},
 	{[]string{"GOPANEL_DESKTOP_GUACD_ADDR"}, "desktop.guacd_addr"},
-	{[]string{"GOPANEL_FILE_MANAGER_ROOT", "GOPANEL_FILEMANAGER_ROOT"}, "filemanager.root"},
+	{[]string{"GOPANEL_FILE_MANAGER_ROOT"}, "filemanager.root"},
 	// 服务端路径围栏的追加白名单（逗号分隔多值，与终端白名单同口径）
 	{[]string{"GOPANEL_PATHGUARD_DIRS"}, "pathguard.dirs"},
 	// 后台任务日志文件保留份数（[task].max_log_files）
@@ -126,8 +120,7 @@ func AllPoolEnvKeys() []string {
 // 同一配置键存在多个候选变量时取第一个非空值；已设置的值不再被后续候选覆盖，
 // 因此 GOPANEL_ 组在前、通用 DB_ 组在后即可实现「GOPANEL_ 优先」。
 //
-// db.database 不在主循环里赋值：它的候选变量与数据库类型相关（DB_PATH 仅 sqlite
-// 有效），改由类型确定后的 applyDBDatabaseOverride 统一处理。
+// db.database 不在主循环里赋值：需要先确定数据库类型，再按统一口径处理。
 func applyEnvOverrides(v *viper.Viper) {
 	assigned := make(map[string]bool, len(envBindings))
 	for _, b := range envBindings {
@@ -147,39 +140,11 @@ func applyEnvOverrides(v *viper.Viper) {
 	applyDBDatabaseOverride(v)
 }
 
-// applyDBDatabaseOverride 按生效的数据库类型决定 db.database 的候选变量，
+// applyDBDatabaseOverride 把唯一环境变量 GOPANEL_DB_DATABASE 写到 db.database，
 // 在环境变量主循环之后执行（此时 db.type 已由主循环与配置文件确定）。
-//
-// 候选规则：
-//   - sqlite：GOPANEL_DB_PATH 是数据文件路径，语义最准确，优先于库名；
-//   - mysql / postgres：GOPANEL_DB_PATH 不参与（那是 SQLite 专用字段），
-//     库名只取 GOPANEL_DB_NAME / GOPANEL_DB_DATABASE。
+// SQLite 形态下该值就是数据文件路径；MySQL/PostgreSQL 形态下是库名。
 func applyDBDatabaseOverride(v *viper.Viper) {
-	candidates := []string{
-		EnvDBName, EnvDBDatabase,
+	if value := strings.TrimSpace(os.Getenv(EnvDBDatabase)); value != "" {
+		v.Set("db.database", value)
 	}
-	if normalizedDBType(v) == DriverSQLite {
-		// SQLite：路径优先于库名
-		candidates = []string{
-			EnvDBPath, EnvDBName, EnvDBDatabase,
-		}
-	}
-	for _, env := range candidates {
-		if value := strings.TrimSpace(os.Getenv(env)); value != "" {
-			v.Set("db.database", value)
-			return
-		}
-	}
-}
-
-// normalizedDBType 返回当前生效的数据库类型（已归一化）。
-// 优先级：主循环写入的环境变量 db.type > 配置文件 db.type > 内置默认类型；
-// 类型非法时回退默认类型，具体校验交给 Validate 在 Unmarshal 后统一报错。
-func normalizedDBType(v *viper.Viper) string {
-	if t := strings.TrimSpace(v.GetString("db.type")); t != "" {
-		if n, err := NormalizeDBType(t); err == nil {
-			return n
-		}
-	}
-	return DefaultDBType
 }

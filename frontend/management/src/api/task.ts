@@ -35,10 +35,16 @@ export function getTaskDetail(id: string) {
  * （<任务ID>_<类型>.task）—— 拉取超大镜像 / 解包大归档时，
  * 直接读文件实时渲染进度即可，不必等任务结束。
  */
-export function getTaskLogs(id: string) {
-  return request<{ logs: string }>({
+export function getTaskLogs(id: string, offset?: number) {
+  return request<{
+    logs: string;
+    offset: number;
+    size: number;
+    reset: boolean;
+  }>({
     url: `/tasks/${id}/logs`,
     method: "GET",
+    params: offset === undefined ? undefined : { offset },
   });
 }
 

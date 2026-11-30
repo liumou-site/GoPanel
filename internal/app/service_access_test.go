@@ -10,7 +10,7 @@ import (
 // 不再打印 http://<本机IP>:12395 这种要用户自己替换的占位符。
 func TestPrintAccessURLsFromInterfaces(t *testing.T) {
 	t.Setenv(envBaseURL, "")
-	t.Setenv("GOPANEL_PORT", "18080")
+	t.Setenv("GOPANEL_SERVER_PORT", "18080")
 	// 固定配置来源：避免读到宿主机真实 /etc/gopanel/config.toml（开了 TLS 时
 	// 协议头变 https，测试会随环境漂移）
 	t.Setenv("GOPANEL_CONFIG", t.TempDir()+"/missing.toml")
@@ -45,7 +45,7 @@ func TestPrintAccessURLsExplicitSite(t *testing.T) {
 
 // 配置读不到（首次安装前 / 配置文件损坏）时按默认端口拼，不 panic 也不空输出
 func TestAccessPortFallback(t *testing.T) {
-	t.Setenv("GOPANEL_PORT", "")
+	t.Setenv("GOPANEL_SERVER_PORT", "")
 	t.Setenv("GOPANEL_CONFIG", t.TempDir()+"/missing.toml")
 	if got := accessPort(); got <= 0 || got > 65535 {
 		t.Fatalf("端口兜底非法: %d", got)

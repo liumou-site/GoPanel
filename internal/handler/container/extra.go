@@ -39,6 +39,12 @@ func (h *Handler) ContainerStats(c *gin.Context) {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
+	// 单次请求容器数上限：防止一次查询把 Docker API 与 CPU 采样压满。
+	const maxContainerStatsIDs = 100
+	if len(ids) > maxContainerStatsIDs {
+		response.BadRequest(c, "单次最多查询 100 个容器")
+		return
+	}
 	rows, err := h.svc.ContainerStats(ids)
 	if err != nil {
 		response.ServerError(c, "查询容器资源使用率失败: "+err.Error())

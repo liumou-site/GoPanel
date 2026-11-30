@@ -35,6 +35,8 @@ homepage    = "https://example.com"       # 商店主页（可选）
 ident = "mysql"                # 应用唯一标识（必填）
 name  = "MySQL"                # 展示名称（可选，缺省取描述文件中的 name）
 file  = "apps/mysql.toml"      # 描述文件路径：仓库内相对路径，或应用自注册文件的绝对地址
+config_type = "auto"           # 配置注册类型：auto（默认）/ store / repository
+
 ```
 
 > `ident` 在**同一个仓库内**必须唯一；跨仓库出现同名应用时，两个应用都会展示，
@@ -43,8 +45,17 @@ file  = "apps/mysql.toml"      # 描述文件路径：仓库内相对路径，�
 > `file` 支持两种写法：
 >   - **仓库内相对路径**（如 `apps/mysql.toml`），文件随商店仓库维护；
 >   - **应用自注册文件的绝对地址**（如
->     `https://cnb.cool/owner/repo/-/git/raw/main/GoPanel.toml`），
+>     `https://cnb.cool/owner/repo/-/git/raw/main/gopanel.toml`），
 >     商店只登记地址、不保存副本，见 1.3。
+>
+> `config_type` 可选，用于显式声明配置来源：
+>   - `auto`（缺省）：按 `file` 是否为 `http(s)` 地址自动判断；
+>   - `store`：配置随商店仓库维护，`file` 必须是相对路径；
+>   - `repository`：配置由应用仓库自注册，`file` 必须是绝对地址。
+>
+> 绝对地址可以是浏览器里的 CNB 文件页（`.../-/blob/<分支>/gopanel.toml`），
+> 面板同步时会自动换算为 `.../-/git/raw/<分支>/gopanel.toml`；GitHub /
+> GitLab / Gitee 的 `blob` 页面地址也会按各自 raw 规则换算。
 
 #### 唯一 KEY（key，可选）
 
@@ -72,9 +83,9 @@ KEY 是仓库源在面板内的稳定标识（appid）：**应用登记与安装
 > `/-/git/raw/<分支>/...`；分支取自地址中的 `/-/tree/<分支>`，
 > 仓库地址形式则取「仓库源」中配置的分支（缺省 `main`）。
 
-### 1.3 应用自注册（GoPanel.toml）
+### 1.3 应用自注册（gopanel.toml）
 
-**统一规范**：应用项目在**仓库根目录**放一份 `GoPanel.toml`，
+**统一规范**：应用项目在**仓库根目录**放一份 `gopanel.toml`，
 内容与 2.x 描述的 `app.toml` 完全一致（同一套 `gopanel.store/v1` 字段）。
 商店索引只需登记它的地址：
 
@@ -83,19 +94,21 @@ KEY 是仓库源在面板内的稳定标识（appid）：**应用登记与安装
 [[apps]]
 ident = "dns-go"
 name  = "DNS-Go"
-file  = "https://cnb.cool/owner/dns-go/-/git/raw/master/GoPanel.toml"
+config_type = "repository"
+file  = "https://cnb.cool/owner/dns-go/-/blob/master/gopanel.toml"
 ```
 
 这样做的好处：
 
 - **单一数据源**：应用元数据、编排模板、安装参数都在应用自己的仓库里维护，
   改完推上去、面板点一次「同步仓库」即生效，商店侧无需改动；
-- **第三方接入简单**：只要给一个仓库地址（根目录有 `GoPanel.toml`）即可登记；
+- **第三方接入简单**：只要给一个仓库地址（根目录有 `gopanel.toml`）即可登记；
 - 商店仓库仍可放描述文件（如上游没有独立仓库的镜像类应用），两种方式共存。
 
-> 建议应用把 `GoPanel.toml` 放在根目录并纳入版本控制；面板按
-> 「索引条目 → 该地址」直接拉取，因此地址必须是可匿名访问的原始内容链接
-> （cnb 用 `/-/git/raw/<分支>/GoPanel.toml`）。
+> 建议应用把 `gopanel.toml` 放在根目录并纳入版本控制；面板按
+> 「索引条目 → 该地址」直接拉取，因此地址必须可匿名访问。浏览器里的
+> CNB `/-/blob/<分支>/gopanel.toml` 文件页地址可直接登记，同步时自动
+> 换算为 `/-/git/raw/<分支>/gopanel.toml`。
 
 ---
 
@@ -880,7 +893,7 @@ description  = "授权指纹需读取宿主机网卡与机器标识：容器使�
   1. `repository`（源码 / 项目仓库）；
   2. `homepage`（应用主页）；
   3. **描述文件所在仓库的主页**（自注册方式由
-     `<仓库>/-/git/raw/<分支>/GoPanel.toml` 换算得到）——点开就是应用项目，而不是一份 raw 文件；
+     `<仓库>/-/git/raw/<分支>/gopanel.toml` 换算得到）——点开就是应用项目，而不是一份 raw 文件；
   4. 该应用的**描述文件地址**（自注册绝对地址，或按仓库源拼出的仓库内路径）；
   5. 应用所属**仓库源地址**（本地目录 / 远端索引地址）。
 - 「项目地址」在新标签页打开；缺少协议（如写成 `github.com/owner/repo`）时面板会自动补 `https://`；

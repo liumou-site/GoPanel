@@ -47,23 +47,36 @@ var storeHostPortBusy = func(port int, protocol string) bool {
 	return errors.Is(err, syscall.EADDRINUSE)
 }
 
-// storePortOwnerLookup 查询占用端口的容器名与是否属于当前应用
-// （包级变量便于单测替换）。
-var storePortOwnerLookup = func(appIdent string, port int, protocol string) (string, bool) {
+// storePortOwner 一个端口占用者的摘要。
+type storePortOwner struct {
+	Name string // 容器名
+	Self bool   // 是否属于当前应用（重装/修复时的自身容器）
+}
+
+// storePortOwners 一次性查询全部容器的端口占用表（key=端口/协议）。
+// 端口检查从「每个端口 ListContainers 一次」改为「每次检查只列一次容器」，
+// 避免安装计划在声明 N 个端口时触发 N 次 Docker API。
+// 包级变量便于单测替换。
+var storePortOwners = func(appIdent string) map[string]storePortOwner {
+	out := map[string]storePortOwner{}
 	items, err := containersvc.Svc.ListContainers(``, true, ``)
 	if err != nil {
-		return ``, false
+		return out
 	}
 	for _, item := range items {
 		for _, mapping := range item.Ports {
 			publicPort, proto, ok := parseStorePortMapping(mapping)
-			if !ok || publicPort != port || proto != protocol {
+			if !ok {
 				continue
 			}
-			return item.Name, storeContainerBelongsToApp(item.Name, appIdent)
+			key := fmt.Sprintf(`%d/%s`, publicPort, proto)
+			if _, exists := out[key]; exists {
+				continue
+			}
+			out[key] = storePortOwner{Name: item.Name, Self: storeContainerBelongsToApp(item.Name, appIdent)}
 		}
 	}
-	return ``, false
+	return out
 }
 
 // resolveStorePortChecks 解析需要检查的宿主机端口：应用声明的默认端口与
@@ -101,17 +114,24 @@ func resolveStorePortChecks(spec *StoreAppSpec, req *StoreApplyRequest, vars map
 
 // storePortConflicts 返回被其它进程 / 容器占用的端口描述（已排除本应用自身容器）。
 func storePortConflicts(appIdent string, checks []storePortCheck) []string {
-	out := make([]string, 0, len(checks))
+	busy := make([]storePortCheck, 0, len(checks))
 	for _, check := range checks {
-		if !storeHostPortBusy(check.Port, check.Protocol) {
+		if storeHostPortBusy(check.Port, check.Protocol) {
+			busy = append(busy, check)
+		}
+	}
+	if len(busy) == 0 {
+		return nil
+	}
+	owners := storePortOwners(appIdent)
+	out := make([]string, 0, len(busy))
+	for _, check := range busy {
+		owner, found := owners[fmt.Sprintf(`%d/%s`, check.Port, check.Protocol)]
+		if found && owner.Self {
 			continue
 		}
-		owner, self := storePortOwnerLookup(appIdent, check.Port, check.Protocol)
-		if self {
-			continue
-		}
-		if owner != `` {
-			out = append(out, fmt.Sprintf(`端口 %d/%s 已被容器 %s 占用`, check.Port, check.Protocol, owner))
+		if found && owner.Name != `` {
+			out = append(out, fmt.Sprintf(`端口 %d/%s 已被容器 %s 占用`, check.Port, check.Protocol, owner.Name))
 			continue
 		}
 		out = append(out, fmt.Sprintf(`端口 %d/%s 已被宿主机进程占用`, check.Port, check.Protocol))

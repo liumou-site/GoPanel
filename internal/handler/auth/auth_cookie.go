@@ -4,19 +4,22 @@ package auth
 
 import (
 	"encoding/base64"
+	"net/http"
 	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	"github.com/gin-gonic/gin"
 )
 
-// setEntranceCookie 回写安全入口 Cookie（base64 编码 + HttpOnly，1Panel 同款）。
+// setEntranceCookie 回写安全入口 Cookie（base64 编码 + HttpOnly + Secure）。
 // 登录成功后写入，后续请求可凭 Cookie 通过中间件校验，无需重复携带请求头。
-func setEntranceCookie(c *gin.Context, entrance string) {
+// Secure 与会话 Cookie 共用配置，避免 HTTPS 部署下入口票据经明文通道回传。
+func setEntranceCookie(c *gin.Context, entrance string, secure bool) {
 	if entrance == `` {
 		return
 	}
-	c.SetCookie(auth.EntranceCookieName, base64.StdEncoding.EncodeToString([]byte(entrance)), 0, `/`, ``, false, true)
+	c.SetSameSite(http.SameSiteStrictMode)
+	c.SetCookie(auth.EntranceCookieName, base64.StdEncoding.EncodeToString([]byte(entrance)), 0, `/`, ``, secure, true)
 }
 
 // bearerToken 从 Authorization 头提取 Bearer 令牌。

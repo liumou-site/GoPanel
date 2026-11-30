@@ -17,8 +17,24 @@ import (
 
 // storeUpgradeTargetTags 取最新版本列表（本地快照优先）。
 // force=true（主动检查更新）绕开进程缓存，实时取数并更新快照；
-// force=false（列表 / 预览）只读快照，缺快照时才同步取一次（与市场同口径）。
+// force=false（列表 / 预览）只读快照：缺快照时立即返回清单版本兜底并触发
+// 后台刷新，绝不在列表请求里同步等待平台（单次 tag 拉取超时 20 秒）。
 func (s *StoreService) storeUpgradeTargetTags(app *storedata.App, spec *StoreAppSpec, typ string, force bool) *StoreRepoTagsResult {
+	return s.storeUpgradeTargetTagsEx(app, spec, upgradeTagOptions{typ: typ, force: force, syncIfMissing: force})
+}
+
+// storeUpgradeTargetTagsEx 是 storeUpgradeTargetTags 的实现：
+// syncIfMissing=false 时冷缓存只返回清单兜底并异步刷新（列表/预览）；
+// syncIfMissing=true 时同步取一次（版本校验这类用户明确动作）。
+// upgradeTagOptions 版本 tag 解析的部署类型与取数策略。
+type upgradeTagOptions struct {
+	typ           string
+	force         bool
+	syncIfMissing bool
+}
+
+func (s *StoreService) storeUpgradeTargetTagsEx(app *storedata.App, spec *StoreAppSpec, opts upgradeTagOptions) *StoreRepoTagsResult {
+	typ, force, syncIfMissing := opts.typ, opts.force, opts.syncIfMissing
 	if app == nil {
 		return nil
 	}
@@ -39,9 +55,17 @@ func (s *StoreService) storeUpgradeTargetTags(app *storedata.App, spec *StoreApp
 			}
 			return result
 		}
-	} else {
-		clearStoreAppTagCache(app, installType)
+		if !syncIfMissing {
+			// 冷缓存：列表/预览不能等远端（20 秒超时会把首屏拖死）。先返回
+			// 清单版本兜底，同时触发后台刷新；主动「检查更新」才同步取数。
+			s.refreshAppTagAsync(app, installType)
+			if isStoreVersionTag(app.Version) {
+				return &StoreRepoTagsResult{Tags: []StoreRepoTag{{Name: app.Version}}}
+			}
+			return nil
+		}
 	}
+	clearStoreAppTagCache(app, installType)
 	if result, err := storeVersionTagFetcher(app, spec, installType); err == nil && result != nil && len(result.Tags) > 0 {
 		storeAppTagSnapshotSave(app, installType, result, nil)
 		return result
@@ -79,7 +103,8 @@ func (s *StoreService) storeVersionInPlatformTags(app *storedata.App, spec *Stor
 	if version == `` || validateStoreImageTag(version) != nil {
 		return false
 	}
-	tags := s.storeUpgradeTargetTags(app, spec, typ, false)
+	// 校验用户提交的版本 tag 属于用户明确动作：允许冷缓存同步取一次。
+	tags := s.storeUpgradeTargetTagsEx(app, spec, upgradeTagOptions{typ: typ, syncIfMissing: true})
 	if tags == nil {
 		return false
 	}

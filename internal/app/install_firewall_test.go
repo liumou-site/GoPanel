@@ -73,10 +73,10 @@ func stubInstallOut(t *testing.T) func() string {
 // TestResolvePanelPort 端口解析：环境变量生效、配置文件生效、坏配置回退默认值。
 func TestResolvePanelPort(t *testing.T) {
 	// 环境变量优先（无配置文件，纯 env 形态）
-	t.Setenv(`GOPANEL_PORT`, `18080`)
+	t.Setenv(`GOPANEL_SERVER_PORT`, `18080`)
 	t.Setenv(`GOPANEL_CONFIG`, filepath.Join(t.TempDir(), `missing.toml`))
 	if got := resolvePanelPort(); got != 18080 {
-		t.Fatalf("GOPANEL_PORT 应生效，实际 %d", got)
+		t.Fatalf("GOPANEL_SERVER_PORT 应生效，实际 %d", got)
 	}
 
 	// 配置文件里的端口
@@ -84,7 +84,7 @@ func TestResolvePanelPort(t *testing.T) {
 	if err := os.WriteFile(cfgFile, []byte("[server]\nport = 22222\n"), 0o600); err != nil {
 		t.Fatalf("写配置失败: %v", err)
 	}
-	t.Setenv(`GOPANEL_PORT`, ``)
+	t.Setenv(`GOPANEL_SERVER_PORT`, ``)
 	t.Setenv(`GOPANEL_CONFIG`, cfgFile)
 	if got := resolvePanelPort(); got != 22222 {
 		t.Fatalf("配置文件端口应生效，实际 %d", got)

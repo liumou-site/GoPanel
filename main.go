@@ -12,12 +12,12 @@
 //
 // 传参职责在本文件与 cli_flags.go / usage.go（同属根包）：
 //   - 本文件：parseArgs + applyToOptions（pflag 解析结果 → app.Options）+ 入口编排
-//     （help 打印 / 非法端口退出码 2 / GOPANEL_PORT 注入）；
-//   - cli_flags.go：历史写法归一（单横线长选项 / 裸词子命令 / 别名）+ FlagSet 定义；
+//     （help 打印 / 非法端口退出码 2 / GOPANEL_SERVER_PORT 注入）；
+//   - cli_flags.go：单横线写法归一（单横线长选项 / 裸词子命令）+ FlagSet 定义；
 //   - usage.go：帮助文本。
 //
 // 解析行为契约（详见 cli_flags.go）：
-//   - 端口显式传参优先：-p/--port 覆盖环境变量 GOPANEL_PORT（flag 默认值），
+//   - 端口显式传参优先：-p/--port 覆盖环境变量 GOPANEL_SERVER_PORT（flag 默认值），
 //     实现临时修改调试（当前进程生效不落盘）；持久化修改由 config.toml 承载。
 //   - 其余取值环境变量优先：GOPANEL_CONFIG 优先于命令行参数；
 //     GOPANEL_VERSION=1/true 等价于 -version。
@@ -77,8 +77,8 @@ func main() {
 	}
 
 	// ---------- 2. 端口生效：CLI 显式传参覆盖环境变量默认值 ----------
-	// 取值优先级：CLI -p > GOPANEL_PORT（flag 默认值，envPortDefault）>
-	// 配置文件 > 内置 12395。显式传参时注入 GOPANEL_PORT，让所有读配置的
+	// 取值优先级：CLI -p > GOPANEL_SERVER_PORT（flag 默认值，envPortDefault）>
+	// 配置文件 > 内置 12395。显式传参时注入 GOPANEL_SERVER_PORT，让所有读配置的
 	// 链路（-se 打印访问地址、-install 的防火墙放行与访问地址打印、正常
 	// 启动监听）取到同一个生效端口；未传参时不注入——环境变量经 viper
 	// 接线（bindings.go）本来就优先于配置文件，-se 打印的即是生效端口。
@@ -87,7 +87,7 @@ func main() {
 		os.Exit(2)
 	}
 	if opts.PortSet {
-		_ = os.Setenv(config.EnvPort, strconv.Itoa(opts.Port))
+		_ = os.Setenv(config.EnvServerPort, strconv.Itoa(opts.Port))
 	}
 
 	// ---------- 3. 注入 SPA 并启动（internal/app 启动编排） ----------
@@ -117,7 +117,7 @@ func printUsage() {
 	fs.PrintDefaults()
 }
 
-// parseArgs 解析命令行参数：先经 normalizeArgs 把历史写法（单横线长选项 /
+// parseArgs 解析命令行参数：先经 normalizeArgs 把单横线写法（单横线长选项 /
 // 裸词子命令 / 别名）归一为 pflag 规范形式，再由 pflag 解析并填充 app.Options。
 //
 // pflag 解析错误的处置（保持旧解析器的容错基调）：

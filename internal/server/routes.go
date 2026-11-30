@@ -81,8 +81,7 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	// 按域装配（随迁移逐步增加）
 	// 用户仓储单例：登录（service/auth）、安装（service/setup）与本域 service 共用，
 	// 保证会话/安装/改密走同一份数据访问（ISSUE #213）
-	users := user.New()
-	usersSvc := usersvc.New(users)
+	users, usersSvc := newUserStack()
 	authH := authhandler.New(authhandler.NewParams{
 		Login: authsvc.NewLogin(users), Session: s.Sessions, Tokens: s.Tokens,
 		Captcha: auth.NewCaptcha(), Setup: setupsvc.New(users), Cfg: cfg,
@@ -93,18 +92,21 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	api := e.Group(`/api`, middleware.EntranceGuard())
 	authH.Register(api)
 
-	// 安装向导（公开接口：/api/setup/state、/api/setup/admin）
-	// 与前端 client.ts 的 baseURL(/api) 对齐；ISSUE #161 前注册在裸 /setup 下，
-	// 导致前端 POST /api/setup/admin 全部 404。
-	setupH := setup.New(setupsvc.New(users))
-	setupH.Register(api)
-	// 安装进度轮询（前端 Setup 向导在提交管理员后轮询 /api/progress）
-	api.GET(`/progress`, setupH.Progress)
+	registerSetupRoutes(api, users)
 
-	// 登录态业务域（随迁移逐步增加）
-	authed := e.Group(`/api`, middleware.AuthRequired(s.Sessions, s.Tokens))
-	// 当前登录用户信息（新前端 getCurrentUser 依赖）
-	userhandler.New(usersSvc).Register(authed.Group(`/user`))
+	// 登录态业务域（随迁移逐步增加）：先认证、再授权、最后业务 handler。
+	// 挂在 api 组下而不是另起 e.Group，保证安全入口校验同样覆盖登录态接口；
+	// 之前的 e.Group 写法会让 authed 链绕过 EntranceGuard。
+	authRequired := middleware.AuthRequired(s.Sessions, s.Tokens)
+	// 身份自服务：/user/info 与 /user/password 只操作当前登录账号本身，
+	// 不能要求角色先具备 user 资源权限——否则任何只读/业务角色登录后连
+	// 自己的角色都读不到，前端初始化直接 403。认证必须有，RBAC 不参与。
+	self := api.Group(``, authRequired)
+	userhandler.New(usersSvc).Register(self.Group(`/user`))
+
+	// 业务域：认证之后叠加 RBAC 授权。
+	authed := api.Group(``, authRequired)
+	authed.Use(middleware.Authz(s.RBAC))
 	// 首页资源统计（新前端 manager/dashboard 首页依赖）。
 	// 仪表盘服务实例提到外面：首页体检卡片（/dashboard/check）需要注入
 	// 多主机节点能力，而节点服务在下面才创建，故延后到该处再装配。
@@ -183,7 +185,7 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	operationloghandler.New(operationlogsvc.Svc()).Register(authed.Group(`/operation-log`))
 	configpathhandler.New().Register(authed.Group(`/config-path`))
 	registerSettingsAndContainerRoutes(authed, api)
-	registerAIPlatformRoutes(authed, api, e)
+	registerAIPlatformRoutes(authed, e)
 	registerHostToolRoutes(authed, api)
 
 	// 多主机节点：子节点 agent 协议 + 资源域白名单 + 主节点资源反代网关
@@ -195,6 +197,23 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	return func() {
 		e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))
 	}
+}
+
+// newUserStack 构造函数共享同一份用户仓储：登录（service/auth）、安装
+// （service/setup）与用户域 service 必须走同一份数据访问（ISSUE #213）。
+func newUserStack() (*user.Repo, *usersvc.Service) {
+	users := user.New()
+	return users, usersvc.New(users)
+}
+
+// registerSetupRoutes 安装向导公开入口：/api/setup/state、/api/setup/admin
+// 与 /api/progress。与前端 client.ts 的 baseURL(/api) 对齐；ISSUE #161 前
+// 注册在裸 /setup 下，导致前端 POST /api/setup/admin 全部 404。
+func registerSetupRoutes(api *gin.RouterGroup, users *user.Repo) {
+	setupH := setup.New(setupsvc.New(users))
+	setupH.Register(api)
+	// 安装进度轮询（前端 Setup 向导在提交管理员后轮询 /api/progress）
+	api.GET(`/progress`, setupH.Progress)
 }
 
 // bootProxyStack 代理栈启动副作用：测试环境关闭即时写盘，其余环境拉起

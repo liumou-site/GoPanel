@@ -194,6 +194,15 @@ func Read(id, typ string, limit int) string {
 	return string(buf)
 }
 
+// Size 任务日志文件当前大小（不存在返回 0）。
+func Size(id, typ string) int64 {
+	info, err := os.Stat(Path(id, typ))
+	if err != nil || info.IsDir() {
+		return 0
+	}
+	return info.Size()
+}
+
 // Remove 删除任务日志文件（任务记录被删除时一并清理；不存在不算错误）
 func Remove(id, typ string) error {
 	err := os.Remove(Path(id, typ))

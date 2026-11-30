@@ -6,22 +6,24 @@
 新增一个应用 = **新增一份描述文件 + 在索引登记**，
 不需要改动任何面板代码，也无须发版。登记有两种方式（详见[商店规范 1.3](spec.md)）：
 
-- **应用自注册（推荐）**：应用项目根目录放一份 `GoPanel.toml`，商店索引只登记它的地址；
+- **应用自注册（推荐）**：应用项目根目录放一份 `gopanel.toml`，商店索引只登记它的地址；
 - **商店内描述**：直接在 PanelStore 的 `apps/<ident>.toml` 写描述（上游没有独立仓库时用）。
 
 ## 一、三步落地
 
 ### A. 在应用自己的仓库（推荐）
 
-1. 在应用项目**根目录**新建 `GoPanel.toml`（内容见下方模板）
-2. 在 PanelStore 的 `index.toml` 追加 `[[apps]]`，`file` 填该文件的原始内容地址
-   （cnb 为 `https://cnb.cool/<组织>/<仓库>/-/git/raw/<分支>/GoPanel.toml`）
+1. 在应用项目**根目录**新建 `gopanel.toml`（内容见下方模板）
+2. 在 PanelStore 的 `index.toml` 追加 `[[apps]]`，声明 `config_type = "repository"`，
+   `file` 填该文件的地址（cnb 可直接填浏览器里的
+   `https://cnb.cool/<组织>/<仓库>/-/blob/<分支>/gopanel.toml`，面板同步时自动换算为 raw）
 3. 推送后在面板「设置 → 应用商店 → 仓库源 → 同步仓库」验证
 
 ### B. 直接写进商店仓库
 
 1. 在 PanelStore 新建 `apps/<ident>.toml`
-2. 在 PanelStore 的 `index.toml` 追加 `[[apps]]`（`file = "apps/<ident>.toml"`）
+2. 在 PanelStore 的 `index.toml` 追加 `[[apps]]`（`file = "apps/<ident>.toml"`，
+   `config_type = "store"`）
 3. 推送后在面板「设置 → 应用商店 → 仓库源 → 同步仓库」验证
 
 ## 二、应用描述模板

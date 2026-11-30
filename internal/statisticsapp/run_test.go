@@ -99,7 +99,7 @@ func prepareStartupEnv(t *testing.T) {
 	t.Setenv(config.EnvVersion, ``)
 	t.Setenv(config.EnvConfigFile, conf)
 	t.Setenv(`GOPANEL_DB_TYPE`, `sqlite`)
-	t.Setenv(`GOPANEL_DB_PATH`, filepath.Join(dir, `gopanel.db`))
+	t.Setenv(`GOPANEL_DB_DATABASE`, filepath.Join(dir, `gopanel.db`))
 	t.Setenv(`GOPANEL_LOG_OUTPUT`, `file`)
 	t.Setenv(logger.EnvLogDir, filepath.Join(dir, `logs`))
 }
@@ -131,7 +131,7 @@ func TestRunDBFailure(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte(`x`), 0o600); err != nil {
 		t.Fatalf("准备阻断文件失败: %v", err)
 	}
-	t.Setenv(`GOPANEL_DB_PATH`, filepath.Join(blocker, `gopanel.db`))
+	t.Setenv(`GOPANEL_DB_DATABASE`, filepath.Join(blocker, `gopanel.db`))
 	stubServe(t, nil)
 	if code := run(Options{}); code != 1 {
 		t.Fatalf("数据库不可用应返回 1，实际 %d", code)

@@ -29,7 +29,7 @@ services:
       GOPANEL_LOG_DIR: /app/logs
       GOPANEL_DB_TYPE: sqlite
       # 绝对路径：挂载卷根目录，备份 / 迁移只需拷这一个文件
-      GOPANEL_DB_PATH: /app/data/gopanel.db
+      GOPANEL_DB_DATABASE: /app/data/gopanel.db
     ports:
       - "${GOPANEL_STATISTICS_PORT:-12396}:12396"
     volumes:

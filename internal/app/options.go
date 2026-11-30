@@ -2,7 +2,7 @@
 //
 // 位置约定：传参解析在根 main.go（入口职责），本包只定义「解析结果的形状」
 // 并消费它——runCommandModes 与各 *OptionsOf 以本结构字段为接口，
-// 不感知解析实现（pflag / 历史写法归一都在根包）。
+// 不感知解析实现（pflag / 单横线写法归一都在根包）。
 package app
 
 // Options 命令行解析结果（由根 main.go 的 parseArgs 填充）。

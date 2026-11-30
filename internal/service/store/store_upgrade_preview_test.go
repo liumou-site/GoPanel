@@ -112,6 +112,7 @@ func stubReleaseMeta(t *testing.T, meta *storeReleaseMeta, err error) {
 // TestFillInstalledVersionInfoProbe 应用内自更新后：探测版本优先于安装记录，
 // 判定不再误报「可升级」。
 func TestFillInstalledVersionInfoProbe(t *testing.T) {
+	setupImageTagSyncEnv(t)
 	stubUpgradableFetcher(t, &StoreRepoTagsResult{
 		Platform: `cnb`, Source: storeTagSourceGit,
 		Tags: []StoreRepoTag{{Name: `v0.4.2`}},
@@ -140,6 +141,12 @@ unit = """
 ExecStart=${BINARY}
 """
 `
+	// 列表路径只读本地快照，先模拟每日同步已抓到 v0.4.2。
+	if snap := storeAppTagSnapshotSave(app, StoreTypeBinary, &StoreRepoTagsResult{
+		Platform: `cnb`, Source: storeTagSourceGit, Tags: []StoreRepoTag{{Name: `v0.4.2`}},
+	}, nil); snap == nil {
+		t.Fatalf(`测试快照落库失败`)
+	}
 	view := &storedata.InstalledView{Ident: `sshfs-go`, Version: `v0.4.0`, Type: `binary`, WorkDir: workDir}
 	task := (&StoreService{}).fillInstalledVersionInfo(view, app)
 	if view.CurrentVersion != `v0.4.2` || view.CurrentVersionSource != `probe` {

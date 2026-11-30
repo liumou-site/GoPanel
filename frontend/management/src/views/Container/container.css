@@ -288,3 +288,12 @@
 .docker-engine-scope-tip {
   margin-bottom: 12px;
 }
+
+/* 镜像仓库凭据定时检测设置条：与表格保持同一张卡片内的轻量分区 */
+.registry-check-settings {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 6px;
+  background: var(--ant-color-fill-quaternary, #fafafa);
+}

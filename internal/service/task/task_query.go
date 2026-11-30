@@ -47,6 +47,33 @@ func (s *Service) Logs(id string) (string, error) {
 	return m.Logs, nil
 }
 
+// LogsPage 增量读取任务日志。
+// offset < 0 表示首屏：返回折叠后的日志文本，并把 offset 置为当前文件大小；
+// offset >= 0 表示增量轮询：只返回该偏移之后新增的原文，避免每秒重读 2MB。
+func (s *Service) LogsPage(id string, offset int64) (tasklog.Chunk, error) {
+	m, err := taskRepo().GetBy(id)
+	if err != nil {
+		return tasklog.Chunk{}, err
+	}
+	if offset < 0 {
+		text := tasklog.ReadRendered(m.Id, m.Type, 0)
+		if text == `` {
+			text = m.Logs
+		}
+		size := tasklog.Size(m.Id, m.Type)
+		return tasklog.Chunk{Content: text, Offset: size, Size: size}, nil
+	}
+	chunk := tasklog.ReadFrom(m.Id, m.Type, offset)
+	if chunk.Content == `` && chunk.Size == 0 && m.Logs != `` && !tasklog.Exists(m.Id, m.Type) {
+		// 日志文件已被轮转/清理：退回任务行里的尾部片段，并标记 reset 让前端
+		// 整体替换而不是每轮追加同一段兜底文本。
+		chunk.Content = m.Logs
+		chunk.Offset = 0
+		chunk.Reset = true
+	}
+	return chunk, nil
+}
+
 // Delete 删除任务记录（运行中的任务不可删除，先取消）；任务日志文件一并清理
 func (s *Service) Delete(id string) error {
 	m, err := taskRepo().GetBy(id)

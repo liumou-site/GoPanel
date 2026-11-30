@@ -27,7 +27,7 @@ func (s *Service) targetUser(name string) (string, int, int, error) {
 	if !validUserName(name) {
 		return ``, -1, -1, fmt.Errorf(`%w: 非法的用户名 %q`, ErrInvalidInput, name)
 	}
-	// 容器内管理宿主机用户时，优先读取宿主机 /etc/passwd
+	// 目标环境可能不是本机：优先读取目标根目录下的 /etc/passwd
 	home, uid, gid, ok := s.lookupHostUser(name)
 	if !ok {
 		u, err := user.Lookup(name)

@@ -23,7 +23,7 @@ GOPANEL_CONFIG=/etc/gopanel/config.toml ./GoPanel
 ```toml
 # ---------- 服务 ----------
 [server]
-port = 12395                # 等价 GOPANEL_PORT / GOPANEL_SERVER_PORT
+port = 12395                # 等价 GOPANEL_SERVER_PORT
 site_url = ""               # 站点访问地址（域名 / 反代部署填 https://panel.example.com），
                             # 仅用于「安装完成后打印访问地址」，等价 GOPANEL_BASE_URL
 tls_enable = true           # 面板端口 HTTPS 直出（默认开启，显式 false 才关），
@@ -33,7 +33,7 @@ cookie_secure = true        # HTTPS 下会话 Cookie 仅经加密通道传输（
 # ---------- 数据库连接 ----------
 [db]
 type = "sqlite"             # 默认 sqlite；可选 sqlite / mysql / mariadb / postgres
-file = "data/gopanel.db"    # SQLite 数据文件（相对工作目录），也可用 database 字段
+database = "data/gopanel.db"  # SQLite 数据文件（相对工作目录）
 
 # 以下四项仅 mysql / mariadb / postgres 时生效
 user = "root"
@@ -60,7 +60,7 @@ env = "prod"                # prod / dev
 ```toml
 [db]
 type = "sqlite"
-file = "data/gopanel.db"    # 相对工作目录；留空即用 data/gopanel.db
+database = "data/gopanel.db"  # 相对工作目录；留空即用 data/gopanel.db
 ```
 
 切换到 MySQL / PostgreSQL 时显式写 `type` 并补上连接信息即可：
@@ -81,7 +81,7 @@ database = "gopanel"
 环境变量 > 命令行参数 > config.toml > 内置默认值
 ```
 
-例如同时存在 `GOPANEL_PORT=8080` 与 `server.port = 9000` 时，最终为 `8080`。
+例如同时存在 `GOPANEL_SERVER_PORT=8080` 与 `server.port = 9000` 时，最终为 `8080`。
 
 启动自检日志会打印 `listen_port` 与 `listen_port_source`，指出最终端口及其来源。
 
@@ -91,11 +91,11 @@ database = "gopanel"
 
 | 配置键 | 环境变量 |
 |--------|----------|
-| `server.port` | `GOPANEL_SERVER_PORT`（别名 `GOPANEL_PORT`） |
-| `sys.env` | `GOPANEL_SYS_ENV`（别名 `GOPANEL_ENV`） |
+| `server.port` | `GOPANEL_SERVER_PORT` |
+| `sys.env` | `GOPANEL_SYS_ENV` |
 | `db.type` | `GOPANEL_DB_TYPE` |
 | `db.host` | `GOPANEL_DB_HOST` |
-| `db.database` | `GOPANEL_DB_DATABASE`（别名 `GOPANEL_DB_NAME`） |
+| `db.database` | `GOPANEL_DB_DATABASE` |
 | `db.debug` | `GOPANEL_DB_DEBUG` |
 
 完整清单见 [环境变量](/reference/env)。

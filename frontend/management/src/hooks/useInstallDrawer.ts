@@ -121,6 +121,7 @@ export function useInstallDrawer(
   const { handlePreview, handleBackStep, handleApply } = useInstallSubmit({
     form,
     detail,
+    appId: app?.id,
     installType,
     channel,
     version,

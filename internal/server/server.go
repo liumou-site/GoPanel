@@ -23,6 +23,7 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
+	rbacsvc "cnb.cool/liumou178/GoPanel/internal/service/rbac"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 )
 
@@ -38,6 +39,10 @@ type Server struct {
 	Assets fs.FS
 	// Upstream 上游业务服务（对外只为优雅退出排空它的异步探活）
 	Upstream *upsvc.Service
+	// RBAC 授权服务（策略装载失败时 RBACErr 非 nil，由启动编排拒绝继续）
+	RBAC *rbacsvc.Service
+	// RBACErr RBAC 初始化错误（非 nil 时所有登录态请求都会被拒绝）
+	RBACErr error
 }
 
 // New 创建 Server：创建引擎、装配全局中间件链，再委托 routes.go 注册业务路由。
@@ -81,6 +86,13 @@ func New(cfg *config.Config, opts ...Option) *Server {
 		Engine:   e,
 		Sessions: auth.NewSessionManager(cfg.Server.CookieSecure),
 		Tokens:   auth.NewTokenManager(auth.DefaultTokenTTL),
+	}
+	// RBAC 必须使用已迁移的数据库初始化：内置 admin 角色、存量账号补绑与
+	// 策略装载都在这里完成。初始化失败不静默降级为「全放行」，而是记录错误
+	// 并让 Authz 走 fail-closed；入口编排看到 RBACErr 会拒绝启动。
+	s.RBAC, s.RBACErr = rbacsvc.New()
+	if s.RBACErr != nil {
+		logger.Error(`RBAC 初始化失败，登录态请求将全部拒绝`, zap.Error(s.RBACErr))
 	}
 	applyOptions(s, opts)
 	e.Use(middleware.Session(s.Sessions))

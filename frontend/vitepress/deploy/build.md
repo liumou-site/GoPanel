@@ -107,7 +107,7 @@ SQLite 走纯 Go 驱动（`github.com/glebarez/sqlite`，不依赖 CGO），
 > 只做本地调试时，可以完全不装数据库：
 
 ```bash
-GOPANEL_DB_TYPE=sqlite GOPANEL_DB_PATH=config/gopanel.db ./GoPanel
+GOPANEL_DB_TYPE=sqlite GOPANEL_DB_DATABASE=config/gopanel.db ./GoPanel
 ```
 
 > 官方发布构建与源码构建口径一致，都不带任何构建 tag

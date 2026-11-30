@@ -98,7 +98,7 @@ docker compose -f docker-compose.mysql.yml down
 - **MariaDB**：`type=mariadb`（代码归一化为 mysql 驱动）、`host=mariadb`、`port=3306`。
 - **PostgreSQL**：`type=postgres`、`host=postgresql`、`port=5432`，
   账号 / 库对应 `POSTGRES_USER` / `POSTGRES_DB`。
-- **SQLite**：`type=sqlite`、`GOPANEL_DB_PATH=/app/data/gopanel.db`。
+- **SQLite**：`type=sqlite`、`GOPANEL_DB_DATABASE=/app/data/gopanel.db`。
 - **TiDB**：`type=mysql`、`host=tidb`、`port=4000`、`user=root`（默认无密码）；
   `tidb-init` 先执行 `CREATE DATABASE IF NOT EXISTS gopanel_statistics`。
 - **外部库**：`EXTERNAL_DB_TYPE` / `HOST` / `PORT` / `USER` / `PASSWORD` / `NAME`。
@@ -126,8 +126,8 @@ docker compose -f docker-compose.mysql.yml down
 | `GOPANEL_DB_TYPE` | `sqlite` / `mysql` / `mariadb` / `postgres` |
 | `GOPANEL_DB_HOST` / `GOPANEL_DB_PORT` | 数据库地址与端口 |
 | `GOPANEL_DB_USER` / `GOPANEL_DB_PASSWORD` | 账号与密码 |
-| `GOPANEL_DB_NAME` | 数据库名 |
-| `GOPANEL_DB_PATH` | SQLite 数据文件路径 |
+| `GOPANEL_DB_DATABASE` | 数据库名 |
+| `GOPANEL_DB_DATABASE` | SQLite 数据文件路径 |
 | `GOPANEL_DB_RETRY` / `GOPANEL_DB_RETRY_INTERVAL` | 建连重试次数 / 间隔 |
 
 密码含 `$` 时在 `.env` 里写成 `$$`（Compose 会先做插值）。

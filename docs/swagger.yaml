@@ -1,3 +1,4 @@
+basePath: /
 definitions:
   aiasset.BindingRequest:
     properties:
@@ -318,7 +319,7 @@ definitions:
           type: integer
         type: array
       db_name:
-        description: 数据库类的库名（空 = 整实例 `*`）
+        description: 数据库类的库名（空 = 整实例全部）
         type: string
       excludes:
         description: 目录类的排除规则
@@ -3846,6 +3847,12 @@ definitions:
       installed_by:
         description: 执行人
         type: string
+      is_latest:
+        description: 当前已是平台最新版本
+        type: boolean
+      latest_version:
+        description: 平台最新版本 tag 原文，供「已是最新」展示
+        type: string
       logs:
         description: 安装日志
         type: string
@@ -3898,12 +3905,6 @@ definitions:
       target_published_at:
         description: 该 tag 的发布时间（Unix 秒，0=未知）
         type: integer
-      is_latest:
-        description: 当前已是平台最新版本
-        type: boolean
-      latest_version:
-        description: 平台最新版本 tag 原文，供「已是最新」展示
-        type: string
       target_tag:
         description: 目标 tag 原文（如 v0.4.2 / 0.1.18，以平台为准）
         type: string
@@ -4042,6 +4043,11 @@ definitions:
           Docker 镜像更新信息：有更新的镜像引用与两侧摘要。
           tag 模式（二进制）下这些字段为空。
         type: string
+      is_latest:
+        type: boolean
+      latest_version:
+        description: LatestVersion / IsLatest 平台最新版本与「当前已是最新」状态（供前端展示）
+        type: string
       release_notes:
         description: ReleaseNotes 该 tag 的发布说明正文（平台未提供时为空）
         type: string
@@ -4063,12 +4069,6 @@ definitions:
       target_published_at:
         description: TargetPublishedAt 该 tag 的发布时间（Unix 秒，0=未知）
         type: integer
-      is_latest:
-        description: LatestVersion / IsLatest 平台最新版本与「当前已是最新」状态（供前端展示）
-        type: boolean
-      latest_version:
-        description: LatestVersion / IsLatest 平台最新版本与「当前已是最新」状态（供前端展示）
-        type: string
       target_tag:
         description: |-
           TargetTag 目标 tag 原文（如 v0.4.2 / 0.1.18，以平台为准；与更新任务一致），
@@ -4269,8 +4269,13 @@ definitions:
         description: 站点模式 detect / block
         type: string
     type: object
+host: localhost:12395
 info:
   contact: {}
+  description: GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200
+    表示成功，data 为业务数据）。
+  title: GoPanel API Documentation
+  version: 5.2.11
 paths:
   /agent/apply:
     post:
@@ -9140,6 +9145,10 @@ paths:
           description: 登录失败次数过多，IP 已被锁定
           schema:
             $ref: '#/definitions/response.Body'
+        "503":
+          description: 验证码服务不可用，密码登录已关闭
+          schema:
+            $ref: '#/definitions/response.Body'
       summary: 登录
       tags:
       - auth
@@ -10585,6 +10594,37 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 检测镜像仓库连通性
+      tags:
+      - container
+  /manager/container/registry_check_settings:
+    get:
+      description: 返回后台定时检测的开关与周期
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data 为 settings）
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 镜像仓库凭据定时检测设置
+      tags:
+      - container
+    put:
+      consumes:
+      - application/json
+      description: 更新后台定时检测的开关与周期（周期 5~1440 分钟）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data 为 settings）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 保存镜像仓库凭据定时检测设置
       tags:
       - container
   /manager/container/registry_remove:
@@ -14418,8 +14458,7 @@ paths:
         in: query
         name: image
         type: string
-      - description: 本次安装的部署类型（docker / binary）；多类型应用按向导所选，决定取镜像
-          还是源码 Git tag
+      - description: 本次安装的部署类型（docker / binary）；多类型应用按向导所选，决定取镜像 tag 还是源码 Git tag
         in: query
         name: type
         type: string
@@ -15393,11 +15432,15 @@ paths:
         name: id
         required: true
         type: string
+      - description: 增量偏移（首次不传）
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
         "200":
-          description: 操作成功（logs 为日志文本，任务日志已轮转清理时可能为空）
+          description: 操作成功（logs 为日志文本；offset/size/reset 用于增量轮询）
           schema:
             $ref: '#/definitions/response.Body'
         "404":
@@ -16356,4 +16399,13 @@ paths:
       summary: WAF 状态
       tags:
       - waf
+schemes:
+- http
+- https
+securityDefinitions:
+  BearerAuth:
+    description: 登录后获取的 Token，格式：Bearer {token}
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

@@ -33,7 +33,7 @@ func TestDBSummaryRedactsSecrets(t *testing.T) {
 	t.Setenv("GOPANEL_DB_HOST", "127.0.0.1")
 	t.Setenv("GOPANEL_DB_USER", "gopanel")
 	t.Setenv("GOPANEL_DB_PASSWORD", "gopanel123456")
-	t.Setenv("GOPANEL_DB_NAME", "gopanel")
+	t.Setenv("GOPANEL_DB_DATABASE", "gopanel")
 
 	cfg, err := Load(filepath.Join(t.TempDir(), "missing.toml"))
 	if err != nil {

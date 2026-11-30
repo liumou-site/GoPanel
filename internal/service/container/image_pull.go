@@ -49,8 +49,8 @@ const mirrorOverrideDirect = `none`
 //
 // 直接 `docker pull --platform` 之类的「一步到位」企图都不成立：pull 的引用
 // 就是落地的引用，Docker 没有「从 A 拉、按 B 命名」的原语。
-func pullViaMirror(ctx context.Context, cli *client.Client, image string, r *tasksvc.Runner) error {
-	return pullViaMirrorP(pullViaMirrorParams{ctx: ctx, cli: cli, image: image, runner: r})
+func (s *Service) pullViaMirror(ctx context.Context, cli *client.Client, image string, r *tasksvc.Runner) error {
+	return s.pullViaMirrorP(pullViaMirrorParams{ctx: ctx, cli: cli, image: image, runner: r})
 }
 
 // pullViaMirrorParams 一次拉取的入参（镜像源覆盖见 mirrorOverrideDirect
@@ -60,7 +60,8 @@ type pullViaMirrorParams struct {
 	cli    *client.Client
 	image  string
 	runner *tasksvc.Runner
-	mirror string // 本次拉取的镜像源覆盖：空=跟随系统设置 / none=直连 / URL
+	mirror string            // 本次拉取的镜像源覆盖：空=跟随系统设置 / none=直连 / URL
+	auth   *registryAuthInfo // 匹配到的仓库凭据；由 pullViaMirrorP 解析，调用方可留空
 }
 
 // pullViaMirrorP 同 pullViaMirror，但允许本次拉取覆盖镜像源：拉取按钮的
@@ -70,29 +71,53 @@ type pullViaMirrorParams struct {
 // 跟随系统设置时按面板加速镜像池拉取（见 image_pull_race.go）：
 // 池内多站点并行竞速或串行兜底，先成功的站点胜出。用户显式选站（拉取弹窗
 // 指定了地址）仍然只走该站点，尊重明确选择。
-func pullViaMirrorP(p pullViaMirrorParams) error {
+func (s *Service) pullViaMirrorP(p pullViaMirrorParams) (retErr error) {
 	requested := strings.TrimSpace(p.mirror)
+	// 先按镜像 host 找面板托管的仓库凭据，并在真正拉取前调用 daemon
+	// /auth 做一次登录校验；Docker daemon 不持久化 /auth 结果，随后
+	// ImagePull 仍要带同一份 X-Registry-Auth（见 registry_auth.go）。
+	if p.auth == nil {
+		auth, err := s.registryAuthForImage(p.image)
+		if err != nil {
+			return err
+		}
+		p.auth = auth
+	}
+	if p.auth != nil {
+		defer func() {
+			// 拉取阶段如果确认是认证失败，直接把仓库条目标成 fail：
+			// 这样“检测通过但拉取 unauthorized”不会再长期不一致。
+			s.recordRegistryPullAuthResult(p.auth, retErr)
+		}()
+		if err := loginRegistryAuth(p.ctx, p.cli, p.auth); err != nil {
+			return err
+		}
+		p.runner.Logf(`已使用镜像仓库 %s 的凭据登录（用户 %s）`, p.auth.server, p.auth.username)
+	} else if host, ok := registryHostForImage(p.image); ok && !isDockerHubHost(host) {
+		p.runner.Logf(`未找到镜像仓库 %s 的有效凭据，按匿名方式拉取；私有镜像请先在「镜像仓库」添加凭据`, host)
+	}
 	explicit := requested != `` && requested != mirrorOverrideDirect
 	if requested == mirrorOverrideDirect {
-		return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
+		return pullImageWithProgress(p.ctx, p.cli, pullTarget{image: p.image, registryAuth: registryAuthForRef(p.auth, p.image)}, p.runner)
 	}
 	exists, err := imageExists(p.ctx, p.cli, p.image)
 	if err != nil {
 		return err
 	}
 	if exists {
-		return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
+		return pullImageWithProgress(p.ctx, p.cli, pullTarget{image: p.image, registryAuth: registryAuthForRef(p.auth, p.image)}, p.runner)
 	}
 	mirror := requested
 	if !explicit {
 		if !isDockerHubImage(p.image) {
 			p.runner.Logf(`镜像 %s 非 Docker Hub 仓库，镜像站不适用，改直连拉取`, p.image)
-			return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
+			return pullImageWithProgress(p.ctx, p.cli, pullTarget{image: p.image, registryAuth: registryAuthForRef(p.auth, p.image)}, p.runner)
 		}
 		candidates := PanelPullMirrors()
 		if len(candidates) > 1 {
 			params := &pullSitesParams{
 				ctx: p.ctx, cli: p.cli, image: p.image, mirrors: candidates, runner: p.runner,
+				auth: p.auth,
 			}
 			// 默认并行竞速；用户可在镜像加速卡片切换为串行兜底
 			if containersvc.PullStrategyGet().Strategy == containersvc.PullStrategySerial {
@@ -101,20 +126,20 @@ func pullViaMirrorP(p pullViaMirrorParams) error {
 			return pullViaMirrorRace(params)
 		}
 		if len(candidates) == 0 {
-			return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
+			return pullImageWithProgress(p.ctx, p.cli, pullTarget{image: p.image, registryAuth: registryAuthForRef(p.auth, p.image)}, p.runner)
 		}
 		mirror = candidates[0]
 	}
 	if mirror == `` {
-		return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
+		return pullImageWithProgress(p.ctx, p.cli, pullTarget{image: p.image, registryAuth: registryAuthForRef(p.auth, p.image)}, p.runner)
 	}
 	mirrored, ok := mirrorImageRef(mirror, p.image)
 	if !ok {
 		p.runner.Logf(`镜像 %s 非 Docker Hub 仓库，镜像站 %s 不适用，改直连拉取`, p.image, mirror)
-		return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
+		return pullImageWithProgress(p.ctx, p.cli, pullTarget{image: p.image, registryAuth: registryAuthForRef(p.auth, p.image)}, p.runner)
 	}
 	p.runner.Logf(`经镜像站 %s 拉取：%s`, mirror, mirrored)
-	if err := pullImageWithProgress(p.ctx, p.cli, mirrored, p.runner); err != nil {
+	if err := pullImageWithProgress(p.ctx, p.cli, pullTarget{image: mirrored, registryAuth: registryAuthForRef(p.auth, mirrored)}, p.runner); err != nil {
 		return err
 	}
 	return adoptPulledImage(&adoptPulledImageParams{
@@ -181,7 +206,7 @@ func (s *Service) pullForTask(ctx context.Context, image string, r *tasksvc.Runn
 		return err
 	}
 	defer func() { _ = cli.Close() }()
-	if err := pullViaMirror(ctx, cli, image, r); err != nil {
+	if err := s.pullViaMirror(ctx, cli, image, r); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

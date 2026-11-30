@@ -5,9 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+
+	"github.com/mojocn/base64Captcha"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
@@ -186,8 +189,29 @@ func entranceLogin(t *testing.T, p entranceLoginParams) (string, string) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &kr); err != nil || kr.Code != 200 || kr.Data.PublicKey == `` {
 		t.Fatalf("sm2-key 响应异常: %s (err=%v)", rec.Body.String(), err)
 	}
+	// 登录现在硬前置验证码：取一张并从默认内存 store 读取答案（仅测试辅助）。
+	capRec := httptest.NewRecorder()
+	capReq := httptest.NewRequest(http.MethodGet, `/api/auth/captcha`, nil)
+	capReq.Header.Set(`EntranceCode`, entranceHeader(p.entrance))
+	p.e.ServeHTTP(capRec, capReq)
+	var capResp struct {
+		Code int `json:"code"`
+		Data struct {
+			CaptchaID string `json:"captchaID"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(capRec.Body.Bytes(), &capResp); err != nil || capResp.Code != http.StatusOK || capResp.Data.CaptchaID == `` {
+		t.Fatalf(`获取验证码失败: %s (err=%v)`, capRec.Body.String(), err)
+	}
+	captchaCode := base64Captcha.DefaultMemStore.Get(capResp.Data.CaptchaID, false)
+	if captchaCode == `` {
+		t.Fatal(`验证码答案缺失`)
+	}
 	cipher := sm2EncryptForLogin(t, kr.Data.PublicKey, kr.Data.EnvKey, p.password)
-	body, _ := json.Marshal(map[string]string{`user`: p.username, `pass`: cipher})
+	body, _ := json.Marshal(map[string]string{
+		`user`: p.username, `pass`: cipher,
+		`captchaId`: capResp.Data.CaptchaID, `code`: captchaCode,
+	})
 	req2 := httptest.NewRequest(http.MethodPost, `/api/login`, bytes.NewReader(body))
 	req2.Header.Set(`Content-Type`, `application/json`)
 	req2.Header.Set(`EntranceCode`, entranceHeader(p.entrance))

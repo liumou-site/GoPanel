@@ -117,7 +117,7 @@ func (tc *taskStepPullImageContext) stepPull(ctx context.Context, r *tasksvc.Run
 		return err
 	}
 	defer func() { _ = cli.Close() }()
-	if err := pullViaMirrorP(pullViaMirrorParams{
+	if err := tc.svc.pullViaMirrorP(pullViaMirrorParams{
 		ctx: ctx, cli: cli, image: tc.image, runner: r, mirror: tc.mirror,
 	}); err != nil {
 		// 拉取失败但本地已有该镜像：沿用本地镜像（与更新 / 编排口径一致）。

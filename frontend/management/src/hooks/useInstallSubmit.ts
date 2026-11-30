@@ -2,10 +2,9 @@
  * 安装向导提交动作：参数收集（collectSubmit）、计划预览（handlePreview）与
  * 安装提交（handleApply）——自 useInstallDrawer 拆分，向导状态由调用方装配传入。
  */
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import type { FormInstance } from "antd";
 import { message } from "antd";
-import { applyStoreApp } from "@/api/store";
 import type { StoreAppItem, StorePlanBinary } from "@/types/store/response";
 import type {
   StoreApplyDatabaseInput,
@@ -16,15 +15,15 @@ import type {
 import { reportError } from "@/utils/error";
 import { normalizeSubmitValues } from "@/views/Store/DynamicOptionForm";
 import { isDatabaseFieldKey } from "@/views/Store/InstallDatabaseSection";
-import {
-  isComposeUntouched,
-  stripComposeNotice,
-} from "@/views/Store/installCompose";
-import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "./installSteps";
+import { STEP_COMPOSE, STEP_PARAMS } from "./installSteps";
+import { useInstallApply } from "./useInstallApply";
+import type { InstallSubmitData } from "./installSubmitPlan";
 
 export function useInstallSubmit(opts: {
   form: FormInstance;
   detail: StoreAppItem | null;
+  /** 当前抽屉打开的应用 ID：提交前校验 detail 未串到上一个应用 */
+  appId?: number;
   installType: string;
   channel: string;
   /** 选定的平台版本 tag（空 = 由后端取平台最新 tag，平台不可用时回退应用注册版本） */
@@ -59,6 +58,7 @@ export function useInstallSubmit(opts: {
   const {
     form,
     detail,
+    appId,
     installType,
     channel,
     version,
@@ -82,8 +82,21 @@ export function useInstallSubmit(opts: {
     lastPlanSignature,
   } = opts;
 
+  // 预览请求序号：连续点击/参数快速变化时，旧响应不得改写新计划签名。
+  const previewSeq = useRef(0);
+
+  /** 当前 detail 是否属于抽屉正在打开的应用（防止串应用安装）。 */
+  const detailMatchesApp = useCallback(() => {
+    if (!detail) return false;
+    if (appId && detail.id !== appId) {
+      message.error("应用详情已变化，请重新打开安装向导");
+      return false;
+    }
+    return true;
+  }, [appId, detail]);
+
   /** 收集提交数据：参数键值 + 数据库关联 + 端口 + 权限确认 */
-  const collectSubmit = useCallback(async () => {
+  const collectSubmit = useCallback(async (): Promise<InstallSubmitData> => {
     // validateFields 只返回已注册字段；port 类型参数的输入控件统一在
     // 「端口与防火墙」区（值经 setFieldValue 写入 store），此处用
     // getFieldsValue(true) 补齐未注册键，避免 .env 漏写端口变量
@@ -120,9 +133,10 @@ export function useInstallSubmit(opts: {
   ]);
 
   const handlePreview = useCallback(async () => {
-    if (!detail) {
+    if (!detailMatchesApp()) {
       return;
     }
+    const seq = ++previewSeq.current;
     setPlanning(true);
     try {
       const submit = await collectSubmit();
@@ -136,13 +150,15 @@ export function useInstallSubmit(opts: {
         type: installType,
         customOptions: submit.customOptions,
         extraEnv: submit.extraEnv,
+        permissionsConfirmed,
       });
       if (generated && signature === lastPlanSignature.current) {
         setStep(STEP_COMPOSE);
         return;
       }
-      lastPlanSignature.current = signature;
-      await refreshCompose(
+      // 关键：签名只在 refreshCompose 成功后才落定。失败时清空，保证
+      // 用户用同一组参数重试时一定会重新请求，而不是复用旧 generated。
+      const ok = await refreshCompose(
         submit.values,
         submit.databases,
         submit.ports,
@@ -150,14 +166,26 @@ export function useInstallSubmit(opts: {
         installType,
         version,
       );
+      if (seq !== previewSeq.current) {
+        return;
+      }
+      if (!ok) {
+        lastPlanSignature.current = "";
+        return;
+      }
+      lastPlanSignature.current = signature;
       setStep(STEP_COMPOSE);
     } catch (err) {
-      message.error(reportError(err, "生成安装计划失败"));
+      if (seq === previewSeq.current) {
+        lastPlanSignature.current = "";
+        message.error(reportError(err, "生成安装计划失败"));
+      }
     } finally {
       setPlanning(false);
     }
   }, [
     detail,
+    detailMatchesApp,
     refreshCompose,
     collectSubmit,
     channel,
@@ -170,87 +198,28 @@ export function useInstallSubmit(opts: {
     lastPlanSignature,
   ]);
 
-  /** 第 2 步提交安装：docker 类型内容为空时给出手工兜底提示；
-   * binary 类型无编排文件，直接提交（安装步骤见后端 store_binary_task.go） */
-  const handleApply = useCallback(async () => {
-    if (!detail) {
-      return;
-    }
-    if (!binaryPlan && !compose.trim()) {
-      message.error("编排文件内容不能为空");
-      return;
-    }
-    // 第二步确认时已检测出端口冲突：此处兜底拦截，避免绕过按钮提交安装
-    if (portConflicts.length > 0) {
-      message.error(
-        `端口占用冲突，请返回第一步修改端口或停止占用服务：${portConflicts.join("；")}`,
-      );
-      return;
-    }
-    setExecuting(true);
-    try {
-      const { values, databases, mounts, ports, version } =
-        await collectSubmit();
-      const override = isComposeUntouched(compose, generated)
-        ? undefined
-        : stripComposeNotice(compose);
-      const result = await applyStoreApp(detail.id, {
-        values,
-        execute: true,
-        auto_start: autoStart,
-        channel,
-        version,
-        type: installType,
-        compose: override,
-        databases,
-        custom_options: customKeys,
-        extra_env: normalizeExtraEnv(),
-        mounts,
-        ports,
-        permissions_confirmed: permissionsConfirmed,
-      });
-      // 后台任务模式：创建即返回 task_id，安装过程不再阻塞 HTTP 请求。
-      // 这里顺手刷一次已安装列表：安装记录已落「安装中」，用户切过去能看到它。
-      if (result.task_id) {
-        setTaskId(result.task_id);
-        setStep(STEP_PROGRESS);
-        onInstalled();
-        return;
-      }
-      message.success(
-        result.executed
-          ? binaryPlan
-            ? "安装完成，服务已启动（systemd 管理）"
-            : "安装完成，容器已启动"
-          : binaryPlan
-            ? "文件已落盘（未自动启动），可执行 systemctl start gopanel-服务名 启动"
-            : "编排文件已落盘（未自动启动），可手动执行 docker compose -f compose.yaml up -d 启动",
-      );
-      onInstalled();
-    } catch (err) {
-      message.error(reportError(err, "安装失败"));
-    } finally {
-      setExecuting(false);
-    }
-  }, [
+  const handleApply = useInstallApply({
     detail,
+    appId,
     compose,
     generated,
     binaryPlan,
     portConflicts,
     installType,
+    channel,
+    version,
+    autoStart,
+    permissionsConfirmed,
     customKeys,
     normalizeExtraEnv,
     collectSubmit,
-    autoStart,
-    channel,
-    version,
-    onInstalled,
-    permissionsConfirmed,
+    lastPlanSignature,
+    detailMatchesApp,
     setExecuting,
     setStep,
     setTaskId,
-  ]);
+    onInstalled,
+  });
 
   /** 回到第 1 步：已填参数、渠道与编排内容（含手工编辑）全部保留，仅切换步骤 */
   const handleBackStep = useCallback(() => setStep(STEP_PARAMS), [setStep]);

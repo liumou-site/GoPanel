@@ -15,7 +15,7 @@ func TestLoadEnvDrivenDBConfig(t *testing.T) {
 	t.Setenv("GOPANEL_DB_PORT", "5433")
 	t.Setenv("GOPANEL_DB_USER", "gopanel")
 	t.Setenv("GOPANEL_DB_PASSWORD", "s3cret")
-	t.Setenv("GOPANEL_DB_NAME", "gopanel")
+	t.Setenv("GOPANEL_DB_DATABASE", "gopanel")
 
 	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
 	if err != nil {

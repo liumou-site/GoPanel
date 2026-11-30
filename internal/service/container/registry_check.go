@@ -9,6 +9,7 @@ package container
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
@@ -33,6 +34,8 @@ func (s *Service) CheckRegistry(id uint) (*RegistryItem, error) {
 	if m.Auth {
 		password, derr := secret.Decrypt(m.Password, secret.ContextRegistryCredential)
 		switch {
+		case strings.TrimSpace(m.Username) == ``:
+			message = `仓库用户名缺失，请重新编辑保存`
 		case derr != nil || password == ``:
 			message = `仓库密码缺失或解密失败，请重新编辑保存`
 		default:
@@ -52,7 +55,30 @@ func (s *Service) CheckRegistry(id uint) (*RegistryItem, error) {
 	return newRegistryItem(m), nil
 }
 
+// CheckAllRegistries 检测全部镜像仓库凭据；返回成功 / 失败数量。
+//
+// 定时检测入口；单个仓库失败只影响自身状态。
+func (s *Service) CheckAllRegistries() (int, int) {
+	rows, err := registryrepo.New().List(nil)
+	if err != nil {
+		return 0, 0
+	}
+	ok, fail := 0, 0
+	for _, m := range rows {
+		item, err := s.CheckRegistry(m.Id)
+		if err != nil || item == nil || item.Status != registrydata.StatusSuccess {
+			fail++
+			continue
+		}
+		ok++
+	}
+	return ok, fail
+}
+
 // registryLogin 通过 daemon /auth 校验凭据；返回空串表示成功，否则为失败原因。
+//
+// 注意：/auth 只校验，不会持久化到 daemon 的 config.json；真正拉取时
+// 仍需由 registry_auth.go 生成 X-Registry-Auth 头，两者缺一不可。
 func (s *Service) registryLogin(m *registrydata.Registry, password string) string {
 	cli, err := s.Client()
 	if err != nil {

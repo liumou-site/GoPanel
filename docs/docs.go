@@ -7432,6 +7432,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
+                    },
+                    "503": {
+                        "description": "验证码服务不可用，密码登录已关闭",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
                     }
                 }
             }
@@ -9597,6 +9603,53 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "仓库不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/registry_check_settings": {
+            "get": {
+                "description": "返回后台定时检测的开关与周期",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "镜像仓库凭据定时检测设置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为 settings）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "更新后台定时检测的开关与周期（周期 5~1440 分钟）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "保存镜像仓库凭据定时检测设置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为 settings）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -16986,11 +17039,17 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "增量偏移（首次不传）",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功（logs 为日志文本，任务日志已轮转清理时可能为空）",
+                        "description": "操作成功（logs 为日志文本；offset/size/reset 用于增量轮询）",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -18898,7 +18957,7 @@ const docTemplate = `{
                     }
                 },
                 "db_name": {
-                    "description": "数据库类的库名（空 = 整实例 ` + "`" + `*` + "`" + `）",
+                    "description": "数据库类的库名（空 = 整实例全部）",
                     "type": "string"
                 },
                 "excludes": {
@@ -23790,6 +23849,14 @@ const docTemplate = `{
                     "description": "执行人",
                     "type": "string"
                 },
+                "is_latest": {
+                    "description": "当前已是平台最新版本",
+                    "type": "boolean"
+                },
+                "latest_version": {
+                    "description": "平台最新版本 tag 原文，供「已是最新」展示",
+                    "type": "string"
+                },
                 "logs": {
                     "description": "安装日志",
                     "type": "string"
@@ -23855,14 +23922,6 @@ const docTemplate = `{
                 "target_published_at": {
                     "description": "该 tag 的发布时间（Unix 秒，0=未知）",
                     "type": "integer"
-                },
-                "is_latest": {
-                    "description": "当前已是平台最新版本",
-                    "type": "boolean"
-                },
-                "latest_version": {
-                    "description": "平台最新版本 tag 原文，供「已是最新」展示",
-                    "type": "string"
                 },
                 "target_tag": {
                     "description": "目标 tag 原文（如 v0.4.2 / 0.1.18，以平台为准）",
@@ -24044,6 +24103,13 @@ const docTemplate = `{
                     "description": "Docker 镜像更新信息：有更新的镜像引用与两侧摘要。\ntag 模式（二进制）下这些字段为空。",
                     "type": "string"
                 },
+                "is_latest": {
+                    "type": "boolean"
+                },
+                "latest_version": {
+                    "description": "LatestVersion / IsLatest 平台最新版本与「当前已是最新」状态（供前端展示）",
+                    "type": "string"
+                },
                 "release_notes": {
                     "description": "ReleaseNotes 该 tag 的发布说明正文（平台未提供时为空）",
                     "type": "string"
@@ -24069,14 +24135,6 @@ const docTemplate = `{
                 "target_published_at": {
                     "description": "TargetPublishedAt 该 tag 的发布时间（Unix 秒，0=未知）",
                     "type": "integer"
-                },
-                "is_latest": {
-                    "description": "LatestVersion / IsLatest 平台最新版本与「当前已是最新」状态（供前端展示）",
-                    "type": "boolean"
-                },
-                "latest_version": {
-                    "description": "LatestVersion / IsLatest 平台最新版本与「当前已是最新」状态（供前端展示）",
-                    "type": "string"
                 },
                 "target_tag": {
                     "description": "TargetTag 目标 tag 原文（如 v0.4.2 / 0.1.18，以平台为准；与更新任务一致），\n无可用版本时为空；Docker 镜像更新没有目标 tag",
@@ -24352,17 +24410,25 @@ const docTemplate = `{
                 }
             }
         }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "登录后获取的 Token，格式：Bearer {token}",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "",
-	Host:             "",
-	BasePath:         "",
-	Schemes:          []string{},
-	Title:            "",
-	Description:      "",
+	Version:          "5.2.11",
+	Host:             "localhost:12395",
+	BasePath:         "/",
+	Schemes:          []string{"http", "https"},
+	Title:            "GoPanel API Documentation",
+	Description:      "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

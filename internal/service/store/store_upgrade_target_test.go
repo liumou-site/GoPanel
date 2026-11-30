@@ -51,6 +51,11 @@ func TestIsLatestWithMixedVersionTags(t *testing.T) {
 			"version = \"0.1.7\"\ntype = \"binary\"\n[binary]\nurl = \"https://x/app.tar.gz\"\n" +
 			"binary_path = \"app\"\nunit = \"[Service]\\nExecStart=${BINARY}\\n\"\n",
 	}
+	// 列表路径只读本地快照（冷缓存不再同步拉平台），先模拟一次已完成同步。
+	storeAppTagSnapshotSave(app, StoreTypeBinary, &StoreRepoTagsResult{
+		Platform: `cnb`, Source: storeTagSourceGit,
+		Tags: []StoreRepoTag{{Name: `v0.1.18`}, {Name: `0.1.10`}},
+	}, nil)
 	s := &StoreService{}
 	info := s.storeUpgradeInfoFor(storeUpgradeInfoParams{
 		App: app, Installed: &storedata.Installed{Type: StoreTypeBinary},

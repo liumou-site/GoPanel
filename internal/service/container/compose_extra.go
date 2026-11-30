@@ -52,8 +52,12 @@ func (s *Service) composeConfigPath(project string) (string, error) {
 			return strings.TrimSpace(strings.Split(cfg, `,`)[0]), nil
 		}
 	}
-	if file := composeCustomFile(composeCustomDir(project)); file != `` {
-		return file, nil
+	// 回退只接受合法项目名且必须位于 data/compose 下；容器 label 的
+	// project 名来自外部编排，不能直接参与路径拼接。
+	if dir, ok := safeComposeCustomDir(project); ok {
+		if file := composeCustomFile(dir); file != `` {
+			return file, nil
+		}
 	}
 	return ``, nil
 }

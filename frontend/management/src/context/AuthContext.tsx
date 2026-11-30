@@ -27,7 +27,11 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { message } from "antd";
-import { login as apiLogin, logout as apiLogout } from "@/api/auth";
+import {
+  getCurrentUser,
+  login as apiLogin,
+  logout as apiLogout,
+} from "@/api/auth";
 import {
   getEntranceSegment,
   getToken,
@@ -107,12 +111,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoginPathState(lp);
       }
       setToken(result.token);
-      const info = {
+      // 角色必须来自后端正式 RBAC（/user/info），不能在登录响应里伪造
+      // roles:["all"]；查询失败时保留空角色，由后续接口 403 暴露真实权限。
+      let info = {
         id: 0,
         username: result.username || user,
         name: result.name || result.username || user,
-        roles: ["all"],
+        roles: [] as string[],
       };
+      try {
+        const current = await getCurrentUser();
+        info = {
+          ...info,
+          ...current,
+          roles: current.roles ?? [],
+        };
+      } catch (error) {
+        console.warn("[GoPanel] 登录后读取用户角色失败，按空角色处理", error);
+      }
       setTokenState(result.token);
       setUserInfo(info);
       writeUserInfo(info);

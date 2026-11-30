@@ -71,9 +71,9 @@ func TestParseArgsBareSubcommands(t *testing.T) {
 		{"service status", []string{"service", "status"}, app.Options{ServiceAct: "status"}},
 		{"version", []string{"version"}, app.Options{Version: true}},
 		{"upgrade", []string{"upgrade"}, app.Options{UpgradeSet: true}},
-		{"entry", []string{"entry"}, app.Options{Entry: true}},
-		{"reset-entry", []string{"reset-entry"}, app.Options{Reset: true}},
-		{"reset-password", []string{"reset-password"}, app.Options{ResetPW: true}},
+		{"se", []string{"se"}, app.Options{Entry: true}},
+		{"sr", []string{"sr"}, app.Options{Reset: true}},
+		{"rp", []string{"rp"}, app.Options{ResetPW: true}},
 		{"-service 缺动作名标记非法", []string{"-service"}, app.Options{ServiceInvalid: true}},
 		{"裸词 service 缺动作名同样标记非法", []string{"service"}, app.Options{ServiceInvalid: true}},
 	}
@@ -141,7 +141,7 @@ func TestParseArgsPort(t *testing.T) {
 // parseArgs 层面体现为 PortSet / Port 记录显式值；生效链路在 main() 注入。
 // 这里顺带验证 env 非法时不影响解析（告警回落默认发生在 envPortDefault）。
 func TestParseArgsPortIgnoresEnvGarbage(t *testing.T) {
-	t.Setenv("GOPANEL_PORT", "not-a-port")
+	t.Setenv("GOPANEL_SERVER_PORT", "not-a-port")
 	opts := parseArgs([]string{"-p=8080"})
 	if !opts.PortSet || opts.Port != 8080 || opts.PortInvalid {
 		t.Fatalf("显式传参应覆盖非法环境变量: %+v", opts)
@@ -158,15 +158,9 @@ func TestParseArgsEntryFlags(t *testing.T) {
 	}{
 		{"裸 -se", []string{"-se"}, app.Options{Entry: true}},
 		{"双横线 --se", []string{"--se"}, app.Options{Entry: true}},
-		// pflag 迁移修正：-entry 是文档化的 -se 别名（`-se, -entry[=URL]`），
-		// 旧解析器裸写不识别（仅 = 传值形式生效），属实现缺陷；现与文档对齐
-		{"-entry 长名", []string{"-entry"}, app.Options{Entry: true}},
-		{"-entry=1", []string{"-entry=1"}, app.Options{Entry: true}},
 		{"-se=URL 作为站点前缀", []string{"-se=https://panel.example.com"}, app.Options{Entry: true, BaseURL: "https://panel.example.com"}},
 		{"裸 -sr", []string{"-sr"}, app.Options{Reset: true}},
 		{"--sr", []string{"--sr"}, app.Options{Reset: true}},
-		{"-reset-entry=on 视为开关", []string{"-reset-entry=on"}, app.Options{Reset: true}},
-		{"-reset-entry=host:port 作为站点前缀", []string{"-reset-entry=panel:8443"}, app.Options{Reset: true, BaseURL: "panel:8443"}},
 		{"-se 与 -c 混合", []string{"-c=/tmp/a.toml", "-se"}, app.Options{Config: "/tmp/a.toml", Entry: true}},
 		{"-se 与 -version 混合（版本优先由 run 判定）", []string{"-version", "-se"}, app.Options{Version: true, Entry: true}},
 	}
@@ -190,7 +184,6 @@ func TestParseArgsResetPassword(t *testing.T) {
 		{"裸 -rp", []string{"-rp"}, app.Options{ResetPW: true}},
 		{"裸 --rp", []string{"--rp"}, app.Options{ResetPW: true}},
 		{"指定新密码", []string{"-rp=NewPass123"}, app.Options{ResetPW: true, ResetPWValue: "NewPass123"}},
-		{"长名指定新密码", []string{"-reset-password=NewPass123"}, app.Options{ResetPW: true, ResetPWValue: "NewPass123"}},
 		{"用户名加密码", []string{"-rp=admin:NewPass123"}, app.Options{ResetPW: true, ResetPWValue: "admin:NewPass123"}},
 		{"布尔值视为裸参数", []string{"-rp=on"}, app.Options{ResetPW: true}},
 		{"其他参数不受影响", []string{"-c=a.toml", "-rp"}, app.Options{Config: "a.toml", ResetPW: true}},
@@ -260,7 +253,6 @@ func TestParseArgsResetSecurityCode(t *testing.T) {
 		{`裸 -rsc 清除`, []string{`-rsc`}, true, ``},
 		{`-rsc=<新码>`, []string{`-rsc=my-code-1`}, true, `my-code-1`},
 		{`裸词 rsc`, []string{`rsc`}, true, ``},
-		{`长别名带值`, []string{`-reset-security-code=abc12345`}, true, `abc12345`},
 		{`无关参数`, []string{`-version`}, false, ``},
 	}
 	for _, tc := range cases {
@@ -286,7 +278,6 @@ func TestParseArgsUpgrade(t *testing.T) {
 		{"裸 --upgrade", []string{"--upgrade"}, app.Options{UpgradeSet: true}},
 		{"=check", []string{"-upgrade=check"}, app.Options{UpgradeSet: true, Upgrade: "check"}},
 		{"=cancel", []string{"-upgrade=cancel"}, app.Options{UpgradeSet: true, Upgrade: "cancel"}},
-		{"长名 =off", []string{"-update=off"}, app.Options{UpgradeSet: true, Upgrade: "off"}},
 		{"与其它参数共存", []string{"-c=a.toml", "-upgrade=check"}, app.Options{Config: "a.toml", UpgradeSet: true, Upgrade: "check"}},
 	}
 	for _, c := range cases {
@@ -295,5 +286,17 @@ func TestParseArgsUpgrade(t *testing.T) {
 				t.Fatalf("parseArgs(%q) = %+v, want %+v", c.args, got, c.want)
 			}
 		})
+	}
+}
+
+// 历史长别名已经删除，不能再被当成有效命令。
+// 这条负向用例防止后续维护时把 entry / reset-entry 等旧名重新加回别名表。
+func TestParseArgsRejectsRemovedAliases(t *testing.T) {
+	for _, name := range []string{`entry`, `reset-entry`, `disable-entry`, `reset-password`, `reset-security-code`, `update`} {
+		for _, arg := range []string{name, `-` + name, `--` + name} {
+			if got := parseArgs([]string{arg}); got != (app.Options{}) {
+				t.Errorf("已删除别名 %q 仍被解析为 %+v", arg, got)
+			}
+		}
 	}
 }

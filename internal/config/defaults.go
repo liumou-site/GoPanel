@@ -30,7 +30,7 @@ cookie_secure = true
 [db]
 # 默认 sqlite，无需外部数据库；改 mysql / postgres 时补 user/password/host/database
 type = "sqlite"
-file = "%s"
+database = "%s"
 prefix = ""
 debug = false
 
@@ -42,7 +42,7 @@ env = "prod"
 `
 
 // WriteDefaultConfig 配置文件缺失时按模板生成默认主配置（幂等：已存在不覆盖）。
-// sqliteFile 写入 [db].file；为空时用内置相对路径默认值——调用方一般传
+// sqliteFile 写入 [db].database；为空时用内置相对路径默认值——调用方一般传
 // 安装目录 data/gopanel.db 绝对路径，避免排障命令在任意工作目录读错库文件。
 // 文件权限 0600：配置改用 mysql / postgres 时会写入数据库口令，不对外开放读。
 func WriteDefaultConfig(path, sqliteFile string) error {

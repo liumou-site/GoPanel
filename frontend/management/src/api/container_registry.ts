@@ -2,6 +2,7 @@
 
 import { request } from "@/api/client";
 import type {
+  DockerRegistryCheckSettings,
   DockerRegistryInput,
   DockerRegistryItem,
 } from "@/types/container/registry";
@@ -52,5 +53,25 @@ export function checkDockerRegistry(id: number): Promise<DockerRegistryItem> {
     url: "/manager/container/registry_check",
     method: "POST",
     data: { id },
+  });
+}
+
+/** 读取镜像仓库凭据后台定时检测设置 */
+export function getDockerRegistryCheckSettings(): Promise<DockerRegistryCheckSettings> {
+  return request<DockerRegistryCheckSettings>({
+    url: "/manager/container/registry_check_settings",
+    method: "GET",
+  });
+}
+
+/** 保存镜像仓库凭据后台定时检测设置 */
+export function saveDockerRegistryCheckSettings(data: {
+  enabled: boolean;
+  interval_minutes: number;
+}): Promise<DockerRegistryCheckSettings> {
+  return request<DockerRegistryCheckSettings>({
+    url: "/manager/container/registry_check_settings",
+    method: "PUT",
+    data,
   });
 }

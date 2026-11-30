@@ -186,7 +186,7 @@ func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 		defer cancel()
 		for i, image := range tc.images {
 			r.Logf(`（%d/%d）拉取镜像：%s`, i+1, len(tc.images), image)
-			if err := pullViaMirror(pullCtx, cli, image, r); err != nil {
+			if err := s.pullViaMirror(pullCtx, cli, image, r); err != nil {
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}

@@ -32,31 +32,50 @@ type ContainerStat struct {
 	MemLimit      int64 `json:"mem_limit"`       // 内存限额（字节；未设限时为主机总内存）
 }
 
+// containerStatsWorkers 并发采样上限：守护进程每个容器要采两针（间隔 1s），
+// 无上限并行会让 PV 被 N 个容器同时压住，Docker API 也可能被瞬时打满。
+const containerStatsWorkers = 8
+
 // ContainerStats 批量查询容器资源使用率（CPU/内存百分比 + 详情计数）。
 //
 // 使用 IncludePreviousSample 让守护进程采集两份采样，计算 CPU 增量；
 // 容器已停止或引擎暂未返回数据时按 0 处理，不中断整体结果。
-// 各容器并行采样（守护进程内部各自间隔 1s 采集两针），整体耗时约为单容器耗时。
+// 采用固定 worker 池（最多 containerStatsWorkers 个）而非每容器一个 goroutine。
 func (s *Service) ContainerStats(ids []string) ([]ContainerStat, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	// 多引擎纳管时每个容器可能在别的端点（普通用户 rootless Podman / Kiri），
-	// 按容器归属逐条取客户端；单引擎时与旧实现一致。
 	out := make([]ContainerStat, len(ids))
-	var wg sync.WaitGroup
-	for i, id := range ids {
-		wg.Add(1)
-		go func(i int, id string) {
-			defer wg.Done()
-			cli, cerr := s.clientForRef(id)
-			if cerr != nil {
-				out[i] = ContainerStat{ID: id}
-				return
-			}
-			defer func() { _ = cli.Close() }()
-			out[i] = sampleContainerStats(ctx, cli, id)
-		}(i, id)
+	if len(ids) == 0 {
+		return out, nil
 	}
+	workers := containerStatsWorkers
+	if workers > len(ids) {
+		workers = len(ids)
+	}
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for w := 0; w < workers; w++ {
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				id := ids[i]
+				// 多引擎纳管时每个容器可能在别的端点（普通用户 rootless Podman / Kiri），
+				// 按容器归属逐条取客户端；单引擎时与旧实现一致。
+				cli, cerr := s.clientForRef(id)
+				if cerr != nil {
+					out[i] = ContainerStat{ID: id}
+					continue
+				}
+				out[i] = sampleContainerStats(ctx, cli, id)
+				_ = cli.Close()
+			}
+		}()
+	}
+	for i := range ids {
+		jobs <- i
+	}
+	close(jobs)
 	wg.Wait()
 	return out, nil
 }

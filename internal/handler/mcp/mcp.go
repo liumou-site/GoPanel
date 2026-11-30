@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
 	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
@@ -127,8 +128,13 @@ func (h *Handler) dispatch(uid, method string, params json.RawMessage) (any, *rp
 	}
 }
 
-// authUID 校验 API Key 并返回其归属用户；失败返回空串。
+// authUID 返回当前请求用户：优先取 AuthRequired 已认证的上下文（会话 /
+// Bearer 令牌 / API Key 均已通过统一认证链），仅当 MCP 被单独挂载时才回退
+// 到自己校验 API Key。
 func (h *Handler) authUID(c *gin.Context) string {
+	if uid := c.GetString(middleware.CtxUserID); uid != `` {
+		return uid
+	}
 	key := strings.TrimSpace(c.GetHeader(apikey.HeaderName))
 	if key == `` {
 		auth := c.GetHeader(`Authorization`)

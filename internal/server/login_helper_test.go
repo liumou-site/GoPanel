@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/emmansun/gmsm/sm2"
+	"github.com/mojocn/base64Captcha"
 
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 )
@@ -82,10 +83,40 @@ func tryLogin(t *testing.T, e http.Handler, username, password string) *httptest
 	return tryLoginWithCaptcha(t, e, loginAttempt{User: username, Pass: password})
 }
 
+// fetchCaptcha 取一张验证码，并读取默认内存 store 中的答案（仅测试辅助）。
+func fetchCaptcha(t *testing.T, e http.Handler) (string, string) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, `/api/auth/captcha`, nil)
+	withEntrance(req)
+	e.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("获取验证码失败: %d %s", rec.Code, rec.Body.String())
+	}
+	var cr struct {
+		Code int `json:"code"`
+		Data struct {
+			CaptchaID string `json:"captchaID"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &cr); err != nil || cr.Code != 200 || cr.Data.CaptchaID == `` {
+		t.Fatalf("验证码响应异常: %s (err=%v)", rec.Body.String(), err)
+	}
+	code := base64Captcha.DefaultMemStore.Get(cr.Data.CaptchaID, false)
+	if code == `` {
+		t.Fatalf("验证码答案缺失: %s", cr.Data.CaptchaID)
+	}
+	return cr.Data.CaptchaID, code
+}
+
 // tryLoginWithCaptcha 在 tryLogin 基础上附带验证码字段。
-// CaptchaID 为空串时不提交该字段：后端按「验证码接口不可用」跳过校验。
+// 未显式提供 CaptchaID 时自动取一张验证码，并从默认内存 store 读取答案，
+// 因为登录接口不再接受「缺验证码就跳过」的请求。
 func tryLoginWithCaptcha(t *testing.T, e http.Handler, attempt loginAttempt) *httptest.ResponseRecorder {
 	t.Helper()
+	if attempt.CaptchaID == `` {
+		attempt.CaptchaID, attempt.Code = fetchCaptcha(t, e)
+	}
 	rec := httptest.NewRecorder()
 	sm2Req := httptest.NewRequest(http.MethodGet, "/api/auth/sm2-key", nil)
 	withEntrance(sm2Req)
@@ -122,6 +153,7 @@ func tryLoginWithCaptcha(t *testing.T, e http.Handler, attempt loginAttempt) *ht
 // 返回 (会话 cookie 串, 令牌)；格式与 proxyLogin 一致（"name=value; " 拼接）。
 func newLoginSession(t *testing.T, e http.Handler, username, password string) (string, string) {
 	t.Helper()
+	captchaID, captchaCode := fetchCaptcha(t, e)
 	rec := httptest.NewRecorder()
 	sm2Req := httptest.NewRequest(http.MethodGet, "/api/auth/sm2-key", nil)
 	withEntrance(sm2Req)
@@ -140,7 +172,7 @@ func newLoginSession(t *testing.T, e http.Handler, username, password string) (s
 		t.Fatalf("sm2-key 响应异常: %s (err=%v)", rec.Body.String(), err)
 	}
 	cipher := sm2EncryptForLogin(t, kr.Data.PublicKey, kr.Data.EnvKey, password)
-	body, _ := json.Marshal(map[string]string{`user`: username, `pass`: cipher})
+	body, _ := json.Marshal(map[string]string{`user`: username, `pass`: cipher, `captchaId`: captchaID, `code`: captchaCode})
 	req := httptest.NewRequest(http.MethodPost, `/api/login`, bytes.NewReader(body))
 	req.Header.Set(`Content-Type`, `application/json`)
 	withEntrance(req)

@@ -6,6 +6,7 @@ package user
 import (
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
+	rbacrepo "cnb.cool/liumou178/GoPanel/internal/repository/rbac"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -58,7 +59,12 @@ func (r *Repo) CreateFounder(username, password string) error {
 		Online:   `N`,
 		Gender:   `secret`,
 	}
-	return dbx.Create(u).Error
+	if err = dbx.Create(u).Error; err != nil {
+		return err
+	}
+	// 正式 RBAC：首个账号自动绑定内置 admin 角色。没有角色绑定的账号
+	// 在 Authz 下会被拒绝访问，不能依赖「登录成功即全权限」的旧语义。
+	return rbacrepo.New().AssignAdminByUserID(u.Id)
 }
 
 // GetByUsername 按用户名获取（登录校验用）。

@@ -1,6 +1,7 @@
 package loginlock
 
 import (
+	"net"
 	"testing"
 	"time"
 )
@@ -151,5 +152,55 @@ func TestNormalizeIP(t *testing.T) {
 		if got := normalizeIP(in); got != want {
 			t.Errorf("normalizeIP(%q) = %q, 期望 %q", in, got, want)
 		}
+	}
+}
+
+// 过期条目必须从 map 删除，而不是只清字段；否则伪造 IP 可无限撑大内存。
+func TestStateEvictsExpiredEntry(t *testing.T) {
+	now := time.Date(2026, 9, 16, 10, 0, 0, 0, time.Local)
+	s := newTestService(now)
+	s.Failure("10.0.0.20")
+	now = now.Add(11 * time.Minute)
+	s.nowFunc = func() time.Time { return now }
+	if st := s.State("10.0.0.20"); st.Failures != 0 {
+		t.Fatalf("窗口过期后计数应清零: %+v", st)
+	}
+	if len(s.entries) != 0 {
+		t.Fatalf("无有效状态的条目应删除，实际 %d 条", len(s.entries))
+	}
+}
+
+// 管理员查看黑名单不能把「尚未锁定但已累计失败」的计数清掉。
+func TestLockedListKeepsActiveFailureCounts(t *testing.T) {
+	now := time.Date(2026, 9, 16, 10, 0, 0, 0, time.Local)
+	s := newTestService(now)
+	s.Failure("10.0.0.21")
+	s.Failure("10.0.0.21")
+	if got := len(s.LockedList()); got != 0 {
+		t.Fatalf("两次失败不应出现在黑名单，实际 %d", got)
+	}
+	if len(s.entries) != 1 {
+		t.Fatalf("未锁定但仍在窗口内的计数应保留，实际 %d 条", len(s.entries))
+	}
+	if st := s.Failure("10.0.0.21"); st.Failures != 3 {
+		t.Fatalf("第三次失败应累计到 3，实际 %d", st.Failures)
+	}
+}
+
+// 条目硬上限：超过上限时淘汰未锁定旧记录，且保留当前 IP。
+func TestFailureEvictsOverflowEntries(t *testing.T) {
+	now := time.Date(2026, 9, 16, 10, 0, 0, 0, time.Local)
+	s := newTestService(now)
+	for i := 0; i < loginLockMaxEntries; i++ {
+		s.entries[net.IP{10, 1, byte(i / 256), byte(i % 256)}.String()] = &LoginLockState{
+			IP: `x`, Failures: 1, LastFailure: now,
+		}
+	}
+	s.Failure("10.9.9.9")
+	if len(s.entries) > loginLockMaxEntries {
+		t.Fatalf("条目数应受硬上限约束，实际 %d", len(s.entries))
+	}
+	if _, ok := s.entries[`10.9.9.9`]; !ok {
+		t.Fatal("触发淘汰时不应删除当前 IP")
 	}
 }

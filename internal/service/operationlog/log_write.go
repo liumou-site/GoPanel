@@ -39,9 +39,15 @@ type Service struct {
 
 	// 异步写入的生命周期：wg 让退出/测试能等落库收尾，closed 让收尾后的
 	// 写入直接放弃（不再新建 goroutine 去碰可能已关闭的库）。
-	wg     sync.WaitGroup
-	closed bool
+	wg         sync.WaitGroup
+	closed     bool
+	workerOnce sync.Once
+	queue      chan Entry // 有界队列：写库慢时丢弃而不是无限起 goroutine
 }
+
+// operationLogQueueSize 异步日志队列容量。审计日志只尽力而为，队列满时
+// 丢弃并打应用日志，避免写库抖动反向拖垮业务请求或耗尽内存。
+const operationLogQueueSize = 1024
 
 // 单例（中间件在启动期注册，无法逐请求注入依赖）
 var (
@@ -126,24 +132,57 @@ type Entry struct {
 //     闯进下一个 case 的库（症状是 `disk I/O error` / `no such table`，
 //     却报在与日志毫不相干的业务断言上）。
 func (s *Service) Record(e Entry) {
-	if s == nil || !s.Enabled() || !s.begin() {
+	if s == nil || !s.Enabled() {
 		return
 	}
-	go func() {
-		defer s.wg.Done()
-		s.Write(e)
-	}()
+	s.startWorker()
+	if !s.enqueue(e) {
+		logger.Warn(`操作日志队列已满，丢弃一条记录`,
+			zap.String(`path`, e.Path), zap.String(`action`, e.Action))
+	}
 }
 
-// begin 登记一次异步写入；服务已收尾时返回 false（调用方直接放弃）。
-func (s *Service) begin() bool {
+// startWorker 惰性启动单写协程（只启动一次）；关闭后不再启动。
+func (s *Service) startWorker() {
+	s.workerOnce.Do(func() {
+		s.mu.Lock()
+		if s.closed {
+			s.mu.Unlock()
+			return
+		}
+		s.queue = make(chan Entry, operationLogQueueSize)
+		q := s.queue
+		s.wg.Add(1) // 写协程本身的登记
+		s.mu.Unlock()
+		go s.worker(q)
+	})
+}
+
+// worker 串行消费队列；每条记录单独登记，Close 会等队列排空。
+func (s *Service) worker(q <-chan Entry) {
+	defer s.wg.Done()
+	for e := range q {
+		s.Write(e)
+		s.wg.Done()
+	}
+}
+
+// enqueue 在持锁状态下投递，避免与 Close 关闭 channel 竞态；队列满返回 false。
+func (s *Service) enqueue(e Entry) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed {
+	if s.closed || s.queue == nil {
 		return false
 	}
+	// 先登记再投递：避免 worker 极快消费完、Done 先于 Add 执行；队列满时撤销。
 	s.wg.Add(1)
-	return true
+	select {
+	case s.queue <- e:
+		return true
+	default:
+		s.wg.Done()
+		return false
+	}
 }
 
 // Close 停止接收新的异步写入，并等待已登记的写入落库。
@@ -155,7 +194,12 @@ func (s *Service) Close() {
 		return
 	}
 	s.mu.Lock()
-	s.closed = true
+	if !s.closed {
+		s.closed = true
+		if s.queue != nil {
+			close(s.queue)
+		}
+	}
 	s.mu.Unlock()
 	s.wg.Wait()
 }

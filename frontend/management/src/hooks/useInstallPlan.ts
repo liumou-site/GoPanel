@@ -3,7 +3,7 @@
  * 挂载计划与解析后的数据库关联概要，以及按第一步参数重新生成编排
  * （refreshCompose）——与步骤编排、安装提交解耦，收敛状态变更点。
  */
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { planStoreApp } from "@/api/store";
 import type {
   StoreAppItem,
@@ -49,6 +49,9 @@ export function useInstallPlan(
   /** 本次计划的实际变量取值（含渠道镜像 CHANNEL_IMAGE 的最终展开值） */
   const [vars, setVars] = useState<Record<string, string>>({});
 
+  /** 计划请求序号：连续预览/参数快速变化时，旧响应不得覆盖新计划。 */
+  const planSeq = useRef(0);
+
   /** 按第一步参数重新生成编排文件（第二步的展示内容与提交内容都以此为准） */
   const refreshCompose = useCallback(
     async (
@@ -64,6 +67,7 @@ export function useInstallPlan(
       if (!detail) {
         return false;
       }
+      const seq = ++planSeq.current;
       const result = await planStoreApp(
         detail.id,
         values,
@@ -78,6 +82,9 @@ export function useInstallPlan(
         type,
         version,
       );
+      if (seq !== planSeq.current) {
+        return false;
+      }
       // 二进制应用：compose 恒为空，第二步展示下载 / 解压 / systemd 单元计划
       if (result.binary) {
         setBinaryPlan(result.binary);
@@ -125,6 +132,7 @@ export function useInstallPlan(
 
   /** 新开安装向导时重置全部计划相关状态 */
   const resetPlan = useCallback(() => {
+    planSeq.current++;
     setCompose("");
     setGenerated("");
     setBinaryPlan(null);

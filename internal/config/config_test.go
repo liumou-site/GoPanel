@@ -8,22 +8,22 @@ import (
 )
 
 func TestLoadMissingFileUsesEnv(t *testing.T) {
-	t.Setenv("GOPANEL_PORT", "18080")
+	t.Setenv("GOPANEL_SERVER_PORT", "18080")
 	t.Setenv("GOPANEL_DB_TYPE", "sqlite")
-	t.Setenv(EnvDBPath, filepath.Join(t.TempDir(), "gopanel.db"))
+	t.Setenv(EnvDBDatabase, filepath.Join(t.TempDir(), "gopanel.db"))
 
 	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
 	if err != nil {
 		t.Fatalf("文件缺失不应报错: %v", err)
 	}
 	if cfg.Server.Port != 18080 {
-		t.Fatalf("GOPANEL_PORT 未生效: %d", cfg.Server.Port)
+		t.Fatalf("GOPANEL_SERVER_PORT 未生效: %d", cfg.Server.Port)
 	}
 	if cfg.DB.Type != "sqlite" {
 		t.Fatalf("GOPANEL_DB_TYPE 未生效: %q", cfg.DB.Type)
 	}
 	if cfg.DB.Database == "" {
-		t.Fatalf("GOPANEL_DB_PATH 未生效: %q", cfg.DB.Database)
+		t.Fatalf("GOPANEL_DB_DATABASE 未生效: %q", cfg.DB.Database)
 	}
 }
 
@@ -36,8 +36,8 @@ func TestLoadFileThenEnvOverride(t *testing.T) {
 	}
 
 	// 环境变量优先于配置文件
-	t.Setenv("GOPANEL_PORT", "19999")
-	t.Setenv(EnvDBPath, "/data/override.db")
+	t.Setenv("GOPANEL_SERVER_PORT", "19999")
+	t.Setenv(EnvDBDatabase, "/data/override.db")
 
 	cfg, err := Load(path)
 	if err != nil {
@@ -47,12 +47,12 @@ func TestLoadFileThenEnvOverride(t *testing.T) {
 		t.Fatalf("环境变量应覆盖文件端口: %d", cfg.Server.Port)
 	}
 	if cfg.DB.Database != "/data/override.db" {
-		t.Fatalf("GOPANEL_DB_PATH 应覆盖 db.database: %q", cfg.DB.Database)
+		t.Fatalf("GOPANEL_DB_DATABASE 应覆盖 db.database: %q", cfg.DB.Database)
 	}
 }
 
 func TestLoadDefaultsWhenNothingSet(t *testing.T) {
-	t.Setenv("GOPANEL_PORT", "")
+	t.Setenv("GOPANEL_SERVER_PORT", "")
 	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
@@ -99,7 +99,7 @@ func TestEnvSnapshotMasksSecrets(t *testing.T) {
 			if strings.Contains(item.Value, "sup3rsecret") {
 				t.Fatalf("密码未脱敏: %+v", item)
 			}
-		case "GOPANEL_DB_PATH":
+		case "GOPANEL_DB_DATABASE":
 			found++
 			if item.Set || item.Value != "(unset)" {
 				t.Fatalf("未设置变量应标记 (unset): %+v", item)
@@ -113,7 +113,7 @@ func TestEnvSnapshotMasksSecrets(t *testing.T) {
 
 // 配置摘要包含配置文件与端口
 func TestConfigSummary(t *testing.T) {
-	t.Setenv("GOPANEL_PORT", "18081")
+	t.Setenv("GOPANEL_SERVER_PORT", "18081")
 	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)

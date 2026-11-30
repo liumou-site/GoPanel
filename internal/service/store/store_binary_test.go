@@ -402,7 +402,7 @@ unit = "[Service]\nExecStart=${BINARY}"
 }
 
 // TestStoreBinaryResolveVersion 二进制地址版本解析：
-//   - 占位符 ${STORE_APP_VERSION} / 历史别名 ${VERSION} 优先整体替换；
+//   - 占位符 ${STORE_APP_VERSION} 优先整体替换；
 //   - 无占位符时，显式选中版本形 tag 才改写写死的描述版本段（保留 v 前缀风格、
 //     ReplaceAll 覆盖多次出现），未选 tag / 非版本 tag 原样返回。
 func TestStoreBinaryResolveVersion(t *testing.T) {
@@ -416,8 +416,6 @@ func TestStoreBinaryResolveVersion(t *testing.T) {
 		// 占位符写法
 		{`STORE_APP_VERSION 占位符按 tag 解析`, `https://r.example/d/${STORE_APP_VERSION}/app-${ARCH}.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app-${ARCH}.tar.gz`},
 		{`占位符无 tag 用描述版本`, `https://r.example/d/${STORE_APP_VERSION}/app.tar.gz`, `0.1.1`, ``, `https://r.example/d/0.1.1/app.tar.gz`},
-		{`历史 VERSION 别名兼容`, `https://r.example/d/${VERSION}/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app.tar.gz`},
-		{`两种占位符同时出现`, `https://r.example/${VERSION}/${STORE_APP_VERSION}/a.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/v0.2.0/v0.2.0/a.tar.gz`},
 		// 硬编码版本改写（核心回归点：选了 tag 但地址写死描述版本）
 		{`硬编码带 v 改写不重复前缀`, `https://r.example/d/v0.1.1/app-${ARCH}.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app-${ARCH}.tar.gz`},
 		{`硬编码不带 v 去掉 tag 前缀`, `https://r.example/d/0.1.1/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/0.2.0/app.tar.gz`},

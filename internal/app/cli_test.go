@@ -194,7 +194,7 @@ func TestStartupSelfCheckGoesToDBInitLog(t *testing.T) {
 	t.Setenv("GOPANEL_DB_PORT", "5432")
 	t.Setenv("GOPANEL_DB_USER", "gopanel")
 	t.Setenv("GOPANEL_DB_PASSWORD", "sup3rsecret")
-	t.Setenv("GOPANEL_DB_NAME", "gopanel")
+	t.Setenv("GOPANEL_DB_DATABASE", "gopanel")
 
 	logger.Init()
 	defer logger.Close()

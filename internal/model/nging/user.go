@@ -40,7 +40,6 @@ type User struct {
 	LoginFails uint   `gorm:"column:login_fails;not null;default:0" json:"login_fails"`             // 连续登录失败次数
 	Disabled   string `gorm:"size:1;not null;default:'N'" json:"disabled"`                          // 是否禁用（Y/N）
 	Online     string `gorm:"size:1;not null;default:'N'" json:"online"`                            // 是否在线（Y/N）
-	RoleIds    string `gorm:"column:role_ids;type:text;not null" json:"role_ids"`                   // 角色ID列表
 	Created    uint   `gorm:"not null;default:0" json:"created"`                                    // 创建时间（Unix 秒）
 	Updated    uint   `gorm:"not null;default:0" json:"updated"`                                    // 更新时间（Unix 秒）
 	FileSize   uint64 `gorm:"column:file_size;not null;default:0" json:"file_size"`                 // 文件总大小（字节）
@@ -70,49 +69,3 @@ type LoginLog struct {
 
 // TableName 表名
 func (LoginLog) TableName() string { return `nging_login_log` }
-
-// UserRole 用户角色（nging_user_role）
-type UserRole struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id"`                       // 主键ID
-	Name        string `gorm:"size:60;not null" json:"name"`                         // 名称
-	Description string `gorm:"size:255;not null" json:"description"`                 // 描述
-	Created     uint   `gorm:"not null;default:0" json:"created"`                    // 创建时间（Unix 秒）
-	Updated     uint   `gorm:"not null;default:0" json:"updated"`                    // 更新时间（Unix 秒）
-	Disabled    string `gorm:"size:1;not null;default:'N'" json:"disabled"`          // 是否禁用（Y/N）
-	ParentId    uint   `gorm:"column:parent_id;not null;default:0" json:"parent_id"` // 父级角色ID
-}
-
-// TableName 表名
-func (UserRole) TableName() string { return `nging_user_role` }
-
-// UserRolePermission 角色权限（nging_user_role_permission；复合主键 role_id+type）
-type UserRolePermission struct {
-	RoleId     uint   `gorm:"primaryKey;column:role_id" json:"role_id"`               // 角色ID
-	Type       string `gorm:"primaryKey;column:type;size:30" json:"type"`             // 权限类型（menu/api/...）
-	Permission string `gorm:"column:permission;type:text;not null" json:"permission"` // 权限列表
-}
-
-// TableName 表名
-func (UserRolePermission) TableName() string { return `nging_user_role_permission` }
-
-// UserOauth 第三方登录绑定（nging_user_oauth）
-type UserOauth struct {
-	Id           uint   `gorm:"primaryKey;column:id" json:"id"`                                // 主键ID
-	Uid          uint   `gorm:"column:uid;not null;default:0" json:"uid"`                      // 用户ID
-	Name         string `gorm:"size:30;not null;default:''" json:"name"`                       // 名称
-	NickName     string `gorm:"column:nick_name;size:30;not null;default:''" json:"nick_name"` // 昵称
-	UnionId      string `gorm:"column:union_id;size:100;not null;default:''" json:"union_id"`  // UnionID
-	OpenId       string `gorm:"column:open_id;size:100;not null;default:''" json:"open_id"`    // OpenID
-	Type         string `gorm:"size:30;not null;default:'nging'" json:"type"`                  // OAuth 提供商（github/wechat/...）
-	Avatar       string `gorm:"size:200;not null;default:''" json:"avatar"`                    // 头像URL
-	Email        string `gorm:"size:100;not null;default:''" json:"email"`                     // 邮箱地址
-	Mobile       string `gorm:"size:20;not null;default:''" json:"mobile"`                     // 手机号
-	AccessToken  string `gorm:"column:access_token;size:2000;not null;default:''" json:"-"`    // 访问令牌（密文）
-	RefreshToken string `gorm:"column:refresh_token;size:2000;not null;default:''" json:"-"`   // 刷新令牌（密文）
-	Expired      uint   `gorm:"not null;default:0" json:"expired"`                             // 过期时间（Unix 秒）
-	Created      uint   `gorm:"not null;default:0" json:"created"`                             // 创建时间（Unix 秒）
-	Updated      uint   `gorm:"not null;default:0" json:"updated"`                             // 更新时间（Unix 秒）
-}
-
-// TableName 表名
-func (UserOauth) TableName() string { return `nging_user_oauth` }

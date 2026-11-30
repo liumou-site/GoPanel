@@ -87,7 +87,7 @@ func InstallID(dir string) string {
 	if id == `` {
 		return ``
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- data/ 目录需被容器内非 root 组件读取；目录内 install-id 文件本身 0600
+	if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- data/ 目录需被面板服务账号读取；目录内 install-id 文件本身 0600
 		return ``
 	}
 	if err := os.WriteFile(path, []byte(id), 0o600); err != nil {

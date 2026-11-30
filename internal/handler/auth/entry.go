@@ -37,8 +37,8 @@ func (h *Handler) Entry(c *gin.Context) {
 	dbType := strings.ToLower(strings.TrimSpace(h.cfg.DB.Type))
 	dbName := h.cfg.DB.Database
 	if dbType == `sqlite` || dbType == `sqlite3` {
-		if h.cfg.DB.DatabaseFile != `` {
-			dbName = h.cfg.DB.DatabaseFile
+		if h.cfg.DB.Database != `` {
+			dbName = h.cfg.DB.Database
 		}
 		if dbName == `` {
 			dbName = h.cfg.DB.Database

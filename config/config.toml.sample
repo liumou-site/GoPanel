@@ -7,17 +7,16 @@
 #    3. 启动：./GoPanel        （默认自动识别 config/config.toml）
 #
 #  取值优先级（高 → 低）：环境变量 > 命令行参数 > config.toml > 内置默认值
-#  例如同时存在 GOPANEL_PORT=8080 与本文件 server.port=12395 时，最终为 8080。
-#  本文件路径由 GOPANEL_CONFIG 指定（默认 config/config.toml，兼容 GOPANEL_CONF_DIR）。
-#  环境变量同时支持带前缀（GOPANEL_DB_TYPE）与不带前缀（DB_TYPE）两种写法，
-#  同时设置时以带前缀的为准。
+#  例如同时存在 GOPANEL_SERVER_PORT=8080 与本文件 server.port=12395 时，最终为 8080。
+#  本文件路径由 GOPANEL_CONFIG 指定（默认 config/config.toml）。
+#  环境变量只认带 GOPANEL_ 前缀的唯一写法（如 GOPANEL_DB_TYPE）。
 #
 #  部署形态：二进制宿主机安装。本文件为可选配置，全部参数均可由环境变量提供；
 #  不创建 config.toml 时直接使用内置默认值 + 环境变量运行即可。
 
 # ---------- 服务 ----------
 [server]
-port = 12395          # 管理后台监听端口（等价 GOPANEL_PORT / GOPANEL_SERVER_PORT）
+port = 12395          # 管理后台监听端口（等价 GOPANEL_SERVER_PORT）
                       # 默认监听所有接口（0.0.0.0/::）；如需仅本机访问，由宿主机防火墙限制来源网段
 # site_url = ""        # 站点访问地址（域名 / 反向代理部署时的对外地址，如 https://panel.example.com）
 #                      # 仅用于安装完成后打印访问地址：该场景下用网卡 IP 拼出的地址一律不通
@@ -35,7 +34,7 @@ type = "sqlite"
 # SQLite 数据文件路径（相对工作目录，留空则用 data/gopanel.db）
 # 宿主机 systemd 安装建议写**绝对路径**（install.sh 生成的 /etc/gopanel/config.toml
 # 已是绝对路径）：相对路径按工作目录解析，换目录执行 gopanel -se 等排障命令会读错位置
-file = "data/gopanel.db"
+database = "data/gopanel.db"
 # 以下四项仅在 mysql / mariadb / postgres 时生效（连 SQLite 时被忽略）
 user = "root"
 password = ""
@@ -173,4 +172,4 @@ race_download = false
 
 # ---------- 系统 ----------
 [sys]
-env = "prod"          # 运行模式 prod / dev（等价 GOPANEL_ENV / GOPANEL_SYS_ENV）
+env = "prod"          # 运行模式 prod / dev（等价 GOPANEL_SYS_ENV）

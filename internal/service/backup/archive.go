@@ -23,10 +23,11 @@ func tarGzDir(srcDir, dstFile string, excludes ...string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(dstFile), 0o750); err != nil {
 		return ``, err
 	}
-	out, err := os.Create(dstFile) // #nosec G304 -- 路径由备份根目录约束生成
+	out, err := os.OpenFile(dstFile, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) // #nosec G304 -- 路径由备份根目录约束生成
 	if err != nil {
 		return ``, err
 	}
+	_ = out.Chmod(0o600)
 	defer func() { _ = out.Close() }() // #nosec G307 -- 关闭失败通过后续 Sync/错误返回体现
 	gz := gzip.NewWriter(out)
 	tw := tar.NewWriter(gz)
@@ -163,8 +164,15 @@ func extractEntry(hdr *tar.Header, r io.Reader, target string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 			return err
 		}
+		mode := os.FileMode(hdr.Mode & 0o777)
+		// 备份包来自历史归档，可能含 group/other 可写位；还原时收紧，
+		// 避免把 0666/0777 的敏感文件权限带回宿主机。
+		mode &^= 0o022
+		if mode == 0 {
+			mode = 0o600
+		}
 		out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY,
-			os.FileMode(hdr.Mode&0o777)) // #nosec G304 -- 已做穿越校验的目标路径
+			mode) // #nosec G304 -- 已做穿越校验的目标路径
 		if err != nil {
 			return err
 		}
@@ -183,10 +191,11 @@ func tarGzEntries(parent string, entries []string, dstFile string) error {
 	if err := os.MkdirAll(filepath.Dir(dstFile), 0o750); err != nil {
 		return err
 	}
-	out, err := os.Create(dstFile) // #nosec G304 -- 路径由备份根目录约束生成
+	out, err := os.OpenFile(dstFile, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) // #nosec G304 -- 路径由备份根目录约束生成
 	if err != nil {
 		return err
 	}
+	_ = out.Chmod(0o600)
 	defer func() { _ = out.Close() }() // #nosec G307 -- 关闭失败通过后续错误返回体现
 	gz := gzip.NewWriter(out)
 	tw := tar.NewWriter(gz)

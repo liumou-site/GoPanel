@@ -30,7 +30,7 @@ func NormalizeDBType(t string) (string, error) {
 		return DriverSQLite, nil
 	default:
 		return "", fmt.Errorf("不支持的数据库类型 %q（可选值: mysql / mariadb / postgres / sqlite；"+
-			"对应环境变量 DB_TYPE 或 GOPANEL_DB_TYPE）", t)
+			"对应环境变量 GOPANEL_DB_TYPE）", t)
 	}
 }
 
@@ -49,8 +49,6 @@ type DB struct {
 	Port int `mapstructure:"port"`
 	// Database 数据库名（SQLite 时为数据文件路径）
 	Database string `mapstructure:"database"`
-	// DatabaseFile SQLite 数据文件路径（配置文件中可用 db.file，等价 db.database）
-	DatabaseFile string `mapstructure:"file"`
 	// Prefix 数据表前缀（为空时不加前缀）
 	Prefix string `mapstructure:"prefix"`
 	// Debug 是否开启 SQL 调试日志
@@ -76,11 +74,7 @@ func (d *DB) normalize() {
 	}
 	if d.Type == DriverSQLite {
 		if d.Database == "" {
-			if d.DatabaseFile != "" {
-				d.Database = d.DatabaseFile
-			} else {
-				d.Database = DefaultSQLiteFile
-			}
+			d.Database = DefaultSQLiteFile
 		}
 		return
 	}

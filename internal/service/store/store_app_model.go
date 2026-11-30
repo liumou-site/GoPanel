@@ -22,9 +22,9 @@ type storeAppLoad struct {
 
 // fetchStoreAppAt 优先从浅克隆缓存（load.localRoot 非空）读取应用描述。
 func (s *StoreService) fetchStoreAppAt(ctx context.Context, load storeAppLoad, entry StoreEntry) (*StoreAppSpec, error) {
-	file := strings.TrimSpace(entry.File)
-	if file == `` {
-		file = entry.Ident + `.toml`
+	file, err := storeEntryConfigFile(entry)
+	if err != nil {
+		return nil, err
 	}
 	appRaw, err := s.fetchStoreFileAt(ctx, load.repo, file, load.localRoot)
 	if err != nil {

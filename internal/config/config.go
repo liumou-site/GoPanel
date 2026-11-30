@@ -11,8 +11,8 @@
 //
 // 环境变量命名规则：GOPANEL_ + TOML 键名大写（`.` → `_`），例如
 // server.port → GOPANEL_SERVER_PORT、db.database → GOPANEL_DB_DATABASE。
-// 显式接线的变量清单见 env.go 与 bindings.go 的 applyEnvOverrides（含 GOPANEL_DB_NAME /
-// GOPANEL_DB_PORT / GOPANEL_PORT / GOPANEL_ENV 等等价写法与 1Panel 直填的裸名）。
+// 显式接线的变量清单见 env.go 与 bindings.go 的 applyEnvOverrides；只保留唯一
+// GOPANEL_ 前缀写法，不再有历史别名或 1Panel 裸名兜底。
 //
 // 本包是移除 webcore 重构后的配置底座，解析统一使用 viper，不再引入 confl。
 //
@@ -42,11 +42,9 @@ const (
 	EnvConfigFile = "GOPANEL_CONFIG"
 	// EnvVersion 置为 1/true 时等价命令行 -version
 	EnvVersion = "GOPANEL_VERSION"
-	// EnvDBPath SQLite 数据文件路径（兼容别名，映射到 db.database）
-	EnvDBPath = "GOPANEL_DB_PATH"
 	// DefaultPort 默认监听端口（与旧版一致）
 	DefaultPort = 12395
-	// DefaultDBType 未配置 db.type / DB_TYPE / GOPANEL_DB_TYPE 时的默认数据库类型。
+	// DefaultDBType 未配置 db.type / GOPANEL_DB_TYPE 时的默认数据库类型。
 	// 取 SQLite（单文件、零外部依赖），宿主机解压即可启动服务；
 	// 需要 MySQL / PostgreSQL 时显式配置 db.type 或 DB_TYPE 覆盖。
 	DefaultDBType = "sqlite"

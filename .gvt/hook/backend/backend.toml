@@ -357,6 +357,11 @@ enabled = true
 # Recommended check order: before go_vet / go_build.
 # 示例 / Example:
 #   enabled = true
+# 文档信息注解在 internal/app/main.go；裸 `swag init` 会从根 main.go 生成并丢掉
+# title/version/securityDefinitions，必须显式指定入口并开启依赖解析。
+command = "swag"
+args = ["init", "-g", "internal/app/main.go", "-o", "docs", "--parseDependency", "--parseInternal"]
+
 #   command = "swag"
 #   args = ["init", "-g", "cmd/server/main.go", "-o", "docs/swagger"]
 # 是否启用 / Enabled

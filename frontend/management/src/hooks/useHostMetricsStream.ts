@@ -6,13 +6,10 @@
  * 且不再每次重建请求/校验会话。
  *
  * 数据通道：
- *   - 本机：只走 WebSocket，不做 HTTP 轮询兜底（票据失败/断开按退避重试，
- *     超限置 error 由调用方提示并手动重连，保持实时性优先）；
- *   - 远程节点：WS 握手由主节点 `/node/<uuid>/...` 会话链（AuthRequired）把关，
- *     而浏览器 WS 无法携带 Authorization 头、只剩会话 Cookie 一条通道——
- *     Cookie 缺失/过期时握手 401，WS 即失败。此时自动降级为 REST 轮询
- *     （每 10 秒经反代取该节点指标，REST 带 Bearer 令牌不受会话影响），
- *     保证切到子节点后性能数据仍可见；WS 恢复或切回本机后自动退出降级。
+ *   - WS 正常时只走 WebSocket，保持 1 秒级实时性；
+ *   - 本机 / 远程节点 WS 连续失败（票据失败、代理断开、会话 Cookie 失效）
+ *     超过重试上限后，统一降级为 REST 轮询（每 10 秒取一次指标），避免
+ *     仪表盘停在错误态或旧数据；WS 恢复后自动退出降级。
  *
  * 远程节点：选中受管节点后 WS 地址自动带 /node/<uuid> 前缀（见
  * api/client/node.ts 的 nodeScopedWsUrl）——票据经反代 REST 由目标节点签发，
@@ -47,7 +44,7 @@ export interface HostMetricsStream {
   status: HostMetricsStreamStatus;
   /** 指标采集告警（非连接错误） */
   warnings: string[];
-  /** WS 不可用时是否已降级为定期轮询（仅远程节点场景，本机保持仅 WS） */
+  /** WS 不可用时是否已降级为定期轮询（本机与远程节点同一策略） */
   degraded: boolean;
   /** 手动重连（error 后恢复用）：重置重试计数并重新建连 */
   reconnect: () => void;
@@ -83,12 +80,6 @@ export function useHostMetricsStream(
   // 把 "*" 原样当成节点键，票据/指标流在综合视图下就成了连不上的那一路。
   const { current } = useNode();
   const nodeKey = resolveNodeKey(nodeUuid !== "" ? nodeUuid : current?.uuid);
-  // 远程节点（明确选中子节点）时 WS 的会话约束会退化：浏览器 WS 握手无法
-  // 携带 Authorization 头，主节点 `/node/<uuid>/...` 会话链只能靠 Cookie 通过
-  // （AuthRequired），Cookie 缺失/过期时握手 401 而 REST（带 Bearer）不受影响。
-  // 此时降级为 REST 轮询兜底，保证性能数据仍可见。
-  const isRemote = nodeKey !== "";
-
   const wsRef = useRef<WebSocket | null>(null);
   const retryTimerRef = useRef<number | null>(null);
   const retryRef = useRef(0);
@@ -225,11 +216,11 @@ export function useHostMetricsStream(
     };
   }, [connect, closeWs, clearRetryTimer]);
 
-  // WS 连续失败且处于远程节点：降级为 REST 定期轮询（REST 带 Bearer 令牌
-  // 不受会话 Cookie 约束，与节点监控抽屉同一取数口径）；回到本机或 WS 恢复
-  // （status 离开 error）时自动退出降级。
+  // WS 连续失败（本机或远程节点）：降级为 REST 定期轮询。本机请求带会话
+  // Cookie，远程节点请求带 Bearer 令牌；WS 恢复（status 离开 error）时自动
+  // 退出降级，避免两套通道同时刷新。
   useEffect(() => {
-    if (!(status === "error" && isRemote)) {
+    if (status !== "error") {
       setDegraded(false);
       return;
     }
@@ -251,7 +242,7 @@ export function useHostMetricsStream(
       alive = false;
       window.clearInterval(timer);
     };
-  }, [status, isRemote, nodeKey, enabled]);
+  }, [status, nodeKey, enabled]);
 
   return { metrics, status, warnings, degraded, reconnect };
 }

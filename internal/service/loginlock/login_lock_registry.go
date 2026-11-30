@@ -51,11 +51,15 @@ func (s *LoginLockService) LockedList() []LoginLockState {
 	now := s.nowFunc()
 	locked := make([]LoginLockState, 0, len(s.entries))
 	for key, entry := range s.entries {
-		if !entry.LockedAt(now) {
+		// 只清「既未锁定、计数也已归零」的条目；未达阈值的失败计数必须保留，
+		// 否则管理员查看一次黑名单就会把正在累积的爆破计数重置。
+		if s.evictExpiredLocked(entry) {
 			delete(s.entries, key)
 			continue
 		}
-		locked = append(locked, *entry)
+		if entry.LockedAt(now) {
+			locked = append(locked, *entry)
+		}
 	}
 	sort.Slice(locked, func(i, j int) bool { return locked[i].LockedUntil.Before(locked[j].LockedUntil) })
 	return locked
@@ -87,8 +91,9 @@ func (s *LoginLockService) lockedIPs() []string {
 	return ips
 }
 
-// evictExpiredLocked 清除已过期的锁定标记（调用方需持有锁）
-func (s *LoginLockService) evictExpiredLocked(entry *LoginLockState) {
+// evictExpiredLocked 清除已过期的锁定标记与超窗失败计数（调用方需持有锁）。
+// 返回 true 表示条目已无任何有效状态，可安全从 map 删除。
+func (s *LoginLockService) evictExpiredLocked(entry *LoginLockState) bool {
 	now := s.nowFunc()
 	if !entry.LockedUntil.IsZero() && !now.Before(entry.LockedUntil) {
 		entry.LockedUntil = time.Time{}
@@ -96,5 +101,31 @@ func (s *LoginLockService) evictExpiredLocked(entry *LoginLockState) {
 	}
 	if entry.Failures > 0 && entry.LockedUntil.IsZero() && now.Sub(entry.LastFailure) > s.config.FailWindow {
 		entry.Failures = 0
+	}
+	return entry.Failures <= 0 && entry.LockedUntil.IsZero()
+}
+
+// evictOverflowLocked 条目数超过硬上限时淘汰过期记录，仍超限则随机淘汰
+// 未锁定条目（保留当前 key，避免刚写入的失败计数被自己清掉）。
+func (s *LoginLockService) evictOverflowLocked(now time.Time, keep string) {
+	if len(s.entries) <= loginLockMaxEntries {
+		return
+	}
+	for key, entry := range s.entries {
+		if key != keep && s.evictExpiredLocked(entry) {
+			delete(s.entries, key)
+		}
+	}
+	if len(s.entries) <= loginLockMaxEntries {
+		return
+	}
+	for key, entry := range s.entries {
+		if key == keep || entry.LockedAt(now) {
+			continue
+		}
+		delete(s.entries, key)
+		if len(s.entries) <= loginLockMaxEntries/2 {
+			return
+		}
 	}
 }

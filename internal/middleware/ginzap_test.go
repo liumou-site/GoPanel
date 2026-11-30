@@ -3,6 +3,7 @@ package middleware
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -131,5 +132,20 @@ func TestPanicRecovery(t *testing.T) {
 	}
 	if _, ok := e.ContextMap()[`stack`]; !ok {
 		t.Fatal("应记录堆栈")
+	}
+}
+
+func TestSanitizeQueryRedactsCredentials(t *testing.T) {
+	got := sanitizeQuery(`ticket=ws-secret&password=p%40ss&key=plain-key&q=hello&api_key=k&access_token=t`)
+	for _, secret := range []string{`ws-secret`, `p@ss`, `plain-key`, `api_key=k`, `access_token=t`} {
+		if strings.Contains(got, secret) {
+			t.Fatalf("查询串未脱敏: %s", got)
+		}
+	}
+	if !strings.Contains(got, `q=hello`) {
+		t.Fatalf("普通参数应保留: %s", got)
+	}
+	if sanitizeQuery(`bad=%zz`) != `[invalid-query-omitted]` {
+		t.Fatalf("非法查询串不应保留原文")
 	}
 }

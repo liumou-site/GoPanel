@@ -18,24 +18,7 @@
 
 package nging
 
-// nging_config.go 系统设置与验证码表的 GORM 模型（替代 install.sql 建表）。
-
-// Config 系统设置（nging_config；复合主键 key+group，webcore settings 读写）
-type Config struct {
-	Key         string `gorm:"primaryKey;column:key;size:60" json:"key"`        // 配置键名
-	Group       string `gorm:"primaryKey;column:group;size:60" json:"group"`    // 配置分组
-	Label       string `gorm:"size:100;not null;default:''" json:"label"`       // 展示名称
-	Value       string `gorm:"type:text" json:"value"`                          // 配置值
-	Description string `gorm:"size:255;not null;default:''" json:"description"` // 描述说明
-	Type        string `gorm:"size:30;not null;default:''" json:"type"`         // 配置类型（text/number/boolean/...）
-	Sort        uint   `gorm:"not null;default:0" json:"sort"`                  // 排序（越小越靠前）
-	Disabled    string `gorm:"size:1;not null;default:'N'" json:"disabled"`     // 是否禁用（Y/N）
-	Encrypted   string `gorm:"size:1;not null;default:'N'" json:"encrypted"`    // 是否加密存储（Y/N）
-	Updated     uint   `gorm:"not null;default:0" json:"updated"`               // 更新时间（Unix 秒）
-}
-
-// TableName 表名
-func (Config) TableName() string { return `nging_config` }
+// nging_code.go 验证码与发信日志表的 GORM 模型。
 
 // CodeVerification 验证码（nging_code_verification）
 type CodeVerification struct {

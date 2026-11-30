@@ -3,7 +3,10 @@
 // 检测原理：本地镜像的 RepoDigests 记录着上次拉取时的 manifest 摘要，
 // 通过 daemon 的 distribution 接口查询远端仓库当前的 manifest 摘要，
 // 两者不一致即视为有更新——与 `docker pull` 判定「Image is up to date」同源。
-// 私有仓库的认证由 daemon 侧凭据（config.json）处理，面板不做二次配置。
+//
+// 私有仓库的认证不走 daemon config.json：按镜像 host 匹配面板已保存的
+// 仓库凭据，并把 X-Registry-Auth 传给 distribution inspect；拉取更新
+// 同样复用 registry_auth.go 的凭据解析与登录。
 package container
 
 import (
@@ -86,17 +89,28 @@ func (s *Service) CheckImagesUpdate(ids []string) ([]ImageUpdateCheck, error) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			results[i] = checkImageUpdate(ctx, cli, tg.id, tg.tag)
+			auth, aerr := s.registryAuthForImage(tg.tag)
+			if aerr != nil {
+				results[i] = ImageUpdateCheck{ID: tg.id, Ref: tg.tag, Reason: aerr.Error()}
+				return
+			}
+			results[i] = checkImageUpdate(ctx, cli, imageUpdateTarget{id: tg.id, tag: tg.tag}, registryAuthForRef(auth, tg.tag))
 		}(i, tg)
 	}
 	wg.Wait()
 	return results, nil
 }
 
+// imageUpdateTarget 本地镜像标识与用于远端查询的 tag。
+type imageUpdateTarget struct {
+	id  string
+	tag string
+}
+
 // checkImageUpdate 对单个镜像执行远端摘要对比。
-func checkImageUpdate(ctx context.Context, cli *client.Client, id, tag string) ImageUpdateCheck {
-	res := checkImageRefUpdate(ctx, cli, tag, id)
-	res.ID = id
+func checkImageUpdate(ctx context.Context, cli *client.Client, target imageUpdateTarget, registryAuth string) ImageUpdateCheck {
+	res := checkImageRefUpdate(ctx, cli, imageRefTarget{ref: target.tag, inspectRef: target.id}, registryAuth)
+	res.ID = target.id
 	return res
 }
 
@@ -121,18 +135,29 @@ func (s *Service) CheckImageRefUpdateContext(ctx context.Context, ref string) (I
 		return ImageUpdateCheck{}, err
 	}
 	defer func() { _ = cli.Close() }()
-	return checkImageRefUpdate(ctx, cli, ref, ref), nil
+	auth, err := s.registryAuthForImage(ref)
+	if err != nil {
+		return ImageUpdateCheck{}, err
+	}
+	return checkImageRefUpdate(ctx, cli, imageRefTarget{ref: ref, inspectRef: ref}, registryAuthForRef(auth, ref)), nil
+}
+
+// imageRefTarget 远端查询引用与本地 inspect 引用（镜像 ID 或同一引用）。
+type imageRefTarget struct {
+	ref        string
+	inspectRef string
 }
 
 // checkImageRefUpdate 远端摘要对比主体：ref 用于查询仓库，inspectRef 用于
 // 读取本地镜像（镜像 ID 或同一引用均可用）。
-func checkImageRefUpdate(ctx context.Context, cli *client.Client, ref, inspectRef string) ImageUpdateCheck {
+func checkImageRefUpdate(ctx context.Context, cli *client.Client, target imageRefTarget, registryAuth string) ImageUpdateCheck {
+	ref := target.ref
 	res := ImageUpdateCheck{Ref: ref}
 	if ref == `` {
 		res.Reason = `镜像引用为空，无法从仓库检测更新`
 		return res
 	}
-	dist, err := cli.DistributionInspect(ctx, ref, client.DistributionInspectOptions{})
+	dist, err := cli.DistributionInspect(ctx, ref, client.DistributionInspectOptions{EncodedRegistryAuth: registryAuth})
 	if err != nil {
 		logger.Warn(`查询远端镜像摘要失败`, zap.String(`ref`, ref), zap.Error(err))
 		// 原样带出引擎错误：括号里的猜测（未登录 / 仓库不存在）只当提示，不能
@@ -142,7 +167,7 @@ func checkImageRefUpdate(ctx context.Context, cli *client.Client, ref, inspectRe
 	}
 	res.RemoteDigest = dist.Descriptor.Digest.String()
 	// 本地 RepoDigests 记录各仓库拉取时的摘要，任一与远端一致即最新
-	inspect, err := cli.ImageInspect(ctx, inspectRef)
+	inspect, err := cli.ImageInspect(ctx, target.inspectRef)
 	if err != nil {
 		res.Reason = `读取本地镜像摘要失败`
 		return res

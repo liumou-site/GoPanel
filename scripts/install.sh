@@ -98,8 +98,8 @@ GITEE_HOST="${GOPANEL_GITEE_HOST:-https://gitee.com}"
 INSTALL_DIR="${GOPANEL_DIR:-/opt/gopanel}"
 VERSION="${GOPANEL_VERSION:-latest}"
 # 面板监听端口：默认 12395（与主程序 config.DefaultPort 一致）；
-# 环境变量 GOPANEL_PORT 可作默认值，显式 -p/--port 再覆盖之（PANEL_PORT_SET 标记）
-PANEL_PORT="${GOPANEL_PORT:-12395}"
+# 环境变量 GOPANEL_SERVER_PORT 可作默认值，显式 -p/--port 再覆盖之（PANEL_PORT_SET 标记）
+PANEL_PORT="${GOPANEL_SERVER_PORT:-12395}"
 PANEL_PORT_SET=0
 SOURCE="cnb"
 DRY_RUN=0
@@ -638,7 +638,7 @@ cookie_secure = true
 # 默认 sqlite，数据文件在安装目录 data/gopanel.db（绝对路径，不受工作目录影响）
 # 如需改用 mysql / postgres，改为对应类型并填写 user/password/host/database
 type = "sqlite"
-file = "${DB_FILE}"
+database = "${DB_FILE}"
 prefix = ""
 debug = false
 

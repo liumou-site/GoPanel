@@ -45,9 +45,10 @@ type StoreIndex struct {
 
 // StoreEntry 索引中的应用条目（应用元数据均来自 app TOML，此处仅做清单与覆盖）
 type StoreEntry struct {
-	Ident string `toml:"ident"` // 应用标识
-	Name  string `toml:"name"`  // 应用展示名
-	File  string `toml:"file"`  // 描述文件相对路径（空=按 ident 推断）
+	Ident      string `toml:"ident"`       // 应用标识
+	Name       string `toml:"name"`        // 应用展示名
+	File       string `toml:"file"`        // 描述文件路径（相对商店仓库或绝对地址；空=按 ident 推断）
+	ConfigType string `toml:"config_type"` // 配置注册类型：auto（默认）/ store / repository
 }
 
 // StoreRaw 拉取到的原始文件（索引或应用描述）
@@ -79,11 +80,12 @@ func (s *StoreService) loadStoreIndexAt(ctx context.Context, repo *storedata.Rep
 func (s *StoreService) fetchStoreFileAt(ctx context.Context, repo *storedata.Repo,
 	rel, localRoot string) (*StoreRaw, error) {
 	if isStoreRemoteURL(rel) {
-		data, modTime, err := httpGetBytesContext(ctx, rel)
+		target := normalizeStoreConfigURL(rel)
+		data, modTime, err := httpGetBytesContext(ctx, target)
 		if err != nil {
 			return nil, err
 		}
-		return &StoreRaw{BaseURL: rel, Data: data, ModTime: modTime}, nil
+		return &StoreRaw{BaseURL: target, Data: data, ModTime: modTime}, nil
 	}
 	if localRoot != `` {
 		return readStoreFileFromDir(localRoot, rel)

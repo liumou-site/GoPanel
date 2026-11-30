@@ -36,10 +36,11 @@ func (s *localStorage) Put(_ context.Context, localPath, key string) error {
 	}
 	defer func() { _ = src.Close() }() // #nosec G307 -- 读文件，关闭失败不影响正确性
 	tmp := dst + `.part`
-	out, err := os.Create(tmp) // #nosec G304 -- 同上
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) // #nosec G304 -- 同上
 	if err != nil {
 		return err
 	}
+	_ = out.Chmod(0o600)
 	if _, err = io.Copy(out, src); err != nil {
 		_ = out.Close()
 		_ = os.Remove(tmp)
@@ -100,10 +101,11 @@ func copyFile(srcPath, dstPath string) error {
 		return err
 	}
 	tmp := dstPath + `.part`
-	out, err := os.Create(tmp) // #nosec G304 -- 同上
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) // #nosec G304 -- 同上
 	if err != nil {
 		return err
 	}
+	_ = out.Chmod(0o600)
 	if _, err = io.Copy(out, src); err != nil {
 		_ = out.Close()
 		_ = os.Remove(tmp)

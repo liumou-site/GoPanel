@@ -69,7 +69,7 @@ func registerSettingsAndContainerRoutes(authed, api *gin.RouterGroup) {
 // registerAIPlatformRoutes 装配 AI 平台域：资产巡检、助手路由、MCP 端点，
 // 以及数据工具（api_request / MCP）的进程内自调用通道注入。
 // 引擎闭包在请求期才执行，此处注册顺序不影响其可见的路由集合。
-func registerAIPlatformRoutes(authed, api *gin.RouterGroup, engine *gin.Engine) {
+func registerAIPlatformRoutes(authed *gin.RouterGroup, engine *gin.Engine) {
 	// AI 平台资产：内置平台初始化、后台状态/余额巡检与管理接口
 	if err := aiassetsvc.Svc.EnsureBuiltins(); err != nil {
 		logger.Warn(`初始化内置 AI 平台失败`, zap.Error(err))
@@ -77,10 +77,10 @@ func registerAIPlatformRoutes(authed, api *gin.RouterGroup, engine *gin.Engine) 
 	aiassetsvc.Svc.StartStatusLoop()
 	aiassethandler.New(aiassetsvc.Svc).Register(authed.Group(`/aiasset`))
 	aiassistanthandler.New().Register(authed.Group(`/ai`))
-	// MCP 端点：外部 AI 工具经 API Key 鉴权查询面板数据（工具与 /ai 域共用权限开关）。
-	// 与其它外部接入一致，挂在 api 组上受安全入口约束；安全入口开启时
-	// 客户端需在请求头携带 EntranceCode（见 .opencode/skills/gopanel-data/SKILL.md）。
-	mcphandler.New().Register(api.Group(`/mcp`))
+	// MCP 端点：外部 AI 工具经 API Key / 登录会话鉴权查询面板数据。
+	// 挂 authed 链后同时受安全入口、AuthRequired 与 Authz 约束；API Key 走
+	// X-API-Key 或 Authorization: Bearer，和普通接口同一套认证/授权口径。
+	mcphandler.New().Register(authed.Group(`/mcp`))
 	// 数据工具经真实路由链执行（含 RBAC 与入口守卫语义）
 	aiassistantsvc.SetInvoker(aiassistantsvc.NewInvoker(engine))
 }

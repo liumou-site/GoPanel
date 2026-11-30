@@ -29,11 +29,12 @@ const (
 
 // pullSitesParams 一次多站拉取的入参（并行竞速 / 串行兜底共用）。
 type pullSitesParams struct {
-	ctx     context.Context // 任务上下文（取消即中止全部站点）
-	cli     *client.Client  // 引擎客户端
-	image   string          // 正式引用（拉完要改回到的那个）
-	mirrors []string        // 候选镜像站（主机[:端口]，已去重）
-	runner  *tasksvc.Runner // 任务日志
+	ctx     context.Context   // 任务上下文（取消即中止全部站点）
+	cli     *client.Client    // 引擎客户端
+	image   string            // 正式引用（拉完要改回到的那个）
+	mirrors []string          // 候选镜像站（主机[:端口]，已去重）
+	runner  *tasksvc.Runner   // 任务日志
+	auth    *registryAuthInfo // 与正式引用匹配的仓库凭据（站不同则不携带）
 }
 
 // isDockerHubImage 引用是否走 Docker Hub（镜像站只代理 Hub；显式 docker.io
@@ -87,7 +88,7 @@ func pullViaMirrorRace(p *pullSitesParams) error {
 		started = append(started, mirror)
 		go func(mirror, ref string) {
 			logger := &prefixedProgress{inner: p.runner, prefix: mirror}
-			ch <- outcome{mirror: mirror, ref: ref, err: pullImageWithProgress(raceCtx, p.cli, ref, logger)}
+			ch <- outcome{mirror: mirror, ref: ref, err: pullImageWithProgress(raceCtx, p.cli, pullTarget{image: ref, registryAuth: registryAuthForRef(p.auth, ref)}, logger)}
 		}(mirror, ref)
 	}
 	if len(started) == 0 {
@@ -143,7 +144,7 @@ func pullViaMirrorSerial(p *pullSitesParams) error {
 			continue
 		}
 		p.runner.Logf(`经镜像站 %s 拉取：%s`, mirror, ref)
-		err := pullImageWithProgress(p.ctx, p.cli, ref, p.runner)
+		err := pullImageWithProgress(p.ctx, p.cli, pullTarget{image: ref, registryAuth: registryAuthForRef(p.auth, ref)}, p.runner)
 		if err == nil {
 			cleanupLosingRefs(p.ctx, p.cli, p.image, attempted)
 			return adoptPulledImage(&adoptPulledImageParams{

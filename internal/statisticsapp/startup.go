@@ -70,13 +70,13 @@ func logDBReady(openCost, migrateCost time.Duration) {
 	)
 }
 
-// logServing 监听前的最后一条日志：把容器内监听地址与探活地址写明白 ——
-// 「服务访问不了」时先对这两项：进程是否真在监听、宿主机映射是否指向同一端口。
+// logServing 监听前的最后一条日志：把监听地址与探活地址写明白——
+// 「服务访问不了」时先对这两项：进程是否真在监听、外部访问是否被防火墙拦截。
 // 注意这里是「准备监听」：绑定结果由 server.Run 紧接着输出（失败会带原因报错）。
 func logServing(port int) {
 	logger.Info(`统计端准备监听`,
 		zap.String(`addr`, fmt.Sprintf(`0.0.0.0:%d`, port)),
 		zap.String(`healthz`, fmt.Sprintf(`http://127.0.0.1:%d/healthz`, port)),
-		zap.String(`hint`, `容器内监听全部网卡；宿主机能否访问取决于 docker-compose 的 ports 映射与防火墙`),
+		zap.String(`hint`, `监听全部网卡；外部能否访问取决于宿主机防火墙规则`),
 	)
 }

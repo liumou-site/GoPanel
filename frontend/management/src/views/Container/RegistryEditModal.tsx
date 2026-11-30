@@ -150,13 +150,18 @@ export default function RegistryEditModal({
               name="username"
               label="用户名"
               rules={[{ required: true, message: "请输入用户名" }]}
+              extra="CNB 制品库固定填 cnb；其它仓库填实际用户名"
             >
               <Input maxLength={100} autoComplete="off" />
             </Form.Item>
             <Form.Item
               name="password"
               label={editing ? "密码" : "密码"}
-              extra={editing ? "留空表示保持原密码不变" : undefined}
+              extra={
+                editing
+                  ? "CNB 等制品库请填访问令牌；留空表示保持原密码不变"
+                  : "CNB 等制品库请填访问令牌（Token），不是登录密码"
+              }
             >
               <Input.Password
                 maxLength={100}

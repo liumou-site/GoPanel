@@ -16,12 +16,12 @@ func (c *Config) Summary() string {
 // EnvKeys 启动自检列表：所有参与启动的环境变量（未设置时也会列出）。
 // 用于排障时一眼看出「变量没设置」还是「设置了但优先级 / 键名不对」。
 var EnvKeys = []string{
-	"GOPANEL_ENV",
+	EnvSysEnv,
 	EnvConfigFile,
-	"GOPANEL_PORT",
+	EnvServerPort,
 	"GOPANEL_DB_TYPE", "GOPANEL_DB_HOST", "GOPANEL_DB_PORT",
-	"GOPANEL_DB_USER", "GOPANEL_DB_PASSWORD", "GOPANEL_DB_NAME",
-	"GOPANEL_DB_PREFIX", "GOPANEL_DB_DEBUG", EnvDBPath,
+	"GOPANEL_DB_USER", "GOPANEL_DB_PASSWORD", EnvDBDatabase,
+	"GOPANEL_DB_PREFIX", "GOPANEL_DB_DEBUG",
 	"GOPANEL_LOG_LEVEL", "GOPANEL_LOG_FILE_LEVEL", "GOPANEL_LOG_OUTPUT", "GOPANEL_LOG_DIR",
 	// 安装统计：统计端端口 / 数据共享 / 上报地址
 	EnvStatisticsPort, EnvStatisticsShare, EnvStatisticsRemoteURL,

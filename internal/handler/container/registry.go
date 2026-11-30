@@ -143,6 +143,44 @@ func (h *Handler) RegistryCheck(c *gin.Context) {
 	response.OK(c, item)
 }
 
+// RegistryCheckSettings 读取镜像仓库凭据定时检测设置。
+//
+// @Summary 镜像仓库凭据定时检测设置
+// @Description 返回后台定时检测的开关与周期
+// @Tags container
+// @Produce json
+// @Success 200 {object} response.Body "操作成功（data 为 settings）"
+// @Router /manager/container/registry_check_settings [get]
+func (h *Handler) RegistryCheckSettings(c *gin.Context) {
+	response.OK(c, containersvc.RegistryCheckSettingsGet())
+}
+
+// RegistryCheckSettingsSave 保存镜像仓库凭据定时检测设置。
+//
+// @Summary 保存镜像仓库凭据定时检测设置
+// @Description 更新后台定时检测的开关与周期（周期 5~1440 分钟）
+// @Tags container
+// @Accept json
+// @Produce json
+// @Success 200 {object} response.Body "操作成功（data 为 settings）"
+// @Failure 400 {object} response.Body "参数错误"
+// @Router /manager/container/registry_check_settings [put]
+func (h *Handler) RegistryCheckSettingsSave(c *gin.Context) {
+	in := &containersvc.RegistryCheckSettings{}
+	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, `参数错误`)
+		return
+	}
+	settings, err := containersvc.RegistryCheckSettingsUpdate(in)
+	if err != nil {
+		response.ServerError(c, `保存镜像仓库检测设置失败: `+err.Error())
+		return
+	}
+	containersvc.GlobalRegistryCheckScheduler.Wake()
+	response.OK(c, settings)
+}
+
 // registryRespondError 仓库领域错误统一映射（已写响应时返回 true）。
 func registryRespondError(c *gin.Context, err error, action string) {
 	switch {

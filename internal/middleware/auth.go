@@ -17,6 +17,9 @@ import (
 
 // ContextKey 请求上下文键。
 const (
+	// CtxUserID 当前登录用户标识。历史命名沿用「ID」，但登录链路
+	// （TokenManager.Issue / SessionManager.SetUser / apikey.CreatedBy）
+	// 写入的是唯一用户名，RBAC 与各 handler 均按此口径消费。
 	CtxUserID = "ctx_user_id"
 	CtxUser   = "ctx_user"
 )
@@ -48,6 +51,14 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 		uid := ""
 		if token := bearerToken(c); token != "" {
 			uid = tm.Resolve(token)
+			// Authorization: Bearer 同时兼容 API Key（MCP / 外部工具常只支持
+			// 这一种头写法）。先按登录令牌解析，失败再按 API Key 校验；两者
+			// 使用不同前缀，不会把合法 JWT 误判成 Key。
+			if uid == "" {
+				if keyUID, ok := apikey.Verify(token, c.ClientIP()); ok {
+					uid = keyUID
+				}
+			}
 		}
 		if uid == "" {
 			uid = sm.GetUserID(c.Request)

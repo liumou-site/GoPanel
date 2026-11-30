@@ -234,11 +234,9 @@ host 模式只保证 guacd 与**面板所在 netns** 一致。按顺序核对：
    先停掉它再重连，让面板自己拉起：
    `systemctl --user stop vino-server 2>/dev/null; pkill -f x11vnc`
    （外部 VNC 无法关停时，才需要把 `[desktop] vnc_password` 配成它的实际口令。）
-2. **面板自己也在容器里**（安装脚本的 Docker 形态常见）：
-   `docker ps --format '{{.Names}}\t{{.Image}}' | grep -i gopanel`
-   有输出说明 x11vnc 起在面板容器内，它的 `127.0.0.1` 对 host 网络的 guacd 不可见。
-   让 guacd 复用面板 netns（`--network container:<面板容器名>`），或把面板也改成
-   host 网络。面板原生运行在宿主时不存在这个问题。
+2. **面板只支持宿主机部署**：GoPanel 自身不提供容器镜像，也不做容器内
+   网络/挂载适配。若 `docker ps | grep -i gopanel` 能看到面板容器，说明使用了
+   不受支持的第三方封装；请改为宿主机二进制 + systemd 安装，再排查本问题。
 3. **`vnc_addr_for_guacd` 残留了旧值**：例如照旧文档填了 `172.17.0.1:5900`，而麒麟
    用 Podman 根本没有这块网卡 → `vncBindHost()` 回退 `-localhost`，guacd 却仍去连
    172.17.0.1。临时注释掉该行、重启面板，让两边都回到 `127.0.0.1` 再试。

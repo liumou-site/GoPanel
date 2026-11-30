@@ -49,6 +49,29 @@ func composeCustomPath(name string) string {
 	return filepath.Join(composeCustomDir(name), `docker-compose.yml`)
 }
 
+// safeComposeCustomDir 返回项目目录，并确认目录名是合法项目名且确实落在
+// data/compose 之下。用于「容器 label 缺失时按约定路径回退」的场景：外部
+// 编排项目名来自 Docker label，不能直接拼路径，否则 `..` 可穿越到面板任意目录。
+func safeComposeCustomDir(project string) (string, bool) {
+	project = strings.TrimSpace(project)
+	if !composeNamePattern.MatchString(project) {
+		return ``, false
+	}
+	root, err := filepath.Abs(composeCustomRoot())
+	if err != nil {
+		return ``, false
+	}
+	dir, err := filepath.Abs(composeCustomDir(project))
+	if err != nil {
+		return ``, false
+	}
+	rel, err := filepath.Rel(root, dir)
+	if err != nil || rel == `..` || strings.HasPrefix(rel, `..`+string(filepath.Separator)) {
+		return ``, false
+	}
+	return dir, true
+}
+
 // composeCustomFile 项目目录内实际存在的 compose 文件路径（无则空串）
 func composeCustomFile(dir string) string {
 	for _, name := range composeCustomFileNames {

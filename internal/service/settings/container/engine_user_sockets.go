@@ -177,7 +177,7 @@ func ownerOfSocketPath(path string) string {
 	return `root`
 }
 
-// usernameOfUID 将 uid 转成用户名；查不到时退回 uid 字符串（容器内常见）。
+// usernameOfUID 将 uid 转成用户名；查不到时退回 uid 字符串。
 func usernameOfUID(uid string) string {
 	if u, err := user.LookupId(uid); err == nil && strings.TrimSpace(u.Username) != `` {
 		return u.Username

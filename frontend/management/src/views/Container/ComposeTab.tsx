@@ -4,12 +4,7 @@
  * 底部编排 YAML 编辑（保存）/ 编排日志 / 环境变量。
  */
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Empty, Space, Tag, message } from "antd";
-import {
-  DeleteOutlined,
-  FolderOpenOutlined,
-  FolderOutlined,
-} from "@ant-design/icons";
+import { Card, Empty, Space, Tag, message } from "antd";
 import {
   dockerComposeAction,
   getDockerComposePorts,
@@ -24,11 +19,12 @@ import UninstallModal from "../Store/UninstallModal";
 import ComposeContainers from "./ComposeContainers";
 import ComposeCreateModal from "./ComposeCreateModal";
 import ComposeProjectList from "./ComposeProjectList";
-import ComposeRecreate from "./ComposeRecreate";
+import ComposeDetailActions from "./ComposeDetailActions";
 import { confirmComposeDelete } from "./composeDelete";
 import { findStoreInstall, loadStoreInstalled } from "./composeStoreMatch";
 import ComposeDirDrawer from "./ComposeDirDrawer";
 import ComposeEditor from "./ComposeEditor";
+import EngineScopeTip from "./EngineScopeTip";
 import TaskProgressModal from "./TaskProgressModal";
 import { statusMeta } from "./composeMeta";
 import { useComposeFileJump } from "./useComposeFileJump";
@@ -151,148 +147,107 @@ export default function ComposeTab() {
   };
 
   return (
-    <div style={{ display: "flex", gap: 16 }}>
-      <ComposeProjectList
-        projects={projects}
-        selected={selected}
-        loading={loading}
-        onSelect={setSelected}
-        onRefresh={loadProjects}
-        onCreate={() => setCreateOpen(true)}
-      />
-
-      {/* 右侧详情 */}
-      <Card
-        size="small"
-        style={{ flex: 1, minWidth: 0 }}
-        title={
-          current ? (
-            <Space>
-              <span style={{ fontWeight: 600 }}>{current.name}</span>
-              <Tag color={statusMeta[current.status]?.color || "default"}>
-                {statusMeta[current.status]?.label || current.status}
-              </Tag>
-              {currentStoreInstall && <Tag color="blue">商店应用</Tag>}
-            </Space>
-          ) : (
-            "编排详情"
-          )
-        }
-        extra={
-          current && (
-            <Space>
-              <Button
-                size="small"
-                icon={<FolderOpenOutlined />}
-                onClick={() => setDirOpen(true)}
-              >
-                目录
-              </Button>
-              <Button
-                size="small"
-                icon={<FolderOutlined />}
-                title="在文件管理中打开该编排目录"
-                onClick={() => jumpToFileManager(current.name)}
-              >
-                文件管理
-              </Button>
-              {current.status !== "running" && (
-                <Button
-                  size="small"
-                  type="primary"
-                  loading={acting === current.name + "start"}
-                  onClick={() => handleAction(current.name, "start")}
-                >
-                  启动
-                </Button>
-              )}
-              {current.status === "running" && (
-                <Button
-                  size="small"
-                  loading={acting === current.name + "stop"}
-                  onClick={() => handleAction(current.name, "stop")}
-                >
-                  停止
-                </Button>
-              )}
-              <ComposeRecreate
-                key={current.name}
-                project={current.name}
-                onFinished={loadProjects}
-              />
-              <Button
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                title={
-                  currentStoreInstall
-                    ? "该编排来自应用商店，将进入应用卸载流程"
-                    : undefined
-                }
-                onClick={handleDelete}
-              >
-                删除
-              </Button>
-            </Space>
-          )
-        }
-      >
-        {!current ? (
-          <Empty description="请选择左侧编排项目" />
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {/* 访问地址条并入容器表格头部（与「刷新」同排），不再单独占一行 */}
-            <ComposeContainers
-              project={current.name}
-              ports={ports}
-              accessAddress={accessAddress}
-              proxyUrls={currentStoreInstall?.proxy_urls ?? []}
-            />
-            <ComposeEditor
-              project={current.name}
-              onSaved={() => {
-                loadProjects();
-                refreshPorts(current.name);
-              }}
-            />
-          </div>
-        )}
-      </Card>
-      {current && (
-        <ComposeDirDrawer
-          open={dirOpen}
-          project={current.name}
-          onClose={() => setDirOpen(false)}
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <EngineScopeTip resources="编排项目" />
+      <div style={{ display: "flex", gap: 16 }}>
+        <ComposeProjectList
+          projects={projects}
+          selected={selected}
+          loading={loading}
+          onSelect={setSelected}
+          onRefresh={loadProjects}
+          onCreate={() => setCreateOpen(true)}
         />
-      )}
-      <ComposeCreateModal
-        open={createOpen}
-        onCancel={() => setCreateOpen(false)}
-        onCreated={(name, taskId) => {
-          setCreateOpen(false);
-          setCreateTask({ name, taskId });
-        }}
-      />
-      <TaskProgressModal
-        taskId={createTask?.taskId ?? null}
-        title={createTask ? `创建编排：${createTask.name}` : ""}
-        onClose={() => {
-          const name = createTask?.name;
-          setCreateTask(null);
-          loadProjects();
-          if (name) setSelected(name);
-        }}
-      />
-      <UninstallModal
-        open={!!uninstallRecord}
-        record={uninstallRecord}
-        onClose={() => setUninstallRecord(null)}
-        onSuccess={() => {
-          setUninstallRecord(null);
-          setSelected("");
-          loadProjects();
-        }}
-      />
+
+        {/* 右侧详情 */}
+        <Card
+          size="small"
+          style={{ flex: 1, minWidth: 0 }}
+          title={
+            current ? (
+              <Space>
+                <span style={{ fontWeight: 600 }}>{current.name}</span>
+                <Tag color={statusMeta[current.status]?.color || "default"}>
+                  {statusMeta[current.status]?.label || current.status}
+                </Tag>
+                {currentStoreInstall && <Tag color="blue">商店应用</Tag>}
+              </Space>
+            ) : (
+              "编排详情"
+            )
+          }
+          extra={
+            current && (
+              <ComposeDetailActions
+                current={current}
+                storeInstall={currentStoreInstall}
+                acting={acting}
+                onDir={() => setDirOpen(true)}
+                onJump={() => jumpToFileManager(current.name)}
+                onAction={handleAction}
+                onFinished={loadProjects}
+                onDelete={handleDelete}
+              />
+            )
+          }
+        >
+          {!current ? (
+            <Empty description="请选择左侧编排项目" />
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              {/* 访问地址条并入容器表格头部（与「刷新」同排），不再单独占一行 */}
+              <ComposeContainers
+                project={current.name}
+                ports={ports}
+                accessAddress={accessAddress}
+                proxyUrls={currentStoreInstall?.proxy_urls ?? []}
+              />
+              <ComposeEditor
+                project={current.name}
+                onSaved={() => {
+                  loadProjects();
+                  refreshPorts(current.name);
+                }}
+              />
+            </div>
+          )}
+        </Card>
+        {current && (
+          <ComposeDirDrawer
+            open={dirOpen}
+            project={current.name}
+            onClose={() => setDirOpen(false)}
+          />
+        )}
+        <ComposeCreateModal
+          open={createOpen}
+          onCancel={() => setCreateOpen(false)}
+          onCreated={(name, taskId) => {
+            setCreateOpen(false);
+            setCreateTask({ name, taskId });
+          }}
+        />
+        <TaskProgressModal
+          taskId={createTask?.taskId ?? null}
+          title={createTask ? `创建编排：${createTask.name}` : ""}
+          onClose={() => {
+            const name = createTask?.name;
+            setCreateTask(null);
+            loadProjects();
+            if (name) setSelected(name);
+          }}
+        />
+        <UninstallModal
+          open={!!uninstallRecord}
+          record={uninstallRecord}
+          onClose={() => setUninstallRecord(null)}
+          onSuccess={() => {
+            setUninstallRecord(null);
+            setSelected("");
+            loadProjects();
+          }}
+        />
+      </div>
     </div>
   );
 }

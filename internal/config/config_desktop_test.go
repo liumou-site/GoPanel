@@ -62,7 +62,7 @@ func TestValidateDesktopGuacdViewAddr(t *testing.T) {
 // TestLoadDesktopGuacdViewAddrEnv 环境变量必须真正接上线（改配置不生效的第二常见形状）。
 func TestLoadDesktopGuacdViewAddrEnv(t *testing.T) {
 	t.Setenv(`GOPANEL_DB_TYPE`, `sqlite`)
-	t.Setenv(EnvDBPath, filepath.Join(t.TempDir(), `gopanel.db`))
+	t.Setenv(EnvDBDatabase, filepath.Join(t.TempDir(), `gopanel.db`))
 	t.Setenv(`GOPANEL_DESKTOP_VNC_ADDR_FOR_GUACD`, `172.17.0.1:5900`)
 
 	cfg, err := Load(filepath.Join(t.TempDir(), `not-exist.toml`))

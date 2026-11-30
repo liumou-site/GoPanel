@@ -1,0 +1,21 @@
+package rbac
+
+import "testing"
+
+// 新 RBAC 表名是当前实现规范；与旧 nging_user_role* 明确区分。
+func TestTableNames(t *testing.T) {
+	cases := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"Role", (Role{}).TableName(), "auth_role"},
+		{"RolePermission", (RolePermission{}).TableName(), "auth_role_permission"},
+		{"UserRole", (UserRole{}).TableName(), "auth_user_role"},
+	}
+	for _, tc := range cases {
+		if tc.got != tc.want {
+			t.Errorf("%s.TableName() = %q，期望 %q", tc.name, tc.got, tc.want)
+		}
+	}
+}

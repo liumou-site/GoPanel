@@ -13,15 +13,26 @@ import (
 // stubStorePortProbe 替换端口占用探测与占用者查询，返回还原函数。
 func stubStorePortProbe(t *testing.T, busy map[string]bool, owner string, self bool) {
 	t.Helper()
-	oldBusy, oldLookup := storeHostPortBusy, storePortOwnerLookup
+	oldBusy, oldOwners := storeHostPortBusy, storePortOwners
 	t.Cleanup(func() {
-		storeHostPortBusy, storePortOwnerLookup = oldBusy, oldLookup
+		storeHostPortBusy, storePortOwners = oldBusy, oldOwners
 	})
 	storeHostPortBusy = func(port int, protocol string) bool {
 		return busy[protocol+`/`+strconv.Itoa(port)]
 	}
-	storePortOwnerLookup = func(_ string, _ int, _ string) (string, bool) {
-		return owner, self
+	storePortOwners = func(_ string) map[string]storePortOwner {
+		if owner == `` {
+			return nil
+		}
+		out := map[string]storePortOwner{}
+		for key := range busy {
+			parts := strings.SplitN(key, `/`, 2)
+			if len(parts) != 2 {
+				continue
+			}
+			out[parts[1]+`/`+parts[0]] = storePortOwner{Name: owner, Self: self}
+		}
+		return out
 	}
 }
 

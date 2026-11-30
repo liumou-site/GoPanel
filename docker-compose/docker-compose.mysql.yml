@@ -37,7 +37,7 @@ services:
       GOPANEL_DB_PORT: "3306"
       GOPANEL_DB_USER: ${MYSQL_USER:-gopanel}
       GOPANEL_DB_PASSWORD: ${MYSQL_PASSWORD:-gopanel-change-me}
-      GOPANEL_DB_NAME: ${MYSQL_DATABASE:-gopanel_statistics}
+      GOPANEL_DB_DATABASE: ${MYSQL_DATABASE:-gopanel_statistics}
       GOPANEL_DB_CHARSET: utf8mb4
       # 数据库容器晚于本进程就绪时的建连重试（默认次数偏少）
       GOPANEL_DB_RETRY: "10"

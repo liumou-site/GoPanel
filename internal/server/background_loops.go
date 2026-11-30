@@ -16,4 +16,7 @@ func bootBackgroundLoops(cfg *config.Config) {
 	bootBackupCenter()
 	// Docker 概览：动态数据每分钟后台刷新，GET 接口只读内存缓存
 	containersvc.Svc.StartRefreshLoop()
+	// 镜像仓库凭据定时检测：默认关闭，开关与周期由镜像仓库页面保存；
+	// 启动后延迟一轮执行，检测结果复用列表里的 status / message。
+	containersvc.GlobalRegistryCheckScheduler.Start()
 }

@@ -17,6 +17,7 @@ package auth
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
@@ -86,6 +87,10 @@ func (h *Handler) Captcha(c *gin.Context) {
 	// 验证码 ID 是一次性凭证：一旦被任何中间层（浏览器/反代/CDN）缓存复用，
 	// 用户就会拿着已消费的 ID 反复提交，表现为「怎么输都验证码错误」。
 	c.Header(`Cache-Control`, `no-store`)
+	if h.captcha == nil {
+		response.Error(c, http.StatusServiceUnavailable, "验证码服务不可用")
+		return
+	}
 	id, b64, err := h.captcha.Generate()
 	if err != nil {
 		_ = c.Error(err)

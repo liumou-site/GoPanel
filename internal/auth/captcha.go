@@ -3,11 +3,15 @@ package auth
 
 import (
 	"crypto/subtle"
+	"errors"
 	"image/color"
 	"strings"
 
 	"github.com/mojocn/base64Captcha"
 )
+
+// ErrCaptchaUnavailable 验证码生成/校验依赖不可用（存储或绘制驱动缺失）。
+var ErrCaptchaUnavailable = errors.New(`验证码服务不可用`)
 
 // Captcha 验证码服务：生成图片验证码并校验。
 type Captcha struct {
@@ -39,8 +43,26 @@ func NewCaptcha() *Captcha {
 	return &Captcha{store: base64Captcha.DefaultMemStore, gen: driver}
 }
 
+// NewCaptchaWithStore 使用指定存储创建验证码服务。
+//
+// 生产固定用 NewCaptcha；该构造器用于显式注入存储实现（测试、未来集中式
+// 存储切换）。store 为 nil 时服务处于不可用状态，登录侧必须拒绝密码登录。
+func NewCaptchaWithStore(store base64Captcha.Store) *Captcha {
+	c := NewCaptcha()
+	c.store = store
+	return c
+}
+
+// Available 报告验证码服务是否具备生成与校验能力。
+func (c *Captcha) Available() bool {
+	return c != nil && c.store != nil && c.gen != nil
+}
+
 // Generate 生成验证码，返回 id 与 base64 图片数据。
 func (c *Captcha) Generate() (id, b64 string, err error) {
+	if !c.Available() {
+		return ``, ``, ErrCaptchaUnavailable
+	}
 	capt := base64Captcha.NewCaptcha(c.gen, c.store)
 	id, b64, _, err = capt.Generate()
 	return
@@ -63,6 +85,10 @@ const (
 	VerifyExpired
 	// VerifyMismatch 答案与图片不符
 	VerifyMismatch
+	// VerifyUnavailable 验证码服务不可用（存储/驱动缺失）
+	//
+	// 登录侧必须把该结论映射为「拒绝密码登录」，不能降级为无验证码放行。
+	VerifyUnavailable
 )
 
 // Verify 校验验证码；校验后即失效（一次性）。
@@ -77,6 +103,9 @@ func (c *Captcha) Verify(id, answer string) bool {
 // 未填写验证码时不消费：用户只是漏填，留着重试比强迫换图更友好。
 // 答案比较走常数时间，避免按字节比较泄漏答案前缀。
 func (c *Captcha) VerifyDetail(id, answer string) VerifyResult {
+	if !c.Available() {
+		return VerifyUnavailable
+	}
 	answer = strings.TrimSpace(answer)
 	if strings.TrimSpace(id) == `` || answer == `` {
 		return VerifyNoCode

@@ -207,3 +207,43 @@ func TestMaskKey(t *testing.T) {
 		t.Error(`空值 / 短值掩码不符`)
 	}
 }
+
+// TestUntarClampsWorldWritableMode 历史归档里的 0666/0777 文件还原时必须收紧，
+// 不能把 group/other 可写权限带回宿主机。
+func TestUntarClampsWorldWritableMode(t *testing.T) {
+	pkg := filepath.Join(t.TempDir(), `mode.tar.gz`)
+	f, err := os.Create(pkg) // #nosec G304 -- 测试临时目录
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	body := []byte(`secret`)
+	hdr := &tar.Header{Name: `secret.txt`, Typeflag: tar.TypeReg, Mode: 0o777, Size: int64(len(body))}
+	if err := tw.WriteHeader(hdr); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write(body); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	dst := t.TempDir()
+	if err := untarGz(pkg, dst); err != nil {
+		t.Fatalf(`解包失败: %v`, err)
+	}
+	st, err := os.Stat(filepath.Join(dst, `secret.txt`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Mode().Perm()&0o022 != 0 {
+		t.Fatalf(`还原文件不应保留 group/other 可写位: %o`, st.Mode().Perm())
+	}
+}

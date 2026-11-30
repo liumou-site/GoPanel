@@ -8,7 +8,12 @@ import { useEffect, useState } from "react";
 import { Alert } from "antd";
 import { getContainerEngine } from "@/api/container_engine";
 
-export default function EngineScopeTip() {
+export default function EngineScopeTip({
+  resources = "镜像、网络、卷",
+}: {
+  /** 当前受默认引擎约束的资源类别（用于提示文案）。 */
+  resources?: string;
+}) {
   const [text, setText] = useState("");
 
   useEffect(() => {
@@ -29,7 +34,7 @@ export default function EngineScopeTip() {
         );
         const label = active?.label || overview.kind.toUpperCase();
         setText(
-          `镜像、网络、卷列表仅展示当前默认引擎（${label}）；普通用户 Podman/Kiri 的资源请在创建容器或上传镜像时选择对应目标引擎。`,
+          `${resources}列表仅展示当前默认引擎（${label}）；普通用户 Podman/Kiri 的资源请在创建容器或上传镜像时选择对应目标引擎。`,
         );
       })
       .catch(() => {

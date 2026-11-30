@@ -40,7 +40,7 @@ func applyStartupConfig(confFile string) (cfg *config.Config, ok bool) {
 		logger.DBInitError(`加载配置失败`,
 			zap.String(`config`, confFile),
 			zap.String(`hint`, "检查配置文件语法与 db.type 取值（可选 sqlite / mysql / mariadb / postgres，默认 sqlite），"+
-				"或改用环境变量 DB_TYPE / GOPANEL_DB_TYPE 配置"),
+				"或改用环境变量 GOPANEL_DB_TYPE 配置"),
 			zap.Error(err),
 		)
 		logStartupSnapshot()

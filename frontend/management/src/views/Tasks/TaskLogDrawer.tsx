@@ -1,10 +1,10 @@
 /**
- * 任务日志抽屉：按需拉详情 + 日志文件轮询
+ * 任务日志抽屉：按需拉详情 + 日志文件增量轮询
  *
  * 与列表分开：列表接口不返回日志正文；抽屉打开时取一次详情与日志，
- * 运行中的任务每 3 秒「状态读任务行、日志读日志文件」分开刷新，
- * 日志长起来也不拖慢状态。日志区自动跟随底部，打开即可看到最新输出
- * （镜像逐层拉取进度写在末尾，不自动滚动会停在上方看起来像没有输出）。
+ * 运行中的任务每 3 秒「状态读任务行、日志从上次 offset 之后增量读」，
+ * 日志长起来也不重复传输 2MB。自动滚动只在用户原本位于底部时生效，
+ * 用户向上翻看历史后暂停跟随，可手动恢复。
  */
 import { useEffect, useRef, useState } from "react";
 import { Button, Drawer, Progress, Space, Tag } from "antd";
@@ -27,6 +27,18 @@ interface Props {
   onForceStop: (id: string) => void;
 }
 
+/** 日志展示上限：仅保留最近 200KB，避免超长日志全量塞进 <pre> 造成卡顿。 */
+const MAX_LOG_CHARS = 200_000;
+const FOLLOW_THRESHOLD = 40;
+
+function trimLog(text: string): string {
+  if (text.length <= MAX_LOG_CHARS) return text;
+  return (
+    `…（仅显示最近 ${Math.round(MAX_LOG_CHARS / 1024)}KB）\n` +
+    text.slice(text.length - MAX_LOG_CHARS)
+  );
+}
+
 export default function TaskLogDrawer({
   task,
   open,
@@ -37,50 +49,140 @@ export default function TaskLogDrawer({
 }: Props) {
   const [detail, setDetail] = useState<TaskItem | null>(task);
   const [logText, setLogText] = useState("");
+  const [follow, setFollow] = useState(true);
   const logRef = useRef<HTMLPreElement | null>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | undefined>(
-    undefined,
-  );
+  const followRef = useRef(true);
+  const offsetRef = useRef(-1);
 
-  // 打开即拉详情与日志（列表行里的 logs 是空的）
+  // 用户滚动时更新跟随状态：只有原本就在底部附近才自动跟随，
+  // 向上翻历史时保持当前位置，避免每 3 秒被强制拉回末尾。
+  const handleScroll = () => {
+    const el = logRef.current;
+    if (!el) return;
+    const nearBottom =
+      el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD;
+    followRef.current = nearBottom;
+    setFollow(nearBottom);
+  };
+
   useEffect(() => {
+    const id = task?.id;
+    if (!open || !id) {
+      setDetail(task);
+      setLogText("");
+      offsetRef.current = -1;
+      return;
+    }
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let inFlight = false;
+    let lastStatus = task?.status ?? "";
+
     setDetail(task);
     setLogText("");
-    if (!open || !task?.id) return;
-    getTaskDetail(task.id)
-      .then(setDetail)
-      .catch(() => undefined);
-    getTaskLogs(task.id)
-      .then((resp) => setLogText(resp.logs ?? ""))
-      .catch(() => undefined);
-  }, [open, task]);
+    offsetRef.current = -1;
 
-  // 运行中轮询：状态与日志分开请求，任一失败只跳过本次
-  const runningId = detail?.status === "running" ? detail.id : "";
-  useEffect(() => {
-    clearInterval(timerRef.current);
-    if (!open || !runningId) return;
-    timerRef.current = setInterval(async () => {
+    const applyLog = (resp: Awaited<ReturnType<typeof getTaskLogs>>) => {
+      if (typeof resp.offset === "number") offsetRef.current = resp.offset;
+      if (resp.reset || offsetRef.current < 0 || !resp.logs) {
+        if (resp.reset || !resp.logs) {
+          setLogText((prev) => (resp.reset ? trimLog(resp.logs ?? "") : prev));
+        } else {
+          setLogText((prev) =>
+            prev ? trimLog(prev + resp.logs) : trimLog(resp.logs),
+          );
+        }
+        return;
+      }
+      if (offsetRef.current >= 0) {
+        setLogText((prev) => trimLog(prev + resp.logs));
+      }
+    };
+
+    const schedule = () => {
+      if (cancelled || lastStatus !== "running") return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      timer = setTimeout(tick, 3000);
+    };
+
+    const tick = async () => {
+      if (cancelled || inFlight || lastStatus !== "running") return;
+      inFlight = true;
       try {
         const [next, logResp] = await Promise.all([
-          getTaskDetail(runningId),
-          getTaskLogs(runningId),
+          getTaskDetail(id),
+          getTaskLogs(
+            id,
+            offsetRef.current >= 0 ? offsetRef.current : undefined,
+          ),
         ]);
+        if (cancelled) return;
+        lastStatus = next.status;
         setDetail(next);
-        setLogText(logResp.logs ?? "");
+        applyLog(logResp);
       } catch {
-        // 忽略单次刷新失败
+        // 忽略单次刷新失败，下一轮继续
+      } finally {
+        inFlight = false;
+        schedule();
       }
-    }, 3000);
-    return () => clearInterval(timerRef.current);
-  }, [open, runningId]);
+    };
 
-  // 日志自动滚动到底部：打开抽屉 / 轮询追加 / 步骤切换时都跟随最新输出
+    const loadInitial = async () => {
+      try {
+        const [next, logResp] = await Promise.all([
+          getTaskDetail(id),
+          getTaskLogs(id),
+        ]);
+        if (cancelled) return;
+        lastStatus = next.status;
+        setDetail(next);
+        offsetRef.current = -1;
+        // 首次必须整体替换，不能走增量追加
+        if (typeof logResp.offset === "number") {
+          offsetRef.current = logResp.offset;
+        }
+        setLogText(trimLog(logResp.logs ?? ""));
+        schedule();
+      } catch {
+        if (!cancelled) schedule();
+      }
+    };
+
+    void loadInitial();
+
+    const onVisibility = () => {
+      if (cancelled) return;
+      if (document.hidden) {
+        if (timer) clearTimeout(timer);
+      } else if (!inFlight && lastStatus === "running") {
+        void tick();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+    // 仅在抽屉打开/任务 ID 变化时重建轮询；详情状态由 lastStatus 跟踪，
+    // 不把 detail 放进依赖，避免每次状态刷新都重建定时器。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, task?.id]);
+
+  // 自动滚动：只有跟随开关为开时才贴底；用户上滚后由 handleScroll 关闭。
   useEffect(() => {
-    if (logRef.current) {
-      logRef.current.scrollTop = logRef.current.scrollHeight;
-    }
+    if (!followRef.current) return;
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [logText, detail?.current_step]);
+
+  const enableFollow = () => {
+    followRef.current = true;
+    setFollow(true);
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  };
 
   // 命令行按行拆开：详情接口给的是「每行一条」的原文
   const commands = (detail?.commands ?? "")
@@ -99,6 +201,11 @@ export default function TaskLogDrawer({
         detail?.status === "running" ? (
           <Space>
             <Tag color="processing">执行中（日志自动刷新）</Tag>
+            {!follow && (
+              <Button size="small" onClick={enableFollow}>
+                跟随最新
+              </Button>
+            )}
             <Button
               size="small"
               loading={stopping}
@@ -149,7 +256,7 @@ export default function TaskLogDrawer({
               </pre>
             </div>
           )}
-          <pre ref={logRef} className="task-logs">
+          <pre ref={logRef} className="task-logs" onScroll={handleScroll}>
             {logText || "暂无日志"}
           </pre>
         </Space>

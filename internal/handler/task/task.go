@@ -3,6 +3,7 @@ package task
 
 import (
 	"errors"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 
@@ -118,7 +119,8 @@ func (h *Handler) Get(c *gin.Context) {
 // @Tags task
 // @Produce json
 // @Param id path string true "任务ID"
-// @Success 200 {object} response.Body "操作成功（logs 为日志文本，任务日志已轮转清理时可能为空）"
+// @Param offset query int false "增量偏移（首次不传）"
+// @Success 200 {object} response.Body "操作成功（logs 为日志文本；offset/size/reset 用于增量轮询）"
 // @Failure 404 {object} response.Body "任务不存在"
 // @Router /tasks/{id}/logs [get]
 func (h *Handler) Logs(c *gin.Context) {
@@ -126,12 +128,26 @@ func (h *Handler) Logs(c *gin.Context) {
 	if !ok {
 		return
 	}
-	text, err := h.svc.Logs(id)
+	offset := int64(-1)
+	if raw := c.Query("offset"); raw != `` {
+		v, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || v < 0 {
+			response.BadRequest(c, "offset 参数错误")
+			return
+		}
+		offset = v
+	}
+	chunk, err := h.svc.LogsPage(id, offset)
 	if err != nil {
 		response.NotFound(c, taskError(err))
 		return
 	}
-	response.OK(c, gin.H{"logs": text})
+	response.OK(c, gin.H{
+		"logs":   chunk.Content,
+		"offset": chunk.Offset,
+		"size":   chunk.Size,
+		"reset":  chunk.Reset,
+	})
 }
 
 // Cancel 取消运行中的任务。
