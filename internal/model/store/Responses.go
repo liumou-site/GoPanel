@@ -99,7 +99,9 @@ type InstalledView struct {
 	ImageRef           string     `json:"image_ref"`            // 有更新的镜像引用（仅 Docker）
 	CurrentImageDigest string     `json:"current_image_digest"` // 本地镜像摘要（仅 Docker）
 	TargetImageDigest  string     `json:"target_image_digest"`  // 远端镜像摘要（仅 Docker）
-	TargetTag          string     `json:"target_tag"`           // 目标 tag 原文（仅二进制，如 v0.4.2）
+	TargetTag          string     `json:"target_tag"`           // 目标 tag 原文（如 v0.4.2 / 0.1.18，以平台为准）
+	LatestVersion      string     `json:"latest_version"`       // 平台最新版本 tag 原文，供「已是最新」展示
+	IsLatest           bool       `json:"is_latest"`            // 当前已是平台最新版本
 	TargetChannel      string     `json:"target_channel"`       // 目标发布通道：stable / prerelease / dev
 	TargetChannelLabel string     `json:"target_channel_label"` // 通道展示名：正式版 / 预发布 / 开发版
 	TargetPrerelease   bool       `json:"target_prerelease"`    // 平台是否标记该版本为预发布

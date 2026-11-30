@@ -55,6 +55,8 @@ func (s *StoreService) fillInstalledVersionInfo(view *storedata.InstalledView, a
 	info := s.storeUpgradeInfoFor(storeUpgradeInfoParams{App: app, Spec: spec, Installed: record, CurrentVersion: current})
 	view.UpdateMode = info.Mode
 	view.Upgradable = info.Upgradable
+	view.LatestVersion = info.LatestVersion
+	view.IsLatest = info.IsLatest
 	if info.Mode == `image` {
 		view.ImageRef = info.ImageRef
 		view.CurrentImageDigest = info.CurrentImageDigest

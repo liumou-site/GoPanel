@@ -1,10 +1,56 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
+
+// storeAppUpgradeTarget 解析「目标更新版本」与是否可升级（旧路径单测辅助函数）。
+//
+// 生产路径已重构为 storeUpgradeInfoFor / storeUpgradeTargetTags（快照同源），
+// 此函数仅保留供旧路径单测验证「清单版本领先 / 平台降级 / 短路缓存」等语义。
+func storeAppUpgradeTarget(app *storedata.App, spec *StoreAppSpec, currentVersion, typ string) (string, bool) {
+	currentVersion = strings.TrimSpace(currentVersion)
+	if app == nil || !isStoreVersionTag(currentVersion) {
+		return ``, false
+	}
+	// 落库的最新 tag 已经领先当前版本：直接命中，省掉平台请求
+	cached := storeCachedLatestVersion(app)
+	if StoreVersionNewer(cached, currentVersion) {
+		return cached, true
+	}
+	// 落库值不占优：向平台要最新 tag，覆盖商店未同步的上游新版本
+	latest := cached
+	if supported, _ := storeAppTagsSupported(app, typ); supported {
+		if spec == nil {
+			spec, _ = ParseStoreApp([]byte(app.Spec))
+		}
+		if result, err := storeVersionTagFetcher(app, spec, typ); err == nil && result != nil {
+			if tag := firstStoreVersionTagName(result.Tags); tag != `` {
+				latest = tag
+			}
+		}
+	}
+	if !StoreVersionNewer(latest, currentVersion) {
+		return ``, false
+	}
+	return latest, true
+}
+
+// storeCachedLatestVersion 清单登记的最新版本（旧路径单测辅助函数）。
+// 只认版本形值，避免 dev / latest 这类滚动标签参与版本比较。
+func storeCachedLatestVersion(app *storedata.App) string {
+	if app == nil {
+		return ``
+	}
+	version := strings.TrimSpace(app.Version)
+	if !isStoreVersionTag(version) {
+		return ``
+	}
+	return version
+}
 
 // stubUpgradableFetcher 替换平台取数入口并统计调用次数（验证短路/降级路径）
 func stubUpgradableFetcher(t *testing.T, result *StoreRepoTagsResult, err error) *int {

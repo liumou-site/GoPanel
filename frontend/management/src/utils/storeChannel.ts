@@ -60,13 +60,12 @@ export function storeChannelColor(channel: string): string {
 }
 
 /**
- * 版本号展示文案：按平台 tag 安装时版本可能已带 `v` 前缀（如 v1.9.1），
- * 统一在这里补齐 / 去重，避免已安装列表出现 `vv1.9.1`。
+ * 版本号展示文案：以平台实际发布的 tag 为准，不强制加 / 去 `v` 前缀。
+ * 有的平台发 `v0.1.18`、有的发 `0.1.18`（如 share-go 的镜像 tag），
+ * 强行补 v 会把 `0.1.18` 显示成不存在的 `v0.1.18`，误导用户。
  */
 export function storeVersionText(version: string): string {
-  const value = (version || "").trim();
-  if (!value) return "";
-  return /^v/i.test(value) ? value : `v${value}`;
+  return (version || "").trim();
 }
 
 /** 支持架构的展示口径（应用卡片与安装向导共用） */

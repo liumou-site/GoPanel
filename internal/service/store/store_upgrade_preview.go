@@ -1,8 +1,8 @@
 // store_upgrade_preview.go 一键更新预览：更新前把「升到什么版本」摊开给用户。
 //
-// 口径按部署类型分流：二进制应用按版本 tag（与更新任务同源，storeAppUpgradeTarget →
-// storeVersionTagFetcher），并补发布说明；Docker 应用只看镜像摘要（store_docker_update.go），
-// 没有目标 tag / 发布页，预览只说明哪个镜像有更新、两侧摘要是什么。
+// 口径按部署类型分流：二进制应用按版本 tag（与更新任务同源，storeUpgradeInfoFor →
+// storeUpgradeTargetTags 快照），并补发布说明；Docker 应用以镜像摘要为主、镜像 tag
+// 为辅（store_docker_update.go），没有目标 tag / 发布页时只说明哪个镜像有更新及两侧摘要。
 //
 // 当前版本以「实际运行版本」为准：二进制应用声明 [binary] version_arg 后，
 // 应用内自更新导致的记录过时会被探测值纠正（见 store_binary_version.go）。
@@ -48,6 +48,8 @@ func (s *StoreService) UpgradePreview(id uint) (*storedata.UpgradePreview, error
 	out.CurrentImageDigest = info.CurrentImageDigest
 	out.TargetImageDigest = info.TargetImageDigest
 	out.TargetTag = info.TargetTag
+	out.LatestVersion = info.LatestVersion
+	out.IsLatest = info.IsLatest
 	out.Warning = info.Warning
 	// 只有二进制应用按 tag 比较，才补平台发布信息；Docker 镜像更新没有发布页与说明
 	if info.Mode == `tag` && info.TargetTag != `` {

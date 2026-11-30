@@ -23845,8 +23845,16 @@
                     "description": "该 tag 的发布时间（Unix 秒，0=未知）",
                     "type": "integer"
                 },
+                "is_latest": {
+                    "description": "当前已是平台最新版本",
+                    "type": "boolean"
+                },
+                "latest_version": {
+                    "description": "平台最新版本 tag 原文，供「已是最新」展示",
+                    "type": "string"
+                },
                 "target_tag": {
-                    "description": "目标 tag 原文（仅二进制，如 v0.4.2）",
+                    "description": "目标 tag 原文（如 v0.4.2 / 0.1.18，以平台为准）",
                     "type": "string"
                 },
                 "type": {
@@ -24051,8 +24059,16 @@
                     "description": "TargetPublishedAt 该 tag 的发布时间（Unix 秒，0=未知）",
                     "type": "integer"
                 },
+                "is_latest": {
+                    "description": "LatestVersion / IsLatest 平台最新版本与「当前已是最新」状态（供前端展示）",
+                    "type": "boolean"
+                },
+                "latest_version": {
+                    "description": "LatestVersion / IsLatest 平台最新版本与「当前已是最新」状态（供前端展示）",
+                    "type": "string"
+                },
                 "target_tag": {
-                    "description": "TargetTag 目标 tag 原文（如 v0.4.2；与更新任务实际使用的一致），\n无可用版本时为空；Docker 镜像更新没有目标 tag",
+                    "description": "TargetTag 目标 tag 原文（如 v0.4.2 / 0.1.18，以平台为准；与更新任务一致），\n无可用版本时为空；Docker 镜像更新没有目标 tag",
                     "type": "string"
                 },
                 "type": {
