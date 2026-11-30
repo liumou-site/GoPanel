@@ -13,6 +13,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -196,6 +197,12 @@ func TestProxyAPI(t *testing.T) {
 
 func proxyLogin(t *testing.T, e http.Handler) string {
 	t.Helper()
+	// 业务接口测试不走安全入口：safeentry 是包级单例，内存缓存跨用例残留，
+	// 叠加每个用例换临时 DB 与 1s 缓存 TTL，Path() 会在登录写 Cookie 与
+	// 后续请求校验之间漂移，EntranceGuard 据此误判 401。
+	// 安全入口本身的拦截语义由 entrance_guard_test.go 单独覆盖。
+	_, _ = safeentry.SafeEntry.SetEnabled(false)
+	safeentry.ResetSafeEntryCacheForTest()
 	cookie, _ := newLoginSession(t, e, "admin", "admin123")
 	return cookie
 }
