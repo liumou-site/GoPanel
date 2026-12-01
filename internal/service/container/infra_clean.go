@@ -123,18 +123,31 @@ func listCleanContainers(ctx context.Context, cli *client.Client) ([]CleanInfraI
 	return items, nil
 }
 
-// listCleanNetworks 返回未被任何容器使用的自定义网络：删除接口自带占用检查，
-// 由 Docker 只回「未使用」的网络（内置网络与 ingress/swarm 网络另行排除）。
+// listCleanNetworks 返回未被任何容器接入的自定义网络。
+//
+// NetworkList 的摘要不带容器映射，不能只看网络名判断是否在用；候选必须
+// 枚举一次全量容器，按容器实际接入的网络建索引后过滤。容器列表取不到时
+// 直接报错，不降级成「全部网络都是候选」——那会把在用网络摆上清理台，
+// 只靠删除接口兜底会让用户先看到候选、再收到一串删除失败。
 func listCleanNetworks(ctx context.Context, cli *client.Client) ([]CleanInfraItem, error) {
 	result, err := cli.NetworkList(ctx, client.NetworkListOptions{})
 	if err != nil {
 		logger.Error(`查询网络列表失败`, zap.Error(err))
 		return nil, err
 	}
+	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
+	if err != nil {
+		logger.Error(`查询容器网络接入关系失败（无法判定未使用网络）`, zap.Error(err))
+		return nil, err
+	}
+	idx := buildInfraIndex(containers.Items)
 	items := make([]CleanInfraItem, 0, len(result.Items))
 	for i := range result.Items {
 		n := &result.Items[i]
 		if isPredefineNetwork(n.Name, n.Ingress, n.Scope) {
+			continue
+		}
+		if idx.networkCounts[n.Name] > 0 {
 			continue
 		}
 		items = append(items, CleanInfraItem{

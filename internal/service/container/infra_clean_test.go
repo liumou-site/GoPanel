@@ -1,9 +1,13 @@
-// infra_clean_test.go 网络内置判定 + 卷清理候选口径 + 提交归集单测。
+// infra_clean_test.go 网络内置判定 + 网络 / 卷清理候选口径 + 提交归集单测。
 //
 // 回归点（2026-11-27）：卷列表已标「未使用」，点清理再扫一遍却是空候选。
 // 根因是候选走引擎 dangling 过滤（引擎自己的引用计数可能残留），与列表按
 // 容器挂载判定「未使用」不是同一口径。现在统一为挂载索引口径，且清理提交
 // 不再回查候选（避免第三次扫描）。
+//
+// 回归点（2026-12-01）：网络清理弹窗把仍在承载运行容器的 go-dock_default
+// 等网络列为候选。根因是 listCleanNetworks 只排除内置 / swarm 网络，从未
+// 按容器接入关系过滤；现在与网络列表共用 buildInfraIndex 的同一口径。
 package container
 
 import (
@@ -12,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/api/types/volume"
 )
 
@@ -99,6 +104,68 @@ func TestListCleanVolumesFailsLoudly(t *testing.T) {
 	s := &Service{}
 
 	rows, err := s.ListCleanInfra(CleanKindVolume)
+	if err == nil {
+		t.Fatal("容器列表失败时应报错")
+	}
+	if rows != nil {
+		t.Errorf("出错时不应返回候选，实际 %+v", rows)
+	}
+}
+
+// TestListCleanNetworksSkipsUsedNetworks 清理候选必须按容器实际接入的网络
+// 过滤：只枚举网络名会把 go-dock_default 这类仍在承载运行容器的网络摆上
+// 清理台，用户点确认后才被引擎逐条拒绝。停止容器的端点已被 Docker 断开，
+// 不应因此把网络排除在候选之外；内置与 swarm/ingress 网络继续排除。
+func TestListCleanNetworksSkipsUsedNetworks(t *testing.T) {
+	f := newFakeEngine(t)
+	f.handleJSON(`GET`, `/networks`, http.StatusOK, []network.Summary{
+		{Network: network.Network{ID: `n-free`, Name: `free-net`, Driver: `bridge`, Scope: `local`}},
+		{Network: network.Network{ID: `n-used`, Name: `used-net`, Driver: `bridge`, Scope: `local`}},
+		{Network: network.Network{ID: `n-stopped`, Name: `stopped-net`, Driver: `bridge`, Scope: `local`}},
+		{Network: network.Network{ID: `n-bridge`, Name: `bridge`, Driver: `bridge`, Scope: `local`}},
+		{Network: network.Network{ID: `n-ingress`, Name: `ingress`, Driver: `overlay`, Scope: `swarm`, Ingress: true}},
+	})
+	f.handleJSON(`GET`, `/containers/json`, http.StatusOK, []container.Summary{
+		{ID: `running`, State: `running`,
+			NetworkSettings: &container.NetworkSettingsSummary{
+				Networks: map[string]*network.EndpointSettings{`used-net`: {}},
+			}},
+		{ID: `stopped`, State: `exited`,
+			NetworkSettings: &container.NetworkSettingsSummary{
+				Networks: map[string]*network.EndpointSettings{`stopped-net`: {}},
+			}},
+	})
+	s := &Service{}
+
+	rows, err := s.ListCleanInfra(CleanKindNetwork)
+	if err != nil {
+		t.Fatalf("ListCleanInfra 不应报错: %v", err)
+	}
+	if len(rows) != 2 || rows[0].Name != `free-net` || rows[1].Name != `stopped-net` {
+		t.Fatalf("候选应只剩 free-net / stopped-net，实际 %+v", rows)
+	}
+	for _, r := range rows {
+		if r.ID == `n-used` || r.Name == `used-net` {
+			t.Errorf("运行中容器接入的 used-net 不该成为候选: %+v", r)
+		}
+		if r.Driver != `bridge` || r.Scope != `local` || r.SizeBytes != -1 {
+			t.Errorf("候选字段映射异常: %+v", r)
+		}
+	}
+}
+
+// TestListCleanNetworksFailsLoudly 容器列表取不到时直接报错，不降级成
+// 「全部网络都是候选」——那会把在用网络摆上清理台。
+func TestListCleanNetworksFailsLoudly(t *testing.T) {
+	f := newFakeEngine(t)
+	f.handleJSON(`GET`, `/networks`, http.StatusOK, []network.Summary{
+		{Network: network.Network{ID: `n-free`, Name: `free-net`, Driver: `bridge`, Scope: `local`}},
+	})
+	f.handleJSON(`GET`, `/containers/json`, http.StatusInternalServerError,
+		map[string]string{`message`: `container list failed`})
+	s := &Service{}
+
+	rows, err := s.ListCleanInfra(CleanKindNetwork)
 	if err == nil {
 		t.Fatal("容器列表失败时应报错")
 	}

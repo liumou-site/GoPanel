@@ -86,9 +86,11 @@ func parseSourceFile(source *CronSource) []*CronJob {
 			remark = remark[:0]
 			continue
 		case strings.HasPrefix(trimmed, `#`):
-			// 注释行：去掉 # 后若仍是任务行则为禁用任务，否则视作下方任务的备注
+			// 注释行：去掉 # 后若仍是任务行则为禁用任务，否则视作下方任务的备注。
+			// /etc/crontab 的图例块里也有一行 * * * * * user-name command...，
+			// 语法上像禁用任务，但块内出现图例线时必须整体当作说明文字。
 			job := parseJobLine(source.Type, trimmed)
-			if job != nil {
+			if job != nil && !looksLikeCronTemplate(remark) {
 				job.Source = source.Path
 				job.Type = source.Type
 				job.User = firstNonEmptyStr(job.User, source.User)
@@ -109,6 +111,9 @@ func parseSourceFile(source *CronSource) []*CronJob {
 				job.User = firstNonEmptyStr(job.User, source.User)
 				job.Line = i + 1
 				job.ID = jobID(source.Path, job.Line, trimmed)
+				if looksLikeCronTemplate(remark) {
+					remark = remark[:0]
+				}
 				job.Remark = strings.Join(remark, ` `)
 				jobs = append(jobs, job)
 			}
@@ -116,6 +121,18 @@ func parseSourceFile(source *CronSource) []*CronJob {
 		}
 	}
 	return jobs
+}
+
+// looksLikeCronTemplate 注释块是否为 /etc/crontab 的图例 / 模板。
+// 图例里含 .--- 分隔线（|  .------------- hour 等），正常任务备注极少出现；
+// 命中后整块不参与任务解析，避免把模板行 * * * * * user-name command... 当成禁用任务。
+func looksLikeCronTemplate(lines []string) bool {
+	for _, line := range lines {
+		if strings.Contains(line, `.---`) {
+			return true
+		}
+	}
+	return false
 }
 
 // firstNonEmptyStr 取首个非空字符串

@@ -7,7 +7,10 @@
  * 既有 `@/api/container` 导入路径不受影响。
  */
 import { request } from "@/api/client";
-import type { DockerSystemInfo } from "@/types/container/response";
+import type {
+  DockerBuildCachePruneResult,
+  DockerSystemInfo,
+} from "@/types/container/response";
 
 /**
  * 容器引擎概览（只读后端内存缓存）。
@@ -29,6 +32,20 @@ export function refreshDockerInfo() {
     method: "POST",
     // 刷新是「同步完整采集」：基础查询 30s + 磁盘用量扫描（`docker system df`）
     // 最多 120s，所以不能沿用默认 30s，否则镜像多的机器一点刷新就超时。
+    timeout: 150000,
+  });
+}
+
+/**
+ * 清理未使用的 Docker 构建缓存。
+ *
+ * 只清理未被构建引用的缓存，镜像层 / 容器 / 卷不受影响；引擎需要遍历数据根，
+ * 与大体积构建缓存对应，沿用磁盘扫描的宽超时。
+ */
+export function pruneDockerBuildCache() {
+  return request<DockerBuildCachePruneResult>({
+    url: "/manager/container/build_cache_prune",
+    method: "POST",
     timeout: 150000,
   });
 }

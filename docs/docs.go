@@ -7502,6 +7502,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/container/build_cache_prune": {
+            "post": {
+                "description": "删除未被构建引用的 Docker 构建缓存，返回清理条数与实际释放空间；不删除镜像层、容器或卷",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "清理构建缓存",
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.deleted / data.reclaimed_bytes）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/compose": {
             "get": {
                 "description": "返回所有 Compose 编排项目（按 com.docker.compose.project label 分组）",

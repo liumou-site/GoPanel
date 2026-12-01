@@ -25,7 +25,11 @@ import type {
 } from "@/types/container/response";
 
 /** 引擎概览与配置导出分别在 container_info / container_export（本文件原样转出，导入路径不变） */
-export { getDockerInfo, refreshDockerInfo } from "./container_info";
+export {
+  getDockerInfo,
+  pruneDockerBuildCache,
+  refreshDockerInfo,
+} from "./container_info";
 export {
   exportDockerContainer,
   exportAllDockerContainers,

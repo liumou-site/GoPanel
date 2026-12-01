@@ -30,11 +30,12 @@ const (
 
 // Service 容器管理服务。概览缓存随实例持有，Svc 为进程内共享单例。
 type Service struct {
-	info        infoCache
-	refreshOnce sync.Once
-	statusMu    sync.Mutex
-	statusCache *DaemonStatus
-	statusAt    time.Time
+	info         infoCache
+	refreshOnce  sync.Once
+	statusMu     sync.Mutex
+	statusCache  *DaemonStatus
+	statusAt     time.Time
+	buildCacheMu sync.Mutex // 构建缓存清理串行化，避免并发 prune 互踩
 }
 
 // Svc 共享实例（容器域接口统一从该实例取能力）。

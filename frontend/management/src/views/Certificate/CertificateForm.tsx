@@ -69,22 +69,40 @@ export default function CertificateForm({
    * 账号变更时把 CA 收敛到合法候选：
    * 官方 CA 始终可用；云厂商通道只在该账号属于对应厂商时保留，
    * 当前选中的 CA 变成非法就自动切到该账号的默认渠道。
+   *
+   * 同时清空域名：域名候选由账号决定，换了账号后旧域名不再可信。
    */
   const handleAccountChange = (uuid: string) => {
-    setAccountUuid(uuid);
-    const account = accounts.find((a) => a.uuid === uuid);
+    const next = uuid || undefined;
+    setAccountUuid(next);
+    form.setFieldValue("dns_account_uuid", next);
+    form.setFieldValue("domains", []);
+    const account = accounts.find((a) => a.uuid === next);
     if (!account) return;
     const legal = cas.filter(
       (c) => !c.provider || c.provider === account.cert_provider,
     );
     if (!legal.some((c) => c.value === ca)) {
-      const next = legal[0];
-      if (next) {
-        setCa(next.value);
-        form.setFieldValue("ca", next.value);
+      const fallback = legal[0];
+      if (fallback) {
+        setCa(fallback.value);
+        form.setFieldValue("ca", fallback.value);
         form.setFieldValue("ca_endpoint", "");
       }
     }
+  };
+
+  /** 切换证书来源时清掉另一分支的认证信息，避免把云平台域名带进自签证书 */
+  const handleSourceChange = (next: string) => {
+    setSource(next);
+    setAccountUuid(undefined);
+    setCa("letsencrypt");
+    form.setFieldsValue({
+      dns_account_uuid: undefined,
+      domains: [],
+      ca: "letsencrypt",
+      ca_endpoint: "",
+    });
   };
 
   const handleOk = async () => {
@@ -118,7 +136,7 @@ export default function CertificateForm({
           <Select
             disabled={isEdit}
             value={source}
-            onChange={(v) => setSource(v)}
+            onChange={handleSourceChange}
             options={[
               { value: "internal", label: "面板私有 CA 自签（内网站点）" },
               {
@@ -136,24 +154,22 @@ export default function CertificateForm({
         >
           <Input placeholder="如：blog.example.com" />
         </Form.Item>
-        <Form.Item
-          label="覆盖域名"
-          name="domains"
-          rules={[{ required: true, message: "请至少填写一个域名" }]}
-          tooltip={
-            source === "acme"
-              ? "云平台签发仅支持域名（不支持 IP），支持通配符"
-              : "支持通配符（*.example.com）与 IP；未填写域名时以证书名称作为域名"
-          }
-        >
-          <Select
-            mode="tags"
-            className="cert-form-domains"
-            placeholder="输入域名后回车，如 example.com / *.example.com"
-            tokenSeparators={[",", " ", ";"]}
-            options={(record?.domains || []).map((d) => ({ value: d }))}
-          />
-        </Form.Item>
+        {source === "internal" && (
+          <Form.Item
+            label="覆盖域名"
+            name="domains"
+            rules={[{ required: true, message: "请至少填写一个域名" }]}
+            tooltip="支持通配符（*.example.com）与 IP；未填写域名时以证书名称作为域名"
+          >
+            <Select
+              mode="tags"
+              className="cert-form-domains"
+              placeholder="输入域名后回车，如 example.com / *.example.com"
+              tokenSeparators={[",", " ", ";"]}
+              options={(record?.domains || []).map((d) => ({ value: d }))}
+            />
+          </Form.Item>
+        )}
 
         {source === "internal" && !isEdit && (
           <Alert
@@ -187,6 +203,7 @@ export default function CertificateForm({
             accounts={accounts}
             ca={ca}
             accountUuid={accountUuid}
+            initialDomains={isEditACME ? record?.domains : undefined}
             onCAChange={setCa}
             onAccountChange={handleAccountChange}
           />

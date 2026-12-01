@@ -13,6 +13,7 @@
 //	GET  /manager/container/image_detail     镜像详情
 //	POST /manager/container/image_import     导入镜像归档
 //	POST /manager/container/image_remove     删除镜像
+//	POST /manager/container/build_cache_prune 清理未使用的构建缓存
 //	GET  /manager/container/registry         镜像仓库列表
 //	POST /manager/container/registry         新增镜像仓库
 //	POST /manager/container/registry_update  编辑镜像仓库
@@ -117,6 +118,7 @@ func (h *Handler) registerImageRoutes(g *gin.RouterGroup) {
 	g.POST(`image_pull`, h.ImagePull)
 	g.GET(`image_clean`, h.ImageClean)
 	g.POST(`image_clean`, h.ImageCleanSubmit)
+	g.POST(`build_cache_prune`, h.BuildCachePrune)
 }
 
 // registerInfraRoutes 网络与卷域：网络 / 卷管理、清理候选与批量清理。

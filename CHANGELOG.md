@@ -1,5 +1,34 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-12-01 定时任务解析过滤系统文件说明注释
+
+1. 现象：定时任务列表把 `/etc/crontab` 的图例说明、`/etc/cron.d/vzdump` 和 `zfsutils-linux` 的注释行解析成任务，出现 `user: "not"`、`schedule: "Automatically generated file - do"` 等伪任务，并混入执行用户筛选项。
+2. 根因：`parseJobLine` 只按字段段数判断任务行，注释去掉 `#` 后只要凑够 7 段就会被当成禁用任务；`validCronSchedule` 原先只校验字符集，无法识别说明性英文段落。
+3. 修复：`validCronSchedule` 改为逐字段校验分钟/小时/日/月/星期的范围、月份与星期名称、区间、列表和步长，拒绝 `0 99 * * *`、`0 0 * * 8` 等非法值；注释任务与启用任务都需通过调度和执行用户校验。
+4. `/etc/crontab` 的 `.---` 图例块整体视为说明文字，不把模板行 `* * * * * user-name command to be executed` 当成禁用任务，也不会把图例挂到首条真实任务的备注。
+5. 新增 `TestParseSourceFileSkipsSystemHeaderComments` 与说明注释用例，覆盖真实 `/etc/crontab` 头部、cron.d 说明行与合法注释任务；本机 `/etc/crontab` 稳定解析 4 条真实任务，附件中的说明注释伪任务不再出现。
+
+### 2026-12-01 云平台签发域名收敛到认证账号已有域名
+
+1. 现象：云平台签发时「覆盖域名」是自由输入标签，可填任意域名；即使绑定了认证账号，也没有从账号可管理的域名中选择，容易在 DNS-01 阶段才发现域名不归该账号。
+2. 前端签发表单新增「云平台」选择层：同一平台下多个认证账号时必须先选账号，只有一个启用账号时自动选中并立即查询域名；认证账号下拉只展示当前平台账号，停用账号置灰。
+3. 「覆盖域名」改为账号域名下拉，复用 `GET /manager/dns/record-domains`，只列出账号在云厂商侧已有的根域名及对应通配符；编辑既有证书时保留当前证书域名作为可选项。切换平台、账号或签发来源会清空旧域名，域名查询失败展示错误与重试入口。
+4. 后端签发/续期接口与 DNS 账号模型未改动，仍由原有账号可用性与 CA/渠道配对校验兜底。
+
+### 2026-12-01 容器概览支持清理构建缓存
+
+1. 现象：容器概览「磁盘占用」只展示构建缓存大小，没有清理入口，构建缓存只能去宿主机执行 `docker builder prune`。
+2. 后端新增 `POST /manager/container/build_cache_prune`（`PruneBuildCache`）：调用 Docker `POST /build/prune`，默认只删除未被构建引用的缓存，保留使用中的记录；返回清理条数与实际释放空间。清理用互斥锁串行化，沿用磁盘扫描的宽超时。
+3. 前端在构建缓存行新增「清理」按钮：确认后调用接口，展示释放空间并自动刷新概览；缓存为 0 时按钮禁用，清理中显示加载态，不提供「全部缓存」选项，避免误删正在使用的缓存。
+4. 新增 `TestPruneBuildCacheUnusedOnly` 与 `TestPruneBuildCacheFailsLoudly`，覆盖默认不传 `all`、结果映射与引擎失败透出；Swagger 文档由 `swag init` 重新生成。
+
+### 2026-12-01 修复网络清理候选包含在用网络
+
+1. 现象：容器管理「清理网络」弹窗把 go-dock_default、1panel-network、share-go_default 等仍有运行容器的网络列为候选并默认勾选，确认后才被引擎逐条拒绝。
+2. 根因：`listCleanNetworks` 只排除了 bridge/host/none 与 ingress/swarm，没有读取容器的网络接入关系；`NetworkList` 摘要本身不带容器映射，不能只靠网络列表判断「未使用」。
+3. 修复：候选查询增加一次全量容器枚举，复用 `buildInfraIndex` 的 `networkCounts` 过滤已接入网络的容器；容器列表取不到时直接报错，不降级成「全部网络都是候选」，避免把在用网络摆上清理台。
+4. 新增 `TestListCleanNetworksSkipsUsedNetworks` 与 `TestListCleanNetworksFailsLoudly`，覆盖运行中容器过滤、停止容器不占用、内置/ingress 排除及容器列表失败场景；`go test ./internal/service/container` 与 `gvt hook` 23 项检查通过。
+
 ### 2026-12-01 Docker 安装支持删除端口映射
 
 1. 安装向导「端口与防火墙」行新增删除按钮（仅 Docker 形态）：可逐行删除不需要的端口映射，二进制形态的监听端口不提供删除，避免误删进程监听配置。

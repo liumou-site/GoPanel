@@ -73,3 +73,21 @@ func (h *Handler) ImageCleanSubmit(c *gin.Context) {
 		response.BadRequest(c, "创建清理任务失败: "+err.Error())
 	}
 }
+
+// BuildCachePrune 清理未使用的 Docker 构建缓存。
+//
+// @Summary 清理构建缓存
+// @Description 删除未被构建引用的 Docker 构建缓存，返回清理条数与实际释放空间；不删除镜像层、容器或卷
+// @Tags container
+// @Produce json
+// @Success 200 {object} response.Body "操作成功（data.deleted / data.reclaimed_bytes）"
+// @Router /manager/container/build_cache_prune [post]
+func (h *Handler) BuildCachePrune(c *gin.Context) {
+	res, err := h.svc.PruneBuildCache()
+	if err != nil {
+		_ = c.Error(err)
+		response.ServerError(c, "清理构建缓存失败："+err.Error())
+		return
+	}
+	response.OK(c, res)
+}

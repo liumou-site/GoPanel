@@ -60,16 +60,24 @@ func parseJobLine(sourceType, raw string) *CronJob {
 			job.User = fields[1]
 			job.Schedule = fields[0]
 			job.Command = strings.Join(fields[2:], ` `)
-			return job
+		} else {
+			if len(fields) < 7 {
+				return nil
+			}
+			job.User = fields[5]
+			job.Schedule = strings.Join(fields[:5], ` `)
+			job.Command = strings.Join(fields[6:], ` `)
 		}
-		if len(fields) < 7 {
-			return nil
-		}
-		job.User = fields[5]
-		job.Schedule = strings.Join(fields[:5], ` `)
-		job.Command = strings.Join(fields[6:], ` `)
 	}
 	if job.Command == `` {
+		return nil
+	}
+	// 注释里的说明文字也满足「段数」条件，必须再校验调度与执行用户，
+	// 否则 /etc/crontab 的图例、cron.d 的说明会被当成禁用任务。
+	if !validCronSchedule(job.Schedule) {
+		return nil
+	}
+	if sourceType != SourceTypeUser && !validCronUserName(job.User) {
 		return nil
 	}
 	job.Enabled = enabled

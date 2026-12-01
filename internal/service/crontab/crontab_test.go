@@ -3,6 +3,9 @@ package crontab
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -50,6 +53,75 @@ func TestParseJobLine(t *testing.T) {
 	if parseJobLine(SourceTypeUser, `0 5 * *`) != nil {
 		t.Fatal("4 段不应解析为任务")
 	}
+	// 系统级说明性注释：段数看似够，但调度 / 用户不是合法 cron，不能当成禁用任务
+	prose := []struct {
+		sourceType string
+		line       string
+	}{
+		{SourceTypeCronD, `# Automatically generated file - do not edit`},
+		{SourceTypeCronD, `# TRIM the first Sunday of`},
+		{SourceTypeCronD, `# every`},
+		{SourceTypeSystem, `# Unlike any other crontab you don't have to run`},
+		{SourceTypeSystem, `# | | .---------- day of month (1 - 31)`},
+		{SourceTypeSystem, `# | | | | .---- day of week`},
+		{SourceTypeSystem, `# | | | | |`},
+	}
+	for _, tc := range prose {
+		if job := parseJobLine(tc.sourceType, tc.line); job != nil {
+			t.Fatalf("%q 是说明性注释，不应解析为任务: %+v", tc.line, job)
+		}
+	}
+}
+
+func TestParseJobLineSkipsProseButKeepsDisabledTask(t *testing.T) {
+	// 紧邻任务的普通注释不会被当成任务；真正的注释任务仍保留 enabled=false
+	disabled := parseJobLine(SourceTypeCronD, `# 0 5 * * * root /usr/bin/backup`)
+	if disabled == nil || disabled.Enabled || disabled.Schedule != `0 5 * * *` || disabled.User != `root` {
+		t.Fatalf("合法禁用任务解析异常: %+v", disabled)
+	}
+}
+
+func TestParseSourceFileSkipsSystemHeaderComments(t *testing.T) {
+	path := filepath.Join(t.TempDir(), `crontab`)
+	content := `# /etc/crontab: system-wide crontab
+# Unlike any other crontab you don't have to run the crontab command
+# command to install the new version when you edit this file
+
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+# Example of job definition:
+# .---------------- minute (0 - 59)
+# |  .------------- hour (0 - 23)
+# |  |  .---------- day of month (1 - 31)
+# |  |  |  .------- month (1 - 12) OR jan,feb,mar,apr ...
+# |  |  |  |  .---- day of week (0 - 6) (Sunday=0 or 7)
+# |  |  |  |  |
+# *  *  *  *  * user-name command to be executed
+17 * * * * root cd / && run-parts --report /etc/cron.hourly
+25 6 * * * root test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.daily; }
+47 6 * * 7 root test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.weekly; }
+52 6 1 * * root test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.monthly; }
+# 0 5 * * * root /usr/bin/backup
+`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("写入临时 crontab 失败: %v", err)
+	}
+	jobs := parseSourceFile(&CronSource{Path: path, Type: SourceTypeSystem, Exists: true})
+	if len(jobs) != 5 {
+		t.Fatalf("应只解析 4 条启用任务 + 1 条禁用任务，实际 %d 条: %+v", len(jobs), jobs)
+	}
+	for i, job := range jobs[:4] {
+		if !job.Enabled {
+			t.Fatalf("第 %d 条启用任务解析异常: %+v", i+1, job)
+		}
+	}
+	if strings.Contains(jobs[0].Remark, `|`) || strings.Contains(jobs[0].Remark, `Example`) {
+		t.Fatalf("图例块不应挂到首条任务备注: %q", jobs[0].Remark)
+	}
+	if jobs[4].Enabled {
+		t.Fatalf("末尾注释任务应保持禁用: %+v", jobs[4])
+	}
 }
 
 func TestRenderJobLine(t *testing.T) {
@@ -74,13 +146,23 @@ func TestRenderJobLine(t *testing.T) {
 }
 
 func TestValidCronSchedule(t *testing.T) {
-	valid := []string{`0 5 * * *`, `*/5 * * * *`, `0 0 1 1 *`, `@daily`, `@reboot`, `0 9 * * 1-5`, `0 0 * * MON`}
+	valid := []string{
+		`0 5 * * *`, `*/5 * * * *`, `0 0 1 1 *`, `@daily`, `@reboot`,
+		`0 9 * * 1-5`, `0 0 * * MON`, `0 0 * * 7`, `0 0 * JAN-MAR *`,
+		`5/15 * * * *`, `0 0 * * SUN-SAT`, `0 0 * * 0-7`, `0 0 * * mon-fri/2`,
+	}
 	for _, s := range valid {
 		if !validCronSchedule(s) {
 			t.Errorf("%q 应为合法调度", s)
 		}
 	}
-	invalid := []string{``, `0 5 * *`, `0 5 * * * *`, `@minutely`, `0 5 * * * ; rm -rf`, `0 5 * * * extra field here`}
+	invalid := []string{
+		``, `0 5 * *`, `0 5 * * * *`, `@minutely`, `@every 1h`,
+		`0 5 * * * ; rm -rf`, `0 5 * * * extra field here`,
+		`Automatically generated file - do`, `0 99 * * *`, `0 0 32 * *`,
+		`0 0 * 13 *`, `0 0 * * 8`, `0 0 * * FOO`, `1,,2 * * * *`,
+		`*/0 * * * *`, `0 0 * * MON-SUN`, `0 0 * * 5-7/0`, `0 0 * * 1-`,
+	}
 	for _, s := range invalid {
 		if validCronSchedule(s) {
 			t.Errorf("%q 应为非法调度", s)

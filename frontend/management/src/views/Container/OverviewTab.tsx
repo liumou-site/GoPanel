@@ -1,6 +1,7 @@
 /** Docker 概览 Tab：容器状态分布 + 资源计数 + 磁盘占用 */
 import {
   Alert,
+  App,
   Button,
   Card,
   Col,
@@ -11,8 +12,19 @@ import {
   Table,
   Typography,
 } from "antd";
-import { ReloadOutlined } from "@ant-design/icons";
+import { ClearOutlined, ReloadOutlined } from "@ant-design/icons";
+import type { ColumnsType } from "antd/es/table";
+import { useState } from "react";
+import { pruneDockerBuildCache } from "@/api/container";
 import { useDockerInfo } from "@/hooks/useContainer";
+import { reportError } from "@/utils/error";
+
+/** 磁盘占用表格行 */
+type DiskRow = {
+  key: string;
+  label: string;
+  size: number;
+};
 
 function formatSize(bytes: number): string {
   if (!bytes) return "0 B";
@@ -33,6 +45,39 @@ function formatTime(ms?: number): string {
 
 export default function OverviewTab() {
   const { info, loading, error, refresh } = useDockerInfo();
+  const { modal, message } = App.useApp();
+  const [pruning, setPruning] = useState(false);
+
+  /** 清理未使用的构建缓存；成功后刷新概览，让占用与时间戳回到引擎实测值 */
+  const pruneBuildCache = () => {
+    modal.confirm({
+      title: "清理构建缓存？",
+      content:
+        "将删除未被构建使用的缓存记录，正在被构建引用的缓存会保留。" +
+        "清理后下一次构建可能需要重新编译，耗时会变长。",
+      okText: "清理",
+      okButtonProps: { danger: true },
+      cancelText: "取消",
+      onOk: async () => {
+        setPruning(true);
+        try {
+          const res = await pruneDockerBuildCache();
+          if (res.deleted > 0) {
+            message.success(
+              `已清理 ${res.deleted} 条构建缓存，释放 ${formatSize(res.reclaimed_bytes)}`,
+            );
+          } else {
+            message.info("没有可清理的构建缓存");
+          }
+          void refresh();
+        } catch (err) {
+          message.error(reportError(err, "清理构建缓存失败"));
+        } finally {
+          setPruning(false);
+        }
+      },
+    });
+  };
 
   // 请求失败且无任何数据时给出明确错误态，不再静默渲染误导性的全 0
   if (error && !info) {
@@ -70,7 +115,7 @@ export default function OverviewTab() {
   // 磁盘占用统一按**共享去重**后的口径给：镜像层在本地内容库里只存一份，
   // 多个镜像共用同一批层也只算一次 —— 逐项相加才是「磁盘被占了多少」。
   // layers_size（Σ各镜像累计大小）只作旁证：共享层多时会明显偏大（ISSUE #140）。
-  const diskRows = [
+  const diskRows: DiskRow[] = [
     {
       key: "images",
       label: "镜像层（共享去重）",
@@ -83,6 +128,35 @@ export default function OverviewTab() {
     },
     { key: "volumes", label: "本地存储卷", size: info?.volumes_size ?? 0 },
     { key: "build", label: "构建缓存", size: info?.build_cache_size ?? 0 },
+  ];
+
+  const diskColumns: ColumnsType<DiskRow> = [
+    { title: "类型", dataIndex: "label", key: "label" },
+    {
+      title: "已占用",
+      dataIndex: "size",
+      key: "size",
+      render: (v: number) => formatSize(v),
+    },
+    {
+      title: "操作",
+      key: "action",
+      width: 96,
+      render: (_: unknown, row: DiskRow) =>
+        row.key === "build" ? (
+          <Button
+            size="small"
+            type="link"
+            danger
+            icon={<ClearOutlined />}
+            disabled={!info?.build_cache_size || pruning}
+            loading={pruning}
+            onClick={pruneBuildCache}
+          >
+            清理
+          </Button>
+        ) : null,
+    },
   ];
 
   return (
@@ -147,15 +221,7 @@ export default function OverviewTab() {
             pagination={false}
             dataSource={diskRows}
             rowKey="key"
-            columns={[
-              { title: "类型", dataIndex: "label", key: "label" },
-              {
-                title: "已占用",
-                dataIndex: "size",
-                key: "size",
-                render: (v: number) => formatSize(v),
-              },
-            ]}
+            columns={diskColumns}
           />
         </Card>
 

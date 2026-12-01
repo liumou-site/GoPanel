@@ -142,6 +142,7 @@ func TestWriteHandlersEngineError(t *testing.T) {
 	}{
 		{http.MethodPost, `/api/manager/container/container_action?id=c1&action=remove`, `容器操作失败`},
 		{http.MethodGet, `/api/manager/container/container_logs?id=c1`, `读取容器日志失败`},
+		{http.MethodPost, `/api/manager/container/build_cache_prune`, `清理构建缓存失败`},
 	}
 	for _, tc := range cases {
 		w := doRequest(r, tc.method, tc.path)

@@ -200,6 +200,14 @@ export interface DockerSystemInfo {
   collected_at?: number;
 }
 
+/** Docker 构建缓存清理结果 */
+export interface DockerBuildCachePruneResult {
+  /** 下行数据：已删除的缓存记录数 */
+  deleted: number;
+  /** 下行数据：实际释放空间（字节） */
+  reclaimed_bytes: number;
+}
+
 /** Compose 编排项目 */
 export interface DockerComposeItem {
   /** 下行数据：项目名 */
