@@ -36,8 +36,8 @@ func stubStorePortProbe(t *testing.T, busy map[string]bool, owner string, self b
 	}
 }
 
-// TestResolveStorePortChecks 端口解析：${VAR} 插值、去重、非法端口跳过，
-// 请求端口优先于应用声明默认值。
+// TestResolveStorePortChecks 端口解析：${VAR} 插值、去重、非法端口跳过；
+// 提交端口行（安装向导剩余行）优先于应用声明默认值。
 func TestResolveStorePortChecks(t *testing.T) {
 	spec, err := ParseStoreApp([]byte(`
 schema = "gopanel.store/v1"
@@ -68,14 +68,14 @@ protocol  = "udp"
 	if checks[1].Port != 5353 || checks[1].Protocol != `udp` {
 		t.Fatalf("udp 端口解析错误: %+v", checks[1])
 	}
-	// 请求端口（安装向导可改）与应用声明合并，并过滤非法值与重复项
+	// 请求端口（安装向导可改 / 可删）覆盖声明默认值，并过滤非法值与重复项
 	merged := resolveStorePortChecks(spec, &StoreApplyRequest{Ports: []StoreApplyPort{
 		{Host: `8080`, Protocol: `tcp`},
 		{Host: `8080`, Protocol: `TCP`},
 		{Host: `not-a-port`},
 	}}, vars)
-	if len(merged) != 3 {
-		t.Fatalf("请求端口应与声明端口合并去重: %+v", merged)
+	if len(merged) != 1 || merged[0].Port != 8080 {
+		t.Fatalf("请求端口应覆盖应用声明并去重: %+v", merged)
 	}
 }
 

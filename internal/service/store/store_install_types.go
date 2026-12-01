@@ -91,9 +91,12 @@ type StoreBinaryPlan struct {
 
 // StoreApplyPort 安装端口与防火墙开放选项（参考 1Panel 安装表单的 allowPort）：
 // HOST 支持 ${VAR} 安装参数占位（如 ${HTTP_PORT}），实际取 .env 变量值放行；
+// Container 为应用声明的容器内端口，用于识别并裁剪安装向导中被删除的端口映射
+// （空值仅兼容旧版提交：此时不裁剪编排，只按 HOST 放行 / 建上游）。
 // Protocol 为 tcp / udp（空 = tcp）。
 type StoreApplyPort struct {
 	Host              string `json:"host"`                // 宿主机端口（支持 ${VAR}，如 ${HTTP_PORT}）
+	Container         string `json:"container"`           // 容器内端口（应用声明，用于删除映射）
 	Protocol          string `json:"protocol"`            // 协议（tcp / udp，空 = tcp）
 	OpenFirewall      bool   `json:"open_firewall"`       // 是否同步在系统防火墙放行该端口
 	CreateUpstream    bool   `json:"create_upstream"`     // 是否自动创建上游资产（与后端节点是两个独立资产）
@@ -128,7 +131,9 @@ type StoreApplyRequest struct {
 	// Mounts 用户在安装向导中确认的挂载配置（含 spec 默认值与新增项；空 = 按 spec 声明原样处理）
 	Mounts []StoreApplyMount
 	// Ports 安装端口与防火墙开放选项（参考 1Panel 的 allowPort 交互）：
-	// 按 app.toml [[ports]] 渲染，用户逐行选择是否同步在系统防火墙放行
+	// 按 app.toml [[ports]] 渲染，用户逐行选择是否同步在系统防火墙放行；
+	// 非 nil 表示用户提交了有效的端口行集合（空数组 = 全部删除），后端据此
+	// 裁剪编排中的 [[ports]] 映射并做端口占用检查；nil 表示旧版请求 / 首轮预览。
 	Ports []StoreApplyPort
 	// PermissionsConfirmed 用户是否已确认应用声明的特殊权限
 	// （存在 [permissions] 声明时必须 true，否则拒绝安装）

@@ -91,6 +91,10 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	if !edited && (storeMountsChanged(spec.Volumes, effectiveMounts) || storeMountsReadOnly(effectiveMounts)) {
 		compose, warnings = applyVolumeInjection(compose, effectiveMounts, warnings)
 	}
+	// 安装向导删除端口行：把应用声明过、但用户已删除的映射从编排中移除，
+	// 避免「界面删了、docker compose 仍发布端口」。手工编辑过编排时以用户内容为准；
+	// 升级沿用既有编排，不重新裁剪。
+	compose, warnings = applyStorePortInjection(compose, spec, req, warnings)
 	// 挂载目录权限：声明了属主 / 属组的挂载由面板在安装前创建目录（mkdir -p）并调整属主
 	mounts, skippedMounts := planStoreMounts(effectiveMounts, workDir)
 	warnings = append(warnings, skippedMounts...)

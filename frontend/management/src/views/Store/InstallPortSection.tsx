@@ -8,8 +8,9 @@
  *  - 每行一个「同步开放防火墙」开关（参考 1Panel 安装表单的 allowPort），
  *    安装时面板调用系统防火墙放行所选端口（未启用防火墙时自动跳过）。
  */
-import { Input, Space, Switch, Tag, Tooltip, Typography } from "antd";
+import { Button, Input, Space, Switch, Tag, Tooltip, Typography } from "antd";
 import type { FormInstance } from "antd";
+import { DeleteOutlined } from "@ant-design/icons";
 import type { StoreOption } from "@/types/store/options";
 
 /** 端口配置行（fromSpec=true 表示来自应用 [[ports]] 声明，协议 / 容器端口只读） */
@@ -33,6 +34,10 @@ interface InstallPortSectionProps {
   form: FormInstance;
   /** 应用声明的安装参数（解析 ${VAR} 引用与默认值） */
   options: StoreOption[];
+  /** Docker 应用是否允许删除端口映射（二进制端口是监听端口，无映射语义） */
+  allowRemove: boolean;
+  /** 应用声明的端口总数（区分「未声明端口」与「用户已删光」） */
+  declaredCount: number;
 }
 
 /** 端口协议默认值（空 / 非 udp 一律按 tcp 处理，与后端解析一致） */
@@ -51,6 +56,8 @@ export default function InstallPortSection({
   onChange,
   form,
   options,
+  allowRemove,
+  declaredCount,
 }: InstallPortSectionProps) {
   const update = (idx: number, patch: Partial<PortInputRow>) => {
     const next = [...rows];
@@ -97,13 +104,18 @@ export default function InstallPortSection({
         宿主机端口默认取应用声明的默认值，可修改；勾选「开放防火墙」后，安装时面板会在系统防火墙放行该端口，未启用防火墙
         / 无权限时自动跳过，不影响安装。Web
         端口可勾选「创建节点与上游」：安装成功后自动创建后端节点资源与同名上游并绑定，反向代理可直接绑定该上游访问应用。
+        {allowRemove
+          ? "不需要的 Docker 端口映射可逐行删除，删除后不会写入编排文件，也不会放行防火墙。"
+          : null}
       </Typography.Text>
       {rows.length === 0 ? (
         <Typography.Text
           type="secondary"
           style={{ display: "block", marginBottom: 8 }}
         >
-          该应用未声明端口，无需开放防火墙。
+          {allowRemove && declaredCount > 0
+            ? "已删除全部端口映射；安装时不会发布任何端口。重新打开安装向导可恢复应用默认端口。"
+            : "该应用未声明端口，无需开放防火墙。"}
         </Typography.Text>
       ) : null}
       {rows.map((row, idx) => (
@@ -173,6 +185,20 @@ export default function InstallPortSection({
               </Tooltip>
             </>
           )}
+          {allowRemove ? (
+            <Tooltip title="删除该端口映射：安装时不会写入编排文件，也不会放行防火墙">
+              <Button
+                type="text"
+                danger
+                size="small"
+                icon={<DeleteOutlined />}
+                aria-label={`删除 ${row.container}/${normalizePortProtocol(row.protocol)} 端口映射`}
+                onClick={() =>
+                  onChange(rows.filter((_, index) => index !== idx))
+                }
+              />
+            </Tooltip>
+          ) : null}
         </Space>
       ))}
     </div>

@@ -118,6 +118,8 @@ export default function InstallParamsStep({
   const displayVersion = storeVersionText(
     detail.latest_version || detail.version,
   );
+  // 端口行在 Docker 下是宿主机→容器的映射，可删除；二进制形态是进程监听端口，无映射语义。
+  const dockerInstall = (installType || detail.type) === "docker";
   const versionTitle = detail.latest_version
     ? "平台返回的最新版本；可在下方安装版本中选择其他版本"
     : "商店清单声明的版本（平台版本暂不可用，作为兜底）";
@@ -236,6 +238,8 @@ export default function InstallParamsStep({
         onChange={onPortRowsChange}
         form={form}
         options={detail.options || []}
+        allowRemove={dockerInstall}
+        declaredCount={detail.ports?.length || 0}
       />
       <InstallMountSection rows={mountRows} onChange={onMountRowsChange} />
       <ExtraEnvSection

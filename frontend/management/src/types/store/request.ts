@@ -58,6 +58,8 @@ export interface StoreMountInput {
 export interface StoreApplyPortInput {
   /** 宿主机端口（支持 ${VAR} 安装参数占位，如 ${HTTP_PORT}） */
   host: string;
+  /** 容器内端口：后端据此裁剪被用户删除的 [[ports]] 映射；空值仅兼容旧版提交 */
+  container: string;
   /** 协议 tcp / udp（空 = tcp） */
   protocol: string;
   /** 是否同步在系统防火墙放行该端口 */

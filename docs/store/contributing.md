@@ -198,7 +198,9 @@ file  = "apps/example.toml"
   直接写 compose 里对应的 `${VAR}`（如 `${HOST_PORT}`），同时给出容器端口与访问
   类型 `type`（http / https / tcp / udp）。声明后安装向导会渲染端口行并支持逐行
   勾选「同步开放防火墙」——安装时面板按 `.env` 实际值调用系统防火墙放行
-  （未启用 / 无权限自动跳过，不阻塞安装）；不声明则端口区为空、无法联动放行。
+  （未启用 / 无权限自动跳过，不阻塞安装）；Docker 形态还可按行删除不需要的端口
+  映射，删除后面板在渲染安装计划时把对应 compose `ports` 条目一并移除；
+  不声明则端口区为空、无法联动放行。
 - **特殊权限**：应用使用 `network_mode: host` / `privileged: true` /
   `cap_add` / 只读挂载宿主系统文件的，**必须**声明 `[permissions]`——
   `host_network` / `privileged` / `cap_add` / `system_files` 声明相应用途，

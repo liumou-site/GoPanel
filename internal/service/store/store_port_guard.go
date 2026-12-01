@@ -79,13 +79,14 @@ var storePortOwners = func(appIdent string) map[string]storePortOwner {
 	return out
 }
 
-// resolveStorePortChecks 解析需要检查的宿主机端口：应用声明的默认端口与
-// 安装向导提交的端口行合并（宿主机端口可改，编排里也可能是字面量），
-// ${VAR} 按安装变量表插值，非法 / 重复条目跳过。
+// resolveStorePortChecks 解析需要检查的宿主机端口：安装向导提交端口行时只检查
+// 剩余端口（用户删除的行不再参与安装）；未提交（nil，旧版请求 / 首轮预览）时
+// 回退到应用声明默认值。${VAR} 按安装变量表插值，非法 / 重复条目跳过。
 func resolveStorePortChecks(spec *StoreAppSpec, req *StoreApplyRequest, vars map[string]string) []storePortCheck {
 	items := make([]StoreApplyPort, 0, len(req.Ports)+len(spec.Ports))
-	items = append(items, req.Ports...)
-	if spec != nil {
+	if req.Ports != nil {
+		items = append(items, req.Ports...)
+	} else if spec != nil {
 		for _, item := range spec.Ports {
 			items = append(items, StoreApplyPort{Host: item.Host, Protocol: item.Protocol})
 		}
