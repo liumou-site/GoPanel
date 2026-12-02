@@ -66,8 +66,8 @@ func TestRequiresEngineChoiceMulti(t *testing.T) {
 	if !RequiresEngineChoice() {
 		t.Fatal(`多引擎且未显式选择应要求用户选择`)
 	}
-	if got := DetectEngines(); len(got) != 3 || !got[0].Exists || got[2].Kind != settingsdata.KindPodman {
-		t.Fatalf("引擎列表应含 3 个已知候选且 docker/podman 存在，实际 %+v", got)
+	if got := DetectEngines(); len(got) != 5 || !got[0].Exists || got[2].Kind != settingsdata.KindPodman {
+		t.Fatalf("引擎列表应含 5 个已知候选且 docker/podman 存在，实际 %+v", got)
 	}
 }
 

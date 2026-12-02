@@ -9,16 +9,13 @@
  */
 import { useEffect } from "react";
 import { App, Modal } from "antd";
-import type { ModalFuncProps } from "antd";
 import type { HookAPI as ModalHookAPI } from "antd/es/modal/useModal";
 
 /** 调用方实际用到的最小 modal 面（静态与 Hook 实例都满足该结构） */
-interface ThemeModalLike {
-  confirm: (config: ModalFuncProps) => {
-    destroy: () => void;
-    update: (config: ModalFuncProps) => void;
-  };
-}
+type ThemeModalLike = Pick<
+  ModalHookAPI,
+  "confirm" | "info" | "success" | "error" | "warning"
+>;
 
 let modalRef: ModalHookAPI | null = null;
 
@@ -36,5 +33,6 @@ export function ModalBridge() {
 
 /** 返回主题感知的 modal 实例（未就绪时回退原生静态 Modal） */
 export function appModal(): ThemeModalLike {
-  return modalRef ?? Modal;
+  // 静态 Modal 只在桥接组件挂载前作为兜底；类型上视作同构实例即可
+  return modalRef ?? (Modal as unknown as ThemeModalLike);
 }

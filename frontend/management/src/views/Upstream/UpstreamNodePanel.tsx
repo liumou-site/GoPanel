@@ -7,17 +7,7 @@
  * 覆盖，作为备份恢复与跨环境迁移手段。
  */
 import { useCallback, useEffect, useState } from "react";
-import {
-  Button,
-  Card,
-  Form,
-  Input,
-  Modal,
-  Space,
-  Table,
-  Upload,
-  message,
-} from "antd";
+import { Button, Card, Form, Input, Space, Table, Upload, message } from "antd";
 import {
   DownloadOutlined,
   ExportOutlined,
@@ -38,6 +28,7 @@ import {
 import type { UpstreamImportResult } from "@/api/upstream";
 import type { UpstreamNodeItem } from "@/types/manager/network/response";
 import { reportError } from "@/utils/error";
+import { appModal } from "@/utils/themeModal";
 import { UpstreamNodeColumns } from "./UpstreamNodeColumns";
 import UpstreamNodeFormModal from "./UpstreamNodeFormModal";
 import { emptyNodeForm } from "./upstreamNodeForm";
@@ -163,7 +154,7 @@ export default function UpstreamNodePanel() {
       message.success(summary);
       return;
     }
-    Modal.warning({
+    appModal().warning({
       title: "导入完成（部分失败）",
       width: 560,
       content: (

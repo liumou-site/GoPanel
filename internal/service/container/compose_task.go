@@ -140,7 +140,7 @@ func taskStepResolveImages(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		images, err := composeConfigImages(tc.configPath)
 		if err != nil {
-			r.Logf(`docker compose config 解析失败（%v），回退 YAML 直析`, err)
+			r.Logf(`compose config 解析失败（%v），回退 YAML 直析`, err)
 			var unresolved []string
 			env, envErr := loadEnvFile(filepath.Join(filepath.Dir(tc.configPath), `.env`))
 			if envErr != nil {

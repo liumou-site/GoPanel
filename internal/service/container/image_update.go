@@ -40,14 +40,27 @@ type ImageUpdateCheck struct {
 	LocalDigest  string `json:"local_digest"`  // 本地 manifest 摘要（sha256:…）
 	RemoteDigest string `json:"remote_digest"` // 远端 manifest 摘要（sha256:…）
 	Reason       string `json:"reason"`        // 无法检测 / 检测失败原因（检测成功时为空）
+	Engine       string `json:"engine,omitempty"`
+	Owner        string `json:"owner,omitempty"`
+	Endpoint     string `json:"endpoint,omitempty"`
 }
 
 // CheckImagesUpdate 批量检测镜像更新（ids 为空时检测全部带标签镜像）。
 // 单个镜像检测失败不阻断整体，失败原因写入该条目的 Reason。
 func (s *Service) CheckImagesUpdate(ids []string) ([]ImageUpdateCheck, error) {
+	return s.CheckImagesUpdateAt(``, ids)
+}
+
+// CheckImagesUpdateAt 在指定引擎端点上批量检测镜像更新；endpoint 为空时
+// 使用默认引擎。聚合列表按 engine 分组调用，结果带 endpoint 供前端对号。
+func (s *Service) CheckImagesUpdateAt(endpoint string, ids []string) ([]ImageUpdateCheck, error) {
 	ctx, cancel := withTimeout(imageCheckTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	engineTarget, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	cli, err := engineTarget.client()
 	if err != nil {
 		return nil, err
 	}
@@ -91,10 +104,13 @@ func (s *Service) CheckImagesUpdate(ids []string) ([]ImageUpdateCheck, error) {
 			defer func() { <-sem }()
 			auth, aerr := s.registryAuthForImage(tg.tag)
 			if aerr != nil {
-				results[i] = ImageUpdateCheck{ID: tg.id, Ref: tg.tag, Reason: aerr.Error()}
+				results[i] = ImageUpdateCheck{ID: tg.id, Ref: tg.tag, Reason: aerr.Error(), Engine: engineTarget.Kind, Owner: engineTarget.Owner, Endpoint: engineTarget.Endpoint}
 				return
 			}
 			results[i] = checkImageUpdate(ctx, cli, imageUpdateTarget{id: tg.id, tag: tg.tag}, registryAuthForRef(auth, tg.tag))
+			results[i].Engine = engineTarget.Kind
+			results[i].Owner = engineTarget.Owner
+			results[i].Endpoint = engineTarget.Endpoint
 		}(i, tg)
 	}
 	wg.Wait()

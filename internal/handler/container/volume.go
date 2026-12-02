@@ -46,6 +46,7 @@ func (h *Handler) VolumeCreate(c *gin.Context) {
 // @Produce json
 // @Param name query string true "卷名"
 // @Param force query bool false "是否强制删除（默认 false）"
+// @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
 // @Success 200 {object} response.Body "操作成功"
 // @Failure 400 {object} response.Body "卷名不合法 / 卷被容器占用(DOCKER.VOLUME.IN_USE) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)"
 // @Failure 404 {object} response.Body "卷不存在(DOCKER.VOLUME.NOT_FOUND)"
@@ -57,7 +58,7 @@ func (h *Handler) VolumeRemove(c *gin.Context) {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	if err := h.svc.RemoveVolume(name, c.Query("force") == `true`); err != nil {
+	if err := h.svc.RemoveVolumeAt(c.Query("endpoint"), name, c.Query("force") == `true`); err != nil {
 		infraError(c, err, "删除卷")
 		return
 	}

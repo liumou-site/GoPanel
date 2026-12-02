@@ -45,15 +45,37 @@ type ContainerListResult struct {
 
 // ListContainersResult 查询容器列表与降级信息（HTTP 接口用）。
 func (s *Service) ListContainersResult(name string, all bool, status string) (*ContainerListResult, error) {
+	return s.ListContainersResultFiltered(name, all, status, ``)
+}
+
+// ListContainersResultFiltered 聚合全部引擎后按 engine 类型过滤；engine
+// 留空时返回全部。筛选放在聚合之后，保证行仍带 engine/owner 归属字段。
+func (s *Service) ListContainersResultFiltered(name string, all bool, status, engine string) (*ContainerListResult, error) {
 	items, degraded, err := s.listContainersAggregated(all, status)
 	if err != nil {
 		logger.Error(`查询容器列表失败`, zap.Error(err))
 		return nil, err
 	}
+	items = filterContainerEngine(items, engine)
 	return &ContainerListResult{
 		Items:    filterContainerName(items, name),
 		Degraded: degraded,
 	}, nil
+}
+
+// filterContainerEngine 按引擎类型过滤容器项；空筛选返回原切片。
+func filterContainerEngine(items []ContainerItem, engine string) []ContainerItem {
+	engine = strings.ToLower(strings.TrimSpace(engine))
+	if engine == `` {
+		return items
+	}
+	out := make([]ContainerItem, 0, len(items))
+	for _, item := range items {
+		if strings.EqualFold(item.Engine, engine) {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 // ListContainers 查询容器列表（name 为名称关键字，all 为 true 时包含已停止容器，status 为 docker 状态筛选）。

@@ -1,15 +1,6 @@
 /** Docker 配置 Tab：daemon.json 编辑（镜像加速 / cgroup driver / 日志切割等）+ 守护进程重启 */
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  Button,
-  Card,
-  Collapse,
-  Divider,
-  Form,
-  Modal,
-  Space,
-} from "antd";
+import { Alert, Button, Card, Collapse, Divider, Form, Space } from "antd";
 import {
   PoweroffOutlined,
   ReloadOutlined,
@@ -22,6 +13,7 @@ import {
 } from "@/api/container";
 import type { DockerDaemonStatus } from "@/types/container/response";
 import { reportError } from "@/utils/error";
+import { appModal } from "@/utils/themeModal";
 import ConfigCommonFields from "./ConfigCommonFields";
 import ConfigIPv6Fields from "./ConfigIPv6Fields";
 import ConfigRuntimeFields from "./ConfigRuntimeFields";
@@ -104,7 +96,7 @@ export default function ConfigTab({
     setSaving(true);
     try {
       await updateDockerDaemonConfig(payload);
-      Modal.success({
+      appModal().success({
         title: "配置已保存",
         content: "需重启 Docker 守护进程后生效（systemctl restart docker）",
       });
@@ -121,8 +113,8 @@ export default function ConfigTab({
         <Alert
           type="info"
           showIcon
-          message="当前引擎为 Kiri，Docker daemon.json 配置不可用"
-          description="Kiri 不读取 /etc/docker/daemon.json。请切换到 Kiri 的「配置」Tab，在面板内修改镜像源与不安全仓库，保存后自动热加载。"
+          message="当前引擎不是 Docker，daemon.json 配置不可用"
+          description="Kiri / Podman / nerdctl 不读取 Docker 的 /etc/docker/daemon.json。请在「引擎」Tab 或对应的引擎配置入口修改镜像源；Kiri 可在其「配置」Tab 内保存并热加载。"
         />
       </Card>
     );

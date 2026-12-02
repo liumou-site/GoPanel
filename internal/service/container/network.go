@@ -74,12 +74,21 @@ func (s *Service) CreateNetwork(in *NetworkCreateInput) (*NetworkCreateResult, e
 
 // RemoveNetwork 删除网络（按 ID 或名称；被容器占用时由引擎拒绝）。
 func (s *Service) RemoveNetwork(ref string) error {
+	return s.RemoveNetworkAt(``, ref)
+}
+
+// RemoveNetworkAt 删除指定引擎端点上的网络；聚合列表按行 endpoint 路由。
+func (s *Service) RemoveNetworkAt(endpoint, ref string) error {
 	if strings.TrimSpace(ref) == `` {
 		return fmt.Errorf(`网络不能为空`)
 	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return err
 	}

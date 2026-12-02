@@ -1,9 +1,10 @@
 /** systemd 服务列表列定义：状态、unit 名、描述、自启与操作菜单 */
 
-import { Button, Dropdown, Modal, Space, Tag, Tooltip } from "antd";
+import { Button, Dropdown, Space, Tag, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { SystemdAction, SystemdUnit } from "@/types/systemd/response";
+import { appModal } from "@/utils/themeModal";
 import { systemdEnabledMeta, SystemdStateTag } from "./SystemdStateTag";
 
 interface ColumnOptions {
@@ -57,7 +58,7 @@ function confirmAction(
     onAction(unit.name, action, label);
     return;
   }
-  Modal.confirm({
+  appModal().confirm({
     title: `确认${label} ${unit.name}？`,
     content:
       action === "stop"

@@ -71,7 +71,7 @@ func runStoreCompose(timeout int, workDir string, args ...string) (string, error
 	}
 	composePath := filepath.Join(workDir, `compose.yaml`)
 	fullArgs := append([]string{`compose`, `-f`, composePath}, args...)
-	res := gcsexec.Run(timeout, `docker`, fullArgs...)
+	res := gcsexec.Run(timeout, `docker`, storeDockerArgs(fullArgs...)...)
 	out := res.Output
 	if res.Err != nil {
 		if gcsexec.IsTimeout(res) {
@@ -92,7 +92,7 @@ func runStoreCompose(timeout int, workDir string, args ...string) (string, error
 func runStoreComposeInTask(ctx context.Context, r *tasksvc.Runner, workDir string, args ...string) (string, error) {
 	composePath := filepath.Join(workDir, `compose.yaml`)
 	fullArgs := append([]string{`compose`, `-f`, composePath}, args...)
-	res := r.Exec(ctx, storeComposeTimeout, `docker`, fullArgs...)
+	res := r.Exec(ctx, storeComposeTimeout, `docker`, storeDockerArgs(fullArgs...)...)
 	out := res.Output
 	if res.Err != nil {
 		if gcsexec.IsTimeout(res) {
@@ -175,7 +175,7 @@ func removeStoreImages(workDir string) string {
 	}
 	removed, kept := make([]string, 0, len(refs)), make([]string, 0, len(refs))
 	for _, ref := range refs {
-		res := gcsexec.Run(storeImageRemoveTimeout, `docker`, `rmi`, ref)
+		res := gcsexec.Run(storeImageRemoveTimeout, `docker`, storeDockerArgs(`rmi`, ref)...)
 		if res.Err != nil {
 			kept = append(kept, ref)
 			continue

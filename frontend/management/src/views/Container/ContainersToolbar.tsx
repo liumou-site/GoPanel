@@ -12,6 +12,7 @@ import { reportError } from "@/utils/error";
 import { downloadBlob } from "@/utils/format";
 import { exportAllDockerContainers } from "@/api/container";
 import CleanInfraModal from "./CleanInfraModals";
+import { CONTAINER_ENGINE_FILTER_OPTIONS } from "./engineFilterOptions";
 
 /** 容器状态选项（docker state 语义） */
 const CONTAINER_STATES = [
@@ -29,6 +30,8 @@ interface Props {
   onStatusChange: (
     value: string | undefined,
   ) => void; /** 状态筛选变更回调（必填） */
+  engine?: string; /** 引擎归属筛选（留空为全部，可选） */
+  onEngineChange: (value: string) => void; /** 引擎筛选变更回调（必填） */
   onSearch: () => void; /** 点击查询按钮回调（必填） */
   onRefresh: () => void; /** 点击刷新按钮回调（必填） */
   showAll: boolean; /** 是否显示全部容器（必填） */
@@ -38,6 +41,9 @@ interface Props {
     taskId: string,
     title: string,
   ) => void; /** 容器清理任务创建回调（必填） */
+  canCreate?: boolean; /** 当前引擎是否支持创建容器（LXC 为 false） */
+  canExport?: boolean; /** 当前引擎是否支持导出（LXC 为 false） */
+  canClean?: boolean; /** 当前引擎是否支持批量清理（LXC 为 false） */
 }
 
 /** 生成带时间戳的导出文件名 */
@@ -52,12 +58,17 @@ export default function ContainersToolbar({
   onNameChange,
   status,
   onStatusChange,
+  engine,
+  onEngineChange,
   onSearch,
   onRefresh,
   showAll,
   onToggleAll,
   onCreate,
   onCleanTask,
+  canCreate = true,
+  canExport = true,
+  canClean = true,
 }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -95,6 +106,12 @@ export default function ContainersToolbar({
         allowClear
         options={CONTAINER_STATES}
       />
+      <Select
+        value={engine || ""}
+        onChange={onEngineChange}
+        style={{ width: 140 }}
+        options={CONTAINER_ENGINE_FILTER_OPTIONS}
+      />
       <Button onClick={onSearch}>查询</Button>
       <Button onClick={onToggleAll}>
         {showAll ? "仅显示运行中" : "显示全部"}
@@ -102,23 +119,29 @@ export default function ContainersToolbar({
       <Button icon={<ReloadOutlined />} onClick={onRefresh}>
         刷新
       </Button>
-      <Button type="primary" icon={<PlusCircleOutlined />} onClick={onCreate}>
-        创建容器
-      </Button>
-      <Button
-        danger
-        onClick={() => setCleanOpen(true)}
-        title="批量清理非运行状态的容器"
-      >
-        清理容器
-      </Button>
-      <Button
-        icon={<FileZipOutlined />}
-        onClick={() => setExportOpen(true)}
-        title="导出全部容器配置为 ZIP（编排项目导出完整原始 yml）"
-      >
-        全量导出
-      </Button>
+      {canCreate ? (
+        <Button type="primary" icon={<PlusCircleOutlined />} onClick={onCreate}>
+          创建容器
+        </Button>
+      ) : null}
+      {canClean ? (
+        <Button
+          danger
+          onClick={() => setCleanOpen(true)}
+          title="批量清理非运行状态的容器"
+        >
+          清理容器
+        </Button>
+      ) : null}
+      {canExport ? (
+        <Button
+          icon={<FileZipOutlined />}
+          onClick={() => setExportOpen(true)}
+          title="导出全部容器配置为 ZIP（编排项目导出完整原始 yml）"
+        >
+          全量导出
+        </Button>
+      ) : null}
       <Modal
         open={exportOpen}
         title="全量导出容器配置"
@@ -135,9 +158,11 @@ export default function ContainersToolbar({
           清单说明需人工确认的挂载与网络。
         </p>
       </Modal>
-      <span className="docker-export-hint">
-        <DownloadOutlined /> 表格行内「导出 YAML」先预览内容，可一键复制或下载
-      </span>
+      {canExport ? (
+        <span className="docker-export-hint">
+          <DownloadOutlined /> 表格行内「导出 YAML」先预览内容，可一键复制或下载
+        </span>
+      ) : null}
       <CleanInfraModal
         open={cleanOpen}
         kind="container"

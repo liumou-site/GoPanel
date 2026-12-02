@@ -11,18 +11,29 @@ import (
 
 // imageUpdateContext 单次镜像更新任务的步骤间共享数据（闭包持有，串行执行无竞态）
 type imageUpdateContext struct {
-	svc   *Service
-	tag   string // 拉取引用（本地首个有效标签）
-	oldID string // 更新前的镜像 ID（用于对比与统计待重建容器）
+	svc      *Service
+	tag      string // 拉取引用（本地首个有效标签）
+	oldID    string // 更新前的镜像 ID（用于对比与统计待重建容器）
+	endpoint string // 目标引擎端点；空为默认引擎
 }
 
 // PullImageUpdateTask 创建「拉取镜像最新版本」的后台任务并返回任务 ID
 // （弹窗 / 任务中心轮询进度）。同一镜像已有运行中的更新任务时防重入。
 // 拉取必须用标签（ID 无法从仓库解析），无标签镜像直接拒绝。
 func (s *Service) PullImageUpdateTask(id string) (string, error) {
+	return s.PullImageUpdateTaskAt(``, id)
+}
+
+// PullImageUpdateTaskAt 在指定引擎端点上创建镜像更新任务；聚合列表必须
+// 按行 endpoint 路由，否则会把 Podman 的更新任务跑到 Docker 上。
+func (s *Service) PullImageUpdateTaskAt(endpoint, id string) (string, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return ``, err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return ``, err
 	}
@@ -35,12 +46,13 @@ func (s *Service) PullImageUpdateTask(id string) (string, error) {
 	if tag == `` {
 		return ``, errors.New(`镜像无标签（<none>），无法从仓库拉取更新`)
 	}
-	tc := &imageUpdateContext{svc: s, tag: tag, oldID: inspect.ID}
+	tc := &imageUpdateContext{svc: s, tag: tag, oldID: inspect.ID, endpoint: target.Endpoint}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
-		Type:         taskdata.TypeDocker,
-		Operate:      taskdata.OperateImageUpdate,
-		Name:         fmt.Sprintf(`更新镜像 [%s]`, tag),
-		ResourceUuid: inspect.ID, // 镜像按 ID 唯一，作为防重入粒度
+		Type:    taskdata.TypeDocker,
+		Operate: taskdata.OperateImageUpdate,
+		Name:    fmt.Sprintf(`更新镜像 [%s]`, tag),
+		// 防重入粒度必须带端点：不同引擎可能出现相同镜像 ID。
+		ResourceUuid: target.Endpoint + `#` + inspect.ID,
 		OnFinish: func(*taskdata.Task) {
 			Svc.InvalidateInfo()
 		},
@@ -52,10 +64,15 @@ func (s *Service) PullImageUpdateTask(id string) (string, error) {
 func (tc *imageUpdateContext) stepPull(ctx context.Context, r *tasksvc.Runner) error {
 	pullCtx, cancel := context.WithTimeout(ctx, imageUpdatePullTimeout)
 	defer cancel()
-	cli, err := tc.svc.Client()
+	target, err := resolveEngineTarget(tc.endpoint)
 	if err != nil {
 		return err
 	}
+	cli, err := target.client()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = cli.Close() }()
 	// 失败原样带回引擎的话：不在这里另造一句「拉取失败，请检查……」——
 	// 用户要的是引擎到底说了什么
 	if err := tc.svc.pullViaMirror(pullCtx, cli, tc.tag, r); err != nil {

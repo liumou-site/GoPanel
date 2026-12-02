@@ -118,8 +118,10 @@ export default function InstallParamsStep({
   const displayVersion = storeVersionText(
     detail.latest_version || detail.version,
   );
-  // 端口行在 Docker 下是宿主机→容器的映射，可删除；二进制形态是进程监听端口，无映射语义。
-  const dockerInstall = (installType || detail.type) === "docker";
+  // 部署形态决定可见配置：Docker 才有镜像、挂载、数据库、AI 与容器权限等概念；
+  // 二进制由 systemd 直接托管，仅保留进程参数、监听端口和 .env。
+  const binaryInstall = (installType || detail.type) === "binary";
+  const dockerInstall = !binaryInstall;
   const versionTitle = detail.latest_version
     ? "平台返回的最新版本；可在下方安装版本中选择其他版本"
     : "商店清单声明的版本（平台版本暂不可用，作为兜底）";
@@ -163,7 +165,7 @@ export default function InstallParamsStep({
       >
         支持架构：{storeArchText(detail)}
       </Typography.Text>
-      {channelList.length > 0 ? (
+      {!binaryInstall && channelList.length > 0 ? (
         <>
           <div className="store-form-group">版本类型</div>
           <Radio.Group
@@ -204,19 +206,21 @@ export default function InstallParamsStep({
         rollingTag={storeChannelRollingTag(channelList, channel)}
         channelLabel={resolveStoreChannel(channelList, channel)?.label}
       />
-      <ChannelImagePreview
-        appId={appId}
-        channel={channel}
-        version={version}
-        form={form}
-      />
+      {!binaryInstall ? (
+        <ChannelImagePreview
+          appId={appId}
+          channel={channel}
+          version={version}
+          form={form}
+        />
+      ) : null}
       <DynamicOptionForm
         options={restOptions}
         form={form}
         customKeys={customKeys}
         onToggleCustom={onToggleCustom}
       />
-      {detail.databases && detail.databases.length > 0 ? (
+      {!binaryInstall && detail.databases && detail.databases.length > 0 ? (
         <InstallDatabaseSection
           databases={detail.databases}
           form={form}
@@ -225,8 +229,10 @@ export default function InstallParamsStep({
           ident={detail.ident}
         />
       ) : null}
-      {detail.ai ? <InstallAISection ai={detail.ai} form={form} /> : null}
-      {permissions ? (
+      {!binaryInstall && detail.ai ? (
+        <InstallAISection ai={detail.ai} form={form} />
+      ) : null}
+      {!binaryInstall && permissions ? (
         <InstallPermissionNotice
           permissions={permissions}
           confirmed={permissionsConfirmed}
@@ -238,10 +244,12 @@ export default function InstallParamsStep({
         onChange={onPortRowsChange}
         form={form}
         options={detail.options || []}
-        allowRemove={dockerInstall}
+        docker={dockerInstall}
         declaredCount={detail.ports?.length || 0}
       />
-      <InstallMountSection rows={mountRows} onChange={onMountRowsChange} />
+      {dockerInstall ? (
+        <InstallMountSection rows={mountRows} onChange={onMountRowsChange} />
+      ) : null}
       <ExtraEnvSection
         enabled={extraEnvEnabled}
         onEnabledChange={onExtraEnvEnabledChange}
@@ -257,7 +265,9 @@ export default function InstallParamsStep({
           type="info"
           showIcon
           style={{ marginTop: 16 }}
-          title={`该应用还声明了 ${advancedGroupCount} 组高级参数，点「预览编排并下一步」后可在编排文件中查看`}
+          title={`该应用还声明了 ${advancedGroupCount} 组高级参数，点「${
+            binaryInstall ? "预览安装" : "预览编排"
+          }并下一步」后可在${binaryInstall ? ".env 与 systemd 单元" : "编排文件"}中查看`}
         />
       ) : null}
     </>

@@ -23,7 +23,7 @@ export default function MirrorSourcesTab({
         title={
           dockerOnly
             ? "面板加速：立即生效，不动 Docker 引擎；系统加速：写入 daemon.json 并重启 Docker 生效"
-            : "当前为 Kiri 引擎：面板加速可正常使用；引擎级镜像源请在「配置」Tab 中修改（自动热加载）"
+            : "当前不是 Docker 引擎：面板加速可正常使用；引擎级镜像源请在对应引擎配置入口中修改"
         }
       />
       <MirrorSourcesCard

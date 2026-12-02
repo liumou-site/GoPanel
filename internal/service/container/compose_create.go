@@ -142,7 +142,7 @@ func (s *Service) CreateCompose(name, content string) (string, error) {
 		return ``, err
 	}
 	if _, _, err := newComposeRunner().resolveBinary(); err != nil {
-		return ``, fmt.Errorf(`宿主环境缺少 docker compose（docker 或 docker-compose），无法创建编排`)
+		return ``, fmt.Errorf(`宿主环境缺少可用的 compose 命令，无法创建编排`)
 	}
 	tc := &composeTaskContext{project: name, content: content, configPath: composeCustomPath(name)}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{

@@ -1,6 +1,6 @@
 /**
- * 系统设置 — 容器引擎候选列表
- * 展示本机探测到的 Docker / Kiri / Podman 引擎，支持逐个测试连通性并选用。
+ * 容器管理 — 容器引擎候选列表
+ * 展示本机探测到的 Docker / Kiri / Podman / nerdctl 引擎，支持逐个测试连通性并选用。
  */
 import { Badge, Button, List, Space, Tag, Tooltip, Typography } from "antd";
 import { useState } from "react";
@@ -75,7 +75,17 @@ export default function EngineCandidateList({
             <List.Item.Meta
               title={
                 <Space>
-                  <Tag color={item.kind === "docker" ? "blue" : "purple"}>
+                  <Tag
+                    color={
+                      item.kind === "docker"
+                        ? "blue"
+                        : item.kind === "nerdctl"
+                          ? "cyan"
+                          : item.kind === "lxc"
+                            ? "orange"
+                            : "purple"
+                    }
+                  >
                     {item.label}
                   </Tag>
                   {activeEndpoint === item.endpoint ? (

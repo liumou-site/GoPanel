@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"time"
 
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -50,7 +51,7 @@ type RunArgv struct {
 func (r *composeRunner) runInTask(ctx context.Context, timeout time.Duration, argv *RunArgv, rt *tasksvc.Runner) error {
 	bin, prefix, err := r.resolveBinary()
 	if err != nil {
-		return fmt.Errorf(`宿主环境缺少 docker compose（docker 或 docker-compose），无法执行该编排命令`)
+		return fmt.Errorf(`宿主环境缺少可用的 compose 命令，无法执行该编排命令`)
 	}
 	args := append(append([]string{}, prefix...), argv.sub...)
 	res := rt.Exec(ctx, int(timeout/time.Second), bin, args...)
@@ -59,7 +60,7 @@ func (r *composeRunner) runInTask(ctx context.Context, timeout time.Duration, ar
 	}
 	if res.Err != nil {
 		if gcsexec.IsNotFound(res) {
-			return fmt.Errorf(`宿主环境缺少 docker compose（docker 或 docker-compose）: %w`, res.Err)
+			return fmt.Errorf(`宿主环境缺少可用的 compose 命令: %w`, res.Err)
 		}
 		if gcsexec.IsTimeout(res) {
 			return fmt.Errorf(`命令 %s 执行超时（%s）`, tasksvc.CommandLine(bin, args...), timeout)
@@ -69,8 +70,19 @@ func (r *composeRunner) runInTask(ctx context.Context, timeout time.Duration, ar
 	return nil
 }
 
-// resolveBinary 探测可用的 compose 命令：docker compose 插件优先，回退 docker-compose v1。
+// resolveBinary 探测可用的 compose 命令。
+// nerdctl 引擎必须使用 `nerdctl compose`，不能回退到 docker compose：
+// 否则编排容器会落到 Docker daemon，而不是当前纳管的 containerd。
 func (r *composeRunner) resolveBinary() (string, []string, error) {
+	if _, kind, err := ResolveEndpoint(); err == nil && kind == settingsdata.KindLXC {
+		return ``, nil, fmt.Errorf(`当前为 LXC 引擎，LXC 没有 docker compose 等价语义`)
+	}
+	if _, kind, err := ResolveEndpoint(); err == nil && kind == settingsdata.KindNerdctl {
+		if _, err := r.run(composeProbeTimeout, `nerdctl`, `compose`, `version`); err == nil {
+			return `nerdctl`, []string{`compose`}, nil
+		}
+		return ``, nil, fmt.Errorf(`当前为 nerdctl 引擎，但 nerdctl compose 不可用`)
+	}
 	if _, err := r.run(composeProbeTimeout, `docker`, `compose`, `version`); err == nil {
 		return `docker`, []string{`compose`}, nil
 	}

@@ -37,7 +37,7 @@ func (s *Service) ContainerExecTimeouted(nameOrID string, cmd []string, timeout 
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cli, err := s.newDockerClient()
+	cli, err := s.newDockerClientFor(nameOrID)
 	if err != nil {
 		return ``, -1, err
 	}

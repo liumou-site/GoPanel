@@ -51,6 +51,8 @@ func TestDetectRuntimeKind(t *testing.T) {
 		settingsdata.DefaultDockerEndpoint:         settingsdata.KindDocker,
 		settingsdata.DefaultKiriEndpoint:           settingsdata.KindKiri,
 		settingsdata.DefaultPodmanEndpoint:         settingsdata.KindPodman,
+		settingsdata.DefaultNerdctlEndpoint:        settingsdata.KindNerdctl,
+		settingsdata.DefaultLXCEndpoint:            settingsdata.KindLXC,
 		`unix:///srv/my-kiri/docker.sock`:          settingsdata.KindKiri,
 		`unix:///run/user/1000/podman/podman.sock`: settingsdata.KindPodman,
 		`tcp://127.0.0.1:2375`:                     settingsdata.KindDocker,

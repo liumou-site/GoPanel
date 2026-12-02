@@ -1,7 +1,8 @@
-/** 系统设置 — 容器引擎（Docker / Kiri / Podman）相关类型 */
+/** 容器管理 — 引擎（Docker / Kiri / Podman / nerdctl / LXC）相关类型 */
 
 /** 支持的容器引擎类型 */
-export type ContainerEngineKind = "docker" | "kiri" | "podman";
+export type ContainerEngineKind =
+  "docker" | "kiri" | "podman" | "nerdctl" | "lxc";
 
 /** 已保存的容器引擎设置 */
 export interface ContainerEngineSettings {
@@ -56,4 +57,18 @@ export interface ContainerEngineProbe {
 export interface DockerRuntimeState extends ContainerEngineProbe {
   /** 是否允许 daemon.json 配置 / 安全重启 / 系统镜像源写入 */
   docker_only_capabilities: boolean;
+  /** 是否具备 Docker 等价的镜像管理能力（LXC 为 false） */
+  image_management?: boolean;
+  /** 是否具备 Docker 等价的网络管理能力（LXC 为 false） */
+  network_management?: boolean;
+  /** 是否具备 Docker 等价的卷管理能力（LXC 为 false） */
+  volume_management?: boolean;
+  /** 是否具备 Docker 等价的 compose 编排能力（LXC 为 false） */
+  compose_management?: boolean;
+  /** 是否支持从镜像创建容器（LXC 为 false） */
+  container_create?: boolean;
+  /** 是否支持容器导出 YAML / 文件归档（LXC 为 false） */
+  container_export?: boolean;
+  /** 是否支持按 Docker 语义清理非运行容器（LXC 为 false） */
+  container_clean?: boolean;
 }

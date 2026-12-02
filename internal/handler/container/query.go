@@ -59,16 +59,17 @@ func (h *Handler) InfoRefresh(c *gin.Context) {
 // Containers 容器列表。
 //
 // @Summary 容器列表
-// @Description 返回容器列表，支持按状态与关键字筛选
+// @Description 聚合本机全部 Docker API 兼容引擎的容器，支持按名称、状态与引擎筛选；每条带 engine/owner 归属
 // @Tags container
 // @Produce json
 // @Param all query bool false "是否包含已停止容器"
 // @Param name query string false "容器名称关键字"
 // @Param status query string false "容器状态(running/paused/exited/created/dead)"
+// @Param engine query string false "引擎类型筛选：docker/kiri/podman/nerdctl/lxc；留空为全部"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/containers [get]
 func (h *Handler) Containers(c *gin.Context) {
-	result, err := h.svc.ListContainersResult(c.Query("name"), c.Query("all") == `1`, c.Query("status"))
+	result, err := h.svc.ListContainersResultFiltered(c.Query("name"), c.Query("all") == `1`, c.Query("status"), c.Query("engine"))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询容器列表失败："+err.Error())
@@ -129,16 +130,17 @@ func (h *Handler) ContainerLogs(c *gin.Context) {
 // Images 镜像列表。
 //
 // @Summary 镜像列表
-// @Description 返回镜像列表（含标签、大小与创建时间）；支持标签关键字与悬空镜像（未打标签）筛选
+// @Description 聚合本机全部 Docker API 兼容引擎的镜像（含标签、大小与创建时间），每条带 engine/owner 归属；支持标签关键字、悬空镜像与引擎筛选
 // @Tags container
 // @Produce json
 // @Param name query string false "标签关键字，留空为全部"
 // @Param dangling query string false "悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，留空为全部"
-// @Param endpoint query string false "目标引擎端点；留空使用当前默认引擎"
+// @Param engine query string false "引擎类型筛选：docker/kiri/podman/nerdctl；留空为全部"
+// @Param endpoint query string false "指定目标引擎端点；留空聚合全部兼容引擎（创建容器弹窗按目标引擎传入）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/images [get]
 func (h *Handler) Images(c *gin.Context) {
-	rows, err := h.svc.ListImagesAt(c.Query("endpoint"), c.Query("name"), c.Query("dangling"))
+	rows, err := h.svc.ListImagesAggregated(c.Query("endpoint"), c.Query("name"), c.Query("dangling"), c.Query("engine"))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询镜像列表失败："+err.Error())
@@ -150,9 +152,11 @@ func (h *Handler) Images(c *gin.Context) {
 // ImageRemove 删除镜像。
 //
 // @Summary 删除镜像
-// @Description 按 ID 删除镜像（支持强制删除）
+// @Description 按 ID 删除指定引擎上的镜像（支持强制删除）
 // @Tags container
 // @Produce json
+// @Param id query string true "镜像 ID"
+// @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/image_remove [post]
 func (h *Handler) ImageRemove(c *gin.Context) {
@@ -161,7 +165,7 @@ func (h *Handler) ImageRemove(c *gin.Context) {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
-	if err := h.svc.RemoveImage(id); err != nil {
+	if err := h.svc.RemoveImageAt(c.Query("endpoint"), id); err != nil {
 		response.ServerError(c, "删除镜像失败")
 		return
 	}
@@ -193,10 +197,11 @@ func (h *Handler) Networks(c *gin.Context) {
 // @Description 返回 Docker 数据卷列表（含创建时间、标签、占用空间与引用容器数；用量取自 system df，统计不可用时为 -1）
 // @Tags container
 // @Produce json
+// @Param endpoint query string false "目标引擎端点；留空使用当前默认引擎"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/volumes [get]
 func (h *Handler) Volumes(c *gin.Context) {
-	rows, err := h.svc.ListVolumes()
+	rows, err := h.svc.ListVolumesAt(c.Query("endpoint"))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询卷列表失败："+err.Error())

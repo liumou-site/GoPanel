@@ -42,9 +42,18 @@ type VolumeDetail struct {
 // 卷的标识与配置照常返回（列表页点开不能因为一条统计就把整个抽屉打空）。
 // 容器清单同理：统计失败只让「正在使用」表为空，不影响其余字段。
 func (s *Service) VolumeDetail(ref string) (*VolumeDetail, error) {
+	return s.VolumeDetailAt(``, ref)
+}
+
+// VolumeDetailAt 读取指定引擎端点上的卷详情。
+func (s *Service) VolumeDetailAt(endpoint, ref string) (*VolumeDetail, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return nil, err
 	}

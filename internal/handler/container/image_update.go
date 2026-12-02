@@ -14,6 +14,7 @@ import (
 // @Tags container
 // @Produce json
 // @Param id query string false "镜像 ID（缺省时检测全部带标签镜像）"
+// @Param endpoint query string false "目标引擎端点；聚合列表按引擎分组传入"
 // @Success 200 {object} response.Body "操作成功（data 为检测结果数组）"
 // @Router /manager/container/image_update_check [get]
 func (h *Handler) ImageUpdateCheck(c *gin.Context) {
@@ -21,7 +22,7 @@ func (h *Handler) ImageUpdateCheck(c *gin.Context) {
 	if id := c.Query("id"); id != `` {
 		ids = []string{id}
 	}
-	rows, err := h.svc.CheckImagesUpdate(ids)
+	rows, err := h.svc.CheckImagesUpdateAt(c.Query("endpoint"), ids)
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "镜像更新检测失败")
@@ -37,6 +38,7 @@ func (h *Handler) ImageUpdateCheck(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param id query string true "镜像 ID"
+// @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
 // @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
 // @Router /manager/container/image_update [post]
 func (h *Handler) ImageUpdate(c *gin.Context) {
@@ -45,7 +47,7 @@ func (h *Handler) ImageUpdate(c *gin.Context) {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
-	taskID, err := h.svc.PullImageUpdateTask(id)
+	taskID, err := h.svc.PullImageUpdateTaskAt(c.Query("endpoint"), id)
 	if err != nil {
 		response.ServerError(c, "创建镜像更新任务失败: "+err.Error())
 		return

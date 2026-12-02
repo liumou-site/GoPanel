@@ -13,7 +13,7 @@ export interface DockerContainerItem {
   ports?: string[];
   /** 下行数据：创建时间（Unix 秒） */
   created: number;
-  /** 下行数据：容器所属引擎类型（docker / kiri / podman），多引擎聚合时返回 */
+  /** 下行数据：容器所属引擎类型（docker / kiri / podman / nerdctl），多引擎聚合时返回 */
   engine?: string;
   /** 下行数据：容器所属引擎端点的宿主用户（rootless Podman / 用户态 Kiri） */
   owner?: string;
@@ -23,7 +23,7 @@ export interface DockerContainerItem {
 export interface DockerDegradedEngine {
   /** 下行数据：端点地址 */
   endpoint: string;
-  /** 下行数据：引擎类型（docker / kiri / podman） */
+  /** 下行数据：引擎类型（docker / kiri / podman / nerdctl） */
   kind: string;
   /** 下行数据：端点所属宿主用户（可空） */
   owner?: string;
@@ -46,6 +46,12 @@ export interface DockerImageItem {
   size_bytes: number;
   /** 下行数据：创建时间（Unix 秒） */
   created: number;
+  /** 下行数据：镜像所属引擎类型（docker / kiri / podman / nerdctl），聚合列表返回 */
+  engine?: string;
+  /** 下行数据：镜像所属引擎端点的宿主用户（rootless Podman / 用户态 Kiri） */
+  owner?: string;
+  /** 下行数据：镜像所属引擎端点；删除/详情/更新按它路由 */
+  endpoint?: string;
 }
 
 /** 镜像更新检测结果（本地与远端 manifest 摘要对比） */
@@ -62,6 +68,12 @@ export interface DockerImageUpdateCheck {
   remote_digest: string;
   /** 下行数据：无法检测 / 检测失败原因（检测成功时为空） */
   reason: string;
+  /** 下行数据：检测所在引擎类型，聚合列表分组检测时返回 */
+  engine?: string;
+  /** 下行数据：检测所在引擎端点宿主用户 */
+  owner?: string;
+  /** 下行数据：检测所在引擎端点；与镜像行 endpoint 对应 */
+  endpoint?: string;
 }
 
 /** 可清理镜像候选 */

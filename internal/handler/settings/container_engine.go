@@ -1,6 +1,6 @@
 // container_engine.go 系统设置「容器引擎」组的读写路由（/manager/settings/container_engine）。
 //
-// 支持 Docker / Kiri / Podman 三种 Docker Engine API 兼容引擎；
+// 支持 Docker / Kiri / Podman / nerdctl（nerdctl 经面板内置 Docker API 适配桥接入）；
 // 检测到多个引擎且用户未显式选择时，要求先选择默认引擎。
 // 保存后立刻让 Docker 服务侧的概览与 daemon 状态缓存失效，
 // 下一次读取会按新端点重采，无需重启面板或改环境变量。
@@ -20,7 +20,7 @@ import (
 // containerEngineOverview 设置页「容器引擎」总览：已保存设置 + 本机探测结果。
 type containerEngineOverview struct {
 	settingsdata.RuntimeSettings
-	// Engines 本机已知引擎候选及 socket 存在性（docker / kiri / podman）。
+	// Engines 本机已知引擎候选及 socket 存在性（docker / kiri / podman / nerdctl）。
 	Engines []settingsdata.EngineCandidate `json:"engines"`
 	// RequiresChoice 检测到多个引擎且用户尚未显式选择默认引擎；
 	// 为 true 时容器接口会拒绝服务，直到用户保存选择。
@@ -61,8 +61,15 @@ func (h *Handler) ContainerEngineSave(c *gin.Context) {
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
-	if strings.TrimSpace(req.Endpoint) != `` {
-		probe := containersvc.Probe(req.Endpoint)
+	probeEndpoint := strings.TrimSpace(req.Endpoint)
+	switch {
+	case probeEndpoint == `` && strings.EqualFold(strings.TrimSpace(req.Kind), settingsdata.KindNerdctl):
+		probeEndpoint = settingsdata.DefaultNerdctlEndpoint
+	case probeEndpoint == `` && strings.EqualFold(strings.TrimSpace(req.Kind), settingsdata.KindLXC):
+		probeEndpoint = settingsdata.DefaultLXCEndpoint
+	}
+	if probeEndpoint != `` {
+		probe := containersvc.Probe(probeEndpoint)
 		if !probe.Reachable {
 			response.BadRequest(c, `引擎不可达：`+probe.Message)
 			return

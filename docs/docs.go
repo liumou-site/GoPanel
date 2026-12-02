@@ -8381,7 +8381,7 @@ const docTemplate = `{
         },
         "/manager/container/containers": {
             "get": {
-                "description": "返回容器列表，支持按状态与关键字筛选",
+                "description": "聚合本机全部 Docker API 兼容引擎的容器，支持按名称、状态与引擎筛选；每条带 engine/owner 归属",
                 "produces": [
                     "application/json"
                 ],
@@ -8406,6 +8406,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "容器状态(running/paused/exited/created/dead)",
                         "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "引擎类型筛选：docker/kiri/podman/nerdctl/lxc；留空为全部",
+                        "name": "engine",
                         "in": "query"
                     }
                 ],
@@ -8675,6 +8681,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；聚合列表按行传入",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -8780,7 +8792,7 @@ const docTemplate = `{
         },
         "/manager/container/image_remove": {
             "post": {
-                "description": "按 ID 删除镜像（支持强制删除）",
+                "description": "按 ID 删除指定引擎上的镜像（支持强制删除）",
                 "produces": [
                     "application/json"
                 ],
@@ -8788,6 +8800,21 @@ const docTemplate = `{
                     "container"
                 ],
                 "summary": "删除镜像",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "镜像 ID",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；聚合列表按行传入",
+                        "name": "endpoint",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -8815,6 +8842,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；聚合列表按行传入",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -8843,6 +8876,12 @@ const docTemplate = `{
                         "description": "镜像 ID（缺省时检测全部带标签镜像）",
                         "name": "id",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；聚合列表按引擎分组传入",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -8857,7 +8896,7 @@ const docTemplate = `{
         },
         "/manager/container/images": {
             "get": {
-                "description": "返回镜像列表（含标签、大小与创建时间）；支持标签关键字与悬空镜像（未打标签）筛选",
+                "description": "聚合本机全部 Docker API 兼容引擎的镜像（含标签、大小与创建时间），每条带 engine/owner 归属；支持标签关键字、悬空镜像与引擎筛选",
                 "produces": [
                     "application/json"
                 ],
@@ -8880,7 +8919,13 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "目标引擎端点；留空使用当前默认引擎",
+                        "description": "引擎类型筛选：docker/kiri/podman/nerdctl；留空为全部",
+                        "name": "engine",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "指定目标引擎端点；留空聚合全部兼容引擎（创建容器弹窗按目标引擎传入）",
                         "name": "endpoint",
                         "in": "query"
                     }
@@ -9106,6 +9151,250 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/container/lxc_container_create": {
+            "post": {
+                "description": "remote 镜像使用 download 模板（优先命中缓存）；local 镜像解包上传的 rootfs",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "创建 LXC 容器",
+                "parameters": [
+                    {
+                        "description": "创建参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/lxcapi.CreateContainerOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_image_import": {
+            "post": {
+                "description": "上传 tar / tar.gz / tgz / tar.xz / tar.zst rootfs 归档，保存为 local/\u003cname\u003e",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "上传 LXC 本地镜像",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "rootfs 归档",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "镜像名（默认取文件名）",
+                        "name": "name",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_image_pull": {
+            "post": {
+                "description": "下载 rootfs 与元数据到 /var/cache/lxc/download，不创建容器",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "拉取 LXC 镜像",
+                "parameters": [
+                    {
+                        "description": "镜像参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/lxcapi.PullImageOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_image_remove": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "删除 LXC 镜像",
+                "parameters": [
+                    {
+                        "description": "镜像 ID",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.lxcRemoveImageRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_images": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 镜像列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_mirror": {
+            "get": {
+                "description": "返回当前 LXC 镜像站、默认值及国内高校预置列表",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 镜像源",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "归一化并保存 LXC download 模板使用的镜像站地址",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "保存 LXC 镜像源",
+                "parameters": [
+                    {
+                        "description": "镜像源",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.SaveLXCMirrorRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_mirror_check": {
+            "post": {
+                "description": "拉取 index-system 验证镜像站可用性并统计镜像数量",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "检测 LXC 镜像站",
+                "parameters": [
+                    {
+                        "description": "镜像源",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.SaveLXCMirrorRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/mirror_pool": {
             "post": {
                 "description": "以完整列表覆盖面板加速镜像池（最多 3 个站点）；mirrors 为空数组表示清空（拉取直连）；auto=true 恢复在线免登录的自动站点池",
@@ -9314,6 +9603,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；聚合列表按行传入",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -9391,6 +9686,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；聚合列表按行传入",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -9893,6 +10194,12 @@ const docTemplate = `{
                         "name": "name",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；聚合列表按行传入",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -9927,6 +10234,12 @@ const docTemplate = `{
                         "type": "boolean",
                         "description": "是否强制删除（默认 false）",
                         "name": "force",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；聚合列表按行传入",
+                        "name": "endpoint",
                         "in": "query"
                     }
                 ],
@@ -9968,6 +10281,14 @@ const docTemplate = `{
                     "container"
                 ],
                 "summary": "卷列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；留空使用当前默认引擎",
+                        "name": "endpoint",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -19844,6 +20165,14 @@ const docTemplate = `{
                 }
             }
         },
+        "container.SaveLXCMirrorRequest": {
+            "type": "object",
+            "properties": {
+                "mirror": {
+                    "type": "string"
+                }
+            }
+        },
         "container.SavePullStrategyRequest": {
             "type": "object",
             "properties": {
@@ -19906,6 +20235,14 @@ const docTemplate = `{
             "properties": {
                 "confirm": {
                     "description": "Confirm 用户逐字输入的确认文案（必须为「确认重启」）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.lxcRemoveImageRequest": {
+            "type": "object",
+            "properties": {
+                "id": {
                     "type": "string"
                 }
             }
@@ -21279,6 +21616,47 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "lxcapi.CreateContainerOptions": {
+            "type": "object",
+            "properties": {
+                "image_id": {
+                    "description": "ImageID 远程缓存镜像（dist/release/arch/variant）或本地镜像（local/name）。",
+                    "type": "string"
+                },
+                "mirror": {
+                    "description": "Mirror 远程镜像创建时使用的镜像站；空则使用镜像缓存记录的镜像站。",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "start": {
+                    "description": "Start 创建完成后立即启动。",
+                    "type": "boolean"
+                }
+            }
+        },
+        "lxcapi.PullImageOptions": {
+            "type": "object",
+            "properties": {
+                "arch": {
+                    "type": "string"
+                },
+                "dist": {
+                    "type": "string"
+                },
+                "mirror": {
+                    "description": "Mirror 完整镜像站地址（https://host/path）；空时用默认山东大学镜像。",
+                    "type": "string"
+                },
+                "release": {
+                    "type": "string"
+                },
+                "variant": {
+                    "type": "string"
                 }
             }
         },

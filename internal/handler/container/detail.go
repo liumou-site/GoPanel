@@ -38,6 +38,7 @@ func (h *Handler) ContainerDetail(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param id query string true "镜像ID或标签"
+// @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/image_detail [get]
 func (h *Handler) ImageDetail(c *gin.Context) {
@@ -46,7 +47,7 @@ func (h *Handler) ImageDetail(c *gin.Context) {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
-	detail, err := h.svc.ImageDetail(ref)
+	detail, err := h.svc.ImageDetailAt(c.Query(`endpoint`), ref)
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "读取镜像详情失败: "+err.Error())
@@ -62,6 +63,7 @@ func (h *Handler) ImageDetail(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param id query string true "网络ID或名称"
+// @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/network_detail [get]
 func (h *Handler) NetworkDetail(c *gin.Context) {
@@ -70,7 +72,7 @@ func (h *Handler) NetworkDetail(c *gin.Context) {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
-	detail, err := h.svc.NetworkDetail(ref)
+	detail, err := h.svc.NetworkDetailAt(c.Query(`endpoint`), ref)
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "读取网络详情失败: "+err.Error())
@@ -86,6 +88,7 @@ func (h *Handler) NetworkDetail(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param name query string true "卷名"
+// @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/volume_detail [get]
 func (h *Handler) VolumeDetail(c *gin.Context) {
@@ -94,7 +97,7 @@ func (h *Handler) VolumeDetail(c *gin.Context) {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	detail, err := h.svc.VolumeDetail(ref)
+	detail, err := h.svc.VolumeDetailAt(c.Query(`endpoint`), ref)
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "读取卷详情失败: "+err.Error())

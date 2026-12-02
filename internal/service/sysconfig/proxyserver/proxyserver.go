@@ -8,8 +8,10 @@
 package proxyserver
 
 import (
+	"os"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -142,7 +144,36 @@ func processRunning(name string) bool {
 		if res.Err != nil {
 			continue
 		}
-		if len(strings.TrimSpace(res.Output)) > 0 {
+		for _, pid := range strings.Fields(res.Output) {
+			// 容器内 nginx 进程在宿主机 /proc 中可见（共享内核），
+			// 不能当成宿主机 systemd 服务在跑；否则会误报「运行中（宿主机）」。
+			if !processInContainer(pid) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// processInContainer 判断进程是否属于容器（cgroup v1/v2 的常见标记）。
+// 读不到 /proc 时按非容器处理，避免 macOS 等无 /proc 环境被误判。
+func processInContainer(pid string) bool {
+	if _, err := strconv.Atoi(pid); err != nil {
+		return false
+	}
+	// #nosec G304 -- pid 已校验为纯数字，路径固定为 /proc/<pid>/cgroup。
+	data, err := os.ReadFile(`/proc/` + pid + `/cgroup`)
+	if err != nil {
+		return false
+	}
+	return isContainerCgroup(string(data))
+}
+
+// isContainerCgroup cgroup 内容是否带容器运行时标记。
+func isContainerCgroup(cgroup string) bool {
+	cgroup = strings.ToLower(cgroup)
+	for _, marker := range []string{`docker`, `kubepods`, `containerd`, `libpod`, `podman`, `lxc`, `kiri`} {
+		if strings.Contains(cgroup, marker) {
 			return true
 		}
 	}

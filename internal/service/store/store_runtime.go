@@ -120,8 +120,8 @@ func probeStoreRuntime(workDir string, containerTypes map[string]string) (string
 		// 二进制类型：systemd 单元 gopanel-<ident>.service（workDir 目录名即 ident）
 		return storeSystemdActive(safeStoreUnitName(filepath.Base(workDir))), nil
 	}
-	res := gcsexec.Run(storeProbeTimeout, `docker`,
-		`compose`, `-f`, filepath.Join(workDir, `compose.yaml`), `ps`, `--format`, `json`)
+	args := storeDockerArgs(`compose`, `-f`, filepath.Join(workDir, `compose.yaml`), `ps`, `--format`, `json`)
+	res := gcsexec.Run(storeProbeTimeout, `docker`, args...)
 	if res.Err != nil {
 		logger.Warn(`探测商店应用运行状态失败`,
 			zap.String(`work_dir`, workDir), zap.Error(res.Err))

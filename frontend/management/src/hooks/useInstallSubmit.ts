@@ -97,6 +97,8 @@ export function useInstallSubmit(opts: {
 
   /** 收集提交数据：参数键值 + 数据库关联 + 端口 + 权限确认 */
   const collectSubmit = useCallback(async (): Promise<InstallSubmitData> => {
+    const binaryInstall =
+      (installType || detail?.type || "docker") === "binary";
     // validateFields 只返回已注册字段；port 类型参数的输入控件统一在
     // 「端口与防火墙」区（值经 setFieldValue 写入 store），此处用
     // getFieldsValue(true) 补齐未注册键，避免 .env 漏写端口变量
@@ -112,9 +114,10 @@ export function useInstallSubmit(opts: {
     }
     return {
       values,
-      mounts: collectMounts(),
+      // 挂载与数据库关联只属于 Docker 编排；二进制安装不携带这些无效配置
+      mounts: binaryInstall ? [] : collectMounts(),
       ports: collectPorts(),
-      databases: collectDatabases(raw),
+      databases: binaryInstall ? [] : collectDatabases(raw),
       customOptions: customKeys,
       extraEnv: normalizeExtraEnv(),
       permissionsConfirmed,
@@ -123,6 +126,7 @@ export function useInstallSubmit(opts: {
     };
   }, [
     form,
+    installType,
     collectDatabases,
     customKeys,
     normalizeExtraEnv,

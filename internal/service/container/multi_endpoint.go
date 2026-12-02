@@ -25,7 +25,7 @@ import (
 // RuntimeTarget 一个参与容器纳管的引擎端点。
 type RuntimeTarget struct {
 	Endpoint string // 引擎端点（unix:///... 或 tcp://...）
-	Kind     string // docker / kiri / podman
+	Kind     string // docker / kiri / podman / nerdctl / lxc
 	Owner    string // 端点所属宿主用户
 }
 
@@ -49,6 +49,12 @@ func SetContainerTargetsForTest(targets []RuntimeTarget) func() {
 		targetsMu.Unlock()
 		resetContainerEndpointIndex()
 	}
+}
+
+// ListRuntimeTargets 暴露本次容器纳管覆盖的引擎端点（默认引擎在前）。
+// 供服务管理 / 网站目标探测等跨模块在一次请求内复用同一套端点选择策略。
+func ListRuntimeTargets() ([]RuntimeTarget, error) {
+	return Svc.containerTargets()
 }
 
 // containerTargets 返回本次容器操作要覆盖的引擎端点集合（默认引擎在前）。

@@ -2,7 +2,6 @@
 import { Tabs } from "antd";
 import AccessTab from "./AccessTab";
 import ApiKeyTab from "./ApiKeyTab";
-import ContainerEngineTab from "./ContainerEngineTab";
 import GithubAccelTab from "./GithubAccelTab";
 import DataShareTab from "./DataShareTab";
 import DnsTab from "./DnsTab";
@@ -27,11 +26,6 @@ export default function SettingsTabs() {
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },
         { key: "hosts", label: "Hosts 解析", children: <HostsTab /> },
         { key: "image-mirror", label: "镜像站", children: <ImageMirrorTab /> },
-        {
-          key: "container-engine",
-          label: "容器引擎",
-          children: <ContainerEngineTab />,
-        },
         {
           key: "github-accel",
           label: "GitHub 加速",

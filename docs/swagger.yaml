@@ -945,6 +945,11 @@ definitions:
           type: string
         type: array
     type: object
+  container.SaveLXCMirrorRequest:
+    properties:
+      mirror:
+        type: string
+    type: object
   container.SavePullStrategyRequest:
     properties:
       strategy:
@@ -988,6 +993,11 @@ definitions:
     properties:
       confirm:
         description: Confirm 用户逐字输入的确认文案（必须为「确认重启」）
+        type: string
+    type: object
+  container.lxcRemoveImageRequest:
+    properties:
+      id:
         type: string
     type: object
   crontab.CreateRequest:
@@ -1971,6 +1981,34 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  lxcapi.CreateContainerOptions:
+    properties:
+      image_id:
+        description: ImageID 远程缓存镜像（dist/release/arch/variant）或本地镜像（local/name）。
+        type: string
+      mirror:
+        description: Mirror 远程镜像创建时使用的镜像站；空则使用镜像缓存记录的镜像站。
+        type: string
+      name:
+        type: string
+      start:
+        description: Start 创建完成后立即启动。
+        type: boolean
+    type: object
+  lxcapi.PullImageOptions:
+    properties:
+      arch:
+        type: string
+      dist:
+        type: string
+      mirror:
+        description: Mirror 完整镜像站地址（https://host/path）；空时用默认山东大学镜像。
+        type: string
+      release:
+        type: string
+      variant:
+        type: string
     type: object
   nodeagent.JoinInput:
     properties:
@@ -9779,7 +9817,7 @@ paths:
       - container
   /manager/container/containers:
     get:
-      description: 返回容器列表，支持按状态与关键字筛选
+      description: 聚合本机全部 Docker API 兼容引擎的容器，支持按名称、状态与引擎筛选；每条带 engine/owner 归属
       parameters:
       - description: 是否包含已停止容器
         in: query
@@ -9792,6 +9830,10 @@ paths:
       - description: 容器状态(running/paused/exited/created/dead)
         in: query
         name: status
+        type: string
+      - description: 引擎类型筛选：docker/kiri/podman/nerdctl/lxc；留空为全部
+        in: query
+        name: engine
         type: string
       produces:
       - application/json
@@ -9974,6 +10016,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: 目标引擎端点；聚合列表按行传入
+        in: query
+        name: endpoint
+        type: string
       produces:
       - application/json
       responses:
@@ -10048,7 +10094,17 @@ paths:
       - container
   /manager/container/image_remove:
     post:
-      description: 按 ID 删除镜像（支持强制删除）
+      description: 按 ID 删除指定引擎上的镜像（支持强制删除）
+      parameters:
+      - description: 镜像 ID
+        in: query
+        name: id
+        required: true
+        type: string
+      - description: 目标引擎端点；聚合列表按行传入
+        in: query
+        name: endpoint
+        type: string
       produces:
       - application/json
       responses:
@@ -10068,6 +10124,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: 目标引擎端点；聚合列表按行传入
+        in: query
+        name: endpoint
+        type: string
       produces:
       - application/json
       responses:
@@ -10086,6 +10146,10 @@ paths:
         in: query
         name: id
         type: string
+      - description: 目标引擎端点；聚合列表按引擎分组传入
+        in: query
+        name: endpoint
+        type: string
       produces:
       - application/json
       responses:
@@ -10098,7 +10162,7 @@ paths:
       - container
   /manager/container/images:
     get:
-      description: 返回镜像列表（含标签、大小与创建时间）；支持标签关键字与悬空镜像（未打标签）筛选
+      description: 聚合本机全部 Docker API 兼容引擎的镜像（含标签、大小与创建时间），每条带 engine/owner 归属；支持标签关键字、悬空镜像与引擎筛选
       parameters:
       - description: 标签关键字，留空为全部
         in: query
@@ -10108,7 +10172,11 @@ paths:
         in: query
         name: dangling
         type: string
-      - description: 目标引擎端点；留空使用当前默认引擎
+      - description: 引擎类型筛选：docker/kiri/podman/nerdctl；留空为全部
+        in: query
+        name: engine
+        type: string
+      - description: 指定目标引擎端点；留空聚合全部兼容引擎（创建容器弹窗按目标引擎传入）
         in: query
         name: endpoint
         type: string
@@ -10263,6 +10331,164 @@ paths:
       summary: 签发容器日志流票据
       tags:
       - container
+  /manager/container/lxc_container_create:
+    post:
+      consumes:
+      - application/json
+      description: remote 镜像使用 download 模板（优先命中缓存）；local 镜像解包上传的 rootfs
+      parameters:
+      - description: 创建参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/lxcapi.CreateContainerOptions'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 创建 LXC 容器
+      tags:
+      - container
+  /manager/container/lxc_image_import:
+    post:
+      consumes:
+      - multipart/form-data
+      description: 上传 tar / tar.gz / tgz / tar.xz / tar.zst rootfs 归档，保存为 local/<name>
+      parameters:
+      - description: rootfs 归档
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: 镜像名（默认取文件名）
+        in: formData
+        name: name
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 上传 LXC 本地镜像
+      tags:
+      - container
+  /manager/container/lxc_image_pull:
+    post:
+      consumes:
+      - application/json
+      description: 下载 rootfs 与元数据到 /var/cache/lxc/download，不创建容器
+      parameters:
+      - description: 镜像参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/lxcapi.PullImageOptions'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 拉取 LXC 镜像
+      tags:
+      - container
+  /manager/container/lxc_image_remove:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 镜像 ID
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/container.lxcRemoveImageRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 删除 LXC 镜像
+      tags:
+      - container
+  /manager/container/lxc_images:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: LXC 镜像列表
+      tags:
+      - container
+  /manager/container/lxc_mirror:
+    get:
+      description: 返回当前 LXC 镜像站、默认值及国内高校预置列表
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: LXC 镜像源
+      tags:
+      - container
+    put:
+      consumes:
+      - application/json
+      description: 归一化并保存 LXC download 模板使用的镜像站地址
+      parameters:
+      - description: 镜像源
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/container.SaveLXCMirrorRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 保存 LXC 镜像源
+      tags:
+      - container
+  /manager/container/lxc_mirror_check:
+    post:
+      consumes:
+      - application/json
+      description: 拉取 index-system 验证镜像站可用性并统计镜像数量
+      parameters:
+      - description: 镜像源
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/container.SaveLXCMirrorRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 检测 LXC 镜像站
+      tags:
+      - container
   /manager/container/mirror_pool:
     post:
       consumes:
@@ -10402,6 +10628,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: 目标引擎端点；聚合列表按行传入
+        in: query
+        name: endpoint
+        type: string
       produces:
       - application/json
       responses:
@@ -10452,6 +10682,10 @@ paths:
         in: query
         name: id
         required: true
+        type: string
+      - description: 目标引擎端点；聚合列表按行传入
+        in: query
+        name: endpoint
         type: string
       produces:
       - application/json
@@ -10784,6 +11018,10 @@ paths:
         name: name
         required: true
         type: string
+      - description: 目标引擎端点；聚合列表按行传入
+        in: query
+        name: endpoint
+        type: string
       produces:
       - application/json
       responses:
@@ -10807,6 +11045,10 @@ paths:
         in: query
         name: force
         type: boolean
+      - description: 目标引擎端点；聚合列表按行传入
+        in: query
+        name: endpoint
+        type: string
       produces:
       - application/json
       responses:
@@ -10832,6 +11074,11 @@ paths:
   /manager/container/volumes:
     get:
       description: 返回 Docker 数据卷列表（含创建时间、标签、占用空间与引用容器数；用量取自 system df，统计不可用时为 -1）
+      parameters:
+      - description: 目标引擎端点；留空使用当前默认引擎
+        in: query
+        name: endpoint
+        type: string
       produces:
       - application/json
       responses:

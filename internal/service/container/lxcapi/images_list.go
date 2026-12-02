@@ -1,0 +1,211 @@
+// images_list.go LXC 镜像缓存目录扫描、镜像查找与路径 / 归档辅助。
+//
+// 从 images.go 拆出（单文件 300 行门禁）：列表与导入删除留在 images.go，
+// 目录遍历和底层文件辅助集中在这里。
+package lxcapi
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func listRemoteImages() ([]ImageEntry, error) {
+	root := remoteImageRoot()
+	distDirs, err := os.ReadDir(root)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return []ImageEntry{}, nil
+		}
+		return nil, err
+	}
+	out := []ImageEntry{}
+	for _, dist := range distDirs {
+		if !dist.IsDir() {
+			continue
+		}
+		for _, release := range readSubdirs(filepath.Join(root, dist.Name())) {
+			for _, arch := range readSubdirs(filepath.Join(root, dist.Name(), release)) {
+				for _, variant := range readSubdirs(filepath.Join(root, dist.Name(), release, arch)) {
+					entry, err := readRemoteImage(dist.Name(), release, arch, variant)
+					if err == nil {
+						out = append(out, entry)
+					}
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+func readSubdirs(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	names := []string{}
+	for _, entry := range entries {
+		if entry.IsDir() && !strings.HasPrefix(entry.Name(), `.`) {
+			names = append(names, entry.Name())
+		}
+	}
+	return names
+}
+
+func readRemoteImage(dist, release, arch, variant string) (ImageEntry, error) {
+	dir := remoteImageDir(dist, release, arch, variant)
+	rootfs := filepath.Join(dir, `rootfs.tar.xz`)
+	info, err := os.Stat(rootfs)
+	if err != nil {
+		return ImageEntry{}, err
+	}
+	build := strings.TrimSpace(readText(filepath.Join(dir, `build_id`)))
+	server := strings.TrimSpace(readText(filepath.Join(dir, `.gopanel-server`)))
+	created := info.ModTime().Unix()
+	return ImageEntry{
+		ID:   strings.Join([]string{dist, release, arch, variant}, `/`),
+		Name: `lxc/` + dist + `:` + release, Dist: dist, Release: release,
+		Arch: arch, Variant: variant, Source: `remote`, Build: build,
+		Server: server, Size: info.Size(), Created: created,
+	}, nil
+}
+
+func listLocalImages() ([]ImageEntry, error) {
+	root := localImageRoot()
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return []ImageEntry{}, nil
+		}
+		return nil, err
+	}
+	out := []ImageEntry{}
+	for _, entry := range entries {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), `.`) {
+			continue
+		}
+		item, err := readLocalImage(entry.Name())
+		if err == nil {
+			out = append(out, item)
+		}
+	}
+	return out, nil
+}
+
+func readLocalImage(name string) (ImageEntry, error) {
+	if err := validateImageName(name); err != nil {
+		return ImageEntry{}, err
+	}
+	dir := localImageDir(name)
+	// #nosec G304 G703 -- dir 由固定镜像根目录与已校验镜像名生成。
+	data, err := os.ReadFile(filepath.Join(dir, `meta.json`))
+	if err != nil {
+		return ImageEntry{}, err
+	}
+	var meta localImageMeta
+	if err := json.Unmarshal(data, &meta); err != nil {
+		return ImageEntry{}, err
+	}
+	archive := filepath.Join(dir, filepath.Base(meta.Archive))
+	if _, err := os.Stat(archive); err != nil {
+		return ImageEntry{}, err
+	}
+	return ImageEntry{
+		ID: `local/` + name, Name: `lxc/local:` + name, Dist: `local`,
+		Release: name, Arch: `rootfs`, Variant: `default`, Source: `local`,
+		Size: meta.Size, Created: meta.Created, archive: archive,
+	}, nil
+}
+
+func splitRemoteID(id string) ([4]string, error) {
+	var out [4]string
+	parts := strings.Split(strings.Trim(id, `/`), `/`)
+	if len(parts) != 4 {
+		return out, fmt.Errorf(`LXC 镜像 ID 非法: %s`, id)
+	}
+	for i, part := range parts {
+		if !validImagePart(part) {
+			return out, fmt.Errorf(`LXC 镜像 ID 含非法字符: %s`, id)
+		}
+		out[i] = part
+	}
+	return out, nil
+}
+
+func validImagePart(part string) bool {
+	if part == `` || len(part) > 64 || part == `.` || part == `..` {
+		return false
+	}
+	for _, r := range part {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' ||
+			r == '.' || r == '_' || r == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func validateImageName(name string) error {
+	if !validImagePart(name) {
+		return fmt.Errorf(`镜像名非法（仅字母数字 . _ -，且不能为 . / ..）`)
+	}
+	return nil
+}
+
+func remoteImageRoot() string { return filepath.Join(lxcCacheBase(), `download`) }
+
+func remoteImageDir(dist, release, arch, variant string) string {
+	return filepath.Join(remoteImageRoot(), dist, release, arch, variant)
+}
+
+func localImageRoot() string {
+	if v := strings.TrimSpace(os.Getenv(`GOPANEL_LXC_IMAGE_DIR`)); v != `` {
+		return v
+	}
+	return `/var/lib/gopanel/lxc-images`
+}
+
+func localImageDir(name string) string { return filepath.Join(localImageRoot(), name) }
+
+func archiveExtension(name string) string {
+	lower := strings.ToLower(name)
+	for _, ext := range []string{`.tar.gz`, `.tgz`, `.tar.xz`, `.tar.zst`, `.tar`} {
+		if strings.HasSuffix(lower, ext) {
+			return ext
+		}
+	}
+	return ``
+}
+
+func copyFile(src, dst string) error {
+	// #nosec G304 -- src 为面板缓存内的固定文件。
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	// #nosec G304 -- dst 为面板缓存内的固定目标。
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	if _, err = io.Copy(out, in); err != nil {
+		_ = out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+func readText(path string) string {
+	// #nosec G304 -- path 为面板缓存内的固定元数据文件。
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ``
+	}
+	return string(data)
+}

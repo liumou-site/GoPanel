@@ -17,6 +17,12 @@ type ImageItem struct {
 	Tags      []string `json:"tags"`       // 镜像标签列表
 	SizeBytes int64    `json:"size_bytes"` // 镜像大小（字节）
 	Created   int64    `json:"created"`    // 创建时间戳（秒）
+	// Engine 镜像所属引擎类型（docker / kiri / podman / nerdctl）；聚合列表用。
+	Engine string `json:"engine,omitempty"`
+	// Owner 镜像所属引擎端点的宿主用户（rootless Podman / 用户态 Kiri）。
+	Owner string `json:"owner,omitempty"`
+	// Endpoint 镜像所属引擎端点；聚合列表的操作按它路由回正确引擎。
+	Endpoint string `json:"endpoint,omitempty"`
 }
 
 // ListImages 查询镜像列表（name 为标签关键字；dangling 为 true/false 时分别
@@ -28,12 +34,26 @@ func (s *Service) ListImages(name, dangling string) ([]ImageItem, error) {
 // ListImagesAt 查询指定引擎的镜像列表；endpoint 为空时使用当前默认引擎。
 // 创建容器弹窗需要按目标引擎加载镜像，不能把 Docker 的镜像列表给 Podman 用。
 func (s *Service) ListImagesAt(endpoint, name, dangling string) ([]ImageItem, error) {
-	ctx, cancel := withTimeout(queryTimeout)
-	defer cancel()
 	target, err := resolveEngineTarget(endpoint)
 	if err != nil {
 		return nil, err
 	}
+	items, err := listImagesAtTarget(target, name, dangling)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		items[i].Engine = target.Kind
+		items[i].Owner = target.Owner
+		items[i].Endpoint = target.Endpoint
+	}
+	return items, nil
+}
+
+// listImagesAtTarget 查询单个引擎端点的镜像；不附带归属元数据，由调用方补齐。
+func listImagesAtTarget(target EngineTarget, name, dangling string) ([]ImageItem, error) {
+	ctx, cancel := withTimeout(queryTimeout)
+	defer cancel()
 	cli, err := target.client()
 	if err != nil {
 		return nil, err
@@ -41,7 +61,7 @@ func (s *Service) ListImagesAt(endpoint, name, dangling string) ([]ImageItem, er
 	defer func() { _ = cli.Close() }()
 	result, err := cli.ImageList(ctx, client.ImageListOptions{All: false})
 	if err != nil {
-		logger.Error(`查询镜像列表失败`, zap.Error(err))
+		logger.Error(`查询镜像列表失败`, zap.Error(err), zap.String(`endpoint`, target.Endpoint))
 		return nil, err
 	}
 	items := make([]ImageItem, 0, len(result.Items))
@@ -83,14 +103,26 @@ func matchImageDangling(tags []string, dangling string) bool {
 
 // RemoveImage 删除镜像（force 为 true 时强制删除）。
 func (s *Service) RemoveImage(id string) error {
+	return s.RemoveImageAt(``, id)
+}
+
+// RemoveImageAt 删除指定引擎端点上的镜像；endpoint 为空时使用默认引擎。
+// 聚合镜像列表包含多个引擎，删除必须按列表行的 endpoint 路由，否则会把
+// Docker 的删除请求发到 Podman 上（或反过来）。
+func (s *Service) RemoveImageAt(endpoint, id string) error {
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
 	if err != nil {
 		return err
 	}
+	cli, err := target.client()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = cli.Close() }()
 	if _, err := cli.ImageRemove(ctx, id, client.ImageRemoveOptions{Force: true}); err != nil {
-		logger.Error(`删除镜像失败`, zap.String(`id`, id), zap.Error(err))
+		logger.Error(`删除镜像失败`, zap.String(`id`, id), zap.String(`endpoint`, target.Endpoint), zap.Error(err))
 		return err
 	}
 	logger.Info(`删除镜像成功`, zap.String(`id`, id))
@@ -112,6 +144,10 @@ type NetworkItem struct {
 	Builtin        bool     `json:"builtin"`         // 是否 Docker 自带网络（bridge/host/none）
 	ContainerCount int64    `json:"container_count"` // 已接入容器数（-1 表示统计不可用）
 	Created        string   `json:"created"`         // 创建时间（RFC3339，未提供时为空）
+	// Engine / Owner / Endpoint 归属信息，聚合列表用于展示与操作路由。
+	Engine   string `json:"engine,omitempty"`
+	Owner    string `json:"owner,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
 }
 
 // ListNetworks 查询网络列表（附子网开关、内置标识与接入容器数）。
@@ -121,12 +157,26 @@ func (s *Service) ListNetworks() ([]NetworkItem, error) {
 
 // ListNetworksAt 查询指定引擎的网络列表；endpoint 为空时使用当前默认引擎。
 func (s *Service) ListNetworksAt(endpoint string) ([]NetworkItem, error) {
-	ctx, cancel := withTimeout(queryTimeout)
-	defer cancel()
 	target, err := resolveEngineTarget(endpoint)
 	if err != nil {
 		return nil, err
 	}
+	items, err := listNetworksAtTarget(target)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		items[i].Engine = target.Kind
+		items[i].Owner = target.Owner
+		items[i].Endpoint = target.Endpoint
+	}
+	return items, nil
+}
+
+// listNetworksAtTarget 查询单个引擎端点的网络列表；归属字段由调用方补齐。
+func listNetworksAtTarget(target EngineTarget) ([]NetworkItem, error) {
+	ctx, cancel := withTimeout(queryTimeout)
+	defer cancel()
 	cli, err := target.client()
 	if err != nil {
 		return nil, err
@@ -134,7 +184,7 @@ func (s *Service) ListNetworksAt(endpoint string) ([]NetworkItem, error) {
 	defer func() { _ = cli.Close() }()
 	result, err := cli.NetworkList(ctx, client.NetworkListOptions{})
 	if err != nil {
-		logger.Error(`查询网络列表失败`, zap.Error(err))
+		logger.Error(`查询网络列表失败`, zap.Error(err), zap.String(`endpoint`, target.Endpoint))
 		return nil, err
 	}
 	idx := loadInfraIndex(ctx, cli)
@@ -167,6 +217,10 @@ type VolumeItem struct {
 	RefCount   int64    `json:"ref_count"`    // 引用容器数（-1 表示未统计）
 	InUse      bool     `json:"in_use"`       // 是否被容器引用（in_use_known=false 时无意义）
 	InUseKnown bool     `json:"in_use_known"` // 使用状态是否有依据（容器挂载索引或 system df 至少取到一样）
+	// Engine / Owner / Endpoint 归属信息，聚合列表用于展示与操作路由。
+	Engine   string `json:"engine,omitempty"`
+	Owner    string `json:"owner,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
 }
 
 // ListVolumes 查询卷列表（附创建时间、标签、占用空间与引用容器数）。
@@ -174,15 +228,39 @@ type VolumeItem struct {
 // 占用空间与引用数取自 `system df`，容器引用明细取自一次容器列表；
 // 两者任一失败只降级为「未统计」，不影响卷本身的可读性。
 func (s *Service) ListVolumes() ([]VolumeItem, error) {
-	ctx, cancel := withTimeout(queryTimeout)
-	defer cancel()
-	cli, err := s.Client()
+	return s.ListVolumesAt(``)
+}
+
+// ListVolumesAt 查询指定引擎端点的卷列表；endpoint 为空时使用默认引擎。
+func (s *Service) ListVolumesAt(endpoint string) ([]VolumeItem, error) {
+	target, err := resolveEngineTarget(endpoint)
 	if err != nil {
 		return nil, err
 	}
+	items, err := listVolumesAtTarget(target)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		items[i].Engine = target.Kind
+		items[i].Owner = target.Owner
+		items[i].Endpoint = target.Endpoint
+	}
+	return items, nil
+}
+
+// listVolumesAtTarget 查询单个引擎端点的卷列表；归属字段由调用方补齐。
+func listVolumesAtTarget(target EngineTarget) ([]VolumeItem, error) {
+	ctx, cancel := withTimeout(queryTimeout)
+	defer cancel()
+	cli, err := target.client()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = cli.Close() }()
 	result, err := cli.VolumeList(ctx, client.VolumeListOptions{})
 	if err != nil {
-		logger.Error(`查询卷列表失败`, zap.Error(err))
+		logger.Error(`查询卷列表失败`, zap.Error(err), zap.String(`endpoint`, target.Endpoint))
 		return nil, err
 	}
 	idx := loadInfraIndex(ctx, cli)

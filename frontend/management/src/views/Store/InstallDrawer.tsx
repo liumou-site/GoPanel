@@ -12,6 +12,7 @@
  * 状态与请求逻辑在 @/hooks/useInstallDrawer；本文件只做步骤编排与渲染。
  */
 import { Alert, Button, Drawer, Space, Steps } from "antd";
+import { useState } from "react";
 import type { StoreAppItem } from "@/types/store/response";
 import { useInstallDrawer } from "@/hooks/useInstallDrawer";
 import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "@/hooks/installSteps";
@@ -20,6 +21,7 @@ import InstallBinaryStep from "./InstallBinaryStep";
 import InstallComposeStep from "./InstallComposeStep";
 import InstallParamsStep from "./InstallParamsStep";
 import { InstallTypeSelect } from "./InstallTypeSelect";
+import InstallEngineBar from "./InstallEngineBar";
 
 export default function InstallDrawer({
   app,
@@ -85,14 +87,18 @@ export default function InstallDrawer({
     handleTaskSuccess,
     handleTaskFail,
   } = drawer;
-  /** 应用声明了特殊权限但尚未确认：预览 / 安装按钮禁用（后端同样强制校验） */
-  const permissionsBlocked = !!detail?.permissions && !permissionsConfirmed;
-  /** 安装计划检测到端口冲突：第 2 步禁止开始安装，需返回修改宿主机端口 */
-  const portConflictBlocked = portConflicts.length > 0;
   /** 本次安装的部署类型：多类型应用按向导所选，单类型取应用主类型 */
   const installTypeResolved = installType || detail?.type || "docker";
-  /** 二进制应用（无编排文件，第二步展示下载与 systemd 单元计划） */
+  /** 当前安装类型是否为二进制（无编排文件，第二步展示下载与 systemd 单元计划） */
   const binary = installTypeResolved === "binary";
+  /** Docker 应用必须有兼容容器引擎；子组件确认前先按不可用处理，防止抢跑预览 */
+  const [engineBlocked, setEngineBlocked] = useState(true);
+  /** 应用声明了特殊权限但尚未确认：预览 / 安装按钮禁用（后端同样强制校验）；
+   * 二进制由宿主机进程直接运行，[permissions] 的容器能力 / 挂载语义不适用。 */
+  const permissionsBlocked =
+    !binary && !!detail?.permissions && !permissionsConfirmed;
+  /** 安装计划检测到端口冲突：第 2 步禁止开始安装，需返回修改宿主机端口 */
+  const portConflictBlocked = portConflicts.length > 0;
   /** 多类型应用：第一步展示部署类型选择（Docker 容器 / 二进制 + systemd） */
   const multiType = !!detail && (detail.types?.length ?? 0) > 1;
 
@@ -111,11 +117,13 @@ export default function InstallDrawer({
           {step === STEP_PROGRESS ? null : step === STEP_PARAMS ? (
             <Button
               loading={planning}
-              disabled={permissionsBlocked}
+              disabled={permissionsBlocked || engineBlocked}
               title={
-                permissionsBlocked
-                  ? "需先阅读并勾选确认下方特殊权限"
-                  : undefined
+                engineBlocked
+                  ? "当前容器引擎不兼容 Docker 应用，请先切换引擎"
+                  : permissionsBlocked
+                    ? "需先阅读并勾选确认下方特殊权限"
+                    : undefined
               }
               onClick={handlePreview}
             >
@@ -127,13 +135,17 @@ export default function InstallDrawer({
               <Button
                 type="primary"
                 loading={executing}
-                disabled={permissionsBlocked || portConflictBlocked}
+                disabled={
+                  permissionsBlocked || portConflictBlocked || engineBlocked
+                }
                 title={
-                  portConflictBlocked
-                    ? "检测到端口占用冲突，请返回第一步修改宿主机端口或停止占用服务"
-                    : permissionsBlocked
-                      ? "需先阅读并勾选确认下方特殊权限"
-                      : undefined
+                  engineBlocked
+                    ? "当前容器引擎不兼容 Docker 应用，请先切换引擎"
+                    : portConflictBlocked
+                      ? "检测到端口占用冲突，请返回第一步修改宿主机端口或停止占用服务"
+                      : permissionsBlocked
+                        ? "需先阅读并勾选确认下方特殊权限"
+                        : undefined
                 }
                 onClick={handleApply}
               >
@@ -146,6 +158,10 @@ export default function InstallDrawer({
     >
       {detail ? (
         <>
+          <InstallEngineBar
+            active={!binary}
+            onBlockedChange={setEngineBlocked}
+          />
           {portConflictBlocked && step === STEP_COMPOSE ? (
             <Alert
               type="error"

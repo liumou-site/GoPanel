@@ -77,7 +77,7 @@ func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.S
 			return err
 		}
 		r.Logf(`离线安装：从本地归档加载镜像 %s（不连接镜像仓库）`, archive)
-		res := r.Exec(ctx, storeOfflineImageLoadTimeout, `docker`, `load`, `-i`, archive)
+		res := r.Exec(ctx, storeOfflineImageLoadTimeout, `docker`, storeDockerArgs(`load`, `-i`, archive)...)
 		if res.Err != nil {
 			return fmt.Errorf(`加载镜像归档失败: %s`, firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
 		}
@@ -94,7 +94,7 @@ func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.S
 		}
 		missing := make([]string, 0, len(refs))
 		for _, ref := range refs {
-			if probe := r.Exec(ctx, storeOfflineImageInspectTimeout, `docker`, `image`, `inspect`, ref); probe.Err != nil {
+			if probe := r.Exec(ctx, storeOfflineImageInspectTimeout, `docker`, storeDockerArgs(`image`, `inspect`, ref)...); probe.Err != nil {
 				missing = append(missing, ref)
 			}
 		}

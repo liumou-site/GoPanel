@@ -46,6 +46,7 @@ func (h *Handler) NetworkCreate(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param id query string true "网络ID或名称"
+// @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
 // @Success 200 {object} response.Body "操作成功"
 // @Failure 400 {object} response.Body "删除失败"
 // @Router /manager/container/network_remove [post]
@@ -55,7 +56,7 @@ func (h *Handler) NetworkRemove(c *gin.Context) {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
-	if err := h.svc.RemoveNetwork(id); err != nil {
+	if err := h.svc.RemoveNetworkAt(c.Query("endpoint"), id); err != nil {
 		infraError(c, err, "删除网络")
 		return
 	}

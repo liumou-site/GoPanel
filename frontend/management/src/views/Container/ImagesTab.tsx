@@ -1,15 +1,7 @@
 /** Docker 镜像标签页：列表筛选 + 拉取 + 上传导入 + 清理 + 删除 + 更新检测/拉取 + 详情 */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Input, Select, Space, Table, message } from "antd";
-import {
-  CloudDownloadOutlined,
-  CloudUploadOutlined,
-  ClearOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-  SyncOutlined,
-} from "@ant-design/icons";
+import { Table, message } from "antd";
 import {
   checkDockerImageUpdates,
   getDockerImageDetail,
@@ -22,8 +14,8 @@ import type {
   DockerImageItem,
   DockerImageUpdateCheck,
 } from "@/types/container/response";
-import EngineScopeTip from "./EngineScopeTip";
 import { ImagesColumns } from "./ImagesColumns";
+import ImagesToolbar from "./ImagesToolbar";
 import ImageDetailDrawer from "./ImageDetailDrawer";
 import CleanImagesModal from "./CleanImagesModal";
 import UploadImageModal from "./UploadImageModal";
@@ -39,10 +31,12 @@ export default function ImagesTab() {
   const [name, setName] = useState("");
   // 悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签 / 空=全部
   const [dangling, setDangling] = useState<string>("");
+  // 引擎归属筛选：留空聚合全部 Docker API 兼容引擎
+  const [engine, setEngine] = useState<string>("");
   const [pullOpen, setPullOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
-  // 更新检测结果（镜像 ID → 检测条目）与正在进行的拉取任务
+  // 更新检测结果（引擎端点 + 镜像 ID → 检测条目）与正在进行的拉取任务
   const [updates, setUpdates] = useState<
     Record<string, DockerImageUpdateCheck>
   >({});
@@ -55,17 +49,23 @@ export default function ImagesTab() {
   const { resetPage, pagination } = useListPagination("个镜像");
 
   const load = useCallback(
-    async (n = name, d = dangling) => {
+    async (n = name, d = dangling, eng = engine) => {
       setLoading(true);
       try {
-        setRows(await getDockerImages({ name: n, dangling: d || undefined }));
+        setRows(
+          await getDockerImages({
+            name: n,
+            dangling: d || undefined,
+            engine: eng || undefined,
+          }),
+        );
       } catch (err) {
         message.error(reportError(err, "加载镜像失败"));
       } finally {
         setLoading(false);
       }
     },
-    [name, dangling],
+    [name, dangling, engine],
   );
 
   // 拉取更新 / 清理镜像的后台任务：弹窗 → 进度弹窗轮询（关闭后刷新列表）
@@ -76,9 +76,12 @@ export default function ImagesTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const removeImage = async (id: string) => {
+  /** 聚合列表里镜像 ID 可能跨引擎重复，行键必须带 endpoint。 */
+  const imageKey = (r: DockerImageItem) => `${r.endpoint || ""}::${r.id}`;
+
+  const removeImage = async (r: DockerImageItem) => {
     try {
-      await removeDockerImage(id);
+      await removeDockerImage(r.id, r.endpoint);
       message.success("删除成功");
       load();
     } catch (err) {
@@ -90,8 +93,20 @@ export default function ImagesTab() {
   const checkUpdates = async () => {
     setChecking(true);
     try {
-      const results = await checkDockerImageUpdates();
-      setUpdates(Object.fromEntries(results.map((r) => [r.id, r])));
+      // 聚合列表按 endpoint 分组检测；每组的引擎端点在结果里回填，避免同名镜像串台
+      const endpoints = [
+        ...new Set(rows.map((r) => r.endpoint).filter(Boolean)),
+      ];
+      const groups = endpoints.length ? endpoints : [undefined];
+      const batches = await Promise.all(
+        groups.map((ep) => checkDockerImageUpdates(undefined, ep)),
+      );
+      const results = batches.flat();
+      setUpdates(
+        Object.fromEntries(
+          results.map((r) => [`${r.endpoint || ""}::${r.id}`, r]),
+        ),
+      );
       // 只说数量，不下「已是最新」的结论：能确定「摘要不一致」的是后端比对，
       // 而检测失败的条目本来就没结论 —— 逐条原文（含引擎报错）在状态列的悬浮里
       const outdated = results.filter((r) => r.has_update).length;
@@ -111,11 +126,11 @@ export default function ImagesTab() {
   /** 拉取镜像更新：创建后台任务并弹窗展示逐层进度 */
   const startUpdate = async (r: DockerImageItem) => {
     try {
-      const { task_id } = await updateDockerImage(r.id);
+      const { task_id } = await updateDockerImage(r.id, r.endpoint);
       // 旧的检测结果已失效（拉取后镜像可能已是最新），移除待任务完成后重查
       setUpdates((prev) => {
         const next = { ...prev };
-        delete next[r.id];
+        delete next[imageKey(r)];
         return next;
       });
       updateTask.open(task_id, `更新镜像：${r.tags?.[0] || r.id}`);
@@ -131,7 +146,7 @@ export default function ImagesTab() {
     setDetailLoading(true);
     try {
       // 优先用标签查询（可读性好），无标签时退回镜像 ID
-      setDetail(await getDockerImageDetail(r.tags?.[0] || r.id));
+      setDetail(await getDockerImageDetail(r.tags?.[0] || r.id, r.endpoint));
     } catch (err) {
       message.error(reportError(err, "加载镜像详情失败"));
       setDetailOpen(false);
@@ -149,74 +164,34 @@ export default function ImagesTab() {
 
   return (
     <div>
-      <EngineScopeTip />
-      <Space className="docker-filter-bar">
-        <Input
-          prefix={<SearchOutlined />}
-          placeholder="按镜像名称筛选"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onPressEnter={() => {
-            resetPage();
-            load();
-          }}
-          style={{ width: 240 }}
-        />
-        <Select
-          value={dangling}
-          style={{ width: 140 }}
-          onChange={(v) => {
-            setDangling(v);
-            resetPage();
-            load(name, v);
-          }}
-          options={[
-            { value: "", label: "全部镜像" },
-            { value: "true", label: "悬空镜像" },
-            { value: "false", label: "已打标签" },
-          ]}
-        />
-        <Button
-          onClick={() => {
-            resetPage();
-            load();
-          }}
-        >
-          查询
-        </Button>
-        <Button
-          type="primary"
-          icon={<CloudDownloadOutlined />}
-          onClick={() => setPullOpen(true)}
-        >
-          拉取
-        </Button>
-        <Button
-          icon={<CloudUploadOutlined />}
-          onClick={() => setImportOpen(true)}
-        >
-          上传镜像
-        </Button>
-        <Button
-          icon={<SyncOutlined />}
-          loading={checking}
-          onClick={checkUpdates}
-        >
-          检查更新
-        </Button>
-        <Button
-          danger
-          icon={<ClearOutlined />}
-          onClick={() => setCleanOpen(true)}
-        >
-          清理镜像
-        </Button>
-        <Button icon={<ReloadOutlined />} onClick={() => load()}>
-          刷新
-        </Button>
-      </Space>
+      <ImagesToolbar
+        name={name}
+        onNameChange={setName}
+        dangling={dangling}
+        onDanglingChange={(v) => {
+          setDangling(v);
+          resetPage();
+          load(name, v, engine);
+        }}
+        engine={engine}
+        onEngineChange={(v) => {
+          setEngine(v);
+          resetPage();
+          load(name, dangling, v);
+        }}
+        onSearch={() => {
+          resetPage();
+          load();
+        }}
+        onPull={() => setPullOpen(true)}
+        onImport={() => setImportOpen(true)}
+        onCheck={checkUpdates}
+        checking={checking}
+        onClean={() => setCleanOpen(true)}
+        onRefresh={() => load()}
+      />
       <Table
-        rowKey="id"
+        rowKey={imageKey}
         loading={loading}
         columns={columns}
         dataSource={rows}

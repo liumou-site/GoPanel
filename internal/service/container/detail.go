@@ -115,18 +115,28 @@ type ImageDetail struct {
 	Volumes      []string `json:"volumes"`       // 声明的卷路径
 }
 
-// ImageDetail 读取单个镜像详情（ref 可为 ID 或 tag）。
+// ImageDetail 读取默认引擎上的单个镜像详情（ref 可为 ID 或 tag）。
 func (s *Service) ImageDetail(ref string) (*ImageDetail, error) {
+	return s.ImageDetailAt(``, ref)
+}
+
+// ImageDetailAt 读取指定引擎端点上的镜像详情；聚合列表必须按行 endpoint
+// 查询，否则同名镜像可能来自另一个引擎。
+func (s *Service) ImageDetailAt(endpoint, ref string) (*ImageDetail, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = cli.Close() }()
 	res, err := cli.ImageInspect(ctx, ref)
 	if err != nil {
-		logger.Error(`查询镜像详情失败`, zap.String(`ref`, ref), zap.Error(err))
+		logger.Error(`查询镜像详情失败`, zap.String(`ref`, ref), zap.String(`endpoint`, target.Endpoint), zap.Error(err))
 		return nil, err
 	}
 	return buildImageDetail(&res.InspectResponse), nil
@@ -187,9 +197,18 @@ type NetworkDetail struct {
 
 // NetworkDetail 读取单个网络详情（ref 可为 ID 或名称）。
 func (s *Service) NetworkDetail(ref string) (*NetworkDetail, error) {
+	return s.NetworkDetailAt(``, ref)
+}
+
+// NetworkDetailAt 读取指定引擎端点上的网络详情。
+func (s *Service) NetworkDetailAt(endpoint, ref string) (*NetworkDetail, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return nil, err
 	}

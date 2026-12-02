@@ -44,6 +44,8 @@ import (
 	settingsstoredata "cnb.cool/liumou178/GoPanel/internal/model/settings/store"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
+	lxcapi "cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
+	nerdctlapi "cnb.cool/liumou178/GoPanel/internal/service/container/nerdctlapi"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
@@ -174,6 +176,19 @@ func run(opts Options) int {
 	}
 	// 容器引擎默认端点来自 [container_engine]，KV 中已保存的设置优先。
 	containersettings.SetRuntimeDefaults(cfg.ContainerEngine.Endpoint, cfg.ContainerEngine.Type)
+	// 标准 nerdctl 只提供 CLI，不监听 Docker API。面板内置的适配桥必须在任何
+	// 引擎探测 / 容器请求之前启动，/run/gopanel/nerdctl.sock 才会出现在设置页
+	// 的引擎候选列表里；PATH 上没有 nerdctl 时 Start 静默跳过。
+	if err := nerdctlapi.Start(); err != nil {
+		logger.Error(`启动 nerdctl 适配桥失败`, zap.Error(err))
+	}
+	defer nerdctlapi.Stop()
+	// 标准 LXC 同样没有 Docker API，用独立 socket 暴露容器生命周期适配。
+	// 宿主机没有 lxc-* 命令时 Start 静默跳过，不影响其他引擎。
+	if err := lxcapi.Start(); err != nil {
+		logger.Error(`启动 LXC 适配桥失败`, zap.Error(err))
+	}
+	defer lxcapi.Stop()
 	// GitHub 加速默认值来自 [github_accel]，系统设置保存的 KV 优先。
 	settingsstore.SetGithubAccelDefaults(settingsstoredata.GithubAccelSettings{
 		Enabled:                cfg.GithubAccel.Enabled,

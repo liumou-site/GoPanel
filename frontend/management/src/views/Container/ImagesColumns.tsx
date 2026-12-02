@@ -7,6 +7,7 @@ import type {
 } from "@/types/container/response";
 import { formatDateTime } from "@/utils/format";
 import { formatBytes } from "./detailShared";
+import { ownerLabel } from "./ContainersColumns";
 
 /** 更新状态标签：未检测 / 摘要一致 / 摘要不一致 / 检测未完成
  *
@@ -48,9 +49,9 @@ function UpdateStatusCell({ check }: { check?: DockerImageUpdateCheck }) {
 /** Docker 镜像表格列（点击标签查看镜像详情，ISSUE #11） */
 export function ImagesColumns(opts: {
   onView: (r: DockerImageItem) => void;
-  onRemove: (id: string) => void;
+  onRemove: (r: DockerImageItem) => void;
   onUpdate: (r: DockerImageItem) => void;
-  /** 更新检测结果（镜像 ID → 检测条目，未检测时缺省） */
+  /** 更新检测结果（endpoint + 镜像 ID → 检测条目，未检测时缺省） */
   updates?: Record<string, DockerImageUpdateCheck>;
 }): ColumnsType<DockerImageItem> {
   const { onView, onRemove, onUpdate, updates } = opts;
@@ -85,6 +86,16 @@ export function ImagesColumns(opts: {
       },
     },
     {
+      title: "归属",
+      key: "owner",
+      width: 140,
+      render: (_, r) => (
+        <Tooltip title={r.endpoint || "默认引擎"}>
+          <span>{ownerLabel(r.engine, r.owner)}</span>
+        </Tooltip>
+      ),
+    },
+    {
       title: "大小",
       dataIndex: "size_bytes",
       key: "size_bytes",
@@ -100,7 +111,9 @@ export function ImagesColumns(opts: {
       title: "更新",
       key: "update",
       width: 96,
-      render: (_, r) => <UpdateStatusCell check={updates?.[r.id]} />,
+      render: (_, r) => (
+        <UpdateStatusCell check={updates?.[`${r.endpoint || ""}::${r.id}`]} />
+      ),
     },
     {
       title: "操作",
@@ -123,7 +136,7 @@ export function ImagesColumns(opts: {
               更新
             </Button>
           </Tooltip>
-          <Popconfirm title="确认删除该镜像？" onConfirm={() => onRemove(r.id)}>
+          <Popconfirm title="确认删除该镜像？" onConfirm={() => onRemove(r)}>
             <Button size="small" danger style={{ marginLeft: 8 }}>
               删除
             </Button>

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"os"
 	"testing"
 
 	"go.uber.org/goleak"
@@ -16,6 +17,9 @@ import (
 // 再返回；GitHub 加速的节点测速、双路竞速与站点健康巡检 / 异步单站探测分别
 // 用 wg.Wait、结果通道与 WaitAsync 收齐所有 goroutine 后才返回，均不会残留。
 func TestMain(m *testing.M) {
+	// 商店单测只渲染计划、不真正调用容器运行时；固定 Docker 端点，
+	// 避免宿主上同时装了 Kiri / Podman 时 ResolveEndpoint 因多引擎歧义失败。
+	_ = os.Setenv(`DOCKER_HOST`, `unix:///var/run/docker.sock`)
 	goleak.VerifyTestMain(m,
 		// database 服务的终端会话清理循环（init 启动的进程级常驻单例），
 		// 本包测试经 database 服务初始化间接拉起，不属于本包泄漏。

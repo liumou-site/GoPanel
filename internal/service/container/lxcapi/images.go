@@ -1,0 +1,138 @@
+package lxcapi
+
+// images.go LXC 镜像缓存与本地导入镜像的列表 / 查找 / 删除。
+//
+// 标准 LXC 没有 Docker 那样的镜像仓库：download 模板把 rootfs 与元数据缓存
+// 在 /var/cache/lxc/download/<dist>/<release>/<arch>/<variant>，容器创建时
+// 直接从该缓存解包。因此面板把缓存目录视为“LXC 镜像”，另外支持上传本地
+// rootfs 归档作为 local/<name> 镜像。
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+// ImageEntry 一个 LXC 镜像（远程缓存或本地上传）。
+type ImageEntry struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Dist    string `json:"dist"`
+	Release string `json:"release"`
+	Arch    string `json:"arch"`
+	Variant string `json:"variant"`
+	Source  string `json:"source"`
+	Build   string `json:"build,omitempty"`
+	Server  string `json:"server,omitempty"`
+	Size    int64  `json:"size"`
+	Created int64  `json:"created"`
+
+	// archive 本地镜像的归档绝对路径；不对外暴露。
+	archive string
+}
+
+// localImageMeta 本地导入镜像的元数据。
+type localImageMeta struct {
+	Name     string `json:"name"`
+	Archive  string `json:"archive"`
+	Original string `json:"original"`
+	Size     int64  `json:"size"`
+	Created  int64  `json:"created"`
+}
+
+// ImportImageOptions 本地上传镜像参数。
+type ImportImageOptions struct {
+	// TempPath 已落盘的 rootfs 归档临时文件。
+	TempPath string
+	// Name 镜像名（字母数字、点、下划线、连字符）。
+	Name string
+	// OriginalName 上传时的原始文件名（用于识别压缩格式）。
+	OriginalName string
+}
+
+// ListImages 返回远程缓存镜像 + 本地上传镜像，按名称排序。
+func ListImages() ([]ImageEntry, error) {
+	remote, err := listRemoteImages()
+	if err != nil {
+		return nil, err
+	}
+	local, err := listLocalImages()
+	if err != nil {
+		return nil, err
+	}
+	items := append(remote, local...)
+	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
+	return items, nil
+}
+
+// FindImage 按 ID 查找镜像。
+func FindImage(id string) (ImageEntry, error) {
+	if strings.HasPrefix(id, `local/`) {
+		name := strings.TrimPrefix(id, `local/`)
+		return readLocalImage(name)
+	}
+	parts, err := splitRemoteID(id)
+	if err != nil {
+		return ImageEntry{}, err
+	}
+	return readRemoteImage(parts[0], parts[1], parts[2], parts[3])
+}
+
+// RemoveImage 删除远程缓存或本地镜像。
+func RemoveImage(id string) error {
+	if strings.HasPrefix(id, `local/`) {
+		name := strings.TrimPrefix(id, `local/`)
+		if err := validateImageName(name); err != nil {
+			return err
+		}
+		return os.RemoveAll(localImageDir(name))
+	}
+	parts, err := splitRemoteID(id)
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(remoteImageDir(parts[0], parts[1], parts[2], parts[3]))
+}
+
+// ImportLocalImage 把临时归档移动/复制到本地镜像目录并写入元数据。
+func ImportLocalImage(opt ImportImageOptions) (ImageEntry, error) {
+	if err := validateImageName(opt.Name); err != nil {
+		return ImageEntry{}, err
+	}
+	ext := archiveExtension(opt.OriginalName)
+	if ext == `` {
+		return ImageEntry{}, fmt.Errorf(`仅支持 .tar / .tar.gz / .tgz / .tar.xz / .tar.zst 归档`)
+	}
+	dir := localImageDir(opt.Name)
+	if _, err := os.Stat(dir); err == nil {
+		return ImageEntry{}, fmt.Errorf(`本地镜像 %s 已存在`, opt.Name)
+	}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return ImageEntry{}, fmt.Errorf(`创建本地镜像目录失败: %w`, err)
+	}
+	archive := filepath.Join(dir, `rootfs`+ext)
+	if err := copyFile(opt.TempPath, archive); err != nil {
+		_ = os.RemoveAll(dir)
+		return ImageEntry{}, fmt.Errorf(`保存镜像归档失败: %w`, err)
+	}
+	info, err := os.Stat(archive)
+	if err != nil {
+		_ = os.RemoveAll(dir)
+		return ImageEntry{}, fmt.Errorf(`读取镜像归档失败: %w`, err)
+	}
+	meta := localImageMeta{
+		Name: opt.Name, Archive: filepath.Base(archive), Original: opt.OriginalName,
+		Size: info.Size(), Created: time.Now().Unix(),
+	}
+	data, _ := json.Marshal(meta)
+	// #nosec G306 -- 元数据仅面板进程使用，0640 保留组读权限。
+	if err := os.WriteFile(filepath.Join(dir, `meta.json`), data, 0o640); err != nil {
+		_ = os.RemoveAll(dir)
+		return ImageEntry{}, fmt.Errorf(`写入镜像元数据失败: %w`, err)
+	}
+	return readLocalImage(opt.Name)
+}

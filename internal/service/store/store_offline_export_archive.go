@@ -71,7 +71,7 @@ func (s *StoreService) exportDockerArchive(src *storeExportSource) (string, erro
 		return ``, fmt.Errorf(`%w: 编排未引用任何镜像，没有可打包的内容`, berrors.ErrInvalidInput)
 	}
 	for _, image := range images {
-		if res := gcsexec.Run(storeOfflineImageInspectTimeout, `docker`, `image`, `inspect`, image); res.Err != nil {
+		if res := gcsexec.Run(storeOfflineImageInspectTimeout, `docker`, storeDockerArgs(`image`, `inspect`, image)...); res.Err != nil {
 			return ``, fmt.Errorf(`%w: 镜像 %s 不在本机（被清理或未拉取成功），请先拉取镜像后重新导出`,
 				berrors.ErrInvalidInput, image)
 		}

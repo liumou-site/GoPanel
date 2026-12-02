@@ -41,7 +41,14 @@ var (
 func SetRuntimeDefaults(endpoint, kind string) {
 	clean, err := ValidateRuntimeEndpoint(endpoint)
 	if err != nil || clean == `` {
-		clean = settingsdata.DefaultDockerEndpoint
+		switch strings.ToLower(strings.TrimSpace(kind)) {
+		case settingsdata.KindNerdctl:
+			clean = settingsdata.DefaultNerdctlEndpoint
+		case settingsdata.KindLXC:
+			clean = settingsdata.DefaultLXCEndpoint
+		default:
+			clean = settingsdata.DefaultDockerEndpoint
+		}
 	}
 	if !isSupportedKind(kind) {
 		kind = DetectRuntimeKind(clean)
@@ -115,6 +122,12 @@ func RuntimeSave(req settingsdata.SaveRuntimeRequest) (settingsdata.RuntimeSetti
 	if err != nil {
 		return RuntimeGet(), err
 	}
+	switch {
+	case endpoint == `` && strings.EqualFold(strings.TrimSpace(req.Kind), settingsdata.KindNerdctl):
+		endpoint = settingsdata.DefaultNerdctlEndpoint
+	case endpoint == `` && strings.EqualFold(strings.TrimSpace(req.Kind), settingsdata.KindLXC):
+		endpoint = settingsdata.DefaultLXCEndpoint
+	}
 	if endpoint == `` {
 		defaults := cloneRuntimeDefaults()
 		endpoint, req.Kind = defaults.Endpoint, defaults.Kind
@@ -154,13 +167,19 @@ func DetectRuntimeKind(endpoint string) string {
 	if strings.Contains(lower, `kiri`) {
 		return settingsdata.KindKiri
 	}
+	if strings.Contains(lower, `nerdctl`) {
+		return settingsdata.KindNerdctl
+	}
+	if strings.Contains(lower, `/lxc.sock`) || strings.Contains(lower, `lxcapi`) {
+		return settingsdata.KindLXC
+	}
 	return settingsdata.KindDocker
 }
 
 // isSupportedKind 判定引擎类型是否受支持。
 func isSupportedKind(kind string) bool {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case settingsdata.KindDocker, settingsdata.KindKiri, settingsdata.KindPodman:
+	case settingsdata.KindDocker, settingsdata.KindKiri, settingsdata.KindPodman, settingsdata.KindNerdctl, settingsdata.KindLXC:
 		return true
 	}
 	return false

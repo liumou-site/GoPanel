@@ -1,5 +1,5 @@
 /**
- * 系统设置 — 容器引擎
+ * 容器管理 — 引擎
  * 面板所有容器/镜像/网络/卷操作都走这里配置的 Docker Engine API 兼容端点。
  * 默认值来自 config.toml，DOCKER_HOST 环境变量优先级最高。
  * 检测到多个引擎且未显式选择时必须先选择默认引擎，否则容器接口拒绝服务。
@@ -15,7 +15,7 @@ import {
   Typography,
 } from "antd";
 import { ApiOutlined, SaveOutlined } from "@ant-design/icons";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { message } from "antd";
 import {
   getContainerEngine,
@@ -35,15 +35,24 @@ const ENDPOINTS: Record<ContainerEngineKind, string> = {
   docker: "unix:///var/run/docker.sock",
   kiri: "unix:///run/kiri/docker.sock",
   podman: "unix:///run/podman/podman.sock",
+  nerdctl: "unix:///run/gopanel/nerdctl.sock",
+  lxc: "unix:///run/gopanel/lxc.sock",
 };
 
 const KIND_OPTIONS = [
   { value: "docker", label: "Docker（原生引擎）" },
   { value: "kiri", label: "Kiri（Docker API 兼容）" },
   { value: "podman", label: "Podman（Docker API 兼容）" },
+  { value: "nerdctl", label: "nerdctl（containerd CLI，经面板适配桥）" },
+  { value: "lxc", label: "LXC（系统容器，经面板适配桥）" },
 ];
 
-export default function ContainerEngineTab() {
+export default function EngineTab({
+  onEngineChange,
+}: {
+  /** 保存成功后通知父级刷新引擎徽标与 Tab 可见性 */
+  onEngineChange?: () => void;
+}) {
   const [form] = Form.useForm();
   const watchedEndpoint = Form.useWatch("endpoint", form);
   const [loading, setLoading] = useState(false);
@@ -53,6 +62,18 @@ export default function ContainerEngineTab() {
   const [overview, setOverview] = useState<ContainerEngineOverview | null>(
     null,
   );
+
+  /** 只展示本机实际检测到的引擎；当前配置引擎即使已离线也保留为可编辑项。 */
+  const detected = useMemo(
+    () => (overview?.engines ?? []).filter((engine) => engine.exists),
+    [overview],
+  );
+  const kindOptions = useMemo(() => {
+    if (!overview) return KIND_OPTIONS;
+    const kinds = new Set<string>(detected.map((engine) => engine.kind));
+    if (overview.kind) kinds.add(overview.kind);
+    return KIND_OPTIONS.filter((option) => kinds.has(option.value));
+  }, [detected, overview]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -101,17 +122,13 @@ export default function ContainerEngineTab() {
       message.success("容器引擎已切换，缓存已刷新");
       setProbe(null);
       await load();
+      onEngineChange?.();
     } catch (err) {
       message.error(reportError(err, "保存失败"));
     } finally {
       setSaving(false);
     }
-  }, [form, load]);
-
-  const choose = (kind: ContainerEngineKind) => {
-    form.setFieldsValue({ kind, endpoint: ENDPOINTS[kind] });
-    setProbe(null);
-  };
+  }, [form, load, onEngineChange]);
 
   const pickCandidate = (candidate: EngineCandidate) => {
     form.setFieldsValue({ kind: candidate.kind, endpoint: candidate.endpoint });
@@ -124,13 +141,17 @@ export default function ContainerEngineTab() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="纳管 Docker、Kiri 或 Podman 中已经运行的容器"
+        message="纳管 Docker、Kiri、Podman、nerdctl 或 LXC 中已经运行的容器"
         description={
           <span>
-            三种引擎均提供 Docker Engine API
-            兼容端点，面板沿用同一套容器、镜像、网络与卷管理界面。
-            切换后旧引擎的概览缓存立即失效；Docker 专属的 daemon.json
-            配置与安全重启在其他引擎模式下自动禁用。
+            Docker / Kiri / Podman 提供 Docker Engine API
+            兼容端点，面板沿用同一套 容器、镜像、网络与卷管理界面。标准 nerdctl
+            本身只有 CLI，面板会在 本机启动一个 Docker API → nerdctl
+            适配桥（unix:///run/gopanel/nerdctl.sock），
+            上层页面无需区分。切换后旧引擎的概览缓存立即失效；Docker 专属的
+            daemon.json 配置与安全重启在其他引擎模式下自动禁用。 标准 LXC
+            同样只有 CLI，面板通过 unix:///run/gopanel/lxc.sock
+            适配桥纳管已有容器；镜像、网络、卷、编排与创建容器入口会自动隐藏。
           </span>
         }
       />
@@ -154,7 +175,7 @@ export default function ContainerEngineTab() {
           name="kind"
           rules={[{ required: true, message: "请选择引擎类型" }]}
         >
-          <Select options={KIND_OPTIONS} />
+          <Select options={kindOptions} />
         </Form.Item>
         <Form.Item
           label="引擎地址"
@@ -169,14 +190,13 @@ export default function ContainerEngineTab() {
         </Form.Item>
         <Form.Item label="快速选择">
           <Space wrap>
-            {(Object.keys(ENDPOINTS) as ContainerEngineKind[]).map((kind) => (
-              <Button key={kind} size="small" onClick={() => choose(kind)}>
-                {
-                  KIND_OPTIONS.find((opt) => opt.value === kind)?.label.split(
-                    "（",
-                  )[0]
-                }{" "}
-                默认
+            {detected.map((candidate) => (
+              <Button
+                key={candidate.endpoint}
+                size="small"
+                onClick={() => pickCandidate(candidate)}
+              >
+                {candidate.label} 默认
               </Button>
             ))}
             <Button size="small" onClick={() => void test()} loading={probing}>
@@ -184,15 +204,24 @@ export default function ContainerEngineTab() {
             </Button>
           </Space>
         </Form.Item>
-        {overview?.engines?.length ? (
-          <Form.Item label="本机引擎" extra="可逐个测试连通性后选用">
+        {detected.length ? (
+          <Form.Item
+            label={`本机引擎（${detected.length}）`}
+            extra="只显示本机检测到的引擎，可逐个测试连通性后选用"
+          >
             <EngineCandidateList
-              candidates={overview.engines}
+              candidates={detected}
               activeEndpoint={(watchedEndpoint || "").trim()}
               onPick={pickCandidate}
             />
           </Form.Item>
-        ) : null}
+        ) : (
+          <Form.Item label="本机引擎">
+            <Typography.Text type="secondary">
+              未检测到可用的容器引擎端点，请确认引擎服务已启动或手动填写端点。
+            </Typography.Text>
+          </Form.Item>
+        )}
         {probe ? (
           <Form.Item label="探测结果">
             <Alert

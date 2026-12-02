@@ -40,6 +40,11 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		return nil, err
 	}
 	req.Type = typ
+	if typ == StoreTypeDocker {
+		if err := checkStoreDockerEngine(); err != nil {
+			return nil, err
+		}
+	}
 	// 二进制应用：dry-run 只返回计划确认信息（不渲染 compose）
 	if typ == StoreTypeBinary {
 		plan, err := s.buildBinaryInstallPlan(app, spec, req)

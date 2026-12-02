@@ -1,6 +1,6 @@
 /** 上游资产管理列表（上游负载均衡组 + 后端节点资源两个页签） */
 import { useState } from "react";
-import { Button, Card, Space, Table, message, Modal, Tabs } from "antd";
+import { Button, Card, Space, Table, message, Tabs } from "antd";
 import { PlusOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
 import type { UpstreamItem } from "@/types/manager/network/response";
@@ -11,6 +11,7 @@ import {
   importUpstreams,
 } from "@/api/upstream";
 import { reportError } from "@/utils/error";
+import { appModal } from "@/utils/themeModal";
 import { useUpstream, type UpstreamSubmitData } from "@/hooks/useUpstream";
 import { UpstreamColumns } from "./UpstreamColumns";
 import UpstreamToolbar from "./UpstreamToolbar";
@@ -30,7 +31,7 @@ export default function ManagerUpstream() {
       message.success(summary);
       return;
     }
-    Modal.warning({
+    appModal().warning({
       title: "导入完成（部分失败）",
       width: 560,
       content: (

@@ -25,29 +25,18 @@ import {
   ContainerCommitModal,
   ContainerRenameModal,
 } from "./ContainerMoreModals";
-import TaskProgressModal from "./TaskProgressModal";
+import ContainerProgress from "./ContainerProgress";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
-import type { BackgroundTaskRef } from "@/hooks/useBackgroundTask";
 import "./container.css";
-
-/** 三个后台任务共用的进度弹窗渲染 */
-function ProgressModal({
-  task,
-  onClose,
+export default function ContainersTab({
+  canCreate = true,
+  canExport = true,
+  canClean = true,
 }: {
-  task: BackgroundTaskRef | null;
-  onClose: () => void;
-}) {
-  return (
-    <TaskProgressModal
-      taskId={task?.taskId ?? null}
-      title={task?.title ?? ""}
-      onClose={onClose}
-    />
-  );
-}
-
-export default function ContainersTab() {
+  canCreate?: boolean;
+  canExport?: boolean;
+  canClean?: boolean;
+} = {}) {
   const [rows, setRows] = useState<DockerContainerItem[]>([]);
   // 本轮聚合列表里不可达的引擎端点（部分引擎失败不算整体失败，但要让用户看见）
   const [degraded, setDegraded] = useState<DockerDegradedEngine[]>([]);
@@ -55,6 +44,7 @@ export default function ContainersTab() {
   const [name, setName] = useState("");
   const [status, setStatus] = useState<string | undefined>();
   const [showAll, setShowAll] = useState(true);
+  const [engine, setEngine] = useState<string>("");
   const [logOpen, setLogOpen] = useState(false);
   const [logId, setLogId] = useState("");
   const [logName, setLogName] = useState("");
@@ -86,9 +76,8 @@ export default function ContainersTab() {
   const [commitTarget, setCommitTarget] = useState<DockerContainerItem | null>(
     null,
   );
-
   const load = useCallback(
-    async (n = name) => {
+    async (n = name, eng = engine) => {
       setLoading(true);
       try {
         // 指定状态筛选时强制包含全部容器，否则已停止容器无法命中
@@ -96,6 +85,7 @@ export default function ContainersTab() {
           name: n,
           all: status || showAll ? 1 : 0,
           status,
+          engine: eng || undefined,
         });
         setRows(result.items);
         setDegraded(result.degraded ?? []);
@@ -105,20 +95,17 @@ export default function ContainersTab() {
         setLoading(false);
       }
     },
-    [name, status, showAll],
+    [name, status, showAll, engine],
   );
-
   // 创建容器 / 清理容器的后台任务：弹窗 → 进度弹窗轮询（关闭后刷新列表）
   const createTask = useBackgroundTask(load);
   const cleanTask = useBackgroundTask(load);
   // 批量删除容器：后台任务逐条 force 删除，进度弹窗 / 任务中心可查
   const removeTask = useBackgroundTask(load);
-
   useEffect(() => {
     load("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
   const act = async (id: string, action: string) => {
     try {
       await dockerContainerAction(id, action);
@@ -128,7 +115,6 @@ export default function ContainersTab() {
       message.error(reportError(err, "操作失败"));
     }
   };
-
   /** 批量操作 */
   const batchAct = async (action: string) => {
     if (selectedIds.length === 0) return;
@@ -137,7 +123,6 @@ export default function ContainersTab() {
     }
     setSelectedIds([]);
   };
-
   /**
    * 批量删除：创建后台任务（逐条 force 删除），立即返回 task_id。
    * 选中数量多时同步删除必然撞前端超时；任务在后台跑，弹窗可关，
@@ -153,14 +138,12 @@ export default function ContainersTab() {
       message.error(reportError(err, "创建批量删除任务失败"));
     }
   };
-
   /** 容器日志（弹窗实时流查看） */
   const showLogs = (r: DockerContainerItem) => {
     setLogName(r.name);
     setLogId(r.id);
     setLogOpen(true);
   };
-
   /** 打开容器详情抽屉（失败时保留弹窗并提示原因） */
   const showDetail = async (r: DockerContainerItem) => {
     setDetailOpen(true);
@@ -175,7 +158,6 @@ export default function ContainersTab() {
       setDetailLoading(false);
     }
   };
-
   const columns = ContainersColumns({
     onAction: act,
     onLogs: showLogs,
@@ -183,6 +165,8 @@ export default function ContainersTab() {
     onView: showDetail,
     onRename: setRenameTarget,
     onCommit: setCommitTarget,
+    canCommit: canExport,
+    canExport,
   });
   return (
     <div>
@@ -194,6 +178,12 @@ export default function ContainersTab() {
           setStatus(v);
           resetPage();
         }}
+        engine={engine}
+        onEngineChange={(v) => {
+          setEngine(v);
+          resetPage();
+          load(name, v);
+        }}
         onSearch={() => {
           resetPage();
           load();
@@ -203,6 +193,9 @@ export default function ContainersTab() {
         onToggleAll={() => setShowAll(!showAll)}
         onCreate={() => setCreateOpen(true)}
         onCleanTask={cleanTask.open}
+        canCreate={canCreate}
+        canExport={canExport}
+        canClean={canClean}
       />
       {degraded.length > 0 && (
         <Alert
@@ -274,9 +267,9 @@ export default function ContainersTab() {
           createTask.open(taskId, `创建容器：${name}`);
         }}
       />
-      <ProgressModal task={createTask.task} onClose={createTask.close} />
-      <ProgressModal task={cleanTask.task} onClose={cleanTask.close} />
-      <ProgressModal task={removeTask.task} onClose={removeTask.close} />
+      <ContainerProgress task={createTask.task} onClose={createTask.close} />
+      <ContainerProgress task={cleanTask.task} onClose={cleanTask.close} />
+      <ContainerProgress task={removeTask.task} onClose={removeTask.close} />
       <ContainerRenameModal
         target={renameTarget}
         onClose={() => setRenameTarget(null)}

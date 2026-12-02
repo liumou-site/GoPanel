@@ -22,6 +22,20 @@ type runtimeState struct {
 	Message    string `json:"message,omitempty"`
 	// DockerOnlyCapabilities 是否允许 daemon.json 配置 / 守护进程重启 / 系统镜像源写入。
 	DockerOnlyCapabilities bool `json:"docker_only_capabilities"`
+	// ImageManagement / NetworkManagement / VolumeManagement / ComposeManagement
+	// 当前引擎是否具备 Docker 等价语义。LXC 仅支持容器生命周期，对应页面在
+	// 前端隐藏，服务端也不会伪造镜像/网络/卷数据。
+	ImageManagement   bool `json:"image_management"`
+	NetworkManagement bool `json:"network_management"`
+	VolumeManagement  bool `json:"volume_management"`
+	ComposeManagement bool `json:"compose_management"`
+	// ContainerCreate 是否支持从镜像创建容器。LXC 的 lxc-create 与 Docker 镜像
+	// 语义不同，面板不提供创建入口。
+	ContainerCreate bool `json:"container_create"`
+	// ContainerExport 是否支持容器导出 YAML / 文件归档。LXC 没有对应接口。
+	ContainerExport bool `json:"container_export"`
+	// ContainerClean 是否支持按 Docker 语义清理非运行容器。LXC 没有 prune 接口。
+	ContainerClean bool `json:"container_clean"`
 }
 
 // Runtime 查询当前引擎与连通状态（显式调用，读路径不额外探测）。
@@ -44,6 +58,13 @@ func (h *Handler) Runtime(c *gin.Context) {
 		APIVersion:             probe.APIVersion,
 		Message:                probe.Message,
 		DockerOnlyCapabilities: probe.Kind == settingsdata.KindDocker,
+		ImageManagement:        probe.Kind != settingsdata.KindLXC,
+		NetworkManagement:      probe.Kind != settingsdata.KindLXC,
+		VolumeManagement:       probe.Kind != settingsdata.KindLXC,
+		ComposeManagement:      probe.Kind != settingsdata.KindLXC,
+		ContainerCreate:        probe.Kind != settingsdata.KindLXC,
+		ContainerExport:        probe.Kind != settingsdata.KindLXC,
+		ContainerClean:         probe.Kind != settingsdata.KindLXC,
 	}
 	if state.Endpoint == `` {
 		state.Endpoint = cfg.Endpoint

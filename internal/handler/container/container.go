@@ -74,6 +74,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.PUT(`kiri_config`, h.KiriConfigSave)
 	h.registerContainerRoutes(g)
 	h.registerImageRoutes(g)
+	h.registerLXCRoutes(g)
 	h.registerInfraRoutes(g)
 	h.registerComposeRoutes(g)
 	h.registerDaemonRoutes(g)

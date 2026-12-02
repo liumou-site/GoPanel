@@ -1,18 +1,20 @@
-/** 容器管理页：概览 / 容器 / 编排 / 镜像 / 镜像仓库 / 镜像加速 / 网络 / 卷 / 配置 */
+/** 容器管理页：概览 / 容器 / 编排 / 镜像 / 镜像仓库 / 镜像加速 / 网络 / 卷 / 引擎 / 配置 */
 import { Alert, Space, Tag, Tabs, Tooltip } from "antd";
 import { useSearchParams } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import PageTitle from "@/components/PageTitle";
 import OverviewTab from "./OverviewTab";
 import ComposeTab from "./ComposeTab";
 import ConfigTab from "./ConfigTab";
 import ContainersTab from "./ContainersTab";
 import ImagesTab from "./ImagesTab";
+import LXCImagesTab from "./LXCImagesTab";
 import NetworkTab from "./NetworkTab";
 import VolumeTab from "./VolumeTab";
 import RegistryTab from "./RegistryTab";
 import MirrorSourcesTab from "./MirrorSourcesTab";
 import KiriConfigTab from "./KiriConfigTab";
+import EngineTab from "./EngineTab";
 import { getImageMirror } from "@/api/image_mirror";
 import { getDockerRuntime } from "@/api/container_engine";
 import type { DockerRuntimeState } from "@/types/manager/settings/container_engine";
@@ -24,10 +26,12 @@ const TAB_KEYS = [
   "containers",
   "compose",
   "images",
+  "lxc-images",
   "registry",
   "mirror",
   "network",
   "volume",
+  "engine",
   "config",
   "kiri-config",
 ];
@@ -41,11 +45,35 @@ export default function ManagerDocker() {
   const [runtime, setRuntime] = useState<DockerRuntimeState | null>(null);
   const kiri = runtime?.kind === "kiri";
   const podman = runtime?.kind === "podman";
+  const nerdctl = runtime?.kind === "nerdctl";
+  const lxc = runtime?.kind === "lxc";
+  // 能力开关以服务端为准；旧后端没有这些字段时按 Docker 兼容处理。
+  const imageEnabled = runtime ? runtime.image_management !== false : true;
+  const networkEnabled = runtime ? runtime.network_management !== false : true;
+  const volumeEnabled = runtime ? runtime.volume_management !== false : true;
+  const composeEnabled = runtime ? runtime.compose_management !== false : true;
+  const canCreate = runtime ? runtime.container_create !== false : true;
+  const canExport = runtime ? runtime.container_export !== false : true;
+  const canClean = runtime ? runtime.container_clean !== false : true;
   // Docker 专属能力以服务端判定为准：Podman 之前被误当成 Docker 显示了
   // daemon.json / 安全重启入口，点进去才被后端拒绝。
   const dockerOnly = runtime ? runtime.docker_only_capabilities === true : true;
+  /** 重新读取引擎状态；切换引擎后同步页头徽标与 Docker/Kiri 专属 Tab */
+  const refreshRuntime = useCallback(() => {
+    getDockerRuntime()
+      .then(setRuntime)
+      .catch(() => setRuntime(null));
+  }, []);
   /** 引擎展示名：类型 + 端点所属用户（rootless Podman / 用户态 Kiri 才有非 root 归属） */
-  const engineLabel = kiri ? "Kiri" : podman ? "Podman" : "Docker";
+  const engineLabel = kiri
+    ? "Kiri"
+    : podman
+      ? "Podman"
+      : nerdctl
+        ? "nerdctl"
+        : lxc
+          ? "LXC"
+          : "Docker";
   const ownerText =
     runtime?.owner && runtime.owner !== "root" ? ` · ${runtime.owner}` : "";
 
@@ -56,12 +84,24 @@ export default function ManagerDocker() {
     : raw === "nv"
       ? "network"
       : "overview";
-  const activeKey =
-    kiri && requested === "config"
-      ? "kiri-config"
-      : !kiri && requested === "kiri-config"
-        ? "overview"
-        : requested;
+  // URL 里可能保留着旧引擎的 tab；当前引擎没有该能力时回到概览，避免空白页。
+  const activeKey = (() => {
+    if (kiri && requested === "config") return "kiri-config";
+    if (!kiri && requested === "kiri-config") return "overview";
+    if (lxc && requested === "config") return "overview";
+    // LXC 没有 Docker 镜像语义，?tab=images 落在专属 LXC 镜像页。
+    if (lxc && requested === "images") return "lxc-images";
+    if (lxc && requested === "lxc-images") return "lxc-images";
+    if (!lxc && requested === "lxc-images") return "overview";
+    if (!composeEnabled && requested === "compose") return "overview";
+    if (lxc && ["registry", "mirror"].includes(requested)) return "overview";
+    if (!imageEnabled && ["images", "registry", "mirror"].includes(requested)) {
+      return lxc && requested === "images" ? "lxc-images" : "overview";
+    }
+    if (!networkEnabled && requested === "network") return "overview";
+    if (!volumeEnabled && requested === "volume") return "overview";
+    return requested;
+  })();
 
   // 标签标题与引擎状态只是辅助信息：读取失败静默降级，不在首屏弹错
   useEffect(() => {
@@ -73,10 +113,8 @@ export default function ManagerDocker() {
         );
       })
       .catch(() => setPanelMirror(""));
-    getDockerRuntime()
-      .then(setRuntime)
-      .catch(() => setRuntime(null));
-  }, []);
+    refreshRuntime();
+  }, [refreshRuntime]);
 
   /** 切换标签页并同步到 URL（概览为默认值，不写参数） */
   const changeTab = (key: string) => {
@@ -107,7 +145,7 @@ export default function ManagerDocker() {
           </Tooltip>
         }
       />
-      {kiri || podman ? (
+      {kiri || podman || nerdctl || lxc ? (
         <Alert
           type="info"
           showIcon
@@ -116,7 +154,11 @@ export default function ManagerDocker() {
           description={
             kiri
               ? "容器、镜像、网络与卷照常管理；镜像源与不安全仓库请在「配置」Tab 内修改，保存后自动热加载，无需手写配置文件。"
-              : "容器列表会聚合本机全部可用引擎（含普通用户的 rootless Podman），按容器归属路由操作；容器创建仍落到系统设置里选择的默认引擎。"
+              : nerdctl
+                ? "标准 nerdctl 通过面板内置的 Docker API 适配桥接入：容器、镜像、网络、卷与网站管理照常使用。Docker 专属的 daemon.json 与守护进程安全重启会自动隐藏。"
+                : lxc
+                  ? "标准 LXC 通过面板内置适配桥接入：已有容器的列表、详情、启停、暂停、日志、终端与网站识别可用。LXC 镜像是独立语义，已在「镜像」Tab 提供国内高校加速站、缓存/本地上传与从镜像创建容器；网络/卷/compose 无等价语义，页面隐藏。"
+                  : "容器与镜像列表默认聚合本机全部 Docker API 兼容引擎（含普通用户的 rootless Podman），行上标注归属并可按引擎筛选；详情/删除等操作按归属路由，创建仍落到「引擎」Tab 里选择的默认引擎。"
           }
         />
       ) : null}
@@ -125,33 +167,71 @@ export default function ManagerDocker() {
         onChange={changeTab}
         items={[
           { key: "overview", label: "概览", children: <OverviewTab /> },
-          { key: "containers", label: "容器", children: <ContainersTab /> },
-          { key: "compose", label: "编排", children: <ComposeTab /> },
-          { key: "images", label: "镜像", children: <ImagesTab /> },
-          { key: "registry", label: "镜像仓库", children: <RegistryTab /> },
           {
-            key: "mirror",
-            label: (
-              <Space size={6}>
-                镜像加速
-                {panelMirror ? (
-                  <Tooltip title="当前面板加速镜像池（面板拉取按并行竞速 / 串行兜底自动拼接，立即生效）">
-                    <Tag color="green" style={{ marginInlineEnd: 0 }}>
-                      {panelMirror}
-                    </Tag>
-                  </Tooltip>
-                ) : null}
-              </Space>
-            ),
+            key: "containers",
+            label: "容器",
             children: (
-              <MirrorSourcesTab
-                onPanelMirrorChange={setPanelMirror}
-                dockerOnly={dockerOnly}
+              <ContainersTab
+                canCreate={canCreate}
+                canExport={canExport}
+                canClean={canClean}
               />
             ),
           },
-          { key: "network", label: "网络", children: <NetworkTab /> },
-          { key: "volume", label: "卷", children: <VolumeTab /> },
+          ...(composeEnabled
+            ? [{ key: "compose", label: "编排", children: <ComposeTab /> }]
+            : []),
+          ...(imageEnabled
+            ? [
+                { key: "images", label: "镜像", children: <ImagesTab /> },
+                {
+                  key: "registry",
+                  label: "镜像仓库",
+                  children: <RegistryTab />,
+                },
+                {
+                  key: "mirror",
+                  label: (
+                    <Space size={6}>
+                      镜像加速
+                      {panelMirror ? (
+                        <Tooltip title="当前面板加速镜像池（面板拉取按并行竞速 / 串行兜底自动拼接，立即生效）">
+                          <Tag color="green" style={{ marginInlineEnd: 0 }}>
+                            {panelMirror}
+                          </Tag>
+                        </Tooltip>
+                      ) : null}
+                    </Space>
+                  ),
+                  children: (
+                    <MirrorSourcesTab
+                      onPanelMirrorChange={setPanelMirror}
+                      dockerOnly={dockerOnly}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          ...(lxc
+            ? [
+                {
+                  key: "lxc-images",
+                  label: "镜像",
+                  children: <LXCImagesTab />,
+                },
+              ]
+            : []),
+          ...(networkEnabled
+            ? [{ key: "network", label: "网络", children: <NetworkTab /> }]
+            : []),
+          ...(volumeEnabled
+            ? [{ key: "volume", label: "卷", children: <VolumeTab /> }]
+            : []),
+          {
+            key: "engine",
+            label: "引擎",
+            children: <EngineTab onEngineChange={refreshRuntime} />,
+          },
           ...(kiri
             ? [
                 {
@@ -160,13 +240,15 @@ export default function ManagerDocker() {
                   children: <KiriConfigTab />,
                 },
               ]
-            : [
-                {
-                  key: "config",
-                  label: "配置",
-                  children: <ConfigTab dockerOnly={dockerOnly} />,
-                },
-              ]),
+            : lxc
+              ? []
+              : [
+                  {
+                    key: "config",
+                    label: "配置",
+                    children: <ConfigTab dockerOnly={dockerOnly} />,
+                  },
+                ]),
         ]}
       />
     </div>

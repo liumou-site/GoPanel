@@ -12,12 +12,24 @@ const (
 	KindKiri = `kiri`
 	// KindPodman Podman 引擎（Docker Engine API 兼容，无 daemon，Docker 专属能力不可用）。
 	KindPodman = `podman`
+	// KindNerdctl nerdctl 引擎（标准 nerdctl 为 containerd CLI，不是 Docker API；
+	// 面板通过内置 Docker API → nerdctl CLI 适配桥接入，Docker 专属 daemon 能力不可用）。
+	KindNerdctl = `nerdctl`
+	// KindLXC LXC 系统容器引擎（标准 lxc-* CLI，无 Docker API；
+	// 面板通过内置适配桥接入容器生命周期，镜像/网络/卷/编排没有 Docker 等价语义）。
+	KindLXC = `lxc`
 	// DefaultDockerEndpoint Docker 默认 Unix socket。
 	DefaultDockerEndpoint = `unix:///var/run/docker.sock`
 	// DefaultKiriEndpoint Kiri 在 Linux 上的 Docker API socket。
 	DefaultKiriEndpoint = `unix:///run/kiri/docker.sock`
 	// DefaultPodmanEndpoint Podman 的 Docker API 兼容 socket。
 	DefaultPodmanEndpoint = `unix:///run/podman/podman.sock`
+	// DefaultNerdctlEndpoint GoPanel 内置 nerdctl 适配桥的本地 socket。
+	// 标准 nerdctl 只提供 CLI，不提供 Docker Engine API；该 socket 由面板进程启动。
+	DefaultNerdctlEndpoint = `unix:///run/gopanel/nerdctl.sock`
+	// DefaultLXCEndpoint GoPanel 内置 LXC 适配桥的本地 socket。
+	// LXC 只提供 lxc-* CLI，不提供 Docker Engine API；该 socket 由面板进程启动。
+	DefaultLXCEndpoint = `unix:///run/gopanel/lxc.sock`
 )
 
 // RuntimeSettings 容器引擎设置（保存于 KV `system.docker_runtime`）。

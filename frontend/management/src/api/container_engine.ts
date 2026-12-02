@@ -1,4 +1,4 @@
-/** 系统设置 — 容器引擎 API：Docker / Kiri / Podman 端点切换与连通性探测 */
+/** 容器管理 — 容器引擎 API：Docker / Kiri / Podman / nerdctl 端点切换与连通性探测 */
 
 import { request } from "@/api/client";
 import type {

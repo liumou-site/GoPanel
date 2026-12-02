@@ -244,25 +244,40 @@ export default function StoreRepoTags({
                 .includes(query);
             }}
           />
-          <Typography.Paragraph
-            type="secondary"
-            style={{ fontSize: 12, marginTop: 6, marginBottom: 0 }}
-          >
-            安装版本就是镜像标签：选哪个 tag 就拉哪个镜像
-            {result?.source === "registry"
-              ? "，列表取自镜像仓库实际存在的镜像（镜像清理后 tag 会同步消失）"
-              : ""}
-            。版本列表每天由面板自动同步一次并保存在本地
-            {updatedLabel ? `（最后更新 ${updatedLabel}）` : ""}
-            ，进页面不再实时请求；需要立刻获取最新版本时点「刷新版本」
-            ；也可以手动输入列表外的自定义 tag
-            {(detail.image_tag_keys || []).length > 0
-              ? "，原「镜像标签」参数已自动合并，不再单独展示"
-              : ""}
-            。应用注册版本
-            {registeredVersion ? `（${registeredVersion}）` : ""}
-            仅作为未填写版本时的兜底
-          </Typography.Paragraph>
+          {isBinary ? (
+            <Typography.Paragraph
+              type="secondary"
+              style={{ fontSize: 12, marginTop: 6, marginBottom: 0 }}
+            >
+              安装版本就是源码仓库 tag：选哪个 tag 就下载对应版本的二进制归档
+              。版本列表每天由面板自动同步一次并保存在本地
+              {updatedLabel ? `（最后更新 ${updatedLabel}）` : ""}
+              ，进页面不再实时请求；需要立刻获取最新版本时点「刷新版本」
+              ；也可以手动输入列表外的自定义 tag。应用注册版本
+              {registeredVersion ? `（${registeredVersion}）` : ""}
+              仅作为未填写版本时的兜底。
+            </Typography.Paragraph>
+          ) : (
+            <Typography.Paragraph
+              type="secondary"
+              style={{ fontSize: 12, marginTop: 6, marginBottom: 0 }}
+            >
+              安装版本就是镜像标签：选哪个 tag 就拉哪个镜像
+              {result?.source === "registry"
+                ? "，列表取自镜像仓库实际存在的镜像（镜像清理后 tag 会同步消失）"
+                : ""}
+              。版本列表每天由面板自动同步一次并保存在本地
+              {updatedLabel ? `（最后更新 ${updatedLabel}）` : ""}
+              ，进页面不再实时请求；需要立刻获取最新版本时点「刷新版本」
+              ；也可以手动输入列表外的自定义 tag
+              {(detail.image_tag_keys || []).length > 0
+                ? "，原「镜像标签」参数已自动合并，不再单独展示"
+                : ""}
+              。应用注册版本
+              {registeredVersion ? `（${registeredVersion}）` : ""}
+              仅作为未填写版本时的兜底
+            </Typography.Paragraph>
+          )}
         </>
       )}
     </div>

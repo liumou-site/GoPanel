@@ -14,6 +14,7 @@ import (
 	"errors"
 	"io"
 	"strings"
+	"sync"
 	"time"
 
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
@@ -44,28 +45,103 @@ func (s *Service) dockerHost() string {
 	return endpoint
 }
 
+// containerEndpointIndex 容器 → 引擎端点。服务探测会把多引擎聚合列表中的
+// 容器记在这里，后续配置校验 / 重载 / 容器内读文件按容器归属端路由。
+var (
+	containerEndpointMu sync.RWMutex
+	containerEndpoint   = map[string]string{}
+)
+
+// rememberContainerEndpoint 记住容器 ID / 名称所属的引擎端点。
+func rememberContainerEndpoint(c *container.Summary, endpoint string) {
+	if c == nil || strings.TrimSpace(endpoint) == `` {
+		return
+	}
+	containerEndpointMu.Lock()
+	defer containerEndpointMu.Unlock()
+	if c.ID != `` {
+		containerEndpoint[c.ID] = endpoint
+	}
+	if name := containerNameOf(c); name != `` {
+		// 名称可能在不同引擎重名；默认引擎排在聚合结果前面，先到先得。
+		if _, ok := containerEndpoint[name]; !ok {
+			containerEndpoint[name] = endpoint
+		}
+	}
+}
+
+// endpointForContainer 查容器所属引擎端点（找不到返回空，调用方回退默认引擎）。
+func endpointForContainer(nameOrID string) string {
+	containerEndpointMu.RLock()
+	defer containerEndpointMu.RUnlock()
+	return containerEndpoint[nameOrID]
+}
+
+// newDockerClientFor 按容器归属端点创建客户端；容器未登记时回退默认引擎。
+func (s *Service) newDockerClientFor(nameOrID string) (*client.Client, error) {
+	if endpoint := endpointForContainer(nameOrID); endpoint != `` {
+		return containersvc.NewClientAt(endpoint)
+	}
+	return s.newDockerClient()
+}
+
 // listAllContainers 列出全部容器（含已停止）；失败返回 nil（降级为原生探测）。
-// 降级时打 Warn 留痕——否则 Docker 不可达会表现为「服务无容器实例」而无从排查。
+//
+// 默认引擎未确定（本机多引擎并存且用户还没选择）时，容器列表按全部可连引擎
+// 聚合，避免「容器跑在 Docker、面板默认引擎是 Kiri/Podman」被误判为未安装。
+// 每个容器都登记所属端点，后续 exec / 读配置按容器真正归属路由。
 func (s *Service) listAllContainers() []container.Summary {
 	if s.listFn != nil {
 		return s.listFn()
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), dockerAPITimeout)
-	defer cancel()
-	cli, err := s.newDockerClient()
+	targets, err := containersvc.ListRuntimeTargets()
 	if err != nil {
-		logger.Warn(`Docker 客户端创建失败，服务容器探测降级为原生模式`,
+		logger.Warn(`容器引擎列表解析失败，服务容器探测降级为原生模式`,
 			zap.String(`docker_host`, s.dockerHost()), zap.Error(err))
 		return nil
 	}
-	defer func() { _ = cli.Close() }()
-	res, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
-	if err != nil {
-		logger.Warn(`Docker 容器列表查询失败，服务容器探测降级为原生模式`,
-			zap.String(`docker_host`, s.dockerHost()), zap.Error(err))
-		return nil
+	out := make([]container.Summary, 0, 32)
+	type listResult struct {
+		endpoint string
+		items    []container.Summary
+		err      error
 	}
-	return res.Items
+	results := make([]listResult, len(targets))
+	var wg sync.WaitGroup
+	for i := range targets {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			ctx, cancel := context.WithTimeout(context.Background(), dockerAPITimeout)
+			defer cancel()
+			cli, cerr := containersvc.NewClientAt(targets[i].Endpoint)
+			if cerr != nil {
+				results[i] = listResult{endpoint: targets[i].Endpoint, err: cerr}
+				return
+			}
+			res, lerr := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
+			_ = cli.Close()
+			if lerr != nil {
+				results[i] = listResult{endpoint: targets[i].Endpoint, err: lerr}
+				return
+			}
+			results[i] = listResult{endpoint: targets[i].Endpoint, items: res.Items}
+		}(i)
+	}
+	wg.Wait()
+	for _, result := range results {
+		if result.err != nil {
+			logger.Warn(`容器列表查询失败，跳过该端点`,
+				zap.String(`endpoint`, result.endpoint), zap.Error(result.err))
+			continue
+		}
+		for i := range result.items {
+			c := result.items[i]
+			rememberContainerEndpoint(&c, result.endpoint)
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // containerInfoOf 组装容器信息（含挂载映射列表）。
@@ -139,7 +215,7 @@ func (s *Service) hostReadablePath(hostPath string) string {
 func (s *Service) readViaDockerAPI(containerID, logicalPath string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), dockerAPITimeout)
 	defer cancel()
-	cli, err := s.newDockerClient()
+	cli, err := s.newDockerClientFor(containerID)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +233,7 @@ func (s *Service) readViaDockerAPI(containerID, logicalPath string) ([]byte, err
 func (s *Service) listViaDockerAPI(containerID, dir string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), dockerAPITimeout)
 	defer cancel()
-	cli, err := s.newDockerClient()
+	cli, err := s.newDockerClientFor(containerID)
 	if err != nil {
 		return nil, err
 	}

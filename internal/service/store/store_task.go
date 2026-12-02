@@ -53,6 +53,12 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 		return ``, terr
 	}
 	tc.req.Type = typ
+	// 安装任务启动前再校验一次引擎：预览与点击安装之间用户可能切换了引擎。
+	if typ == StoreTypeDocker {
+		if err := checkStoreDockerEngine(); err != nil {
+			return ``, err
+		}
+	}
 	// 离线标记由仓库键推导（离线导入的应用固定 __offline__ 仓库键）：
 	// 安装任务的镜像 / 归档数据来源据此切换为上传的离线包（不联网）。
 	tc.req.Offline = StoreIsOfflineApp(app)

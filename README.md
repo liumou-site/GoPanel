@@ -238,13 +238,15 @@ GoPanel 在下载、拉取、签发三条链路上做了专项优化，全部开
 
 ## 🐳 多容器引擎适配
 
-Docker 之外适配 **Kiri** 与 **Podman**（均为 Docker Engine API 兼容），同一套容器 / 镜像 / 网络 / 卷图形化界面通吃三种引擎，不新增私有协议：
+Docker 之外适配 **Kiri**、**Podman**、**nerdctl** 与 **LXC**。Kiri / Podman 原生提供 Docker Engine API；标准 nerdctl 与 LXC 只有 CLI，面板内置 Docker API 适配桥，把容器操作翻译成对应命令：
 
-- **面板内一键切换**：「系统设置 → 容器引擎」选 Docker / Kiri / Podman 预设，保存前连通性探测，切换后立即生效、无需重启面板；本机引擎候选列表展示安装状态，可逐个测连通后选用
+- **面板内一键切换**：「容器管理 → 引擎」选 Docker / Kiri / Podman / nerdctl / LXC 预设，保存前连通性探测，切换后立即生效、无需重启面板；本机引擎候选列表展示安装状态，可逐个测连通后选用
 - **多引擎强制选择**：本机检测到 ≥2 个引擎且从未显式选择时，容器接口拒绝服务并引导先选默认引擎（不静默默认 Docker）；单引擎自动采用，显式来源始终优先
-- **三级端点优先级**：`DOCKER_HOST` 环境变量 > 系统设置 > `config.toml [container_engine]` 默认值；自定义 socket 路径也能自动识别引擎类型
+- **三级端点优先级**：`DOCKER_HOST` 环境变量 > 「容器管理 → 引擎」保存的设置 > `config.toml [container_engine]` 默认值；自定义 socket 路径也能自动识别引擎类型
 - **引擎专属配置各管各的**：Docker 模式管理 `daemon.json`，Kiri 模式管理 `~/.kiri/daemon.json`（镜像源 / 不安全仓库，保存即热加载）；两端互不越界，Kiri / Podman 模式下 Docker daemon 配置入口自动隐藏、服务端拒绝越界调用（Podman 无 daemon，专属配置与安全重启自动禁用）
-- **兼容老引擎**：客户端保留 API 版本协商，应用商店安装 / 容器编排 / 镜像拉取加速等能力在三种引擎下行为一致
+- **nerdctl 适配**：适配桥监听 `unix:///run/gopanel/nerdctl.sock`，覆盖容器、镜像、网络、卷与网站识别；编排使用 `nerdctl compose`，不会回退到 Docker daemon
+- **LXC 适配（能力受限）**：适配桥监听 `unix:///run/gopanel/lxc.sock`，支持已有 LXC 容器的列表、详情、启停、暂停、日志、终端与网站识别；LXC 是系统容器，没有 Docker 镜像 / 网络 / 卷 / compose 等价语义，这些页面与「创建容器」入口在 LXC 引擎下自动隐藏，接口明确返回 501 而不是伪造数据
+- **兼容老引擎**：客户端保留 API 版本协商，应用商店安装 / 容器编排 / 镜像拉取加速等能力在 Docker / Kiri / Podman / nerdctl 下行为一致
 
 ---
 

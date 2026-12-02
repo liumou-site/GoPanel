@@ -1,0 +1,172 @@
+package lxcapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func handleContainerSub(w http.ResponseWriter, r *http.Request, rest string) {
+	parts := strings.SplitN(strings.Trim(rest, `/`), `/`, 2)
+	if len(parts) == 0 || parts[0] == `` {
+		writeDockerError(w, http.StatusNotFound, `容器名不能为空`)
+		return
+	}
+	name, err := url.PathUnescape(parts[0])
+	if err != nil {
+		writeDockerError(w, http.StatusBadRequest, `容器名非法`)
+		return
+	}
+	action := ``
+	if len(parts) == 2 {
+		action = parts[1]
+	}
+	if r.Method == http.MethodDelete && action == `` {
+		handleRemove(w, r, name)
+		return
+	}
+	switch action {
+	case ``, `json`:
+		handleInspect(w, name)
+	case `start`:
+		handleStart(w, name)
+	case `stop`:
+		handleStop(w, r, name)
+	case `restart`:
+		handleRestart(w, r, name)
+	case `kill`:
+		handleKill(w, name)
+	case `pause`:
+		handlePause(w, name)
+	case `unpause`:
+		handleUnpause(w, name)
+	case `rename`:
+		handleRename(w, r, name)
+	case `logs`:
+		handleLogs(w, r, name)
+	case `stats`:
+		handleStats(w, name)
+	case `top`:
+		writeJSON(w, http.StatusOK, map[string]any{`Titles`: []string{}, `Processes`: [][]string{}})
+	case `changes`:
+		writeJSON(w, http.StatusOK, []any{})
+	case `resize`:
+		w.WriteHeader(http.StatusOK)
+	case `wait`:
+		writeJSON(w, http.StatusOK, map[string]any{`StatusCode`: 0})
+	case `exec`:
+		handleExecCreate(w, r, name)
+	case `export`, `commit`, `archive`:
+		writeDockerError(w, http.StatusNotImplemented, `LXC 引擎不支持导出 / 提交 / 文件归档接口`)
+	default:
+		writeDockerError(w, http.StatusNotFound, `未知 LXC 容器操作: `+action)
+	}
+}
+
+func handleInspect(w http.ResponseWriter, name string) {
+	writeJSON(w, http.StatusOK, inspectOf(name))
+}
+
+func handleStart(w http.ResponseWriter, name string) {
+	status, _, _, _ := containerState(name)
+	if status == `running` {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if _, err := runLXCTimeout(`start`, 60*time.Second, `-n`, name, `-d`); err != nil {
+		writeDockerError(w, http.StatusInternalServerError, `启动 LXC 容器失败: `+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func stopArg(r *http.Request) (int, []string) {
+	timeout := 10
+	if v := r.URL.Query().Get(`t`); v != `` {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			timeout = n
+		}
+	}
+	return timeout, []string{`-t`, strconv.Itoa(timeout)}
+}
+
+func handleStop(w http.ResponseWriter, r *http.Request, name string) {
+	status, _, _, _ := containerState(name)
+	if status == `exited` {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	timeout, timeoutArgs := stopArg(r)
+	args := append([]string{`-n`, name}, timeoutArgs...)
+	if _, err := runLXCTimeout(`stop`, time.Duration(timeout+15)*time.Second, args...); err != nil {
+		writeDockerError(w, http.StatusInternalServerError, `停止 LXC 容器失败: `+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func handleRestart(w http.ResponseWriter, r *http.Request, name string) {
+	timeout, timeoutArgs := stopArg(r)
+	if _, err := runLXCTimeout(`stop`, time.Duration(timeout+15)*time.Second, append([]string{`-n`, name}, timeoutArgs...)...); err != nil {
+		// 容器可能已经停止，忽略 stop 的 “not running” 报错后继续启动。
+	}
+	if _, err := runLXCTimeout(`start`, 60*time.Second, `-n`, name, `-d`); err != nil {
+		writeDockerError(w, http.StatusInternalServerError, `重启 LXC 容器失败: `+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func handleKill(w http.ResponseWriter, name string) {
+	if _, err := runLXCTimeout(`stop`, 30*time.Second, `-n`, name, `-k`); err != nil {
+		writeDockerError(w, http.StatusInternalServerError, `强制停止 LXC 容器失败: `+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func handlePause(w http.ResponseWriter, name string) {
+	if _, err := runLXCTimeout(`freeze`, 20*time.Second, `-n`, name); err != nil {
+		writeDockerError(w, http.StatusInternalServerError, `冻结 LXC 容器失败: `+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func handleUnpause(w http.ResponseWriter, name string) {
+	if _, err := runLXCTimeout(`unfreeze`, 20*time.Second, `-n`, name); err != nil {
+		writeDockerError(w, http.StatusInternalServerError, `恢复 LXC 容器失败: `+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func handleRename(w http.ResponseWriter, r *http.Request, name string) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Name) == `` {
+		writeDockerError(w, http.StatusBadRequest, `新容器名不能为空`)
+		return
+	}
+	if _, err := runLXCTimeout(`copy`, 60*time.Second, `-n`, name, `-N`, body.Name, `-R`); err != nil {
+		writeDockerError(w, http.StatusInternalServerError, `重命名 LXC 容器失败: `+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func handleRemove(w http.ResponseWriter, r *http.Request, name string) {
+	args := []string{`-n`, name}
+	if r.URL.Query().Get(`force`) == `1` || r.URL.Query().Get(`force`) == `true` {
+		args = append(args, `-f`)
+	}
+	if _, err := runLXCTimeout(`destroy`, 120*time.Second, args...); err != nil {
+		writeDockerError(w, http.StatusInternalServerError, `删除 LXC 容器失败: `+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

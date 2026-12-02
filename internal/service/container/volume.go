@@ -104,13 +104,22 @@ func (s *Service) CreateVolume(in *VolumeCreateInput) (*VolumeCreateResult, erro
 
 // RemoveVolume 删除卷（force=false 时被容器占用的卷由引擎拒绝）。
 func (s *Service) RemoveVolume(name string, force bool) error {
+	return s.RemoveVolumeAt(``, name, force)
+}
+
+// RemoveVolumeAt 删除指定引擎端点上的卷；聚合列表按行 endpoint 路由。
+func (s *Service) RemoveVolumeAt(endpoint, name string, force bool) error {
 	name = strings.TrimSpace(name)
 	if name == `` {
 		return berrors.New(berrors.CodeInvalidInput, `卷名不能为空`)
 	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return err
 	}

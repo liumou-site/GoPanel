@@ -126,6 +126,7 @@ func TestInjectStorePortsLegacyRequest(t *testing.T) {
 // TestBuildInstallPlanPrunesDeletedPort 安装计划采用剩余端口行：被删除的映射
 // 不进入 compose，且不再对已删除端口做占用检查。
 func TestBuildInstallPlanPrunesDeletedPort(t *testing.T) {
+	t.Setenv(`DOCKER_HOST`, `unix:///var/run/docker.sock`)
 	stubVersionTags(t, nil, errTestVersionTags{})
 	stubStorePortProbe(t, map[string]bool{`tcp/21`: true}, `other-app`, false)
 	spec := `

@@ -1,6 +1,7 @@
 /**
  * 安装向导第 1 步的「端口与防火墙」：
  *  - 行数据以应用 [[ports]] 声明回填（宿主机端口、容器端口、协议、访问类型）；
+ *  - Docker 展示宿主机→容器映射；二进制只展示进程监听端口，不展示容器端口；
  *  - 宿主机端口统一在此编辑（port 类型安装参数不再出现在基础参数区）：
  *    声明中 ${VAR} 形式的安装参数引用直接显示参数的当前值（即用户看到的
  *    默认值），编辑时写回同一 form 键 —— 编排模板里该变量的其他引用保持
@@ -34,8 +35,8 @@ interface InstallPortSectionProps {
   form: FormInstance;
   /** 应用声明的安装参数（解析 ${VAR} 引用与默认值） */
   options: StoreOption[];
-  /** Docker 应用是否允许删除端口映射（二进制端口是监听端口，无映射语义） */
-  allowRemove: boolean;
+  /** 是否 Docker 部署（决定是否展示容器端口与允许删除端口映射） */
+  docker: boolean;
   /** 应用声明的端口总数（区分「未声明端口」与「用户已删光」） */
   declaredCount: number;
 }
@@ -56,7 +57,7 @@ export default function InstallPortSection({
   onChange,
   form,
   options,
-  allowRemove,
+  docker,
   declaredCount,
 }: InstallPortSectionProps) {
   const update = (idx: number, patch: Partial<PortInputRow>) => {
@@ -104,16 +105,16 @@ export default function InstallPortSection({
         宿主机端口默认取应用声明的默认值，可修改；勾选「开放防火墙」后，安装时面板会在系统防火墙放行该端口，未启用防火墙
         / 无权限时自动跳过，不影响安装。Web
         端口可勾选「创建节点与上游」：安装成功后自动创建后端节点资源与同名上游并绑定，反向代理可直接绑定该上游访问应用。
-        {allowRemove
+        {docker
           ? "不需要的 Docker 端口映射可逐行删除，删除后不会写入编排文件，也不会放行防火墙。"
-          : null}
+          : "二进制应用直接监听宿主机端口，不存在容器端口映射；端口由运行中的服务实际监听。"}
       </Typography.Text>
       {rows.length === 0 ? (
         <Typography.Text
           type="secondary"
           style={{ display: "block", marginBottom: 8 }}
         >
-          {allowRemove && declaredCount > 0
+          {docker && declaredCount > 0
             ? "已删除全部端口映射；安装时不会发布任何端口。重新打开安装向导可恢复应用默认端口。"
             : "该应用未声明端口，无需开放防火墙。"}
         </Typography.Text>
@@ -124,7 +125,7 @@ export default function InstallPortSection({
           style={{ display: "flex", marginBottom: 4 }}
           align="center"
         >
-          <Tooltip title="宿主机端口">
+          <Tooltip title={docker ? "宿主机端口" : "服务监听端口"}>
             <Input
               style={{ width: 150 }}
               placeholder="例：8080"
@@ -132,14 +133,16 @@ export default function InstallPortSection({
               onChange={(e) => changeHost(idx, row, e.target.value)}
             />
           </Tooltip>
-          <Tooltip title="容器内端口（由应用声明，只读）">
-            <Input
-              style={{ width: 110 }}
-              value={row.container}
-              readOnly={row.fromSpec}
-              disabled={row.fromSpec}
-            />
-          </Tooltip>
+          {docker ? (
+            <Tooltip title="容器内端口（由应用声明，只读）">
+              <Input
+                style={{ width: 110 }}
+                value={row.container}
+                readOnly={row.fromSpec}
+                disabled={row.fromSpec}
+              />
+            </Tooltip>
+          ) : null}
           <Tag color={row.protocol === "udp" ? "purple" : "blue"}>
             {normalizePortProtocol(row.protocol)}
           </Tag>
@@ -185,7 +188,7 @@ export default function InstallPortSection({
               </Tooltip>
             </>
           )}
-          {allowRemove ? (
+          {docker ? (
             <Tooltip title="删除该端口映射：安装时不会写入编排文件，也不会放行防火墙">
               <Button
                 type="text"

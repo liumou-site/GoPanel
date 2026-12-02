@@ -46,6 +46,8 @@ export function getDockerContainers(params: {
   all?: number;
   /** 容器状态：running / paused / exited / created / dead */
   status?: string;
+  /** 引擎类型筛选：docker / kiri / podman / nerdctl / lxc；留空为全部 */
+  engine?: string;
 }) {
   return request<DockerContainerListResult>({
     url: "/manager/container/containers",
@@ -64,11 +66,11 @@ export function getDockerContainerDetail(id: string) {
 }
 
 /** 镜像详情（列表点击标签后展开详情抽屉） */
-export function getDockerImageDetail(id: string) {
+export function getDockerImageDetail(id: string, endpoint?: string) {
   return request<DockerImageDetail>({
     url: "/manager/container/image_detail",
     method: "GET",
-    params: { id },
+    params: { id, endpoint },
   });
 }
 
@@ -93,8 +95,10 @@ export function getDockerImages(params: {
   name?: string;
   /** 悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，缺省为全部 */
   dangling?: string;
-  /** 目标引擎端点；留空使用当前默认引擎 */
+  /** 目标引擎端点；留空聚合全部 Docker API 兼容引擎 */
   endpoint?: string;
+  /** 引擎类型筛选：docker / kiri / podman / nerdctl；留空为全部 */
+  engine?: string;
 }) {
   return request<DockerImageItem[]>({
     url: "/manager/container/images",
@@ -124,20 +128,20 @@ export function importDockerImage(file: File, endpoint?: string) {
   });
 }
 
-export function removeDockerImage(id: string) {
+export function removeDockerImage(id: string, endpoint?: string) {
   return request<void>({
     url: "/manager/container/image_remove",
     method: "POST",
-    params: { id },
+    params: { id, endpoint },
   });
 }
 
 /** 镜像更新检测（id 缺省时检测全部带标签镜像；远端逐镜像查询给足超时） */
-export function checkDockerImageUpdates(id?: string) {
+export function checkDockerImageUpdates(id?: string, endpoint?: string) {
   return request<DockerImageUpdateCheck[]>({
     url: "/manager/container/image_update_check",
     method: "GET",
-    params: id ? { id } : undefined,
+    params: id ? { id, endpoint } : endpoint ? { endpoint } : undefined,
     timeout: 90000,
   });
 }
@@ -155,11 +159,11 @@ export function pullDockerImage(image: string, mirror?: string) {
 }
 
 /** 拉取镜像更新（创建后台任务，返回 task_id 供弹窗 / 任务中心轮询） */
-export function updateDockerImage(id: string) {
+export function updateDockerImage(id: string, endpoint?: string) {
   return request<{ task_id: string }>({
     url: "/manager/container/image_update",
     method: "POST",
-    params: { id },
+    params: { id, endpoint },
   });
 }
 

@@ -123,6 +123,12 @@ func NewRuntimeClient() (*client.Client, string, error) {
 	return cli, endpoint, nil
 }
 
+// NewClientAt 按指定容器引擎端点创建客户端。
+// 供跨模块按容器归属路由操作（如站点配置在非默认引擎容器内执行命令）。
+func NewClientAt(endpoint string) (*client.Client, error) {
+	return newClientAt(endpoint)
+}
+
 // newClientAt 按给定端点构造 moby 客户端（保留 API 版本协商以兼容老引擎）。
 func newClientAt(endpoint string) (*client.Client, error) {
 	return client.New(client.WithHost(endpoint), client.WithTLSClientConfigFromEnv(),
@@ -175,7 +181,11 @@ func Probe(endpoint string) settingsdata.RuntimeProbe {
 	if info, ierr := cli.Info(ctx, client.InfoOptions{}); ierr == nil {
 		name := strings.ToLower(info.Info.Name)
 		osName := strings.ToLower(info.Info.OperatingSystem)
-		if name == `kiri` || osName == `kiri` || info.Info.DefaultRuntime == `kiri` {
+		if name == `lxc` || osName == `lxc` {
+			out.Kind = settingsdata.KindLXC
+		} else if name == `nerdctl` || osName == `containerd` {
+			out.Kind = settingsdata.KindNerdctl
+		} else if name == `kiri` || osName == `kiri` || info.Info.DefaultRuntime == `kiri` {
 			out.Kind = settingsdata.KindKiri
 		} else if out.Kind != settingsdata.KindKiri &&
 			(strings.Contains(name, `podman`) || strings.Contains(osName, `podman`)) {

@@ -1,0 +1,207 @@
+/** LXC 专属镜像页：镜像加速 + 缓存 / 本地镜像列表 + 拉取 / 上传 / 创建容器。 */
+import { Button, Popconfirm, Space, Table, Tag, Tooltip, message } from "antd";
+import {
+  CloudDownloadOutlined,
+  CloudUploadOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
+import { useCallback, useEffect, useState } from "react";
+import { getLXCImages, getLXCMirror, removeLXCImage } from "@/api/lxc_image";
+import type {
+  LXCImageEntry,
+  LXCMirrorSettings,
+} from "@/types/container/lxc_image";
+import { reportError } from "@/utils/error";
+import { useListPagination } from "./listPagination";
+import LXCMirrorCard from "./LXCMirrorCard";
+import { LXCCreateModal, LXCPullModal } from "./LXCImageModals";
+import { LXCUploadModal } from "./LXCUploadModal";
+
+const formatSize = (bytes: number) => {
+  if (!bytes) return "-";
+  if (bytes >= 1 << 30) return `${(bytes / (1 << 30)).toFixed(2)} GiB`;
+  if (bytes >= 1 << 20) return `${(bytes / (1 << 20)).toFixed(1)} MiB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KiB`;
+  return `${bytes} B`;
+};
+
+const formatTime = (seconds: number) =>
+  seconds ? new Date(seconds * 1000).toLocaleString("zh-CN") : "-";
+
+export default function LXCImagesTab() {
+  const [rows, setRows] = useState<LXCImageEntry[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [mirror, setMirror] = useState<LXCMirrorSettings | null>(null);
+  const [pullOpen, setPullOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [createImage, setCreateImage] = useState<LXCImageEntry | null>(null);
+  const { resetPage, pagination } = useListPagination("个 LXC 镜像");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [items, mirrorSettings] = await Promise.all([
+        getLXCImages(),
+        getLXCMirror(),
+      ]);
+      setRows(items);
+      setMirror(mirrorSettings);
+    } catch (err) {
+      message.error(reportError(err, "加载 LXC 镜像失败"));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const remove = async (id: string) => {
+    try {
+      await removeLXCImage(id);
+      message.success(`已删除 ${id}`);
+      resetPage();
+      await load();
+    } catch (err) {
+      message.error(reportError(err, "删除 LXC 镜像失败"));
+    }
+  };
+
+  return (
+    <>
+      <LXCMirrorCard
+        settings={mirror}
+        onSaved={(next) => {
+          setMirror(next);
+          void load();
+        }}
+      />
+      <Space style={{ marginBottom: 12 }} wrap>
+        <Button
+          icon={<ReloadOutlined />}
+          loading={loading}
+          onClick={() => void load()}
+        >
+          刷新
+        </Button>
+        <Button
+          type="primary"
+          icon={<CloudDownloadOutlined />}
+          onClick={() => setPullOpen(true)}
+        >
+          拉取镜像
+        </Button>
+        <Button
+          icon={<CloudUploadOutlined />}
+          onClick={() => setUploadOpen(true)}
+        >
+          上传本地镜像
+        </Button>
+        <span className="text-secondary">
+          远程镜像来自 LXC download 缓存；本地上传保存为 local/&lt;名称&gt;
+        </span>
+      </Space>
+      <Table<LXCImageEntry>
+        rowKey="id"
+        loading={loading}
+        dataSource={rows}
+        pagination={pagination(rows.length)}
+        columns={[
+          {
+            title: "镜像",
+            dataIndex: "id",
+            render: (id: string, row) => (
+              <Space direction="vertical" size={0}>
+                <span>{id}</span>
+                {row.source === "remote" ? (
+                  <span className="text-secondary">
+                    {row.dist} / {row.release} / {row.arch} / {row.variant}
+                  </span>
+                ) : null}
+              </Space>
+            ),
+          },
+          {
+            title: "来源",
+            dataIndex: "source",
+            width: 100,
+            render: (source: string) =>
+              source === "local" ? (
+                <Tag color="purple">本地上传</Tag>
+              ) : (
+                <Tag color="blue">远程缓存</Tag>
+              ),
+          },
+          {
+            title: "构建号 / 镜像站",
+            width: 220,
+            render: (_, row) => (
+              <Space direction="vertical" size={0}>
+                <span>{row.build || "-"}</span>
+                <Tooltip title={row.server || "-"}>
+                  <span className="text-secondary">{row.server || "-"}</span>
+                </Tooltip>
+              </Space>
+            ),
+          },
+          {
+            title: "大小",
+            dataIndex: "size",
+            width: 100,
+            render: (size: number) => formatSize(size),
+          },
+          {
+            title: "创建时间",
+            dataIndex: "created",
+            width: 170,
+            render: (created: number) => formatTime(created),
+          },
+          {
+            title: "操作",
+            width: 170,
+            render: (_, row) => (
+              <Space>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={<PlusOutlined />}
+                  onClick={() => setCreateImage(row)}
+                >
+                  创建容器
+                </Button>
+                <Popconfirm
+                  title={`删除镜像 ${row.id}？`}
+                  description="仅删除本地缓存 / 上传归档，不会删除已有容器。"
+                  onConfirm={() => void remove(row.id)}
+                >
+                  <Button type="link" size="small" danger>
+                    删除
+                  </Button>
+                </Popconfirm>
+              </Space>
+            ),
+          },
+        ]}
+        locale={{ emptyText: "暂无 LXC 镜像，先拉取或上传一个" }}
+      />
+      <LXCPullModal
+        open={pullOpen}
+        mirror={mirror?.mirror || ""}
+        onClose={() => setPullOpen(false)}
+        onDone={() => void load()}
+      />
+      <LXCUploadModal
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onDone={() => void load()}
+      />
+      <LXCCreateModal
+        image={createImage}
+        onClose={() => setCreateImage(null)}
+        onDone={() => void load()}
+      />
+    </>
+  );
+}

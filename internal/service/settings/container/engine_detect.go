@@ -21,6 +21,8 @@ var engineCatalog = []settingsdata.EngineCandidate{
 	{Kind: settingsdata.KindDocker, Label: `Docker`, Endpoint: settingsdata.DefaultDockerEndpoint},
 	{Kind: settingsdata.KindKiri, Label: `Kiri`, Endpoint: settingsdata.DefaultKiriEndpoint},
 	{Kind: settingsdata.KindPodman, Label: `Podman`, Endpoint: settingsdata.DefaultPodmanEndpoint},
+	{Kind: settingsdata.KindNerdctl, Label: `nerdctl`, Endpoint: settingsdata.DefaultNerdctlEndpoint},
+	{Kind: settingsdata.KindLXC, Label: `LXC`, Endpoint: settingsdata.DefaultLXCEndpoint},
 }
 
 // endpointExistsFn 端点存在性检查（单测可替换以模拟不同引擎组合）。
@@ -121,13 +123,17 @@ func SetEndpointExistsForTest(fn func(string) bool) func() {
 	return func() { endpointExistsFn = old }
 }
 
-// KindLabel 引擎类型的展示名（Docker / Kiri / Podman）。
+// KindLabel 引擎类型的展示名（Docker / Kiri / Podman / nerdctl / LXC）。
 func KindLabel(kind string) string {
 	switch kind {
 	case settingsdata.KindKiri:
 		return `Kiri`
 	case settingsdata.KindPodman:
 		return `Podman`
+	case settingsdata.KindNerdctl:
+		return `nerdctl`
+	case settingsdata.KindLXC:
+		return `LXC`
 	default:
 		return `Docker`
 	}

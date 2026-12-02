@@ -17,11 +17,13 @@ const shortImage = (v?: string) => (v || "").split("/").pop() || "-";
 const engineName = (engine?: string) => {
   if (engine === "kiri") return "Kiri";
   if (engine === "podman") return "Podman";
+  if (engine === "nerdctl") return "nerdctl";
+  if (engine === "lxc") return "LXC";
   return "Docker";
 };
 
 /** 容器归属：引擎类型 + 非 root 的所属用户 */
-const ownerLabel = (engine?: string, owner?: string) => {
+export const ownerLabel = (engine?: string, owner?: string) => {
   if (engine === "kiri" && (!owner || owner === "root")) {
     return "Kiri（系统共享）";
   }
@@ -37,8 +39,19 @@ export function ContainersColumns(opts: {
   onView: (r: DockerContainerItem) => void;
   onRename: (r: DockerContainerItem) => void;
   onCommit: (r: DockerContainerItem) => void;
+  canCommit?: boolean;
+  canExport?: boolean;
 }): ColumnsType<DockerContainerItem> {
-  const { onAction, onLogs, onExport, onView, onRename, onCommit } = opts;
+  const {
+    onAction,
+    onLogs,
+    onExport,
+    onView,
+    onRename,
+    onCommit,
+    canCommit = true,
+    canExport = true,
+  } = opts;
   const columns: ColumnsType<DockerContainerItem> = [
     {
       title: "名称",
@@ -79,7 +92,9 @@ export function ContainersColumns(opts: {
                 ? "purple"
                 : r.engine === "kiri"
                   ? "blue"
-                  : "default"
+                  : r.engine === "lxc"
+                    ? "orange"
+                    : "default"
             }
           >
             {ownerLabel(r.engine, r.owner)}
@@ -142,18 +157,22 @@ export function ContainersColumns(opts: {
           label: "重命名",
           onClick: () => onRename(r),
         });
-        menuItems.push({
-          key: "commit",
-          icon: <SaveOutlined />,
-          label: "提交为镜像",
-          onClick: () => onCommit(r),
-        });
-        menuItems.push({
-          key: "export",
-          icon: <DownloadOutlined />,
-          label: "导出 YAML",
-          onClick: () => onExport(r),
-        });
+        if (canCommit) {
+          menuItems.push({
+            key: "commit",
+            icon: <SaveOutlined />,
+            label: "提交为镜像",
+            onClick: () => onCommit(r),
+          });
+        }
+        if (canExport) {
+          menuItems.push({
+            key: "export",
+            icon: <DownloadOutlined />,
+            label: "导出 YAML",
+            onClick: () => onExport(r),
+          });
+        }
         menuItems.push({ type: "divider" as const });
         menuItems.push({
           key: "remove",

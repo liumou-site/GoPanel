@@ -27,6 +27,12 @@ func (s *StoreService) BuildInstallPlan(app *storedata.App, req *StoreApplyReque
 		return nil, err
 	}
 	req.Type = typ
+	// Docker 应用必须有兼容的容器引擎；LXC 的系统容器语义无法跑 compose。
+	if typ == StoreTypeDocker {
+		if err := checkStoreDockerEngine(); err != nil {
+			return nil, err
+		}
+	}
 	// 二进制应用：不走 compose / 数据库 / 挂载链路
 	if typ == StoreTypeBinary {
 		return s.buildBinaryInstallPlan(app, spec, req)
