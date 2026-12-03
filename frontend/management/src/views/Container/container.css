@@ -327,13 +327,60 @@
   margin-bottom: 12px;
 }
 
-/* 镜像仓库凭据定时检测设置条：与表格保持同一张卡片内的轻量分区 */
+/* 镜像仓库连接定时检测设置条：与表格保持同一张卡片内的轻量分区 */
 .registry-check-settings {
   margin-bottom: 16px;
   padding: 10px 12px;
   border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
   border-radius: 6px;
   background: var(--ant-color-fill-quaternary, #fafafa);
+}
+
+.registry-check-interval {
+  width: 150px;
+}
+
+.registry-check-hint {
+  display: block;
+  margin-top: 6px;
+}
+
+.registry-auth-missing {
+  margin-left: 8px;
+}
+
+/* 新增 / 编辑仓库弹窗：网络访问与登录认证两路测试结果 */
+.registry-test-result-item {
+  margin-bottom: 0;
+}
+
+.registry-test-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 58px;
+  padding: 10px 12px;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 6px;
+  background: var(--ant-color-fill-quaternary, #fafafa);
+}
+
+.registry-test-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.registry-test-line-label {
+  flex: 0 0 64px;
+  line-height: 24px;
+}
+
+.registry-test-line-detail {
+  flex: 1;
+  min-width: 0;
+  line-height: 24px;
+  overflow-wrap: anywhere;
 }
 
 /* 日志弹窗信息密度高，使用更实的表面，避免实时日志与底层列表文字互相干扰。

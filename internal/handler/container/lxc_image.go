@@ -1,7 +1,8 @@
 // Package container 提供 LXC 专属镜像与容器创建接口。
 //
 // 这些接口不伪装成 Docker 语义：标准 LXC 没有镜像仓库，镜像缓存布局与
-// 容器创建参数都由 lxcapi 直接处理。只有当前引擎为 LXC 时才开放。
+// 容器创建参数都由 lxcapi 直接处理。镜像与镜像源接口只依赖宿主机 LXC 是否
+// 安装，与当前执行引擎无关；从镜像创建容器仍要求当前引擎为 LXC。
 package container
 
 import (
@@ -34,13 +35,23 @@ func (h *Handler) registerLXCRoutes(g *gin.RouterGroup) {
 	g.POST(`lxc_container_create`, h.LxcContainerCreate)
 }
 
-// requireLXC 仅允许当前引擎为 LXC 时调用 LXC 专属接口。
+// requireLXC 仅允许当前引擎为 LXC 时调用会改变运行状态的 LXC 接口。
 func requireLXC(c *gin.Context) bool {
 	_, kind, err := containersvc.ResolveEndpoint()
 	if err == nil && kind == settingsdata.KindLXC {
 		return true
 	}
-	response.BadRequest(c, `当前容器引擎不是 LXC，LXC 镜像接口不可用`)
+	response.BadRequest(c, `当前容器引擎不是 LXC，LXC 容器接口不可用`)
+	return false
+}
+
+// requireLXCImages LXC 镜像缓存属于宿主机，不依赖当前执行引擎；
+// 只要宿主机安装了 LXC 就允许管理镜像，便于 Docker 模式下预览 LXC 镜像。
+func requireLXCImages(c *gin.Context) bool {
+	if lxcapi.Available() {
+		return true
+	}
+	response.BadRequest(c, `宿主机未安装 LXC，LXC 镜像接口不可用`)
 	return false
 }
 
@@ -53,7 +64,7 @@ func requireLXC(c *gin.Context) bool {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/lxc_mirror [get]
 func (h *Handler) LxcMirrorGet(c *gin.Context) {
-	if !requireLXC(c) {
+	if !requireLXCImages(c) {
 		return
 	}
 	response.OK(c, containersettings.LXCMirrorGet())
@@ -70,7 +81,7 @@ func (h *Handler) LxcMirrorGet(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/lxc_mirror [put]
 func (h *Handler) LxcMirrorSave(c *gin.Context) {
-	if !requireLXC(c) {
+	if !requireLXCImages(c) {
 		return
 	}
 	var req settingsdata.SaveLXCMirrorRequest
@@ -97,7 +108,7 @@ func (h *Handler) LxcMirrorSave(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/lxc_mirror_check [post]
 func (h *Handler) LxcMirrorCheck(c *gin.Context) {
-	if !requireLXC(c) {
+	if !requireLXCImages(c) {
 		return
 	}
 	var req settingsdata.SaveLXCMirrorRequest
@@ -116,7 +127,7 @@ func (h *Handler) LxcMirrorCheck(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/lxc_images [get]
 func (h *Handler) LxcImages(c *gin.Context) {
-	if !requireLXC(c) {
+	if !requireLXCImages(c) {
 		return
 	}
 	items, err := lxcapi.ListImages()
@@ -138,7 +149,7 @@ func (h *Handler) LxcImages(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/lxc_image_pull [post]
 func (h *Handler) LxcImagePull(c *gin.Context) {
-	if !requireLXC(c) {
+	if !requireLXCImages(c) {
 		return
 	}
 	var req lxcapi.PullImageOptions
@@ -169,7 +180,7 @@ func (h *Handler) LxcImagePull(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/lxc_image_import [post]
 func (h *Handler) LxcImageImport(c *gin.Context) {
-	if !requireLXC(c) {
+	if !requireLXCImages(c) {
 		return
 	}
 	file, err := c.FormFile(`file`)
@@ -224,7 +235,7 @@ func (h *Handler) LxcImageImport(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/lxc_image_remove [post]
 func (h *Handler) LxcImageRemove(c *gin.Context) {
-	if !requireLXC(c) {
+	if !requireLXCImages(c) {
 		return
 	}
 	var req lxcRemoveImageRequest

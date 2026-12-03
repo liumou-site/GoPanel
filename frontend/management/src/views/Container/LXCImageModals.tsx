@@ -18,11 +18,13 @@ import { reportError } from "@/utils/error";
 export function LXCPullModal({
   open,
   mirror,
+  allowCreate = true,
   onClose,
   onDone,
 }: {
   open: boolean;
   mirror: string;
+  allowCreate?: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -70,7 +72,11 @@ export function LXCPullModal({
         showIcon
         style={{ marginBottom: 12 }}
         title="镜像下载到 LXC 缓存，不创建容器"
-        description="发行版、版本、架构必须存在于镜像站的 index-system 索引中；下载完成后可在列表中直接创建容器。"
+        description={
+          allowCreate
+            ? "发行版、版本、架构必须存在于镜像站的 index-system 索引中；下载完成后可在列表中直接创建容器。"
+            : "发行版、版本、架构必须存在于镜像站的 index-system 索引中；下载完成后可切换为 LXC 引擎再创建容器。"
+        }
       />
       <Form form={form} layout="vertical">
         <Space.Compact style={{ width: "100%" }}>

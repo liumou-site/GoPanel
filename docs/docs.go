@@ -9857,7 +9857,7 @@ const docTemplate = `{
         },
         "/manager/container/registry": {
             "get": {
-                "description": "返回全部 Docker 镜像仓库（密码不回传，has_auth 标识是否已配置凭据）",
+                "description": "分页返回 Docker 镜像仓库（密码不回传，has_auth 标识是否已配置凭据；访问状态与登录状态分开返回）",
                 "produces": [
                     "application/json"
                 ],
@@ -9865,9 +9865,23 @@ const docTemplate = `{
                     "container"
                 ],
                 "summary": "镜像仓库列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码，默认 1",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数，默认 20，最大 100",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data 含 list/total/page/size）",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9904,7 +9918,7 @@ const docTemplate = `{
         },
         "/manager/container/registry_check": {
             "post": {
-                "description": "认证仓库经 daemon /auth 校验凭据，匿名仓库探测 /v2/ 端点；结果写回条目并返回",
+                "description": "分别检测网络访问与登录认证（认证仓库经 daemon /auth）；结果写回条目并返回",
                 "consumes": [
                     "application/json"
                 ],
@@ -9914,7 +9928,7 @@ const docTemplate = `{
                 "tags": [
                     "container"
                 ],
-                "summary": "检测镜像仓库连通性",
+                "summary": "检测镜像仓库连接",
                 "responses": {
                     "200": {
                         "description": "操作成功（data 为最新条目）",
@@ -9933,14 +9947,14 @@ const docTemplate = `{
         },
         "/manager/container/registry_check_settings": {
             "get": {
-                "description": "返回后台定时检测的开关与周期",
+                "description": "返回后台连接定时检测的开关与周期",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "container"
                 ],
-                "summary": "镜像仓库凭据定时检测设置",
+                "summary": "镜像仓库连接定时检测设置",
                 "responses": {
                     "200": {
                         "description": "操作成功（data 为 settings）",
@@ -9951,7 +9965,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "更新后台定时检测的开关与周期（周期 5~1440 分钟）",
+                "description": "更新后台连接定时检测的开关与周期（周期 5~1440 分钟）",
                 "consumes": [
                     "application/json"
                 ],
@@ -9961,7 +9975,7 @@ const docTemplate = `{
                 "tags": [
                     "container"
                 ],
-                "summary": "保存镜像仓库凭据定时检测设置",
+                "summary": "保存镜像仓库连接定时检测设置",
                 "responses": {
                     "200": {
                         "description": "操作成功（data 为 settings）",
@@ -10000,6 +10014,41 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "仓库不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/registry_test": {
+            "post": {
+                "description": "分别测试网络访问与登录认证；不写数据库、不保存凭据。id 仅用于编辑时复用已保存密码",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "测试镜像仓库连接",
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为 network_status/auth_status 及说明）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "编辑目标仓库不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }

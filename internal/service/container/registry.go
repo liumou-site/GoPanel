@@ -10,8 +10,6 @@ package container
 import (
 	"errors"
 	"fmt"
-	"net"
-	"strings"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
@@ -39,20 +37,38 @@ type RegistryInput struct {
 
 // RegistryItem 镜像仓库列表条目（不回传密码明文）。
 type RegistryItem struct {
-	Id       uint   `json:"id"`       // 主键
-	Name     string `json:"name"`     // 名称
-	URL      string `json:"url"`      // 仓库地址（host[:port]）
-	Protocol string `json:"protocol"` // https / http
-	Auth     bool   `json:"auth"`     // 是否启用认证
-	Username string `json:"username"` // 用户名
-	HasAuth  bool   `json:"has_auth"` // 是否已配置密码
-	Status   string `json:"status"`   // 最近检测状态
-	Message  string `json:"message"`  // 最近检测结果说明
-	Created  uint   `json:"created"`  // 创建时间（Unix 秒）
-	Updated  uint   `json:"updated"`  // 更新时间（Unix 秒）
+	Id             uint   `json:"id"`              // 主键
+	Name           string `json:"name"`            // 名称
+	URL            string `json:"url"`             // 仓库地址（host[:port]）
+	Protocol       string `json:"protocol"`        // https / http
+	Auth           bool   `json:"auth"`            // 是否启用认证
+	Username       string `json:"username"`        // 用户名
+	HasAuth        bool   `json:"has_auth"`        // 是否已配置密码
+	NetworkStatus  string `json:"network_status"`  // 网络访问状态 success / fail / unknown
+	NetworkMessage string `json:"network_message"` // 网络访问检测说明
+	AuthStatus     string `json:"auth_status"`     // 登录状态 success / fail / not_required / unknown
+	AuthMessage    string `json:"auth_message"`    // 登录认证检测说明
+	Created        uint   `json:"created"`         // 创建时间（Unix 秒）
+	Updated        uint   `json:"updated"`         // 更新时间（Unix 秒）
 }
 
-// ListRegistries 返回全部镜像仓库（id 升序）。
+// RegistryListResult 镜像仓库分页列表。
+type RegistryListResult struct {
+	List  []*RegistryItem `json:"list"`  // 当前页仓库
+	Total int64           `json:"total"` // 总数
+	Page  int             `json:"page"`  // 当前页
+	Size  int             `json:"size"`  // 每页条数
+}
+
+// RegistryTestResult 未保存仓库配置的连接测试结果。
+type RegistryTestResult struct {
+	NetworkStatus  string `json:"network_status"`  // 网络访问状态
+	NetworkMessage string `json:"network_message"` // 网络访问说明
+	AuthStatus     string `json:"auth_status"`     // 登录状态；匿名仓库为 not_required
+	AuthMessage    string `json:"auth_message"`    // 登录认证说明
+}
+
+// ListRegistries 返回全部镜像仓库（id 升序），供内部检测 / 凭据匹配使用。
 func (s *Service) ListRegistries() ([]*RegistryItem, error) {
 	rows, err := registryrepo.New().List(nil)
 	if err != nil {
@@ -63,6 +79,28 @@ func (s *Service) ListRegistries() ([]*RegistryItem, error) {
 		items = append(items, newRegistryItem(m))
 	}
 	return items, nil
+}
+
+// ListRegistriesPage 分页返回镜像仓库（id 升序）；page/size 非法时使用默认值。
+func (s *Service) ListRegistriesPage(page, size int) (*RegistryListResult, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 {
+		size = 20
+	}
+	if size > 100 {
+		size = 100
+	}
+	rows, p, err := registryrepo.New().ListPage(nil, page, size)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*RegistryItem, 0, len(rows))
+	for _, m := range rows {
+		items = append(items, newRegistryItem(m))
+	}
+	return &RegistryListResult{List: items, Total: p.Total, Page: p.Page, Size: p.Size}, nil
 }
 
 // CreateRegistry 新增镜像仓库（名称唯一；密码加密落库）。
@@ -80,12 +118,14 @@ func (s *Service) CreateRegistry(in *RegistryInput) (*RegistryItem, error) {
 		return nil, err
 	}
 	m := &registrydata.Registry{
-		Name:     in.Name,
-		URL:      in.URL,
-		Protocol: in.Protocol,
-		Auth:     in.Auth,
-		Username: in.Username,
-		Status:   registrydata.StatusUnknown,
+		Name:          in.Name,
+		URL:           in.URL,
+		Protocol:      in.Protocol,
+		Auth:          in.Auth,
+		Username:      in.Username,
+		Status:        registrydata.StatusUnknown,
+		NetworkStatus: registrydata.StatusUnknown,
+		AuthStatus:    registrydata.StatusUnknown,
 	}
 	enc, err := secret.Encrypt(in.Password, secret.ContextRegistryCredential)
 	if err != nil {
@@ -137,112 +177,4 @@ func (s *Service) DeleteRegistry(id uint) error {
 		return err
 	}
 	return repo.Delete(id)
-}
-
-// newRegistryItem 落库实体转列表条目（密码不回传，仅以 HasAuth 描述）。
-func newRegistryItem(m *registrydata.Registry) *RegistryItem {
-	return &RegistryItem{
-		Id:       m.Id,
-		Name:     m.Name,
-		URL:      m.URL,
-		Protocol: m.Protocol,
-		Auth:     m.Auth,
-		Username: m.Username,
-		HasAuth:  m.Password != ``,
-		Status:   m.Status,
-		Message:  m.Message,
-		Created:  m.Created,
-		Updated:  m.Updated,
-	}
-}
-
-// validateRegistryInput 校验入参并原地归一化（地址剥离协议、名称去空白）。
-func validateRegistryInput(in *RegistryInput) error {
-	in.Name = strings.TrimSpace(in.Name)
-	if in.Name == `` || len(in.Name) > 100 {
-		return fmt.Errorf(`%w: 名称不能为空且不超过 100 字符`, ErrRegistryInvalidInput)
-	}
-	url, scheme := normalizeRegistryURL(in.URL)
-	if url == `` {
-		return fmt.Errorf(`%w: 仓库地址不能为空`, ErrRegistryInvalidInput)
-	}
-	if strings.ContainsAny(url, ` @#?&=`) || strings.Contains(url, `/`) {
-		return fmt.Errorf(`%w: 仓库地址只填 host[:port]，不含路径与账号等额外信息`, ErrRegistryInvalidInput)
-	}
-	if err := validRegistryHost(url); err != nil {
-		return err
-	}
-	in.URL = url
-	switch {
-	case in.Protocol == ``:
-		if scheme == registrydata.ProtocolHTTP {
-			in.Protocol = registrydata.ProtocolHTTP
-		} else {
-			in.Protocol = registrydata.ProtocolHTTPS
-		}
-	case !registrydata.ValidProtocol(in.Protocol):
-		return fmt.Errorf(`%w: 协议仅支持 https / http`, ErrRegistryInvalidInput)
-	}
-	in.Username = strings.TrimSpace(in.Username)
-	if in.Auth && in.Username == `` {
-		return fmt.Errorf(`%w: 启用认证时用户名不能为空`, ErrRegistryInvalidInput)
-	}
-	if !in.Auth {
-		in.Username = ``
-		in.Password = ``
-	}
-	return nil
-}
-
-// normalizeRegistryURL 归一化仓库地址：去协议前缀与尾部斜杠、转小写；
-// 返回归一化地址与从地址推断的协议（无前缀时为空串）。
-func normalizeRegistryURL(input string) (string, string) {
-	s := strings.TrimSpace(input)
-	scheme := ``
-	if i := strings.Index(s, `://`); i > 0 {
-		scheme = strings.ToLower(s[:i])
-		s = s[i+3:]
-	}
-	return strings.ToLower(strings.TrimSuffix(s, `/`)), scheme
-}
-
-// validRegistryHost 校验 host[:port] 形态的仓库地址（域名 / IPv4 / [IPv6]:port）。
-func validRegistryHost(url string) error {
-	host := url
-	if strings.HasPrefix(url, `[`) {
-		end := strings.Index(url, `]`)
-		if end < 0 {
-			return fmt.Errorf(`%w: 仓库地址 %q 缺少 IPv6 收尾括号`, ErrRegistryInvalidInput, url)
-		}
-		host = url[1:end]
-		if rest := url[end+1:]; rest != `` && !strings.HasPrefix(rest, `:`) {
-			return fmt.Errorf(`%w: 仓库地址 %q 不是合法的 host[:port]`, ErrRegistryInvalidInput, url)
-		}
-	} else if n := strings.Count(url, `:`); n > 1 {
-		return fmt.Errorf(`%w: 仓库地址 %q 为裸 IPv6，请改用 [IPv6]:port 形态`, ErrRegistryInvalidInput, url)
-	} else if n == 1 {
-		host, _, _ = net.SplitHostPort(url)
-	}
-	if host == `` {
-		return fmt.Errorf(`%w: 仓库地址 %q 缺少主机名`, ErrRegistryInvalidInput, url)
-	}
-	if net.ParseIP(host) == nil && !validRegistryHostname(host) {
-		return fmt.Errorf(`%w: 仓库地址 %q 不是合法的 host[:port]`, ErrRegistryInvalidInput, url)
-	}
-	return nil
-}
-
-// validRegistryHostname 校验域名形态（字母数字与 . -，最长 255）。
-func validRegistryHostname(host string) bool {
-	if len(host) > 255 {
-		return false
-	}
-	for _, r := range host {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '.', r == '-':
-		default:
-			return false
-		}
-	}
-	return true
 }

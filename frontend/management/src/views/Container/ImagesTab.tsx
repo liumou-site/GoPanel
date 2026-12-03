@@ -16,6 +16,7 @@ import type {
 } from "@/types/container/response";
 import { ImagesColumns } from "./ImagesColumns";
 import ImagesToolbar from "./ImagesToolbar";
+import LXCImagesTab from "./LXCImagesTab";
 import ImageDetailDrawer from "./ImageDetailDrawer";
 import CleanImagesModal from "./CleanImagesModal";
 import UploadImageModal from "./UploadImageModal";
@@ -48,8 +49,14 @@ export default function ImagesTab() {
   // 受控分页：antd 默认在总数较小时隐藏「每页条数」选择器（ISSUE #262）
   const { resetPage, pagination } = useListPagination("个镜像");
 
+  const lxcMode = engine === "lxc";
   const load = useCallback(
     async (n = name, d = dangling, eng = engine) => {
+      // LXC 镜像走独立列表，不能落到 Docker Engine API。
+      if (eng === "lxc") {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       try {
         setRows(
@@ -174,10 +181,14 @@ export default function ImagesTab() {
           load(name, v, engine);
         }}
         engine={engine}
+        lxcMode={lxcMode}
         onEngineChange={(v) => {
           setEngine(v);
           resetPage();
-          load(name, dangling, v);
+          // 切到 LXC 时由 LXCImagesTab 自行加载，不再请求 Docker 镜像接口。
+          if (v !== "lxc") {
+            load(name, dangling, v);
+          }
         }}
         onSearch={() => {
           resetPage();
@@ -190,14 +201,18 @@ export default function ImagesTab() {
         onClean={() => setCleanOpen(true)}
         onRefresh={() => load()}
       />
-      <Table
-        rowKey={imageKey}
-        loading={loading}
-        columns={columns}
-        dataSource={rows}
-        size="small"
-        pagination={pagination(rows.length)}
-      />
+      {lxcMode ? (
+        <LXCImagesTab allowCreate={false} />
+      ) : (
+        <Table
+          rowKey={imageKey}
+          loading={loading}
+          columns={columns}
+          dataSource={rows}
+          size="small"
+          pagination={pagination(rows.length)}
+        />
+      )}
       <ImageDetailDrawer
         open={detailOpen}
         detail={detail}

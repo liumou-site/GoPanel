@@ -18,10 +18,15 @@ type Registry struct {
 	Auth     bool   `gorm:"column:auth" json:"auth" xml:"auth"`                      // 是否启用认证
 	Username string `gorm:"column:username;size:100" json:"username" xml:"username"` // 登录用户名（auth 启用时）
 	Password string `gorm:"column:password;size:1024" json:"-" xml:"-"`              // 登录密码（密文，接口不回传）
-	Status   string `gorm:"column:status;size:20" json:"status" xml:"status"`        // 最近检测状态 success / fail / unknown
-	Message  string `gorm:"column:message;size:500" json:"message" xml:"message"`    // 最近检测结果说明
-	Created  uint   `gorm:"column:created" json:"created" xml:"created"`             // 创建时间（Unix 秒）
-	Updated  uint   `gorm:"column:updated" json:"updated" xml:"updated"`             // 更新时间（Unix 秒）
+	Status   string `gorm:"column:status;size:20" json:"status" xml:"status"`        // 兼容旧数据：最近一次整体检测状态
+	Message  string `gorm:"column:message;size:500" json:"message" xml:"message"`    // 兼容旧数据：最近一次整体检测说明
+	// 访问状态与登录状态分开记录：网络可达不代表凭据有效，反之亦然。
+	NetworkStatus  string `gorm:"column:network_status;size:20" json:"network_status" xml:"network_status"`     // 网络访问状态 success / fail / unknown
+	NetworkMessage string `gorm:"column:network_message;size:500" json:"network_message" xml:"network_message"` // 网络访问检测说明
+	AuthStatus     string `gorm:"column:auth_status;size:20" json:"auth_status" xml:"auth_status"`              // 登录状态 success / fail / not_required / unknown
+	AuthMessage    string `gorm:"column:auth_message;size:500" json:"auth_message" xml:"auth_message"`          // 登录认证检测说明
+	Created        uint   `gorm:"column:created" json:"created" xml:"created"`                                  // 创建时间（Unix 秒）
+	Updated        uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                  // 更新时间（Unix 秒）
 }
 
 // TableName 表名
@@ -46,6 +51,8 @@ const (
 	StatusFail = `fail`
 	// StatusUnknown 尚未检测
 	StatusUnknown = `unknown`
+	// StatusNotRequired 匿名仓库无需登录认证
+	StatusNotRequired = `not_required`
 )
 
 // QueryRequest 仓库查询条件。

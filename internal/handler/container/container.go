@@ -14,11 +14,12 @@
 //	POST /manager/container/image_import     导入镜像归档
 //	POST /manager/container/image_remove     删除镜像
 //	POST /manager/container/build_cache_prune 清理未使用的构建缓存
-//	GET  /manager/container/registry         镜像仓库列表
+//	GET  /manager/container/registry         镜像仓库列表（分页）
 //	POST /manager/container/registry         新增镜像仓库
 //	POST /manager/container/registry_update  编辑镜像仓库
 //	POST /manager/container/registry_remove  删除镜像仓库
-//	POST /manager/container/registry_check   镜像仓库连通性检测
+//	POST /manager/container/registry_test    测试未保存配置的网络与登录
+//	POST /manager/container/registry_check   镜像仓库连接检测
 //	GET  /manager/container/registry_check_settings 镜像仓库凭据定时检测设置
 //	PUT  /manager/container/registry_check_settings 保存镜像仓库凭据定时检测设置
 //	GET  /manager/container/image_update_check 镜像更新检测（本地与远端摘要对比）
@@ -111,6 +112,7 @@ func (h *Handler) registerImageRoutes(g *gin.RouterGroup) {
 	g.POST(`registry`, h.RegistryCreate)
 	g.POST(`registry_update`, h.RegistryUpdate)
 	g.POST(`registry_remove`, h.RegistryRemove)
+	g.POST(`registry_test`, h.RegistryTest)
 	g.POST(`registry_check`, h.RegistryCheck)
 	g.GET(`registry_check_settings`, h.RegistryCheckSettings)
 	g.PUT(`registry_check_settings`, h.RegistryCheckSettingsSave)

@@ -29,7 +29,11 @@ const formatSize = (bytes: number) => {
 const formatTime = (seconds: number) =>
   seconds ? new Date(seconds * 1000).toLocaleString("zh-CN") : "-";
 
-export default function LXCImagesTab() {
+export default function LXCImagesTab({
+  allowCreate = true,
+}: {
+  allowCreate?: boolean;
+}) {
   const [rows, setRows] = useState<LXCImageEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [mirror, setMirror] = useState<LXCMirrorSettings | null>(null);
@@ -163,14 +167,21 @@ export default function LXCImagesTab() {
             width: 170,
             render: (_, row) => (
               <Space>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<PlusOutlined />}
-                  onClick={() => setCreateImage(row)}
+                <Tooltip
+                  title={
+                    allowCreate ? "" : "切换当前引擎为 LXC 后才能从镜像创建容器"
+                  }
                 >
-                  创建容器
-                </Button>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<PlusOutlined />}
+                    disabled={!allowCreate}
+                    onClick={() => setCreateImage(row)}
+                  >
+                    创建容器
+                  </Button>
+                </Tooltip>
                 <Popconfirm
                   title={`删除镜像 ${row.id}？`}
                   description="仅删除本地缓存 / 上传归档，不会删除已有容器。"
@@ -189,6 +200,7 @@ export default function LXCImagesTab() {
       <LXCPullModal
         open={pullOpen}
         mirror={mirror?.mirror || ""}
+        allowCreate={allowCreate}
         onClose={() => setPullOpen(false)}
         onDone={() => void load()}
       />

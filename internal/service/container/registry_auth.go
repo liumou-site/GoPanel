@@ -176,16 +176,21 @@ func loginRegistryAuth(ctx context.Context, cli *client.Client, info *registryAu
 
 // recordRegistryPullAuthResult 把“实际拉取阶段”的认证结论回写到仓库条目。
 //
-// 成功时把状态恢复为 success，失败时只处理明确的认证失败
+// 成功说明网络可达且认证通过；失败时只处理明确的认证失败
 // （登录失败 / unauthorized / denied / 401 / 403）；网络超时、镜像不存在
-// 等错误不修改凭据状态。
+// 等错误不修改状态。
 func (s *Service) recordRegistryPullAuthResult(info *registryAuthInfo, err error) {
 	if info == nil || info.registryID == 0 {
 		return
 	}
 	if err == nil {
-		if uerr := registryrepo.New().UpdateStatus(info.registryID, registrydata.StatusSuccess,
-			`最近一次拉取认证通过`); uerr != nil {
+		if uerr := registryrepo.New().UpdateCheckStatus(&registrydata.UpdateCheckStatusParams{
+			Id:             info.registryID,
+			NetworkStatus:  registrydata.StatusSuccess,
+			NetworkMessage: `最近一次拉取成功，仓库可访问`,
+			AuthStatus:     registrydata.StatusSuccess,
+			AuthMessage:    `最近一次拉取认证通过`,
+		}); uerr != nil {
 			logger.Warn(`回写镜像仓库拉取认证状态失败`,
 				zap.String(`registry`, info.server), zap.Error(uerr))
 		}
@@ -205,7 +210,13 @@ func (s *Service) recordRegistryPullAuthResult(info *registryAuthInfo, err error
 	if len(message) > 500 {
 		message = message[:500]
 	}
-	if uerr := registryrepo.New().UpdateStatus(info.registryID, registrydata.StatusFail, message); uerr != nil {
+	if uerr := registryrepo.New().UpdateCheckStatus(&registrydata.UpdateCheckStatusParams{
+		Id:             info.registryID,
+		NetworkStatus:  registrydata.StatusSuccess,
+		NetworkMessage: `最近一次拉取请求已到达仓库`,
+		AuthStatus:     registrydata.StatusFail,
+		AuthMessage:    message,
+	}); uerr != nil {
 		logger.Warn(`回写镜像仓库拉取认证状态失败`,
 			zap.String(`registry`, info.server), zap.Error(uerr))
 	}

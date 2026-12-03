@@ -61,12 +61,33 @@ func TestRegistryRepo(t *testing.T) {
 		t.Fatalf("按地址关键字筛选异常: %d %v", len(rows), err)
 	}
 
-	if err := repo.UpdateStatus(mirror.Id, registrydata.StatusFail, "connection refused"); err != nil {
-		t.Fatalf("UpdateStatus 失败: %v", err)
+	page1, p, err := repo.ListPage(nil, 1, 1)
+	if err != nil || len(page1) != 1 || p.Total != 2 || p.Pages != 2 || page1[0].Name != "docker.io" {
+		t.Fatalf("分页第一页异常: rows=%d page=%+v err=%v", len(page1), p, err)
+	}
+	page2, _, err := repo.ListPage(nil, 2, 1)
+	if err != nil || len(page2) != 1 || page2[0].Name != "mirror" {
+		t.Fatalf("分页第二页异常: rows=%d err=%v", len(page2), err)
+	}
+
+	if err := repo.UpdateCheckStatus(&registrydata.UpdateCheckStatusParams{
+		Id:             mirror.Id,
+		NetworkStatus:  registrydata.StatusFail,
+		NetworkMessage: "connection refused",
+		AuthStatus:     registrydata.StatusNotRequired,
+		AuthMessage:    "匿名仓库，无需登录",
+	}); err != nil {
+		t.Fatalf("UpdateCheckStatus 失败: %v", err)
 	}
 	got, _ = repo.GetBy(&registrydata.QueryRequest{Id: mirror.Id})
-	if got.Status != registrydata.StatusFail || got.Message != "connection refused" {
-		t.Fatalf("UpdateStatus 未生效: %+v", got)
+	if got.NetworkStatus != registrydata.StatusFail || got.NetworkMessage != "connection refused" {
+		t.Fatalf("UpdateCheckStatus 网络状态未生效: %+v", got)
+	}
+	if got.AuthStatus != registrydata.StatusNotRequired {
+		t.Fatalf("UpdateCheckStatus 登录状态未生效: %+v", got)
+	}
+	if got.Status != registrydata.StatusFail {
+		t.Fatalf("旧版整体状态未同步: %+v", got)
 	}
 
 	dockerhub.Auth = false

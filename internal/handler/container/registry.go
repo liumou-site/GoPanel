@@ -2,11 +2,12 @@
 //
 // 契约对齐前端 frontend/management/src/api/container_registry.ts：
 //
-//	GET  /manager/container/registry        仓库列表（不回传密码，has_auth 标识）
+//	GET  /manager/container/registry        仓库列表（分页；密码不回传，has_auth 标识）
 //	POST /manager/container/registry        新增仓库
 //	POST /manager/container/registry_update 编辑仓库（password 留空保持不变）
 //	POST /manager/container/registry_remove 删除仓库
-//	POST /manager/container/registry_check  连通性检测（结果写回条目）
+//	POST /manager/container/registry_test   测试未保存配置的网络与登录
+//	POST /manager/container/registry_check  检测仓库网络与登录（结果写回条目）
 package container
 
 import (
@@ -22,18 +23,25 @@ import (
 // RegistryList 镜像仓库列表。
 //
 // @Summary 镜像仓库列表
-// @Description 返回全部 Docker 镜像仓库（密码不回传，has_auth 标识是否已配置凭据）
+// @Description 分页返回 Docker 镜像仓库（密码不回传，has_auth 标识是否已配置凭据；访问状态与登录状态分开返回）
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Param page query int false "页码，默认 1"
+// @Param page_size query int false "每页条数，默认 20，最大 100"
+// @Success 200 {object} response.Body "操作成功（data 含 list/total/page/size）"
 // @Router /manager/container/registry [get]
 func (h *Handler) RegistryList(c *gin.Context) {
-	items, err := h.svc.ListRegistries()
+	page := intQuery(c, `page`, 1)
+	size := intQuery(c, `page_size`, 20)
+	if size > 100 {
+		size = 100
+	}
+	result, err := h.svc.ListRegistriesPage(page, size)
 	if err != nil {
 		response.ServerError(c, "查询镜像仓库失败: "+err.Error())
 		return
 	}
-	response.OK(c, items)
+	response.OK(c, result)
 }
 
 // RegistryCreate 新增镜像仓库。
@@ -116,10 +124,39 @@ func (h *Handler) RegistryRemove(c *gin.Context) {
 	response.OK(c, nil)
 }
 
-// RegistryCheck 镜像仓库连通性检测。
+// RegistryTest 测试未保存（或编辑中）的镜像仓库配置。
 //
-// @Summary 检测镜像仓库连通性
-// @Description 认证仓库经 daemon /auth 校验凭据，匿名仓库探测 /v2/ 端点；结果写回条目并返回
+// @Summary 测试镜像仓库连接
+// @Description 分别测试网络访问与登录认证；不写数据库、不保存凭据。id 仅用于编辑时复用已保存密码
+// @Tags container
+// @Accept json
+// @Produce json
+// @Success 200 {object} response.Body "操作成功（data 为 network_status/auth_status 及说明）"
+// @Failure 400 {object} response.Body "参数错误"
+// @Failure 404 {object} response.Body "编辑目标仓库不存在"
+// @Router /manager/container/registry_test [post]
+func (h *Handler) RegistryTest(c *gin.Context) {
+	in := &struct {
+		Id uint `json:"id"` // 编辑目标主键；新增时留空
+		containersvc.RegistryInput
+	}{}
+	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, `参数错误`)
+		return
+	}
+	result, err := h.svc.TestRegistry(in.Id, &in.RegistryInput)
+	if err != nil {
+		registryRespondError(c, err, `测试`)
+		return
+	}
+	response.OK(c, result)
+}
+
+// RegistryCheck 镜像仓库连接检测。
+//
+// @Summary 检测镜像仓库连接
+// @Description 分别检测网络访问与登录认证（认证仓库经 daemon /auth）；结果写回条目并返回
 // @Tags container
 // @Accept json
 // @Produce json
@@ -143,10 +180,10 @@ func (h *Handler) RegistryCheck(c *gin.Context) {
 	response.OK(c, item)
 }
 
-// RegistryCheckSettings 读取镜像仓库凭据定时检测设置。
+// RegistryCheckSettings 读取镜像仓库连接定时检测设置。
 //
-// @Summary 镜像仓库凭据定时检测设置
-// @Description 返回后台定时检测的开关与周期
+// @Summary 镜像仓库连接定时检测设置
+// @Description 返回后台连接定时检测的开关与周期
 // @Tags container
 // @Produce json
 // @Success 200 {object} response.Body "操作成功（data 为 settings）"
@@ -155,10 +192,10 @@ func (h *Handler) RegistryCheckSettings(c *gin.Context) {
 	response.OK(c, containersvc.RegistryCheckSettingsGet())
 }
 
-// RegistryCheckSettingsSave 保存镜像仓库凭据定时检测设置。
+// RegistryCheckSettingsSave 保存镜像仓库连接定时检测设置。
 //
-// @Summary 保存镜像仓库凭据定时检测设置
-// @Description 更新后台定时检测的开关与周期（周期 5~1440 分钟）
+// @Summary 保存镜像仓库连接定时检测设置
+// @Description 更新后台连接定时检测的开关与周期（周期 5~1440 分钟）
 // @Tags container
 // @Accept json
 // @Produce json

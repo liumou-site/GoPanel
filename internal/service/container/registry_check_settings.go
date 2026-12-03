@@ -1,4 +1,4 @@
-// registry_check_settings.go 镜像仓库凭据定时检测设置。
+// registry_check_settings.go 镜像仓库连接定时检测设置。
 //
 // 与 DNS 账号连接检测同一套持久化方式：KV key `system.registry_check`，
 // 数据库未就绪时回退默认值，不影响面板启动。默认关闭，由用户在镜像仓库
@@ -25,7 +25,7 @@ const (
 	registryCheckInterval    = 60
 )
 
-// RegistryCheckSettings 镜像仓库凭据后台检测设置。
+// RegistryCheckSettings 镜像仓库连接后台检测设置。
 type RegistryCheckSettings struct {
 	Enabled         bool  `json:"enabled"`          // 是否启用后台定时检测
 	IntervalMinutes int   `json:"interval_minutes"` // 检测周期（分钟，5~1440）

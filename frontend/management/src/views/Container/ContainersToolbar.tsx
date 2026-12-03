@@ -73,7 +73,7 @@ export default function ContainersToolbar({
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
-  const engineOptions = useEngineFilterOptions(true);
+  const engineOptions = useEngineFilterOptions();
 
   const handleExportAll = async () => {
     setExporting(true);

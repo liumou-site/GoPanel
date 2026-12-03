@@ -24,8 +24,25 @@ export default function ImagesToolbar(props: {
   checking: boolean;
   onClean: () => void;
   onRefresh: () => void;
+  /** LXC 模式下隐藏 Docker 专属筛选与操作，仅保留引擎切换 */
+  lxcMode?: boolean;
 }) {
-  const engineOptions = useEngineFilterOptions(false);
+  const engineOptions = useEngineFilterOptions();
+  if (props.lxcMode) {
+    return (
+      <Space className="docker-filter-bar" wrap>
+        <Select
+          value={props.engine}
+          style={{ width: 140 }}
+          onChange={props.onEngineChange}
+          options={engineOptions}
+        />
+        <span className="text-secondary">
+          LXC 镜像使用独立管理入口，Docker 拉取 / 上传 / 清理操作已隐藏
+        </span>
+      </Space>
+    );
+  }
   return (
     <Space className="docker-filter-bar" wrap>
       <Input

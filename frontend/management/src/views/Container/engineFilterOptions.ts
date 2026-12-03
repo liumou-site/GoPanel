@@ -33,11 +33,9 @@ const ALL_OPTION: EngineFilterOption = { value: "", label: "全部引擎" };
 /**
  * 根据本机探测结果生成筛选项：仅保留 exists 为 true 的引擎类型。
  * visible 非空时再与「默认显示引擎」取交集，避免配置后下拉仍出现不展示的引擎。
- * 镜像页不展示 LXC（LXC 镜像由独立页面处理）。
  */
 export function buildEngineFilterOptions(
   candidates: EngineCandidate[],
-  includeLxc: boolean,
   visible: ContainerEngineKind[] = [],
 ): EngineFilterOption[] {
   const present = new Set(
@@ -47,18 +45,13 @@ export function buildEngineFilterOptions(
   return [
     ALL_OPTION,
     ...ENGINE_ORDER.filter(
-      (kind) =>
-        present.has(kind) &&
-        (includeLxc || kind !== "lxc") &&
-        (!allowed || allowed.has(kind)),
+      (kind) => present.has(kind) && (!allowed || allowed.has(kind)),
     ).map((kind) => ({ value: kind, label: ENGINE_LABELS[kind] })),
   ];
 }
 
 /** 读取本机引擎候选并生成筛选下拉项；失败时只保留「全部引擎」，不虚构引擎。 */
-export function useEngineFilterOptions(
-  includeLxc = false,
-): EngineFilterOption[] {
+export function useEngineFilterOptions(): EngineFilterOption[] {
   const [options, setOptions] = useState<EngineFilterOption[]>([ALL_OPTION]);
 
   useEffect(() => {
@@ -69,7 +62,6 @@ export function useEngineFilterOptions(
           setOptions(
             buildEngineFilterOptions(
               overview.engines,
-              includeLxc,
               overview.visible_engines ?? [],
             ),
           );
@@ -81,7 +73,7 @@ export function useEngineFilterOptions(
     return () => {
       alive = false;
     };
-  }, [includeLxc]);
+  }, []);
 
   return options;
 }

@@ -1,17 +1,24 @@
-/** Docker 镜像仓库管理 API（列表 / 新增 / 编辑 / 删除 / 连通性检测） */
+/** Docker 镜像仓库管理 API（列表 / 新增 / 编辑 / 删除 / 连接测试 / 检测） */
 
 import { request } from "@/api/client";
 import type {
   DockerRegistryCheckSettings,
   DockerRegistryInput,
   DockerRegistryItem,
+  DockerRegistryPage,
+  DockerRegistryTestInput,
+  DockerRegistryTestResult,
 } from "@/types/container/registry";
 
-/** 镜像仓库列表（密码不回传，has_auth 标识是否已配置凭据） */
-export function getDockerRegistries(): Promise<DockerRegistryItem[]> {
-  return request<DockerRegistryItem[]>({
+/** 镜像仓库分页列表（密码不回传，has_auth 标识是否已配置凭据） */
+export function getDockerRegistries(params: {
+  page?: number;
+  page_size?: number;
+}): Promise<DockerRegistryPage> {
+  return request<DockerRegistryPage>({
     url: "/manager/container/registry",
     method: "GET",
+    params,
   });
 }
 
@@ -47,7 +54,18 @@ export function removeDockerRegistry(id: number): Promise<null> {
   });
 }
 
-/** 连通性检测（认证仓库走 daemon /auth，匿名仓库探测 /v2/；结果写回条目） */
+/** 测试未保存（或编辑中）仓库的网络访问与登录认证，不写数据库 */
+export function testDockerRegistry(
+  data: DockerRegistryTestInput,
+): Promise<DockerRegistryTestResult> {
+  return request<DockerRegistryTestResult>({
+    url: "/manager/container/registry_test",
+    method: "POST",
+    data,
+  });
+}
+
+/** 连接检测（分别检测网络访问与登录，结果写回条目） */
 export function checkDockerRegistry(id: number): Promise<DockerRegistryItem> {
   return request<DockerRegistryItem>({
     url: "/manager/container/registry_check",
@@ -56,7 +74,7 @@ export function checkDockerRegistry(id: number): Promise<DockerRegistryItem> {
   });
 }
 
-/** 读取镜像仓库凭据后台定时检测设置 */
+/** 读取镜像仓库连接定时检测设置 */
 export function getDockerRegistryCheckSettings(): Promise<DockerRegistryCheckSettings> {
   return request<DockerRegistryCheckSettings>({
     url: "/manager/container/registry_check_settings",
@@ -64,7 +82,7 @@ export function getDockerRegistryCheckSettings(): Promise<DockerRegistryCheckSet
   });
 }
 
-/** 保存镜像仓库凭据后台定时检测设置 */
+/** 保存镜像仓库连接定时检测设置 */
 export function saveDockerRegistryCheckSettings(data: {
   enabled: boolean;
   interval_minutes: number;

@@ -1,4 +1,4 @@
-// registry_check_scheduler.go 镜像仓库凭据后台定时检测调度器。
+// registry_check_scheduler.go 镜像仓库连接后台定时检测调度器。
 //
 // 与 DNS 账号连接检测同一模式：
 //   - 启动后延迟一轮再跑，避免与安装向导 / 数据库初始化竞争；
@@ -20,7 +20,7 @@ const (
 	registryCheckBootDelay = 2 * time.Minute
 )
 
-// RegistryCheckScheduler 镜像仓库凭据定时检测调度器。
+// RegistryCheckScheduler 镜像仓库连接定时检测调度器。
 type RegistryCheckScheduler struct {
 	stopCh   chan struct{}
 	wakeCh   chan struct{}
@@ -39,7 +39,7 @@ var GlobalRegistryCheckScheduler = &RegistryCheckScheduler{
 func (s *RegistryCheckScheduler) Start() {
 	s.started.Do(func() {
 		go s.loop()
-		logger.Info(`镜像仓库凭据定时检测调度已启动`)
+		logger.Info(`镜像仓库连接定时检测调度已启动`)
 	})
 }
 
@@ -86,11 +86,11 @@ func (s *RegistryCheckScheduler) RunOnce() (int, int) {
 		return 0, 0
 	}
 	if !s.running.TryLock() {
-		logger.Warn(`上一轮镜像仓库凭据检测尚未结束，跳过本轮`)
+		logger.Warn(`上一轮镜像仓库连接检测尚未结束，跳过本轮`)
 		return 0, 0
 	}
 	defer s.running.Unlock()
 	ok, fail := Svc.CheckAllRegistries()
-	logger.Info(`镜像仓库凭据定时检测完成`, zap.Int(`ok`, ok), zap.Int(`fail`, fail))
+	logger.Info(`镜像仓库连接定时检测完成`, zap.Int(`ok`, ok), zap.Int(`fail`, fail))
 	return ok, fail
 }
