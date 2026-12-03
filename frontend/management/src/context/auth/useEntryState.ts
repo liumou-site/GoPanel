@@ -21,12 +21,14 @@ export function useEntryState(): EntryState & {
   const [backendHint, setBackendHint] = useState("");
   // 卸载后不再 setState，避免「已卸载组件更新」告警
   const mountedRef = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // StrictMode 开发模式会先执行一次 cleanup 再重新挂载；只写 cleanup 会让
+    // mountedRef 永久为 false，入口状态永远停在加载态。挂载时重置为 true。
+    mountedRef.current = true;
+    return () => {
       mountedRef.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const refreshEntry = useCallback(() => {
     fetchEntryState()

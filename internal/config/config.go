@@ -84,7 +84,7 @@ type Config struct {
 	// 也是面板自身「是否上报」与上报目标地址的配置
 	Statistics Statistics `mapstructure:"statistics"`
 	// ContainerEngine 容器引擎默认端点（[container_engine] 段）：仅作为 KV 未设置时的
-	// 默认值，运行时可在「系统设置 → 容器引擎」中切换 Docker / Kiri
+	// 默认值，运行时可在「应用管理 → 容器管理 → 引擎」中切换 Docker / Kiri
 	ContainerEngine ContainerEngine `mapstructure:"container_engine"`
 	// GithubAccel 应用商店二进制应用的 GitHub 加速默认值（[github_accel] 段）；
 	// 运行时以系统设置中保存的 KV 为准，这里只提供首次启动的默认候选与开关。

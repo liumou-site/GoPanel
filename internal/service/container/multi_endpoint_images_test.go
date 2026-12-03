@@ -67,16 +67,32 @@ func TestListImagesAggregatedEngineFilterNoMatch(t *testing.T) {
 	}
 }
 
-func TestFilterContainerEngine(t *testing.T) {
-	items := []ContainerItem{
-		{ID: `a`, Engine: `docker`},
-		{ID: `b`, Engine: `podman`},
-		{ID: `c`, Engine: `podman`},
+func TestFilterRuntimeTargetsByVisibleEngines(t *testing.T) {
+	targets := []RuntimeTarget{
+		{Endpoint: `unix:///docker.sock`, Kind: `docker`},
+		{Endpoint: `unix:///kiri.sock`, Kind: `kiri`},
+		{Endpoint: `unix:///podman.sock`, Kind: `podman`},
 	}
-	if got := filterContainerEngine(items, `podman`); len(got) != 2 || got[0].ID != `b` {
-		t.Errorf("引擎筛选异常: %+v", got)
+	got := filterRuntimeTargetsByVisible(targets, []string{`kiri`, `podman`})
+	if len(got) != 2 || got[0].Kind != `kiri` || got[1].Kind != `podman` {
+		t.Errorf("默认显示引擎筛选异常: %+v", got)
 	}
-	if got := filterContainerEngine(items, ``); len(got) != 3 {
-		t.Errorf("空筛选应返回全部: %+v", got)
+	if got := filterRuntimeTargetsByVisible(targets, nil); len(got) != 3 {
+		t.Errorf("空集合应展示全部: %+v", got)
+	}
+}
+
+func TestFilterRuntimeTargetsByExplicitEngine(t *testing.T) {
+	targets := []RuntimeTarget{
+		{Endpoint: `unix:///docker.sock`, Kind: `docker`},
+		{Endpoint: `unix:///podman.sock`, Kind: `podman`},
+		{Endpoint: `unix:///podman2.sock`, Kind: `podman`},
+	}
+	got := filterRuntimeTargetsForDisplay(targets, `podman`)
+	if len(got) != 2 || got[0].Endpoint != `unix:///podman.sock` {
+		t.Errorf("显式引擎筛选异常: %+v", got)
+	}
+	if got := filterRuntimeTargetsForDisplay(targets, `kiri`); len(got) != 0 {
+		t.Errorf("不存在的引擎应返回空端点集合: %+v", got)
 	}
 }

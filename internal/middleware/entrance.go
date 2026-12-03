@@ -6,6 +6,7 @@ import (
 
 	"encoding/base64"
 	"fmt"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -35,6 +36,42 @@ var entranceWhitelist = map[string]struct{}{
 	`/api/auth/login-bg/image`:   {},
 	`/api/auth/captcha`:          {},
 	`/api/auth/sm2-key`:          {},
+}
+
+// ticketAuthWSPaths 以一次性票据鉴权的 WebSocket 端点路径后缀。
+//
+// 浏览器 WebSocket 握手无法携带 EntranceCode 头；HTTP（未启用 TLS）部署下
+// Secure 的 SecurityEntrance Cookie 又会被浏览器丢弃，握手因此必然被安全入口
+// 拦成 401，表现为日志/终端/实时指标一直「连接异常」。这些端点在升级前已经由
+// 登录态 REST 接口签发 32 字节随机、60 秒有效、一次性的票据，票据本身就是握手
+// 凭据，安全入口在这里是重复校验。仅放行 Upgrade: websocket 的请求，普通 HTTP
+// 访问仍需携带入口；票据无效时仍由各 handler 返回 403。
+//
+// 后缀匹配同时覆盖主节点 /api/node/<uuid>/... 的 WS 反代路径。
+var ticketAuthWSPaths = []string{
+	`/manager/container/log_stream`,
+	`/manager/container/terminal`,
+	`/manager/database/terminal`,
+	`/system/metrics_stream`,
+	`/system/panel_stream`,
+	`/ssh/terminal`,
+	`/bastion/terminal`,
+	`/bastion/session-monitor`,
+	`/desktop/ws`,
+}
+
+// isTicketAuthWS 判断当前请求是否为票据鉴权的 WebSocket 升级请求。
+func isTicketAuthWS(c *gin.Context) bool {
+	if !strings.EqualFold(strings.TrimSpace(c.GetHeader(`Upgrade`)), `websocket`) {
+		return false
+	}
+	path := c.Request.URL.Path
+	for _, suffix := range ticketAuthWSPaths {
+		if strings.HasSuffix(path, suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 // EntranceGuard 安全入口中间件（对齐 1Panel 校验语义）。
@@ -71,6 +108,12 @@ func EntranceGuard() gin.HandlerFunc {
 			return
 		}
 		if _, ok := entranceWhitelist[c.FullPath()]; ok {
+			c.Next()
+			return
+		}
+		// WebSocket 握手带不了自定义头；一次性票据已由登录态接口签发，
+		// 这里放行升级请求，票据本身仍由各 WS handler 严格核销。
+		if isTicketAuthWS(c) {
 			c.Next()
 			return
 		}

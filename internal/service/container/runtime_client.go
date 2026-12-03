@@ -90,7 +90,7 @@ func ResolveEndpoint() (string, string, error) {
 	}
 	if cfg.UserSelected {
 		if issue := containersettings.RuntimeEndpointIssue(clean, kind); issue != `` {
-			return ``, ``, fmt.Errorf(`默认容器引擎不可用：%s，请在「系统设置 → 容器引擎」重新选择`, issue)
+			return ``, ``, fmt.Errorf(`默认容器引擎不可用：%s，请在「应用管理 → 容器管理 → 引擎」重新选择`, issue)
 		}
 		return clean, kind, nil
 	}
@@ -105,7 +105,7 @@ func ResolveEndpoint() (string, string, error) {
 		for _, candidate := range candidates {
 			names = append(names, candidate.Label)
 		}
-		return ``, ``, fmt.Errorf(`检测到多个容器引擎（%s），请先在「系统设置 → 容器引擎」中选择默认引擎`,
+		return ``, ``, fmt.Errorf(`检测到多个容器引擎（%s），请先在「应用管理 → 容器管理 → 引擎」中选择默认引擎`,
 			strings.Join(names, `、`))
 	}
 }

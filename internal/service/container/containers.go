@@ -48,34 +48,19 @@ func (s *Service) ListContainersResult(name string, all bool, status string) (*C
 	return s.ListContainersResultFiltered(name, all, status, ``)
 }
 
-// ListContainersResultFiltered 聚合全部引擎后按 engine 类型过滤；engine
-// 留空时返回全部。筛选放在聚合之后，保证行仍带 engine/owner 归属字段。
+// ListContainersResultFiltered 查询列表并按 engine 类型收敛端点；engine
+// 留空时按「默认显示引擎」设置收敛。筛选在聚合前完成，指定 Kiri 时不会再
+// 探测 Docker，也就不会把其他引擎的故障塞进 degraded 提醒。
 func (s *Service) ListContainersResultFiltered(name string, all bool, status, engine string) (*ContainerListResult, error) {
-	items, degraded, err := s.listContainersAggregated(all, status)
+	items, degraded, err := s.listContainersForDisplay(all, status, engine)
 	if err != nil {
 		logger.Error(`查询容器列表失败`, zap.Error(err))
 		return nil, err
 	}
-	items = filterContainerEngine(items, engine)
 	return &ContainerListResult{
 		Items:    filterContainerName(items, name),
 		Degraded: degraded,
 	}, nil
-}
-
-// filterContainerEngine 按引擎类型过滤容器项；空筛选返回原切片。
-func filterContainerEngine(items []ContainerItem, engine string) []ContainerItem {
-	engine = strings.ToLower(strings.TrimSpace(engine))
-	if engine == `` {
-		return items
-	}
-	out := make([]ContainerItem, 0, len(items))
-	for _, item := range items {
-		if strings.EqualFold(item.Engine, engine) {
-			out = append(out, item)
-		}
-	}
-	return out
 }
 
 // ListContainers 查询容器列表（name 为名称关键字，all 为 true 时包含已停止容器，status 为 docker 状态筛选）。

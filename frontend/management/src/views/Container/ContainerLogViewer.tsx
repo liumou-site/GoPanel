@@ -188,9 +188,11 @@ export default function ContainerLogViewer({
           </div>
         ))}
         {filtered.length === 0 &&
-          (status === "streaming" || status === "connecting"
-            ? "正在加载日志..."
-            : "暂无日志")}
+          (status === "connecting"
+            ? "正在连接日志流…"
+            : status === "streaming"
+              ? "已连接，暂无日志输出"
+              : "暂无日志")}
       </pre>
     </div>
   );

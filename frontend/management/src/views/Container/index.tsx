@@ -1,8 +1,9 @@
 /** 容器管理页：概览 / 容器 / 编排 / 镜像 / 镜像仓库 / 镜像加速 / 网络 / 卷 / 引擎 / 配置 */
-import { Alert, Space, Tag, Tabs, Tooltip } from "antd";
+import { Space, Tag, Tabs, Tooltip } from "antd";
 import { useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import PageTitle from "@/components/PageTitle";
+import ContainerEngineNotice from "./ContainerEngineNotice";
 import OverviewTab from "./OverviewTab";
 import ComposeTab from "./ComposeTab";
 import ConfigTab from "./ConfigTab";
@@ -64,6 +65,12 @@ export default function ManagerDocker() {
       .then(setRuntime)
       .catch(() => setRuntime(null));
   }, []);
+  // 保存引擎设置后递增：容器/镜像 Tab 重新挂载，按新的默认显示引擎重新拉取。
+  const [engineRevision, setEngineRevision] = useState(0);
+  const handleEngineChange = useCallback(() => {
+    setEngineRevision((value) => value + 1);
+    refreshRuntime();
+  }, [refreshRuntime]);
   /** 引擎展示名：类型 + 端点所属用户（rootless Podman / 用户态 Kiri 才有非 root 归属） */
   const engineLabel = kiri
     ? "Kiri"
@@ -131,6 +138,11 @@ export default function ManagerDocker() {
     <div>
       <PageTitle
         title="容器管理"
+        notice={
+          kiri || podman || nerdctl || lxc ? (
+            <ContainerEngineNotice runtime={runtime} label={engineLabel} />
+          ) : null
+        }
         extra={
           <Tooltip title={runtime?.endpoint || "引擎状态未知"}>
             <Tag
@@ -145,23 +157,6 @@ export default function ManagerDocker() {
           </Tooltip>
         }
       />
-      {kiri || podman || nerdctl || lxc ? (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message={`当前纳管 ${engineLabel} 容器引擎${ownerText ? `（${runtime?.owner} 用户）` : ""}`}
-          description={
-            kiri
-              ? "容器、镜像、网络与卷照常管理；镜像源与不安全仓库请在「配置」Tab 内修改，保存后自动热加载，无需手写配置文件。"
-              : nerdctl
-                ? "标准 nerdctl 通过面板内置的 Docker API 适配桥接入：容器、镜像、网络、卷与网站管理照常使用。Docker 专属的 daemon.json 与守护进程安全重启会自动隐藏。"
-                : lxc
-                  ? "标准 LXC 通过面板内置适配桥接入：已有容器的列表、详情、启停、暂停、日志、终端与网站识别可用。LXC 镜像是独立语义，已在「镜像」Tab 提供国内高校加速站、缓存/本地上传与从镜像创建容器；网络/卷/compose 无等价语义，页面隐藏。"
-                  : "容器与镜像列表默认聚合本机全部 Docker API 兼容引擎（含普通用户的 rootless Podman），行上标注归属并可按引擎筛选；详情/删除等操作按归属路由，创建仍落到「引擎」Tab 里选择的默认引擎。"
-          }
-        />
-      ) : null}
       <Tabs
         activeKey={activeKey}
         onChange={changeTab}
@@ -172,6 +167,7 @@ export default function ManagerDocker() {
             label: "容器",
             children: (
               <ContainersTab
+                key={`containers-${engineRevision}`}
                 canCreate={canCreate}
                 canExport={canExport}
                 canClean={canClean}
@@ -183,7 +179,11 @@ export default function ManagerDocker() {
             : []),
           ...(imageEnabled
             ? [
-                { key: "images", label: "镜像", children: <ImagesTab /> },
+                {
+                  key: "images",
+                  label: "镜像",
+                  children: <ImagesTab key={`images-${engineRevision}`} />,
+                },
                 {
                   key: "registry",
                   label: "镜像仓库",
@@ -230,7 +230,7 @@ export default function ManagerDocker() {
           {
             key: "engine",
             label: "引擎",
-            children: <EngineTab onEngineChange={refreshRuntime} />,
+            children: <EngineTab onEngineChange={handleEngineChange} />,
           },
           ...(kiri
             ? [

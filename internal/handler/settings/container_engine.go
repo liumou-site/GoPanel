@@ -61,17 +61,23 @@ func (h *Handler) ContainerEngineSave(c *gin.Context) {
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
-	probeEndpoint := strings.TrimSpace(req.Endpoint)
-	switch {
-	case probeEndpoint == `` && strings.EqualFold(strings.TrimSpace(req.Kind), settingsdata.KindNerdctl):
-		probeEndpoint = settingsdata.DefaultNerdctlEndpoint
-	case probeEndpoint == `` && strings.EqualFold(strings.TrimSpace(req.Kind), settingsdata.KindLXC):
-		probeEndpoint = settingsdata.DefaultLXCEndpoint
+	// 先按「引擎类型 + 端点」收敛：用户切换类型但端点仍是旧引擎 socket 时，
+	// 自动换成该类型的默认 socket，避免出现「连 Docker 却标成 LXC」的错配。
+	endpoint, kind, nerr := containersettings.NormalizeEndpointAndKind(req.Endpoint, req.Kind)
+	if nerr != nil {
+		response.BadRequest(c, nerr.Error())
+		return
 	}
+	req.Endpoint, req.Kind = endpoint, kind
+	probeEndpoint := strings.TrimSpace(req.Endpoint)
 	if probeEndpoint != `` {
 		probe := containersvc.Probe(probeEndpoint)
 		if !probe.Reachable {
 			response.BadRequest(c, `引擎不可达：`+probe.Message)
+			return
+		}
+		if probe.Kind != `` && req.Kind != `` && !strings.EqualFold(probe.Kind, req.Kind) {
+			response.BadRequest(c, `引擎类型与端点不匹配：选择的是 `+req.Kind+`，端点实际是 `+probe.Kind)
 			return
 		}
 	}

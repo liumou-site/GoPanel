@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Col, Form, Input, Modal, Row, Select, Tag } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import CertificateAcmeFields from "./CertificateAcmeFields";
+import { buildCertificateDomains } from "./certificateDomains";
 import { downloadCACert, getCertificateCAs } from "@/api/certificate";
 import type { ACMECAItem, CertificateItem } from "@/types/certificate/response";
 import type { CertificateFormData } from "@/types/certificate/request";
@@ -45,6 +46,7 @@ export default function CertificateForm({
     form.setFieldsValue({
       name: record?.name || "",
       domains: record?.domains || [],
+      domain_rows: [],
       key_type: record?.key_type || "2048",
       auto_renew: record?.auto_renew || "on",
       expire_years: record?.expire_years || 1,
@@ -65,18 +67,13 @@ export default function CertificateForm({
       .catch(() => setAccounts([]));
   }, []);
 
-  /**
-   * 账号变更时把 CA 收敛到合法候选：
-   * 官方 CA 始终可用；云厂商通道只在该账号属于对应厂商时保留，
-   * 当前选中的 CA 变成非法就自动切到该账号的默认渠道。
-   *
-   * 同时清空域名：域名候选由账号决定，换了账号后旧域名不再可信。
-   */
+  /** 账号/CA 联动：官方 CA 始终可用；云厂商通道按账号收敛，非法则切默认并清空域名 */
   const handleAccountChange = (uuid: string) => {
     const next = uuid || undefined;
     setAccountUuid(next);
     form.setFieldValue("dns_account_uuid", next);
     form.setFieldValue("domains", []);
+    form.setFieldValue("domain_rows", []);
     const account = accounts.find((a) => a.uuid === next);
     if (!account) return;
     const legal = cas.filter(
@@ -100,6 +97,7 @@ export default function CertificateForm({
     form.setFieldsValue({
       dns_account_uuid: undefined,
       domains: [],
+      domain_rows: [],
       ca: "letsencrypt",
       ca_endpoint: "",
     });
@@ -107,9 +105,18 @@ export default function CertificateForm({
 
   const handleOk = async () => {
     const values = await form.validateFields();
+    const { domain_rows, ...rest } = values;
+    const payload: CertificateFormData & { source: string } = {
+      ...rest,
+      source,
+    };
+    if (source === "acme") {
+      // 「域名 + 解析值」在提交时拼成实际证书域名，后端无需感知表单中间态。
+      payload.domains = buildCertificateDomains(domain_rows);
+    }
     setSubmitting(true);
     try {
-      await onSubmit({ ...values, source });
+      await onSubmit(payload);
     } finally {
       setSubmitting(false);
     }
@@ -124,7 +131,12 @@ export default function CertificateForm({
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnHidden
+      centered
+      rootClassName="cert-form-modal"
       width={680}
+      styles={{
+        body: { maxHeight: "calc(100vh - 220px)", overflowY: "auto" },
+      }}
       confirmLoading={submitting}
     >
       <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
@@ -203,7 +215,11 @@ export default function CertificateForm({
             accounts={accounts}
             ca={ca}
             accountUuid={accountUuid}
-            initialDomains={isEditACME ? record?.domains : undefined}
+            initialDomains={
+              isEditACME && accountUuid === record?.dns_account_uuid
+                ? record?.domains
+                : undefined
+            }
             onCAChange={setCa}
             onAccountChange={handleAccountChange}
           />
@@ -270,7 +286,7 @@ export default function CertificateForm({
           <Alert
             type="warning"
             showIcon
-            title="云平台证书修改 CA、DNS 账号或覆盖域名后，请点击列表中的「续期」重新签发才会生效"
+            title="云平台证书修改 CA、DNS 账号或申请域名后，请点击列表中的「续期」重新签发才会生效"
           />
         )}
         {isEdit && record?.self_signed && (

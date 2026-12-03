@@ -66,6 +66,67 @@ func TestRuntimeSaveAndLoad(t *testing.T) {
 	}
 }
 
+// TestNormalizeEndpointAndKind 引擎类型与 socket 必须收敛为同一引擎。
+func TestNormalizeEndpointAndKind(t *testing.T) {
+	cases := []struct {
+		endpoint string
+		kind     string
+		wantEP   string
+		wantKind string
+	}{
+		{settingsdata.DefaultDockerEndpoint, settingsdata.KindLXC, settingsdata.DefaultLXCEndpoint, settingsdata.KindLXC},
+		{settingsdata.DefaultLXCEndpoint, settingsdata.KindDocker, settingsdata.DefaultDockerEndpoint, settingsdata.KindDocker},
+		{settingsdata.DefaultDockerEndpoint, ``, settingsdata.DefaultDockerEndpoint, settingsdata.KindDocker},
+		{``, settingsdata.KindPodman, settingsdata.DefaultPodmanEndpoint, settingsdata.KindPodman},
+		{`unix:///opt/custom/podman.sock`, ``, `unix:///opt/custom/podman.sock`, settingsdata.KindPodman},
+		{`tcp://127.0.0.1:2375`, settingsdata.KindPodman, `tcp://127.0.0.1:2375`, settingsdata.KindPodman},
+	}
+	for _, tt := range cases {
+		gotEP, gotKind, err := NormalizeEndpointAndKind(tt.endpoint, tt.kind)
+		if err != nil {
+			t.Fatalf(`NormalizeEndpointAndKind(%q,%q) 报错: %v`, tt.endpoint, tt.kind, err)
+		}
+		if gotEP != tt.wantEP || gotKind != tt.wantKind {
+			t.Errorf(`NormalizeEndpointAndKind(%q,%q) = (%q,%q)，期望 (%q,%q)`,
+				tt.endpoint, tt.kind, gotEP, gotKind, tt.wantEP, tt.wantKind)
+		}
+	}
+	if _, _, err := NormalizeEndpointAndKind(settingsdata.DefaultDockerEndpoint, `rkt`); err == nil {
+		t.Error(`非法引擎类型应报错`)
+	}
+}
+
+// TestRuntimeSaveSwitchesSocketWithKind 切换类型时自动落对应默认 socket。
+func TestRuntimeSaveSwitchesSocketWithKind(t *testing.T) {
+	newSettingsTestEnv(t)
+
+	cfg, err := RuntimeSave(settingsdata.SaveRuntimeRequest{
+		Endpoint: settingsdata.DefaultDockerEndpoint, Kind: settingsdata.KindLXC,
+	})
+	if err != nil {
+		t.Fatalf(`RuntimeSave 不应报错: %v`, err)
+	}
+	if cfg.Endpoint != settingsdata.DefaultLXCEndpoint || cfg.Kind != settingsdata.KindLXC {
+		t.Errorf(`切到 LXC 后应保存 LXC socket，实际 %+v`, cfg)
+	}
+}
+
+// TestLoadRuntimeSettingsRepairsKindEndpointMismatch 历史错配（Docker socket +
+// kind=lxc）以 socket 为准修正类型，避免容器归属全部标成 LXC。
+func TestLoadRuntimeSettingsRepairsKindEndpointMismatch(t *testing.T) {
+	newSettingsTestEnv(t)
+	raw := `{"endpoint":"` + settingsdata.DefaultDockerEndpoint + `","kind":"lxc","updated_at":1,"user_selected":true}`
+	if err := kvrepo.New().SetValue(`system`, `system.docker_runtime`, raw, `json`); err != nil {
+		t.Fatalf(`写 KV 失败: %v`, err)
+	}
+
+	ResetRuntimeCacheForTest()
+	cfg := RuntimeGet()
+	if cfg.Endpoint != settingsdata.DefaultDockerEndpoint || cfg.Kind != settingsdata.KindDocker {
+		t.Errorf(`错配记录应按端点修正为 Docker，实际 %+v`, cfg)
+	}
+}
+
 // TestRuntimeSaveInvalid 非法端点 / 非法类型报错；空端点恢复默认值。
 func TestRuntimeSaveInvalid(t *testing.T) {
 	newSettingsTestEnv(t)

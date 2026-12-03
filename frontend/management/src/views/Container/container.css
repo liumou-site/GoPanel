@@ -1,4 +1,32 @@
 /* 容器管理页自定义样式 */
+/* 标题区当前引擎提示：与标题同一行，完整说明悬浮查看，避免单独占一行 */
+.container-engine-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 3px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.container-engine-notice-icon {
+  flex: none;
+  color: var(--ant-color-primary, #1677ff);
+  font-size: 15px;
+}
+.container-engine-notice-title {
+  flex: none;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+.container-engine-notice-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: help;
+}
 .docker-filter-bar {
   margin-bottom: 16px;
 }
@@ -42,13 +70,23 @@
   color: var(--text-2);
 }
 
+/* 多选批量操作栏：固定悬浮在视口底部。表格较长时若跟在表格后面，
+   用户勾选行后根本看不到操作入口。 */
 .docker-batch-bar {
-  margin-top: 12px;
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 20;
   padding: 10px 16px;
-  background: rgb(var(--glass-rgb) / 0.55);
-  border-radius: 6px;
+  background: var(--modal-bg-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: 8px;
   display: flex;
   align-items: center;
+  max-width: calc(100vw - 48px);
+  overflow-x: auto;
 }
 
 /* 编排编辑区（ComposeEditor） */
@@ -296,4 +334,12 @@
   border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
   border-radius: 6px;
   background: var(--ant-color-fill-quaternary, #fafafa);
+}
+
+/* 日志弹窗信息密度高，使用更实的表面，避免实时日志与底层列表文字互相干扰。
+   AntD 6 的弹窗容器类名为 ant-modal-container。 */
+.log-viewer-modal .ant-modal-container,
+.log-viewer-modal .ant-modal-content {
+  background: var(--modal-bg-strong);
+  backdrop-filter: none;
 }

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, Form, Input, Select, Tag } from "antd";
 import type { ACMECAItem } from "@/types/certificate/response";
 import type { DNSAccountItem } from "@/types/dns/account/response";
-import CertificateDomainSelect from "./CertificateDomainSelect";
+import CertificateDomainBuilder from "./CertificateDomainBuilder";
 
 interface CertificateAcmeFieldsProps {
   cas: ACMECAItem[]; /** 可选 CA 列表（必填） */
@@ -150,14 +150,14 @@ export default function CertificateAcmeFields({
         />
       )}
       {accountUuid ? (
-        <CertificateDomainSelect
+        <CertificateDomainBuilder
           accountUuid={accountUuid}
           initialDomains={initialDomains}
         />
       ) : (
         <Form.Item
-          label="覆盖域名"
-          tooltip="选择认证账号后，只能从该账号在云平台已有的域名中选择"
+          label="申请域名"
+          tooltip="选择认证账号后，从该账号在云平台已有的域名中选择，并配置解析值"
         >
           <Select
             disabled

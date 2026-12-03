@@ -115,10 +115,10 @@ export default function ContainerDetailDrawer({
               {detailTime(detail.started_at)}
             </Descriptions.Item>
             <Descriptions.Item label="结束时间">
-              {detailTime(detail.finished_at)}
+              {detail.running ? "-" : detailTime(detail.finished_at)}
             </Descriptions.Item>
             <Descriptions.Item label="退出码">
-              {detail.exit_code}
+              {detail.running ? "-" : detail.exit_code}
             </Descriptions.Item>
             <Descriptions.Item label="平台">
               {detail.platform || "-"}

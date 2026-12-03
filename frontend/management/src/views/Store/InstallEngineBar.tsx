@@ -119,6 +119,9 @@ export default function InstallEngineBar({
   const selectedValue = options.some((item) => item.value === selected)
     ? selected
     : options[0]?.value || "";
+  // 已兼容且只有一个候选时没有可切换目标，隐藏下拉与切换按钮；当前引擎
+  // 不兼容时即使只有一个候选也必须保留切换入口，否则用户无法继续安装。
+  const showSwitcher = options.length > 1 || !compatible;
 
   const switchEngine = async () => {
     const [kind, endpoint] = selectedValue.split("|");
@@ -188,24 +191,26 @@ export default function InstallEngineBar({
           description={currentEndpoint}
         />
       )}
-      <Space.Compact style={{ width: "100%" }}>
-        <Select
-          style={{ flex: 1 }}
-          value={selectedValue}
-          onChange={setSelected}
-          placeholder="选择兼容的容器引擎"
-          options={options}
-          notFoundContent="本机没有可用的兼容引擎候选"
-        />
-        <Button
-          icon={<SwapOutlined />}
-          loading={switching}
-          disabled={!selectedValue || options.length === 0}
-          onClick={() => void switchEngine()}
-        >
-          切换
-        </Button>
-      </Space.Compact>
+      {showSwitcher ? (
+        <Space.Compact style={{ width: "100%" }}>
+          <Select
+            style={{ flex: 1 }}
+            value={selectedValue}
+            onChange={setSelected}
+            placeholder="选择兼容的容器引擎"
+            options={options}
+            notFoundContent="本机没有可用的兼容引擎候选"
+          />
+          <Button
+            icon={<SwapOutlined />}
+            loading={switching}
+            disabled={!selectedValue || options.length === 0}
+            onClick={() => void switchEngine()}
+          >
+            切换
+          </Button>
+        </Space.Compact>
+      ) : null}
     </Card>
   );
 }

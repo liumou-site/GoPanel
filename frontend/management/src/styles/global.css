@@ -162,7 +162,8 @@ a {
     0 0 5px var(--accent) !important;
 }
 /* ---- Ant Design 液态玻璃化 ---- */
-.ant-modal .ant-modal-content {
+.ant-modal .ant-modal-content,
+.ant-modal .ant-modal-container {
   background: var(--modal-bg);
   /* 弹窗面积小且非持续渲染，保留轻量毛玻璃 */
   backdrop-filter: blur(var(--blur-sm));
@@ -174,7 +175,8 @@ a {
     inset 0 1px 0 var(--glass-highlight);
 }
 /* 体检弹窗信息密度高，用更实的主题表面，避免暗色下透出首页卡片影响读数 */
-.check-modal .ant-modal-content {
+.check-modal .ant-modal-content,
+.check-modal .ant-modal-container {
   background: var(--modal-bg-strong);
 }
 .check-modal .ant-table-thead > tr > th {

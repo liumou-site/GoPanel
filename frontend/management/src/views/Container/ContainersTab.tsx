@@ -2,7 +2,7 @@
 import { reportError } from "@/utils/error";
 import ContainerLogViewer from "./ContainerLogViewer";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Modal, Table, message } from "antd";
+import { Alert, App, Modal, Table, message } from "antd";
 import { getDockerContainerDetail, getDockerContainers } from "@/api/container";
 import {
   dockerContainerAction,
@@ -19,6 +19,7 @@ import ContainersBatchBar from "./ContainersBatchBar";
 import { ContainersColumns } from "./ContainersColumns";
 import ContainerExportModal from "./ContainerExportModal";
 import ContainerCreateModal from "./ContainerCreateModal";
+import { useContainerTerminal } from "./useContainerTerminal";
 import { useContainerExport } from "./useContainerExport";
 import { useListPagination } from "./listPagination";
 import {
@@ -37,7 +38,9 @@ export default function ContainersTab({
   canExport?: boolean;
   canClean?: boolean;
 } = {}) {
+  const { modal } = App.useApp();
   const [rows, setRows] = useState<DockerContainerItem[]>([]);
+  const openTerminal = useContainerTerminal();
   // 本轮聚合列表里不可达的引擎端点（部分引擎失败不算整体失败，但要让用户看见）
   const [degraded, setDegraded] = useState<DockerDegradedEngine[]>([]);
   const [loading, setLoading] = useState(false);
@@ -123,11 +126,7 @@ export default function ContainersTab({
     }
     setSelectedIds([]);
   };
-  /**
-   * 批量删除：创建后台任务（逐条 force 删除），立即返回 task_id。
-   * 选中数量多时同步删除必然撞前端超时；任务在后台跑，弹窗可关，
-   * 随时到「任务中心」看逐条进度与结果。
-   */
+  /** 批量删除：后台任务逐条 force 删除并立即返回 task_id；弹窗可关，进度见任务中心 */
   const batchRemove = async () => {
     const ids = selectedIds.map(String);
     try {
@@ -158,13 +157,26 @@ export default function ContainersTab({
       setDetailLoading(false);
     }
   };
+  /** 单容器删除不可恢复，先弹确认；批量删除由批量栏的 Popconfirm 负责。 */
+  const confirmRemove = (r: DockerContainerItem) => {
+    modal.confirm({
+      title: `确认删除容器 ${r.name}？`,
+      content: "删除后容器及其可写层会一并移除，操作不可恢复。",
+      okText: "删除",
+      okType: "danger",
+      cancelText: "取消",
+      onOk: () => act(r.id, "remove"),
+    });
+  };
   const columns = ContainersColumns({
     onAction: act,
     onLogs: showLogs,
+    onTerminal: openTerminal,
     onExport: openExport,
     onView: showDetail,
     onRename: setRenameTarget,
     onCommit: setCommitTarget,
+    onRemove: confirmRemove,
     canCommit: canExport,
     canExport,
   });
@@ -239,6 +251,7 @@ export default function ContainersTab({
         onCancel={() => setLogOpen(false)}
         footer={null}
         width={920}
+        rootClassName="log-viewer-modal"
       >
         <ContainerLogViewer type="container" target={logId} title={logName} />
       </Modal>

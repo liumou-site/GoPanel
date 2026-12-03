@@ -8,7 +8,7 @@ import {
   SearchOutlined,
   SyncOutlined,
 } from "@ant-design/icons";
-import { DOCKER_ENGINE_FILTER_OPTIONS } from "./engineFilterOptions";
+import { useEngineFilterOptions } from "./engineFilterOptions";
 
 export default function ImagesToolbar(props: {
   name: string;
@@ -25,6 +25,7 @@ export default function ImagesToolbar(props: {
   onClean: () => void;
   onRefresh: () => void;
 }) {
+  const engineOptions = useEngineFilterOptions(false);
   return (
     <Space className="docker-filter-bar" wrap>
       <Input
@@ -39,7 +40,7 @@ export default function ImagesToolbar(props: {
         value={props.engine}
         style={{ width: 140 }}
         onChange={props.onEngineChange}
-        options={DOCKER_ENGINE_FILTER_OPTIONS}
+        options={engineOptions}
       />
       <Select
         value={props.dangling}

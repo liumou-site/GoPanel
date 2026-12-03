@@ -43,6 +43,9 @@ type RuntimeSettings struct {
 	// UserSelected 用户是否已显式选择默认引擎（存在 KV 记录即为 true）。
 	// 多引擎并存且未显式选择时，接口要求用户先选择，不静默默认 Docker。
 	UserSelected bool `json:"user_selected"`
+	// VisibleEngines 列表页默认展示的引擎类型；为空表示展示全部（默认）。
+	// 只影响容器 / 镜像聚合列表的默认范围，不影响默认执行引擎与单引擎操作。
+	VisibleEngines []string `json:"visible_engines,omitempty"`
 }
 
 // EngineCandidate 探测到的一个本机容器引擎（多引擎选择列表项）。
@@ -84,4 +87,7 @@ type SaveRuntimeRequest struct {
 	Endpoint string `json:"endpoint"`
 	// Kind 引擎类型；留空时按端点路径推断。
 	Kind string `json:"kind,omitempty"`
+	// VisibleEngines 列表页默认展示的引擎类型；空数组表示全部。
+	// nil 表示本次不修改（兼容只提交端点/类型的老客户端）。
+	VisibleEngines *[]string `json:"visible_engines,omitempty"`
 }

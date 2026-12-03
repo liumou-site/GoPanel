@@ -39,3 +39,11 @@
   font-family: monospace;
   font-size: 12px;
 }
+
+/* 证书表单字段多，使用实色弹窗并把主体限制在视口内，避免长表单把底部按钮挤出屏幕。
+   AntD 6 的弹窗容器类名为 ant-modal-container，同时保留 content 兼容旧版。 */
+.cert-form-modal .ant-modal-content,
+.cert-form-modal .ant-modal-container {
+  background: var(--modal-bg-strong);
+  backdrop-filter: none;
+}

@@ -7,8 +7,19 @@ import (
 	"strings"
 	"testing"
 
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
+
 	"github.com/moby/moby/api/types/container"
 )
+
+// TestNewRuntimeTargetUsesSocketKind 已知默认 socket 的引擎类型以地址为准，
+// 上层设置里的 kind 写错也不能让 Docker 容器被标成 LXC。
+func TestNewRuntimeTargetUsesSocketKind(t *testing.T) {
+	target := newRuntimeTarget(settingsdata.DefaultDockerEndpoint, settingsdata.KindLXC)
+	if target.Kind != settingsdata.KindDocker {
+		t.Errorf(`Docker socket 应归属 docker，实际 %+v`, target)
+	}
+}
 
 // twoFixture 第二引擎的容器列表：ID 与 listFixture 不重叠。
 func twoFixture() []container.Summary {
@@ -220,6 +231,35 @@ func TestListContainersResultDegraded(t *testing.T) {
 	d := result.Degraded[0]
 	if d.Endpoint != dead || d.Kind != `podman` || d.Owner != `testuser` || d.Reason == `` {
 		t.Errorf("degraded 端点信息不完整: %+v", d)
+	}
+}
+
+// TestListContainersExplicitEngineSkipsOthers 显式筛选 Kiri 时只探测 Kiri；
+// 其他引擎本轮是否可达不应出现在 degraded 里（前端不再弹无关告警）。
+func TestListContainersExplicitEngineSkipsOthers(t *testing.T) {
+	kiri := newFakeEngine(t)
+	kiri.handleJSON(`GET`, `/containers/json`, http.StatusOK, listFixture())
+	brokenDocker := newFakeEngineNoLeakCheck(t)
+	brokenDocker.handleJSON(`GET`, `/containers/json`, http.StatusInternalServerError,
+		map[string]string{`message`: `docker down`})
+
+	defer SetContainerTargetsForTest([]RuntimeTarget{
+		{Endpoint: `unix://` + brokenDocker.sock, Kind: `docker`, Owner: `root`},
+		{Endpoint: `unix://` + kiri.sock, Kind: `kiri`, Owner: `root`},
+	})()
+
+	result, err := (&Service{}).ListContainersResultFiltered(``, true, ``, `kiri`)
+	if err != nil {
+		t.Fatalf("指定引擎查询不应整体失败: %v", err)
+	}
+	if len(result.Items) != 3 {
+		t.Fatalf("应只返回 Kiri 的 3 条容器，实际 %d（%+v）", len(result.Items), result.Items)
+	}
+	if len(result.Degraded) != 0 {
+		t.Fatalf("指定引擎后不应出现其他引擎告警: %+v", result.Degraded)
+	}
+	if last := brokenDocker.lastRequest(); last.Path != `` {
+		t.Errorf("指定 Kiri 时不应探测 Docker，实际请求 %+v", last)
 	}
 }
 

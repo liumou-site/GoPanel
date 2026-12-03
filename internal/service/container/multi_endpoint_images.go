@@ -27,6 +27,11 @@ func (s *Service) ListImagesAggregated(endpoint, name, dangling, engine string) 
 		return nil, err
 	}
 	engine = strings.ToLower(strings.TrimSpace(engine))
+	// 未显式指定引擎时，列表只展示设置里选中的默认引擎；指定 endpoint
+	// （创建容器弹窗）与显式 engine 都不受该展示范围限制。
+	if engine == `` {
+		targets = filterRuntimeTargetsForDisplay(targets, ``)
+	}
 	results := make([]listImageTarget, len(targets))
 	var wg sync.WaitGroup
 	active := 0

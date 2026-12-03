@@ -11,6 +11,8 @@ export interface ContainerEngineSettings {
   updated_at: number;
   /** 用户是否已显式选择默认引擎（存在保存记录即为 true） */
   user_selected: boolean;
+  /** 列表页默认展示的引擎；空数组/未设置表示全部（默认） */
+  visible_engines?: ContainerEngineKind[];
 }
 
 /** 本机探测到的引擎候选（多引擎选择列表项） */
@@ -39,6 +41,8 @@ export interface ContainerEngineOverview extends ContainerEngineSettings {
 export interface SaveContainerEngineParams {
   endpoint: string;
   kind?: ContainerEngineKind;
+  /** 列表页默认展示的引擎；空数组表示全部，未传表示不修改 */
+  visible_engines?: ContainerEngineKind[];
 }
 
 /** 一次引擎连通性探测的结果 */

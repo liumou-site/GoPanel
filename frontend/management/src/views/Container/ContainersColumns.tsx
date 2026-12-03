@@ -35,20 +35,24 @@ export const ownerLabel = (engine?: string, owner?: string) => {
 export function ContainersColumns(opts: {
   onAction: (id: string, action: string) => void;
   onLogs: (r: DockerContainerItem) => void;
+  onTerminal: (r: DockerContainerItem) => void;
   onExport: (r: DockerContainerItem) => void;
   onView: (r: DockerContainerItem) => void;
   onRename: (r: DockerContainerItem) => void;
   onCommit: (r: DockerContainerItem) => void;
+  onRemove: (r: DockerContainerItem) => void;
   canCommit?: boolean;
   canExport?: boolean;
 }): ColumnsType<DockerContainerItem> {
   const {
     onAction,
     onLogs,
+    onTerminal,
     onExport,
     onView,
     onRename,
     onCommit,
+    onRemove,
     canCommit = true,
     canExport = true,
   } = opts;
@@ -57,6 +61,7 @@ export function ContainersColumns(opts: {
       title: "名称",
       dataIndex: "name",
       key: "name",
+      width: 190,
       // 名称改为可点链接：点击直接打开容器详情（ISSUE #11）
       render: (v: string, r) => (
         <Tooltip title="点击查看容器详情">
@@ -70,6 +75,7 @@ export function ContainersColumns(opts: {
       title: "镜像",
       dataIndex: "image",
       key: "image",
+      width: 200,
       render: (v: string) => <Tooltip title={v}>{shortImage(v)}</Tooltip>,
     },
     {
@@ -106,12 +112,14 @@ export function ContainersColumns(opts: {
       title: "状态",
       dataIndex: "state",
       key: "state",
+      width: 170,
       render: (v: string, r) => <Tag color={stateColor(v)}>{r.status}</Tag>,
     },
     {
       title: "端口",
       dataIndex: "ports",
       key: "ports",
+      width: 150,
       render: (v?: string[]) => {
         if (!v || v.length === 0) return "-";
         const all = v.join(", ");
@@ -124,12 +132,13 @@ export function ContainersColumns(opts: {
       title: "创建时间",
       dataIndex: "created",
       key: "created",
+      width: 185,
       render: (v: number) => formatDateTime(v * 1000),
     },
     {
       title: "操作",
       key: "actions",
-      width: 200,
+      width: 220,
       render: (_, r) => {
         const menuItems = [];
         if (r.state !== "running") {
@@ -178,10 +187,15 @@ export function ContainersColumns(opts: {
           key: "remove",
           danger: true,
           label: "删除",
-          onClick: () => onAction(r.id, "remove"),
+          onClick: () => onRemove(r),
         });
         return (
           <Space>
+            {r.state === "running" && (
+              <Button size="small" onClick={() => onTerminal(r)}>
+                终端
+              </Button>
+            )}
             <Button size="small" onClick={() => onLogs(r)}>
               日志
             </Button>

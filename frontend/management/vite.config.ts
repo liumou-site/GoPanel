@@ -52,6 +52,9 @@ export default defineConfig(({ mode }: { mode: string }) => {
           target: env.VITE_API_PROXY_TARGET || "http://10.18.33.250:12395",
           changeOrigin: true,
           secure: false,
+          // 容器/任务日志走 /api 下的 WebSocket；不开启 ws 代理时本地开发会
+          // 永久停在「连接中」，看不到实时日志。
+          ws: true,
         },
         // 验证码图片兜底路径（/captcha/<id>.png）：接口返回的 captchaURL 为
         // 根路径地址，开发环境必须代理到后端才能渲染（主流程已用内嵌 base64

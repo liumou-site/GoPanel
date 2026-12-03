@@ -20191,6 +20191,13 @@ const docTemplate = `{
                 "kind": {
                     "description": "Kind 引擎类型；留空时按端点路径推断。",
                     "type": "string"
+                },
+                "visible_engines": {
+                    "description": "VisibleEngines 列表页默认展示的引擎类型；空数组表示全部。\nnil 表示本次不修改（兼容只提交端点/类型的老客户端）。",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

@@ -36,6 +36,15 @@ var (
 	}
 )
 
+// visibleKindOrder 列表页可选引擎的规范顺序。
+var visibleKindOrder = []string{
+	settingsdata.KindDocker,
+	settingsdata.KindKiri,
+	settingsdata.KindPodman,
+	settingsdata.KindNerdctl,
+	settingsdata.KindLXC,
+}
+
 // SetRuntimeDefaults 注入 config.toml 的容器引擎默认值（启动时调用一次）。
 // 已加载的 KV 设置优先，不会被这里覆盖。
 func SetRuntimeDefaults(endpoint, kind string) {
@@ -52,6 +61,10 @@ func SetRuntimeDefaults(endpoint, kind string) {
 	}
 	if !isSupportedKind(kind) {
 		kind = DetectRuntimeKind(clean)
+	}
+	// 默认 socket 的类型以地址为准，避免 config.toml 里 kind 与 endpoint 写错。
+	if catalogKind, ok := CatalogKindOfEndpoint(clean); ok {
+		kind = catalogKind
 	}
 	runtimeMu.Lock()
 	defer runtimeMu.Unlock()
@@ -96,9 +109,14 @@ func loadRuntimeSettings() *settingsdata.RuntimeSettings {
 		return defaultSnapshot()
 	}
 	cfg.Endpoint = clean
-	if !isSupportedKind(cfg.Kind) {
+	// 默认 socket 的归属以地址为准：历史配置可能只改了 kind 没换 socket
+	// （Docker socket + kind=lxc），继续信任 kind 会把 Docker 容器全部标成 LXC。
+	if catalogKind, ok := CatalogKindOfEndpoint(clean); ok {
+		cfg.Kind = catalogKind
+	} else if !isSupportedKind(cfg.Kind) {
 		cfg.Kind = DetectRuntimeKind(clean)
 	}
+	cfg.VisibleEngines = normalizeVisibleEngines(cfg.VisibleEngines)
 	cfg.UserSelected = true
 	return cfg
 }
@@ -118,21 +136,11 @@ func defaultSnapshot() *settingsdata.RuntimeSettings {
 
 // RuntimeSave 保存容器引擎设置并刷新内存缓存。
 func RuntimeSave(req settingsdata.SaveRuntimeRequest) (settingsdata.RuntimeSettings, error) {
-	endpoint, err := ValidateRuntimeEndpoint(req.Endpoint)
+	endpoint, kind, err := NormalizeEndpointAndKind(req.Endpoint, req.Kind)
 	if err != nil {
 		return RuntimeGet(), err
 	}
-	switch {
-	case endpoint == `` && strings.EqualFold(strings.TrimSpace(req.Kind), settingsdata.KindNerdctl):
-		endpoint = settingsdata.DefaultNerdctlEndpoint
-	case endpoint == `` && strings.EqualFold(strings.TrimSpace(req.Kind), settingsdata.KindLXC):
-		endpoint = settingsdata.DefaultLXCEndpoint
-	}
-	if endpoint == `` {
-		defaults := cloneRuntimeDefaults()
-		endpoint, req.Kind = defaults.Endpoint, defaults.Kind
-	}
-	kind := strings.ToLower(strings.TrimSpace(req.Kind))
+	endpoint, kind = normalizeSavedTarget(endpoint, kind)
 	if kind == `` {
 		kind = DetectRuntimeKind(endpoint)
 	}
@@ -144,7 +152,15 @@ func RuntimeSave(req settingsdata.SaveRuntimeRequest) (settingsdata.RuntimeSetti
 	if reason := EndpointRestriction(kind, endpoint); reason != `` {
 		return RuntimeGet(), fmt.Errorf(`容器引擎不可用：%s`, reason)
 	}
-	cfg := &settingsdata.RuntimeSettings{Endpoint: endpoint, Kind: kind, UpdatedAt: time.Now().Unix(), UserSelected: true}
+	current := RuntimeGet()
+	visible := normalizeVisibleEngines(current.VisibleEngines)
+	if req.VisibleEngines != nil {
+		visible = normalizeVisibleEngines(*req.VisibleEngines)
+	}
+	cfg := &settingsdata.RuntimeSettings{
+		Endpoint: endpoint, Kind: kind, UpdatedAt: time.Now().Unix(),
+		UserSelected: true, VisibleEngines: visible,
+	}
 	data, err := json.Marshal(cfg)
 	if err != nil {
 		return RuntimeGet(), err
@@ -156,6 +172,37 @@ func RuntimeSave(req settingsdata.SaveRuntimeRequest) (settingsdata.RuntimeSetti
 	runtimeCache, runtimeLoaded = cfg, true
 	runtimeMu.Unlock()
 	return *cfg, nil
+}
+
+// normalizeVisibleEngines 归一化列表页默认展示的引擎类型：
+// 仅保留受支持类型、去重并按固定顺序排列；空结果表示展示全部。
+func normalizeVisibleEngines(raw []string) []string {
+	present := make(map[string]bool, len(raw))
+	for _, item := range raw {
+		kind := strings.ToLower(strings.TrimSpace(item))
+		if isSupportedKind(kind) {
+			present[kind] = true
+		}
+	}
+	out := make([]string, 0, len(present))
+	for _, kind := range visibleKindOrder {
+		if present[kind] {
+			out = append(out, kind)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// normalizeSavedTarget 端点留空时回落到注入的默认端点（类型随端点推断）。
+func normalizeSavedTarget(endpoint, kind string) (string, string) {
+	if endpoint != `` {
+		return endpoint, kind
+	}
+	defaults := cloneRuntimeDefaults()
+	return defaults.Endpoint, defaults.Kind
 }
 
 // DetectRuntimeKind 按端点路径推断引擎类型（自适应自定义 socket 路径）。

@@ -63,8 +63,28 @@ export function VolumeColumns(opts: {
       key: "name",
       width: 240,
       render: (v: string, r) => (
-        <Tooltip title="点击查看卷详情">
-          <Button type="link" size="small" onClick={() => opts.onView(r)}>
+        <Tooltip
+          title={
+            <span>
+              {v}
+              <br />
+              点击查看卷详情
+            </span>
+          }
+        >
+          <Button
+            type="link"
+            size="small"
+            onClick={() => opts.onView(r)}
+            style={{
+              maxWidth: 210,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              display: "inline-block",
+              verticalAlign: "bottom",
+            }}
+          >
             {v}
           </Button>
         </Tooltip>

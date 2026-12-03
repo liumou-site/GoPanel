@@ -30,6 +30,7 @@ import type {
 } from "@/types/manager/settings/container_engine";
 import { reportError } from "@/utils/error";
 import EngineCandidateList from "./EngineCandidateList";
+import EngineDisplaySelect from "./EngineDisplaySelect";
 
 const ENDPOINTS: Record<ContainerEngineKind, string> = {
   docker: "unix:///var/run/docker.sock",
@@ -83,6 +84,7 @@ export default function EngineTab({
       form.setFieldsValue({
         kind: data.kind || "docker",
         endpoint: data.endpoint || ENDPOINTS.docker,
+        visible_engines: data.visible_engines ?? [],
       });
     } catch (err) {
       message.error(reportError(err, "读取容器引擎配置失败"));
@@ -118,6 +120,7 @@ export default function EngineTab({
       await saveContainerEngine({
         kind: values.kind,
         endpoint: (values.endpoint || "").trim(),
+        visible_engines: values.visible_engines ?? [],
       });
       message.success("容器引擎已切换，缓存已刷新");
       setProbe(null);
@@ -175,7 +178,20 @@ export default function EngineTab({
           name="kind"
           rules={[{ required: true, message: "请选择引擎类型" }]}
         >
-          <Select options={kindOptions} />
+          <Select
+            options={kindOptions}
+            onChange={(kind: ContainerEngineKind) => {
+              // 切换引擎类型时同步切换默认 socket，避免保留上一个引擎的端点
+              // 造成「连 Docker 却标成 LXC」这类归属串台。
+              const candidate = detected.find(
+                (item) => item.kind === kind && item.accessible,
+              );
+              form.setFieldsValue({
+                endpoint: candidate?.endpoint || ENDPOINTS[kind],
+              });
+              setProbe(null);
+            }}
+          />
         </Form.Item>
         <Form.Item
           label="引擎地址"
@@ -188,6 +204,11 @@ export default function EngineTab({
             allowClear
           />
         </Form.Item>
+        <EngineDisplaySelect
+          candidates={detected}
+          currentKind={overview?.kind}
+          visible={overview?.visible_engines ?? []}
+        />
         <Form.Item label="快速选择">
           <Space wrap>
             {detected.map((candidate) => (

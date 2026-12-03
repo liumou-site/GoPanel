@@ -113,6 +113,11 @@ func extraRuntimeTargets(primary string) []RuntimeTarget {
 
 // newRuntimeTarget 把端点补全为 RuntimeTarget（归属用户供列表标注）。
 func newRuntimeTarget(endpoint, kind string) RuntimeTarget {
+	// 已知默认 socket 的归属以地址为准：即使上层设置里的 kind 写错，
+	// 也不能把 Docker 容器标成 LXC。
+	if catalogKind, ok := containersettings.CatalogKindOfEndpoint(endpoint); ok {
+		kind = catalogKind
+	}
 	owner := containersettings.OwnerOfEndpoint(endpoint)
 	return RuntimeTarget{Endpoint: endpoint, Kind: kind, Owner: owner}
 }
@@ -125,7 +130,6 @@ type listTarget struct {
 }
 
 // listContainersAggregated 聚合全部引擎的容器列表（默认引擎顺序在前）。
-// 单个引擎失败不阻断整体：结果照常返回，失败端点进 degraded 由响应显式告知。
 func (s *Service) listContainersAggregated(all bool, status string) ([]ContainerItem, []DegradedTarget, error) {
 	targets, err := s.containerTargets()
 	if err != nil {
@@ -134,6 +138,59 @@ func (s *Service) listContainersAggregated(all bool, status string) ([]Container
 	if len(targets) == 0 {
 		return nil, nil, errNoRuntimeTarget
 	}
+	return aggregateContainerTargets(targets, all, status)
+}
+
+// listContainersForDisplay 按列表展示范围聚合容器：显式 engine 只查该引擎；
+// 未指定时按「默认显示引擎」配置收敛，避免前端选了 Kiri 还去探测 Docker。
+func (s *Service) listContainersForDisplay(all bool, status, engine string) ([]ContainerItem, []DegradedTarget, error) {
+	targets, err := s.containerTargets()
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(targets) == 0 {
+		return nil, nil, errNoRuntimeTarget
+	}
+	targets = filterRuntimeTargetsForDisplay(targets, engine)
+	return aggregateContainerTargets(targets, all, status)
+}
+
+// filterRuntimeTargetsForDisplay 收敛列表查询的引擎端点：
+// 显式 engine 优先，按类型精确匹配；未指定时使用设置里的 visible_engines。
+func filterRuntimeTargetsForDisplay(targets []RuntimeTarget, engine string) []RuntimeTarget {
+	engine = strings.ToLower(strings.TrimSpace(engine))
+	if engine != `` {
+		out := make([]RuntimeTarget, 0, len(targets))
+		for _, target := range targets {
+			if strings.EqualFold(target.Kind, engine) {
+				out = append(out, target)
+			}
+		}
+		return out
+	}
+	return filterRuntimeTargetsByVisible(targets, containersettings.RuntimeGet().VisibleEngines)
+}
+
+// filterRuntimeTargetsByVisible 按默认显示引擎集合收敛端点；空集合表示全部。
+func filterRuntimeTargetsByVisible(targets []RuntimeTarget, visible []string) []RuntimeTarget {
+	if len(visible) == 0 {
+		return targets
+	}
+	allowed := make(map[string]bool, len(visible))
+	for _, kind := range visible {
+		allowed[strings.ToLower(strings.TrimSpace(kind))] = true
+	}
+	out := make([]RuntimeTarget, 0, len(targets))
+	for _, target := range targets {
+		if allowed[strings.ToLower(target.Kind)] {
+			out = append(out, target)
+		}
+	}
+	return out
+}
+
+// aggregateContainerTargets 并发聚合给定端点，单个失败只降级不阻断整体。
+func aggregateContainerTargets(targets []RuntimeTarget, all bool, status string) ([]ContainerItem, []DegradedTarget, error) {
 	results := make([]listTarget, len(targets))
 	var wg sync.WaitGroup
 	for i := range targets {
@@ -170,7 +227,7 @@ func (s *Service) listContainersAggregated(all bool, status string) ([]Container
 			out = append(out, item)
 		}
 	}
-	if success == 0 {
+	if success == 0 && firstErr != nil {
 		return nil, degraded, firstErr
 	}
 	return out, degraded, nil
