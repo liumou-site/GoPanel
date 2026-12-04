@@ -124,6 +124,7 @@ func (tc *containerRemoveScope) deleteAll(ctx context.Context, r *tasksvc.Runner
 			continue
 		}
 		tc.deleted++
+		tc.svc.DropContainerEgressByID(it.ID)
 	}
 }
 

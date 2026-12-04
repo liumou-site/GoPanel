@@ -8173,6 +8173,40 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/container/container_egress": {
+            "post": {
+                "description": "只阻断容器主动发起的新连接（conntrack NEW），不影响外部访问容器映射端口；仅支持 Docker bridge 网络",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "容器主动出站隔离",
+                "parameters": [
+                    {
+                        "description": "容器标识与开关",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ContainerEgressRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/container_export": {
             "get": {
                 "description": "导出指定容器的配置（含挂载、端口与环境变量）",
@@ -19932,6 +19966,22 @@ const docTemplate = `{
                 },
                 "protocol": {
                     "description": "tcp / udp（默认 tcp）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.ContainerEgressRequest": {
+            "type": "object",
+            "required": [
+                "id"
+            ],
+            "properties": {
+                "enabled": {
+                    "description": "true=禁止主动出站；false=恢复",
+                    "type": "boolean"
+                },
+                "id": {
+                    "description": "容器 ID 或名称",
                     "type": "string"
                 }
             }

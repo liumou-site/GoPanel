@@ -44,6 +44,7 @@ import (
 	settingsstoredata "cnb.cool/liumou178/GoPanel/internal/model/settings/store"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	lxcapi "cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
 	nerdctlapi "cnb.cool/liumou178/GoPanel/internal/service/container/nerdctlapi"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
@@ -216,6 +217,8 @@ func run(opts Options) int {
 		logger.DBInitError(`数据库迁移失败`, zap.Error(err))
 		return 1
 	}
+	// 按库中策略重放容器出站隔离规则：面板重启后 DOCKER-USER 可能被清空。
+	containersvc.Svc.ReconcileContainerEgress()
 
 	// ---------- 4.5 注入安全入口「是否已完成初始化」判定 ----------
 	// 安全入口中间件（EntranceGuard）在启用且已初始化时拦截所有 /api 请求

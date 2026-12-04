@@ -1,5 +1,5 @@
 import type { ColumnsType } from "antd/es/table";
-import { Button, Dropdown, Space, Tag, Tooltip } from "antd";
+import { Button, Dropdown, Space, Switch, Tag, Tooltip } from "antd";
 import { EditOutlined, SaveOutlined } from "@ant-design/icons";
 import { DownOutlined, DownloadOutlined } from "@ant-design/icons";
 import type { DockerContainerItem } from "@/types/container/response";
@@ -41,6 +41,8 @@ export function ContainersColumns(opts: {
   onRename: (r: DockerContainerItem) => void;
   onCommit: (r: DockerContainerItem) => void;
   onRemove: (r: DockerContainerItem) => void;
+  onEgressChange: (r: DockerContainerItem, enabled: boolean) => void;
+  egressLoadingId?: string;
   canCommit?: boolean;
   canExport?: boolean;
 }): ColumnsType<DockerContainerItem> {
@@ -53,6 +55,8 @@ export function ContainersColumns(opts: {
     onRename,
     onCommit,
     onRemove,
+    onEgressChange,
+    egressLoadingId,
     canCommit = true,
     canExport = true,
   } = opts;
@@ -61,7 +65,7 @@ export function ContainersColumns(opts: {
       title: "名称",
       dataIndex: "name",
       key: "name",
-      width: 190,
+      width: 160,
       // 名称改为可点链接：点击直接打开容器详情（ISSUE #11）
       render: (v: string, r) => (
         <Tooltip title="点击查看容器详情">
@@ -75,13 +79,13 @@ export function ContainersColumns(opts: {
       title: "镜像",
       dataIndex: "image",
       key: "image",
-      width: 200,
+      width: 170,
       render: (v: string) => <Tooltip title={v}>{shortImage(v)}</Tooltip>,
     },
     {
       title: "归属",
       key: "owner",
-      width: 130,
+      width: 110,
       render: (_, r) => (
         <Tooltip
           title={
@@ -112,14 +116,14 @@ export function ContainersColumns(opts: {
       title: "状态",
       dataIndex: "state",
       key: "state",
-      width: 170,
+      width: 150,
       render: (v: string, r) => <Tag color={stateColor(v)}>{r.status}</Tag>,
     },
     {
       title: "端口",
       dataIndex: "ports",
       key: "ports",
-      width: 150,
+      width: 140,
       render: (v?: string[]) => {
         if (!v || v.length === 0) return "-";
         const all = v.join(", ");
@@ -129,16 +133,43 @@ export function ContainersColumns(opts: {
       },
     },
     {
+      title: <Tooltip title="仅阻断容器主动发起的新连接">出站访问</Tooltip>,
+      key: "egress",
+      width: 100,
+      render: (_, r) => {
+        const docker = !r.engine || r.engine === "docker";
+        return (
+          <Tooltip
+            title={
+              docker
+                ? "关闭后恢复容器主动访问外部；开启后仅保留外部访问容器的入站连接"
+                : `${engineName(r.engine)} 容器暂不支持该隔离方式`
+            }
+          >
+            <Switch
+              size="small"
+              checked={!!r.egress_blocked}
+              loading={egressLoadingId === r.id}
+              disabled={!docker || egressLoadingId === r.id}
+              checkedChildren="禁止"
+              unCheckedChildren="允许"
+              onChange={(checked) => onEgressChange(r, checked)}
+            />
+          </Tooltip>
+        );
+      },
+    },
+    {
       title: "创建时间",
       dataIndex: "created",
       key: "created",
-      width: 185,
+      width: 170,
       render: (v: number) => formatDateTime(v * 1000),
     },
     {
       title: "操作",
       key: "actions",
-      width: 220,
+      width: 200,
       render: (_, r) => {
         const menuItems = [];
         if (r.state !== "running") {

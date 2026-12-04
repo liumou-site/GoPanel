@@ -75,6 +75,7 @@ func (h *Handler) Containers(c *gin.Context) {
 		response.ServerError(c, "查询容器列表失败："+err.Error())
 		return
 	}
+	h.svc.FillContainerEgress(result.Items)
 	response.OK(c, result)
 }
 
@@ -95,6 +96,13 @@ func (h *Handler) ContainerAction(c *gin.Context) {
 	if err := h.svc.ContainerAction(id, action); err != nil {
 		response.ServerError(c, "容器操作失败: "+err.Error())
 		return
+	}
+	switch action {
+	case `start`, `stop`, `restart`:
+		// 启停会改变容器 IP / 运行态：重放或清理出站隔离规则。
+		h.svc.SyncContainerEgress(id)
+	case `remove`:
+		h.svc.DropContainerEgress(id)
 	}
 	response.OK(c, nil)
 }

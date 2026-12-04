@@ -17,8 +17,9 @@ export interface DockerContainerItem {
   engine?: string;
   /** 下行数据：容器所属引擎端点的宿主用户（rootless Podman / 用户态 Kiri） */
   owner?: string;
+  /** 下行数据：是否已开启“禁止主动出站”（仅 Docker bridge 容器支持） */
+  egress_blocked: boolean;
 }
-
 /** 聚合列表里本轮不可达的引擎端点（多引擎聚合时部分引擎失败不算整体失败，但要显式告知） */
 export interface DockerDegradedEngine {
   /** 下行数据：端点地址 */
@@ -30,13 +31,11 @@ export interface DockerDegradedEngine {
   /** 下行数据：不可达原因 */
   reason: string;
 }
-
 /** 容器聚合列表响应：items 为聚合后的容器，degraded 为本轮不可达的引擎端点 */
 export interface DockerContainerListResult {
   items: DockerContainerItem[];
   degraded?: DockerDegradedEngine[];
 }
-
 export interface DockerImageItem {
   /** 下行数据：镜像ID */
   id: string;

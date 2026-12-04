@@ -10,6 +10,7 @@ import (
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 	databasedata "cnb.cool/liumou178/GoPanel/internal/model/database"
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
@@ -85,6 +86,8 @@ func migrateModels() []tabler {
 		// 节点性能时序样本（60 秒 × 7 天保留窗口，见 model/hostnode.Metric.go）
 		&hostnodedata.NodeMetric{},
 		&registrydata.Registry{},
+		// 容器主动出站隔离策略（规则在 DOCKER-USER，本表只存用户意图）
+		&containerdata.EgressPolicy{},
 		&bastiondata.Host{},
 		&bastiondata.HostGroup{},
 		&bastiondata.Session{},

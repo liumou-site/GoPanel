@@ -25,6 +25,7 @@ func (h *Handler) ContainerRename(c *gin.Context) {
 		response.BadRequest(c, "重命名容器失败: "+err.Error())
 		return
 	}
+	h.svc.RenameContainerEgress(id, name)
 	response.OK(c, gin.H{"name": name})
 }
 

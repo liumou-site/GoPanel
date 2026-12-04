@@ -7,6 +7,7 @@
 //	GET  /manager/container/containers       容器列表
 //	GET  /manager/container/container_detail 容器详情
 //	POST /manager/container/container_action 容器操作
+//	POST /manager/container/container_egress 容器主动出站隔离开关
 //	POST /manager/container/containers_remove 批量删除容器（后台任务）
 //	GET  /manager/container/container_logs   容器日志
 //	GET  /manager/container/images           镜像列表
@@ -88,6 +89,7 @@ func (h *Handler) registerContainerRoutes(g *gin.RouterGroup) {
 	g.GET(`containers`, h.Containers)
 	g.GET(`container_detail`, h.ContainerDetail)
 	g.POST(`container_action`, h.ContainerAction)
+	g.POST(`container_egress`, h.ContainerEgress)
 	g.POST(`containers_remove`, h.ContainerRemoveSubmit)
 	g.POST(`container_create`, h.ContainerCreate)
 	g.POST(`container_rename`, h.ContainerRename)

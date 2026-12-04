@@ -11,6 +11,25 @@ export function dockerContainerAction(id: string, action: string) {
   });
 }
 
+/** 容器主动出站隔离结果 */
+export interface DockerContainerEgressStatus {
+  /** 用户意图是否开启 */
+  enabled: boolean;
+  /** 当前是否已有生效规则（容器运行时） */
+  applied: boolean;
+  /** 补充说明（容器停止等） */
+  message?: string;
+}
+
+/** 开启/关闭容器主动出站隔离（只阻断容器发起的新连接，不影响外部访问映射端口） */
+export function setDockerContainerEgress(id: string, enabled: boolean) {
+  return request<DockerContainerEgressStatus>({
+    url: "/manager/container/container_egress",
+    method: "POST",
+    data: { id, enabled },
+  });
+}
+
 /** 重命名容器（新名称重复或非法时后端拒绝） */
 export function renameDockerContainer(id: string, name: string) {
   return request<{ name: string }>({

@@ -744,6 +744,17 @@ definitions:
         description: tcp / udp（默认 tcp）
         type: string
     type: object
+  container.ContainerEgressRequest:
+    properties:
+      enabled:
+        description: true=禁止主动出站；false=恢复
+        type: boolean
+      id:
+        description: 容器 ID 或名称
+        type: string
+    required:
+    - id
+    type: object
   container.ContainerRemoveRequest:
     properties:
       ids:
@@ -9682,6 +9693,28 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 容器详情
+      tags:
+      - container
+  /manager/container/container_egress:
+    post:
+      consumes:
+      - application/json
+      description: 只阻断容器主动发起的新连接（conntrack NEW），不影响外部访问容器映射端口；仅支持 Docker bridge 网络
+      parameters:
+      - description: 容器标识与开关
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/container.ContainerEgressRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 容器主动出站隔离
       tags:
       - container
   /manager/container/container_export:

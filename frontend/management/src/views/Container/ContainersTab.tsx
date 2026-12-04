@@ -13,6 +13,7 @@ import type {
   DockerContainerItem,
   DockerDegradedEngine,
 } from "@/types/container/response";
+type ContainerTarget = DockerContainerItem | null;
 import ContainerDetailDrawer from "./ContainerDetailDrawer";
 import ContainersToolbar from "./ContainersToolbar";
 import ContainersBatchBar from "./ContainersBatchBar";
@@ -21,6 +22,7 @@ import ContainerExportModal from "./ContainerExportModal";
 import ContainerCreateModal from "./ContainerCreateModal";
 import { useContainerTerminal } from "./useContainerTerminal";
 import { useContainerExport } from "./useContainerExport";
+import { useContainerEgress } from "./useContainerEgress";
 import { useListPagination } from "./listPagination";
 import {
   ContainerCommitModal,
@@ -48,6 +50,7 @@ export default function ContainersTab({
   const [status, setStatus] = useState<string | undefined>();
   const [showAll, setShowAll] = useState(true);
   const [engine, setEngine] = useState<string>("");
+  const { egressLoadingId, toggleEgress } = useContainerEgress(setRows);
   const [logOpen, setLogOpen] = useState(false);
   const [logId, setLogId] = useState("");
   const [logName, setLogName] = useState("");
@@ -73,12 +76,8 @@ export default function ContainersTab({
   // 创建容器：弹窗 → 后台任务（镜像拉取 + 创建 + 启动），进度弹窗轮询
   const [createOpen, setCreateOpen] = useState(false);
   // 「更多」操作：重命名 / 提交为镜像（弹窗目标容器）
-  const [renameTarget, setRenameTarget] = useState<DockerContainerItem | null>(
-    null,
-  );
-  const [commitTarget, setCommitTarget] = useState<DockerContainerItem | null>(
-    null,
-  );
+  const [renameTarget, setRenameTarget] = useState<ContainerTarget>(null);
+  const [commitTarget, setCommitTarget] = useState<ContainerTarget>(null);
   const load = useCallback(
     async (n = name, eng = engine) => {
       setLoading(true);
@@ -177,6 +176,8 @@ export default function ContainersTab({
     onRename: setRenameTarget,
     onCommit: setCommitTarget,
     onRemove: confirmRemove,
+    onEgressChange: toggleEgress,
+    egressLoadingId,
     canCommit: canExport,
     canExport,
   });

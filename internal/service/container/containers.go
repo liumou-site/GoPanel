@@ -25,6 +25,8 @@ type ContainerItem struct {
 	Engine string `json:"engine,omitempty"`
 	// Owner 容器所属引擎端点的宿主用户（rootless Podman / 用户态 Kiri）。
 	Owner string `json:"owner,omitempty"`
+	// EgressBlocked 是否已开启“禁止主动出站”（当前仅 Docker bridge 容器支持）。
+	EgressBlocked bool `json:"egress_blocked"`
 }
 
 // DegradedTarget 聚合列表里本轮不可达的引擎端点。
