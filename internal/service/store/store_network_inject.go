@@ -53,9 +53,18 @@ func injectStoreNetworks(composeText string, nets []StoreNetwork) (string, []str
 	if patched {
 		doc[`networks`] = declared
 	}
-	// 服务接入：先把每个声明了固定 IP 的服务接上网络，再补 ipv4_address
+	// 服务接入：官方商店补写的默认网络要让编排里的**所有**服务显式接入；
+	// 只写顶层 networks 声明而不接服务，compose 仍会把服务放在项目默认网络，
+	// 每个应用照样创建 <项目>_default（这正是安装时报 DOCKER-FORWARD 错的现场）。
+	// 应用作者自己的网络仍按 service 声明只接入指定服务。
 	attached := false
 	for _, n := range nets {
+		if n.Official {
+			if attachOfficialStoreNetwork(services, n.Name, &warnings) {
+				attached = true
+			}
+			continue
+		}
 		if n.Service == `` {
 			continue
 		}
@@ -69,6 +78,13 @@ func injectStoreNetworks(composeText string, nets []StoreNetwork) (string, []str
 		if !ok {
 			warnings = append(warnings, fmt.Sprintf(
 				`网络 %s 的固定 IP 未注入：服务 %s 结构异常`, n.Name, n.Service))
+			continue
+		}
+		// network_mode 与 networks 互斥，接入会让 compose 直接拒绝整份编排
+		if mode := storeServiceNetworkMode(svc); mode != `` {
+			warnings = append(warnings, fmt.Sprintf(
+				`网络 %s 未接入服务 %s：该服务使用 network_mode=%s，不能同时声明 networks`,
+				n.Name, n.Service, mode))
 			continue
 		}
 		entry := svc[`networks`]
@@ -118,6 +134,46 @@ func buildStoreNetworkDecl(n StoreNetwork) map[string]any {
 	return decl
 }
 
+// attachOfficialStoreNetwork 把面板补写的默认网络接入编排中的所有服务。
+// 使用 network_mode 的服务（host / none / container:...）不能声明 networks，
+// 跳过并逐条告警；没有可接入服务时也给出告警，避免「声明了网络但没人用」。
+func attachOfficialStoreNetwork(services map[string]any, name string, warnings *[]string) bool {
+	if len(services) == 0 {
+		*warnings = append(*warnings, fmt.Sprintf(
+			`网络 %s 未接入任何服务：编排中没有 services`, name))
+		return false
+	}
+	names := make([]string, 0, len(services))
+	for svcName := range services {
+		names = append(names, svcName)
+	}
+	sort.Strings(names)
+	attached := false
+	for _, svcName := range names {
+		svc, ok := services[svcName].(map[string]any)
+		if !ok {
+			*warnings = append(*warnings, fmt.Sprintf(
+				`网络 %s 未接入服务 %s：服务结构异常`, name, svcName))
+			continue
+		}
+		if mode := storeServiceNetworkMode(svc); mode != `` {
+			*warnings = append(*warnings, fmt.Sprintf(
+				`网络 %s 未接入服务 %s：该服务使用 network_mode=%s，不能同时声明 networks`,
+				name, svcName, mode))
+			continue
+		}
+		svc[`networks`] = attachStoreNetwork(svc[`networks`], name, ``)
+		attached = true
+	}
+	return attached
+}
+
+// storeServiceNetworkMode 返回服务显式声明的 network_mode（空 = 未声明）。
+func storeServiceNetworkMode(svc map[string]any) string {
+	mode, _ := svc[`network_mode`].(string)
+	return strings.TrimSpace(mode)
+}
+
 // attachStoreNetwork 把网络接入服务的 networks 字段：
 //   - 空 → 新建长语法列表；
 //   - 短语法字符串列表 → **整表升级为长语法**（compose 不允许同一服务混用
@@ -129,47 +185,39 @@ func buildStoreNetworkDecl(n StoreNetwork) map[string]any {
 func attachStoreNetwork(entry any, name, staticIP string) any {
 	switch v := entry.(type) {
 	case nil:
-		return []any{buildStoreNetworkEntry(name, staticIP)}
+		// 服务 networks 的长语法本身就是映射（gopanel-net: null），
+		// 不能写成列表项 `- gopanel-net: null`，compose 会报
+		// “networks.0 must be a string”。
+		return buildStoreNetworkEntry(name, staticIP)
 	case []any:
-		return mergeStoreNetworkList(normalizeStoreNetworkList(v), name, staticIP)
+		// 短语法 `- app-net` 统一升级为长语法映射，避免同一服务混用两种写法；
+		// 旧版本生成过的“列表里套映射”也在这里归一化，compose 不接受那种形态。
+		return mergeStoreNetworkMap(storeNetworkListToMap(v), name, staticIP)
 	case map[string]any:
 		return mergeStoreNetworkMap(v, name, staticIP)
 	default:
-		return []any{buildStoreNetworkEntry(name, staticIP)}
+		return buildStoreNetworkEntry(name, staticIP)
 	}
 }
 
-// normalizeStoreNetworkList 把短语法字符串条目升级为长语法映射形态
-// （`- app-net` → `- app-net: null`），保证整表是同一种写法。
-func normalizeStoreNetworkList(list []any) []any {
-	out := make([]any, 0, len(list))
+// storeNetworkListToMap 把列表形态的服务网络声明合并成映射形态。
+// 短语法字符串条目与旧版误生成的 `{网络: null}` 条目都能无损转成
+// `网络: null`；其它非法条目忽略，避免把坏结构继续写进编排。
+func storeNetworkListToMap(list []any) map[string]any {
+	out := make(map[string]any, len(list))
 	for _, item := range list {
-		if text, ok := item.(string); ok {
-			text = strings.TrimSpace(text)
-			if text == `` {
-				continue
+		switch v := item.(type) {
+		case string:
+			if text := strings.TrimSpace(v); text != `` {
+				out[text] = nil
 			}
-			out = append(out, map[string]any{text: nil})
-			continue
+		case map[string]any:
+			for key, value := range v {
+				out[key] = value
+			}
 		}
-		out = append(out, item)
 	}
 	return out
-}
-
-// mergeStoreNetworkList 处理长语法列表：命中则补地址，未命中则追加一条。
-func mergeStoreNetworkList(list []any, name, staticIP string) []any {
-	for _, item := range list {
-		holder, ok := item.(map[string]any)
-		if !ok {
-			continue
-		}
-		if _, hit := holder[name]; hit {
-			mergeStoreNetworkMap(holder, name, staticIP)
-			return list
-		}
-	}
-	return append(list, buildStoreNetworkEntry(name, staticIP))
 }
 
 // mergeStoreNetworkMap 处理映射形态：命中则补 ipv4_address，未命中则新增键。

@@ -78,6 +78,11 @@ podman --url unix:///run/podman/podman.sock version
 - **日志**：面板内直接读取容器最近日志（含多路复用帧头清洗，可读性更好）
 - **终端**：Web 终端进入容器（WebSocket）
 - **实时统计**：容器 CPU / 内存 / 网络使用率
+- **禁止主动出站**：容器列表的「出站访问」开关只阻断容器主动发起的新连接
+  （conntrack `NEW`），不影响外部访问容器映射端口。Docker 使用宿主机
+  `DOCKER-USER` 链；Kiri / Podman / nerdctl / LXC 进入容器网络命名空间操作
+  `OUTPUT` 链，因此不依赖各引擎的 bridge-netfilter 开关。宿主机需具备
+  `iptables` / `ip6tables`，非 Docker 引擎还需 `nsenter`
 
 ## 镜像
 

@@ -103,7 +103,14 @@ func (e *pgExec) EnsureStoreUser(username, password, dbName string) error {
 	} else if err := e.ChangePassword(username, password); err != nil {
 		return err
 	}
-	return e.ExecSQL(fmt.Sprintf("GRANT ALL PRIVILEGES ON DATABASE %s TO %s",
+	if err := e.ExecSQL(fmt.Sprintf("GRANT ALL PRIVILEGES ON DATABASE %s TO %s",
+		pgIdent(dbName), pgIdent(username)), e.timeout); err != nil {
+		return err
+	}
+	// PostgreSQL 15 起 public schema 默认不再向普通角色开放 CREATE，
+	// 仅 GRANT 数据库权限不足以让应用建表。把库属主设为应用账号，
+	// 使 pg_database_owner 角色对 public schema 的授权随之生效。
+	return e.ExecSQL(fmt.Sprintf("ALTER DATABASE %s OWNER TO %s",
 		pgIdent(dbName), pgIdent(username)), e.timeout)
 }
 

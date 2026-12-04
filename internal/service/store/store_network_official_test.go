@@ -31,6 +31,9 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 		if !net.Official {
 			t.Fatalf("补写的声明应带 official 标记: %+v", net)
 		}
+		if !net.External {
+			t.Fatalf("官方默认网络应由面板统一创建，声明为 external: %+v", net)
+		}
 	})
 
 	t.Run(`重复补写幂等`, func(t *testing.T) {
@@ -48,7 +51,7 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 		}
 	})
 
-	t.Run(`应用作者声明的网络原样保留`, func(t *testing.T) {
+	t.Run(`应用作者声明的网络优先且不再追加默认网络`, func(t *testing.T) {
 		author := base + "\n[[networks]]\nname = \"app-net\"\nsubnet = \"10.201.0.0/24\"\n"
 		patched := applyOfficialStoreNetwork([]byte(author), true)
 		spec, err := ParseStoreApp(patched)
@@ -60,11 +63,24 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 			names = append(names, n.Name)
 		}
 		got := strings.Join(names, `,`)
-		if got != `app-net,`+OfficialStoreNetworkName {
-			t.Fatalf("作者声明应保留并追加默认网络: %s", got)
+		if got != `app-net` {
+			t.Fatalf("有自定义网络时不应追加 gopanel-net: %s", got)
 		}
 		if spec.Networks[0].Official {
 			t.Fatalf("作者声明不应被打上 official 标记: %+v", spec.Networks[0])
+		}
+	})
+
+	t.Run(`作者补了自定义网络时移除旧默认网络`, func(t *testing.T) {
+		mixed := base + "\n[[networks]]\nname = \"app-net\"\nsubnet = \"10.201.0.0/24\"\n" +
+			"\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"" + OfficialStoreNetworkSubnet + "\"\nofficial = true\n"
+		patched := applyOfficialStoreNetwork([]byte(mixed), true)
+		spec, err := ParseStoreApp(patched)
+		if err != nil {
+			t.Fatalf("解析失败: %v", err)
+		}
+		if len(spec.Networks) != 1 || spec.Networks[0].Name != `app-net` {
+			t.Fatalf("应只保留作者网络并移除旧 gopanel-net: %+v", spec.Networks)
 		}
 	})
 
@@ -81,7 +97,7 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 	})
 
 	t.Run(`按名字与子网认出早期无标记的声明`, func(t *testing.T) {
-		old := base + "\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"172.30.0.0/16\"\n"
+		old := base + "\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"" + OfficialStoreNetworkSubnet + "\"\n"
 		patched := applyOfficialStoreNetwork([]byte(old), true)
 		spec, err := ParseStoreApp(patched)
 		if err != nil {
@@ -89,6 +105,18 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 		}
 		if len(spec.Networks) != 1 {
 			t.Fatalf("早期官方声明应被识别并去重: %+v", spec.Networks)
+		}
+	})
+
+	t.Run(`认出旧网段的早期声明并替换`, func(t *testing.T) {
+		old := base + "\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"" + officialStoreNetworkLegacySubnet + "\"\n"
+		patched := applyOfficialStoreNetwork([]byte(old), true)
+		spec, err := ParseStoreApp(patched)
+		if err != nil {
+			t.Fatalf("解析失败: %v", err)
+		}
+		if len(spec.Networks) != 1 || spec.Networks[0].Subnet != OfficialStoreNetworkSubnet {
+			t.Fatalf("旧网段声明应被替换: %+v", spec.Networks)
 		}
 	})
 

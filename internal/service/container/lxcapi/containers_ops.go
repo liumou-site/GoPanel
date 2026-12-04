@@ -20,6 +20,15 @@ func handleContainerSub(w http.ResponseWriter, r *http.Request, rest string) {
 		writeDockerError(w, http.StatusBadRequest, `容器名非法`)
 		return
 	}
+	exists, err := containerExists(name)
+	if err != nil {
+		writeDockerError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if !exists {
+		writeDockerError(w, http.StatusNotFound, `No such container: `+name)
+		return
+	}
 	action := ``
 	if len(parts) == 2 {
 		action = parts[1]

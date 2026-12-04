@@ -2,11 +2,12 @@
 //
 // 只拦截“容器主动发起的新连接”（conntrack NEW），不丢弃 ESTABLISHED/RELATED：
 // 外部访问容器映射端口的请求及其回包仍正常，容器主动访问外部则被阻断。
-// 规则落在 Docker 的 DOCKER-USER 链，按容器 IPv4/IPv6 地址 + 规则备注下发。
+//
+// Docker 规则落在宿主机 DOCKER-USER 链；Kiri / Podman / nerdctl / LXC 在容器
+// 自己的网络命名空间 OUTPUT 链下发规则。两条路径都按容器 IP + 规则备注定位。
 package container
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -41,62 +42,55 @@ func (s *Service) SetContainerEgress(ref string, blocked bool) (*ContainerEgress
 	if ref == "" {
 		return nil, fmt.Errorf(`容器标识不能为空`)
 	}
-	target, inspect, err := s.inspectDockerForEgress(ref)
+	target, inspect, err := s.inspectEgressContainer(ref)
 	if err != nil {
 		return nil, err
 	}
 	if !isLocalEgressEndpoint(target.Endpoint) {
-		return nil, fmt.Errorf(`%w: 仅支持宿主机本地 Docker 容器`, ErrEgressUnsupported)
+		return nil, fmt.Errorf(`%w: 仅支持宿主机本地容器引擎`, ErrEgressUnsupported)
 	}
+	engine := defaultEgressEngine(target.Kind)
 	name := egressContainerName(inspect)
 	if name == "" {
 		return nil, fmt.Errorf(`无法识别容器名称`)
 	}
+	pid := inspectPID(inspect)
+	oldPolicy, _ := egressRepo.Find(engine, name)
+	oldTags := egressPolicyTags(oldPolicy, engine, name)
 
 	if !blocked {
-		if err := removeEgressRules(egressRuleTag(name)); err != nil {
+		if err := removeEgressRules(engine, pid, oldTags...); err != nil {
 			return nil, fmt.Errorf(`清理出站隔离规则失败: %w`, err)
 		}
-		if err := egressRepo.Delete(egressEngineDocker, name); err != nil {
+		if err := egressRepo.Delete(engine, name); err != nil {
 			return nil, fmt.Errorf(`删除出站隔离策略失败: %w`, err)
 		}
 		return &ContainerEgressStatus{Enabled: false, Applied: false}, nil
 	}
 
-	if err := s.ensureEgressSupported(inspect); err != nil {
+	if err := s.validateEgressTarget(target, inspect); err != nil {
 		return nil, err
 	}
 	ips := egressContainerIPs(inspect)
-	cli, err := newClientAt(target.Endpoint)
-	if err != nil {
-		return nil, err
-	}
-	if err := validateEgressNetworks(context.Background(), cli, inspect); err != nil {
-		_ = cli.Close()
-		return nil, err
-	}
-	_ = cli.Close()
-	if err := ensureFirewallTools(ips); err != nil {
-		return nil, err
-	}
-	running := inspectRunning(inspect)
-	if running && len(ips.all()) == 0 {
+	if pid > 0 && len(ips.all()) == 0 {
 		return nil, fmt.Errorf(`%w: 容器没有可用的 IPv4/IPv6 地址`, ErrEgressUnsupported)
 	}
-
-	tag := egressRuleTag(name)
-	if err := removeEgressRules(tag); err != nil {
+	if err := ensureEgressPrerequisites(engine, pid, ips); err != nil {
+		return nil, err
+	}
+	if err := removeEgressRules(engine, pid, oldTags...); err != nil {
 		return nil, fmt.Errorf(`清理旧规则失败: %w`, err)
 	}
-	if running {
-		if err := addEgressRules(tag, ips); err != nil {
-			_ = removeEgressRules(tag)
+
+	tag := egressRuleTag(engine, name)
+	if pid > 0 {
+		if err := addEgressRules(engine, pid, tag, ips); err != nil {
+			_ = removeEgressRules(engine, pid, tag)
 			return nil, fmt.Errorf(`下发出站隔离规则失败: %w`, err)
 		}
 	}
-
 	policy := &containerdata.EgressPolicy{
-		Engine:        egressEngineDocker,
+		Engine:        engine,
 		ContainerName: name,
 		ContainerID:   strings.TrimSpace(inspect.ID),
 		RuleTag:       tag,
@@ -104,15 +98,15 @@ func (s *Service) SetContainerEgress(ref string, blocked bool) (*ContainerEgress
 		IPv6:          strings.Join(ips.v6, `,`),
 	}
 	if err := egressRepo.Upsert(policy); err != nil {
-		if running {
-			_ = removeEgressRules(tag)
+		if pid > 0 {
+			_ = removeEgressRules(engine, pid, tag)
 		}
 		return nil, fmt.Errorf(`保存出站隔离策略失败: %w`, err)
 	}
 	return &ContainerEgressStatus{
 		Enabled: true,
-		Applied: running,
-		Message: egressMessage(running, ips),
+		Applied: pid > 0,
+		Message: egressMessage(pid > 0, ips),
 	}, nil
 }
 
@@ -125,27 +119,27 @@ func (s *Service) FillContainerEgress(items []ContainerItem) {
 	}
 	blocked := make(map[string]struct{}, len(policies))
 	for _, p := range policies {
-		if p.Engine == egressEngineDocker && p.ContainerName != "" {
-			blocked[p.ContainerName] = struct{}{}
-		}
-	}
-	for i := range items {
-		engine := strings.ToLower(strings.TrimSpace(items[i].Engine))
-		if engine == "" {
-			engine = egressEngineDocker
-		}
-		if engine != egressEngineDocker {
+		if p.ContainerName == "" {
 			continue
 		}
-		if _, ok := blocked[items[i].Name]; ok {
+		blocked[egressPolicyKey(p.Engine, p.ContainerName)] = struct{}{}
+	}
+	for i := range items {
+		engine := defaultEgressEngine(items[i].Engine)
+		if _, ok := blocked[egressPolicyKey(engine, items[i].Name)]; ok {
 			items[i].EgressBlocked = true
 		}
 	}
 }
 
-// ReconcileContainerEgress 按数据库中的策略重放/清理 DOCKER-USER 规则。
+func egressPolicyKey(engine, name string) string {
+	return defaultEgressEngine(engine) + "\x00" + name
+}
+
+// ReconcileContainerEgress 按数据库中的策略重放/清理宿主机规则。
 //
 // 面板启动、Docker daemon 重启后调用；容器已停止时只清规则，待启动后再下发。
+// 旧版 DOCKER-USER 中不属于当前策略的规则会被清理，避免升级后残留。
 func (s *Service) ReconcileContainerEgress() {
 	policies, err := egressRepo.List()
 	if err != nil {
@@ -158,7 +152,7 @@ func (s *Service) ReconcileContainerEgress() {
 			active[p.RuleTag] = struct{}{}
 		}
 	}
-	if err := cleanupOrphanEgressRules(active); err != nil {
+	if err := cleanupOrphanHostEgressRules(active); err != nil {
 		logger.Warn(`清理孤儿出站隔离规则失败`, zap.Error(err))
 	}
 	for _, p := range policies {
@@ -167,10 +161,10 @@ func (s *Service) ReconcileContainerEgress() {
 }
 
 func (s *Service) reconcileOneEgress(policy containerdata.EgressPolicy) {
-	if policy.Engine != egressEngineDocker || policy.ContainerName == "" {
+	if policy.ContainerName == "" {
 		return
 	}
-	target, inspect, err := s.inspectDockerForEgress(egressPolicyRef(policy))
+	target, inspect, err := s.inspectEgressContainerInEngine(policy.Engine, egressPolicyRef(policy))
 	if err != nil {
 		logger.Warn(`对账出站隔离时读取容器失败`, zap.String(`name`, policy.ContainerName), zap.Error(err))
 		return

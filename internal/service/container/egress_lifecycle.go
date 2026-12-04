@@ -2,7 +2,6 @@
 package container
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -16,16 +15,17 @@ import (
 
 // SyncContainerEgress 容器启动/重启成功后重放策略（容器停止时清理旧规则）。
 func (s *Service) SyncContainerEgress(ref string) {
-	target, inspect, err := s.inspectDockerForEgress(ref)
+	target, inspect, err := s.inspectEgressContainer(ref)
 	if err != nil {
 		logger.Warn(`同步出站隔离时读取容器失败`, zap.String(`id`, ref), zap.Error(err))
 		return
 	}
-	policy, err := egressRepo.Find(egressEngineDocker, egressContainerName(inspect))
-	if err != nil || policy == nil {
+	engine := defaultEgressEngine(target.Kind)
+	if !isLocalEgressEndpoint(target.Endpoint) {
 		return
 	}
-	if !isLocalEgressEndpoint(target.Endpoint) {
+	policy, err := egressRepo.Find(engine, egressContainerName(inspect))
+	if err != nil || policy == nil {
 		return
 	}
 	if err := s.applyExistingEgress(*policy, target, inspect); err != nil {
@@ -39,7 +39,7 @@ func (s *Service) DropContainerEgressByID(ref string) {
 	if err != nil || policy == nil {
 		return
 	}
-	_ = removeEgressRules(policy.RuleTag)
+	_ = removeEgressRules(defaultEgressEngine(policy.Engine), 0, policy.RuleTag)
 	_ = egressRepo.DeleteByID(policy.ID)
 }
 
@@ -47,22 +47,23 @@ func (s *Service) DropContainerEgressByID(ref string) {
 func (s *Service) DropContainerEgress(ref string) {
 	policy, err := egressRepo.FindByContainerID(ref)
 	if err == nil && policy != nil {
-		_ = removeEgressRules(policy.RuleTag)
+		_ = removeEgressRules(defaultEgressEngine(policy.Engine), 0, policy.RuleTag)
 		_ = egressRepo.DeleteByID(policy.ID)
 		return
 	}
-	target, inspect, err := s.inspectDockerForEgress(ref)
+	target, inspect, err := s.inspectEgressContainer(ref)
 	if err != nil {
 		return
 	}
 	if !isLocalEgressEndpoint(target.Endpoint) {
 		return
 	}
+	engine := defaultEgressEngine(target.Kind)
 	name := egressContainerName(inspect)
-	policy, err = egressRepo.Find(egressEngineDocker, name)
+	policy, err = egressRepo.Find(engine, name)
 	if err == nil && policy != nil {
-		_ = removeEgressRules(policy.RuleTag)
-		_ = egressRepo.Delete(egressEngineDocker, name)
+		_ = removeEgressRules(engine, 0, policy.RuleTag)
+		_ = egressRepo.Delete(engine, name)
 	}
 }
 
@@ -72,29 +73,36 @@ func (s *Service) RenameContainerEgress(ref, newName string) {
 	if err != nil || policy == nil {
 		return
 	}
+	newName = strings.TrimSpace(newName)
 	if policy.ContainerName == newName {
 		return
 	}
-	oldTag := policy.RuleTag
-	_ = removeEgressRules(oldTag)
-	target, inspect, err := s.inspectDockerForEgress(newName)
+	engine := defaultEgressEngine(policy.Engine)
+	target, inspect, err := s.inspectEgressContainerInEngine(engine, newName)
 	if err != nil {
+		_ = removeEgressRules(engine, 0, policy.RuleTag)
 		logger.Warn(`迁移出站隔离策略失败`, zap.String(`name`, newName), zap.Error(err))
 		return
 	}
 	if !isLocalEgressEndpoint(target.Endpoint) {
 		return
 	}
-	newTag := egressRuleTag(newName)
+	pid := inspectPID(inspect)
+	newTag := egressRuleTag(engine, newName)
 	ips := egressContainerIPs(inspect)
-	if inspectRunning(inspect) {
-		if err := addEgressRules(newTag, ips); err != nil {
+	if pid > 0 {
+		if err := ensureEgressPrerequisites(engine, pid, ips); err != nil {
+			logger.Warn(`迁移出站隔离规则失败`, zap.String(`name`, newName), zap.Error(err))
+			return
+		}
+		if err := addEgressRules(engine, pid, newTag, ips); err != nil {
 			logger.Warn(`迁移出站隔离规则失败`, zap.String(`name`, newName), zap.Error(err))
 			return
 		}
 	}
+	_ = removeEgressRules(engine, pid, policy.RuleTag)
 	if err := egressRepo.Rename(containerrepo.EgressRenameParams{
-		Engine:      egressEngineDocker,
+		Engine:      engine,
 		OldName:     policy.ContainerName,
 		NewName:     newName,
 		RuleTag:     newTag,
@@ -107,40 +115,36 @@ func (s *Service) RenameContainerEgress(ref, newName string) {
 }
 
 func (s *Service) applyExistingEgress(policy containerdata.EgressPolicy, target RuntimeTarget, inspect *container.InspectResponse) error {
-	if target.Kind != egressEngineDocker {
-		return nil
+	engine := defaultEgressEngine(target.Kind)
+	if engine == `` {
+		engine = defaultEgressEngine(policy.Engine)
 	}
-	tag := policy.RuleTag
+	tag := strings.TrimSpace(policy.RuleTag)
 	if tag == "" || !strings.HasPrefix(tag, egressRulePrefix) {
-		tag = egressRuleTag(policy.ContainerName)
+		tag = egressRuleTag(engine, policy.ContainerName)
 	}
-	if err := s.ensureEgressSupported(inspect); err != nil {
-		_ = removeEgressRules(tag)
+	if err := s.validateEgressTarget(target, inspect); err != nil {
+		_ = removeEgressRules(engine, 0, tag)
 		return err
 	}
 	ips := egressContainerIPs(inspect)
-	cli, err := newClientAt(target.Endpoint)
-	if err != nil {
+	pid := inspectPID(inspect)
+	if err := ensureEgressPrerequisites(engine, pid, ips); err != nil {
 		return err
 	}
-	defer func() { _ = cli.Close() }()
-	if err := validateEgressNetworks(context.Background(), cli, inspect); err != nil {
-		_ = removeEgressRules(tag)
+	if err := removeEgressRules(engine, pid, egressPolicyTags(&policy, engine, policy.ContainerName)...); err != nil {
 		return err
 	}
-	if err := ensureFirewallTools(ips); err != nil {
-		return err
-	}
-	_ = removeEgressRules(tag)
-	if inspectRunning(inspect) {
+	if pid > 0 {
 		if len(ips.all()) == 0 {
 			return fmt.Errorf(`%w: 容器没有可用的 IP 地址`, ErrEgressUnsupported)
 		}
-		if err := addEgressRules(tag, ips); err != nil {
-			_ = removeEgressRules(tag)
+		if err := addEgressRules(engine, pid, tag, ips); err != nil {
+			_ = removeEgressRules(engine, pid, tag)
 			return err
 		}
 	}
+	policy.Engine = engine
 	policy.ContainerID = strings.TrimSpace(inspect.ID)
 	policy.RuleTag = tag
 	policy.IPv4 = strings.Join(ips.v4, `,`)

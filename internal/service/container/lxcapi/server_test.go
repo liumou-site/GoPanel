@@ -219,3 +219,15 @@ func TestLXCExecCreateAndUnsupported(t *testing.T) {
 		t.Fatalf(`LXC 镜像列表应为空数组，实际 %d %s`, rr.Code, rr.Body.String())
 	}
 }
+
+// TestLXCInspectUnknownContainerReturns404 未知名称必须 404，供多引擎按名称定位时跳过 LXC。
+func TestLXCInspectUnknownContainerReturns404(t *testing.T) {
+	setupFakeLXC(t)
+	rr := doRequest(t, http.MethodGet, `/containers/gp-egress-podman/json`, ``)
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf(`未知容器 inspect 状态码 = %d, body=%s`, rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), `No such container`) {
+		t.Fatalf(`未知容器错误信息不正确: %s`, rr.Body.String())
+	}
+}

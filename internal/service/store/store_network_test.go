@@ -113,14 +113,10 @@ func TestInjectStoreNetworks(t *testing.T) {
 		if cfg[`subnet`] != `172.20.0.0/16` || cfg[`gateway`] != `172.20.0.1` {
 			t.Fatalf("ipam.config 内容不符: %+v", cfg)
 		}
-		// 服务接入长语法
+		// 服务接入长语法映射（compose 不接受列表里套映射）
 		services, _ := doc[`services`].(map[string]any)
 		svc, _ := services[`backend`].(map[string]any)
-		list, _ := svc[`networks`].([]any)
-		if len(list) != 1 {
-			t.Fatalf("服务 networks 应为列表: %+v", svc[`networks`])
-		}
-		holder, _ := list[0].(map[string]any)
+		holder, _ := svc[`networks`].(map[string]any)
 		opts, _ := holder[`app-net`].(map[string]any)
 		if opts[`ipv4_address`] != `172.20.0.9` {
 			t.Fatalf("固定 IP 未注入: %+v", holder)
@@ -226,6 +222,78 @@ func TestInjectStoreNetworks(t *testing.T) {
 	})
 }
 
+// TestInjectStoreNetworksOfficialAllServices 官方默认网络必须接入全部服务，
+// 否则 compose 仍会为项目创建 <项目>_default 网络（DOCKER-FORWARD 报错现场）。
+func TestInjectStoreNetworksOfficialAllServices(t *testing.T) {
+	compose := `services:
+  web:
+    image: nginx
+    networks:
+      - app-net
+  api:
+    image: app:1
+  agent:
+    image: app:1
+    network_mode: host
+`
+	nets := renderStoreNetworks([]StoreNetwork{{
+		Name: OfficialStoreNetworkName, Subnet: OfficialStoreNetworkSubnet,
+		Gateway: OfficialStoreNetworkGateway, Official: true,
+	}}, nil)
+	out, warnings, err := injectStoreNetworks(compose, nets)
+	if err != nil {
+		t.Fatalf("注入失败: %v", err)
+	}
+	doc := unmarshalCompose(t, out)
+	declared, _ := doc[`networks`].(map[string]any)
+	decl, _ := declared[OfficialStoreNetworkName].(map[string]any)
+	if decl[`external`] != true {
+		t.Fatalf("官方网络应声明为 external，避免被单个项目拥有: %+v", decl)
+	}
+	services, _ := doc[`services`].(map[string]any)
+	for _, name := range []string{`web`, `api`} {
+		svc, _ := services[name].(map[string]any)
+		if !composeServiceHasNetwork(svc, OfficialStoreNetworkName) {
+			t.Fatalf("服务 %s 未接入 %s: %+v", name, OfficialStoreNetworkName, svc[`networks`])
+		}
+	}
+	web, _ := services[`web`].(map[string]any)
+	if !composeServiceHasNetwork(web, `app-net`) {
+		t.Fatalf("作者声明的 app-net 不应丢失: %+v", web[`networks`])
+	}
+	agent, _ := services[`agent`].(map[string]any)
+	if agent[`networks`] != nil {
+		t.Fatalf("host 网络服务不应被接入 networks: %+v", agent[`networks`])
+	}
+	if len(warnings) == 0 || !strings.Contains(strings.Join(warnings, "\n"), `network_mode=host`) {
+		t.Fatalf("应告警 host 服务被跳过: %v", warnings)
+	}
+}
+
+// composeServiceHasNetwork 判断服务的 networks 字段是否包含指定网络
+// （兼容短语法字符串列表、长语法列表与映射三种写法）。
+func composeServiceHasNetwork(svc map[string]any, name string) bool {
+	switch v := svc[`networks`].(type) {
+	case []any:
+		for _, item := range v {
+			switch entry := item.(type) {
+			case string:
+				if entry == name {
+					return true
+				}
+			case map[string]any:
+				if _, ok := entry[name]; ok {
+					return true
+				}
+			}
+		}
+	case map[string]any:
+		_, ok := v[name]
+		return ok
+	}
+	return false
+}
+
 // TestStoreNetworkServiceNamesAndSummary 辅助函数：服务名去重排序与摘要文本。
 func TestStoreNetworkServiceNamesAndSummary(t *testing.T) {
 	nets := []StoreNetwork{
@@ -266,28 +334,15 @@ func TestInjectStoreNetworksShortSyntaxUpgrade(t *testing.T) {
 	doc := unmarshalCompose(t, out)
 	services, _ := doc[`services`].(map[string]any)
 	svc, _ := services[`backend`].(map[string]any)
-	list, _ := svc[`networks`].([]any)
-	if len(list) != 2 {
+	holder, _ := svc[`networks`].(map[string]any)
+	if len(holder) != 2 {
 		t.Fatalf("原有网络条目应保留: %+v", svc[`networks`])
 	}
-	foundIP, foundOther := false, false
-	for _, item := range list {
-		holder, ok := item.(map[string]any)
-		if !ok {
-			t.Fatalf("条目应为长语法映射: %+v", item)
-		}
-		if opts, hit := holder[`app-net`]; hit {
-			o, _ := opts.(map[string]any)
-			if o[`ipv4_address`] != `172.20.0.9` {
-				t.Fatalf("固定 IP 未注入: %+v", holder)
-			}
-			foundIP = true
-		}
-		if _, hit := holder[`other-net`]; hit {
-			foundOther = true
-		}
+	opts, _ := holder[`app-net`].(map[string]any)
+	if opts[`ipv4_address`] != `172.20.0.9` {
+		t.Fatalf("固定 IP 未注入: %+v", holder)
 	}
-	if !foundIP || !foundOther {
-		t.Fatalf("网络条目升级后应保留全部: %+v", list)
+	if _, hit := holder[`other-net`]; !hit {
+		t.Fatalf("网络条目升级后应保留全部: %+v", holder)
 	}
 }

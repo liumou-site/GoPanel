@@ -8175,7 +8175,7 @@ const docTemplate = `{
         },
         "/manager/container/container_egress": {
             "post": {
-                "description": "只阻断容器主动发起的新连接（conntrack NEW），不影响外部访问容器映射端口；仅支持 Docker bridge 网络",
+                "description": "只阻断容器主动发起的新连接（conntrack NEW），不影响外部访问容器映射端口；支持 Docker、Kiri、Podman、nerdctl、LXC 本地容器",
                 "consumes": [
                     "application/json"
                 ],

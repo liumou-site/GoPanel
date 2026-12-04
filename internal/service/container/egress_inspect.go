@@ -1,4 +1,9 @@
-// egress_inspect.go 容器网络能力校验与规则备注生成。
+// egress_inspect.go 出站隔离的容器定位、网络能力校验与规则备注生成。
+//
+// 容器列表会聚合本机全部引擎，因此这里不能只认 Docker：按容器 ID/名称
+// 逐个端点 inspect，命中唯一容器后由调用方按 target.Kind 选择规则下发方式。
+// Docker 使用宿主机 DOCKER-USER 链；其余引擎在容器自己的网络命名空间 OUTPUT
+// 链下发规则，避免依赖各引擎私有防火墙链或 bridge-netfilter 开关。
 package container
 
 import (
@@ -14,18 +19,30 @@ import (
 	"github.com/moby/moby/client"
 )
 
-func (s *Service) inspectDockerForEgress(ref string) (RuntimeTarget, *container.InspectResponse, error) {
+// inspectEgressContainer 在所有本地引擎中定位唯一容器。
+func (s *Service) inspectEgressContainer(ref string) (RuntimeTarget, *container.InspectResponse, error) {
+	return s.inspectEgressContainerInEngine(``, ref)
+}
+
+// inspectEgressContainerInEngine 在指定引擎类型内定位容器；engine 为空表示全部。
+func (s *Service) inspectEgressContainerInEngine(engine, ref string) (RuntimeTarget, *container.InspectResponse, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == `` {
 		return RuntimeTarget{}, nil, fmt.Errorf(`容器标识不能为空`)
 	}
+	engine = normalizeEgressEngine(engine)
 	targets, err := s.containerTargets()
 	if err != nil {
 		return RuntimeTarget{}, nil, err
 	}
 	var lastErr error
+	var foundTarget RuntimeTarget
+	var foundInspect *container.InspectResponse
 	for _, target := range targets {
-		if target.Kind != egressEngineDocker || !isLocalEgressEndpoint(target.Endpoint) {
+		if !isLocalEgressEndpoint(target.Endpoint) {
+			continue
+		}
+		if engine != `` && normalizeEgressEngine(target.Kind) != engine {
 			continue
 		}
 		cli, cerr := newClientAt(target.Endpoint)
@@ -39,15 +56,25 @@ func (s *Service) inspectDockerForEgress(ref string) (RuntimeTarget, *container.
 			lastErr = ierr
 			continue
 		}
+		if foundInspect != nil && foundTarget.Endpoint != target.Endpoint {
+			return RuntimeTarget{}, nil, errAmbiguousContainerRef
+		}
+		foundTarget, foundInspect = target, &res.Container
 		rememberContainerEndpoint(target.Endpoint, strings.TrimSpace(res.Container.ID))
-		return target, &res.Container, nil
+	}
+	if foundInspect != nil {
+		return foundTarget, foundInspect, nil
 	}
 	if lastErr != nil {
 		return RuntimeTarget{}, nil, fmt.Errorf(`读取容器详情失败: %w`, lastErr)
 	}
-	return RuntimeTarget{}, nil, fmt.Errorf(`未找到可用的宿主机 Docker 引擎`)
+	if engine != `` {
+		return RuntimeTarget{}, nil, fmt.Errorf(`未找到可用的本地 %s 引擎`, egressEngineLabel(engine))
+	}
+	return RuntimeTarget{}, nil, fmt.Errorf(`未找到可用的本地容器引擎`)
 }
 
+// egressPolicyRef 优先使用当前容器 ID，避免容器改名后按旧名称找不到。
 func egressPolicyRef(policy containerdata.EgressPolicy) string {
 	if ref := strings.TrimSpace(policy.ContainerID); ref != `` {
 		return ref
@@ -55,7 +82,12 @@ func egressPolicyRef(policy containerdata.EgressPolicy) string {
 	return strings.TrimSpace(policy.ContainerName)
 }
 
-func (s *Service) ensureEgressSupported(inspect *container.InspectResponse) error {
+// ensureEgressSupported 校验容器具备独立网络命名空间。
+//
+// Docker 仍限定 bridge/nat 网络并由宿主机 DOCKER-USER 链执行；其他引擎不再
+// 依赖各自的网络驱动名称（Kiri/nerdctl/LXC 的 inspect 字段并不统一），统一
+// 进入容器网络命名空间操作 OUTPUT 链。
+func (s *Service) ensureEgressSupported(target RuntimeTarget, cli *client.Client, inspect *container.InspectResponse) error {
 	if inspect.HostConfig == nil {
 		return fmt.Errorf(`%w: 缺少容器网络配置`, ErrEgressUnsupported)
 	}
@@ -70,6 +102,14 @@ func (s *Service) ensureEgressSupported(inspect *container.InspectResponse) erro
 	}
 	if inspect.NetworkSettings == nil || len(inspect.NetworkSettings.Networks) == 0 {
 		return fmt.Errorf(`%w: 容器未加入可识别的网络`, ErrEgressUnsupported)
+	}
+	if inspectRunning(inspect) && (inspect.State == nil || inspect.State.Pid <= 0) {
+		return fmt.Errorf(`%w: 无法获取容器网络命名空间进程`, ErrEgressUnsupported)
+	}
+	if defaultEgressEngine(target.Kind) == egressEngineDocker && cli != nil {
+		if err := validateEgressNetworks(context.Background(), cli, inspect); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -145,6 +185,13 @@ func inspectRunning(inspect *container.InspectResponse) bool {
 	return inspect.State != nil && inspect.State.Running
 }
 
+func inspectPID(inspect *container.InspectResponse) int {
+	if inspect.State == nil || !inspect.State.Running {
+		return 0
+	}
+	return inspect.State.Pid
+}
+
 func egressContainerName(inspect *container.InspectResponse) string {
 	return strings.TrimPrefix(strings.TrimSpace(inspect.Name), `/`)
 }
@@ -153,14 +200,73 @@ func isLocalEgressEndpoint(endpoint string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(endpoint)), `unix://`)
 }
 
-func ensureFirewallTools(ips egressIPs) error {
-	if len(ips.v4) > 0 && !commandExists(`iptables`) {
-		return fmt.Errorf(`宿主机缺少 iptables，无法下发 IPv4 出站隔离规则`)
+// validateEgressTarget 按引擎创建临时客户端并校验网络能力；Docker 专属校验
+// 只在 Docker 分支执行，其他引擎使用 netns 规则。
+func (s *Service) validateEgressTarget(target RuntimeTarget, inspect *container.InspectResponse) error {
+	var cli *client.Client
+	if defaultEgressEngine(target.Kind) == egressEngineDocker {
+		var err error
+		cli, err = newClientAt(target.Endpoint)
+		if err != nil {
+			return fmt.Errorf(`连接 Docker 引擎失败: %w`, err)
+		}
+		defer func() { _ = cli.Close() }()
 	}
-	if len(ips.v6) > 0 && !commandExists(`ip6tables`) {
-		return fmt.Errorf(`宿主机缺少 ip6tables，无法下发 IPv6 出站隔离规则`)
+	return s.ensureEgressSupported(target, cli, inspect)
+}
+
+// egressPolicyTags 返回当前策略及相关旧备注：用于升级后同时清理旧规则。
+func egressPolicyTags(policy *containerdata.EgressPolicy, engine, name string) []string {
+	seen := make(map[string]struct{}, 4)
+	out := make([]string, 0, 4)
+	appendTag := func(tag string) {
+		tag = strings.TrimSpace(tag)
+		if tag == `` {
+			return
+		}
+		if _, ok := seen[tag]; ok {
+			return
+		}
+		seen[tag] = struct{}{}
+		out = append(out, tag)
 	}
-	return nil
+	if policy != nil {
+		appendTag(policy.RuleTag)
+	}
+	appendTag(egressRuleTag(engine, name))
+	if defaultEgressEngine(engine) == egressEngineDocker {
+		appendTag(legacyEgressRuleTag(name))
+	}
+	return out
+}
+
+func normalizeEgressEngine(engine string) string {
+	return strings.ToLower(strings.TrimSpace(engine))
+}
+
+// defaultEgressEngine 把历史空值视为 Docker；用于落库与前端默认展示。
+func defaultEgressEngine(engine string) string {
+	if normalized := normalizeEgressEngine(engine); normalized != `` {
+		return normalized
+	}
+	return egressEngineDocker
+}
+
+func egressEngineLabel(engine string) string {
+	switch defaultEgressEngine(engine) {
+	case egressEngineDocker:
+		return `Docker`
+	case `kiri`:
+		return `Kiri`
+	case `podman`:
+		return `Podman`
+	case `nerdctl`:
+		return `nerdctl`
+	case `lxc`:
+		return `LXC`
+	default:
+		return engine
+	}
 }
 
 func egressMessage(running bool, ips egressIPs) string {
@@ -173,8 +279,14 @@ func egressMessage(running bool, ips egressIPs) string {
 	return `已按 IPv4/IPv6 地址下发规则；外部访问容器映射端口不受影响`
 }
 
-// egressRuleTag 由容器名生成稳定规则备注，避免容器重建/IP 变化后无法定位旧规则。
-func egressRuleTag(name string) string {
+// egressRuleTag 由引擎与容器名生成稳定规则备注，避免同名容器跨引擎互相误删。
+func egressRuleTag(engine, name string) string {
+	sum := sha256.Sum256([]byte(defaultEgressEngine(engine) + "\x00" + name))
+	return egressRulePrefix + hex.EncodeToString(sum[:8])
+}
+
+// legacyEgressRuleTag 旧版只对 Docker 容器名取哈希；升级后用于清理残留规则。
+func legacyEgressRuleTag(name string) string {
 	sum := sha256.Sum256([]byte(egressEngineDocker + "\x00" + name))
 	return egressRulePrefix + hex.EncodeToString(sum[:8])
 }

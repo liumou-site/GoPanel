@@ -9,17 +9,46 @@ import (
 )
 
 func TestEgressRuleTagStableAndDistinct(t *testing.T) {
-	a := egressRuleTag(`web-1`)
-	b := egressRuleTag(`web-1`)
-	c := egressRuleTag(`web-2`)
+	a := egressRuleTag(`docker`, `web-1`)
+	b := egressRuleTag(`docker`, `web-1`)
+	c := egressRuleTag(`docker`, `web-2`)
+	k := egressRuleTag(`kiri`, `web-1`)
 	if a != b {
-		t.Fatalf(`同名容器规则备注应稳定: %s != %s`, a, b)
+		t.Fatalf(`同引擎同名容器规则备注应稳定: %s != %s`, a, b)
 	}
 	if a == c {
-		t.Fatalf(`不同容器规则备注不应相同: %s == %s`, a, c)
+		t.Fatalf(`同一引擎不同容器规则备注不应相同: %s == %s`, a, c)
+	}
+	if a == k {
+		t.Fatalf(`同名容器跨引擎规则备注不应相同: %s == %s`, a, k)
+	}
+	if legacy := legacyEgressRuleTag(`web-1`); legacy != a {
+		t.Fatalf(`Docker 新备注应与旧版兼容以便清理: %s != %s`, legacy, a)
 	}
 	if len(a) <= len(egressRulePrefix) || a[:len(egressRulePrefix)] != egressRulePrefix {
 		t.Fatalf(`规则备注前缀异常: %s`, a)
+	}
+}
+
+func TestEgressEngineNormalize(t *testing.T) {
+	cases := map[string]string{
+		`  `:      ``,
+		`DOCKER`:  `docker`,
+		` Kiri `:  `kiri`,
+		`Podman`:  `podman`,
+		`nerdctl`: `nerdctl`,
+		`LXC`:     `lxc`,
+	}
+	for in, want := range cases {
+		if got := normalizeEgressEngine(in); got != want {
+			t.Fatalf(`normalizeEgressEngine(%q) = %q，期望 %q`, in, got, want)
+		}
+	}
+	if got := defaultEgressEngine(``); got != `docker` {
+		t.Fatalf(`空引擎默认应为 Docker: %q`, got)
+	}
+	if got := egressEngineLabel(`KIRI`); got != `Kiri` {
+		t.Fatalf(`引擎展示名异常: %q`, got)
 	}
 }
 

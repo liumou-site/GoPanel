@@ -16,3 +16,16 @@ type BoolItemParams struct {
 	Runtime    bool   // 引擎实际生效的值
 	Note       string // 一致时的一句话说明
 }
+
+// EgressRuleParams 单次出站隔离规则下发参数。
+//
+// 参数过多会影响调用处可读性，统一收敛为结构体：PID 为 0 表示宿主机链，
+// 大于 0 表示进入该容器 netns；Suffix 区分 IPv4 /32 与 IPv6 /128 的掩码。
+type EgressRuleParams struct {
+	PID    int    // 0=宿主机链；>0=容器 netns 进程号
+	Bin    string // iptables / ip6tables
+	Chain  string // 目标链，如 DOCKER-USER / OUTPUT
+	Tag    string // 规则备注，用于后续清理
+	IPs    []string
+	Suffix string // /32 或 /128
+}

@@ -20,7 +20,7 @@ type ContainerEgressRequest struct {
 // ContainerEgress 开启/关闭容器主动出站隔离。
 //
 // @Summary 容器主动出站隔离
-// @Description 只阻断容器主动发起的新连接（conntrack NEW），不影响外部访问容器映射端口；仅支持 Docker bridge 网络
+// @Description 只阻断容器主动发起的新连接（conntrack NEW），不影响外部访问容器映射端口；支持 Docker、Kiri、Podman、nerdctl、LXC 本地容器
 // @Tags container
 // @Accept json
 // @Produce json

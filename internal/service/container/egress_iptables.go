@@ -1,22 +1,29 @@
-// egress_iptables.go 容器出站隔离的宿主机防火墙操作。
+// egress_iptables.go 容器出站隔离的防火墙操作。
 //
-// 规则位置：DOCKER-USER 链（Docker 在 FORWARD 中保留给用户的链，重启 Docker
-// 不会清空该链中的自定义规则，但 daemon 重启/宿主重启后仍由服务层对账）。
-// 仅匹配源地址=容器 IP 且 conntrack 状态为 NEW 的包，ESTABLISHED/RELATED 放行，
-// 因此外部访问映射端口的回包不受影响。
+// Docker 使用宿主机 DOCKER-USER 链（Docker 在 FORWARD 中保留给用户的链，
+// 重启 Docker 不会清空自定义规则，宿主重启后仍由服务层对账）。
+// Kiri / Podman / nerdctl / LXC 使用容器网络命名空间 OUTPUT 链：这些引擎的
+// bridge 可能关闭 nf_call_iptables（Kiri 默认如此），宿主机 FORWARD 规则看不到
+// 容器发出的包；进入 netns 操作则不受引擎网络实现影响。
+//
+// 两条路径都只匹配源地址=容器 IP 且 conntrack 状态为 NEW 的包，
+// ESTABLISHED/RELATED 放行，因此外部访问映射端口的回包不受影响。
 package container
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os/exec"
-	"sort"
 	"strconv"
 	"strings"
+
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 )
 
 const (
 	egressFirewallChain = `DOCKER-USER`
+	egressNetnsChain    = `OUTPUT`
 	egressFirewallWait  = `5`
 )
 
@@ -25,62 +32,150 @@ func commandExists(name string) bool {
 	return err == nil
 }
 
-func addEgressRules(tag string, ips egressIPs) error {
+// ensureEgressPrerequisites 校验规则下发所需的命令。
+// Docker 走宿主机链；其他引擎进入容器 netns，因此还需要 nsenter。
+func ensureEgressPrerequisites(engine string, pid int, ips egressIPs) error {
+	if len(ips.v4) > 0 && !commandExists(`iptables`) {
+		return fmt.Errorf(`宿主机缺少 iptables，无法下发 IPv4 出站隔离规则`)
+	}
+	if len(ips.v6) > 0 && !commandExists(`ip6tables`) {
+		return fmt.Errorf(`宿主机缺少 ip6tables，无法下发 IPv6 出站隔离规则`)
+	}
+	if defaultEgressEngine(engine) != egressEngineDocker && pid > 0 && !commandExists(`nsenter`) {
+		return fmt.Errorf(`宿主机缺少 nsenter，无法进入容器网络命名空间`)
+	}
+	return nil
+}
+
+// addEgressRules 按引擎选择规则位置：Docker 走 DOCKER-USER，其余走容器 netns OUTPUT。
+func addEgressRules(engine string, pid int, tag string, ips egressIPs) error {
+	if defaultEgressEngine(engine) == egressEngineDocker {
+		return addHostEgressRules(tag, ips)
+	}
+	if pid <= 0 {
+		return fmt.Errorf(`容器网络命名空间进程不可用`)
+	}
+	return addNetnsEgressRules(pid, tag, ips)
+}
+
+func addHostEgressRules(tag string, ips egressIPs) error {
 	if len(ips.v4) > 0 {
-		if err := addEgressRulesFor(`iptables`, tag, ips.v4, `/32`); err != nil {
+		p := containerdata.EgressRuleParams{PID: 0, Bin: `iptables`, Chain: egressFirewallChain, Tag: tag, IPs: ips.v4, Suffix: `/32`}
+		if err := addEgressRulesFor(p); err != nil {
 			return err
 		}
 	}
 	if len(ips.v6) > 0 {
-		if err := addEgressRulesFor(`ip6tables`, tag, ips.v6, `/128`); err != nil {
+		p := containerdata.EgressRuleParams{PID: 0, Bin: `ip6tables`, Chain: egressFirewallChain, Tag: tag, IPs: ips.v6, Suffix: `/128`}
+		if err := addEgressRulesFor(p); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func addEgressRulesFor(bin, tag string, ips []string, suffix string) error {
-	for _, ip := range ips {
+func addNetnsEgressRules(pid int, tag string, ips egressIPs) error {
+	if len(ips.v4) > 0 {
+		p := containerdata.EgressRuleParams{PID: pid, Bin: `iptables`, Chain: egressNetnsChain, Tag: tag, IPs: ips.v4, Suffix: `/32`}
+		if err := addEgressRulesFor(p); err != nil {
+			return err
+		}
+	}
+	if len(ips.v6) > 0 {
+		p := containerdata.EgressRuleParams{PID: pid, Bin: `ip6tables`, Chain: egressNetnsChain, Tag: tag, IPs: ips.v6, Suffix: `/128`}
+		if err := addEgressRulesFor(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func addEgressRulesFor(p containerdata.EgressRuleParams) error {
+	for _, ip := range p.IPs {
 		args := []string{
 			`-w`, egressFirewallWait,
-			`-I`, egressFirewallChain, `1`,
-			`-s`, ip + suffix,
+			`-I`, p.Chain, `1`,
+			`-s`, ip + p.Suffix,
 			`-m`, `conntrack`, `--ctstate`, `NEW`,
-			`-m`, `comment`, `--comment`, tag,
+			`-m`, `comment`, `--comment`, p.Tag,
 			`-j`, `DROP`,
 		}
-		if err := runFirewall(bin, args...); err != nil {
+		if err := runFirewall(p.PID, p.Bin, args...); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func removeEgressRules(tag string) error {
+// removeEgressRules 清理一组备注对应的规则；Docker 清宿主机链，其他引擎清 netns。
+// 多个备注（新/旧/legacy）逐个尝试，最后合并错误。
+func removeEgressRules(engine string, pid int, tags ...string) error {
+	var errs []error
+	for _, tag := range tags {
+		tag = strings.TrimSpace(tag)
+		if tag == `` {
+			continue
+		}
+		if defaultEgressEngine(engine) == egressEngineDocker {
+			if err := removeHostEgressRules(tag); err != nil {
+				errs = append(errs, err)
+			}
+			continue
+		}
+		if pid > 0 {
+			if err := removeNetnsEgressRules(pid, tag); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func removeHostEgressRules(tag string) error {
 	for _, bin := range []string{`iptables`, `ip6tables`} {
 		if !commandExists(bin) {
 			continue
 		}
-		nums, err := egressRuleNumbers(bin, tag)
+		nums, err := egressRuleNumbers(0, bin, egressFirewallChain, tag)
 		if err != nil {
 			if firewallChainMissing(err) {
 				continue
 			}
 			return err
 		}
-		if err := deleteFirewallRules(bin, nums); err != nil {
+		if err := deleteFirewallRules(0, bin, egressFirewallChain, nums); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func cleanupOrphanEgressRules(active map[string]struct{}) error {
+func removeNetnsEgressRules(pid int, tag string) error {
 	for _, bin := range []string{`iptables`, `ip6tables`} {
 		if !commandExists(bin) {
 			continue
 		}
-		entries, err := listEgressRules(bin)
+		nums, err := egressRuleNumbers(pid, bin, egressNetnsChain, tag)
+		if err != nil {
+			if firewallChainMissing(err) {
+				continue
+			}
+			return err
+		}
+		if err := deleteFirewallRules(pid, bin, egressNetnsChain, nums); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// cleanupOrphanHostEgressRules 清理 Docker 宿主机链中数据库已无对应策略的规则。
+func cleanupOrphanHostEgressRules(active map[string]struct{}) error {
+	for _, bin := range []string{`iptables`, `ip6tables`} {
+		if !commandExists(bin) {
+			continue
+		}
+		entries, err := listEgressRules(0, bin, egressFirewallChain)
 		if err != nil {
 			if firewallChainMissing(err) {
 				continue
@@ -93,107 +188,28 @@ func cleanupOrphanEgressRules(active map[string]struct{}) error {
 				orphan = append(orphan, entry.num)
 			}
 		}
-		if err := deleteFirewallRules(bin, orphan); err != nil {
+		if err := deleteFirewallRules(0, bin, egressFirewallChain, orphan); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-type egressRuleEntry struct {
-	num int
-	tag string
-}
-
-func egressRuleNumbers(bin, tag string) ([]int, error) {
-	lines, err := listFirewallChain(bin)
-	if err != nil {
-		return nil, err
-	}
-	var nums []int
-	ordinal := 0
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, `-A `+egressFirewallChain+` `) {
-			continue
-		}
-		ordinal++
-		if strings.Contains(line, tag) {
-			nums = append(nums, ordinal)
-		}
-	}
-	return nums, nil
-}
-
-func listEgressRules(bin string) ([]egressRuleEntry, error) {
-	lines, err := listFirewallChain(bin)
-	if err != nil {
-		return nil, err
-	}
-	var entries []egressRuleEntry
-	ordinal := 0
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, `-A `+egressFirewallChain+` `) {
-			continue
-		}
-		ordinal++
-		tag := extractEgressTag(line)
-		if tag != `` {
-			entries = append(entries, egressRuleEntry{num: ordinal, tag: tag})
-		}
-	}
-	return entries, nil
-}
-
-func extractEgressTag(line string) string {
-	idx := strings.Index(line, egressRulePrefix)
-	if idx < 0 {
-		return ``
-	}
-	tail := line[idx:]
-	end := len(tail)
-	for i, ch := range tail {
-		if ch == ' ' || ch == '"' || ch == '\'' {
-			end = i
-			break
-		}
-	}
-	return tail[:end]
-}
-
-func listFirewallChain(bin string) ([]string, error) {
-	args := []string{`-w`, egressFirewallWait, `-S`, egressFirewallChain}
-	out, err := runFirewallOutput(bin, args...)
-	if err != nil {
-		return nil, err
-	}
-	return strings.Split(strings.TrimSpace(out), "\n"), nil
-}
-
-func deleteFirewallRules(bin string, nums []int) error {
-	if len(nums) == 0 {
-		return nil
-	}
-	sort.Sort(sort.Reverse(sort.IntSlice(nums)))
-	for _, num := range nums {
-		args := []string{`-w`, egressFirewallWait, `-D`, egressFirewallChain, strconv.Itoa(num)}
-		if err := runFirewall(bin, args...); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func runFirewall(bin string, args ...string) error {
-	_, err := runFirewallOutput(bin, args...)
+func runFirewall(pid int, bin string, args ...string) error {
+	_, err := runFirewallOutput(pid, bin, args...)
 	return err
 }
 
-func runFirewallOutput(bin string, args ...string) (string, error) {
+func runFirewallOutput(pid int, bin string, args ...string) (string, error) {
+	command := bin
+	commandArgs := append([]string(nil), args...)
+	if pid > 0 {
+		command = `nsenter`
+		commandArgs = append([]string{`-t`, strconv.Itoa(pid), `-n`, `--`, bin}, commandArgs...)
+	}
 	var stderr bytes.Buffer
-	// #nosec G204 -- bin 仅来自本文件固定常量 iptables/ip6tables，参数逐个传递，不经过 shell。
-	cmd := exec.Command(bin, args...)
+	// #nosec G204 -- bin 仅来自本文件固定常量 iptables/ip6tables；nsenter 只接数值 PID。
+	cmd := exec.Command(command, commandArgs...)
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
@@ -201,7 +217,7 @@ func runFirewallOutput(bin string, args ...string) (string, error) {
 		if msg == `` {
 			msg = strings.TrimSpace(string(out))
 		}
-		return ``, fmt.Errorf(`%s %s 执行失败: %w %s`, bin, strings.Join(args, ` `), err, msg)
+		return ``, fmt.Errorf(`%s %s 执行失败: %w %s`, command, strings.Join(commandArgs, ` `), err, msg)
 	}
 	return string(out), nil
 }

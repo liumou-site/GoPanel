@@ -29,6 +29,15 @@ esac
 exit 0
 `
 
+// fakeNsenterScript 模拟 nsenter：记录调用并把后续命令交给 PATH 中的假 iptables。
+const fakeNsenterScript = `#!/bin/sh
+printf 'nsenter|%s\n' "$*" >> "$FAKE_FW_LOG"
+if [ "$1" = "-t" ]; then
+  shift 4
+fi
+exec "$@"
+`
+
 // installFakeFirewall 安装假防火墙命令，返回调用日志路径。
 func installFakeFirewall(t *testing.T, rules4, rules6 string) string {
 	t.Helper()
@@ -47,6 +56,9 @@ func installFakeFirewall(t *testing.T, rules4, rules6 string) string {
 		if err := os.WriteFile(scriptPath, []byte(fakeFirewallScript), 0o755); err != nil {
 			t.Fatalf(`写入假 %s 失败: %v`, name, err)
 		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, `nsenter`), []byte(fakeNsenterScript), 0o755); err != nil {
+		t.Fatalf(`写入假 nsenter 失败: %v`, err)
 	}
 	t.Setenv(`PATH`, dir+string(os.PathListSeparator)+os.Getenv(`PATH`))
 	t.Setenv(`FAKE_FW_LOG`, logPath)
@@ -76,7 +88,7 @@ func TestAddEgressRulesArgs(t *testing.T) {
 	logPath := installFakeFirewall(t, ``, ``)
 	tag := `gopanel-egress:testtag`
 	ips := egressIPs{v4: []string{`10.0.0.1`, `10.0.0.2`}, v6: []string{`fd00::1`}}
-	if err := addEgressRules(tag, ips); err != nil {
+	if err := addEgressRules(`docker`, 0, tag, ips); err != nil {
 		t.Fatalf(`下发规则不应报错: %v`, err)
 	}
 	lines := readFakeFirewallLog(t, logPath)
@@ -110,7 +122,7 @@ func TestAddEgressRulesPrefersIPv4Error(t *testing.T) {
 	logPath := installFakeFirewall(t, ``, ``)
 	t.Setenv(`FAKE_FW_FAIL`, `1`)
 	t.Setenv(`FAKE_FW_ERROR`, `permission denied`)
-	err := addEgressRules(`tag`, egressIPs{v4: []string{`10.0.0.1`}, v6: []string{`fd00::1`}})
+	err := addEgressRules(`docker`, 0, `tag`, egressIPs{v4: []string{`10.0.0.1`}, v6: []string{`fd00::1`}})
 	if err == nil || !strings.Contains(err.Error(), `permission denied`) {
 		t.Fatalf(`应透出防火墙失败原因: %v`, err)
 	}
@@ -129,7 +141,7 @@ func TestRemoveEgressRulesByOrdinal(t *testing.T) {
 		`-A DOCKER-USER -m comment --comment "gopanel-egress:one" -j DROP`,
 	}, "\n")
 	logPath := installFakeFirewall(t, rules4, ``)
-	if err := removeEgressRules(`gopanel-egress:one`); err != nil {
+	if err := removeEgressRules(`docker`, 0, `gopanel-egress:one`); err != nil {
 		t.Fatalf(`清理规则不应报错: %v`, err)
 	}
 	lines := readFakeFirewallLog(t, logPath)
@@ -163,7 +175,7 @@ func TestCleanupOrphanEgressRules(t *testing.T) {
 	}, "\n")
 	logPath := installFakeFirewall(t, rules4, ``)
 	active := map[string]struct{}{`gopanel-egress:keep`: {}}
-	if err := cleanupOrphanEgressRules(active); err != nil {
+	if err := cleanupOrphanHostEgressRules(active); err != nil {
 		t.Fatalf(`清理孤儿规则不应报错: %v`, err)
 	}
 	lines := readFakeFirewallLog(t, logPath)
@@ -190,13 +202,13 @@ func TestCleanupOrphanEgressRules(t *testing.T) {
 // TestEnsureFirewallToolsMissing 缺少对应协议命令时必须拒绝下发，不能静默失败。
 func TestEnsureFirewallToolsMissing(t *testing.T) {
 	t.Setenv(`PATH`, t.TempDir())
-	if err := ensureFirewallTools(egressIPs{v4: []string{`10.0.0.1`}}); err == nil || !strings.Contains(err.Error(), `iptables`) {
+	if err := ensureEgressPrerequisites(`docker`, 0, egressIPs{v4: []string{`10.0.0.1`}}); err == nil || !strings.Contains(err.Error(), `iptables`) {
 		t.Fatalf(`缺少 iptables 应报错: %v`, err)
 	}
-	if err := ensureFirewallTools(egressIPs{v6: []string{`fd00::1`}}); err == nil || !strings.Contains(err.Error(), `ip6tables`) {
+	if err := ensureEgressPrerequisites(`docker`, 0, egressIPs{v6: []string{`fd00::1`}}); err == nil || !strings.Contains(err.Error(), `ip6tables`) {
 		t.Fatalf(`缺少 ip6tables 应报错: %v`, err)
 	}
-	if err := ensureFirewallTools(egressIPs{}); err != nil {
+	if err := ensureEgressPrerequisites(`docker`, 0, egressIPs{}); err != nil {
 		t.Fatalf(`无地址时不应检查命令: %v`, err)
 	}
 }
@@ -224,13 +236,97 @@ func TestRemoveAndCleanupIgnoreMissingChain(t *testing.T) {
 	logPath := installFakeFirewall(t, ``, ``)
 	t.Setenv(`FAKE_FW_FAIL`, `1`)
 	t.Setenv(`FAKE_FW_ERROR`, `iptables: No chain/target/match by that name.`)
-	if err := removeEgressRules(`tag`); err != nil {
+	if err := removeEgressRules(`docker`, 0, `tag`); err != nil {
 		t.Fatalf(`链不存在时 remove 应跳过: %v`, err)
 	}
-	if err := cleanupOrphanEgressRules(map[string]struct{}{}); err != nil {
+	if err := cleanupOrphanHostEgressRules(map[string]struct{}{}); err != nil {
 		t.Fatalf(`链不存在时 cleanup 应跳过: %v`, err)
 	}
 	if lines := readFakeFirewallLog(t, logPath); len(lines) != 4 {
 		t.Fatalf(`两个命令各查一次 iptables/ip6tables，实际 %d 次: %v`, len(lines), lines)
+	}
+}
+
+// TestAddNetnsEgressRulesArgs 非 Docker 引擎必须在容器 netns 的 OUTPUT 链下发规则。
+func TestAddNetnsEgressRulesArgs(t *testing.T) {
+	logPath := installFakeFirewall(t, ``, ``)
+	tag := `gopanel-egress:podman`
+	ips := egressIPs{v4: []string{`10.88.0.2`}, v6: []string{`fd00::2`}}
+	if err := addEgressRules(`podman`, 4242, tag, ips); err != nil {
+		t.Fatalf(`netns 下发规则不应报错: %v`, err)
+	}
+	lines := readFakeFirewallLog(t, logPath)
+	var ns []string
+	for _, line := range lines {
+		if strings.HasPrefix(line, `nsenter|`) {
+			ns = append(ns, line)
+		}
+	}
+	if len(ns) != 2 {
+		t.Fatalf(`应通过 nsenter 执行 2 条规则，实际 %d: %v`, len(ns), lines)
+	}
+	want := []struct {
+		bin, cidr string
+	}{
+		{`iptables`, `10.88.0.2/32`},
+		{`ip6tables`, `fd00::2/128`},
+	}
+	for i, exp := range want {
+		prefix := `nsenter|-t 4242 -n -- ` + exp.bin + ` -w 5 -I OUTPUT 1 -s ` + exp.cidr
+		if !strings.HasPrefix(ns[i], prefix) {
+			t.Fatalf(`第 %d 条 netns 命令前缀异常: %s`, i+1, ns[i])
+		}
+		for _, part := range []string{`-m conntrack --ctstate NEW`, `--comment ` + tag, `-j DROP`} {
+			if !strings.Contains(ns[i], part) {
+				t.Fatalf(`第 %d 条 netns 命令缺少 %q: %s`, i+1, part, ns[i])
+			}
+		}
+	}
+}
+
+// TestRemoveNetnsEgressRulesByOrdinal netns 规则按 OUTPUT 链序号倒序删除。
+func TestRemoveNetnsEgressRulesByOrdinal(t *testing.T) {
+	rules4 := strings.Join([]string{
+		`-P OUTPUT ACCEPT`,
+		`-A OUTPUT -j ACCEPT`,
+		`-A OUTPUT -m comment --comment "gopanel-egress:k" -j DROP`,
+		`-A OUTPUT -m comment --comment other -j DROP`,
+		`-A OUTPUT -m comment --comment "gopanel-egress:k" -j DROP`,
+	}, "\n")
+	logPath := installFakeFirewall(t, rules4, ``)
+	if err := removeEgressRules(`nerdctl`, 4242, `gopanel-egress:k`); err != nil {
+		t.Fatalf(`netns 清理规则不应报错: %v`, err)
+	}
+	lines := readFakeFirewallLog(t, logPath)
+	var deletes []string
+	for _, line := range lines {
+		if strings.HasPrefix(line, `nsenter|`) && strings.Contains(line, ` -D OUTPUT `) {
+			deletes = append(deletes, line)
+		}
+	}
+	want := []string{
+		`nsenter|-t 4242 -n -- iptables -w 5 -D OUTPUT 4`,
+		`nsenter|-t 4242 -n -- iptables -w 5 -D OUTPUT 2`,
+	}
+	if len(deletes) != len(want) {
+		t.Fatalf(`应删除 2 条 netns 规则，实际 %d: %v`, len(deletes), deletes)
+	}
+	for i := range want {
+		if deletes[i] != want[i] {
+			t.Fatalf(`第 %d 次 netns 删除 = %q，期望 %q`, i+1, deletes[i], want[i])
+		}
+	}
+}
+
+// TestEnsureEgressPrerequisitesNetns nsenter 缺失时必须在非 Docker 引擎上拒绝下发。
+func TestEnsureEgressPrerequisitesNetns(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, `iptables`), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatalf(`写入假 iptables 失败: %v`, err)
+	}
+	t.Setenv(`PATH`, dir)
+	err := ensureEgressPrerequisites(`kiri`, 4242, egressIPs{v4: []string{`10.0.0.1`}})
+	if err == nil || !strings.Contains(err.Error(), `nsenter`) {
+		t.Fatalf(`缺少 nsenter 应报错: %v`, err)
 	}
 }

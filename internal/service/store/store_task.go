@@ -112,6 +112,7 @@ func (s *StoreService) dockerTaskSteps(tc *storeTaskContext) []tasksvc.Step {
 		return []tasksvc.Step{
 			{Name: `校验并渲染更新计划`, Fn: s.taskStepPlan(tc)},
 			{Name: `落盘编排与环境变量文件`, Fn: s.taskStepWriteFiles(tc)},
+			{Name: `准备 GoPanel 网络`, Fn: s.taskStepOfficialNetwork(tc)},
 			imageStep,
 			{Name: `重建容器`, Fn: s.taskStepDockerUpgradeStart(tc)},
 			{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
@@ -121,6 +122,7 @@ func (s *StoreService) dockerTaskSteps(tc *storeTaskContext) []tasksvc.Step {
 		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
 		{Name: `检查端口占用`, Fn: s.taskStepPortCheck(tc)},
 		{Name: `落盘编排与环境变量文件`, Fn: s.taskStepWriteFiles(tc)},
+		{Name: `准备 GoPanel 网络`, Fn: s.taskStepOfficialNetwork(tc)},
 		imageStep,
 		{Name: `准备挂载目录`, Fn: s.taskStepMounts(tc)},
 		{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},

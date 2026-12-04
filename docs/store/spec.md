@@ -690,10 +690,14 @@ start_period = 60                  # 启动宽限期秒（缺省 0）
 > ```toml
 > [[networks]]
 > name     = "gopanel-net"
-> subnet   = "172.30.0.0/16"     # Docker 默认分配池（172.17-172.31）之外
-> gateway  = "172.30.0.1"
+> subnet   = "10.99.0.0/16"     # 优先网段；被占用时回退 Docker 自动分配
+> gateway  = "10.99.0.1"
+> external = true                # 面板统一创建，编排只引用
 > official = true                # 面板补写标记；应用作者无需手写
 > ```
+>
+> 面板在安装前确保该网络存在，并把编排里**所有未使用 `network_mode` 的服务**
+> 显式接入；只写顶层 `networks:` 而不接服务，compose 仍会创建项目默认网络。
 >
 > 补写是**幂等**的：面板升级网段时替换自己补的那条（认 `official` 标记，也认
 > 「`gopanel-net` + 同一子网」的老描述），手写的声明一条不动；存量官方应用在

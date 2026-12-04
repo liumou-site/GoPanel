@@ -124,6 +124,12 @@ func parseStoreNetworkPrefix(subnet string) (netip.Prefix, bool, error) {
 func renderStoreNetworks(nets []StoreNetwork, vars map[string]string) []StoreNetwork {
 	out := make([]StoreNetwork, 0, len(nets))
 	for _, n := range nets {
+		// 官方默认网络由面板在安装前统一创建，编排里始终按 external 引用，
+		// 避免第一个安装的项目「拥有」这条网络、卸载时把其它应用一起断网。
+		// 存量库里的旧声明可能没有 external，这里在校验后统一归一化。
+		if n.Official {
+			n.External = true
+		}
 		n.Name = RenderStoreTemplate(n.Name, vars)
 		n.Driver = RenderStoreTemplate(n.Driver, vars)
 		n.Subnet = RenderStoreTemplate(n.Subnet, vars)

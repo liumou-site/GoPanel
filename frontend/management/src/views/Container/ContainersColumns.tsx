@@ -137,20 +137,15 @@ export function ContainersColumns(opts: {
       key: "egress",
       width: 100,
       render: (_, r) => {
-        const docker = !r.engine || r.engine === "docker";
         return (
           <Tooltip
-            title={
-              docker
-                ? "关闭后恢复容器主动访问外部；开启后仅保留外部访问容器的入站连接"
-                : `${engineName(r.engine)} 容器暂不支持该隔离方式`
-            }
+            title={`${engineName(r.engine)}：关闭后恢复容器主动访问外部；开启后仅保留外部访问容器的入站连接`}
           >
             <Switch
               size="small"
               checked={!!r.egress_blocked}
               loading={egressLoadingId === r.id}
-              disabled={!docker || egressLoadingId === r.id}
+              disabled={egressLoadingId === r.id}
               checkedChildren="禁止"
               unCheckedChildren="允许"
               onChange={(checked) => onEgressChange(r, checked)}

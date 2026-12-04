@@ -43,9 +43,11 @@ type egressInspectSpec struct {
 	running   bool
 	networkID string
 	ipv4      string
+	pid       int
 }
 
 // egressInspect 构造容器检查结果；networkID 为空表示容器未挂网络。
+// 运行中的容器默认给一个非零 PID，非 Docker 引擎需要用它进入 netns。
 func egressInspect(spec egressInspectSpec) *mobycontainer.InspectResponse {
 	networks := map[string]*network.EndpointSettings{}
 	if spec.networkID != `` {
@@ -55,10 +57,14 @@ func egressInspect(spec egressInspectSpec) *mobycontainer.InspectResponse {
 		}
 		networks[`bridge`] = ep
 	}
+	pid := spec.pid
+	if spec.running && pid == 0 {
+		pid = 4242
+	}
 	return &mobycontainer.InspectResponse{
 		ID:         spec.id,
 		Name:       `/` + spec.name,
-		State:      &mobycontainer.State{Running: spec.running},
+		State:      &mobycontainer.State{Running: spec.running, Pid: pid},
 		HostConfig: &mobycontainer.HostConfig{NetworkMode: `bridge`},
 		NetworkSettings: &mobycontainer.NetworkSettings{
 			Networks: networks,
@@ -84,7 +90,7 @@ func TestEgressPolicyRef(t *testing.T) {
 	}
 }
 
-// TestEnsureEgressSupported 只允许具备独立网络命名空间的 Docker bridge 容器。
+// TestEnsureEgressSupported 只允许具备独立网络命名空间的容器；网络驱动校验仅 Docker 执行。
 func TestEnsureEgressSupported(t *testing.T) {
 	base := egressInspect(egressInspectSpec{id: `c1`, name: `web`, running: true, networkID: `n1`, ipv4: `172.17.0.2`})
 	cases := []struct {
@@ -105,7 +111,7 @@ func TestEnsureEgressSupported(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := (&Service{}).ensureEgressSupported(tc.inspect)
+			err := (&Service{}).ensureEgressSupported(RuntimeTarget{Kind: `docker`}, nil, tc.inspect)
 			if tc.wantErr {
 				if !errors.Is(err, ErrEgressUnsupported) {
 					t.Fatalf(`应返回 ErrEgressUnsupported，实际 %v`, err)
@@ -202,7 +208,7 @@ func TestValidateEgressNetworks(t *testing.T) {
 	}
 }
 
-// TestFillContainerEgress 只给 Docker（含空引擎默认值）容器打标，不污染其他引擎。
+// TestFillContainerEgress 按 (engine, container_name) 给全部引擎容器打标，空引擎按 Docker 兼容。
 func TestFillContainerEgress(t *testing.T) {
 	newEgressDB(t)
 	repo := containerrepo.NewEgressRepo()
@@ -225,7 +231,7 @@ func TestFillContainerEgress(t *testing.T) {
 		{Name: `web-c`, Engine: `docker`},
 	}
 	(&Service{}).FillContainerEgress(items)
-	want := []bool{true, false, true, true, true, false}
+	want := []bool{true, true, true, true, true, false}
 	for i, exp := range want {
 		if items[i].EgressBlocked != exp {
 			t.Fatalf(`items[%d].EgressBlocked = %v，期望 %v（%+v）`, i, items[i].EgressBlocked, exp, items[i])
@@ -257,7 +263,7 @@ func TestSetContainerEgressRunningContainer(t *testing.T) {
 	if err != nil || policy == nil {
 		t.Fatalf(`策略应已落库: policy=%+v err=%v`, policy, err)
 	}
-	if policy.IPv4 != `172.17.0.2` || policy.RuleTag != egressRuleTag(`egress-run`) {
+	if policy.IPv4 != `172.17.0.2` || policy.RuleTag != egressRuleTag(`docker`, `egress-run`) {
 		t.Fatalf(`运行中容器策略字段异常: %+v`, policy)
 	}
 	found := false
@@ -296,7 +302,7 @@ func TestSetContainerEgressStoppedContainer(t *testing.T) {
 	if err != nil || policy == nil {
 		t.Fatalf(`策略应已落库: policy=%+v err=%v`, policy, err)
 	}
-	if policy.ContainerID != `c-egress` || policy.RuleTag != egressRuleTag(`egress-demo`) {
+	if policy.ContainerID != `c-egress` || policy.RuleTag != egressRuleTag(`docker`, `egress-demo`) {
 		t.Fatalf(`策略字段异常: %+v`, policy)
 	}
 
@@ -373,7 +379,7 @@ func TestSyncContainerEgress(t *testing.T) {
 	if got.ContainerID != `c-egress` {
 		t.Fatalf(`同步后容器 ID 应更新: %+v`, got)
 	}
-	if got.RuleTag != egressRuleTag(`egress-demo`) {
+	if got.RuleTag != egressRuleTag(`docker`, `egress-demo`) {
 		t.Fatalf(`空备注应补成稳定规则备注: %+v`, got)
 	}
 }
@@ -442,7 +448,7 @@ func TestRenameContainerEgress(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf(`改名后策略应存在: policy=%+v err=%v`, got, err)
 	}
-	if got.RuleTag != egressRuleTag(`egress-new`) || got.ContainerID != `c-new` {
+	if got.RuleTag != egressRuleTag(`docker`, `egress-new`) || got.ContainerID != `c-new` {
 		t.Fatalf(`改名后策略字段异常: %+v`, got)
 	}
 }
