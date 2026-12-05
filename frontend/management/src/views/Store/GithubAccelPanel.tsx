@@ -1,5 +1,5 @@
 /**
- * 系统设置 — GitHub 加速
+ * 应用商店 — GitHub 加速
  * 仅影响应用商店 type=binary 且下载源为 GitHub 的应用：
  * API 解析 release 资产 → 内置/动态镜像测速 → 失败回落直连。
  */
@@ -39,7 +39,7 @@ const splitLines = (value: unknown) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-export default function GithubAccelTab() {
+export default function GithubAccelPanel() {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

@@ -4,7 +4,7 @@ import { request } from "@/api/client";
 import type {
   SystemHostnameInfo,
   SystemTimeState,
-  SystemTimeSyncTestResult,
+  SystemTimeSyncTestTaskResponse,
   SystemTimezoneInfo,
 } from "@/types/manager/settings/system";
 
@@ -67,9 +67,9 @@ export function applyTimeSync(servers?: string[]) {
   });
 }
 
-/** NTP 连通性测试（只查偏移，不改系统时间） */
+/** NTP 连通性测试（创建后台任务，返回 task_id 供任务进度轮询） */
 export function testNTPServer(server: string) {
-  return request<SystemTimeSyncTestResult>({
+  return request<SystemTimeSyncTestTaskResponse>({
     url: "/manager/settings/time_sync/test",
     method: "POST",
     data: { server },

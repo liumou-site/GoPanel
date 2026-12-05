@@ -88,6 +88,9 @@ type StoreOption struct {
 	Pattern     string              `json:"pattern"`      // 校验正则
 	Min         *float64            `json:"min"`          // 数值下限
 	Max         *float64            `json:"max"`          // 数值上限
+	MinLength   *int                `json:"min_length"`   // 密码最小长度（按字节；仅 password）
+	MaxLength   *int                `json:"max_length"`   // 密码最大长度（按字节；仅 password）
+	Charset     string              `json:"charset"`      // 密码允许字符集（空=不限，生成器默认字母数字）
 	Options     []StoreOptionChoice `json:"options"`      // 枚举候选项
 	VisibleWhen string              `json:"visible_when"` // 可见性依赖
 }
@@ -204,6 +207,9 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	}
 	spec.Networks = networks
 	spec.Options = normalizeOptions(raw.Options)
+	if err := validateStoreOptionConstraints(spec.Options); err != nil {
+		return nil, err
+	}
 	dev, err := resolveStoreDevChannel(raw.Dev, raw.DevTag)
 	if err != nil {
 		return nil, err

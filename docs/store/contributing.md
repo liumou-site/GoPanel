@@ -119,6 +119,8 @@ name        = "PASSWORD"
 label       = "登录密码"
 type        = "password"
 required    = true
+min_length  = 16
+charset     = "alphanumeric"
 description = "生产环境务必设置"
 
 [[options]]

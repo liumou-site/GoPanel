@@ -1,26 +1,14 @@
 /**
  * 系统设置 — 主机名 / 时区 / 时间同步
  *
- * - 主机名：优先 hostnamectl（无 systemd 回退 /etc/hostname + hostname），
- *   /etc/hosts 中 127.0.1.1 段旧名由后端同步替换（带备份）。
- * - 时区：下拉模糊搜索（AutoComplete），候选来自后端 zoneinfo 枚举
- *   （/manager/settings/timezone/list，Asia/Shanghai 置顶），不允许手动输入任意值。
- * - 时间同步：内置 SNTP 客户端查询 NTP 服务器（默认 ntp.aliyun.com，可自定义，
- *   最多 3 个）后校准系统时钟；时间同步卡见 SystemTimeCard.tsx。
+ * - 主机名：HostnameCard（hostnamectl，无 systemd 回退 /etc/hostname + hostname）
+ * - 时区：TimezoneCard（zoneinfo 枚举 + 模糊搜索，不允许任意输入）
+ * - 时间同步：SystemTimeCard（内置 SNTP 查询后校准；连通性测试走后台任务）
+ *
+ * 三个信息接口独立容错：任一接口失败时其余信息仍正常展示，避免一个异常
+ * 把主机名 / 时区 / 当前时间整块清空。
  */
-import {
-  Alert,
-  AutoComplete,
-  Button,
-  Card,
-  Descriptions,
-  Input,
-  Space,
-  Tag,
-  Typography,
-  message,
-} from "antd";
-import { ReloadOutlined, SaveOutlined } from "@ant-design/icons";
+import { Space, message } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import {
   applyTimeSync,
@@ -35,12 +23,20 @@ import {
 import type {
   SystemHostnameInfo,
   SystemTimeState,
-  SystemTimeSyncTestResult,
   SystemTimezoneInfo,
 } from "@/types/manager/settings/system";
+import type { TaskItem } from "@/types/task/response";
 import { reportError } from "@/utils/error";
-import SystemTimeCard from "./SystemTimeCard";
-import { useTimezoneOptions } from "./useTimezoneOptions";
+import HostnameCard from "@/views/Settings/HostnameCard";
+import SystemTimeCard from "@/views/Settings/SystemTimeCard";
+import TimeSyncTestModal from "@/views/Settings/TimeSyncTestModal";
+import TimezoneCard from "@/views/Settings/TimezoneCard";
+
+/** NTP 测试结束后的结果提示（成功摘要 / 失败原因由任务中心提供） */
+interface TestFeedback {
+  ok: boolean;
+  message: string;
+}
 
 export default function SystemTab() {
   const [hostname, setHostnameInfo] = useState<SystemHostnameInfo | null>(null);
@@ -49,46 +45,68 @@ export default function SystemTab() {
   const [loading, setLoading] = useState(false);
   const [acting, setActing] = useState("");
 
-  const [hostnameInput, setHostnameInput] = useState("");
-  const [timezoneInput, setTimezoneInput] = useState("");
   const [tzList, setTzList] = useState<string[]>([]);
-  const [tzSearch, setTzSearch] = useState("");
   const [ntpServers, setNtpServers] = useState<string[]>([]);
-  const [testResult, setTestResult] = useState<SystemTimeSyncTestResult | null>(
-    null,
-  );
-
-  /** 模糊搜索后的候选（无关键字时全量，上海置顶由后端保证） */
-  const timezoneOptions = useTimezoneOptions(tzList, tzSearch);
+  const [testTask, setTestTask] = useState<{
+    id: string;
+    server: string;
+  } | null>(null);
+  const [testFeedback, setTestFeedback] = useState<TestFeedback | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    try {
-      const [h, tz, t] = await Promise.all([
-        getSystemHostname(),
-        getSystemTimezone(),
-        getTimeSyncState(),
-      ]);
-      setHostnameInfo(h);
-      setTimezoneInfo(tz);
-      setTimeState(t);
-      setHostnameInput((prev) => (prev === "" ? h.static || "" : prev));
-      setTimezoneInput((prev) => (prev === "" ? tz.current || "" : prev));
-      setNtpServers((prev) =>
-        prev.length > 0 ? prev : t.settings?.servers || [],
-      );
-    } catch (err) {
-      message.error(reportError(err, "加载系统信息失败"));
-    } finally {
-      setLoading(false);
+    const [hRes, tzRes, tRes] = await Promise.allSettled([
+      getSystemHostname(),
+      getSystemTimezone(),
+      getTimeSyncState(),
+    ]);
+    const failed: string[] = [];
+    const reasons: unknown[] = [];
+    if (hRes.status === "fulfilled") {
+      setHostnameInfo(hRes.value);
+    } else {
+      failed.push("主机名");
+      reasons.push(hRes.reason);
     }
+    if (tzRes.status === "fulfilled") {
+      setTimezoneInfo(tzRes.value);
+    } else {
+      failed.push("时区");
+      reasons.push(tzRes.reason);
+    }
+    if (tRes.status === "fulfilled") {
+      const state = tRes.value;
+      setTimeState(state);
+      setNtpServers((prev) =>
+        prev.length > 0 ? prev : state.settings?.servers || [],
+      );
+    } else {
+      failed.push("时间同步");
+      reasons.push(tRes.reason);
+    }
+    if (failed.length > 0) {
+      const title =
+        failed.length === 3
+          ? "加载系统信息失败"
+          : `部分系统信息加载失败（${failed.join("、")}）`;
+      const text = reportError(reasons[0], title);
+      if (failed.length === 3) {
+        message.error(text);
+      } else {
+        message.warning(text);
+      }
+    }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
     load();
     listSystemTimezones()
       .then(setTzList)
-      .catch(() => setTzList([]));
+      .catch((err) => {
+        setTzList([]);
+        message.warning(reportError(err, "加载时区列表失败"));
+      });
   }, [load]);
 
   const act = async (name: string, fn: () => Promise<unknown>) => {
@@ -97,29 +115,19 @@ export default function SystemTab() {
       await fn();
       await load();
       message.success("操作成功");
-      return true;
     } catch (err) {
       message.error(reportError(err, "操作失败"));
-      return false;
     } finally {
       setActing("");
     }
   };
 
-  const saveHostname = () => {
-    if (!hostnameInput.trim()) {
-      message.warning("请输入主机名");
-      return;
-    }
-    void act("hostname", () => setSystemHostname(hostnameInput.trim()));
+  const saveHostname = (name: string) => {
+    void act("hostname", () => setSystemHostname(name));
   };
 
-  const saveTimezone = () => {
-    if (!timezoneInput.trim()) {
-      message.warning("请选择时区（IANA 名称，如 Asia/Shanghai）");
-      return;
-    }
-    void act("timezone", () => setSystemTimezone(timezoneInput.trim()));
+  const saveTimezone = (tz: string) => {
+    void act("timezone", () => setSystemTimezone(tz));
   };
 
   const syncTime = (withServers: boolean) => {
@@ -133,132 +141,72 @@ export default function SystemTab() {
   };
 
   const testServer = async () => {
-    if (ntpServers.length === 0 || !ntpServers[0].trim()) {
+    const server = ntpServers[0]?.trim();
+    if (!server) {
       message.warning("请先填写 NTP 服务器");
       return;
     }
     setActing("test");
     try {
-      setTestResult(await testNTPServer(ntpServers[0].trim()));
+      const res = await testNTPServer(server);
+      setTestFeedback(null);
+      setTestTask({ id: res.task_id, server });
     } catch (err) {
-      message.error(reportError(err, "测试失败"));
+      message.error(reportError(err, "创建测试任务失败"));
     } finally {
       setActing("");
     }
   };
 
+  /** 后台测试任务结束：成功摘要 / 失败原因写入卡片；弹窗保留结果由用户关闭 */
+  const handleTestDone = (task: TaskItem) => {
+    if (task.status === "success") {
+      setTestFeedback({
+        ok: true,
+        message: task.result || "NTP 服务器测试成功",
+      });
+      return;
+    }
+    setTestFeedback({
+      ok: false,
+      message:
+        task.status === "canceled"
+          ? "NTP 测试已取消"
+          : task.error_msg || "NTP 服务器测试失败",
+    });
+  };
+
   return (
     <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-      <Card
-        size="small"
-        title="主机名"
-        extra={
-          <Button
-            size="small"
-            icon={<ReloadOutlined />}
-            onClick={load}
-            loading={loading}
-          >
-            刷新
-          </Button>
-        }
-      >
-        <Descriptions size="small" column={2} bordered>
-          <Descriptions.Item label="静态主机名">
-            <Typography.Text className="ssh-mono" copyable>
-              {hostname?.static || "-"}
-            </Typography.Text>
-          </Descriptions.Item>
-          <Descriptions.Item label="内核当前名">
-            <Typography.Text className="ssh-mono" copyable>
-              {hostname?.transient || "-"}
-            </Typography.Text>
-            {hostname && !hostname.applied && (
-              <Tag style={{ marginLeft: 6 }}>与静态名不一致</Tag>
-            )}
-          </Descriptions.Item>
-        </Descriptions>
-        <Space.Compact style={{ marginTop: 12, width: "100%" }}>
-          <Input
-            placeholder="新主机名（如 server-01 或 panel.example.com）"
-            value={hostnameInput}
-            onChange={(e) => setHostnameInput(e.target.value)}
-            onPressEnter={saveHostname}
-            allowClear
-          />
-          <Button
-            type="primary"
-            icon={<SaveOutlined />}
-            loading={acting === "hostname"}
-            onClick={saveHostname}
-          >
-            保存
-          </Button>
-        </Space.Compact>
-        {hostname?.warnings.map((item) => (
-          <Alert
-            key={item}
-            type="info"
-            showIcon
-            style={{ marginTop: 8 }}
-            title={item}
-          />
-        ))}
-      </Card>
-
-      <Card size="small" title="时区">
-        <Descriptions size="small" column={2} bordered>
-          <Descriptions.Item label="当前时区">
-            <Typography.Text className="ssh-mono" copyable>
-              {timezone?.current || "-"}
-            </Typography.Text>
-            {timezone?.current && !timezone.applied && (
-              <Tag style={{ marginLeft: 6 }}>与 /etc/localtime 不一致</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="当前时间">
-            {time?.now || "-"}（{time?.timezone || timezone?.current || "-"}）
-          </Descriptions.Item>
-        </Descriptions>
-        <Space.Compact style={{ marginTop: 12, width: "100%" }}>
-          <AutoComplete
-            style={{ width: "100%" }}
-            placeholder="搜索时区（如 Shanghai、Tokyo、GMT）"
-            value={timezoneInput}
-            options={timezoneOptions}
-            onChange={(v) => {
-              setTimezoneInput(v);
-              setTzSearch(v);
-            }}
-            onSelect={(v) => setTimezoneInput(String(v))}
-            onOpenChange={(open) => {
-              if (open) setTzSearch("");
-            }}
-            filterOption={false}
-            notFoundContent={
-              tzList.length === 0 ? "时区列表加载中…" : "无匹配时区"
-            }
-            allowClear
-          />
-          <Button
-            type="primary"
-            icon={<SaveOutlined />}
-            loading={acting === "timezone"}
-            onClick={saveTimezone}
-          >
-            保存
-          </Button>
-        </Space.Compact>
-      </Card>
-
+      <HostnameCard
+        hostname={hostname}
+        loading={loading}
+        acting={acting === "hostname"}
+        onRefresh={load}
+        onSave={saveHostname}
+      />
+      <TimezoneCard
+        timezone={timezone}
+        time={time}
+        loading={loading}
+        acting={acting === "timezone"}
+        timezones={tzList}
+        onSave={saveTimezone}
+      />
       <SystemTimeCard
         time={time}
         ntpServers={ntpServers}
         acting={acting}
-        testResult={testResult}
+        loading={loading}
+        testFeedback={testFeedback}
         onNtpServersChange={setNtpServers}
         onTest={testServer}
         onSync={syncTime}
+      />
+      <TimeSyncTestModal
+        task={testTask}
+        onDone={handleTestDone}
+        onClose={() => setTestTask(null)}
       />
     </Space>
   );

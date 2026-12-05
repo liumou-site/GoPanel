@@ -62,6 +62,9 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 			Pattern:     opt.Pattern,
 			Min:         opt.Min,
 			Max:         opt.Max,
+			MinLength:   opt.MinLength,
+			MaxLength:   opt.MaxLength,
+			Charset:     opt.Charset,
 			VisibleWhen: opt.VisibleWhen,
 		}
 		for _, choice := range opt.Options {

@@ -493,6 +493,9 @@ advanced    = false              # 是否高级参数
 pattern     = "^[a-z0-9-]+$"     # 额外正则校验
 min         = 1                  # number 类型最小值
 max         = 65535              # number 类型最大值
+min_length  = 32                 # password 类型最小长度（按字节）
+max_length  = 64                 # password 类型最大长度（按字节）
+charset     = "alphanumeric"     # password 允许字符集（见下方说明）
 visible_when = "ENABLE_TLS=true" # 条件显示（预留）
 
 # type = "select" 时的候选项
@@ -508,7 +511,7 @@ options = [
 |------|---------|------|
 | `string` | 单行输入框 | 必填 / 正则 |
 | `text` | 多行文本域 | 必填 / 正则 |
-| `password` | 密码框 | 必填 / 正则 |
+| `password` | 密码框 | 必填 / 正则 / 长度 / 字符集 |
 | `number` | 数字输入框 | 数值范围 / 正则 |
 | `port` | 数字输入框 | 1–65535 |
 | `boolean` | 开关 | `true` / `false` |
@@ -519,6 +522,44 @@ options = [
 
 > 未识别的 `type` 会**降级为 `string`**，保证前端始终可以渲染；
 > `select` 未声明候选项时同样降级为 `string`。
+
+#### 密码参数约束（JWT 密钥 / 会话密钥等）
+
+`password` 类型额外支持 `min_length`、`max_length` 与 `charset`，用于声明
+应用镜像对密钥的硬性要求。安装向导的「生成随机密码」会按这些约束生成，
+提交前后端还会再校验一次：
+
+```toml
+[[options]]
+name        = "JWT_SECRET"
+label       = "JWT 密钥"
+type        = "password"
+required    = true
+min_length  = 32          # 至少 32 字节
+max_length  = 64          # 至多 64 字节
+charset     = "alphanumeric" # 不能有特殊符号
+placeholder = "可点击右侧按钮生成，或执行 openssl rand -hex 32"
+```
+
+- 长度按**字节**计算；纯 ASCII 密钥与字符数一致。
+- `charset` 取值：`alphanumeric`（字母+数字）、`letters`（字母）、
+  `digits`（数字）、`hex`（十六进制）、`base64`（Base64 字符）；
+  留空表示输入不限制字符集，但「生成随机密码」仍默认用字母数字。
+- 只声明 `min_length` 时，生成器生成长度 = `max(min_length, 16)`；
+  同时声明 `max_length` 时按 `max_length` 生成（须落在范围内）。
+- 这些约束只对 `password` 类型生效；`pattern` 仍然可用，且会同时校验。
+
+#### 示例：JWT 密钥最小长度
+
+```toml
+[[options]]
+name       = "JWT_SECRET"
+label      = "JWT 密钥"
+type       = "password"
+required   = true
+min_length = 32
+charset    = "alphanumeric"
+```
 
 ### 2.6 卷与端口建议（可选）
 

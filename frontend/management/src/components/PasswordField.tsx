@@ -26,8 +26,14 @@ interface PasswordFieldProps {
    * 的等价事件对象。两种入参 Form 默认取值与自定义 getValueFromEvent 都能识别。
    */
   onChange?: (value: ChangeEvent<HTMLInputElement>) => void;
-  /** 生成口令长度（默认 16） */
+  /** 生成口令长度（默认 16；优先于 minLength / maxLength） */
   length?: number;
+  /** 密码最小长度（按字节；商店参数约束） */
+  minLength?: number;
+  /** 密码最大长度（按字节；商店参数约束） */
+  maxLength?: number;
+  /** 生成字符集（alphanumeric / letters / digits / hex / base64） */
+  charset?: string;
   /** 输入框占位文案 */
   placeholder?: string;
   /** 浏览器自动填充提示（默认 new-password，避免填成已保存的旧密码） */
@@ -39,7 +45,10 @@ interface PasswordFieldProps {
 export default function PasswordField({
   value,
   onChange,
-  length = SECRET_DEFAULT_LENGTH,
+  length,
+  minLength,
+  maxLength,
+  charset,
   placeholder,
   autoComplete = "new-password",
   disabled,
@@ -62,8 +71,14 @@ export default function PasswordField({
     }
   };
 
+  const generatedLength =
+    length ??
+    (maxLength && maxLength > 0
+      ? maxLength
+      : Math.max(minLength ?? 0, SECRET_DEFAULT_LENGTH));
+
   const generate = () => {
-    const secret = randomSecret(length);
+    const secret = randomSecret(generatedLength, charset);
     onChange?.({
       target: { value: secret },
     } as unknown as ChangeEvent<HTMLInputElement>);
@@ -73,7 +88,9 @@ export default function PasswordField({
       () => setRevealed(false),
       GENERATED_REVEAL_MS,
     );
-    message.success("已生成随机密码，临时显示 8 秒，可直接复制");
+    message.success(
+      `已生成 ${generatedLength} 位随机密码，临时显示 8 秒，可直接复制`,
+    );
   };
 
   return (
@@ -83,6 +100,7 @@ export default function PasswordField({
         onChange={onChange}
         placeholder={placeholder}
         autoComplete={autoComplete}
+        maxLength={maxLength}
         disabled={disabled}
         visibilityToggle={{
           visible: revealed,

@@ -252,6 +252,12 @@
   font-weight: 400;
   color: var(--text-3);
 }
+.stat-rank-top {
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
 .stat-panel-card .ant-tag {
   border-radius: 999px;
   font-size: 11px;

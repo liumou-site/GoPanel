@@ -15,16 +15,20 @@ import {
   Typography,
 } from "antd";
 import { FieldTimeOutlined, SyncOutlined } from "@ant-design/icons";
-import type {
-  SystemTimeState,
-  SystemTimeSyncTestResult,
-} from "@/types/manager/settings/system";
+import type { SystemTimeState } from "@/types/manager/settings/system";
+
+/** NTP 测试结束后的结果提示（后台任务摘要 / 失败原因） */
+interface TestFeedback {
+  ok: boolean;
+  message: string;
+}
 
 interface Props {
   time: SystemTimeState | null;
   ntpServers: string[];
   acting: string;
-  testResult: SystemTimeSyncTestResult | null;
+  loading: boolean;
+  testFeedback: TestFeedback | null;
   onNtpServersChange: (value: string[]) => void;
   onTest: () => void;
   /** withServers=true 按当前输入的服务器同步（并保存），false 用已保存配置 */
@@ -35,22 +39,30 @@ export default function SystemTimeCard({
   time,
   ntpServers,
   acting,
-  testResult,
+  loading,
+  testFeedback,
   onNtpServersChange,
   onTest,
   onSync,
 }: Props) {
+  const pending = loading && !time;
   return (
     <Card size="small" title="时间同步">
       <Descriptions size="small" column={2} bordered>
         <Descriptions.Item label="本机时间">
-          {time?.now || "-"}
+          {time?.now || (pending ? "加载中…" : "-")}
         </Descriptions.Item>
         <Descriptions.Item label="UTC 时间">
-          {time?.utc || "-"}
+          {time?.utc || (pending ? "加载中…" : "-")}
         </Descriptions.Item>
         <Descriptions.Item label="系统 NTP 自动同步">
-          {time?.ntp_active ? (
+          {!time ? (
+            pending ? (
+              "加载中…"
+            ) : (
+              "-"
+            )
+          ) : time.ntp_active ? (
             <Tag color="green">
               开启{time.ntp_service ? `（${time.ntp_service}）` : ""}
             </Tag>
@@ -59,7 +71,11 @@ export default function SystemTimeCard({
           )}
         </Descriptions.Item>
         <Descriptions.Item label="最近同步">
-          {time?.settings?.last_sync || "未同步过"}
+          {!time
+            ? pending
+              ? "加载中…"
+              : "-"
+            : time.settings?.last_sync || "未同步过"}
           {time?.settings?.last_server
             ? `（${time.settings.last_server}，偏移 ${time.settings.offset_ms}ms）`
             : ""}
@@ -108,16 +124,12 @@ export default function SystemTimeCard({
           用已保存配置同步
         </Button>
       </Space>
-      {testResult && (
+      {testFeedback && (
         <Alert
-          type={testResult.ok ? "success" : "error"}
+          type={testFeedback.ok ? "success" : "error"}
           showIcon
           style={{ marginTop: 12 }}
-          title={
-            testResult.ok
-              ? `${testResult.server}：偏移 ${testResult.offset_ms}ms，往返 ${testResult.rtt_ms}ms`
-              : `${testResult.server}：${testResult.error}`
-          }
+          title={testFeedback.message}
         />
       )}
       {time?.warnings.map((item) => (

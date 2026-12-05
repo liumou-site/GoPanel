@@ -165,9 +165,9 @@ export default function StoreSettingsPanel() {
           ]}
           extra={
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              加速站点取「系统设置 → 镜像站」配置；未配置时自动选用「镜像加速」
-              页加速源里的可用站点。仅影响 Docker Hub 的 tag 查询，CNB
-              等国内仓库始终直连。
+              加速站点取「容器管理 →
+              镜像加速」里的面板镜像池配置；未配置时自动选用该页加速源列表中的可用站点。仅影响
+              Docker Hub 的 tag 查询，CNB 等国内仓库始终直连。
             </Typography.Text>
           }
         >

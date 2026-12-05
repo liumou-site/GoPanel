@@ -14,6 +14,10 @@ export type StoreOptionType =
   | "email"
   | "path";
 
+/** 密码字段允许字符集（空字符串 = 不限制；前端生成器默认 alphanumeric） */
+export type StoreSecretCharset =
+  "" | "alphanumeric" | "letters" | "digits" | "hex" | "base64";
+
 /** 单个安装参数定义（由仓库的 app.toml 声明） */
 export interface StoreOption {
   /** 下行数据：参数名（内部标识） */
@@ -44,6 +48,12 @@ export interface StoreOption {
   min?: number;
   /** 下行数据：最大值，可选 */
   max?: number;
+  /** 下行数据：密码最小长度（按字节；仅 password），未声明时为 null */
+  min_length?: number | null;
+  /** 下行数据：密码最大长度（按字节；仅 password），未声明时为 null */
+  max_length?: number | null;
+  /** 下行数据：密码允许字符集（仅 password；空=不限） */
+  charset?: StoreSecretCharset | null;
   /** 下行数据：下拉选项，可选 */
   options?: { value: string; label: string }[];
   /** 下行数据：显示条件表达式 */

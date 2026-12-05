@@ -104,27 +104,6 @@ func TimeSyncGetState() *settingsdata.TimeState {
 	}
 }
 
-// TimeSyncTest 单服务器连通性测试（只查询偏移，不改系统时间）。
-func TimeSyncTest(server string) *settingsdata.TimeSyncTestResult {
-	fail := func(err error) *settingsdata.TimeSyncTestResult {
-		return &settingsdata.TimeSyncTestResult{Server: server, OK: false, Error: err.Error()}
-	}
-	servers, err := normalizeNTPServers([]string{server})
-	if err != nil {
-		return fail(err)
-	}
-	res, err := sntpQuery(servers[0], ntpQueryTimeout)
-	if err != nil {
-		return fail(err)
-	}
-	return &settingsdata.TimeSyncTestResult{
-		Server:   res.Server,
-		OK:       true,
-		OffsetMs: res.Offset.Milliseconds(),
-		RTTMs:    res.RTT.Milliseconds(),
-	}
-}
-
 // TimeSyncApply 手动同步：SNTP 查询 → 应用系统时间 → 保存配置与同步记录。
 // 请求带 servers 时先保存为新配置（留空沿用已保存配置，均无时用默认值）。
 func TimeSyncApply(req *settingsdata.TimeSyncRequest) (*settingsdata.TimeState, error) {

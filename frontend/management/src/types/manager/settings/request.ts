@@ -79,14 +79,6 @@ export interface SaveAccessParams {
   address: string;
 }
 
-/** 保存镜像池参数（系统设置 → 镜像站） */
-export interface SaveImageMirrorParams {
-  /** 镜像池：可带协议与结尾斜杠（服务端会去掉），最多 3 个；空数组表示清空（拉取直连） */
-  mirrors?: string[];
-  /** 恢复在线且免登录的自动站点池（true 时忽略 mirrors） */
-  auto?: boolean;
-}
-
 /** 保存商店设置参数（应用商店 → 商店设置） */
 export interface SaveStoreSettingsParams {
   default_create_upstream: boolean;

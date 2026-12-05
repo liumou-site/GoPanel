@@ -54,16 +54,8 @@ export interface SystemTimeState {
   warnings: string[];
 }
 
-/** NTP 连通性测试结果 */
-export interface SystemTimeSyncTestResult {
-  /** 被测试的服务器 */
-  server: string;
-  /** 是否查询成功 */
-  ok: boolean;
-  /** 本机与服务器时间偏移（毫秒，正值 = 本机慢） */
-  offset_ms: number;
-  /** 查询往返耗时（毫秒） */
-  rtt_ms: number;
-  /** 失败原因（失败时非空） */
-  error?: string;
+/** NTP 连通性测试后台任务创建结果 */
+export interface SystemTimeSyncTestTaskResponse {
+  /** 后台任务 ID（轮询 /tasks/{id} 获取测试结果与日志） */
+  task_id: string;
 }

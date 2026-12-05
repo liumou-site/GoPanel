@@ -2,11 +2,9 @@
 import { Tabs } from "antd";
 import AccessTab from "./AccessTab";
 import ApiKeyTab from "./ApiKeyTab";
-import GithubAccelTab from "./GithubAccelTab";
 import DataShareTab from "./DataShareTab";
 import DnsTab from "./DnsTab";
 import HostsTab from "./HostsTab";
-import ImageMirrorTab from "./ImageMirrorTab";
 import LoginBgTab from "./LoginBgTab";
 import LogExportTab from "./LogExportTab";
 import ProxyTab from "./ProxyTab";
@@ -25,12 +23,6 @@ export default function SettingsTabs() {
         { key: "datashare", label: "数据共享", children: <DataShareTab /> },
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },
         { key: "hosts", label: "Hosts 解析", children: <HostsTab /> },
-        { key: "image-mirror", label: "镜像站", children: <ImageMirrorTab /> },
-        {
-          key: "github-accel",
-          label: "GitHub 加速",
-          children: <GithubAccelTab />,
-        },
         { key: "proxy", label: "代理地址", children: <ProxyTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },
         { key: "apikey", label: "API 密钥", children: <ApiKeyTab /> },

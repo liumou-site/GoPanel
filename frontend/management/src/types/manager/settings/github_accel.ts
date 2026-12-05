@@ -1,4 +1,4 @@
-/** 系统设置 — 二进制应用 GitHub 加速类型 */
+/** 应用商店 — 二进制应用 GitHub 加速类型 */
 
 export interface GithubAccelSettings {
   enabled: boolean;

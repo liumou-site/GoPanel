@@ -53,6 +53,9 @@ func normalizeOption(raw optionRaw) (StoreOption, bool) {
 		Pattern:     strings.TrimSpace(raw.Pattern),
 		Min:         raw.Min,
 		Max:         raw.Max,
+		MinLength:   raw.MinLength,
+		MaxLength:   raw.MaxLength,
+		Charset:     strings.ToLower(strings.TrimSpace(raw.Charset)),
 		VisibleWhen: strings.TrimSpace(raw.VisibleWhen),
 	}
 	if opt.Key == `` {

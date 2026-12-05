@@ -1,4 +1,4 @@
-/** 系统设置 — 二进制应用 GitHub 加速 API */
+/** 应用商店 — 二进制应用 GitHub 加速 API */
 
 import { request } from "@/api/client";
 import type {

@@ -13,6 +13,40 @@ import (
 // mainLogName 主日志文件名（与 logger 包的默认值一致）。
 const mainLogName = `gopanel.log`
 
+const (
+	dbInitLogName      = `db-init.log`
+	upgradeLogName     = `upgrade.log`
+	installLogName     = `install.log`
+	serviceLogName     = `service.log`
+	sshGuardianLogName = `ssh-guardian.log`
+)
+
+// describeLog 按文件名给出「作用 + 主要记录内容」，供前端清单与导出包 README 展示。
+// 未知文件不猜测业务含义，明确标记为未识别，避免把普通文件误当成面板日志。
+func describeLog(name string) string {
+	switch name {
+	case mainLogName:
+		return `主运行日志：记录 HTTP 请求、鉴权、业务操作、后台任务与运行时错误；JSON 行格式，按大小轮转`
+	case mainLogName + `.old`:
+		return `主日志轮转备份：上一份 gopanel.log，保留最近一次轮转内容`
+	case dbInitLogName:
+		return `数据库初始化日志：启动自检、数据库连接与逐表迁移明细；每次启动覆盖`
+	case upgradeLogName:
+		return `升级专用日志：版本检测、资产下载、替换、重启生效与回滚；追加保留历史`
+	case installLogName:
+		return `安装向导日志：建表、初始化数据与逐步安装进度；追加保留历史`
+	case serviceLogName:
+		return `系统服务管理日志：服务安装、卸载、启停的每一步与失败原因；追加保留历史`
+	case sshGuardianLogName:
+		return `SSH 守护日志：监控循环、周期检查、库内备份 / 恢复明细与失败原因；追加保留历史`
+	default:
+		if strings.HasPrefix(name, mainLogName+`.`) {
+			return `主日志轮转备份：历史 gopanel.log 归档，按文件时间区分`
+		}
+		return `未识别的日志文件：可能是手动放入或其他组件生成，不代表 GoPanel 运行记录`
+	}
+}
+
 // readmeName 包内说明条目（放根目录，解开就能读懂每个文件是什么）。
 const readmeName = `README.txt`
 
@@ -20,6 +54,8 @@ const readmeName = `README.txt`
 type FileInfo struct {
 	// Name 包内条目名（即日志目录内的文件名）
 	Name string `json:"name"`
+	// Description 文件作用与主要记录内容（按文件名识别）
+	Description string `json:"description"`
 	// Path 磁盘上的绝对路径（仅后端使用，不对外展示）
 	Path string `json:"-"`
 	// Size 文件字节数
@@ -84,10 +120,11 @@ func scan() (*Status, []FileInfo, []string) {
 			continue
 		}
 		candidates = append(candidates, FileInfo{
-			Name:    e.Name(),
-			Path:    filepath.Join(dir, e.Name()),
-			Size:    info.Size(),
-			ModTime: info.ModTime().Unix(),
+			Name:        e.Name(),
+			Description: describeLog(e.Name()),
+			Path:        filepath.Join(dir, e.Name()),
+			Size:        info.Size(),
+			ModTime:     info.ModTime().Unix(),
 		})
 	}
 	sortCandidates(candidates)
@@ -145,6 +182,9 @@ func readmeContent(st *Status) string {
 	b.WriteString("收录文件:\n")
 	for _, f := range st.Files {
 		b.WriteString("  - " + f.Name + "（" + humanSize(f.Size) + "）\n")
+		if f.Description != "" {
+			b.WriteString("      " + f.Description + "\n")
+		}
 	}
 	if len(st.Excluded) > 0 {
 		b.WriteString("\n未收录:\n")

@@ -107,6 +107,15 @@ func TestTimezoneList(t *testing.T) {
 	}
 }
 
+// TestTimeSyncTestTaskRejectsInvalidServer 非法服务器地址不创建后台任务，直接报错。
+func TestTimeSyncTestTaskRejectsInvalidServer(t *testing.T) {
+	for _, server := range []string{``, `bad host`, `host:0`, `host:99999`} {
+		if _, err := TimeSyncTestTask(server); err == nil {
+			t.Fatalf("TimeSyncTestTask(%q) 应返回参数错误", server)
+		}
+	}
+}
+
 // bigEndianPutUint32 测试内直接使用 encoding/binary 的小封装（避免逐处 import）。
 func bigEndianPutUint32(b []byte, v uint32) {
 	b[0] = byte(v >> 24)

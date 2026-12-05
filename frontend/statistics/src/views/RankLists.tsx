@@ -100,14 +100,11 @@ function CardPager({
   );
 }
 
+/** 首页应用排行 / 版本分布只展示 TOP 10，不提供翻页。 */
+const TOP_RANK_SIZE = 10;
+
 /** 版本分布 */
-export function VersionCard({
-  data,
-  onPageChange,
-}: {
-  data: PagedRank<VersionRank>;
-  onPageChange: (page: number) => void;
-}) {
+export function VersionCard({ data }: { data: PagedRank<VersionRank> }) {
   return (
     <Card
       size="small"
@@ -117,17 +114,17 @@ export function VersionCard({
           版本分布
         </PanelTitle>
       }
+      extra={<span className="stat-rank-top">TOP 10</span>}
     >
       <RankList
         unit="台"
-        rows={data.list.map((item) => ({
+        rows={data.list.slice(0, TOP_RANK_SIZE).map((item) => ({
           name: item.version ? `v${item.version}` : "未知版本",
           meta: "版本号分布（按实例去重）",
           value: item.instances,
           badge: channelLabel(item.channel),
         }))}
       />
-      <CardPager data={data} onChange={onPageChange} />
     </Card>
   );
 }
@@ -164,13 +161,7 @@ export function ArchCard({
 }
 
 /** 应用安装次数排行 */
-export function AppRankCard({
-  data,
-  onPageChange,
-}: {
-  data: PagedRank<AppRank>;
-  onPageChange: (page: number) => void;
-}) {
+export function AppRankCard({ data }: { data: PagedRank<AppRank> }) {
   return (
     <Card
       size="small"
@@ -180,10 +171,11 @@ export function AppRankCard({
           应用安装排行
         </PanelTitle>
       }
+      extra={<span className="stat-rank-top">TOP 10</span>}
     >
       <RankList
         unit="次"
-        rows={data.list.map((item) => ({
+        rows={data.list.slice(0, TOP_RANK_SIZE).map((item) => ({
           name: item.name || item.ident,
           meta: [
             item.ident,
@@ -195,7 +187,6 @@ export function AppRankCard({
           value: item.installs,
         }))}
       />
-      <CardPager data={data} onChange={onPageChange} />
     </Card>
   );
 }

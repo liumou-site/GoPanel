@@ -35,7 +35,7 @@ import OverviewCards from "./OverviewCards";
 import { AppRankCard, ArchCard, VersionCard } from "./RankLists";
 import TrendChart from "./TrendChart";
 
-/** 主页每页条数：默认仅显示 Top 10，完整数据由各卡片独立翻页查询 */
+/** 每页条数：应用排行与版本分布固定 Top 10，架构分布沿用此分页大小 */
 const HOME_PAGE_SIZE = 10;
 
 /** 空分页结果（首屏占位） */
@@ -67,29 +67,12 @@ export default function StatisticsPage() {
   const [error, setError] = useState("");
   const { isDark, toggleTheme, textContrast, setTextContrast } = useTheme();
 
-  // 三类排行各自独立分页：翻页只刷新对应卡片（当前页码由分页数据 data.page 承载），
-  // 「刷新」回到第一页（主页定位即 Top 10）
-
-  // 各排行的分页加载器：独立请求对应页，失败只留控制台日志（卡片保持原数据）
-  const loadVersions = useCallback(async (page: number) => {
-    try {
-      setVersions(await getVersionsPaged(page, HOME_PAGE_SIZE));
-    } catch (err) {
-      console.warn("版本分布加载失败", err);
-    }
-  }, []);
+  // 应用排行与版本分布只展示 TOP 10，不提供翻页；架构分布仍独立分页。
   const loadArchs = useCallback(async (page: number) => {
     try {
       setArchs(await getArchsPaged(page, HOME_PAGE_SIZE));
     } catch (err) {
       console.warn("架构分布加载失败", err);
-    }
-  }, []);
-  const loadApps = useCallback(async (page: number) => {
-    try {
-      setApps(await getAppsPaged(page, HOME_PAGE_SIZE));
-    } catch (err) {
-      console.warn("应用排行加载失败", err);
     }
   }, []);
 
@@ -208,14 +191,8 @@ export default function StatisticsPage() {
             </div>
             <div className="stat-grid">
               <TrendChart points={trend} />
-              <AppRankCard
-                data={apps}
-                onPageChange={(page) => void loadApps(page)}
-              />
-              <VersionCard
-                data={versions}
-                onPageChange={(page) => void loadVersions(page)}
-              />
+              <AppRankCard data={apps} />
+              <VersionCard data={versions} />
               <ArchCard
                 data={archs}
                 onPageChange={(page) => void loadArchs(page)}

@@ -94,6 +94,10 @@ func validateStoreOption(opt StoreOption, value string, allowCustom bool) error 
 		if !allowCustom && !storeChoiceExists(opt.Options, value) {
 			return fmt.Errorf(`参数 %s 的取值不在可选项内`, opt.Label)
 		}
+	case StoreOptionTypePassword:
+		if err := validateStorePasswordConstraints(opt, value); err != nil {
+			return err
+		}
 	}
 	if opt.Pattern != `` {
 		if !matchOptPattern(opt.Pattern, value) {

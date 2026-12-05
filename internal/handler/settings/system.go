@@ -6,11 +6,15 @@
 package settings
 
 import (
+	"errors"
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // registerSystem 注册系统级设置端点（hostname / timezone / time_sync）。
@@ -147,15 +151,17 @@ func (h *Handler) TimeSyncApply(c *gin.Context) {
 	response.OK(c, state)
 }
 
-// TimeSyncTest NTP 连通性测试。
+// TimeSyncTest NTP 连通性测试（创建后台任务）。
 //
 // @Summary NTP 服务器连通性测试
-// @Description 对指定 NTP 服务器发起 SNTP 查询，返回时钟偏移与往返耗时（不改系统时间）
+// @Description 创建后台测试任务并立即返回 task_id；任务对指定 NTP 服务器发起 SNTP 查询，返回时钟偏移与往返耗时（不改系统时间），结果见任务摘要与日志
 // @Tags settings
 // @Accept json
 // @Produce json
 // @Param body body settingsdata.TimeSyncTestRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Body{data=settingsdata.TimeSyncTestTaskResponse} "操作成功（返回 task_id）"
+// @Failure 400 {object} response.Body "服务器地址不合法"
+// @Failure 409 {object} response.Body "该服务器已有正在执行的测试任务"
 // @Router /manager/settings/time_sync/test [post]
 func (h *Handler) TimeSyncTest(c *gin.Context) {
 	req := &settingsdata.TimeSyncTestRequest{}
@@ -164,5 +170,15 @@ func (h *Handler) TimeSyncTest(c *gin.Context) {
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
-	response.OK(c, settingssvc.TimeSyncTest(req.Server))
+	taskID, err := settingssvc.TimeSyncTestTask(strings.TrimSpace(req.Server))
+	switch {
+	case err == nil && taskID != ``:
+		response.OK(c, settingsdata.TimeSyncTestTaskResponse{TaskID: taskID})
+	case err == nil:
+		response.ServerError(c, `创建 NTP 测试任务失败`)
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, err.Error())
+	default:
+		response.BadRequest(c, err.Error())
+	}
 }

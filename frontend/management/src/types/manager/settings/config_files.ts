@@ -157,7 +157,7 @@ export interface AccessSettings {
   updated_at: number;
 }
 
-/** 镜像站设置（系统设置 → 镜像站，面板拉取镜像时经此加速） */
+/** 镜像池设置（容器管理 → 镜像加速，面板拉取镜像时经此加速） */
 export interface ImageMirrorSettings {
   /** 镜像池：主机[:端口] 列表，按拉取尝试顺序（最多 3 个） */
   mirrors?: string[];

@@ -126,6 +126,9 @@ type optionRaw struct {
 	Pattern     string            `toml:"pattern"`      // 校验正则
 	Min         *float64          `toml:"min"`          // 数值下限
 	Max         *float64          `toml:"max"`          // 数值上限
+	MinLength   *int              `toml:"min_length"`   // 密码最小长度（按字节；仅 password）
+	MaxLength   *int              `toml:"max_length"`   // 密码最大长度（按字节；仅 password）
+	Charset     string            `toml:"charset"`      // 密码允许字符集（alphanumeric / letters / digits / hex / base64）
 	Options     []optionChoiceRaw `toml:"options"`      // 枚举候选项
 	VisibleWhen string            `toml:"visible_when"` // 可见性依赖
 }

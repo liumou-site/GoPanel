@@ -27,7 +27,13 @@ import { downloadBlob, formatBytes, formatDateTime } from "@/utils/format";
 import { reportError } from "@/utils/error";
 
 const columns: ColumnsType<LogExportFile> = [
-  { title: "文件", dataIndex: "name", ellipsis: true },
+  { title: "文件", dataIndex: "name", ellipsis: true, width: 240 },
+  {
+    title: "作用与主要记录",
+    dataIndex: "description",
+    ellipsis: true,
+    render: (description: string) => description || "-",
+  },
   {
     title: "大小",
     dataIndex: "size",
@@ -143,10 +149,11 @@ export default function LogExportTab() {
                 <Table.Summary.Cell index={0}>
                   共 {files.length} 个文件
                 </Table.Summary.Cell>
-                <Table.Summary.Cell index={1}>
+                <Table.Summary.Cell index={1} />
+                <Table.Summary.Cell index={2}>
                   {formatBytes(status.total_size)}
                 </Table.Summary.Cell>
-                <Table.Summary.Cell index={2} />
+                <Table.Summary.Cell index={3} />
               </Table.Summary.Row>
             ) : null
           }

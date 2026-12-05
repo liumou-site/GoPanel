@@ -22,6 +22,7 @@ export function StatusTag({ status }: { status: TaskStatus }) {
 export const TYPE_NAMES: Record<string, string> = {
   app: "应用商店",
   service: "服务管理",
+  settings: "系统设置",
   upgrade: "面板升级",
   certificate: "证书签发",
   docker: "容器管理",

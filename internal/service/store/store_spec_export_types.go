@@ -82,6 +82,9 @@ type exportOption struct {
 	Pattern     string               `toml:"pattern,omitempty"`
 	Min         *float64             `toml:"min,omitempty"`
 	Max         *float64             `toml:"max,omitempty"`
+	MinLength   *int                 `toml:"min_length,omitempty"`
+	MaxLength   *int                 `toml:"max_length,omitempty"`
+	Charset     string               `toml:"charset,omitempty"`
 	Options     []exportOptionChoice `toml:"options,omitempty"`
 	VisibleWhen string               `toml:"visible_when,omitempty"`
 }

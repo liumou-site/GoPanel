@@ -12792,7 +12792,7 @@ const docTemplate = `{
         },
         "/manager/settings/time_sync/test": {
             "post": {
-                "description": "对指定 NTP 服务器发起 SNTP 查询，返回时钟偏移与往返耗时（不改系统时间）",
+                "description": "创建后台测试任务并立即返回 task_id；任务对指定 NTP 服务器发起 SNTP 查询，返回时钟偏移与往返耗时（不改系统时间），结果见任务摘要与日志",
                 "consumes": [
                     "application/json"
                 ],
@@ -12816,7 +12816,31 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（返回 task_id）",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/settings.TimeSyncTestTaskResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "服务器地址不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "该服务器已有正在执行的测试任务",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -23085,6 +23109,10 @@ const docTemplate = `{
                     "description": "是否高级参数",
                     "type": "boolean"
                 },
+                "charset": {
+                    "description": "密码允许字符集（空=不限，生成器默认字母数字）",
+                    "type": "string"
+                },
                 "default": {
                     "description": "默认值",
                     "type": "string"
@@ -23109,9 +23137,17 @@ const docTemplate = `{
                     "description": "数值上限",
                     "type": "number"
                 },
+                "max_length": {
+                    "description": "密码最大长度（按字节；仅 password）",
+                    "type": "integer"
+                },
                 "min": {
                     "description": "数值下限",
                     "type": "number"
+                },
+                "min_length": {
+                    "description": "密码最小长度（按字节；仅 password）",
+                    "type": "integer"
                 },
                 "name": {
                     "description": "变量名（展示用）",
@@ -23638,6 +23674,15 @@ const docTemplate = `{
             "properties": {
                 "server": {
                     "description": "Server 待测试的 NTP 服务器（host 或 host:port）",
+                    "type": "string"
+                }
+            }
+        },
+        "settings.TimeSyncTestTaskResponse": {
+            "type": "object",
+            "properties": {
+                "task_id": {
+                    "description": "TaskID 后台任务 ID（前端轮询 /tasks/{id} 获取测试结果与日志）",
                     "type": "string"
                 }
             }

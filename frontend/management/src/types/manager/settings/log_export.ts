@@ -4,6 +4,8 @@
 export interface LogExportFile {
   /** 包内条目名（即日志目录内的文件名） */
   name: string;
+  /** 文件作用与主要记录内容 */
+  description: string;
   /** 字节数 */
   size: number;
   /** 最后修改时间（Unix 秒） */

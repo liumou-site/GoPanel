@@ -17,6 +17,7 @@ import { QuestionCircleOutlined } from "@ant-design/icons";
 import type { StoreOption } from "@/types/store/options";
 import type { StoreAppItem } from "@/types/store/response";
 import PasswordField from "@/components/PasswordField";
+import { optionRules } from "@/views/Store/optionRules";
 
 /** 表单值类型（动态参数统一以字符串提交给后端） */
 export type StoreFormValue = string | number | boolean | undefined;
@@ -95,6 +96,9 @@ function renderControl(opt: StoreOption, customKeys?: string[]) {
     case "password":
       return (
         <PasswordField
+          minLength={opt.min_length ?? undefined}
+          maxLength={opt.max_length ?? undefined}
+          charset={opt.charset ?? undefined}
           placeholder={opt.placeholder || "请输入，可点右侧按钮生成"}
         />
       );
@@ -214,9 +218,7 @@ export default function DynamicOptionForm({
                     ) : null}
                   </span>
                 }
-                rules={[
-                  { required: opt.required, message: `${opt.label}不能为空` },
-                ]}
+                rules={optionRules(opt)}
               >
                 {renderControl(opt, customKeys)}
               </Form.Item>

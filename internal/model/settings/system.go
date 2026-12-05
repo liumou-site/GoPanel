@@ -82,16 +82,8 @@ type TimeSyncTestRequest struct {
 	Server string `json:"server"` // NTP服务器
 }
 
-// TimeSyncTestResult NTP 测试结果。
-type TimeSyncTestResult struct {
-	// Server 被测试的服务器
-	Server string `json:"server"` // NTP服务器
-	// OK 是否查询成功
-	OK bool `json:"ok"` // 是否正常
-	// OffsetMs 本机与服务器时间偏移（毫秒，正值 = 本机比服务器慢）
-	OffsetMs int64 `json:"offset_ms"` // 时钟偏移
-	// RTTMs 查询往返耗时（毫秒）
-	RTTMs int64 `json:"rtt_ms"` // 往返耗时
-	// Error 失败原因（失败时非空）
-	Error string `json:"error,omitempty"` // 失败原因
+// TimeSyncTestTaskResponse NTP 测试后台任务创建结果（POST /manager/settings/time_sync/test 返回）。
+type TimeSyncTestTaskResponse struct {
+	// TaskID 后台任务 ID（前端轮询 /tasks/{id} 获取测试结果与日志）
+	TaskID string `json:"task_id"` // 任务ID
 }

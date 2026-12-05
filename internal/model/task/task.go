@@ -62,6 +62,8 @@ const (
 	TypeDocker = `docker`
 	// TypeService 系统服务（宿主机服务在线安装等）
 	TypeService = `service`
+	// TypeSettings 系统设置（主机名 / 时区 / 时间同步测试等）
+	TypeSettings = `settings`
 	// TypeData 面板数据（全量备份导出 / 导入等）
 	TypeData = `data`
 	// TypeBackup 备份中心（应用 / 数据库 / 目录备份与恢复）
@@ -112,6 +114,8 @@ const (
 	OperateUpdateCheck = `update_check`
 	// OperateDesktopSetup 远程桌面一键快捷配置（Debian/Ubuntu 安装依赖与写配置）
 	OperateDesktopSetup = `desktop_setup`
+	// OperateTimeSyncTest NTP 服务器连通性测试（后台查询，结果见任务摘要）
+	OperateTimeSyncTest = `time_sync_test`
 )
 
 // InstallTaskRunning 安装任务进行中的状态值（安装记录 status 字段）：
