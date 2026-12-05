@@ -57,6 +57,7 @@ uid = 10001
 host = "${PORT}"
 container = "80"
 type = "http"
+description = "Web 管理界面"
 
 [[healthchecks]]
 service = "demo"
@@ -130,6 +131,7 @@ ExecStart=/usr/local/bin/demo
 		{`volumes`, len(again.Volumes), 1},
 		{`volume uid`, again.Volumes[0].UID, `10001`},
 		{`ports`, len(again.Ports), 1},
+		{`port description`, again.Ports[0].Description, `Web 管理界面`},
 		{`healthchecks`, len(again.HealthChecks), 1},
 		{`networks`, len(again.Networks), 1},
 		{`channels`, len(again.Channels), 1},

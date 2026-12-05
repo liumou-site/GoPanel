@@ -9,10 +9,11 @@ package service
 // tcp / udp（数据库、DNS 等非 Web 端口，不拼接跳转 URL）；缺省 tcp，
 // 协议为 udp 且未声明类型时按 udp 处理。
 type StorePort struct {
-	Host      string `json:"host"`      // 宿主机端口
-	Container string `json:"container"` // 容器内端口
-	Protocol  string `json:"protocol"`  // 协议（tcp / udp）
-	Type      string `json:"type"`      // 访问类型：http / https / tcp / udp
+	Host        string `json:"host"`        // 宿主机端口
+	Container   string `json:"container"`   // 容器内端口
+	Protocol    string `json:"protocol"`    // 协议（tcp / udp）
+	Type        string `json:"type"`        // 访问类型：http / https / tcp / udp
+	Description string `json:"description"` // 端口作用说明（安装向导逐行展示）
 }
 
 // StoreHealthCheck 单个服务的健康检查声明。安装时注入编排文件对应服务的

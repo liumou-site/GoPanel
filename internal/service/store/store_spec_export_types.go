@@ -107,10 +107,11 @@ type exportMount struct {
 
 // exportPort ports 段输出结构
 type exportPort struct {
-	Host      string `toml:"host"`
-	Container string `toml:"container,omitempty"`
-	Protocol  string `toml:"protocol,omitempty"`
-	Type      string `toml:"type,omitempty"`
+	Host        string `toml:"host"`
+	Container   string `toml:"container,omitempty"`
+	Protocol    string `toml:"protocol,omitempty"`
+	Type        string `toml:"type,omitempty"`
+	Description string `toml:"description"`
 }
 
 // exportHealthCheck healthchecks 段输出结构

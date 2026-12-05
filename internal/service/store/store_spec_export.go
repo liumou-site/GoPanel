@@ -80,6 +80,7 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 	for _, p := range s.Ports {
 		out.Ports = append(out.Ports, exportPort{
 			Host: p.Host, Container: p.Container, Protocol: p.Protocol, Type: p.Type,
+			Description: p.Description,
 		})
 	}
 	for _, hc := range s.HealthChecks {

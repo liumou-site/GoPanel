@@ -20,6 +20,8 @@ export interface PortInputRow {
   container: string;
   protocol: string;
   type: string;
+  /** 端口作用说明（来自应用 [[ports]] 声明） */
+  description: string;
   openFirewall: boolean;
   /** 安装时自动创建上游资产（仅 Web 端口可勾选；与后端节点是两个独立资产） */
   createUpstream: boolean;
@@ -120,89 +122,101 @@ export default function InstallPortSection({
         </Typography.Text>
       ) : null}
       {rows.map((row, idx) => (
-        <Space
+        <div
           key={`${row.fromSpec ? "spec" : "extra"}-${idx}`}
-          style={{ display: "flex", marginBottom: 4 }}
-          align="center"
+          style={{ marginBottom: 8 }}
         >
-          <Tooltip title={docker ? "宿主机端口" : "服务监听端口"}>
-            <Input
-              style={{ width: 150 }}
-              placeholder="例：8080"
-              value={displayHost(row.host)}
-              onChange={(e) => changeHost(idx, row, e.target.value)}
-            />
-          </Tooltip>
-          {docker ? (
-            <Tooltip title="容器内端口（由应用声明，只读）">
+          <Space style={{ display: "flex" }} align="center">
+            <Tooltip title={docker ? "宿主机端口" : "服务监听端口"}>
               <Input
-                style={{ width: 110 }}
-                value={row.container}
-                readOnly={row.fromSpec}
-                disabled={row.fromSpec}
+                style={{ width: 150 }}
+                placeholder="例：8080"
+                value={displayHost(row.host)}
+                onChange={(e) => changeHost(idx, row, e.target.value)}
               />
             </Tooltip>
-          ) : null}
-          <Tag color={row.protocol === "udp" ? "purple" : "blue"}>
-            {normalizePortProtocol(row.protocol)}
-          </Tag>
-          {row.type === "http" || row.type === "https" ? (
-            <Tag color="green">{row.type === "https" ? "HTTPS" : "HTTP"}</Tag>
-          ) : null}
-          <span style={{ fontSize: 12 }}>
-            开放防火墙
-            <Switch
-              size="small"
-              style={{ marginLeft: 4 }}
-              checked={row.openFirewall}
-              onChange={(checked) => update(idx, { openFirewall: checked })}
-            />
-          </span>
-          {(row.type === "http" || row.type === "https") && (
-            <>
-              <Tooltip title="安装成功后自动创建上游资产并绑定同端口的后端节点（没有节点时自动补建）">
-                <span style={{ fontSize: 12 }}>
-                  创建上游
-                  <Switch
-                    size="small"
-                    style={{ marginLeft: 4 }}
-                    checked={row.createUpstream}
-                    onChange={(checked) =>
-                      update(idx, { createUpstream: checked })
-                    }
-                  />
-                </span>
+            {docker ? (
+              <Tooltip title="容器内端口（由应用声明，只读）">
+                <Input
+                  style={{ width: 110 }}
+                  value={row.container}
+                  readOnly={row.fromSpec}
+                  disabled={row.fromSpec}
+                />
               </Tooltip>
-              <Tooltip title="安装成功后自动登记后端节点 127.0.0.1:宿主机端口，节点是全局资产，可被多个上游复用">
-                <span style={{ fontSize: 12 }}>
-                  创建后端节点
-                  <Switch
-                    size="small"
-                    style={{ marginLeft: 4 }}
-                    checked={row.createBackendNode}
-                    onChange={(checked) =>
-                      update(idx, { createBackendNode: checked })
-                    }
-                  />
-                </span>
-              </Tooltip>
-            </>
-          )}
-          {docker ? (
-            <Tooltip title="删除该端口映射：安装时不会写入编排文件，也不会放行防火墙">
-              <Button
-                type="text"
-                danger
+            ) : null}
+            <Tag color={row.protocol === "udp" ? "purple" : "blue"}>
+              {normalizePortProtocol(row.protocol)}
+            </Tag>
+            {row.type === "http" || row.type === "https" ? (
+              <Tag color="green">{row.type === "https" ? "HTTPS" : "HTTP"}</Tag>
+            ) : null}
+            <span style={{ fontSize: 12 }}>
+              开放防火墙
+              <Switch
                 size="small"
-                icon={<DeleteOutlined />}
-                aria-label={`删除 ${row.container}/${normalizePortProtocol(row.protocol)} 端口映射`}
-                onClick={() =>
-                  onChange(rows.filter((_, index) => index !== idx))
-                }
+                style={{ marginLeft: 4 }}
+                checked={row.openFirewall}
+                onChange={(checked) => update(idx, { openFirewall: checked })}
               />
-            </Tooltip>
-          ) : null}
-        </Space>
+            </span>
+            {(row.type === "http" || row.type === "https") && (
+              <>
+                <Tooltip title="安装成功后自动创建上游资产并绑定同端口的后端节点（没有节点时自动补建）">
+                  <span style={{ fontSize: 12 }}>
+                    创建上游
+                    <Switch
+                      size="small"
+                      style={{ marginLeft: 4 }}
+                      checked={row.createUpstream}
+                      onChange={(checked) =>
+                        update(idx, { createUpstream: checked })
+                      }
+                    />
+                  </span>
+                </Tooltip>
+                <Tooltip title="安装成功后自动登记后端节点 127.0.0.1:宿主机端口，节点是全局资产，可被多个上游复用">
+                  <span style={{ fontSize: 12 }}>
+                    创建后端节点
+                    <Switch
+                      size="small"
+                      style={{ marginLeft: 4 }}
+                      checked={row.createBackendNode}
+                      onChange={(checked) =>
+                        update(idx, { createBackendNode: checked })
+                      }
+                    />
+                  </span>
+                </Tooltip>
+              </>
+            )}
+            {docker ? (
+              <Tooltip title="删除该端口映射：安装时不会写入编排文件，也不会放行防火墙">
+                <Button
+                  type="text"
+                  danger
+                  size="small"
+                  icon={<DeleteOutlined />}
+                  aria-label={`删除 ${row.container}/${normalizePortProtocol(row.protocol)} 端口映射`}
+                  onClick={() =>
+                    onChange(rows.filter((_, index) => index !== idx))
+                  }
+                />
+              </Tooltip>
+            ) : null}
+          </Space>
+          <Typography.Text
+            type="secondary"
+            style={{
+              display: "block",
+              marginTop: 2,
+              marginLeft: 4,
+              fontSize: 12,
+            }}
+          >
+            作用：{row.description || "未声明"}
+          </Typography.Text>
+        </div>
       ))}
     </div>
   );

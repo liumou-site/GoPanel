@@ -577,21 +577,29 @@ gid       = 999                  # 属组：数字 GID 或英文组名（空 = �
 from = "/etc/nginx/conf.d"
 
 [[ports]]
-host      = "${HOST_PORT}"    # 宿主机端口：数值或 ${VAR} 安装参数占位（按 .env 实际值放行）
-container = "80"
-protocol  = "tcp"                # 发布协议：tcp（缺省）/ udp
-type      = "http"               # 访问类型：http / https / tcp / udp（缺省 tcp）
+host        = "${HOST_PORT}"    # 宿主机端口：数值或 ${VAR} 安装参数占位（按 .env 实际值放行）
+container   = "80"
+protocol    = "tcp"              # 发布协议：tcp（缺省）/ udp
+type        = "http"             # 访问类型：http / https / tcp / udp（缺省 tcp）
+description = "Web 管理界面"      # 必填：端口作用说明，安装向导逐行展示
 
 [[ports]]
-host      = "5353"
-container = "5353"
-protocol  = "udp"                # 协议为 udp 时 type 缺省按 udp 处理
+host        = "5353"
+container   = "5353"
+protocol    = "udp"              # 协议为 udp 时 type 缺省按 udp 处理
+type        = "udp"
+description = "DNS 服务端口"      # 必填：说明这个端口给用户做什么
 ```
 
 这两段用于界面展示与规划提示，实际以 `compose` 模板为准：
 
-- **端口段**：安装向导据此渲染端口行（宿主机端口可编辑、支持 `${VAR}`
-  安装参数占位），并可逐行选择「同步开放防火墙」——安装执行时面板按 `.env`
+- **端口段**：每个 `[[ports]]` 必须声明 `description`（端口作用说明，如
+  「Web 管理界面」「数据库连接端口」「HTTP/3 QUIC」），安装向导会把它显示在
+  对应端口行下方，帮助用户判断哪些端口需要开放或创建上游；缺少 `description`
+  的模板会被商店模板仓库（PanelStore）的规范检查 `scripts/store-spec-check.py`
+  判红。安装向导
+  据此渲染端口行（宿主机端口可编辑、支持 `${VAR}` 安装参数占位），并可逐行
+  选择「同步开放防火墙」——安装执行时面板按 `.env`
   变量表求值（`${VAR}` 替换为实际值）后调用系统防火墙放行该宿主机端口
   （参考 1Panel 安装表单的 allowPort 交互）；未启用防火墙 / 无可用实现 /
   权限不足时自动跳过并提示，**不阻塞安装**。Docker 形态还支持逐行删除端口

@@ -23303,6 +23303,10 @@ const docTemplate = `{
                     "description": "容器内端口",
                     "type": "string"
                 },
+                "description": {
+                    "description": "端口作用说明（安装向导逐行展示）",
+                    "type": "string"
+                },
                 "host": {
                     "description": "宿主机端口",
                     "type": "string"

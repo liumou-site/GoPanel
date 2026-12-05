@@ -86,6 +86,8 @@ export interface StorePort {
   protocol: string;
   /** 下行数据：访问类型 http/https（Web 端口，已安装列表拼接跳转 URL）/ tcp/udp（数据库、DNS 等非 Web 端口，不跳转），缺省 tcp */
   type?: "http" | "https" | "tcp" | "udp";
+  /** 下行数据：端口作用说明（安装向导端口行逐条展示） */
+  description?: string;
 }
 
 /** 应用声明的特殊权限（app.toml 的 [permissions] 段）：安装向导展示风险提示并要求确认。

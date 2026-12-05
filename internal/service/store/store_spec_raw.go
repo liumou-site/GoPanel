@@ -170,10 +170,11 @@ type syncRaw struct {
 
 // portRaw 端口原始结构
 type portRaw struct {
-	Host      string `toml:"host"`      // 宿主机端口
-	Container string `toml:"container"` // 容器内端口
-	Protocol  string `toml:"protocol"`  // 协议
-	Type      string `toml:"type"`      // 访问类型：http / https / tcp / udp（缺省 tcp；协议为 udp 时缺省 udp）
+	Host        string `toml:"host"`        // 宿主机端口
+	Container   string `toml:"container"`   // 容器内端口
+	Protocol    string `toml:"protocol"`    // 协议
+	Type        string `toml:"type"`        // 访问类型：http / https / tcp / udp（缺省 tcp；协议为 udp 时缺省 udp）
+	Description string `toml:"description"` // 端口作用说明（必填，安装向导展示）
 }
 
 // networkRaw 自定义网络声明原始结构（`[[networks]]`）。

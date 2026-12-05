@@ -152,8 +152,10 @@ container = "/etc/nginx/conf.d"
 from = "/etc/nginx/conf.d"   # 容器内源路径（文件或目录，绝对路径）
 
 [[ports]]
-host      = "8080"
-container = "8080"
+host        = "8080"
+container   = "8080"
+type        = "http"
+description = "Web 管理界面"
 ```
 
 索引登记（PanelStore 的 `index.toml`）：
@@ -197,8 +199,9 @@ file  = "apps/example.toml"
   `.env`：docker compose 启动时自动读取 `.env` 插值，用户在 `.env` 修改同名键
   即覆盖生效（改配置无需重装）；`.env` 缺失的键插值为空字符串。
 - **端口与防火墙**：模板里映射的宿主机端口务必在 `[[ports]]` 声明，且 `host`
-  直接写 compose 里对应的 `${VAR}`（如 `${HOST_PORT}`），同时给出容器端口与访问
-  类型 `type`（http / https / tcp / udp）。声明后安装向导会渲染端口行并支持逐行
+  直接写 compose 里对应的 `${VAR}`（如 `${HOST_PORT}`），同时给出容器端口、访问
+  类型 `type`（http / https / tcp / udp）与必填的 `description`（端口作用说明）。
+  安装向导会把 `description` 显示在端口行下方，并支持逐行
   勾选「同步开放防火墙」——安装时面板按 `.env` 实际值调用系统防火墙放行
   （未启用 / 无权限自动跳过，不阻塞安装）；Docker 形态还可按行删除不需要的端口
   映射，删除后面板在渲染安装计划时把对应 compose `ports` 条目一并移除；

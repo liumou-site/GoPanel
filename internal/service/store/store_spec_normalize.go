@@ -112,7 +112,13 @@ func normalizePorts(raw []portRaw) []StorePort {
 		if typ != `http` && typ != `https` && typ != `udp` {
 			typ = `tcp`
 		}
-		out = append(out, StorePort{Host: strings.TrimSpace(p.Host), Container: container, Protocol: proto, Type: typ})
+		out = append(out, StorePort{
+			Host:        strings.TrimSpace(p.Host),
+			Container:   container,
+			Protocol:    proto,
+			Type:        typ,
+			Description: strings.TrimSpace(p.Description),
+		})
 	}
 	return out
 }

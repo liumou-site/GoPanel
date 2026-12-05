@@ -50,6 +50,7 @@ export function useInstallPorts() {
         container: p.container,
         protocol: p.protocol || "tcp",
         type: p.type || "tcp",
+        description: p.description || "",
         openFirewall,
         createUpstream,
         createBackendNode,
