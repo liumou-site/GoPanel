@@ -78,11 +78,38 @@ podman --url unix:///run/podman/podman.sock version
 - **日志**：面板内直接读取容器最近日志（含多路复用帧头清洗，可读性更好）
 - **终端**：Web 终端进入容器（WebSocket）
 - **实时统计**：容器 CPU / 内存 / 网络使用率
-- **禁止主动出站**：容器列表的「出站访问」开关只阻断容器主动发起的新连接
-  （conntrack `NEW`），不影响外部访问容器映射端口。Docker 使用宿主机
-  `DOCKER-USER` 链；Kiri / Podman / nerdctl / LXC 进入容器网络命名空间操作
-  `OUTPUT` 链，因此不依赖各引擎的 bridge-netfilter 开关。宿主机需具备
-  `iptables` / `ip6tables`，非 Docker 引擎还需 `nsenter`
+- **禁止主动出站**：容器列表「出站访问」列一键切换，规则落点与适用边界见下文
+
+## 禁止主动出站（快捷配置）
+
+「容器管理 → 容器列表 → 出站访问」列提供快捷开关，不需要进入容器执行命令，也不用手写 iptables：
+
+- **允许（默认）**：容器可正常主动访问外部。
+- **禁止**：只阻断容器主动发起的新连接；外部访问容器映射端口的入站请求与回包不受影响。
+- 规则匹配容器源 IP 且 `conntrack` 状态为 `NEW` 的包，`ESTABLISHED` / `RELATED` 放行。开启瞬间已建立的连接不会被强制断开；需要立即彻底隔离时，开启后重启容器。
+- 运行中的容器立即下发规则；停止的容器只保存策略，启动 / 重启后自动重放。
+- 容器删除、改名后自动清理或迁移规则；面板启动、Docker 重启后按数据库策略对账。
+
+### 规则落点
+
+- **Docker**：规则插在宿主机 `DOCKER-USER` 链，按容器 IPv4 / IPv6 地址分别用 `iptables` / `ip6tables` 下发；Docker 重启不会清空自定义规则，面板启动后再次对账。
+- **Kiri / Podman / nerdctl / LXC**：进入容器网络命名空间的 `OUTPUT` 链下发规则，不依赖各引擎的 bridge-netfilter 开关；Kiri 默认关闭 `nf_call_iptables` 时同样生效。
+- 非 Docker 引擎需要宿主机具备 `nsenter`；有 IPv4 / IPv6 地址时分别需要 `iptables` / `ip6tables`。
+
+### 适用边界
+
+- 仅支持宿主机本地引擎（`unix://` 端点）；远程节点上的容器不支持。
+- 容器必须有独立网络命名空间；`host`、`none`、`container:` 共享网络命名空间的模式不支持。
+- Docker 仅支持 `bridge` / `nat` 网络驱动；`overlay` 等其他驱动会被拒绝。
+- 运行中的容器必须能拿到至少一个 IPv4 / IPv6 地址；停止的容器可以只保存策略，启动后再下发。
+- 这是“禁止主动出站”，不是完整网络隔离：不阻断外部访问容器端口，不强制断开已有连接，也不替代更细粒度的网络策略。
+
+### 操作路径
+
+1. 打开「容器管理 → 容器列表」。
+2. 找到目标容器，把「出站访问」切换为「禁止」。
+3. 提示「已禁止主动出站」即已生效；切回「允许」恢复主动出站。
+4. 若提示不支持，检查容器网络模式、引擎类型，以及 `iptables` / `ip6tables` / `nsenter` 是否可用。
 
 ## 镜像
 
@@ -146,6 +173,9 @@ podman --url unix:///run/podman/podman.sock version
 
 「容器管理 → 配置」可在线查看与修改 Docker daemon 配置（`daemon.json`），
 保存后需重启 Docker 服务生效。
+
+镜像加速的两种落点（面板加速 / 系统加速）、并行多站竞速与适用边界见
+[Git 与 Docker 加速](/guide/acceleration)。
 
 ## 相关
 

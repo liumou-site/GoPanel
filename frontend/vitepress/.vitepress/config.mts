@@ -27,6 +27,7 @@ export default defineConfig({
 
     nav: [
       { text: '首页', link: '/' },
+      { text: 'Git / Docker 加速', link: '/guide/acceleration' },
       { text: '指南', link: '/guide/introduction' },
       { text: '安装部署', link: '/deploy/quickstart' },
       { text: '参考', link: '/reference/configuration' },
@@ -66,6 +67,8 @@ export default defineConfig({
             { text: '计划任务', link: '/guide/cron' },
             { text: '数据库管理', link: '/guide/database' },
             { text: '容器管理', link: '/guide/container' },
+            { text: '容器禁止主动出站', link: '/guide/container#禁止主动出站-快捷配置' },
+            { text: 'Git 与 Docker 加速', link: '/guide/acceleration' },
             { text: '备份与迁移', link: '/guide/backup' },
             { text: 'DNS 与解析联动', link: '/guide/dns' },
             { text: '应用商店', link: '/guide/store' },

@@ -16,6 +16,9 @@ import { getAboutInfo } from "@/api/upgrade";
 import type { AboutInfo } from "@/types/upgrade/response";
 import { reportError } from "@/utils/error";
 
+/** 官网地址（关于页固定展示） */
+const DOCS_URL = "https://docs.gopanel.liumou.site/";
+
 /** 版本类型中文标签（后端 channel_label 缺省时兜底） */
 const channelLabel = (info: AboutInfo): string => {
   if (info.channel_label) return info.channel_label;
@@ -95,6 +98,15 @@ export default function ManagerAbout() {
           children: `${info.os || "--"} / ${info.arch || "--"}`,
         },
         { key: "author", label: "作者", children: info.author || "--" },
+        {
+          key: "docs",
+          label: "官网地址",
+          children: (
+            <Typography.Link href={DOCS_URL} target="_blank" rel="noreferrer">
+              {DOCS_URL}
+            </Typography.Link>
+          ),
+        },
         {
           key: "target",
           label: "安装路径",

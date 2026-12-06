@@ -81,6 +81,7 @@
 - 内置与动态节点不可删除；动态节点健康状态只保留在本轮巡检结果中，重启后重新探测。
 
 非 GitHub 源、Docker 应用和离线安装不受影响；已有面板代理配置仍然生效。
+完整实现与配置项见 [Git 与 Docker 加速 · Git 加速](/guide/acceleration#git-加速-github-release-下载)。
 本地完整下载实测数据与节点取舍见 `docs/store/github-accel-benchmark.md`。
 
 ## 相关
