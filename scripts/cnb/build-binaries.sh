@@ -591,7 +591,7 @@ else
 		fi
 		_fa_install_snippet=""
 		if [ "$_fa_need_install" = "1" ]; then
-			_fa_install_snippet="$_FA_PNPM install --frozen-lockfile --config.confirmModulesPurge=false --fetch-timeout=600000 --fetch-retries=5 && printf '%s' $_fa_lock_hash > node_modules/.lock-hash && "
+			_fa_install_snippet="$_FA_PNPM install --frozen-lockfile --config.confirmModulesPurge=false --fetch-timeout=600000 --config.fetch-retries=5 && printf '%s' $_fa_lock_hash > node_modules/.lock-hash && "
 		fi
 		# 依赖来自缓存镜像时 node_modules 已经在位，只是标记缺失/落后 —— 补上即可，
 		# 不必为一个标记重跑几分钟的 pnpm install（缓存镜像 use 模式下就是这个形态）。

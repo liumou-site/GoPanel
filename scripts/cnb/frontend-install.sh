@@ -133,7 +133,7 @@ CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
 pnpm_install_args() {
 	_dir="$1"
 	_hash="$(sha256sum "$_dir/pnpm-lock.yaml" | cut -d' ' -f1)"
-	printf "install --frozen-lockfile --config.confirmModulesPurge=false --fetch-timeout=600000 --fetch-retries=5 && printf '%%s' %s > node_modules/.lock-hash" "$_hash"
+	printf "install --frozen-lockfile --config.confirmModulesPurge=false --fetch-timeout=600000 --config.fetch-retries=5 && printf '%%s' %s > node_modules/.lock-hash" "$_hash"
 }
 
 if [ "$MODE" = "host" ]; then
