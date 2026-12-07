@@ -118,7 +118,7 @@ Docker 之外适配 **Kiri** 与 **Podman**（均为 Docker Engine API 兼容）
 
 ## 🖧 SSH 与堡垒机（主机管理）
 
-- **SSH 管理**：密钥（authorized_keys）增删与启停、在线生成密钥对、登录日志（secure / auth.log / wtmp）、root 登录权限三档切换、登录白名单（AllowUsers / DenyUsers）
+- **SSH 管理**：密钥（authorized_keys）增删与启停、在线生成密钥对、登录日志（secure / auth.log / wtmp）、全局登录方式（密码 / 仅密钥）与 root 登录权限三档切换、登录白名单（AllowUsers / DenyUsers）
 - **Web 终端**：面板 fork PTY 直接运行本机 Shell（不依赖 sshd），WebSocket + 一次性票据鉴权
 - **SSH 守护**：基于 ssh-guardian 的 sshd 可用性守护，**面板进程内监控循环**（无独立 systemd 服务）——监控 sshd 端口 / 服务 / 配置完整性，异常自动恢复（多版本备份还原）；守护统计随面板启动自动恢复并持久化
 - **堡垒机**：集中托管远端 SSH 主机（密码 / 密钥登录），凭据加密存储、不回传明文，支持分组、连通性检测与安全码防护；上传 `~/.ssh/config` 或自建清单批量导入与导出；**在线会话监控与强制下线**

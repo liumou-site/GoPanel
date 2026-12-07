@@ -31,3 +31,6 @@ var ErrNotFound = errors.New(`目标不存在`)
 
 // ErrPermission 权限不足或文件只读
 var ErrPermission = errors.New(`权限不足，无法修改 SSH 配置`)
+
+// ErrRootLoginNotAllowed root 登录档位超出全局登录方式允许的子集
+var ErrRootLoginNotAllowed = errors.New(`全局登录方式为仅密钥登录，root 不能开启密码登录`)

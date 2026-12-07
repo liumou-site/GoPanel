@@ -6,6 +6,11 @@ type RootLoginRequest struct {
 	Value string `json:"value"` // 档位
 }
 
+// LoginModeRequest 设置全局登录方式请求体（POST /ssh/login-mode）。
+type LoginModeRequest struct {
+	Value string `json:"value"` // 登录方式 password / key-only
+}
+
 // WhitelistRequest 设置登录白名单请求体（POST /ssh/whitelist）。
 type WhitelistRequest struct {
 	Mode    string            `json:"mode"`    // 模式

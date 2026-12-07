@@ -1,9 +1,12 @@
 /**
- * root 登录权限标签页
+ * 登录方式与 root 登录权限标签页
  *
- * 解析 sshd_config 的 PermitRootLogin / PasswordAuthentication，
- * 提供「禁止登录 / 仅密钥登录 / 允许密码登录」三档一键切换，
- * 写入前自动备份为 sshd_config.gopanel.bak。
+ * 解析 sshd_config 的 PasswordAuthentication / PermitRootLogin / PubkeyAuthentication：
+ * - 全局登录方式：允许密码登录 / 仅密钥登录（写入 PasswordAuthentication）
+ * - root 登录权限：禁止登录 / 仅密钥登录 / 允许密码登录
+ *
+ * root 档位必须落在全局登录方式允许的子集内：全局仅密钥时，root 不能开启密码登录；
+ * 后端会同时校验，前端通过禁用选项和提示提前暴露约束。
  */
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -19,8 +22,18 @@ import {
   message,
 } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
-import { getSSHRootLogin, setSSHRootLogin } from "@/api/ssh";
-import type { SSHEnvironment, SSHRootLogin } from "@/types/ssh/response";
+import {
+  getSSHLoginMode,
+  getSSHRootLogin,
+  setSSHLoginMode,
+  setSSHRootLogin,
+} from "@/api/ssh";
+import type {
+  SSHEnvironment,
+  SSHLoginMode,
+  SSHLoginModeInfo,
+  SSHRootLogin,
+} from "@/types/ssh/response";
 import { reportError } from "@/utils/error";
 import "./ssh.css";
 
@@ -33,16 +46,24 @@ interface Props {
 
 export default function RootLoginTab({ env, onChanged }: Props) {
   const [info, setInfo] = useState<SSHRootLogin | null>(null);
+  const [global, setGlobal] = useState<SSHLoginModeInfo | null>(null);
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [savingRoot, setSavingRoot] = useState(false);
+  const [savingGlobal, setSavingGlobal] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setInfo(await getSSHRootLogin());
+      const [rootInfo, globalInfo] = await Promise.all([
+        getSSHRootLogin(),
+        getSSHLoginMode(),
+      ]);
+      setInfo(rootInfo);
+      setGlobal(globalInfo);
     } catch (err) {
-      message.error(reportError(err, "读取 root 登录配置失败"));
+      message.error(reportError(err, "读取登录配置失败"));
       setInfo(null);
+      setGlobal(null);
     } finally {
       setLoading(false);
     }
@@ -52,41 +73,126 @@ export default function RootLoginTab({ env, onChanged }: Props) {
     load();
   }, [load]);
 
-  const save = async (value: string) => {
-    setSaving(true);
+  const saveGlobal = async (value: SSHLoginMode) => {
+    setSavingGlobal(true);
+    try {
+      const res = await setSSHLoginMode(value);
+      const suffix = res.root_adjusted
+        ? `；root 已同步调整为「${res.root_label || res.root_value}」`
+        : "";
+      message.success(`全局登录方式已设置为「${res.label || value}」${suffix}`);
+      await load();
+      onChanged?.("reload");
+    } catch (err) {
+      message.error(reportError(err, "设置全局登录方式失败"));
+    } finally {
+      setSavingGlobal(false);
+    }
+  };
+
+  const saveRoot = async (value: string) => {
+    setSavingRoot(true);
     try {
       const res = await setSSHRootLogin(value);
       message.success(`已设置为「${res.label || value}」`);
       await load();
       onChanged?.("reload");
     } catch (err) {
-      message.error(reportError(err, "设置失败"));
+      message.error(reportError(err, "设置 root 登录权限失败"));
     } finally {
-      setSaving(false);
+      setSavingRoot(false);
     }
   };
 
   const danger = info?.value !== "no";
+  const disabledRootOption = info?.options.find((option) => option.disabled);
 
   return (
     <div>
       {info && danger && (
         <Alert
-          type="warning"
+          type={info.inconsistent ? "error" : "warning"}
           showIcon
           className="ssh-alert"
           title={
-            info.value === "yes"
-              ? "当前允许 root 使用密码登录，易被暴力破解"
-              : "当前允许使用密钥登录 root，如需更高安全性可改为「禁止登录」"
+            info.inconsistent
+              ? "root 登录档位与全局登录方式冲突"
+              : info.value === "yes"
+                ? "当前允许 root 使用密码登录，易被暴力破解"
+                : "当前允许使用密钥登录 root，如需更高安全性可改为「禁止登录」"
           }
-          description="建议：禁止 root 登录或仅允许密钥登录，并配合密钥管理与登录白名单使用。"
+          description={
+            info.inconsistent
+              ? "全局登录方式为「仅密钥登录」，root 不能保留「允许密码登录」。请在下方改为「禁止登录」或「仅密钥登录」。"
+              : "建议：禁止 root 登录或仅允许密钥登录，并配合密钥管理与登录白名单使用。"
+          }
         />
       )}
+
       <Card
         size="small"
         loading={loading}
         className="ssh-status-card"
+        title="全局登录方式"
+        extra={
+          <Tag color={global?.mode === "key-only" ? "green" : "orange"}>
+            {global?.label || "-"}
+          </Tag>
+        }
+        style={{ marginBottom: 16 }}
+      >
+        <Descriptions column={2} size="small" style={{ marginBottom: 16 }}>
+          <Descriptions.Item label="生效方式">
+            <Tag color={global?.mode === "key-only" ? "green" : "orange"}>
+              {global?.label || "-"}
+            </Tag>
+            {global && !global.explicit && (
+              <Typography.Text type="secondary">
+                （配置中未显式设置，按 OpenSSH 默认允许密码认证）
+              </Typography.Text>
+            )}
+          </Descriptions.Item>
+          <Descriptions.Item label="配置文件">
+            <Typography.Text className="ssh-mono">
+              {global?.config || env?.config_path || "-"}
+            </Typography.Text>
+          </Descriptions.Item>
+          <Descriptions.Item label="密码认证">
+            <Tag color={global?.password ? "orange" : "green"}>
+              {global?.password ? "已启用" : "已禁用"}
+            </Tag>
+          </Descriptions.Item>
+          <Descriptions.Item label="公钥认证">
+            <Tag color={global?.public_key ? "green" : "red"}>
+              {global?.public_key ? "已启用" : "已禁用"}
+            </Tag>
+          </Descriptions.Item>
+        </Descriptions>
+        <Radio.Group
+          value={global?.mode}
+          disabled={savingGlobal || loading || !env?.can_manage}
+          onChange={(e) => saveGlobal(e.target.value as SSHLoginMode)}
+          options={(global?.options || []).map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+          optionType="button"
+        />
+        <Typography.Paragraph
+          type="secondary"
+          style={{ marginTop: 12, marginBottom: 0 }}
+        >
+          全局选择「仅密钥登录」会写入 PasswordAuthentication no，并禁用 root
+          的「允许密码登录」档位；如 root
+          当前允许密码登录，会同步调整为仅密钥登录。
+        </Typography.Paragraph>
+      </Card>
+
+      <Card
+        size="small"
+        loading={loading}
+        className="ssh-status-card"
+        title="root 登录权限"
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
@@ -114,10 +220,15 @@ export default function RootLoginTab({ env, onChanged }: Props) {
               </Typography.Text>
             )}
           </Descriptions.Item>
-          <Descriptions.Item label="配置文件">
-            <Typography.Text className="ssh-mono">
-              {info?.config || env?.config_path || "-"}
-            </Typography.Text>
+          <Descriptions.Item label="全局登录方式">
+            <Tag color={info?.global_mode === "key-only" ? "green" : "orange"}>
+              {info?.global_label || "-"}
+            </Tag>
+            {info?.inconsistent && (
+              <Typography.Text type="danger">
+                （当前 root 档位超出允许范围）
+              </Typography.Text>
+            )}
           </Descriptions.Item>
           <Descriptions.Item label="密码认证">
             <Tag color={info?.password ? "orange" : "green"}>
@@ -132,14 +243,23 @@ export default function RootLoginTab({ env, onChanged }: Props) {
         </Descriptions>
         <Radio.Group
           value={info?.value}
-          disabled={saving || !env?.can_manage}
-          onChange={(e) => save(e.target.value as string)}
-          options={(info?.options || []).map((o) => ({
-            value: o.value,
-            label: o.label,
+          disabled={savingRoot || loading || !env?.can_manage}
+          onChange={(e) => saveRoot(e.target.value as string)}
+          options={(info?.options || []).map((option) => ({
+            value: option.value,
+            label: option.label,
+            disabled: option.disabled,
           }))}
           optionType="button"
         />
+        {disabledRootOption?.reason && (
+          <Typography.Paragraph
+            type="secondary"
+            style={{ marginTop: 12, marginBottom: 0 }}
+          >
+            {disabledRootOption.reason}
+          </Typography.Paragraph>
+        )}
         <Typography.Paragraph
           type="secondary"
           style={{ marginTop: 12, marginBottom: 0 }}

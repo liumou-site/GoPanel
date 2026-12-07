@@ -58,6 +58,17 @@ type RootLoginResult struct {
 	NeedRS bool      `json:"need_rs"` // 是否需要重载 SSH 服务
 }
 
+// LoginModeResult 设置全局登录方式响应（POST /ssh/login-mode）。
+type LoginModeResult struct {
+	Backup       string    `json:"backup"`        // 写入前的配置文件备份路径
+	Value        LoginMode `json:"value"`         // 生效的全局登录方式
+	Label        string    `json:"label"`         // 登录方式说明
+	NeedRS       bool      `json:"need_rs"`       // 是否需要重载 SSH 服务
+	RootAdjusted bool      `json:"root_adjusted"` // 是否因切换到仅密钥而同步调整了 root 档位
+	RootValue    RootLogin `json:"root_value"`    // 调整后的 root 档位
+	RootLabel    string    `json:"root_label"`    // 调整后的 root 档位说明
+}
+
 // WhitelistResult 设置登录白名单响应（POST /ssh/whitelist）。
 type WhitelistResult struct {
 	Backup string        `json:"backup"` // 修改前的备份文件路径

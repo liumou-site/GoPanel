@@ -113,15 +113,17 @@
 
 ### 一之六. SSH 管理
 
-「主机管理 → SSH 管理」提供宿主机 SSH 的一站式管理（参考 1Panel 的「主机 → SSH 管理」），共四个标签页：
+「主机管理 → SSH 管理」提供宿主机 SSH 的一站式管理（参考 1Panel 的「主机 → SSH 管理」），主要标签页：
 
 1. `密钥管理`：查看、新增、启用/禁用、删除 `authorized_keys` 中的公钥（展示 SHA256 指纹与算法类型）；
    支持在线生成 ed25519 / RSA / ECDSA 密钥对，私钥仅在生成后展示一次、不落盘
-2. `root 登录权限`：`PermitRootLogin` 三档切换（禁止 / 仅密钥 / 允许），
-   并展示 `PasswordAuthentication`、`PubkeyAuthentication` 的当前状态
-3. `登录白名单`：管理 `AllowUsers` / `DenyUsers`，支持 `user@来源` 形式限定来源
+2. `全局登录方式`：`PasswordAuthentication` 两档切换（允许密码 / 仅密钥），
+   root 登录权限必须落在全局方式的子集内；
+3. `root 登录权限`：`PermitRootLogin` 三档切换（禁止 / 仅密钥 / 允许），
+   全局仅密钥时仅保留「禁止 / 仅密钥」两档，并展示 `PubkeyAuthentication` 当前状态
+4. `登录白名单`：管理 `AllowUsers` / `DenyUsers`，支持 `user@来源` 形式限定来源
    （IP、CIDR、主机名或 `*`）；启用白名单时页面会提示「不在名单内的账号将无法登录」
-4. `登录日志`：解析 `/var/log/secure`、`/var/log/auth.log` 与二进制 `wtmp`，
+5. `登录日志`：解析 `/var/log/secure`、`/var/log/auth.log` 与二进制 `wtmp`，
    展示成功/失败的登录记录（默认最近 7 天，时间倒序），支持账号 / IP 关键字、结果与来源筛选
 
 配置文件改写的安全策略：

@@ -24,6 +24,9 @@ import type {
   SSHKey,
   SSHKeyListResult,
   SSHLoginLogResult,
+  SSHLoginMode,
+  SSHLoginModeInfo,
+  SSHLoginModeResult,
   SSHPrivateKeyCreateResult,
   SSHPrivateKeyDetailResult,
   SSHPrivateKeyListResult,
@@ -138,6 +141,21 @@ export function deleteSSHPrivateKey(name: string, user = "root") {
     url: `/ssh/private-keys/${encodeURIComponent(name)}`,
     method: "DELETE",
     params: { user },
+  });
+}
+
+export function getSSHLoginMode() {
+  return request<SSHLoginModeInfo>({
+    url: "/ssh/login-mode",
+    method: "GET",
+  });
+}
+
+export function setSSHLoginMode(value: SSHLoginMode) {
+  return request<SSHLoginModeResult>({
+    url: "/ssh/login-mode",
+    method: "POST",
+    data: { value },
   });
 }
 

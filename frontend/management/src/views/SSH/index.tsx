@@ -4,7 +4,7 @@
  * 参考 1Panel 的「主机 → SSH 管理」，一个页面覆盖四类能力：
  * - 登录日志：解析 secure / auth.log / wtmp，识别爆破与异常来源
  * - 密钥管理：root（可指定用户）authorized_keys 的增删启停与密钥对生成
- * - root 登录权限：PermitRootLogin 三档切换
+ * - 登录方式：全局 PasswordAuthentication 与 root 登录权限三档切换
  * - 登录白名单：AllowUsers / DenyUsers
  *
  * 面板以二进制形式直接运行在宿主机上（root），页面管理的即本机 SSH。
@@ -29,7 +29,7 @@ export default function ManagerSSH() {
     <div>
       <PageTitle
         title="SSH 管理"
-        subTitle="宿主机终端、密钥、SSH 守护、登录日志、root 登录权限与登录白名单"
+        subTitle="宿主机终端、密钥、SSH 守护、登录日志、全局登录方式与 root 登录权限"
       />
       {ssh.env?.hint && (
         <Alert
@@ -67,7 +67,7 @@ export default function ManagerSSH() {
             },
             {
               key: "root_login",
-              label: "root 登录权限",
+              label: "登录方式",
               children: <RootLoginTab env={ssh.env} onChanged={ssh.restart} />,
             },
             {

@@ -15,10 +15,69 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/service/sshmanager"
 )
 
+// LoginMode 读取全局 SSH 登录方式。
+//
+// @Summary 全局登录方式查询
+// @Description 返回全局 PasswordAuthentication 对应的登录方式（password / key-only），以及当前 root 档位是否与其冲突
+// @Tags ssh
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /ssh/login-mode [get]
+func (h *Handler) LoginMode(c *gin.Context) {
+	info, err := sshs.SSHLoginMode()
+	if err != nil {
+		response.ServerError(c, "读取全局登录方式失败: "+sshError(err))
+		return
+	}
+	response.OK(c, info)
+}
+
+// SetLoginMode 设置全局 SSH 登录方式。
+//
+// @Summary 设置全局登录方式
+// @Description 设置 PasswordAuthentication（password=yes / key-only=no）；切换到 key-only 时若 root 当前允许密码登录，会同步调整为仅密钥登录
+// @Tags ssh
+// @Accept json
+// @Produce json
+// @Param body body sshdata.LoginModeRequest true "登录方式"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /ssh/login-mode [post]
+func (h *Handler) SetLoginMode(c *gin.Context) {
+	var req sshdata.LoginModeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	mode := sshdata.LoginMode(strings.ToLower(strings.TrimSpace(req.Value)))
+	if !mode.Valid() {
+		response.BadRequest(c, "登录方式不合法，仅支持 password / key-only")
+		return
+	}
+	backup, rootAdjusted, rootValue, err := sshs.SSHSetLoginMode(mode)
+	if err != nil {
+		if errors.Is(err, sshmanager.ErrInvalidInput) {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		response.ServerError(c, "设置全局登录方式失败: "+sshError(err))
+		return
+	}
+	response.OK(c, sshdata.LoginModeResult{
+		Backup:       backup,
+		Value:        mode,
+		Label:        mode.Label(),
+		NeedRS:       true,
+		RootAdjusted: rootAdjusted,
+		RootValue:    rootValue,
+		RootLabel:    rootValue.Label(),
+	})
+}
+
 // RootLogin 读取 root 登录权限。
 //
 // @Summary root 登录权限查询
-// @Description 返回 PermitRootLogin / PasswordAuthentication / PubkeyAuthentication 当前取值
+// @Description 返回 PermitRootLogin / PasswordAuthentication / PubkeyAuthentication 当前取值，并按全局登录方式标记不可选的 root 档位
 // @Tags ssh
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -54,6 +113,10 @@ func (h *Handler) SetRootLogin(c *gin.Context) {
 	}
 	backup, err := sshs.SSHSetRootLogin(value)
 	if err != nil {
+		if errors.Is(err, sshmanager.ErrRootLoginNotAllowed) || errors.Is(err, sshmanager.ErrInvalidInput) {
+			response.BadRequest(c, err.Error())
+			return
+		}
 		response.ServerError(c, "设置 root 登录权限失败: "+sshError(err))
 		return
 	}

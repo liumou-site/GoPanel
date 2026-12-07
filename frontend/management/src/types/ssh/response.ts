@@ -104,8 +104,76 @@ export interface SSHRootLogin {
   public_key: boolean;
   /** 下行数据：配置项原文 */
   config: string;
-  /** 下行数据：可选值列表 */
-  options: { value: string; label: string }[];
+  /** 下行数据：可选值列表（受全局登录方式限制） */
+  options: {
+    value: string;
+    label: string;
+    disabled?: boolean;
+    reason?: string;
+  }[];
+  /** 下行数据：当前全局登录方式 */
+  global_mode: SSHLoginMode;
+  /** 下行数据：全局登录方式展示名 */
+  global_label: string;
+  /** 下行数据：全局方式是否显式配置 */
+  global_explicit: boolean;
+  /** 下行数据：root 档位是否与全局方式冲突 */
+  inconsistent: boolean;
+}
+
+/** 全局 SSH 登录方式 */
+export type SSHLoginMode = "password" | "key-only";
+
+/** 全局登录方式选项 */
+export interface SSHLoginModeOption {
+  /** 下行数据：方式取值 */
+  value: SSHLoginMode;
+  /** 下行数据：展示名 */
+  label: string;
+  /** 下行数据：说明 */
+  description: string;
+}
+
+/** 全局登录方式信息 */
+export interface SSHLoginModeInfo {
+  /** 下行数据：当前方式 */
+  mode: SSHLoginMode;
+  /** 下行数据：当前方式展示名 */
+  label: string;
+  /** 下行数据：是否显式配置 */
+  explicit: boolean;
+  /** 下行数据：是否允许密码认证 */
+  password: boolean;
+  /** 下行数据：是否允许公钥认证 */
+  public_key: boolean;
+  /** 下行数据：配置文件路径 */
+  config: string;
+  /** 下行数据：可选方式列表 */
+  options: SSHLoginModeOption[];
+  /** 下行数据：当前 root 档位 */
+  root: "no" | "prohibit-password" | "yes";
+  /** 下行数据：当前 root 档位展示名 */
+  root_label: string;
+  /** 下行数据：root 档位是否与全局方式冲突 */
+  inconsistent: boolean;
+}
+
+/** 设置全局登录方式结果 */
+export interface SSHLoginModeResult {
+  /** 下行数据：修改前备份路径 */
+  backup: string;
+  /** 下行数据：生效方式 */
+  value: SSHLoginMode;
+  /** 下行数据：生效方式展示名 */
+  label: string;
+  /** 下行数据：是否需要重载 SSH */
+  need_rs: boolean;
+  /** 下行数据：是否同步调整了 root 档位 */
+  root_adjusted: boolean;
+  /** 下行数据：调整后的 root 档位 */
+  root_value: string;
+  /** 下行数据：调整后的 root 档位展示名 */
+  root_label: string;
 }
 
 /** 登录白名单模式 */

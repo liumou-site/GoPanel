@@ -60,20 +60,94 @@ func (r RootLogin) Label() string {
 
 // RootLoginInfo root 登录权限信息（GET /ssh/root-login 响应）。
 type RootLoginInfo struct {
-	Value     RootLogin         `json:"value"`      // 当前档位
-	Label     string            `json:"label"`      // 档位说明
-	Explicit  bool              `json:"explicit"`   // 是否为配置中显式设置（false=使用默认值）
-	Default   RootLogin         `json:"default"`    // 默认值
-	Password  bool              `json:"password"`   // 是否允许密码认证（PasswordAuthentication）
-	Config    string            `json:"config"`     // 配置文件路径
-	Options   []RootLoginOption `json:"options"`    // 可选档位
-	PublicKey bool              `json:"public_key"` // 是否允许公钥认证
+	Value          RootLogin         `json:"value"`           // 当前档位
+	Label          string            `json:"label"`           // 档位说明
+	Explicit       bool              `json:"explicit"`        // 是否为配置中显式设置（false=使用默认值）
+	Default        RootLogin         `json:"default"`         // 默认值
+	Password       bool              `json:"password"`        // 是否允许密码认证（PasswordAuthentication）
+	Config         string            `json:"config"`          // 配置文件路径
+	Options        []RootLoginOption `json:"options"`         // 可选档位（受全局登录方式限制）
+	PublicKey      bool              `json:"public_key"`      // 是否允许公钥认证
+	GlobalMode     LoginMode         `json:"global_mode"`     // 当前全局登录方式
+	GlobalLabel    string            `json:"global_label"`    // 全局登录方式说明
+	GlobalExplicit bool              `json:"global_explicit"` // 全局方式是否显式配置
+	Inconsistent   bool              `json:"inconsistent"`    // root 档位是否与全局方式冲突
 }
 
 // RootLoginOption root 登录档位下拉选项。
 type RootLoginOption struct {
-	Value string `json:"value"` // 档位
-	Label string `json:"label"` // 展示名
+	Value    string `json:"value"`              // 档位
+	Label    string `json:"label"`              // 展示名
+	Disabled bool   `json:"disabled,omitempty"` // 是否因全局登录方式限制而不可选
+	Reason   string `json:"reason,omitempty"`   // 不可选原因
+}
+
+// LoginMode 全局 SSH 登录方式（决定是否允许密码认证）。
+type LoginMode string
+
+const (
+	// LoginModePassword 允许密码登录（公钥与密码均可）
+	LoginModePassword LoginMode = `password`
+	// LoginModeKeyOnly 仅允许密钥登录（全局禁用密码认证）
+	LoginModeKeyOnly LoginMode = `key-only`
+)
+
+// Valid 校验全局登录方式取值
+func (m LoginMode) Valid() bool {
+	switch m {
+	case LoginModePassword, LoginModeKeyOnly:
+		return true
+	}
+	return false
+}
+
+// Label 全局登录方式中文说明
+func (m LoginMode) Label() string {
+	switch m {
+	case LoginModePassword:
+		return `允许密码登录`
+	case LoginModeKeyOnly:
+		return `仅密钥登录`
+	}
+	return string(m)
+}
+
+// PasswordEnabled 是否允许密码认证
+func (m LoginMode) PasswordEnabled() bool {
+	return m != LoginModeKeyOnly
+}
+
+// AllowsRoot 判断 root 登录档位是否落在全局登录方式允许的子集内。
+// 仅密钥模式下 root 只能「禁止登录」或「仅密钥登录」；允许密码模式下三档均可。
+func (m LoginMode) AllowsRoot(r RootLogin) bool {
+	if !r.Valid() {
+		return false
+	}
+	if m == LoginModeKeyOnly {
+		return r == RootLoginNo || r == RootLoginProhibitPassword
+	}
+	return true
+}
+
+// LoginModeOption 全局登录方式下拉选项。
+type LoginModeOption struct {
+	Value       string `json:"value"`       // 档位 password / key-only
+	Label       string `json:"label"`       // 展示名
+	Description string `json:"description"` // 说明
+}
+
+// GlobalLoginInfo 全局登录方式信息（GET /ssh/login-mode 响应）。
+type GlobalLoginInfo struct {
+	Mode         LoginMode         `json:"mode"`         // 当前全局登录方式
+	Label        string            `json:"label"`        // 当前方式说明
+	Explicit     bool              `json:"explicit"`     // 是否为配置中显式设置（false=使用默认值）
+	Password     bool              `json:"password"`     // 是否允许密码认证（PasswordAuthentication）
+	PublicKey    bool              `json:"public_key"`   // 是否允许公钥认证（PubkeyAuthentication）
+	Config       string            `json:"config"`       // 配置文件路径
+	Options      []LoginModeOption `json:"options"`      // 可选全局登录方式
+	Root         RootLogin         `json:"root"`         // 当前 root 登录档位
+	RootLabel    string            `json:"root_label"`   // 当前 root 登录档位说明
+	Inconsistent bool              `json:"inconsistent"` // root 档位是否与全局方式冲突（仅存量配置可能为 true）
 }
 
 // KeyType 密钥算法类型。

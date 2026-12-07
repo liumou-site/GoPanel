@@ -183,6 +183,25 @@ func SSHDeletePrivateKey(userName, name string) error {
 	return nil
 }
 
+// SSHLoginMode 读取全局 SSH 登录方式
+func SSHLoginMode() (*sshdata.GlobalLoginInfo, error) {
+	return SSHManagerSvc.GetGlobalLogin()
+}
+
+// SSHSetLoginMode 设置全局 SSH 登录方式
+func SSHSetLoginMode(mode sshdata.LoginMode) (string, bool, sshdata.RootLogin, error) {
+	backup, rootAdjusted, rootValue, err := SSHManagerSvc.SetGlobalLogin(mode)
+	if err != nil {
+		return backup, rootAdjusted, rootValue, err
+	}
+	logger.Info(`设置全局 SSH 登录方式成功`,
+		zap.String(`mode`, string(mode)),
+		zap.Bool(`root_adjusted`, rootAdjusted),
+		zap.String(`root_value`, string(rootValue)),
+		zap.String(`backup`, backup))
+	return backup, rootAdjusted, rootValue, nil
+}
+
 // SSHRootLogin 读取 root 登录权限
 func SSHRootLogin() (*sshdata.RootLoginInfo, error) {
 	return SSHManagerSvc.GetRootLogin()

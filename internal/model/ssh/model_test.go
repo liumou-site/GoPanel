@@ -29,6 +29,38 @@ func TestRootLoginValidAndLabel(t *testing.T) {
 	}
 }
 
+func TestLoginModeValidAndAllowsRoot(t *testing.T) {
+	if !LoginModePassword.Valid() || !LoginModeKeyOnly.Valid() {
+		t.Fatal("password / key-only 应为合法登录方式")
+	}
+	if LoginMode("").Valid() || LoginMode("KEY-ONLY").Valid() {
+		t.Fatal("空值与大小写不一致的值不应合法")
+	}
+	if got := LoginModePassword.Label(); got != "允许密码登录" {
+		t.Fatalf("允许密码登录 Label = %q", got)
+	}
+	if got := LoginModeKeyOnly.Label(); got != "仅密钥登录" {
+		t.Fatalf("仅密钥登录 Label = %q", got)
+	}
+
+	for _, root := range []RootLogin{RootLoginNo, RootLoginProhibitPassword, RootLoginYes} {
+		if !LoginModePassword.AllowsRoot(root) {
+			t.Errorf("允许密码模式应允许 root=%s", root)
+		}
+	}
+	for _, root := range []RootLogin{RootLoginNo, RootLoginProhibitPassword} {
+		if !LoginModeKeyOnly.AllowsRoot(root) {
+			t.Errorf("仅密钥模式应允许 root=%s", root)
+		}
+	}
+	if LoginModeKeyOnly.AllowsRoot(RootLoginYes) {
+		t.Fatal("仅密钥模式不应允许 root=yes")
+	}
+	if LoginModePassword.AllowsRoot(RootLogin("unknown")) {
+		t.Fatal("非法 root 档位不应被任何全局方式允许")
+	}
+}
+
 func TestKeyTypeValid(t *testing.T) {
 	for _, v := range []KeyType{KeyTypeEd25519, KeyTypeRSA, KeyTypeECDSA} {
 		if !v.Valid() {

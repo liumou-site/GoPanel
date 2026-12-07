@@ -51,6 +51,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`terminal_security`, h.TerminalSecurity)
 	g.POST(`terminal_security`, h.TerminalSecuritySet)
 	g.POST(`terminal_security/verify`, h.TerminalSecurityVerify)
+	g.GET(`login-mode`, h.LoginMode)
+	g.POST(`login-mode`, h.SetLoginMode)
 	g.GET(`root-login`, h.RootLogin)
 	g.POST(`root-login`, h.SetRootLogin)
 	g.GET(`whitelist`, h.Whitelist)

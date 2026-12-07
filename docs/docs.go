@@ -14921,6 +14921,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/ssh/login-mode": {
+            "get": {
+                "description": "返回全局 PasswordAuthentication 对应的登录方式（password / key-only），以及当前 root 档位是否与其冲突",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "全局登录方式查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "设置 PasswordAuthentication（password=yes / key-only=no）；切换到 key-only 时若 root 当前允许密码登录，会同步调整为仅密钥登录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "设置全局登录方式",
+                "parameters": [
+                    {
+                        "description": "登录方式",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ssh.LoginModeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/ssh/private-keys": {
             "get": {
                 "description": "返回目标用户 ~/.ssh 目录下的私钥档案（算法、SHA256 指纹、是否加密、是否存在同名公钥）",
@@ -15129,7 +15181,7 @@ const docTemplate = `{
         },
         "/ssh/root-login": {
             "get": {
-                "description": "返回 PermitRootLogin / PasswordAuthentication / PubkeyAuthentication 当前取值",
+                "description": "返回 PermitRootLogin / PasswordAuthentication / PubkeyAuthentication 当前取值，并按全局登录方式标记不可选的 root 档位",
                 "produces": [
                     "application/json"
                 ],
@@ -24071,6 +24123,15 @@ const docTemplate = `{
                 },
                 "user": {
                     "description": "目标用户（默认 root）",
+                    "type": "string"
+                }
+            }
+        },
+        "ssh.LoginModeRequest": {
+            "type": "object",
+            "properties": {
+                "value": {
+                    "description": "登录方式 password / key-only",
                     "type": "string"
                 }
             }
