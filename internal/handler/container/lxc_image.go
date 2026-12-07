@@ -119,9 +119,10 @@ func (h *Handler) LxcMirrorCheck(c *gin.Context) {
 	response.OK(c, containersettings.CheckLXCMirror(c.Request.Context(), req.Mirror))
 }
 
-// LxcImages 列出 LXC 缓存镜像与本地导入镜像。
+// LxcImages 列出 LXC 缓存镜像、面板上传镜像与宿主机本地模板文件。
 //
 // @Summary LXC 镜像列表
+// @Description 返回 download 缓存、面板上传目录 local/<name>、PVE 模板缓存 /var/lib/vz/template/cache 与 GOPANEL_LXC_IMAGE_DIRS 中的裸归档模板
 // @Tags container
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -225,9 +226,10 @@ func (h *Handler) LxcImageImport(c *gin.Context) {
 	response.OK(c, item)
 }
 
-// LxcImageRemove 删除 LXC 远程缓存镜像或本地镜像。
+// LxcImageRemove 删除 LXC 远程缓存镜像、面板上传镜像或宿主机本地模板文件。
 //
 // @Summary 删除 LXC 镜像
+// @Description 远程镜像删除缓存目录；面板上传镜像删除 local/<name>；PVE / 自定义目录中的模板删除对应宿主机归档文件
 // @Tags container
 // @Accept json
 // @Produce json

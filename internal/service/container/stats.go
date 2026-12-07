@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"time"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
@@ -30,7 +31,23 @@ type ContainerStat struct {
 	MemUsage      int64 `json:"mem_usage"`       // 内存使用（字节）
 	MemCache      int64 `json:"mem_cache"`       // 缓存使用（字节；cgroup v1 取 cache，v2 回退 inactive_file）
 	MemLimit      int64 `json:"mem_limit"`       // 内存限额（字节；未设限时为主机总内存）
+
+	// 网络统计：累计值来自引擎，速率由面板按两次轮询的计数差分得到。
+	NetRxBytes int64   `json:"net_rx_bytes"` // 累计接收（字节）
+	NetTxBytes int64   `json:"net_tx_bytes"` // 累计发送（字节）
+	NetRxRate  float64 `json:"net_rx_rate"`  // 接收速率（字节/秒）
+	NetTxRate  float64 `json:"net_tx_rate"`  // 发送速率（字节/秒）
 }
+
+// containerNetSample 是某个容器上一轮的累计收发计数快照。
+// 速率窗口上限避免面板重启后拿很久以前的样本算出失真的平均速率。
+type containerNetSample struct {
+	rx uint64
+	tx uint64
+	at time.Time
+}
+
+const maxNetRateWindow = 5 * time.Minute
 
 // containerStatsWorkers 并发采样上限：守护进程每个容器要采两针（间隔 1s），
 // 无上限并行会让 PV 被 N 个容器同时压住，Docker API 也可能被瞬时打满。
@@ -67,7 +84,7 @@ func (s *Service) ContainerStats(ids []string) ([]ContainerStat, error) {
 					out[i] = ContainerStat{ID: id}
 					continue
 				}
-				out[i] = sampleContainerStats(ctx, cli, id)
+				out[i] = s.sampleContainerStats(ctx, cli, id)
 				_ = cli.Close()
 			}
 		}()
@@ -80,8 +97,8 @@ func (s *Service) ContainerStats(ids []string) ([]ContainerStat, error) {
 	return out, nil
 }
 
-// sampleContainerStats 单容器采样：计算 CPU / 内存使用率并携带详情计数。
-func sampleContainerStats(ctx context.Context, cli *client.Client, id string) ContainerStat {
+// sampleContainerStats 单容器采样：计算 CPU / 内存使用率并携带详情与网络计数。
+func (s *Service) sampleContainerStats(ctx context.Context, cli *client.Client, id string) ContainerStat {
 	stat := ContainerStat{ID: id}
 	resp, err := cli.ContainerStats(ctx, id, client.ContainerStatsOptions{
 		IncludePreviousSample: true,
@@ -102,7 +119,66 @@ func sampleContainerStats(ctx context.Context, cli *client.Client, id string) Co
 	stat.MemUsage = util.ToInt64FromUint64(stats.MemoryStats.Usage)
 	stat.MemCache = memCacheBytes(&stats)
 	stat.MemLimit = util.ToInt64FromUint64(stats.MemoryStats.Limit)
+	rx, tx := containerNetTotals(&stats)
+	stat.NetRxBytes = util.ToInt64FromUint64(rx)
+	stat.NetTxBytes = util.ToInt64FromUint64(tx)
+	at := stats.Read
+	if at.IsZero() {
+		at = time.Now()
+	}
+	stat.NetRxRate, stat.NetTxRate = s.updateNetRate(id, rx, tx, at)
 	return stat
+}
+
+// containerNetTotals 汇总所有网口的累计收发字节。
+// Docker 按接口返回计数，容器可能同时接入多个网络，面板展示总量。
+func containerNetTotals(stats *container.StatsResponse) (uint64, uint64) {
+	var rx, tx uint64
+	for _, n := range stats.Networks {
+		rx += n.RxBytes
+		tx += n.TxBytes
+	}
+	return rx, tx
+}
+
+// netRates 用两次采样的累计计数差算实时速率；
+// 计数器回绕或换容器时返回 0，避免出现负值或离谱峰值。
+func netRates(prev containerNetSample, rx, tx uint64, at time.Time) (float64, float64) {
+	if prev.at.IsZero() || !at.After(prev.at) {
+		return 0, 0
+	}
+	elapsed := at.Sub(prev.at)
+	if elapsed > maxNetRateWindow {
+		return 0, 0
+	}
+	seconds := elapsed.Seconds()
+	if seconds <= 0 || rx < prev.rx || tx < prev.tx {
+		return 0, 0
+	}
+	return round2(float64(rx-prev.rx) / seconds), round2(float64(tx-prev.tx) / seconds)
+}
+
+// updateNetRate 读取上一轮样本并写入本轮；首次采样只建立基线，速率为 0。
+func (s *Service) updateNetRate(id string, rx, tx uint64, at time.Time) (float64, float64) {
+	s.netMu.Lock()
+	defer s.netMu.Unlock()
+	if s.netSamples == nil {
+		s.netSamples = make(map[string]containerNetSample)
+	}
+	var rxRate, txRate float64
+	if prev, ok := s.netSamples[id]; ok {
+		rxRate, txRate = netRates(prev, rx, tx, at)
+	}
+	s.netSamples[id] = containerNetSample{rx: rx, tx: tx, at: at}
+	// 容器频繁创建删除时清掉超过一小时没再出现的样本，避免 map 无限增长。
+	if len(s.netSamples) > 2048 {
+		for key, sample := range s.netSamples {
+			if at.Sub(sample.at) > time.Hour {
+				delete(s.netSamples, key)
+			}
+		}
+	}
+	return rxRate, txRate
 }
 
 // memCacheBytes 取内存缓存字节数：cgroup v1 为 memory.stat 的 cache，

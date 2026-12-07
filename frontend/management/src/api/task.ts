@@ -68,6 +68,26 @@ export function forceStopTask(id: string) {
   });
 }
 
+/**
+ * 下载任务产物（镜像导出 tar）。
+ * 产物在任务成功后生成，默认保留 24 小时；过期或已删除时后端返回 404。
+ */
+export async function downloadTaskArtifact(id: string) {
+  // 原生下载带不了 Authorization 头：先取 2 分钟有效的票据，再交给浏览器下载。
+  const { ticket } = await request<{ ticket: string }>({
+    url: `/tasks/${encodeURIComponent(id)}/download_ticket`,
+    method: "POST",
+  });
+  const base = `${import.meta.env.BASE_URL || "/"}api`.replace(/\/+/g, "/");
+  const a = document.createElement("a");
+  a.href = `${base}/tasks/${encodeURIComponent(id)}/download?ticket=${encodeURIComponent(ticket)}`;
+  a.rel = "noopener";
+  a.download = "";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 /** 删除已结束的任务记录 */
 export function deleteTask(id: string) {
   return request<void>({

@@ -38,26 +38,38 @@ type IP struct {
 
 // Metrics 实时性能指标
 type Metrics struct {
-	Load1       float64  `json:"load1"`        // 1 分钟平均负载（原值）
-	Load5       float64  `json:"load5"`        // 5 分钟平均负载（原值）
-	Load15      float64  `json:"load15"`       // 15 分钟平均负载（原值）
-	Load1Pct    float64  `json:"load1_pct"`    // 1 分钟负载百分比（负载/核心数，可 >100）
-	Load5Pct    float64  `json:"load5_pct"`    // 5 分钟负载百分比
-	Load15Pct   float64  `json:"load15_pct"`   // 15 分钟负载百分比
-	CPU         Percent  `json:"cpu"`          // CPU 使用率
-	Memory      Usage    `json:"memory"`       // 内存使用情况
-	Swap        Usage    `json:"swap"`         // 交换分区使用情况
-	Disks       []Disk   `json:"disks"`        // 各挂载点使用情况
-	DiskTotal   Usage    `json:"disk_total"`   // 全部本地磁盘合计
-	NetReceived uint64   `json:"net_received"` // 累计接收字节
-	NetSent     uint64   `json:"net_sent"`     // 累计发送字节
-	NetDown     float64  `json:"net_down"`     // 实时下载速率（字节/秒，基线不足时为 0）
-	NetUp       float64  `json:"net_up"`       // 实时上传速率（字节/秒，基线不足时为 0）
-	Processes   int      `json:"processes"`    // 进程总数
-	GPUs        []GPU    `json:"gpu"`          // NVIDIA GPU 指标（无 GPU / 驱动缺失时为空数组）
-	Temps       *Temps   `json:"temps"`        // 温度（CPU / 磁盘 / 内存，硬件不支持时 Available=false）
-	CollectedAt int64    `json:"collected_at"` // 采集时间（Unix 毫秒）
-	Warnings    []string `json:"warnings"`     // 部分指标采集失败的说明
+	Load1       float64      `json:"load1"`        // 1 分钟平均负载（原值）
+	Load5       float64      `json:"load5"`        // 5 分钟平均负载（原值）
+	Load15      float64      `json:"load15"`       // 15 分钟平均负载（原值）
+	Load1Pct    float64      `json:"load1_pct"`    // 1 分钟负载百分比（负载/核心数，可 >100）
+	Load5Pct    float64      `json:"load5_pct"`    // 5 分钟负载百分比
+	Load15Pct   float64      `json:"load15_pct"`   // 15 分钟负载百分比
+	CPU         Percent      `json:"cpu"`          // CPU 使用率
+	Memory      Usage        `json:"memory"`       // 内存使用情况
+	Swap        Usage        `json:"swap"`         // 交换分区使用情况
+	Disks       []Disk       `json:"disks"`        // 各挂载点使用情况
+	DiskTotal   Usage        `json:"disk_total"`   // 全部本地磁盘合计
+	NetReceived uint64       `json:"net_received"` // 累计接收字节（全部非回环网卡汇总）
+	NetSent     uint64       `json:"net_sent"`     // 累计发送字节（全部非回环网卡汇总）
+	NetDown     float64      `json:"net_down"`     // 实时下载速率（字节/秒，基线不足时为 0）
+	NetUp       float64      `json:"net_up"`       // 实时上传速率（字节/秒，基线不足时为 0）
+	NICs        []NICMetrics `json:"nics"`         // 各网卡累计流量与实时速率（不含回环）
+	Processes   int          `json:"processes"`    // 进程总数
+	GPUs        []GPU        `json:"gpu"`          // NVIDIA GPU 指标（无 GPU / 驱动缺失时为空数组）
+	Temps       *Temps       `json:"temps"`        // 温度（CPU / 磁盘 / 内存，硬件不支持时 Available=false）
+	CollectedAt int64        `json:"collected_at"` // 采集时间（Unix 毫秒）
+	Warnings    []string     `json:"warnings"`     // 部分指标采集失败的说明
+}
+
+// NICMetrics 单块网卡的累计流量与实时速率。
+// 汇总字段 NetReceived / NetSent / NetDown / NetUp 仍保留，兼容既有调用方。
+type NICMetrics struct {
+	NIC      string  `json:"nic"`      // 网卡名（eth0 / ens18 / enp4s3 ...）
+	Virtual  bool    `json:"virtual"`  // 虚拟网卡（docker / 网桥 / 隧道等）
+	Received uint64  `json:"received"` // 累计接收字节（开机以来）
+	Sent     uint64  `json:"sent"`     // 累计发送字节（开机以来）
+	Down     float64 `json:"down"`     // 实时下载速率（字节/秒）
+	Up       float64 `json:"up"`       // 实时上传速率（字节/秒）
 }
 
 // Percent 百分比指标（0-100，保留两位小数；不可用时 Available=false）

@@ -29,8 +29,9 @@ type Service struct {
 	smartAt         time.Time            // smartctl 缓存时间
 	smartRefreshing bool                 // smartctl 后台刷新进行中标记
 
-	netMu      sync.Mutex         // 网络速率基线锁（独立，不占指标缓存锁）
-	netSamples []netCounterSample // 累计收发计数快照（由旧到新，见 collectNetwork）
+	netMu      sync.Mutex                    // 网络速率基线锁（独立，不占指标缓存锁）
+	netSamples []netCounterSample            // 汇总累计收发计数快照（由旧到新）
+	nicSamples map[string][]netCounterSample // 各网卡累计计数快照（按网卡名）
 }
 
 // SysInfoSvc 单例
@@ -226,6 +227,7 @@ func (s *Service) Invalidate() {
 	s.ports = nil
 	s.netMu.Lock()
 	s.netSamples = nil
+	s.nicSamples = nil
 	s.netMu.Unlock()
 	s.tempsMu.Lock()
 	s.temps = nil

@@ -3,6 +3,7 @@ package server
 import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
+	"cnb.cool/liumou178/GoPanel/internal/service/imageexport"
 )
 
 // bootBackgroundLoops 启动面板的周期后台循环。
@@ -14,6 +15,8 @@ func bootBackgroundLoops(cfg *config.Config) {
 		return
 	}
 	bootBackupCenter()
+	// 镜像导出归档过期清理：默认保留 24 小时，每 10 分钟扫描一次
+	imageexport.StartCleaner()
 	// Docker 概览：动态数据每分钟后台刷新，GET 接口只读内存缓存
 	containersvc.Svc.StartRefreshLoop()
 	// 镜像仓库凭据定时检测：默认关闭，开关与周期由镜像仓库页面保存；

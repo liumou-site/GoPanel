@@ -1,0 +1,100 @@
+// artifact.go 任务的导出产物下载：按任务记录中的服务端路径流式返回。
+package task
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/imageexport"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+)
+
+// DownloadTicket 为已完成任务签发短时效下载票据。
+//
+// @Summary 签发任务产物下载票据
+// @Description 登录态调用，返回 2 分钟有效的下载票据；前端再用票据走浏览器原生下载
+// @Tags task
+// @Produce json
+// @Param id path string true "任务ID"
+// @Success 200 {object} response.Body "操作成功（data.ticket / data.expires_at）"
+// @Failure 404 {object} response.Body "任务不存在或产物已过期"
+// @Router /tasks/{id}/download_ticket [post]
+func (h *Handler) DownloadTicket(c *gin.Context) {
+	id, ok := taskParam(c)
+	if !ok {
+		return
+	}
+	m, err := h.svc.Get(id)
+	if err != nil {
+		response.NotFound(c, "任务不存在")
+		return
+	}
+	if m.Status != taskdata.StatusSuccess || m.ArtifactPath == `` || !imageexport.Contains(m.ArtifactPath) {
+		response.NotFound(c, "该任务没有可下载的产物")
+		return
+	}
+	if info, statErr := os.Stat(m.ArtifactPath); statErr != nil || !info.Mode().IsRegular() {
+		response.NotFound(c, "导出文件已过期或不存在（默认保留 24 小时）")
+		return
+	}
+	ticket, expires, err := tasksvc.IssueDownloadTicket(id)
+	if err != nil {
+		response.ServerError(c, "签发下载票据失败")
+		return
+	}
+	response.OK(c, gin.H{"ticket": ticket, "expires_at": expires})
+}
+
+// Download 凭票据下载任务产物（公开路由，票据由登录态接口签发）。
+//
+// @Summary 下载任务产物
+// @Description 凭 task_id + ticket 下载镜像 tar 归档；产物默认保留 24 小时，过期或任务删除后返回 404
+// @Tags task
+// @Produce octet-stream
+// @Param id path string true "任务ID"
+// @Param ticket query string true "下载票据（POST /tasks/{id}/download_ticket 获取）"
+// @Success 200 {object} string "文件下载"
+// @Failure 401 {object} response.Body "票据无效或过期"
+// @Failure 404 {object} response.Body "产物已过期或任务不存在"
+// @Router /tasks/{id}/download [get]
+func (h *Handler) Download(c *gin.Context) {
+	id, ok := taskParam(c)
+	if !ok {
+		return
+	}
+	taskID, valid := tasksvc.ResolveDownloadTicket(c.Query(`ticket`))
+	if !valid || taskID != id {
+		response.Error(c, http.StatusUnauthorized, "下载票据无效或已过期，请重新发起下载")
+		return
+	}
+	m, err := h.svc.Get(id)
+	if err != nil {
+		response.NotFound(c, "任务不存在")
+		return
+	}
+	if m.Status != taskdata.StatusSuccess {
+		response.BadRequest(c, "任务尚未成功完成，无法下载")
+		return
+	}
+	if m.ArtifactPath == `` || !imageexport.Contains(m.ArtifactPath) {
+		response.NotFound(c, "该任务没有可下载的产物")
+		return
+	}
+	info, err := os.Stat(m.ArtifactPath)
+	if err != nil || !info.Mode().IsRegular() {
+		response.NotFound(c, "导出文件已过期或不存在（默认保留 24 小时）")
+		return
+	}
+	name := fmt.Sprintf(`gopanel-image-%s.tar`, time.Now().Format(`20060102-150405`))
+	c.Header(`Content-Disposition`,
+		`attachment; filename="`+name+"\"; filename*=UTF-8''"+url.PathEscape(name))
+	c.Header(`Content-Type`, `application/x-tar`)
+	c.File(m.ArtifactPath) // 大文件交给 net/http 流式发送
+}

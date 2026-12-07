@@ -73,3 +73,26 @@ func TestAnchorSQLitePath(t *testing.T) {
 		t.Fatalf("非 sqlite 不应重锚: %s", cfg.DB.Database)
 	}
 }
+
+// TestParsePermissions 命令行权限规格的合并与拒绝路径。
+func TestParsePermissions(t *testing.T) {
+	if _, err := parsePermissions(nil); err == nil {
+		t.Fatal(`未指定权限应报错`)
+	}
+	if _, err := parsePermissions([]string{`dashboard`}); err == nil {
+		t.Fatal(`缺少冒号的规格应报错`)
+	}
+	if _, err := parsePermissions([]string{`user:read`}); err == nil {
+		t.Fatal(`管理资源应报错`)
+	}
+	got, err := parsePermissions([]string{`manager/container:write`, `manager/container:read`})
+	if err != nil {
+		t.Fatalf(`合法权限不应报错: %v`, err)
+	}
+	if len(got) != 1 || got[0].Resource != `manager/container` || len(got[0].Actions) != 2 {
+		t.Fatalf(`权限合并结果不符: %+v`, got)
+	}
+	if text := formatPermissions(got); text != `manager/container:read,write` {
+		t.Fatalf(`权限文本不符: %s`, text)
+	}
+}

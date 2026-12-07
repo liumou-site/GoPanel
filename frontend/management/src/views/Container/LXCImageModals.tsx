@@ -140,7 +140,11 @@ export function LXCCreateModal({
   const [startError, setStartError] = useState("");
   useEffect(() => {
     if (image) {
-      const suggested = `${image.dist}-${image.release}-${image.arch}`
+      const base =
+        image.source === "local"
+          ? image.release
+          : `${image.dist}-${image.release}-${image.arch}`;
+      const suggested = base
         .toLowerCase()
         .replace(/[^a-z0-9._-]+/g, "-")
         .replace(/^-+|-+$/g, "");
@@ -180,7 +184,7 @@ export function LXCCreateModal({
   return (
     <Modal
       open={!!image}
-      title={`从镜像创建容器${image ? ` · ${image.id}` : ""}`}
+      title={`从镜像创建容器${image ? ` · ${image.name}` : ""}`}
       onCancel={onClose}
       onOk={() => void submit()}
       confirmLoading={loading}

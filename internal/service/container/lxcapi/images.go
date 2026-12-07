@@ -5,7 +5,8 @@ package lxcapi
 // 标准 LXC 没有 Docker 那样的镜像仓库：download 模板把 rootfs 与元数据缓存
 // 在 /var/cache/lxc/download/<dist>/<release>/<arch>/<variant>，容器创建时
 // 直接从该缓存解包。因此面板把缓存目录视为“LXC 镜像”，另外支持上传本地
-// rootfs 归档作为 local/<name> 镜像。
+// rootfs 归档作为 local/<name> 镜像，并直接扫描宿主机模板目录中的裸归档
+// （PVE /var/lib/vz/template/cache 与 GOPANEL_LXC_IMAGE_DIRS）。
 
 import (
 	"encoding/json"
@@ -17,7 +18,7 @@ import (
 	"time"
 )
 
-// ImageEntry 一个 LXC 镜像（远程缓存或本地上传）。
+// ImageEntry 一个 LXC 镜像（远程缓存、面板上传或宿主机本地模板文件）。
 type ImageEntry struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
@@ -28,6 +29,10 @@ type ImageEntry struct {
 	Source  string `json:"source"`
 	Build   string `json:"build,omitempty"`
 	Server  string `json:"server,omitempty"`
+	// Storage 本地文件来源目录的可读名称（面板目录 / PVE 模板缓存 / 自定义目录）。
+	Storage string `json:"storage,omitempty"`
+	// File 本地归档文件名（远程缓存为空）。
+	File    string `json:"file,omitempty"`
 	Size    int64  `json:"size"`
 	Created int64  `json:"created"`
 
@@ -72,8 +77,13 @@ func ListImages() ([]ImageEntry, error) {
 // FindImage 按 ID 查找镜像。
 func FindImage(id string) (ImageEntry, error) {
 	if strings.HasPrefix(id, `local/`) {
-		name := strings.TrimPrefix(id, `local/`)
-		return readLocalImage(name)
+		rest := strings.TrimPrefix(id, `local/`)
+		// 新格式 local/<目录键>/<名称> 指向宿主机模板目录中的裸归档；
+		// 旧格式 local/<名称> 仍是面板上传的带 meta.json 的镜像目录。
+		if rootKey, name, ok := strings.Cut(rest, `/`); ok {
+			return readBareLocalImage(rootKey, name)
+		}
+		return readLocalImage(rest)
 	}
 	parts, err := splitRemoteID(id)
 	if err != nil {
@@ -85,11 +95,14 @@ func FindImage(id string) (ImageEntry, error) {
 // RemoveImage 删除远程缓存或本地镜像。
 func RemoveImage(id string) error {
 	if strings.HasPrefix(id, `local/`) {
-		name := strings.TrimPrefix(id, `local/`)
-		if err := validateImageName(name); err != nil {
+		rest := strings.TrimPrefix(id, `local/`)
+		if rootKey, name, ok := strings.Cut(rest, `/`); ok {
+			return removeBareLocalImage(rootKey, name)
+		}
+		if err := validateImageName(rest); err != nil {
 			return err
 		}
-		return os.RemoveAll(localImageDir(name))
+		return os.RemoveAll(localImageDir(rest))
 	}
 	parts, err := splitRemoteID(id)
 	if err != nil {

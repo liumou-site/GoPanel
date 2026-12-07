@@ -14,6 +14,7 @@ package task
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -49,6 +50,14 @@ func (r *Runner) TaskID() string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.data.Id
+}
+
+// SetArtifactPath 记录任务产物绝对路径（仅服务端下载使用，不向前端返回路径）。
+// 任务完成时随终态一起落库，下载接口据此流式返回文件。
+func (r *Runner) SetArtifactPath(path string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.data.ArtifactPath = strings.TrimSpace(path)
 }
 
 // SetResult 记录成功摘要（如「证书 example.com 有效期至 2027-01-02」）。

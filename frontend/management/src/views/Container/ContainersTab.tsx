@@ -18,6 +18,7 @@ import ContainerDetailDrawer from "./ContainerDetailDrawer";
 import ContainersToolbar from "./ContainersToolbar";
 import ContainersBatchBar from "./ContainersBatchBar";
 import { ContainersColumns } from "./ContainersColumns";
+import { useContainerStats } from "./useContainerStats";
 import ContainerExportModal from "./ContainerExportModal";
 import ContainerCreateModal from "./ContainerCreateModal";
 import { useContainerTerminal } from "./useContainerTerminal";
@@ -55,14 +56,13 @@ export default function ContainersTab({
   const [logId, setLogId] = useState("");
   const [logName, setLogName] = useState("");
   const [selectedIds, setSelectedIds] = useState<React.Key[]>([]);
-  // 受控分页：筛选后行数变少也要保留「每页条数」选择器（antd 默认在总数
-  // 较小时会自动隐藏，曾导致筛选后分页大小设置消失，见 ISSUE #262）
   const { resetPage, pagination } = useListPagination("个容器");
-  // 容器详情抽屉（ISSUE #11）：点击名称按需 inspect 单个容器
+  const stats = useContainerStats(
+    rows.filter((r) => r.state === "running").map((r) => r.id),
+  );
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<DockerContainerDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  // 导出预览弹窗状态（useContainerExport：拉取内容 → 预览弹窗复制 / 下载）
   const {
     openExport,
     closeExport,
@@ -178,6 +178,7 @@ export default function ContainersTab({
     onRemove: confirmRemove,
     onEgressChange: toggleEgress,
     egressLoadingId,
+    stats,
     canCommit: canExport,
     canExport,
   });

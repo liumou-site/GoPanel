@@ -36,6 +36,11 @@ type Service struct {
 	statusCache  *DaemonStatus
 	statusAt     time.Time
 	buildCacheMu sync.Mutex // 构建缓存清理串行化，避免并发 prune 互踩
+	// netSamples 保存每个容器上一轮的累计收发计数与采样时刻。
+	// Docker Engine 的 one-shot stats 不带上一帧时间戳，无法像 CPU 那样
+	// 由守护进程直接给出网络速率，只能由面板在两次轮询之间差分。
+	netMu      sync.Mutex
+	netSamples map[string]containerNetSample
 }
 
 // Svc 共享实例（容器域接口统一从该实例取能力）。

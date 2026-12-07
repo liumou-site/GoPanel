@@ -78,7 +78,7 @@ func (h *Handler) Hello(c *gin.Context) {
 // Metrics 节点实时性能指标（主节点采样数据源）。
 //
 // @Summary 节点实时性能指标
-// @Description 返回本机实时性能：负载、CPU/内存/交换分区使用率、磁盘使用率、网络累计流量、进程数
+// @Description 返回本机实时性能：负载、CPU/内存/交换分区使用率、磁盘使用率、网络汇总与各网卡累计流量、进程数
 // @Tags agent
 // @Produce json
 // @Param X-Node-Token header string true "节点接入令牌"

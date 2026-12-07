@@ -11,15 +11,27 @@ import (
 	"strings"
 )
 
+// Identity 一次 API Key 鉴权命中的结果：归属用户与 Key 标识。
+type Identity struct {
+	User  string
+	KeyID string
+}
+
 // Verify 校验请求携带的 Key：总开关开启、Key 存在且启用、来源 IP 命中白名单。
-// 通过时返回 Key 所属用户 ID。
+// 通过时返回 Key 所属用户 ID（兼容旧调用方）。
 func Verify(key, clientIP string) (string, bool) {
+	identity, ok := VerifyIdentity(key, clientIP)
+	return identity.User, ok
+}
+
+// VerifyIdentity 与 Verify 同口径，同时返回 Key 标识，供后续按 Key 权限判定。
+func VerifyIdentity(key, clientIP string) (Identity, bool) {
 	if key == `` {
-		return ``, false
+		return Identity{}, false
 	}
 	st := snapshot()
 	if !st.Enabled {
-		return ``, false
+		return Identity{}, false
 	}
 	for _, k := range st.Keys {
 		// 常数时间比较：API Key 是长期有效的登录凭据（等价于密码），逐字节
@@ -29,11 +41,11 @@ func Verify(key, clientIP string) (string, bool) {
 			continue
 		}
 		if !ipAllowed(k.Whitelist, clientIP) {
-			return ``, false
+			return Identity{}, false
 		}
-		return k.CreatedBy, true
+		return Identity{User: k.CreatedBy, KeyID: k.ID}, true
 	}
-	return ``, false
+	return Identity{}, false
 }
 
 // FailReason 说明一次失败的 Verify 具体卡在哪一步（供日志与排障使用）。

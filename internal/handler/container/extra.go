@@ -23,11 +23,11 @@ type TerminalTicket struct {
 	ExpiresAt int64  `json:"expires_at"` // 票据过期时间（Unix 秒级时间戳）
 }
 
-// ContainerStats 容器资源使用率（CPU/内存百分比）。
+// ContainerStats 容器资源使用率与网络流量。
 //
-// @Summary 容器资源使用率
-// @Description 批量返回容器的 CPU 与内存使用率（docker stats 同口径），并携带悬浮详情原始计数：
-// @Description 累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额
+// @Summary 容器资源使用率与网络流量
+// @Description 批量返回容器的 CPU / 内存使用率（docker stats 同口径）、累计收发流量与两次采样差分出的实时速率，并携带悬浮详情原始计数：
+// @Description 累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额、网络累计收发字节与收发速率
 // @Tags container
 // @Produce json
 // @Param id query []string true "容器ID或名称（可重复或逗号分隔）"

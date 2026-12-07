@@ -104,7 +104,8 @@ export default function LXCImagesTab({
           上传本地镜像
         </Button>
         <span className="text-secondary">
-          远程镜像来自 LXC download 缓存；本地上传保存为 local/&lt;名称&gt;
+          远程镜像来自 LXC download 缓存；本地上传保存为 local/&lt;名称&gt;；
+          PVE 模板缓存 / 自定义目录中的归档文件会直接列出
         </span>
       </Space>
       <Table<LXCImageEntry>
@@ -116,24 +117,26 @@ export default function LXCImagesTab({
           {
             title: "镜像",
             dataIndex: "id",
-            render: (id: string, row) => (
+            render: (_, row) => (
               <Space direction="vertical" size={0}>
-                <span>{id}</span>
+                <span>{row.name}</span>
                 {row.source === "remote" ? (
                   <span className="text-secondary">
                     {row.dist} / {row.release} / {row.arch} / {row.variant}
                   </span>
-                ) : null}
+                ) : (
+                  <span className="text-secondary">{row.file || row.id}</span>
+                )}
               </Space>
             ),
           },
           {
             title: "来源",
             dataIndex: "source",
-            width: 100,
-            render: (source: string) =>
-              source === "local" ? (
-                <Tag color="purple">本地上传</Tag>
+            width: 120,
+            render: (_, row) =>
+              row.source === "local" ? (
+                <Tag color="purple">{row.storage || "本地文件"}</Tag>
               ) : (
                 <Tag color="blue">远程缓存</Tag>
               ),
@@ -141,14 +144,17 @@ export default function LXCImagesTab({
           {
             title: "构建号 / 镜像站",
             width: 220,
-            render: (_, row) => (
-              <Space direction="vertical" size={0}>
-                <span>{row.build || "-"}</span>
-                <Tooltip title={row.server || "-"}>
-                  <span className="text-secondary">{row.server || "-"}</span>
-                </Tooltip>
-              </Space>
-            ),
+            render: (_, row) =>
+              row.source === "local" ? (
+                <span className="text-secondary">本地模板文件</span>
+              ) : (
+                <Space direction="vertical" size={0}>
+                  <span>{row.build || "-"}</span>
+                  <Tooltip title={row.server || "-"}>
+                    <span className="text-secondary">{row.server || "-"}</span>
+                  </Tooltip>
+                </Space>
+              ),
           },
           {
             title: "大小",
@@ -183,8 +189,8 @@ export default function LXCImagesTab({
                   </Button>
                 </Tooltip>
                 <Popconfirm
-                  title={`删除镜像 ${row.id}？`}
-                  description="仅删除本地缓存 / 上传归档，不会删除已有容器。"
+                  title={`删除镜像 ${row.name}？`}
+                  description="仅删除镜像缓存 / 本地模板文件，不会删除已有容器；PVE 模板缓存中的文件会直接从宿主机删除。"
                   onConfirm={() => void remove(row.id)}
                 >
                   <Button type="link" size="small" danger>

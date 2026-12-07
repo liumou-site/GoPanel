@@ -5,8 +5,8 @@
 //   - 自定义 DNS：GET /dns、POST /dns、POST /dns/revert、POST /dns/test
 //   - 主机 hosts：GET /hosts、POST /hosts（/etc/hosts 解析记录管理，见 hosts.go）
 //   - 主机名 / 时区 / 时间同步：见 system.go
-//   - API 密钥：见 apikeys.go
 //   - 登录背景：见 login_bg.go（配置 / 上传图片 / 清除）
+//   - 镜像导出：见 image_export.go（导出 tar 的保存目录与保留时长）
 //   - 镜像站：见 image_mirror.go（面板拉取镜像时的自定义镜像站）
 //   - 容器引擎：见 container_engine.go（Docker / Kiri 端点切换）
 //   - 商店设置：见 store_settings.go（安装端口默认值 / 版本列表展示数量）
@@ -36,6 +36,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`/dns`, h.DnsSaveAndApply)
 	g.POST(`/dns/revert`, h.DnsRevert)
 	g.POST(`/dns/test`, h.DnsTest)
+	g.GET(`/image_export`, h.ImageExportGet)
+	g.POST(`/image_export`, h.ImageExportSave)
 	g.GET(`/image_mirror`, h.ImageMirrorGet)
 	g.POST(`/image_mirror`, h.ImageMirrorSave)
 	g.GET(`/container_engine`, h.ContainerEngineGet)
@@ -58,7 +60,6 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	h.registerHosts(g)
 	h.registerTls(g)
 	h.registerSystem(g)
-	h.registerApiKey(g)
 	h.registerLoginBg(g)
 	h.registerTransfer(g)
 	h.registerLogExport(g)

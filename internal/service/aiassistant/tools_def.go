@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	aidata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
+	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
 )
 
 // 对话内可用的工具名（MCP 端额外提供 panel_overview，见 handler/mcp）。
@@ -106,6 +107,20 @@ func viewToolDecl(name, desc string, properties map[string]any, required []strin
 // 工具失败不中断对话：failed=true 时 result 为错误 JSON，照样回填，由模型决定下一步。
 // err 仅用于协议级异常（未知工具 / 参数解析失败）。
 func (s *Service) ExecuteToolCall(uid, name, argsJSON string) (string, string, bool, error) {
+	return s.ExecuteToolCallScoped(uid, ``, name, argsJSON)
+}
+
+// ExecuteToolCallScoped 在 API Key 场景下执行工具：先按 Key 业务权限过滤，
+// 再把 Key 标识透传给 api_request 的内部调用，确保不能借 MCP 越权。
+func (s *Service) ExecuteToolCallScoped(uid, keyID, name, argsJSON string) (string, string, bool, error) {
+	if keyID != `` {
+		if message, denied := apiKeyToolDenied(keyID, name); denied {
+			return toolDisplay(name, ``), toolErrorJSON(fmt.Errorf(`%s`, message)), true, nil
+		}
+		if name == ToolAPIQuery {
+			return s.execAPIQueryScoped(uid, keyID, argsJSON)
+		}
+	}
 	switch name {
 	case ToolDBQuery:
 		return s.execDBQuery(argsJSON)
@@ -126,6 +141,25 @@ func (s *Service) ExecuteToolCall(uid, name, argsJSON string) (string, string, b
 	default:
 		return ``, ``, false, fmt.Errorf(`未知工具：%s`, name)
 	}
+}
+
+// apiKeyToolDenied 判断 API Key 是否被禁止调用该工具（面板管理类能力一律拒绝）。
+func apiKeyToolDenied(keyID, name string) (string, bool) {
+	switch name {
+	case ToolDBQuery:
+		return `API Key 不允许执行数据库查询`, true
+	case ToolNotifications:
+		return `API Key 不允许读取站内通知`, true
+	case ToolAppLogs:
+		if !apikey.Authorize(keyID, `tasks`, `read`) {
+			return `API Key 缺少 tasks:read 权限，无法查看任务日志`, true
+		}
+	case ToolContainerLogs:
+		if !apikey.Authorize(keyID, `manager/container`, `read`) {
+			return `API Key 缺少 manager/container:read 权限，无法查看容器日志`, true
+		}
+	}
+	return ``, false
 }
 
 // execViewTool 日志/通知类工具的通用执行：解析参数 → 调用 → JSON 化并按预算截断。
@@ -156,6 +190,24 @@ func (s *Service) execDBQuery(argsJSON string) (string, string, bool, error) {
 	}
 	display := toolDisplay(ToolDBQuery, truncate(strings.Join(strings.Fields(params.SQL), ` `), maxToolArgLen))
 	result, err := s.DBQuery(params.SQL)
+	if err != nil {
+		return display, toolErrorJSON(err), true, nil
+	}
+	raw, merr := json.Marshal(result)
+	if merr != nil {
+		return display, toolErrorJSON(merr), true, nil
+	}
+	return display, truncate(string(raw), toolResultMaxChars), false, nil
+}
+
+// execAPIQueryScoped 解析参数并携带 Key 标识调用面板接口。
+func (s *Service) execAPIQueryScoped(uid, keyID, argsJSON string) (string, string, bool, error) {
+	params := &aidata.APIInvokeParams{}
+	if err := json.Unmarshal([]byte(argsJSON), params); err != nil {
+		return ``, ``, false, fmt.Errorf(`参数解析失败：%v`, err)
+	}
+	display := toolDisplay(ToolAPIQuery, truncate(strings.TrimSpace(params.Path), maxToolArgLen))
+	result, err := s.APIRequestScoped(uid, keyID, params.Path)
 	if err != nil {
 		return display, toolErrorJSON(err), true, nil
 	}

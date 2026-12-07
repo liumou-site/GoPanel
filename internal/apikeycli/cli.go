@@ -2,9 +2,9 @@
 //
 // 用法：
 //
-//	GoPanel apikey create                     # 默认名称 cli，白名单仅本机回环
-//	GoPanel apikey create --name ci --whitelist 10.0.0.0/8
-//	GoPanel apikey create --name ci --whitelist 10.1.2.3,10.1.2.4 --json
+//	GoPanel apikey create --permission dashboard:read  # 默认名称 cli，白名单仅本机回环
+//	GoPanel apikey create --name ci --whitelist 10.0.0.0/8 --permission tasks:read
+//	GoPanel apikey create --name ci --whitelist 10.1.2.3,10.1.2.4 --permission manager/container:read --json
 //	GoPanel apikey list                       # 列出全部 Key（含明文密钥）
 //
 // 存在意义：API Key 只能登录后台创建，纯命令行 / 自动化环境（CI、容器内
@@ -21,8 +21,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"text/tabwriter"
-	"time"
 
 	"github.com/spf13/pflag"
 	"gorm.io/gorm"
@@ -68,6 +66,8 @@ func printAPIKeyHelp(w io.Writer) {
   create  新建 API Key（默认自动开启 API Key 功能）
     --name <名称>          展示名，默认 cli
     --whitelist <列表>     IP / CIDR 白名单，逗号分隔；默认 127.0.0.1/32,::1/128
+    --permission <规格>    业务权限 resource:action，可重复；至少一项
+                          如 dashboard:read、manager/container:read
     --remark <备注>        备注，默认“命令行创建”
     --created-by <标识>    创建人用户名，默认取首个管理员
     --no-enable            不自动打开 API Key 总开关
@@ -79,8 +79,8 @@ func printAPIKeyHelp(w io.Writer) {
     --config <路径>        指定配置文件
 
 示例：
-  GoPanel apikey create --name ci --whitelist 10.0.0.0/8
-  GoPanel apikey create --json | jq -r .key
+  GoPanel apikey create --name ci --whitelist 10.0.0.0/8 --permission dashboard:read
+  GoPanel apikey create --name ci --permission manager/container:read --permission manager/container:write --json | jq -r .key
   GoPanel apikey list
 `)
 }
@@ -98,6 +98,7 @@ func runAPIKeyCreate(args []string) int {
 	fs, confFlag := newAPIKeyFlagSet("apikey create")
 	name := fs.String("name", "cli", "API Key 展示名")
 	whitelist := fs.StringSlice("whitelist", defaultAPIKeyWhitelist, "IP / CIDR 白名单（逗号分隔，可重复）")
+	permissions := fs.StringArray("permission", nil, "业务权限 resource:action，可重复")
 	remark := fs.String("remark", "命令行创建", "备注")
 	createdBy := fs.String("created-by", "", "创建人（用户名；默认取首个管理员）")
 	noEnable := fs.Bool("no-enable", false, "不自动开启 API Key 总开关")
@@ -116,7 +117,15 @@ func runAPIKeyCreate(args []string) int {
 	}
 	defer closeAPIKeyDB(db)
 
-	key, err := apikeysvc.Create(*name, *remark, *whitelist, resolveCreatedBy(*createdBy))
+	perms, perr := parsePermissions(*permissions)
+	if perr != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "创建 API Key 失败：%v\n", perr)
+		return 1
+	}
+	key, err := apikeysvc.Create(apikeysvc.CreateInput{
+		Name: *name, Remark: *remark, Whitelist: *whitelist,
+		Permissions: perms, CreatedBy: resolveCreatedBy(*createdBy),
+	})
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "创建 API Key 失败：%v\n", err)
 		if strings.Contains(err.Error(), "no such table") {
@@ -128,7 +137,7 @@ func runAPIKeyCreate(args []string) int {
 	if !*noEnable && !apikeysvc.Enabled() {
 		if err := apikeysvc.SetEnabled(true); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "警告：Key 已创建，但自动开启 API Key 功能失败：%v\n", err)
-			enabledNote = "（总开关仍关闭，请在系统设置中手动开启）"
+			enabledNote = "（总开关仍关闭，请在 API Key 管理页手动开启）"
 		} else {
 			enabledNote = "（已自动开启 API Key 功能）"
 		}
@@ -149,6 +158,7 @@ func runAPIKeyCreate(args []string) int {
 	_, _ = fmt.Fprintf(os.Stdout, "API Key 已创建%s\n\n", enabledNote)
 	_, _ = fmt.Fprintf(os.Stdout, "  名称：%s\n", key.Name)
 	_, _ = fmt.Fprintf(os.Stdout, "  密钥：%s\n", key.Key)
+	_, _ = fmt.Fprintf(os.Stdout, "  权限：%s\n", formatPermissions(key.Permissions))
 	_, _ = fmt.Fprintf(os.Stdout, "  白名单：%s\n", strings.Join(key.Whitelist, ", "))
 	if key.Remark != "" {
 		_, _ = fmt.Fprintf(os.Stdout, "  备注：%s\n", key.Remark)
@@ -156,53 +166,6 @@ func runAPIKeyCreate(args []string) int {
 	_, _ = fmt.Fprintf(os.Stdout, "\n调用示例（自签证书用 -k）：\n")
 	_, _ = fmt.Fprintf(os.Stdout, "  curl -k -H \"%s: %s\" %s\n",
 		apikeysvc.HeaderName, key.Key, apiBaseURL(*confFlag))
-	return 0
-}
-
-// runAPIKeyList 执行 list 子命令。
-func runAPIKeyList(args []string) int {
-	fs, confFlag := newAPIKeyFlagSet("apikey list")
-	asJSON := fs.Bool("json", false, "以 JSON 输出")
-	if err := fs.Parse(args); err != nil {
-		return 2
-	}
-	if fs.NArg() > 0 {
-		_, _ = fmt.Fprintf(os.Stderr, "多余的参数：%s\n", strings.Join(fs.Args(), " "))
-		return 2
-	}
-
-	db, code := openAPIKeyDB(*confFlag, "查询")
-	if db == nil {
-		return code
-	}
-	defer closeAPIKeyDB(db)
-
-	keys := apikeysvc.List()
-	if *asJSON {
-		if keys == nil {
-			keys = []apikeysvc.Key{}
-		}
-		enc := json.NewEncoder(os.Stdout)
-		enc.SetIndent("", "  ")
-		if err := enc.Encode(keys); err != nil {
-			_, _ = fmt.Fprintf(os.Stderr, "输出 JSON 失败：%v\n", err)
-			return 1
-		}
-		return 0
-	}
-	if len(keys) == 0 {
-		_, _ = fmt.Fprintln(os.Stdout, "暂无 API Key。用 GoPanel apikey create 新建。")
-		return 0
-	}
-	_, _ = fmt.Fprintf(os.Stdout, "API Key 功能：%s（共 %d 个）\n\n", enabledText(apikeysvc.Enabled()), len(keys))
-	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "ID\t名称\t状态\t白名单\t创建时间\t备注")
-	for _, k := range keys {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n",
-			k.ID, k.Name, enabledText(k.Enabled), strings.Join(k.Whitelist, ","),
-			time.Unix(k.CreatedAt, 0).Format("2006-01-02 15:04"), k.Remark)
-	}
-	_ = tw.Flush()
 	return 0
 }
 
@@ -263,7 +226,7 @@ func apiBaseURL(confFlag string) string {
 	if !cfg.Server.TLSEnable {
 		scheme = "http"
 	}
-	return fmt.Sprintf("%s://127.0.0.1:%d/api/manager/settings/apikey", scheme, port)
+	return fmt.Sprintf("%s://127.0.0.1:%d/api/dashboard/summary", scheme, port)
 }
 
 // resolveCreatedBy 把「创建人」落成真实用户 ID。

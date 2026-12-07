@@ -55,6 +55,12 @@ func SetInvoker(fn func(r *http.Request) (int, []byte)) {
 
 // APIRequest 以发起用户身份调用面板 GET 接口（权限开关关闭时拒绝）。
 func (s *Service) APIRequest(uid, path string) (*aidata.APIInvokeResult, error) {
+	return s.APIRequestScoped(uid, ``, path)
+}
+
+// APIRequestScoped 同 APIRequest，并把 API Key 标识透传到内部自调用请求，
+// 使目标接口仍受 APIKeyGuard 的 Key 业务权限约束，避免 MCP 成为绕过口。
+func (s *Service) APIRequestScoped(uid, keyID, path string) (*aidata.APIInvokeResult, error) {
 	if enabled, _ := s.ToolAvailability(); !enabled {
 		return nil, fmt.Errorf(`AI 接口查询未开启，请在 AI 助手设置中打开权限`)
 	}
@@ -78,7 +84,7 @@ func (s *Service) APIRequest(uid, path string) (*aidata.APIInvokeResult, error) 
 	req.Host = apiInternalHost
 	req.RemoteAddr = apiInternalSource
 	req.Header.Set(`Accept`, `application/json`)
-	internalinvoke.Mark(req, uid)
+	internalinvoke.MarkScoped(req, uid, keyID)
 	start := time.Now()
 	status, body := fn(req)
 	elapsed := time.Since(start).Milliseconds()

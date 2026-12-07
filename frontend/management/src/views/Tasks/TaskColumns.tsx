@@ -12,8 +12,10 @@ export function TaskColumns(opts: {
   onCancel: (id: string) => void;
   onForceStop: (id: string) => void;
   onDelete: (task: TaskItem) => void;
+  onDownload: (task: TaskItem) => void;
 }): ColumnsType<TaskItem> {
-  const { stopping, onLogs, onCancel, onForceStop, onDelete } = opts;
+  const { stopping, onLogs, onCancel, onForceStop, onDelete, onDownload } =
+    opts;
   return [
     {
       title: "任务",
@@ -71,7 +73,7 @@ export function TaskColumns(opts: {
     },
     {
       title: "操作",
-      width: 210,
+      width: 260,
       render: (_, record) => (
         <Space size={4}>
           {record.status === "running" && (
@@ -97,6 +99,17 @@ export function TaskColumns(opts: {
               </Button>
             </Popconfirm>
           )}
+          {record.status === "success" &&
+            record.artifact_expires_at &&
+            record.artifact_expires_at * 1000 > Date.now() && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => onDownload(record)}
+              >
+                下载
+              </Button>
+            )}
           {record.status !== "running" && (
             <Popconfirm
               title="删除该任务记录？"

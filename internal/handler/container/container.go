@@ -13,6 +13,7 @@
 //	GET  /manager/container/images           镜像列表
 //	GET  /manager/container/image_detail     镜像详情
 //	POST /manager/container/image_import     导入镜像归档
+//	POST /manager/container/image_export     导出镜像归档（后台任务）
 //	POST /manager/container/image_remove     删除镜像
 //	POST /manager/container/build_cache_prune 清理未使用的构建缓存
 //	GET  /manager/container/registry         镜像仓库列表（分页）
@@ -109,6 +110,7 @@ func (h *Handler) registerImageRoutes(g *gin.RouterGroup) {
 	g.GET(`images`, h.Images)
 	g.GET(`image_detail`, h.ImageDetail)
 	g.POST(`image_import`, h.ImageImport)
+	g.POST(`image_export`, h.ImageExport)
 	g.POST(`image_remove`, h.ImageRemove)
 	g.GET(`registry`, h.RegistryList)
 	g.POST(`registry`, h.RegistryCreate)

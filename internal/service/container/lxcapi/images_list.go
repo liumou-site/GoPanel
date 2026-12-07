@@ -75,6 +75,19 @@ func readRemoteImage(dist, release, arch, variant string) (ImageEntry, error) {
 }
 
 func listLocalImages() ([]ImageEntry, error) {
+	managed, err := listManagedLocalImages()
+	if err != nil {
+		return nil, err
+	}
+	bare, err := listBareLocalImages()
+	if err != nil {
+		return nil, err
+	}
+	return append(managed, bare...), nil
+}
+
+// listManagedLocalImages 扫描面板上传目录：每个镜像是一个带 meta.json 的子目录。
+func listManagedLocalImages() ([]ImageEntry, error) {
 	root := localImageRoot()
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -114,9 +127,14 @@ func readLocalImage(name string) (ImageEntry, error) {
 	if _, err := os.Stat(archive); err != nil {
 		return ImageEntry{}, err
 	}
+	file := filepath.Base(meta.Original)
+	if file == `` {
+		file = filepath.Base(archive)
+	}
 	return ImageEntry{
 		ID: `local/` + name, Name: `lxc/local:` + name, Dist: `local`,
 		Release: name, Arch: `rootfs`, Variant: `default`, Source: `local`,
+		Storage: localManagedLabel, File: file,
 		Size: meta.Size, Created: meta.Created, archive: archive,
 	}, nil
 }

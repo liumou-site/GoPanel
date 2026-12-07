@@ -6,6 +6,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/bootstrap"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
+	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
 )
 
 // panelOverviewTool MCP 独有的面板概览工具（对话内该数据走自动上下文，这里显式暴露）。
@@ -18,17 +19,24 @@ type mcpTool struct {
 	InputSchema map[string]any `json:"inputSchema"`
 }
 
-// listTools 组装工具清单：panel_overview 常驻，数据工具按权限开关透出。
-func (h *Handler) listTools() map[string]any {
-	tools := []mcpTool{{
-		Name:        panelOverviewTool,
-		Description: `获取 GoPanel 面板只读概览：资源统计、主机负载与磁盘水位、需关注的异常（证书到期、后端节点离线、DNS 账号失败、容器未运行）与站点清单。不含任何凭据。`,
-		InputSchema: map[string]any{
-			`type`:       `object`,
-			`properties`: map[string]any{},
-		},
-	}}
+// listTools 组装工具清单：panel_overview 常驻，数据工具按权限开关透出；
+// API Key 额外按业务权限过滤，避免暴露 Key 无权调用的工具。
+func (h *Handler) listTools(keyID string) map[string]any {
+	tools := make([]mcpTool, 0, 6)
+	if keyID == `` || apikey.Authorize(keyID, `dashboard`, `read`) {
+		tools = append(tools, mcpTool{
+			Name:        panelOverviewTool,
+			Description: `获取 GoPanel 面板只读概览：资源统计、主机负载与磁盘水位、需关注的异常（证书到期、后端节点离线、DNS 账号失败、容器未运行）与站点清单。不含任何凭据。`,
+			InputSchema: map[string]any{
+				`type`:       `object`,
+				`properties`: map[string]any{},
+			},
+		})
+	}
 	for _, def := range h.svc.ToolDefs() {
+		if keyID != `` && !mcpToolVisible(keyID, def.Function.Name) {
+			continue
+		}
 		tools = append(tools, mcpTool{
 			Name:        def.Function.Name,
 			Description: def.Function.Description,
@@ -38,6 +46,19 @@ func (h *Handler) listTools() map[string]any {
 	return map[string]any{`tools`: tools}
 }
 
+// mcpToolVisible API Key 是否可见该工具（与服务端实际拦截口径一致）。
+func mcpToolVisible(keyID, name string) bool {
+	switch name {
+	case aiassistantsvc.ToolDBQuery, aiassistantsvc.ToolNotifications:
+		return false
+	case aiassistantsvc.ToolAppLogs:
+		return apikey.Authorize(keyID, `tasks`, `read`)
+	case aiassistantsvc.ToolContainerLogs:
+		return apikey.Authorize(keyID, `manager/container`, `read`)
+	}
+	return true
+}
+
 // callToolParams tools/call 入参。
 type callToolParams struct {
 	Name      string         `json:"name"`
@@ -45,7 +66,7 @@ type callToolParams struct {
 }
 
 // callTool 执行一次工具调用；执行失败以 isError 结果返回（由客户端模型决定下一步）。
-func (h *Handler) callTool(uid string, params json.RawMessage) (any, *rpcError) {
+func (h *Handler) callTool(uid, keyID string, params json.RawMessage) (any, *rpcError) {
 	req := &callToolParams{}
 	if len(params) > 0 {
 		if err := json.Unmarshal(params, req); err != nil {
@@ -54,6 +75,9 @@ func (h *Handler) callTool(uid string, params json.RawMessage) (any, *rpcError) 
 	}
 	switch req.Name {
 	case panelOverviewTool:
+		if keyID != `` && !apikey.Authorize(keyID, `dashboard`, `read`) {
+			return errorResult(`API Key 缺少 dashboard:read 权限，无法读取面板概览`), nil
+		}
 		return textResult(h.overviewText()), nil
 	case aiassistantsvc.ToolDBQuery, aiassistantsvc.ToolAPIQuery,
 		aiassistantsvc.ToolAppLogs, aiassistantsvc.ToolContainerLogs, aiassistantsvc.ToolNotifications:
@@ -61,7 +85,7 @@ func (h *Handler) callTool(uid string, params json.RawMessage) (any, *rpcError) 
 		if err != nil {
 			return nil, &rpcError{Code: errInvalid, Message: `arguments 序列化失败：` + err.Error()}
 		}
-		_, result, failed, execErr := h.svc.ExecuteToolCall(uid, req.Name, string(args))
+		_, result, failed, execErr := h.svc.ExecuteToolCallScoped(uid, keyID, req.Name, string(args))
 		if execErr != nil {
 			return errorResult(execErr.Error()), nil
 		}

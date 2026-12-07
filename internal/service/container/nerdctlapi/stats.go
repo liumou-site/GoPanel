@@ -60,6 +60,7 @@ func dockerStatsOf(stat nerdctlStat) container.StatsResponse {
 		memLimit = uint64(float64(memUsage) / (memPct / 100))
 	}
 	cpuTotal := uint64(cpuPct * 1000)
+	netRx, netTx := parseNetIO(stat.NetIO)
 	return container.StatsResponse{
 		ID:   stat.ID,
 		Name: stat.Name,
@@ -69,7 +70,22 @@ func dockerStatsOf(stat nerdctlStat) container.StatsResponse {
 			OnlineCPUs:  1,
 		},
 		MemoryStats: container.MemoryStats{Usage: memUsage, Limit: memLimit},
+		Networks: map[string]container.NetworkStats{
+			`total`: {RxBytes: netRx, TxBytes: netTx},
+		},
 	}
+}
+
+// parseNetIO 解析 nerdctl stats 的 "1.2MB / 3.4MB" 累计收发字符串，
+// 塞进 Docker 兼容的 Networks 字段，让上层仍按统一口径汇总。
+func parseNetIO(s string) (uint64, uint64) {
+	parts := strings.SplitN(s, `/`, 2)
+	rx := parseSize(strings.TrimSpace(parts[0]))
+	tx := uint64(0)
+	if len(parts) == 2 {
+		tx = parseSize(strings.TrimSpace(parts[1]))
+	}
+	return rx, tx
 }
 
 func parsePercent(s string) float64 {

@@ -18,21 +18,23 @@ import (
 
 // Task 后台任务实体（任务中心）
 type Task struct {
-	Id           string `gorm:"primaryKey;column:id;size:40" json:"id"`                  // 任务 ID（UUID）
-	Type         string `gorm:"column:type;size:30;index" json:"type"`                   // 任务分组：app / upgrade
-	Operate      string `gorm:"column:operate;size:30" json:"operate"`                   // 操作：install / uninstall / upgrade / check
-	ResourceUuid string `gorm:"column:resource_uuid;size:36;index" json:"resource_uuid"` // 关联资源 UUID（如证书 uuid）
-	Name         string `gorm:"column:name;size:120" json:"name"`                        // 显示名，如「安装 [nginx]」
-	Status       string `gorm:"column:status;size:20;index" json:"status"`               // running / success / failed / canceled
-	CurrentStep  string `gorm:"column:current_step;size:200" json:"current_step"`        // 当前步骤名
-	Progress     int    `gorm:"column:progress" json:"progress"`                         // 进度 0-100（按步骤数折算）
-	Result       string `gorm:"column:result;size:500" json:"result"`                    // 成功摘要（如「证书 example.com 有效期至 …」），用于通知与前端展示
-	ErrorMsg     string `gorm:"column:error_msg;size:500" json:"error_msg"`              // 失败原因
-	Logs         string `gorm:"column:logs;type:text" json:"logs,omitempty"`             // 任务日志尾部片段（完整日志见日志文件）
-	Commands     string `gorm:"column:commands;type:text" json:"commands,omitempty"`     // 执行过的完整命令（每行一条，换行分隔；列表接口置空）
-	ForceStop    bool   `gorm:"column:force_stop" json:"force_stop"`                     // 是否允许强制终止（安装类等「无害任务」为 true；升级等中途终止可能留下半成品，不允许）
-	Created      uint   `gorm:"column:created" json:"created"`                           // 创建时间（Unix 秒）
-	Updated      uint   `gorm:"column:updated" json:"updated"`                           // 最近更新（Unix 秒）
+	Id                string `gorm:"primaryKey;column:id;size:40" json:"id"`                  // 任务 ID（UUID）
+	Type              string `gorm:"column:type;size:30;index" json:"type"`                   // 任务分组：app / upgrade
+	Operate           string `gorm:"column:operate;size:30" json:"operate"`                   // 操作：install / uninstall / upgrade / check
+	ResourceUuid      string `gorm:"column:resource_uuid;size:36;index" json:"resource_uuid"` // 关联资源 UUID（如证书 uuid）
+	Name              string `gorm:"column:name;size:120" json:"name"`                        // 显示名，如「安装 [nginx]」
+	Status            string `gorm:"column:status;size:20;index" json:"status"`               // running / success / failed / canceled
+	CurrentStep       string `gorm:"column:current_step;size:200" json:"current_step"`        // 当前步骤名
+	Progress          int    `gorm:"column:progress" json:"progress"`                         // 进度 0-100（按步骤数折算）
+	Result            string `gorm:"column:result;size:500" json:"result"`                    // 成功摘要（如「证书 example.com 有效期至 …」），用于通知与前端展示
+	ErrorMsg          string `gorm:"column:error_msg;size:500" json:"error_msg"`              // 失败原因
+	ArtifactPath      string `gorm:"column:artifact_path;size:500" json:"-"`                  // 任务产物绝对路径（仅服务端下载用，不向前端暴露路径）
+	ArtifactExpiresAt uint   `gorm:"-" json:"artifact_expires_at,omitempty"`                  // 产物过期时间（Unix 秒，查询时由文件 mtime + 保留策略计算）
+	Logs              string `gorm:"column:logs;type:text" json:"logs,omitempty"`             // 任务日志尾部片段（完整日志见日志文件）
+	Commands          string `gorm:"column:commands;type:text" json:"commands,omitempty"`     // 执行过的完整命令（每行一条，换行分隔；列表接口置空）
+	ForceStop         bool   `gorm:"column:force_stop" json:"force_stop"`                     // 是否允许强制终止（安装类等「无害任务」为 true；升级等中途终止可能留下半成品，不允许）
+	Created           uint   `gorm:"column:created" json:"created"`                           // 创建时间（Unix 秒）
+	Updated           uint   `gorm:"column:updated" json:"updated"`                           // 最近更新（Unix 秒）
 }
 
 // TableName 表名

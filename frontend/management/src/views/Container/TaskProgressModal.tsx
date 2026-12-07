@@ -5,6 +5,7 @@
  * 可随时在「任务中心」打开同一任务继续查看实时进度。
  */
 import { useEffect, useRef, useState } from "react";
+import { DownloadOutlined } from "@ant-design/icons";
 import {
   Alert,
   Button,
@@ -14,9 +15,11 @@ import {
   Space,
   Tag,
   Typography,
+  message,
 } from "antd";
-import { getTaskDetail } from "@/api/task";
+import { downloadTaskArtifact, getTaskDetail } from "@/api/task";
 import { useTaskStop } from "@/hooks/useTaskStop";
+import { reportError } from "@/utils/error";
 import type { TaskItem } from "@/types/task/response";
 import "./container.css";
 
@@ -73,7 +76,21 @@ export default function TaskProgressModal({ taskId, title, onClose }: Props) {
     }
   }, [task]);
 
+  const handleDownload = async () => {
+    if (!task) return;
+    try {
+      await downloadTaskArtifact(task.id);
+    } catch (err) {
+      message.error(reportError(err, "下载失败"));
+    }
+  };
+
   const running = task?.status === "running";
+  const downloadable = Boolean(
+    task?.status === "success" &&
+    task.artifact_expires_at &&
+    task.artifact_expires_at * 1000 > Date.now(),
+  );
   const meta = (task && STATUS_META[task.status]) || null;
   const progressStatus =
     task?.status === "failed"
@@ -139,6 +156,18 @@ export default function TaskProgressModal({ taskId, title, onClose }: Props) {
               showIcon
               title="任务结果（原文）"
               description={<pre className="task-raw-pre">{task.result}</pre>}
+              action={
+                downloadable ? (
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<DownloadOutlined />}
+                    onClick={() => void handleDownload()}
+                  >
+                    下载镜像
+                  </Button>
+                ) : undefined
+              }
             />
           )}
           {task.status === "failed" && task.error_msg && (

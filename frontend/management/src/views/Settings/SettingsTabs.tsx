@@ -5,6 +5,7 @@ import ApiKeyTab from "./ApiKeyTab";
 import DataShareTab from "./DataShareTab";
 import DnsTab from "./DnsTab";
 import HostsTab from "./HostsTab";
+import ImageExportTab from "./ImageExportTab";
 import LoginBgTab from "./LoginBgTab";
 import LogExportTab from "./LogExportTab";
 import ProxyTab from "./ProxyTab";
@@ -19,6 +20,11 @@ export default function SettingsTabs() {
       items={[
         { key: "access", label: "访问地址", children: <AccessTab /> },
         { key: "system", label: "主机与时间", children: <SystemTab /> },
+        {
+          key: "image-export",
+          label: "镜像导出",
+          children: <ImageExportTab />,
+        },
         { key: "tls", label: "HTTPS 证书", children: <TlsTab /> },
         { key: "datashare", label: "数据共享", children: <DataShareTab /> },
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },

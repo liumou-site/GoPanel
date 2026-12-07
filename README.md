@@ -147,7 +147,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 
 内置 Docker 图形化管理（容器 / 镜像 / 网络 / 卷），并支持**把容器导出成 compose 配置**。
 
-- **容器列表**：名称筛选、运行状态、端口映射，启动 / 停止 / 重启 / 删除；**Web 终端**进入容器、实时资源统计（CPU / 内存 / 网络）
+- **容器列表**：名称筛选、运行状态、端口映射，启动 / 停止 / 重启 / 删除；**Web 终端**进入容器、实时资源统计（CPU / 内存）与网络累计流量 / 实时收发速率
 - **日志查看**：面板内直接读取容器最近日志（含多路复用帧头清洗）
 - **镜像管理**：镜像列表与删除、镜像清理，支持上传 `docker save` 归档直接导入（`.tar` / `.tar.gz` / `.tgz` / `.tar.zst`，服务端不留存副本）
 - **网络**（独立标签页）：清单展示子网、IPv4 / IPv6、内部网络、已接入容器数与**内置网络标识**（`bridge` / `host` / `none` 禁用改配置与删除），支持名称 / 子网搜索与驱动筛选；**创建网络**支持 IPv4 / IPv6 双栈与指定子网、网关、驱动选项，**更新网络配置**（改开关 / 子网 / 网关 / 选项，Docker 语义为重建，需二次确认）可接入 / 断开容器（含指定静态地址与别名），未使用网络一键清理
@@ -164,7 +164,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 
 ### 🖥️ 服务器运维
 
-- **服务器信息**：仪表盘展示宿主机运行环境（操作系统、内核、CPU 型号与核心数、主机名、默认出口 IP、容器/物理机）与实时性能数据（负载、CPU、内存、Swap、硬盘使用率），默认 5 秒自动刷新
+- **服务器信息**：仪表盘展示宿主机运行环境（操作系统、内核、CPU 型号与核心数、主机名、默认出口 IP、容器/物理机）与实时性能数据（负载、CPU、内存、Swap、硬盘使用率），默认 5 秒自动刷新；网络卡片可切换「全部网卡汇总」或单块网卡，查看该网卡的累计收发流量与实时速率
 - **监听端口**：仪表盘展示本机监听端口，含端口号、协议（tcp/tcp6/udp/udp6）、监听地址与关联进程，支持筛选与关键字过滤
 - **端口监控**：列出主机监听端口并标注该端口在防火墙中是否已放行（暴露但未放行的端口高亮提示）
 - **路由管理**：内核路由表（IPv4 / IPv6、全部表）与策略路由（`ip rule`）可视化；默认网关、网卡直连路由、静态路由一眼看清，静态路由与策略路由可按需增删，并可写入系统网络配置（重启后保留）；执行前权限检测
@@ -219,8 +219,8 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 
 - **任务中心**：后台任务（应用安装 / 证书签发 / 容器编排 / 镜像导入 / 数据备份等）统一展示——状态 / 进度 / 实时日志 / 取消 / **强制终止** / 删除，任务终态自动推送站内通知；强制终止只对无害任务开放（安装类等），升级这类中途终止会留下半成品状态的任务保持「只能等」
 - **任务日志即文件**：每个任务在 `data/task-log/<任务ID>_<类型>.task` 有一份**实时日志文件**（如 `…_docker.task`），前端直接读文件渲染进度——拉取超大镜像、载入大归档时打开任务中心就能看到当前实时输出，不必等任务结束；目录内默认保留 **200** 份，超出删最旧完成轮转（`[task].max_log_files` 可调）
-- **命令行 API Key**：`gopanel apikey create --name ci --whitelist 127.0.0.1/32` 直接建 Key，`--json` 输出可接 `jq`；独立小二进制 `GoPanel-apikey`（`go build -o GoPanel-apikey ./cmd/apikey`）不加载面板依赖，输出干净，适合 curl / 接口自动化
-- **系统设置**：API 密钥管理、登录页背景（上传图片或外链 URL，可调遮罩浓度并预览）、自定义 DNS 解析器（含 DNS 服务器连通测试）
+- **命令行 API Key**：`gopanel apikey create --name ci --whitelist 127.0.0.1/32 --permission dashboard:read` 直接建 Key，`--json` 输出可接 `jq`；Key 只具备显式勾选的业务资源读/写权限，且不超过创建人当前角色权限，不能访问用户信息、系统设置、备份升级等管理能力。独立小二进制 `GoPanel-apikey`（`go build -o GoPanel-apikey ./cmd/apikey`）不加载面板依赖，输出干净，适合 curl / 接口自动化
+- **系统设置**：API 密钥管理（业务资源级 read/write 权限 + IP 白名单 + 与创建人 RBAC 取交集）、登录页背景（上传图片或外链 URL，可调遮罩浓度并预览）、自定义 DNS 解析器（含 DNS 服务器连通测试）
 - **全量备份与迁移**：`data/` + `config/config.toml` 打包 ZIP 导出 / 导入恢复（跨机迁移 / 重装）；两个方向都是**后台任务**——创建后返回任务 ID，打包与解压进度在任务中心实时可见，包再大也不会把请求拖到前端超时
 - **软件升级**：仪表盘「检查更新」检测新版本（稳定版 / dev 双通道，可获取发布说明），**发现新版本自动推送站内通知**；下载升级包**重启面板后自动替换**（旧程序保留为 `GoPanel.bak`）；命令行同样可用（`gopanel -upgrade` 检查并下载，重启后生效）
 - **账号**：管理员账号在安装向导创建，**不开放注册**；忘记密码可用 CLI 一键重置（`-rp`）
@@ -254,7 +254,7 @@ Docker 之外适配 **Kiri**、**Podman**、**nerdctl** 与 **LXC**。Kiri / Pod
 - **三级端点优先级**：`DOCKER_HOST` 环境变量 > 「容器管理 → 引擎」保存的设置 > `config.toml [container_engine]` 默认值；自定义 socket 路径也能自动识别引擎类型
 - **引擎专属配置各管各的**：Docker 模式管理 `daemon.json`，Kiri 模式管理 `~/.kiri/daemon.json`（镜像源 / 不安全仓库，保存即热加载）；两端互不越界，Kiri / Podman 模式下 Docker daemon 配置入口自动隐藏、服务端拒绝越界调用（Podman 无 daemon，专属配置与安全重启自动禁用）
 - **nerdctl 适配**：适配桥监听 `unix:///run/gopanel/nerdctl.sock`，覆盖容器、镜像、网络、卷与网站识别；编排使用 `nerdctl compose`，不会回退到 Docker daemon
-- **LXC 适配（能力受限）**：适配桥监听 `unix:///run/gopanel/lxc.sock`，支持已有 LXC 容器的列表、详情、启停、暂停、日志、终端与网站识别；LXC 是系统容器，没有 Docker 镜像 / 网络 / 卷 / compose 等价语义，这些页面与「创建容器」入口在 LXC 引擎下自动隐藏，接口明确返回 501 而不是伪造数据
+- **LXC 适配（系统容器）**：适配桥监听 `unix:///run/gopanel/lxc.sock`，支持已有 LXC 容器的列表、详情、启停、暂停、日志、终端与网站识别；LXC 独立镜像页直接列出 download 缓存、面板上传归档，以及宿主机 `/var/lib/vz/template/cache`（PVE 默认 CT 模板目录）和 `GOPANEL_LXC_IMAGE_DIRS` 自定义目录中的裸 `.tar / .tar.gz / .tgz / .tar.xz / .tar.zst` 模板，支持查看、从镜像创建容器与删除；LXC 没有 Docker 网络 / 卷 / compose 等价语义，这些页面与 Docker 镜像接口在 LXC 引擎下仍隐藏或返回 501
 - **兼容老引擎**：客户端保留 API 版本协商，应用商店安装 / 容器编排 / 镜像拉取加速等能力在 Docker / Kiri / Podman / nerdctl 下行为一致
 
 ---

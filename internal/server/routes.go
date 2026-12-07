@@ -101,11 +101,11 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	// 身份自服务：/user/info 与 /user/password 只操作当前登录账号本身，
 	// 不能要求角色先具备 user 资源权限——否则任何只读/业务角色登录后连
 	// 自己的角色都读不到，前端初始化直接 403。认证必须有，RBAC 不参与。
-	self := api.Group(``, authRequired)
+	self := api.Group(``, authRequired, middleware.APIKeyGuard())
 	userhandler.New(usersSvc).Register(self.Group(`/user`))
 
 	// 业务域：认证之后叠加 RBAC 授权。
-	authed := api.Group(``, authRequired)
+	authed := api.Group(``, authRequired, middleware.APIKeyGuard())
 	authed.Use(middleware.Authz(s.RBAC))
 	// 首页资源统计（新前端 manager/dashboard 首页依赖）。
 	// 仪表盘服务实例提到外面：首页体检卡片（/dashboard/check）需要注入
@@ -143,8 +143,7 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	notifysvc.Svc.SetMultiNodeChecker(hostNodes.HasManaged)
 	registerCertAndDNSServices(authed)
 	// 任务中心：应用安装等后台任务；启动时把遗留的运行中任务置为失败
-	taskhandler.New(tasksvc.Svc).Register(authed.Group(`/tasks`))
-	tasksvc.Svc.Recover()
+	registerTaskRoutes(authed, api)
 	// 备份中心与 Docker 概览缓存的后台循环（测试环境跳过）
 	bootBackgroundLoops(cfg)
 	// 宿主机 WebSocket 终端与远程桌面（面板直接 fork PTY / 协议桥转发桌面，均不依赖 sshd；
@@ -197,6 +196,17 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	return func() {
 		e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))
 	}
+}
+
+// registerTaskRoutes 装配任务中心：登录态管理与公开产物下载。
+//
+// 产物下载走公开路由 + 登录态签发的短时效票据（原生下载带不了
+// Authorization 头）；启动时把遗留的运行中任务置为失败。
+func registerTaskRoutes(authed, api *gin.RouterGroup) {
+	taskH := taskhandler.New(tasksvc.Svc)
+	taskH.Register(authed.Group(`/tasks`))
+	taskH.RegisterPublic(api.Group(`/tasks`))
+	tasksvc.Svc.Recover()
 }
 
 // newUserStack 构造函数共享同一份用户仓储：登录（service/auth）、安装

@@ -4,6 +4,7 @@ package container
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/moby/moby/api/types/container"
 )
@@ -20,6 +21,10 @@ func TestContainerStatsViaEngine(t *testing.T) {
 		s.MemoryStats.Usage = 50
 		s.MemoryStats.Limit = 200
 		s.MemoryStats.Stats = map[string]uint64{`cache`: 7}
+		s.Read = time.Now()
+		s.Networks = map[string]container.NetworkStats{
+			`eth0`: {RxBytes: 1234, TxBytes: 567},
+		}
 		return s
 	}
 	f := newFakeEngine(t)
@@ -50,6 +55,12 @@ func TestContainerStatsViaEngine(t *testing.T) {
 	}
 	if got.MemUsage != 50 || got.MemCache != 7 || got.MemLimit != 200 {
 		t.Errorf("内存计数映射异常: %+v", got)
+	}
+	if got.NetRxBytes != 1234 || got.NetTxBytes != 567 {
+		t.Errorf("网络累计计数映射异常: %+v", got)
+	}
+	if got.NetRxRate != 0 || got.NetTxRate != 0 {
+		t.Errorf("首次采样速率应为 0: %+v", got)
 	}
 	// 采样失败的容器按 0 处理且保留 ID
 	failed := rows[1]

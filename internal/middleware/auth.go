@@ -20,8 +20,9 @@ const (
 	// CtxUserID 当前登录用户标识。历史命名沿用「ID」，但登录链路
 	// （TokenManager.Issue / SessionManager.SetUser / apikey.CreatedBy）
 	// 写入的是唯一用户名，RBAC 与各 handler 均按此口径消费。
-	CtxUserID = "ctx_user_id"
-	CtxUser   = "ctx_user"
+	CtxUserID   = "ctx_user_id"
+	CtxUser     = "ctx_user"
+	CtxAPIKeyID = "ctx_api_key_id" // #nosec G101 -- gin 上下文键名，不是凭据
 )
 
 // Session 把 scs 会话管理器接入 gin（LoadAndSave 包装）。
@@ -45,6 +46,9 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 		// 令牌只在面板进程内存中存在，外部请求无法伪造（见 internalinvoke 包注释）。
 		if uid := internalinvoke.UID(c.Request); uid != "" {
 			c.Set(CtxUserID, uid)
+			if keyID := internalinvoke.APIKeyID(c.Request); keyID != "" {
+				c.Set(CtxAPIKeyID, keyID)
+			}
 			c.Next()
 			return
 		}
@@ -55,8 +59,9 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 			// 这一种头写法）。先按登录令牌解析，失败再按 API Key 校验；两者
 			// 使用不同前缀，不会把合法 JWT 误判成 Key。
 			if uid == "" {
-				if keyUID, ok := apikey.Verify(token, c.ClientIP()); ok {
-					uid = keyUID
+				if identity, ok := apikey.VerifyIdentity(token, c.ClientIP()); ok {
+					uid = identity.User
+					c.Set(CtxAPIKeyID, identity.KeyID)
 				}
 			}
 		}
@@ -65,8 +70,8 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 		}
 		if uid == "" {
 			if key := strings.TrimSpace(c.GetHeader(apikey.HeaderName)); key != "" {
-				var ok bool
-				uid, ok = apikey.Verify(key, c.ClientIP())
+				identity, ok := apikey.VerifyIdentity(key, c.ClientIP())
+				uid = identity.User
 				if !ok {
 					// 带上具体卡在哪一步：功能未启用 / 密钥不存在或已禁用 /
 					// 来源 IP 不在白名单，三者的修复动作完全不同，只回一句
@@ -78,6 +83,7 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 					c.Abort()
 					return
 				}
+				c.Set(CtxAPIKeyID, identity.KeyID)
 			}
 		}
 		if uid == "" {

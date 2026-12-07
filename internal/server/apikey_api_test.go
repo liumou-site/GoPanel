@@ -11,6 +11,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
+	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
 	"cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	"cnb.cool/liumou178/GoPanel/internal/store"
@@ -38,6 +39,12 @@ func newApiKeyServer(t *testing.T) (http.Handler, string) {
 	}
 	if err := user.New().CreateFounder("admin", "admin123"); err != nil {
 		t.Fatalf("创建创始人失败: %v", err)
+	}
+	if err := seedRestrictedIdentity(); err != nil {
+		t.Fatalf("创建受限角色失败: %v", err)
+	}
+	if err := apikey.SetEnabled(false); err != nil {
+		t.Fatalf("初始化 API Key 开关失败: %v", err)
 	}
 	if err := ipwhitelist.SaveEntries([]ipwhitelist.Entry{}); err != nil {
 		t.Fatalf("重置白名单失败: %v", err)
@@ -101,22 +108,22 @@ func TestApiKeyFlow(t *testing.T) {
 	}
 
 	// 开启总开关
-	if code, _ := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodPost, path: `/api/manager/settings/apikey/enabled`, body: `{"enabled":true}`}); code != http.StatusOK {
+	if code, _ := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodPost, path: `/api/manager/apikey/enabled`, body: `{"enabled":true}`}); code != http.StatusOK {
 		t.Fatalf("开启开关失败: %d", code)
 	}
 
 	// 白名单为空：拒绝创建
-	if code, body := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodPost, path: `/api/manager/settings/apikey`, body: `{"name":"test","whitelist":[]}`}); code != http.StatusBadRequest {
+	if code, body := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodPost, path: `/api/manager/apikey`, body: `{"name":"test","whitelist":[]}`}); code != http.StatusBadRequest {
 		t.Fatalf("空白名单应 400，得到 %d %v", code, body)
 	}
 
 	// 0.0.0.0/0：拒绝创建（不允许设置全部）
-	if code, _ := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodPost, path: `/api/manager/settings/apikey`, body: `{"name":"test","whitelist":["0.0.0.0/0"]}`}); code != http.StatusBadRequest {
+	if code, _ := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodPost, path: `/api/manager/apikey`, body: `{"name":"test","whitelist":["0.0.0.0/0"]}`}); code != http.StatusBadRequest {
 		t.Fatalf("0.0.0.0/0 应 400")
 	}
 
 	// 合法创建：httptest 默认客户端 IP 为 192.0.2.1
-	code, body := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodPost, path: `/api/manager/settings/apikey`, body: `{"name":"脚本","whitelist":["192.0.2.1"]}`})
+	code, body := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodPost, path: `/api/manager/apikey`, body: `{"name":"脚本","whitelist":["192.0.2.1"],"permissions":[{"resource":"dashboard","actions":["read"]}]}`})
 	if code != http.StatusOK {
 		t.Fatalf("创建失败: %d %v", code, body)
 	}
@@ -129,31 +136,38 @@ func TestApiKeyFlow(t *testing.T) {
 		t.Fatalf("创建响应缺少 gpk_ 密钥: %s (%v)", raw, err)
 	}
 
-	// 白名单内来源：X-API-Key 访问业务接口放行
-	req = httptest.NewRequest(http.MethodGet, `/api/user/info`, nil)
+	// 白名单内来源：Key 只能访问授权业务域
+	req = httptest.NewRequest(http.MethodGet, `/api/dashboard/summary`, nil)
 	withEntrance(req)
 	req.Header.Set(`X-API-Key`, created.Key)
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("白名单内 X-API-Key 应放行，得到 %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("白名单内 X-API-Key 访问 dashboard 应放行，得到 %d %s", rec.Code, rec.Body.String())
 	}
-	// /user/info 必须返回真实 RBAC 角色，而不是历史的固定 ["all"]；
-	// 同时钉住「授权按用户名查询」这条链路（CtxUserID 的当前语义）。
-	var info struct {
-		Data struct {
-			Roles []string `json:"roles"`
-		} `json:"data"`
+
+	// 用户信息永远不对 API Key 开放（即使创建人是管理员）
+	req = httptest.NewRequest(http.MethodGet, `/api/user/info`, nil)
+	withEntrance(req)
+	req.Header.Set(`X-API-Key`, created.Key)
+	rec = httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("API Key 访问 /user/info 应 403，得到 %d %s", rec.Code, rec.Body.String())
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil {
-		t.Fatalf("解析用户信息失败: %v", err)
-	}
-	if len(info.Data.Roles) != 1 || info.Data.Roles[0] != `admin` {
-		t.Fatalf("用户角色 = %v, want [admin]", info.Data.Roles)
+
+	// 系统设置同样不对 API Key 开放
+	req = httptest.NewRequest(http.MethodGet, `/api/manager/settings/access`, nil)
+	withEntrance(req)
+	req.Header.Set(`X-API-Key`, created.Key)
+	rec = httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("API Key 访问 /manager/settings 应 403，得到 %d", rec.Code)
 	}
 
 	// 白名单外来源：401
-	req = httptest.NewRequest(http.MethodGet, `/api/user/info`, nil)
+	req = httptest.NewRequest(http.MethodGet, `/api/dashboard/summary`, nil)
 	withEntrance(req)
 	req.Header.Set(`X-API-Key`, created.Key)
 	req.RemoteAddr = `10.9.9.9:5555`
@@ -164,10 +178,10 @@ func TestApiKeyFlow(t *testing.T) {
 	}
 
 	// 关闭总开关：全部 Key 失效
-	if code, _ := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodPost, path: `/api/manager/settings/apikey/enabled`, body: `{"enabled":false}`}); code != http.StatusOK {
+	if code, _ := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodPost, path: `/api/manager/apikey/enabled`, body: `{"enabled":false}`}); code != http.StatusOK {
 		t.Fatalf("关闭开关失败: %d", code)
 	}
-	req = httptest.NewRequest(http.MethodGet, `/api/user/info`, nil)
+	req = httptest.NewRequest(http.MethodGet, `/api/dashboard/summary`, nil)
 	withEntrance(req)
 	req.Header.Set(`X-API-Key`, created.Key)
 	rec = httptest.NewRecorder()
@@ -177,7 +191,7 @@ func TestApiKeyFlow(t *testing.T) {
 	}
 
 	// 删除 Key
-	if code, _ := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodDelete, path: `/api/manager/settings/apikey/` + created.ID}); code != http.StatusOK {
+	if code, _ := apiKeyPost(t, e, apiKeyPostParams{cookie: cookie, method: http.MethodDelete, path: `/api/manager/apikey/` + created.ID}); code != http.StatusOK {
 		t.Fatalf("删除 Key 失败: %d", code)
 	}
 }

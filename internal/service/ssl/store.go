@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	certificaterepo "cnb.cool/liumou178/GoPanel/internal/repository/certificate"
 )
 
 // keyDir 私钥目录（相对当前工作目录；测试可覆盖为临时目录）
@@ -26,6 +27,12 @@ func KeyPath(uuid string) string {
 
 // setCertificateKey 写入证书私钥（0600）
 func setCertificateKey(m *certificatedata.Certificate, keyPEM string) {
+	// 签发瞬间 UUID 尚未生成（由 Create 的 GORM 回调赋值），先把私钥留在内存，
+	// 落库后再按 UUID 写文件，避免私钥写到空文件名导致证书与私钥不配对。
+	m.KeyPEM = keyPEM
+	if m.Uuid == `` {
+		return
+	}
 	if err := os.MkdirAll(keyDir, 0o700); err != nil {
 		return
 	}
@@ -34,6 +41,9 @@ func setCertificateKey(m *certificatedata.Certificate, keyPEM string) {
 
 // certificateKeyOf 读取证书私钥
 func certificateKeyOf(m *certificatedata.Certificate) string {
+	if m.KeyPEM != `` {
+		return m.KeyPEM
+	}
 	if m.Uuid == `` {
 		return ``
 	}
@@ -56,6 +66,11 @@ func ensureKeyPair(m *certificatedata.Certificate) error {
 		return fmt.Errorf(`%w: 云平台证书缺少可用私钥，请执行续期重新签发`, ErrInvalidInput)
 	}
 	if err := signInto(m, m.Serial, leafValidityDays); err != nil {
+		return err
+	}
+	// 重新签发会同时换证书与私钥，必须立即入库；否则后续 WriteSiteFiles
+	// 会用旧证书配新私钥，nginx 检查直接报 key values mismatch。
+	if err := certificaterepo.New().Update(m); err != nil {
 		return err
 	}
 	return nil

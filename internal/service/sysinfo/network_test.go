@@ -19,6 +19,8 @@ func TestIsVirtualNIC(t *testing.T) {
 		{`br-f2a1b3c4d5e6`, true},
 		{`veth8b2c1a0@if12`, true},
 		{`podman0`, true},
+		{`lxcbr0`, true},
+		{`nerdctl0`, true},
 		{`virbr0`, true},
 		{`vnet0`, true},
 		{`cni0`, true},

@@ -45,7 +45,7 @@ func network() ([]IP, string, string) {
 // 这类网卡地址对「本机地址」展示是噪音（一个跑着十几个容器的宿主机能把卡片
 // 撑出几十行 veth），采集时打上 Virtual 标记由前端决定是否展示。
 var virtualNICMarkers = []string{
-	`docker`, `br-`, `veth`, `podman`, `virbr`, `vnet`, // 容器 / 网桥 / libvirt
+	`docker`, `br-`, `veth`, `podman`, `lxc`, `nerdctl`, `virbr`, `vnet`, // 容器 / 网桥 / libvirt
 	`cni`, `calico`, `flannel`, `cilium`, `weave`, `kube`, // k8s CNI
 	`tun`, `tap`, `wg`, `tailscale`, `zt`, `gretap`, `vti`, // VPN / 隧道
 	`dummy`, `ifb`, `vmnet`, `vboxnet`, `vport`, // 虚拟设备

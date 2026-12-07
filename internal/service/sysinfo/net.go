@@ -15,6 +15,10 @@ const (
 	maxNetRateWindow = 10 * time.Second
 	// netRateSnapshots 累计计数快照的归档容量（覆盖 maxNetRateWindow 内的采样）
 	netRateSnapshots = 32
+	// nicSampleEntries 单网卡基线表的条目上限；超过后清理长时间未出现的网卡
+	nicSampleEntries = 256
+	// nicSampleStale 网卡基线过期时间（网卡热插拔 / 容器 veth 消失后回收）
+	nicSampleStale = 10 * time.Minute
 )
 
 // netCounterSample 累计收发计数的时刻快照（速率差值的基线）
@@ -24,59 +28,142 @@ type netCounterSample struct {
 	sent     uint64    // 累计发送字节（不含回环）
 }
 
-// collectNetwork 采集网络累计流量、实时网速与进程数（取仪表盘展示所需的汇总值）
+// netCounter 单块网卡的一次累计计数采样。
+type netCounter struct {
+	name     string // 网卡名
+	received uint64 // 累计接收字节
+	sent     uint64 // 累计发送字节
+}
+
+// collectNetwork 采集网络累计流量、实时网速与进程数（取仪表盘展示所需的汇总值）。
+// 同时为每块非回环网卡生成独立指标，供前端切换查看。
 func (s *Service) collectNetwork(m *Metrics) {
-	received, sent := netTotal()
+	counters := netCounters()
+	var received, sent uint64
+	for _, c := range counters {
+		received += c.received
+		sent += c.sent
+	}
 	m.NetReceived = received
 	m.NetSent = sent
 	m.Processes = processCount()
 	s.applyNetRate(m, received, sent)
-	// 归档本次累计计数：本轮速率的基线留给后续采集复用
+	s.collectNICMetrics(m, counters)
+	// 归档本次汇总累计计数：本轮速率的基线留给后续采集复用
 	s.netMu.Lock()
-	s.netSamples = append(s.netSamples, netCounterSample{
+	s.netSamples = appendNetSample(s.netSamples, netCounterSample{
 		at:       time.UnixMilli(m.CollectedAt),
 		received: received,
 		sent:     sent,
 	})
-	if len(s.netSamples) > netRateSnapshots {
-		s.netSamples = append([]netCounterSample(nil), s.netSamples[len(s.netSamples)-netRateSnapshots:]...)
-	}
 	s.netMu.Unlock()
+}
+
+// collectNICMetrics 为每块网卡计算累计流量与独立速率，并归档各自的基线。
+func (s *Service) collectNICMetrics(m *Metrics, counters []netCounter) {
+	now := time.UnixMilli(m.CollectedAt)
+	m.NICs = make([]NICMetrics, 0, len(counters))
+	s.netMu.Lock()
+	defer s.netMu.Unlock()
+	if s.nicSamples == nil {
+		s.nicSamples = make(map[string][]netCounterSample)
+	}
+	for _, c := range counters {
+		samples := s.nicSamples[c.name]
+		down, up := netRatesFromSamples(samples, now, c.received, c.sent)
+		m.NICs = append(m.NICs, NICMetrics{
+			NIC:      c.name,
+			Virtual:  isVirtualNIC(c.name),
+			Received: c.received,
+			Sent:     c.sent,
+			Down:     down,
+			Up:       up,
+		})
+		s.nicSamples[c.name] = appendNetSample(samples, netCounterSample{
+			at:       now,
+			received: c.received,
+			sent:     c.sent,
+		})
+	}
+	s.pruneNICSamples(now)
+}
+
+// pruneNICSamples 清理已消失网卡的旧基线，避免容器 veth 频繁创建删除导致 map 膨胀。
+func (s *Service) pruneNICSamples(now time.Time) {
+	if len(s.nicSamples) <= nicSampleEntries {
+		return
+	}
+	for name, samples := range s.nicSamples {
+		if len(samples) == 0 || now.Sub(samples[len(samples)-1].at) > nicSampleStale {
+			delete(s.nicSamples, name)
+		}
+	}
 }
 
 // applyNetRate 以合适间隔的历史快照为基线，算出本次的上传 / 下载速率（字节/秒）。
 // 基线读数比本次更大（网卡热插拔 / 计数回退）时按 0 处理，不给出负数噪声。
 func (s *Service) applyNetRate(m *Metrics, received, sent uint64) {
 	now := time.UnixMilli(m.CollectedAt)
+	s.netMu.Lock()
+	down, up := netRatesFromSamples(s.netSamples, now, received, sent)
+	s.netMu.Unlock()
+	m.NetDown = down
+	m.NetUp = up
+}
+
+// netRatesFromSamples 从历史快照中取窗口内最早的一份作为基线，计算速率。
+func netRatesFromSamples(samples []netCounterSample, now time.Time, received, sent uint64) (float64, float64) {
 	var base netCounterSample
 	ok := false
-	s.netMu.Lock()
-	for _, sample := range s.netSamples {
+	for _, sample := range samples {
 		gap := now.Sub(sample.at) // 由旧到新遍历，命中即最早基线
 		if gap < minNetRateWindow || gap > maxNetRateWindow {
 			continue
 		}
-		base, ok = sample, true // 取窗口内最早的一份，间隔尽可能长
+		base, ok = sample, true
 	}
-	s.netMu.Unlock()
 	if !ok {
-		return
+		return 0, 0
 	}
-	seconds := now.Sub(base.at).Seconds()
-	if seconds <= 0 {
-		return
-	}
-	if received >= base.received {
-		m.NetDown = float64(received-base.received) / seconds
-	}
-	if sent >= base.sent {
-		m.NetUp = float64(sent-base.sent) / seconds
-	}
+	return netRates(base, received, sent, now)
 }
 
-// netTotal 汇总 /proc/net/dev 中各网卡的累计收发字节（跳过回环）
-func netTotal() (received, sent uint64) {
-	for _, line := range readLines(`/proc/net/dev`) {
+// netRates 用两次采样的累计计数差算实时速率；
+// 计数器回绕或换容器时返回 0，避免出现负值或离谱峰值。
+func netRates(prev netCounterSample, received, sent uint64, at time.Time) (float64, float64) {
+	if prev.at.IsZero() || !at.After(prev.at) {
+		return 0, 0
+	}
+	elapsed := at.Sub(prev.at)
+	if elapsed > maxNetRateWindow {
+		return 0, 0
+	}
+	seconds := elapsed.Seconds()
+	if seconds <= 0 || received < prev.received || sent < prev.sent {
+		return 0, 0
+	}
+	return round2(float64(received-prev.received) / seconds), round2(float64(sent-prev.sent) / seconds)
+}
+
+// appendNetSample 追加一份快照，并把容量封顶在 netRateSnapshots。
+func appendNetSample(samples []netCounterSample, sample netCounterSample) []netCounterSample {
+	samples = append(samples, sample)
+	if len(samples) > netRateSnapshots {
+		samples = append([]netCounterSample(nil), samples[len(samples)-netRateSnapshots:]...)
+	}
+	return samples
+}
+
+// netCounters 读取 /proc/net/dev 中每块非回环网卡的累计收发字节。
+func netCounters() []netCounter {
+	return parseNetCounters(readLines(`/proc/net/dev`))
+}
+
+// parseNetCounters 解析 /proc/net/dev 内容。字段顺序：
+// 接收字节、包数、错误、丢弃、FIFO、帧、压缩、多播；发送字节在索引 8。
+func parseNetCounters(lines []string) []netCounter {
+	list := make([]netCounter, 0, len(lines))
+	for _, line := range lines {
 		name, rest, ok := cut(line, `:`)
 		if !ok {
 			continue
@@ -89,10 +176,13 @@ func netTotal() (received, sent uint64) {
 		if len(fields) < 9 {
 			continue
 		}
-		received += parseUint(fields[0]) // 接收字节
-		sent += parseUint(fields[8])     // 发送字节
+		list = append(list, netCounter{
+			name:     name,
+			received: parseUint(fields[0]), // 接收字节
+			sent:     parseUint(fields[8]), // 发送字节
+		})
 	}
-	return received, sent
+	return list
 }
 
 // processCount 统计主机进程数（/proc 下纯数字目录个数）

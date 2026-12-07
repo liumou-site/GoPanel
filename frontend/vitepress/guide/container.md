@@ -67,6 +67,30 @@ podman --url unix:///run/podman/podman.sock version
 - 一旦在设置页保存过选择，或设置了 `DOCKER_HOST` 环境变量，即以显式来源为准，不再提示。
 - 「本机引擎」列表展示 Docker / Kiri / Podman 三个候选及安装状态，可逐个「测连通」后一键「使用」。
 
+## LXC 镜像与系统容器
+
+LXC 是系统容器，不复用 Docker 镜像接口；面板在「容器管理 → 镜像」Tab 提供独立的 LXC 镜像页。
+
+- **远程缓存**：从国内高校镜像站拉取，归档落在
+  `/var/cache/lxc/download/<发行版>/<版本>/<架构>/<变体>/rootfs.tar.xz`，列表按镜像站缓存展示。
+- **面板上传**：上传 `.tar` / `.tar.gz` / `.tgz` / `.tar.xz` / `.tar.zst` rootfs 归档（上限 2 GiB），
+  保存为 `local/<名称>`，并写入 `meta.json`。
+- **宿主机本地模板**：面板同时扫描以下目录根层的裸归档，像 PVE 的 CT 模板一样直接列出：
+  - `/var/lib/gopanel/lxc-images`（可用 `GOPANEL_LXC_IMAGE_DIR` 覆盖）；
+  - `/var/lib/vz/template/cache`（PVE 默认 local 存储的 `vztmpl` 目录，不存在时自动跳过）；
+  - `GOPANEL_LXC_IMAGE_DIRS` 指定的额外目录（多个路径用系统路径分隔符分隔，Linux 为 `:`）。
+- 支持的文件名与上传一致；镜像名取归档文件名去掉扩展名，例如
+  `ubuntu-22.04-standard_22.04-1_amd64.tar.zst` 显示为
+  `local/pve/ubuntu-22.04-standard_22.04-1_amd64`。
+- **从镜像创建容器**：远程缓存与本地模板都可直接「创建容器」；本地模板走
+  `lxc-create -t none`，再把归档解包到新容器 `rootfs`。
+- **删除**：远程镜像删除对应缓存目录；面板上传镜像删除 `local/<名称>` 目录；
+  PVE / 自定义目录中的模板删除对应宿主机归档文件。删除模板不会删除已有容器。
+
+> 切换当前引擎为 LXC 后才能从镜像创建容器；仅查看和删除镜像不要求当前引擎是 LXC。
+
+网络 / 卷 / compose 在 LXC 下没有 Docker 等价语义，对应页面隐藏；Docker 专属镜像接口返回 501。
+
 ## 容器
 
 - **列表**：名称筛选、运行状态、端口映射
@@ -77,7 +101,7 @@ podman --url unix:///run/podman/podman.sock version
 - **操作**：启动 / 停止 / 重启 / 删除
 - **日志**：面板内直接读取容器最近日志（含多路复用帧头清洗，可读性更好）
 - **终端**：Web 终端进入容器（WebSocket）
-- **实时统计**：容器 CPU / 内存 / 网络使用率
+- **实时统计**：容器 CPU / 内存使用率，以及网络累计收发流量与实时收发速率（速率按两次采样差分，首次采样为 0）
 - **禁止主动出站**：容器列表「出站访问」列一键切换，规则落点与适用边界见下文
 
 ## 禁止主动出站（快捷配置）

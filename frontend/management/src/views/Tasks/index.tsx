@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Select, Space, Table, message } from "antd";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
-import { deleteTask, getTaskList } from "@/api/task";
+import { deleteTask, downloadTaskArtifact, getTaskList } from "@/api/task";
 import { useTaskStop } from "@/hooks/useTaskStop";
 import type { TaskItem } from "@/types/task/response";
 import { TYPE_NAMES } from "./TaskTags";
@@ -80,6 +80,14 @@ export default function ManagerTasks() {
     setLogVisible(true);
   }, []);
 
+  const handleDownload = async (task: TaskItem) => {
+    try {
+      await downloadTaskArtifact(task.id);
+    } catch (err) {
+      message.error(reportError(err, "下载失败"));
+    }
+  };
+
   const handleDelete = async (task: TaskItem) => {
     try {
       await deleteTask(task.id);
@@ -96,6 +104,7 @@ export default function ManagerTasks() {
     onCancel: (id) => void cancel(id),
     onForceStop: (id) => void forceStop(id),
     onDelete: (task) => void handleDelete(task),
+    onDownload: (task) => void handleDownload(task),
   });
 
   return (

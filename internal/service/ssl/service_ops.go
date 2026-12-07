@@ -50,6 +50,8 @@ func (s *Service) Issue(in *Input) (*certificatedata.SSLCertView, error) {
 	if err := certificateRepo.Create(m); err != nil {
 		return nil, err
 	}
+	// Create 后才拿到 UUID，此时把内存私钥落到 data/ssl/keys/<uuid>.key
+	setCertificateKey(m, m.KeyPEM)
 	logger.Info(`签发私有证书成功`,
 		zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name),
 		zap.String(`domains`, m.Domains), zap.String(`serial`, m.Serial))

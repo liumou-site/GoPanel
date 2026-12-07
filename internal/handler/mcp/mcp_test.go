@@ -37,7 +37,13 @@ func setupMCPEnv(t *testing.T) (string, *gin.Engine) {
 	if err = apikey.SetEnabled(true); err != nil {
 		t.Fatalf("启用 API Key 失败: %v", err)
 	}
-	key, err := apikey.Create(`mcp-test`, ``, []string{`127.0.0.1`}, `admin`)
+	key, err := apikey.Create(apikey.CreateInput{
+		Name: `mcp-test`, Whitelist: []string{`127.0.0.1`}, CreatedBy: `admin`,
+		Permissions: []apikey.Permission{
+			{Resource: `mcp`, Actions: []string{`read`}},
+			{Resource: `dashboard`, Actions: []string{`read`}},
+		},
+	})
 	if err != nil {
 		t.Fatalf("创建 API Key 失败: %v", err)
 	}

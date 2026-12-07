@@ -32,8 +32,12 @@ export interface LXCImageEntry {
   release: string;
   arch: string;
   variant: string;
-  /** remote=download 模板缓存；local=本地上传 rootfs */
+  /** remote=download 模板缓存；local=面板上传或宿主机本地模板文件 */
   source: "remote" | "local";
+  /** 本地文件来源目录：面板镜像目录 / PVE 模板缓存 / 自定义镜像目录 */
+  storage?: string;
+  /** 本地归档文件名（远程缓存为空） */
+  file?: string;
   build?: string;
   server?: string;
   size: number;

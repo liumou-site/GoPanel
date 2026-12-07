@@ -3,8 +3,8 @@
 // 传输：Streamable HTTP（无状态 JSON-RPC），客户端 POST /api/mcp。
 // 鉴权：复用系统 API Key（X-API-Key 头或 Authorization: Bearer <key>），
 // 与面板其它外部接入一致地受「API Key 开关 + 每 Key IP 白名单 + 安全入口」约束。
-// 工具：panel_overview（面板只读概览）/ db_query（权限开关）/ api_request（权限开关），
-// 后两者与 AI 助手对话内的数据工具共用同一组权限开关与守卫实现。
+// 工具：panel_overview（面板只读概览）/ db_query（API Key 禁用）/ api_request
+// （按 Key 业务权限经内部调用守卫校验），与 AI 助手对话内的数据工具共用实现。
 package mcp
 
 import (
@@ -74,7 +74,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 
 // Handle 处理一次 JSON-RPC 调用（无状态：不维护会话与 SSE）。
 func (h *Handler) Handle(c *gin.Context) {
-	uid := h.authUID(c)
+	uid, keyID := h.authIdentity(c)
 	if uid == `` {
 		writeRPC(c, http.StatusUnauthorized, &rpcResponse{Error: &rpcError{
 			Code: errAuthNeeded, Message: `API Key 无效、未启用或来源 IP 不在白名单`,
@@ -98,7 +98,7 @@ func (h *Handler) Handle(c *gin.Context) {
 		}})
 		return
 	}
-	result, rpcErr := h.dispatch(uid, req.Method, req.Params)
+	result, rpcErr := h.dispatch(uid, keyID, req.Method, req.Params)
 	if rpcErr != nil {
 		writeRPC(c, http.StatusOK, &rpcResponse{ID: req.ID, Error: rpcErr})
 		return
@@ -107,7 +107,7 @@ func (h *Handler) Handle(c *gin.Context) {
 }
 
 // dispatch 分发 JSON-RPC 方法。
-func (h *Handler) dispatch(uid, method string, params json.RawMessage) (any, *rpcError) {
+func (h *Handler) dispatch(uid, keyID, method string, params json.RawMessage) (any, *rpcError) {
 	switch method {
 	case `initialize`:
 		return map[string]any{
@@ -120,20 +120,20 @@ func (h *Handler) dispatch(uid, method string, params json.RawMessage) (any, *rp
 	case `ping`:
 		return map[string]any{}, nil
 	case `tools/list`:
-		return h.listTools(), nil
+		return h.listTools(keyID), nil
 	case `tools/call`:
-		return h.callTool(uid, params)
+		return h.callTool(uid, keyID, params)
 	default:
 		return nil, &rpcError{Code: errMethod, Message: `未知方法：` + method}
 	}
 }
 
-// authUID 返回当前请求用户：优先取 AuthRequired 已认证的上下文（会话 /
-// Bearer 令牌 / API Key 均已通过统一认证链），仅当 MCP 被单独挂载时才回退
-// 到自己校验 API Key。
-func (h *Handler) authUID(c *gin.Context) string {
+// authIdentity 返回当前请求用户与 API Key 标识：优先取 AuthRequired 已认证的
+// 上下文（会话 / Bearer 令牌 / API Key 均已通过统一认证链），仅当 MCP 被
+// 单独挂载时才回退到自己校验 API Key。
+func (h *Handler) authIdentity(c *gin.Context) (uid, keyID string) {
 	if uid := c.GetString(middleware.CtxUserID); uid != `` {
-		return uid
+		return uid, c.GetString(middleware.CtxAPIKeyID)
 	}
 	key := strings.TrimSpace(c.GetHeader(apikey.HeaderName))
 	if key == `` {
@@ -143,13 +143,13 @@ func (h *Handler) authUID(c *gin.Context) string {
 		}
 	}
 	if key == `` {
-		return ``
+		return ``, ``
 	}
-	uid, ok := apikey.Verify(key, c.ClientIP())
+	identity, ok := apikey.VerifyIdentity(key, c.ClientIP())
 	if !ok {
-		return ``
+		return ``, ``
 	}
-	return uid
+	return identity.User, identity.KeyID
 }
 
 // writeRPC 统一写 JSON-RPC 响应（错误也走统一信封便于排障）。

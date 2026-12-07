@@ -39,14 +39,15 @@ const (
 
 // Key 单个 API Key 定义。
 type Key struct {
-	ID        string   `json:"id"`         // 唯一标识（随机生成，非自增）
-	Name      string   `json:"name"`       // 展示名（如「家庭宽带 DDNS 脚本」）
-	Key       string   `json:"key"`        // 完整密钥（gpk_ 前缀）
-	Whitelist []string `json:"whitelist"`  // IP 白名单（IP 或 CIDR 列表，必填）
-	Enabled   bool     `json:"enabled"`    // 是否启用
-	Remark    string   `json:"remark"`     // 备注
-	CreatedAt int64    `json:"created_at"` // 创建时间（Unix 秒）
-	CreatedBy string   `json:"created_by"` // 创建人（用户 ID）
+	ID          string       `json:"id"`          // 唯一标识（随机生成，非自增）
+	Name        string       `json:"name"`        // 展示名（如「家庭宽带 DDNS 脚本」）
+	Key         string       `json:"key"`         // 完整密钥（gpk_ 前缀）
+	Whitelist   []string     `json:"whitelist"`   // IP 白名单（IP 或 CIDR 列表，必填）
+	Permissions []Permission `json:"permissions"` // 业务资源与读写权限（空 = 未配置，拒绝调用）
+	Enabled     bool         `json:"enabled"`     // 是否启用
+	Remark      string       `json:"remark"`      // 备注
+	CreatedAt   int64        `json:"created_at"`  // 创建时间（Unix 秒）
+	CreatedBy   string       `json:"created_by"`  // 创建人（用户 ID）
 }
 
 // state 缓存快照：总开关 + Key 列表。
@@ -129,6 +130,7 @@ func (s *state) clone() *state {
 	out := &state{Enabled: s.Enabled, Keys: make([]Key, len(s.Keys))}
 	for i, k := range s.Keys {
 		k.Whitelist = append([]string(nil), k.Whitelist...)
+		k.Permissions = clonePermissions(k.Permissions)
 		out.Keys[i] = k
 	}
 	return out
@@ -176,13 +178,17 @@ func List() []Key {
 	return snapshot().Keys
 }
 
-// Create 新建 API Key：白名单必填且不允许「任意地址」。
-func Create(name, remark string, whitelist []string, createdBy string) (*Key, error) {
-	name = strings.TrimSpace(name)
+// Create 新建 API Key：白名单必填且不允许「任意地址」，业务权限至少一项。
+func Create(in CreateInput) (*Key, error) {
+	name := strings.TrimSpace(in.Name)
 	if name == `` {
 		return nil, fmt.Errorf(`Key 名称不能为空`)
 	}
-	if err := ValidateWhitelist(whitelist); err != nil {
+	if err := ValidateWhitelist(in.Whitelist); err != nil {
+		return nil, err
+	}
+	permissions, err := ValidatePermissions(in.Permissions)
+	if err != nil {
 		return nil, err
 	}
 	mu.Lock()
@@ -192,14 +198,15 @@ func Create(name, remark string, whitelist []string, createdBy string) (*Key, er
 		return nil, err
 	}
 	key := &Key{
-		ID:        randomHex(8),
-		Name:      name,
-		Key:       KeyPrefix + randomHex(32),
-		Whitelist: normalizeWhitelist(whitelist),
-		Enabled:   true,
-		Remark:    strings.TrimSpace(remark),
-		CreatedAt: time.Now().Unix(),
-		CreatedBy: createdBy,
+		ID:          randomHex(8),
+		Name:        name,
+		Key:         KeyPrefix + randomHex(32),
+		Whitelist:   normalizeWhitelist(in.Whitelist),
+		Permissions: permissions,
+		Enabled:     true,
+		Remark:      strings.TrimSpace(in.Remark),
+		CreatedAt:   time.Now().Unix(),
+		CreatedBy:   in.CreatedBy,
 	}
 	st.Keys = append(st.Keys, *key)
 	if err := saveState(st); err != nil {
@@ -209,12 +216,13 @@ func Create(name, remark string, whitelist []string, createdBy string) (*Key, er
 	return key, nil
 }
 
-// UpdateInput 更新 Key 的可选字段（白名单 nil 表示不修改）。
+// UpdateInput 更新 Key 的可选字段（白名单 / 权限 nil 表示不修改）。
 type UpdateInput struct {
-	Name      string   // 展示名（空串表示沿用原值）
-	Remark    string   // 备注
-	Whitelist []string // IP 白名单（nil = 不修改）
-	Enabled   *bool    // 启用状态（nil = 不修改）
+	Name        string       // 展示名（空串表示沿用原值）
+	Remark      string       // 备注
+	Whitelist   []string     // IP 白名单（nil = 不修改）
+	Enabled     *bool        // 启用状态（nil = 不修改）
+	Permissions []Permission // 业务权限（nil = 不修改）
 }
 
 // Update 更新 Key：密钥不变，可改名称 / 备注 / 白名单 / 启用状态。
@@ -238,6 +246,13 @@ func Update(id string, in UpdateInput) (*Key, error) {
 				return nil, err
 			}
 			st.Keys[i].Whitelist = normalizeWhitelist(in.Whitelist)
+		}
+		if in.Permissions != nil {
+			permissions, perr := ValidatePermissions(in.Permissions)
+			if perr != nil {
+				return nil, perr
+			}
+			st.Keys[i].Permissions = permissions
 		}
 		if in.Enabled != nil {
 			st.Keys[i].Enabled = *in.Enabled

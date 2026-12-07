@@ -51,10 +51,11 @@ export function ImagesColumns(opts: {
   onView: (r: DockerImageItem) => void;
   onRemove: (r: DockerImageItem) => void;
   onUpdate: (r: DockerImageItem) => void;
+  onExport: (r: DockerImageItem) => void;
   /** 更新检测结果（endpoint + 镜像 ID → 检测条目，未检测时缺省） */
   updates?: Record<string, DockerImageUpdateCheck>;
 }): ColumnsType<DockerImageItem> {
-  const { onView, onRemove, onUpdate, updates } = opts;
+  const { onView, onRemove, onUpdate, onExport, updates } = opts;
   return [
     {
       title: "标签",
@@ -118,9 +119,14 @@ export function ImagesColumns(opts: {
     {
       title: "操作",
       key: "actions",
-      width: 150,
+      width: 225,
       render: (_, r) => (
         <>
+          <Tooltip title="后台导出为 tar；完成后可在任务中心下载，默认保留 24 小时">
+            <Button size="small" onClick={() => onExport(r)}>
+              下载
+            </Button>
+          </Tooltip>
           <Tooltip
             title={
               r.tags?.length
@@ -132,6 +138,7 @@ export function ImagesColumns(opts: {
               size="small"
               disabled={!r.tags?.length}
               onClick={() => onUpdate(r)}
+              style={{ marginLeft: 8 }}
             >
               更新
             </Button>

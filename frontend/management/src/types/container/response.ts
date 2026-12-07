@@ -239,37 +239,8 @@ export interface DockerComposeItem {
   created_at: number;
 }
 
-/** 容器资源使用率（百分比 + 悬浮详情原始计数） */
-export interface DockerContainerStat {
-  /** 下行数据：容器ID */
-  id: string;
-  /** 下行数据：CPU 使用率（%） */
-  cpu: number;
-  /** 下行数据：内存使用率（%） */
-  mem: number;
-  /** 下行数据：容器累计 CPU 时间（纳秒） */
-  cpu_total_usage: number;
-  /** 下行数据：系统累计 CPU 时间（纳秒） */
-  system_cpu: number;
-  /** 下行数据：在线核心数 */
-  cores: number;
-  /** 下行数据：内存使用（字节） */
-  mem_usage: number;
-  /** 下行数据：缓存使用（字节） */
-  mem_cache: number;
-  /** 下行数据：内存限额（字节） */
-  mem_limit: number;
-}
-
-/** 容器磁盘占用（按需查询） */
-export interface DockerContainerSize {
-  /** 下行数据：容器ID */
-  id: string;
-  /** 下行数据：可写层大小（字节） */
-  size_rw: number;
-  /** 下行数据：含只读镜像层的总大小（字节） */
-  size_rootfs: number;
-}
+// 资源/网络统计与容器大小类型已拆到 stats.ts（单文件 ≤ 300 行门禁）
+export type { DockerContainerStat, DockerContainerSize } from "./stats";
 
 // 编排 / 终端票据 / 守护进程类型已拆到独立文件（单文件 ≤ 300 行门禁，ISSUE #41）
 // 此处原样转出，保持既有 `@/types/container/response` 导入路径可用

@@ -37,6 +37,8 @@ export interface TaskItem {
   updated: number;
   /** 是否允许强制终止（安装类等无害任务为 true；面板升级等为 false） */
   force_stop: boolean;
+  /** 任务产物的过期时间（Unix 秒；无产物 / 已清理时缺省） */
+  artifact_expires_at?: number;
 }
 
 export interface TaskListResult {

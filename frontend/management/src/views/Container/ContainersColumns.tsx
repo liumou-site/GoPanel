@@ -2,9 +2,13 @@ import type { ColumnsType } from "antd/es/table";
 import { Button, Dropdown, Space, Switch, Tag, Tooltip } from "antd";
 import { EditOutlined, SaveOutlined } from "@ant-design/icons";
 import { DownOutlined, DownloadOutlined } from "@ant-design/icons";
-import type { DockerContainerItem } from "@/types/container/response";
+import type {
+  DockerContainerItem,
+  DockerContainerStat,
+} from "@/types/container/response";
 import { formatDateTime } from "@/utils/format";
 import { stateColor } from "./detailShared";
+import NetworkCell from "./NetworkCell";
 
 /** 长文本省略展示，悬停 Tooltip 查看完整内容 */
 const shortText = (v: string, max = 32) =>
@@ -43,6 +47,7 @@ export function ContainersColumns(opts: {
   onRemove: (r: DockerContainerItem) => void;
   onEgressChange: (r: DockerContainerItem, enabled: boolean) => void;
   egressLoadingId?: string;
+  stats?: Record<string, DockerContainerStat>;
   canCommit?: boolean;
   canExport?: boolean;
 }): ColumnsType<DockerContainerItem> {
@@ -57,6 +62,7 @@ export function ContainersColumns(opts: {
     onRemove,
     onEgressChange,
     egressLoadingId,
+    stats = {},
     canCommit = true,
     canExport = true,
   } = opts;
@@ -131,6 +137,12 @@ export function ContainersColumns(opts: {
           v.length > 3 ? `${v.slice(0, 3).join(", ")} +${v.length - 3}` : all;
         return <Tooltip title={all}>{shown}</Tooltip>;
       },
+    },
+    {
+      title: "网络流量",
+      key: "network",
+      width: 210,
+      render: (_, r) => <NetworkCell stat={stats[r.id]} />,
     },
     {
       title: <Tooltip title="仅阻断容器主动发起的新连接">出站访问</Tooltip>,

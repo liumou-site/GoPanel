@@ -1,13 +1,19 @@
 /** API Key 新建/编辑弹窗表单（自 ApiKeyTab 拆分；表单实例由页面传入，弹窗不自建 form） */
 import { Form, Input, Modal, Select, Switch, Typography } from "antd";
 import type { FormInstance } from "antd";
-import type { ApiKeyItem } from "@/types/manager/settings/apikey";
+import type {
+  ApiKeyItem,
+  ApiKeyPermission,
+  ApiKeyScopeOption,
+} from "@/types/manager/settings/apikey";
+import ApiKeyPermissionEditor from "./ApiKeyPermissionEditor";
 
 /** 弹窗表单字段 */
 export interface ApiKeyFormValues {
   name: string;
   remark?: string;
   whitelist: string[];
+  permissions: ApiKeyPermission[];
   enabled?: boolean;
 }
 
@@ -22,6 +28,8 @@ interface Props {
   saving: boolean;
   /** 当前客户端 IP（白名单默认值提示） */
   clientIp: string;
+  /** 可授予的业务资源目录 */
+  catalog: ApiKeyScopeOption[];
   /** 关闭弹窗 */
   onCancel: () => void;
   /** 确认提交 */
@@ -34,6 +42,7 @@ export default function ApiKeyFormModal({
   editing,
   saving,
   clientIp,
+  catalog,
   onCancel,
   onOk,
 }: Props) {
@@ -44,6 +53,7 @@ export default function ApiKeyFormModal({
       onCancel={onCancel}
       onOk={onOk}
       confirmLoading={saving}
+      width={760}
       destroyOnHidden
       okText={editing ? "保存" : "创建"}
     >
@@ -54,6 +64,20 @@ export default function ApiKeyFormModal({
           rules={[{ required: true, message: "名称不能为空" }]}
         >
           <Input placeholder="用途说明，如：DDNS 更新脚本" />
+        </Form.Item>
+        <Form.Item
+          name="permissions"
+          label="业务权限（至少选择一项；仅能访问所选业务资源）"
+          rules={[
+            {
+              validator: (_, value: ApiKeyPermission[]) =>
+                value && value.length > 0
+                  ? Promise.resolve()
+                  : Promise.reject(new Error("至少选择一项业务权限")),
+            },
+          ]}
+        >
+          <ApiKeyPermissionEditor catalog={catalog} />
         </Form.Item>
         <Form.Item
           name="whitelist"
@@ -96,7 +120,9 @@ export default function ApiKeyFormModal({
           </Form.Item>
         ) : null}
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          调用方式：请求头携带 X-API-Key: &lt;密钥&gt;，来源 IP 必须在白名单内。
+          调用方式：请求头携带 X-API-Key: &lt;密钥&gt;，来源 IP
+          必须在白名单内。Key 只具备所选业务权限，
+          不能访问用户信息、系统设置、备份升级等管理能力，也不会超过创建人当前角色权限。
         </Typography.Text>
       </Form>
     </Modal>

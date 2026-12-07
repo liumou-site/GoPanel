@@ -20,6 +20,7 @@ const (
 	// #nosec G101 -- 这是请求头「名称」（非凭据值）；真正的令牌在 init 时随机生成，绝不写死
 	TokenHeader = `X-GoPanel-Internal-Token`
 	UserHeader  = `X-GoPanel-Internal-User`
+	KeyHeader   = `X-GoPanel-Internal-APIKey`
 )
 
 // token 进程内随机令牌（init 生成；生成失败时为空 = 自调用永久禁用，安全兜底）。
@@ -39,11 +40,27 @@ func Enabled() bool { return token != `` }
 
 // Mark 给进程内构造的请求打上自调用标记（令牌 + 用户身份）。
 func Mark(r *http.Request, uid string) {
+	MarkScoped(r, uid, ``)
+}
+
+// MarkScoped 在自调用请求上同时携带 API Key 标识；Key 为空时等同 Mark。
+func MarkScoped(r *http.Request, uid, keyID string) {
 	if r == nil || token == `` {
 		return
 	}
 	r.Header.Set(TokenHeader, token)
 	r.Header.Set(UserHeader, uid)
+	if keyID != `` {
+		r.Header.Set(KeyHeader, keyID)
+	}
+}
+
+// APIKeyID 返回自调用请求携带的 API Key 标识；非自调用或未携带返回空串。
+func APIKeyID(r *http.Request) string {
+	if UID(r) == `` {
+		return ``
+	}
+	return strings.TrimSpace(r.Header.Get(KeyHeader))
 }
 
 // UID 校验请求是否为合法的进程内自调用；是则返回携带的用户 ID，否则返回空串。

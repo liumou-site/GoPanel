@@ -191,6 +191,15 @@ definitions:
         description: MCP 接入地址（供外部 AI 工具配置）
         type: string
     type: object
+  apikey.Permission:
+    properties:
+      actions:
+        items:
+          type: string
+        type: array
+      resource:
+        type: string
+    type: object
   assetpack.Report:
     properties:
       backup_path:
@@ -3559,6 +3568,11 @@ definitions:
       name:
         description: 展示名
         type: string
+      permissions:
+        description: 业务资源/动作，创建时至少一项
+        items:
+          $ref: '#/definitions/apikey.Permission'
+        type: array
       remark:
         description: 备注
         type: string
@@ -3567,6 +3581,13 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  settings.imageExportSaveRequest:
+    properties:
+      dir:
+        type: string
+      retention_hours:
+        type: integer
     type: object
   setup.adminRequest:
     properties:
@@ -4429,7 +4450,7 @@ paths:
       - agent
   /agent/metrics:
     get:
-      description: 返回本机实时性能：负载、CPU/内存/交换分区使用率、磁盘使用率、网络累计流量、进程数
+      description: 返回本机实时性能：负载、CPU/内存/交换分区使用率、磁盘使用率、网络汇总与各网卡累计流量、进程数
       parameters:
       - description: 节点接入令牌
         in: header
@@ -9276,6 +9297,104 @@ paths:
       summary: 登出
       tags:
       - auth
+  /manager/apikey:
+    get:
+      description: 返回总开关、全部 Key（含密钥明文，仅 API Key 管理页使用）、业务权限目录与当前请求来源 IP
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: API Key 功能状态
+      tags:
+      - settings
+    post:
+      description: 生成 gpk_ 前缀密钥并绑定必填的 IP 白名单；至少选择一项业务权限，管理类资源不可授予
+      parameters:
+      - description: 请求体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/settings.apiKeyUpsertForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 新建 API Key
+      tags:
+      - settings
+  /manager/apikey/{id}:
+    delete:
+      description: 删除后使用该 Key 的调用立即失效
+      parameters:
+      - description: Key ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 删除 API Key
+      tags:
+      - settings
+    put:
+      description: 可改名称 / 备注 / 白名单 / 业务权限 / 启用状态；白名单或权限传 null 表示不修改
+      parameters:
+      - description: Key ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 请求体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/settings.apiKeyUpsertForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 修改 API Key
+      tags:
+      - settings
+  /manager/apikey/enabled:
+    post:
+      description: 关闭后全部 Key 立即失效（不影响会话 / Bearer 登录）
+      parameters:
+      - description: 请求体
+        in: body
+        name: body
+        required: true
+        schema:
+          properties:
+            enabled:
+              type: boolean
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 设置 API Key 功能开关
+      tags:
+      - settings
   /manager/container/build_cache_prune:
     post:
       description: 删除未被构建引用的 Docker 构建缓存，返回清理条数与实际释放空间；不删除镜像层、容器或卷
@@ -9859,8 +9978,8 @@ paths:
   /manager/container/container_stats:
     get:
       description: |-
-        批量返回容器的 CPU 与内存使用率（docker stats 同口径），并携带悬浮详情原始计数：
-        累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额
+        批量返回容器的 CPU / 内存使用率（docker stats 同口径）、累计收发流量与两次采样差分出的实时速率，并携带悬浮详情原始计数：
+        累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额、网络累计收发字节与收发速率
       parameters:
       - collectionFormat: csv
         description: 容器ID或名称（可重复或逗号分隔）
@@ -9877,7 +9996,7 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 容器资源使用率
+      summary: 容器资源使用率与网络流量
       tags:
       - container
   /manager/container/containers:
@@ -10093,6 +10212,34 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 镜像详情
+      tags:
+      - container
+  /manager/container/image_export:
+    post:
+      description: 将指定镜像通过 Docker ImageSave 打包为 tar，后台写入配置目录并立即返回 task_id；文件默认保留 24
+        小时，可在任务中心下载
+      parameters:
+      - description: 镜像引用（优先标签，无标签时用镜像 ID）
+        in: query
+        name: image
+        required: true
+        type: string
+      - description: 目标引擎端点；聚合列表按行传入
+        in: query
+        name: endpoint
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data.task_id 为后台任务 ID）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "409":
+          description: 同一镜像已有导出任务进行中
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 导出镜像（后台任务）
       tags:
       - container
   /manager/container/image_import:
@@ -10469,6 +10616,7 @@ paths:
     post:
       consumes:
       - application/json
+      description: 远程镜像删除缓存目录；面板上传镜像删除 local/<name>；PVE / 自定义目录中的模板删除对应宿主机归档文件
       parameters:
       - description: 镜像 ID
         in: body
@@ -10488,6 +10636,8 @@ paths:
       - container
   /manager/container/lxc_images:
     get:
+      description: 返回 download 缓存、面板上传目录 local/<name>、PVE 模板缓存 /var/lib/vz/template/cache
+        与 GOPANEL_LXC_IMAGE_DIRS 中的裸归档模板
       produces:
       - application/json
       responses:
@@ -11932,104 +12082,6 @@ paths:
       summary: 保存访问地址
       tags:
       - settings
-  /manager/settings/apikey:
-    get:
-      description: 返回总开关、全部 Key（含密钥明文，仅系统设置页使用）与当前请求来源 IP
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: API Key 功能状态
-      tags:
-      - settings
-    post:
-      description: 生成 gpk_ 前缀密钥并绑定必填的 IP 白名单
-      parameters:
-      - description: 请求体
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/settings.apiKeyUpsertForm'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 新建 API Key
-      tags:
-      - settings
-  /manager/settings/apikey/{id}:
-    delete:
-      description: 删除后使用该 Key 的调用立即失效
-      parameters:
-      - description: Key ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 删除 API Key
-      tags:
-      - settings
-    put:
-      description: 可改名称 / 备注 / 白名单 / 启用状态；白名单传 null 表示不修改
-      parameters:
-      - description: Key ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: 请求体
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/settings.apiKeyUpsertForm'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 修改 API Key
-      tags:
-      - settings
-  /manager/settings/apikey/enabled:
-    post:
-      description: 关闭后全部 Key 立即失效（不影响会话 / Bearer 登录）
-      parameters:
-      - description: 请求体
-        in: body
-        name: body
-        required: true
-        schema:
-          properties:
-            enabled:
-              type: boolean
-          type: object
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 设置 API Key 功能开关
-      tags:
-      - settings
   /manager/settings/container_engine:
     get:
       description: 返回面板纳管容器时使用的 Docker Engine API 兼容端点、引擎类型、本机引擎候选列表与是否需要显式选择
@@ -12473,6 +12525,42 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 主机 hosts 保存
+      tags:
+      - settings
+  /manager/settings/image_export:
+    get:
+      description: 返回自定义目录、默认目录、生效目录、保留时长与只读权限说明
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 镜像导出配置查询
+      tags:
+      - settings
+    post:
+      description: 自定义保存目录（绝对路径，留空恢复默认）与保留时长（默认 24 小时，上限 720 小时）
+      parameters:
+      - description: 请求体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/settings.imageExportSaveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 目录不可用或参数非法
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 保存镜像导出配置
       tags:
       - settings
   /manager/settings/image_mirror:
@@ -15598,7 +15686,8 @@ paths:
       - system
   /system/metrics:
     get:
-      description: 返回实时性能数据：系统负载、CPU/内存/交换分区使用率、各挂载点硬盘使用率、网络累计收发流量、NVIDIA GPU 利用率/显存/温度/功耗
+      description: 返回实时性能数据：系统负载、CPU/内存/交换分区使用率、各挂载点硬盘使用率、网络累计收发流量（汇总与各网卡）、NVIDIA
+        GPU 利用率/显存/温度/功耗
       produces:
       - application/json
       responses:
@@ -15806,6 +15895,61 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 取消任务
+      tags:
+      - task
+  /tasks/{id}/download:
+    get:
+      description: 凭 task_id + ticket 下载镜像 tar 归档；产物默认保留 24 小时，过期或任务删除后返回 404
+      parameters:
+      - description: 任务ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 下载票据（POST /tasks/{id}/download_ticket 获取）
+        in: query
+        name: ticket
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: 文件下载
+          schema:
+            type: string
+        "401":
+          description: 票据无效或过期
+          schema:
+            $ref: '#/definitions/response.Body'
+        "404":
+          description: 产物已过期或任务不存在
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 下载任务产物
+      tags:
+      - task
+  /tasks/{id}/download_ticket:
+    post:
+      description: 登录态调用，返回 2 分钟有效的下载票据；前端再用票据走浏览器原生下载
+      parameters:
+      - description: 任务ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data.ticket / data.expires_at）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "404":
+          description: 任务不存在或产物已过期
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 签发任务产物下载票据
       tags:
       - task
   /tasks/{id}/force-stop:

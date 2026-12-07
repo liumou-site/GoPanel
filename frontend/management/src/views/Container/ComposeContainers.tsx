@@ -9,16 +9,12 @@ import {
   FileTextOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
-import {
-  createDockerTerminalTicket,
-  getDockerContainerStats,
-} from "@/api/container";
+import { createDockerTerminalTicket } from "@/api/container";
 import {
   getDockerComposeContainers,
   type DockerComposeContainer,
   type DockerComposePortLink,
 } from "@/api/container_compose";
-import type { DockerContainerStat } from "@/types/container/response";
 import { reportError } from "@/utils/error";
 import ContainerLogViewer from "./ContainerLogViewer";
 import ContainerDetailDrawer from "./ContainerDetailDrawer";
@@ -27,6 +23,8 @@ import { stateColor } from "./detailShared";
 import type { DockerContainerDetail } from "@/types/container/detail";
 import { getDockerContainerDetail } from "@/api/container";
 import UsageCell from "./UsageCell";
+import NetworkCell from "./NetworkCell";
+import { useContainerStats } from "./useContainerStats";
 
 interface Props {
   project: string; /** 编排项目名称（必填） */
@@ -45,7 +43,6 @@ export default function ComposeContainers({
   proxyUrls = [],
 }: Props) {
   const [rows, setRows] = useState<DockerComposeContainer[]>([]);
-  const [stats, setStats] = useState<Record<string, DockerContainerStat>>({});
   const [loading, setLoading] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [logId, setLogId] = useState("");
@@ -62,17 +59,6 @@ export default function ComposeContainers({
     try {
       const cs = await getDockerComposeContainers(project);
       setRows(cs ?? []);
-      const ids = (cs ?? []).map((c) => c.id || c.name);
-      if (ids.length > 0) {
-        try {
-          const list = await getDockerContainerStats(ids);
-          setStats(Object.fromEntries(list.map((s) => [s.id, s])));
-        } catch {
-          // 统计失败不阻塞容器列表
-        }
-      } else {
-        setStats({});
-      }
     } catch (e) {
       reportError(e, "加载编排容器");
       setRows([]);
@@ -83,9 +69,13 @@ export default function ComposeContainers({
 
   useEffect(() => {
     setRows([]);
-    setStats({});
     load();
   }, [load]);
+
+  // 容器统计独立轮询：CPU / 内存 / 累计流量 / 实时速率，按 5s 刷新。
+  const stats = useContainerStats(
+    rows.filter((r) => r.state === "running").map((r) => r.id || r.name),
+  );
 
   /** 容器日志（弹窗实时流查看） */
   const showLogs = (r: DockerComposeContainer) => {
@@ -156,7 +146,13 @@ export default function ComposeContainers({
       title: "资源使用率",
       key: "usage",
       width: 160,
-      render: (_, r) => <UsageCell stat={stats[r.id]} />,
+      render: (_, r) => <UsageCell stat={stats[r.id || r.name]} />,
+    },
+    {
+      title: "网络流量",
+      key: "network",
+      width: 210,
+      render: (_, r) => <NetworkCell stat={stats[r.id || r.name]} />,
     },
     {
       title: "操作",

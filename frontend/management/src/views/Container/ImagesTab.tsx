@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Table, message } from "antd";
 import {
   checkDockerImageUpdates,
+  exportDockerImage,
   getDockerImageDetail,
   getDockerImages,
   removeDockerImage,
@@ -41,6 +42,11 @@ export default function ImagesTab() {
   const [updates, setUpdates] = useState<
     Record<string, DockerImageUpdateCheck>
   >({});
+  // 镜像导出任务（后台生成 tar，弹窗展示进度，成功后可下载）
+  const [exportTask, setExportTask] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [checking, setChecking] = useState(false);
   // 镜像详情抽屉（ISSUE #11）：点击标签按需 inspect 单个镜像
   const [detailOpen, setDetailOpen] = useState(false);
@@ -146,6 +152,17 @@ export default function ImagesTab() {
     }
   };
 
+  /** 创建镜像导出任务：后台生成 tar，成功后可在弹窗或任务中心下载 */
+  const startExport = async (r: DockerImageItem) => {
+    const ref = r.tags?.[0] || r.id;
+    try {
+      const { task_id } = await exportDockerImage(ref, r.endpoint);
+      setExportTask({ id: task_id, title: `导出镜像：${ref}` });
+    } catch (err) {
+      message.error(reportError(err, "创建镜像导出任务失败"));
+    }
+  };
+
   /** 打开镜像详情抽屉（失败时关闭并提示原因） */
   const showDetail = async (r: DockerImageItem) => {
     setDetailOpen(true);
@@ -166,6 +183,7 @@ export default function ImagesTab() {
     onView: showDetail,
     onRemove: removeImage,
     onUpdate: startUpdate,
+    onExport: startExport,
     updates,
   });
 
@@ -241,6 +259,15 @@ export default function ImagesTab() {
         taskId={updateTask.task?.taskId ?? null}
         title={updateTask.task?.title ?? ""}
         onClose={updateTask.close}
+      />
+      <TaskProgressModal
+        taskId={exportTask?.id ?? null}
+        title={exportTask?.title ?? ""}
+        onClose={() => {
+          setExportTask(null);
+          // 导出成功关闭后刷新一次列表（任务状态无变化，但不影响本地镜像）
+          load();
+        }}
       />
     </div>
   );

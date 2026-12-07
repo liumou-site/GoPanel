@@ -15,7 +15,11 @@ import (
 // List 分页查询任务（列表不含日志正文）
 func (s *Service) List(query *taskdata.QueryRequest) ([]*taskdata.Task, int64, error) {
 	query.Normalize()
-	return taskRepo().List(query)
+	rows, total, err := taskRepo().List(query)
+	if err == nil {
+		fillArtifactExpiry(rows...)
+	}
+	return rows, total, err
 }
 
 // Get 查询任务详情。
@@ -31,6 +35,7 @@ func (s *Service) Get(id string) (*taskdata.Task, error) {
 	if text := tasklog.ReadRendered(m.Id, m.Type, 0); text != `` {
 		m.Logs = text
 	}
+	fillArtifactExpiry(m)
 	return m, nil
 }
 
@@ -86,6 +91,7 @@ func (s *Service) Delete(id string) error {
 	if err := taskRepo().Delete(id); err != nil {
 		return err
 	}
+	removeArtifact(m)
 	if err := tasklog.Remove(m.Id, m.Type); err != nil {
 		// 日志文件删不掉不影响任务记录已删除的结论，只告警
 		logger.Warn(`任务日志文件删除失败`, zap.String(`id`, m.Id), zap.Error(err))

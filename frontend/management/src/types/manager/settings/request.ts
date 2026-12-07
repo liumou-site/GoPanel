@@ -49,7 +49,7 @@ export interface DnsTestParams {
   domain?: string;
 }
 
-/** 新建 / 修改 API Key 参数（修改时 whitelist 传 null 表示不修改） */
+/** 新建 / 修改 API Key 参数（修改时 whitelist / permissions 传 null 表示不修改） */
 export interface ApiKeySaveParams {
   /** 上行参数：展示名 */
   name: string;
@@ -57,6 +57,8 @@ export interface ApiKeySaveParams {
   remark?: string;
   /** 上行参数：IP 白名单（IP 或 CIDR 列表，必填且不允许「任意地址」） */
   whitelist: string[] | null;
+  /** 上行参数：业务权限（创建时至少一项；修改传 null 表示不修改） */
+  permissions?: import("./apikey").ApiKeyPermission[] | null;
   /** 上行参数：是否启用（可选，仅修改时生效） */
   enabled?: boolean;
 }

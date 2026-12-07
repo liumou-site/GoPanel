@@ -158,6 +158,18 @@ export function pullDockerImage(image: string, mirror?: string) {
   });
 }
 
+/**
+ * 导出镜像为 tar（创建后台任务，返回 task_id）。
+ * 文件默认保留 24 小时，任务成功后可在任务中心下载。
+ */
+export function exportDockerImage(image: string, endpoint?: string) {
+  return request<{ task_id: string }>({
+    url: "/manager/container/image_export",
+    method: "POST",
+    params: { image, endpoint },
+  });
+}
+
 /** 拉取镜像更新（创建后台任务，返回 task_id 供弹窗 / 任务中心轮询） */
 export function updateDockerImage(id: string, endpoint?: string) {
   return request<{ task_id: string }>({
@@ -212,7 +224,7 @@ export {
   getDockerDaemonLogs,
 } from "./container_daemon";
 
-/** 批量查询容器资源使用率（CPU/内存百分比） */
+/** 批量查询容器资源使用率（CPU/内存百分比 + 累计流量与实时速率） */
 export function getDockerContainerStats(ids: string[]) {
   return request<DockerContainerStat[]>({
     url: "/manager/container/container_stats",

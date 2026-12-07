@@ -114,7 +114,7 @@
         },
         "/agent/metrics": {
             "get": {
-                "description": "返回本机实时性能：负载、CPU/内存/交换分区使用率、磁盘使用率、网络累计流量、进程数",
+                "description": "返回本机实时性能：负载、CPU/内存/交换分区使用率、磁盘使用率、网络汇总与各网卡累计流量、进程数",
                 "produces": [
                     "application/json"
                 ],
@@ -7500,6 +7500,156 @@
                 }
             }
         },
+        "/manager/apikey": {
+            "get": {
+                "description": "返回总开关、全部 Key（含密钥明文，仅 API Key 管理页使用）、业务权限目录与当前请求来源 IP",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "API Key 功能状态",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "生成 gpk_ 前缀密钥并绑定必填的 IP 白名单；至少选择一项业务权限，管理类资源不可授予",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "新建 API Key",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.apiKeyUpsertForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/apikey/enabled": {
+            "post": {
+                "description": "关闭后全部 Key 立即失效（不影响会话 / Bearer 登录）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "设置 API Key 功能开关",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean"
+                                }
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/apikey/{id}": {
+            "put": {
+                "description": "可改名称 / 备注 / 白名单 / 业务权限 / 启用状态；白名单或权限传 null 表示不修改",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "修改 API Key",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Key ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.apiKeyUpsertForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "删除后使用该 Key 的调用立即失效",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "删除 API Key",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Key ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/build_cache_prune": {
             "post": {
                 "description": "删除未被构建引用的 Docker 构建缓存，返回清理条数与实际释放空间；不删除镜像层、容器或卷",
@@ -8380,14 +8530,14 @@
         },
         "/manager/container/container_stats": {
             "get": {
-                "description": "批量返回容器的 CPU 与内存使用率（docker stats 同口径），并携带悬浮详情原始计数：\n累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额",
+                "description": "批量返回容器的 CPU / 内存使用率（docker stats 同口径）、累计收发流量与两次采样差分出的实时速率，并携带悬浮详情原始计数：\n累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额、网络累计收发字节与收发速率",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "container"
                 ],
-                "summary": "容器资源使用率",
+                "summary": "容器资源使用率与网络流量",
                 "parameters": [
                     {
                         "type": "array",
@@ -8724,6 +8874,47 @@
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_export": {
+            "post": {
+                "description": "将指定镜像通过 Docker ImageSave 打包为 tar，后台写入配置目录并立即返回 task_id；文件默认保留 24 小时，可在任务中心下载",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "导出镜像（后台任务）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "镜像引用（优先标签，无标签时用镜像 ID）",
+                        "name": "image",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；聚合列表按行传入",
+                        "name": "endpoint",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同一镜像已有导出任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9291,6 +9482,7 @@
         },
         "/manager/container/lxc_image_remove": {
             "post": {
+                "description": "远程镜像删除缓存目录；面板上传镜像删除 local/\u003cname\u003e；PVE / 自定义目录中的模板删除对应宿主机归档文件",
                 "consumes": [
                     "application/json"
                 ],
@@ -9324,6 +9516,7 @@
         },
         "/manager/container/lxc_images": {
             "get": {
+                "description": "返回 download 缓存、面板上传目录 local/\u003cname\u003e、PVE 模板缓存 /var/lib/vz/template/cache 与 GOPANEL_LXC_IMAGE_DIRS 中的裸归档模板",
                 "produces": [
                     "application/json"
                 ],
@@ -11515,156 +11708,6 @@
                 }
             }
         },
-        "/manager/settings/apikey": {
-            "get": {
-                "description": "返回总开关、全部 Key（含密钥明文，仅系统设置页使用）与当前请求来源 IP",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "API Key 功能状态",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "生成 gpk_ 前缀密钥并绑定必填的 IP 白名单",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "新建 API Key",
-                "parameters": [
-                    {
-                        "description": "请求体",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/settings.apiKeyUpsertForm"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/settings/apikey/enabled": {
-            "post": {
-                "description": "关闭后全部 Key 立即失效（不影响会话 / Bearer 登录）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "设置 API Key 功能开关",
-                "parameters": [
-                    {
-                        "description": "请求体",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "type": "object",
-                            "properties": {
-                                "enabled": {
-                                    "type": "boolean"
-                                }
-                            }
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/settings/apikey/{id}": {
-            "put": {
-                "description": "可改名称 / 备注 / 白名单 / 启用状态；白名单传 null 表示不修改",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "修改 API Key",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Key ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "请求体",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/settings.apiKeyUpsertForm"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "删除后使用该 Key 的调用立即失效",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "删除 API Key",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Key ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
         "/manager/settings/container_engine": {
             "get": {
                 "description": "返回面板纳管容器时使用的 Docker Engine API 兼容端点、引擎类型、本机引擎候选列表与是否需要显式选择",
@@ -12350,6 +12393,61 @@
                     },
                     "400": {
                         "description": "参数或记录校验失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/image_export": {
+            "get": {
+                "description": "返回自定义目录、默认目录、生效目录、保留时长与只读权限说明",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "镜像导出配置查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "自定义保存目录（绝对路径，留空恢复默认）与保留时长（默认 24 小时，上限 720 小时）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "保存镜像导出配置",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.imageExportSaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "目录不可用或参数非法",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -17146,7 +17244,7 @@
         },
         "/system/metrics": {
             "get": {
-                "description": "返回实时性能数据：系统负载、CPU/内存/交换分区使用率、各挂载点硬盘使用率、网络累计收发流量、NVIDIA GPU 利用率/显存/温度/功耗",
+                "description": "返回实时性能数据：系统负载、CPU/内存/交换分区使用率、各挂载点硬盘使用率、网络累计收发流量（汇总与各网卡）、NVIDIA GPU 利用率/显存/温度/功耗",
                 "produces": [
                     "application/json"
                 ],
@@ -17478,6 +17576,89 @@
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/{id}/download": {
+            "get": {
+                "description": "凭 task_id + ticket 下载镜像 tar 归档；产物默认保留 24 小时，过期或任务删除后返回 404",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "task"
+                ],
+                "summary": "下载任务产物",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "任务ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "下载票据（POST /tasks/{id}/download_ticket 获取）",
+                        "name": "ticket",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "文件下载",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "票据无效或过期",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "产物已过期或任务不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/{id}/download_ticket": {
+            "post": {
+                "description": "登录态调用，返回 2 分钟有效的下载票据；前端再用票据走浏览器原生下载",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "task"
+                ],
+                "summary": "签发任务产物下载票据",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "任务ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.ticket / data.expires_at）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "任务不存在或产物已过期",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -19271,6 +19452,20 @@
                 },
                 "mcp_endpoint": {
                     "description": "MCP 接入地址（供外部 AI 工具配置）",
+                    "type": "string"
+                }
+            }
+        },
+        "apikey.Permission": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "resource": {
                     "type": "string"
                 }
             }
@@ -23969,6 +24164,13 @@
                     "description": "展示名",
                     "type": "string"
                 },
+                "permissions": {
+                    "description": "业务资源/动作，创建时至少一项",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apikey.Permission"
+                    }
+                },
                 "remark": {
                     "description": "备注",
                     "type": "string"
@@ -23979,6 +24181,17 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "settings.imageExportSaveRequest": {
+            "type": "object",
+            "properties": {
+                "dir": {
+                    "type": "string"
+                },
+                "retention_hours": {
+                    "type": "integer"
                 }
             }
         },

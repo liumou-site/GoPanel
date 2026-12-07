@@ -109,6 +109,7 @@ func registerHostToolRoutes(authed, api *gin.RouterGroup) {
 	systemdhandler.New().Register(authed.Group(`/manager/systemd`))
 	// 系统设置（新前端 manager/settings 页面依赖：当前提供自定义 DNS 设置组）
 	settingshandler.New().Register(authed.Group(`/manager/settings`))
+	settingshandler.New().RegisterAPIKey(authed.Group(`/manager/apikey`))
 	// 数据库管理（新前端 manager/database 页面依赖：实例/库/账号/授权/备份恢复）
 	databasehandler.New(dbsvc.Svc).Register(authed.Group(`/manager/database`))
 	// 数据库实例 WebSocket 终端（一次性票据鉴权；仍受安全入口约束）

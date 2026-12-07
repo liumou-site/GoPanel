@@ -4,25 +4,8 @@
  * 每个 Key 必须绑定 IP 白名单（IP 或 CIDR 列表，禁止「任意地址」），
  * 新建 Key 时白名单默认填入当前客户端 IP。
  */
-import {
-  Alert,
-  Button,
-  Card,
-  Form,
-  Input,
-  Popconfirm,
-  Space,
-  Switch,
-  Table,
-  Tag,
-} from "antd";
-import {
-  CopyOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-} from "@ant-design/icons";
+import { Alert, Button, Card, Form, Space, Switch } from "antd";
+import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
 import {
@@ -32,12 +15,16 @@ import {
   setApiKeyEnabled,
   updateApiKey,
 } from "@/api/api_key";
-import type { ApiKeyItem } from "@/types/manager/settings/apikey";
+import type {
+  ApiKeyItem,
+  ApiKeyPermission,
+  ApiKeyScopeOption,
+} from "@/types/manager/settings/apikey";
 import { appModal } from "@/utils/themeModal";
 import { reportError } from "@/utils/error";
-import { formatDate } from "@/utils/format";
 import { copyToClipboard } from "@/utils/clipboard";
 import ApiKeyFormModal, { type ApiKeyFormValues } from "./ApiKeyFormModal";
+import ApiKeyTable from "./ApiKeyTable";
 
 export default function ApiKeyTab() {
   const [form] = Form.useForm();
@@ -46,6 +33,7 @@ export default function ApiKeyTab() {
   const [enabled, setEnabled] = useState(false);
   const [clientIp, setClientIp] = useState("");
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
+  const [catalog, setCatalog] = useState<ApiKeyScopeOption[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ApiKeyItem | null>(null);
 
@@ -56,6 +44,7 @@ export default function ApiKeyTab() {
       setEnabled(state.enabled);
       setClientIp(state.client_ip || "");
       setKeys(state.keys || []);
+      setCatalog(state.catalog || []);
     } catch (err) {
       message.error(reportError(err, "读取 API Key 配置失败"));
     } finally {
@@ -84,6 +73,7 @@ export default function ApiKeyTab() {
       name: "",
       remark: "",
       whitelist: clientIp ? [clientIp] : [],
+      permissions: [],
       enabled: true,
     });
     setModalOpen(true);
@@ -96,6 +86,7 @@ export default function ApiKeyTab() {
         name: item.name,
         remark: item.remark,
         whitelist: item.whitelist || [],
+        permissions: item.permissions || [],
         enabled: item.enabled,
       });
       setModalOpen(true);
@@ -111,6 +102,7 @@ export default function ApiKeyTab() {
         name: values.name,
         remark: values.remark || "",
         whitelist: values.whitelist || [],
+        permissions: (values.permissions || []) as ApiKeyPermission[],
       };
       if (editing) {
         await updateApiKey(editing.id, { ...payload, enabled: values.enabled });
@@ -152,62 +144,6 @@ export default function ApiKeyTab() {
     }
   }, []);
 
-  const columns = [
-    { title: "名称", dataIndex: "name", width: 160 },
-    {
-      title: "密钥",
-      dataIndex: "key",
-      width: 320,
-      render: (value: string) => (
-        <Space.Compact style={{ width: "100%" }}>
-          <Input readOnly value={value} style={{ fontFamily: "monospace" }} />
-          <Button icon={<CopyOutlined />} onClick={() => copyKey(value)} />
-        </Space.Compact>
-      ),
-    },
-    {
-      title: "IP 白名单",
-      dataIndex: "whitelist",
-      render: (list: string[]) =>
-        (list || []).map((item) => <Tag key={item}>{item}</Tag>),
-    },
-    {
-      title: "状态",
-      dataIndex: "enabled",
-      width: 90,
-      render: (on: boolean) =>
-        on ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>,
-    },
-    {
-      title: "创建时间",
-      dataIndex: "created_at",
-      width: 120,
-      render: (v: number) => formatDate(v),
-    },
-    {
-      title: "操作",
-      key: "action",
-      width: 120,
-      render: (_: unknown, record: ApiKeyItem) => (
-        <Space>
-          <Button
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => openEdit(record)}
-          >
-            编辑
-          </Button>
-          <Popconfirm
-            title="删除后使用该 Key 的调用将立即失效，确认删除？"
-            onConfirm={() => remove(record)}
-          >
-            <Button size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
-        </Space>
-      ),
-    },
-  ];
-
   return (
     <Card size="small">
       <Space style={{ marginBottom: 12 }} wrap>
@@ -236,16 +172,14 @@ export default function ApiKeyTab() {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        title="外部程序以请求头 X-API-Key: <密钥> 调用面板接口（等价于已登录管理员）。每个 Key 必须绑定 IP 白名单：支持填写 IP 或 CIDR 网段列表，不允许配置「任意地址」（0.0.0.0/0、::/0），请求来源 IP 不在白名单内将被拒绝。"
+        title="外部程序以请求头 X-API-Key: <密钥> 调用面板接口。Key 仅具备所选业务权限，并与创建人当前角色权限取交集；不能访问用户信息、系统设置、API Key 管理、备份升级等管理能力。每个 Key 必须绑定 IP 白名单：支持填写 IP 或 CIDR 网段列表，不允许配置「任意地址」（0.0.0.0/0、::/0），请求来源 IP 不在白名单内将被拒绝。"
       />
-      <Table
-        rowKey="id"
-        size="small"
-        columns={columns}
-        dataSource={keys}
+      <ApiKeyTable
+        keys={keys}
         loading={loading}
-        pagination={false}
-        locale={{ emptyText: "暂无 API Key" }}
+        onEdit={openEdit}
+        onRemove={remove}
+        onCopy={copyKey}
       />
       <ApiKeyFormModal
         form={form}
@@ -253,6 +187,7 @@ export default function ApiKeyTab() {
         editing={editing}
         saving={saving}
         clientIp={clientIp}
+        catalog={catalog}
         onCancel={() => setModalOpen(false)}
         onOk={submit}
       />

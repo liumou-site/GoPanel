@@ -1,9 +1,9 @@
 package lxcapi
 
-// images_create.go 从远程缓存镜像或本地上传镜像创建 LXC 容器。
+// images_create.go 从远程缓存镜像或本地镜像（上传目录 / 宿主机模板文件）创建 LXC 容器。
 //
 // 远程镜像：lxc-create -t download 直接命中已填充的缓存（带 --force-cache），
-// 不再重复下载；本地镜像：lxc-create -t none 生成基础配置后，把上传的
+// 不再重复下载；本地镜像：lxc-create -t none 生成基础配置后，把本地
 // rootfs 归档解包到容器 rootfs。
 
 import (

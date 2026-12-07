@@ -30,9 +30,16 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`running-count`, h.RunningCount)
 	g.GET(`/:id`, h.Get)
 	g.GET(`/:id/logs`, h.Logs)
+	g.POST(`/:id/download_ticket`, h.DownloadTicket)
 	g.POST(`/:id/cancel`, h.Cancel)
 	g.POST(`/:id/force-stop`, h.ForceStop)
 	g.DELETE(`/:id`, h.Delete)
+}
+
+// RegisterPublic 注册免登录下载路由（一次性短时效票据鉴权）。
+// 浏览器原生下载无法携带 Authorization 头，不能挂在登录组。
+func (h *Handler) RegisterPublic(g *gin.RouterGroup) {
+	g.GET(`/:id/download`, h.Download)
 }
 
 // taskParam 读取路径中的任务 ID

@@ -8,10 +8,11 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
-import { Button, Checkbox, Input, Tabs, Tooltip, message } from "antd";
+import { App, Button, Checkbox, Input, Tabs, Tooltip } from "antd";
 import { SaveOutlined } from "@ant-design/icons";
 import {
   getDockerComposeFile,
+  recreateDockerCompose,
   saveDockerComposeFile,
   type DockerComposeFile,
 } from "@/api/container_compose";
@@ -34,6 +35,7 @@ interface Props {
 }
 
 export default function ComposeEditor({ project, onSaved }: Props) {
+  const { modal, message } = App.useApp();
   const [yaml, setYaml] = useState<DockerComposeFile | null>(null);
   const [content, setContent] = useState("");
   const [saving, setSaving] = useState(false);
@@ -65,6 +67,34 @@ export default function ComposeEditor({ project, onSaved }: Props) {
     setActiveKey(key);
   };
 
+  const rebuild = async () => {
+    const res = await recreateDockerCompose(project, false);
+    if (res?.task_id) {
+      setUpdateTaskId(res.task_id);
+      message.info("已创建重建任务：后台正在重建容器，弹窗可查看实时进度");
+      return;
+    }
+    message.warning("重建任务已提交，但未返回任务 ID，请到任务中心查看进度");
+  };
+
+  const promptRebuild = () => {
+    modal.confirm({
+      title: "是否立即重建容器？",
+      content:
+        "编排文件已保存。配置修改需要重建容器后才会生效；重建会强制重新创建本项目容器，期间服务会短暂中断。",
+      okText: "立即重建",
+      cancelText: "仅保存",
+      onOk: async () => {
+        try {
+          await rebuild();
+        } catch (e) {
+          message.error(reportError(e, "创建重建任务失败"));
+          throw e;
+        }
+      },
+    });
+  };
+
   const save = async () => {
     if (!project) return;
     setSaving(true);
@@ -78,6 +108,8 @@ export default function ComposeEditor({ project, onSaved }: Props) {
         message.info("已创建更新任务：镜像拉取在后台执行，弹窗可查看实时进度");
       } else {
         message.success("编排文件已保存");
+        // 普通保存只写回 YAML，不重建容器；提示用户选择是否立即让配置生效
+        if (!forcePull) promptRebuild();
       }
       // 保存后通知父级刷新编排状态（容器数 / 运行状态）与访问端口
       onSaved?.();
@@ -175,7 +207,11 @@ export default function ComposeEditor({ project, onSaved }: Props) {
       <TaskProgressModal
         taskId={updateTaskId}
         title={`更新编排：${project}`}
-        onClose={() => setUpdateTaskId(null)}
+        onClose={() => {
+          setUpdateTaskId(null);
+          // 重建任务关闭后再次刷新，确保列表与访问端口反映最新容器状态
+          onSaved?.();
+        }}
       />
     </div>
   );
