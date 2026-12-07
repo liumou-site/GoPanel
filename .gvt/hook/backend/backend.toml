@@ -496,14 +496,14 @@ min_available_memory_gb = 8
 #   enabled = true
 # 是否启用 / Enabled
 enabled = true
-# gosec 内部按包并发加载；默认并发数 = CPU 核数，CI 大机器上会同时起上百个
-# `go list`，文件描述符与编译缓存争用会让大包（如 internal/service/store）
-# 的包加载失败，表现为包内大量 undefined 符号。这里按检查项并发度（4）的两倍
-# 固定为 8，避免 gosec 自己把并发放大到 CPU 核数。
-# gosec loads packages concurrently; the default is one worker per CPU, which on
-# large CI hosts starts hundreds of `go list` processes and can break loading of
-# the largest packages. Pin it to 8 (twice the check-level concurrency of 4).
-args = ["-concurrency=8", "./..."]
+# gosec 在单进程内并发加载大量包时，大包（如 internal/service/store）会被加载成
+# 残缺包，表现为包内大量 undefined 符号。这里拆成两个 gosec 进程：先扫描除 store
+# 外的全部包，再单独扫描 store，避免单进程多包加载的相互影响。
+# gosec loads many packages in one process; large packages such as
+# internal/service/store can be loaded incompletely, showing undefined symbols.
+# Split into two gosec processes: all packages except store, then store alone.
+command = "sh"
+args = [".gvt/hook/backend/scripts/gosec-split.sh", "8"]
 # 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
 # 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
 # 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
