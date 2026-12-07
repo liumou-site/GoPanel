@@ -1,9 +1,8 @@
 <div align="center">
 
-<picture>
-  <source srcset="brand/gopanel-icon.svg" type="image/svg+xml" />
-  <img src="./logo.png" alt="GoPanel" width="120" />
-</picture>
+<a href="https://cnb.cool/liumou178/GoPanel">
+  <img src="https://cnb.cool/liumou178/GoPanel/-/git/raw/master/logo.png" alt="GoPanel" width="120" />
+</a>
 
 # GoPanel
 
@@ -17,6 +16,16 @@
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
 [![antd](https://img.shields.io/badge/antd-6-1677FF?logo=antdesign&logoColor=white)](https://ant.design/)
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+
+[![Stars](https://cnb.cool/liumou178/GoPanel/-/badge/star)](https://cnb.cool/liumou178/GoPanel/-/badge/star.link)
+[![Forks](https://cnb.cool/liumou178/GoPanel/-/badge/fork)](https://cnb.cool/liumou178/GoPanel/-/badge/fork.link)
+[![Latest Release](https://cnb.cool/liumou178/GoPanel/-/badge/release)](https://cnb.cool/liumou178/GoPanel/-/badge/release.link)
+[![Pipeline](https://cnb.cool/liumou178/GoPanel/-/badge/git/latest/ci/pipeline-as-code?branch=master)](https://cnb.cool/liumou178/GoPanel/-/builds)
+[![Push Build](https://cnb.cool/liumou178/GoPanel/-/badge/git/latest/ci/status/push?branch=master)](https://cnb.cool/liumou178/GoPanel/-/builds)
+[![PR Build](https://cnb.cool/liumou178/GoPanel/-/badge/git/latest/ci/status/pull_request?branch=master)](https://cnb.cool/liumou178/GoPanel/-/builds)
+[![Tag Build](https://cnb.cool/liumou178/GoPanel/-/badge/git/latest/ci/status/tag_push?branch=master)](https://cnb.cool/liumou178/GoPanel/-/builds)
+[![Clone](https://cnb.cool/liumou178/GoPanel/-/badge/git/latest/ci/git-clone-yyds?branch=master)](https://cnb.cool/liumou178/GoPanel/-/builds)
+[![Cloud Dev](https://cnb.cool/liumou178/GoPanel/-/badge/git/latest/code/vscode-started?branch=master)](https://cnb.cool/liumou178/GoPanel/-/workspace)
 
 [官网与文档](https://docs.gopanel.liumou.site) · [安装](#-安装) · [功能总览](#-功能总览) · [大陆网络优化](#-大陆网络环境专项优化) · [多容器引擎](#-多容器引擎适配) · [技术栈](#-技术栈)
 
