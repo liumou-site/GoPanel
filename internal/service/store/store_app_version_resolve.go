@@ -1,4 +1,4 @@
-// store_version_tag_resolve.go 应用「安装版本」的最终选择与告警。
+// store_app_version_resolve.go 应用「安装版本」的最终选择与告警。
 //
 // 请求显式携带 version 时仍要求命中平台列表：Docker 应用的版本会被写进镜像地址，
 // 不能由任意字符串注入。未携带 version 时取平台最新 tag——版本即镜像 tag 是唯一
