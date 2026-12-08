@@ -25,6 +25,9 @@ import (
 // @Failure 503 {object} response.Body "Docker 引擎不可用"
 // @Router /manager/container/network_create [post]
 func (h *Handler) NetworkCreate(c *gin.Context) {
+	if !requireNetworkWrite(c) {
+		return
+	}
 	var req containersvc.NetworkCreateInput
 	if err := c.ShouldBindJSON(&req); err != nil {
 		_ = c.Error(err)
@@ -51,6 +54,9 @@ func (h *Handler) NetworkCreate(c *gin.Context) {
 // @Failure 400 {object} response.Body "删除失败"
 // @Router /manager/container/network_remove [post]
 func (h *Handler) NetworkRemove(c *gin.Context) {
+	if !requireNetworkWrite(c) {
+		return
+	}
 	id := c.Query("id")
 	if id == `` {
 		response.BadRequest(c, "id 参数不能为空")
@@ -76,6 +82,9 @@ func (h *Handler) NetworkRemove(c *gin.Context) {
 // @Failure 400 {object} response.Body "参数不合法 / 连接失败"
 // @Router /manager/container/network_connect [post]
 func (h *Handler) NetworkConnect(c *gin.Context) {
+	if !requireNetworkWrite(c) {
+		return
+	}
 	id := c.Query("id")
 	if id == `` {
 		response.BadRequest(c, "id 参数不能为空")
@@ -107,6 +116,9 @@ func (h *Handler) NetworkConnect(c *gin.Context) {
 // @Failure 400 {object} response.Body "参数不合法 / 断开失败"
 // @Router /manager/container/network_disconnect [post]
 func (h *Handler) NetworkDisconnect(c *gin.Context) {
+	if !requireNetworkWrite(c) {
+		return
+	}
 	id := c.Query("id")
 	if id == `` {
 		response.BadRequest(c, "id 参数不能为空")
@@ -141,6 +153,9 @@ func (h *Handler) NetworkDisconnect(c *gin.Context) {
 // @Failure 503 {object} response.Body "Docker 引擎不可用"
 // @Router /manager/container/network_update [post]
 func (h *Handler) NetworkUpdate(c *gin.Context) {
+	if !requireNetworkWrite(c) {
+		return
+	}
 	id := c.Query("id")
 	if id == `` {
 		response.BadRequest(c, "id 参数不能为空")

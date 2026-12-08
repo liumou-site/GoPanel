@@ -27,6 +27,9 @@ type runtimeState struct {
 	// 前端隐藏，服务端也不会伪造镜像/网络/卷数据。
 	ImageManagement   bool `json:"image_management"`
 	NetworkManagement bool `json:"network_management"`
+	// NetworkWrite 当前引擎是否支持创建 / 删除 / 接入网络。LXC 的网络就是
+	// 宿主机桥接口，面板只做只读展示，写操作交给宿主机网络设置。
+	NetworkWrite      bool `json:"network_write"`
 	VolumeManagement  bool `json:"volume_management"`
 	ComposeManagement bool `json:"compose_management"`
 	// ContainerCreate 是否支持从镜像创建容器。LXC 的 lxc-create 与 Docker 镜像
@@ -59,12 +62,15 @@ func (h *Handler) Runtime(c *gin.Context) {
 		Message:                probe.Message,
 		DockerOnlyCapabilities: probe.Kind == settingsdata.KindDocker,
 		ImageManagement:        probe.Kind != settingsdata.KindLXC,
-		NetworkManagement:      probe.Kind != settingsdata.KindLXC,
-		VolumeManagement:       probe.Kind != settingsdata.KindLXC,
-		ComposeManagement:      probe.Kind != settingsdata.KindLXC,
-		ContainerCreate:        probe.Kind != settingsdata.KindLXC,
-		ContainerExport:        probe.Kind != settingsdata.KindLXC,
-		ContainerClean:         probe.Kind != settingsdata.KindLXC,
+		// LXC 也有“网络”可看：宿主机桥接口（桥名 / IPv4 / 接入容器数），
+		// 但没有 Docker 语义的创建与删除，由 NetworkWrite 单独控制。
+		NetworkManagement: true,
+		NetworkWrite:      probe.Kind != settingsdata.KindLXC,
+		VolumeManagement:  probe.Kind != settingsdata.KindLXC,
+		ComposeManagement: probe.Kind != settingsdata.KindLXC,
+		ContainerCreate:   probe.Kind != settingsdata.KindLXC,
+		ContainerExport:   probe.Kind != settingsdata.KindLXC,
+		ContainerClean:    probe.Kind != settingsdata.KindLXC,
 	}
 	if state.Endpoint == `` {
 		state.Endpoint = cfg.Endpoint
@@ -89,6 +95,18 @@ func requireDockerOnly(c *gin.Context) bool {
 	response.BadRequest(c, `当前容器引擎为 `+containersettings.KindLabel(kind)+
 		`：Docker daemon.json 配置与安全重启不可用`)
 	return false
+}
+
+// requireNetworkWrite 在 LXC 引擎下拒绝 Docker 网络写操作：面板无法也不应
+// 代替宿主机网络配置去增删桥接口，直接给出手动配置指引。
+func requireNetworkWrite(c *gin.Context) bool {
+	_, kind, err := containersvc.ResolveEndpoint()
+	if err == nil && kind == settingsdata.KindLXC {
+		response.BadRequest(c, `LXC 引擎的网络即宿主机桥接口（vmbr0 / lxcbr0 等），`+
+			`请使用系统网络设置创建或修改桥，面板只提供只读视图`)
+		return false
+	}
+	return true
 }
 
 // requireDockerOnlyRead 是 requireDockerOnly 的只读版：引擎已确定为非 Docker 时

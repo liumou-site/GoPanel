@@ -38,6 +38,14 @@
   margin-top: 4px;
 }
 
+/* 内存卡第二行：交换分区用量（宿主机无 swap 时不渲染） */
+.host-metric__swap {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
 /* 首页宿主资源：表盘、标题与说明在卡内水平居中（默认左对齐不受影响） */
 .host-metric--center {
   text-align: center;

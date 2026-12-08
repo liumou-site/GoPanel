@@ -11,11 +11,14 @@ import { getLXCImages, getLXCMirror, removeLXCImage } from "@/api/lxc_image";
 import type {
   LXCImageEntry,
   LXCMirrorSettings,
+  LXCPullImageOptions,
 } from "@/types/container/lxc_image";
 import { reportError } from "@/utils/error";
 import { useListPagination } from "./listPagination";
 import LXCMirrorCard from "./LXCMirrorCard";
-import { LXCCreateModal, LXCPullModal } from "./LXCImageModals";
+import { LXCIndexPanel } from "./LXCIndexPanel";
+import { LXCPullModal } from "./LXCImageModals";
+import { LXCCreateModal } from "./LXCCreateModal";
 import { LXCUploadModal } from "./LXCUploadModal";
 
 const formatSize = (bytes: number) => {
@@ -40,6 +43,9 @@ export default function LXCImagesTab({
   const [pullOpen, setPullOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [createImage, setCreateImage] = useState<LXCImageEntry | null>(null);
+  const [pullInitial, setPullInitial] = useState<LXCPullImageOptions | null>(
+    null,
+  );
   const { resetPage, pagination } = useListPagination("个 LXC 镜像");
 
   const load = useCallback(async () => {
@@ -108,6 +114,13 @@ export default function LXCImagesTab({
           PVE 模板缓存 / 自定义目录中的归档文件会直接列出
         </span>
       </Space>
+      <LXCIndexPanel
+        mirror={mirror?.mirror || ""}
+        onPull={(target) => {
+          setPullInitial(target);
+          setPullOpen(true);
+        }}
+      />
       <Table<LXCImageEntry>
         rowKey="id"
         loading={loading}
@@ -207,7 +220,11 @@ export default function LXCImagesTab({
         open={pullOpen}
         mirror={mirror?.mirror || ""}
         allowCreate={allowCreate}
-        onClose={() => setPullOpen(false)}
+        initial={pullInitial}
+        onClose={() => {
+          setPullOpen(false);
+          setPullInitial(null);
+        }}
         onDone={() => void load()}
       />
       <LXCUploadModal

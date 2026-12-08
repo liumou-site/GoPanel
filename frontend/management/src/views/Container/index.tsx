@@ -11,6 +11,7 @@ import ContainersTab from "./ContainersTab";
 import ImagesTab from "./ImagesTab";
 import LXCImagesTab from "./LXCImagesTab";
 import NetworkTab from "./NetworkTab";
+import LXCBridgePanel from "./LXCBridgePanel";
 import VolumeTab from "./VolumeTab";
 import RegistryTab from "./RegistryTab";
 import MirrorSourcesTab from "./MirrorSourcesTab";
@@ -222,7 +223,14 @@ export default function ManagerDocker() {
               ]
             : []),
           ...(networkEnabled
-            ? [{ key: "network", label: "网络", children: <NetworkTab /> }]
+            ? [
+                {
+                  key: "network",
+                  label: "网络",
+                  // LXC 的“网络”是宿主机桥接口，只读视图；Docker 系才是引擎内网络对象。
+                  children: lxc ? <LXCBridgePanel /> : <NetworkTab />,
+                },
+              ]
             : []),
           ...(volumeEnabled
             ? [{ key: "volume", label: "卷", children: <VolumeTab /> }]

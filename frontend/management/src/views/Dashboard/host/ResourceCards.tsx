@@ -2,7 +2,7 @@
 import { Col, Row } from "antd";
 import type { HostMetrics } from "@/types/system/response";
 import MetricCard from "./MetricCard";
-import { formatSize } from "./duration";
+import { formatPercent, formatSize } from "./duration";
 
 interface Props {
   metrics?: HostMetrics | null; /** 主机指标数据（可选） */
@@ -31,7 +31,10 @@ export default function ResourceCards({
     );
   }
   const memory = metrics?.memory;
+  const swap = metrics?.swap;
   const disk = metrics?.disk_total;
+  // 交换分区：仅在宿主机存在 swap 时展示（总量为 0 时后端给 available=false）
+  const hasSwap = Boolean(swap?.available && swap.total > 0);
   return (
     <Row gutter={[16, 16]}>
       <Col xs={12} md={8}>
@@ -49,8 +52,23 @@ export default function ResourceCards({
           percent={memory?.percent}
           available={memory?.available}
           extra={
-            memory?.available
-              ? `${formatSize(memory.used)} / ${formatSize(memory.total)}`
+            memory?.available ? (
+              <>
+                <div>
+                  {formatSize(memory.used)} / {formatSize(memory.total)}
+                </div>
+                {hasSwap && swap ? (
+                  <div className="host-metric__swap">
+                    交换 {formatSize(swap.used)} / {formatSize(swap.total)}（
+                    {formatPercent(swap.percent)}）
+                  </div>
+                ) : null}
+              </>
+            ) : undefined
+          }
+          extraTip={
+            hasSwap && swap
+              ? `内存 + 交换分区：交换已用 ${formatSize(swap.used)}，总量 ${formatSize(swap.total)}`
               : undefined
           }
           centered={centered}

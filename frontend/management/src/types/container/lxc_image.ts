@@ -53,12 +53,88 @@ export interface LXCPullImageOptions {
   mirror?: string;
 }
 
+/** 容器网卡参数（对齐 PVE net[n]） */
+export interface LXCNetworkOptions {
+  /** 宿主机桥接口，如 vmbr0；空则自动探测 */
+  bridge?: string;
+  /** dhcp / static / none */
+  mode?: "dhcp" | "static" | "none";
+  /** 静态地址，CIDR 形式，如 192.168.1.20/24 */
+  ip?: string;
+  /** 静态网关 */
+  gateway?: string;
+  /** 802.1Q VLAN ID，0 表示不打标签 */
+  vlan?: number;
+  /** 自定义 MAC，空则由 LXC 生成 */
+  mac?: string;
+  /** 网卡 MTU，0 表示沿用宿主桥 */
+  mtu?: number;
+}
+
 /** 从镜像创建 LXC 容器参数 */
 export interface LXCCreateContainerOptions {
   name: string;
   image_id: string;
   start: boolean;
   mirror?: string;
+  /** 容器主机名，空则取容器名 */
+  hostname?: string;
+  /** CPU 核数，0 表示不限制 */
+  cores?: number;
+  /** 内存上限（MiB），0 表示不限制 */
+  memory_mb?: number;
+  /** swap 上限（MiB），0 表示不限制 */
+  swap_mb?: number;
+  /** 宿主机开机时自动启动 */
+  onboot?: boolean;
+  /** 容器内 nameserver */
+  nameserver?: string;
+  /** 容器内 search 域 */
+  search_domain?: string;
+  network?: LXCNetworkOptions;
+}
+
+/** 预检条目 */
+export interface LXCPreflightItem {
+  key: string;
+  level: "error" | "warning" | "info";
+  message: string;
+  detail?: string;
+}
+
+/** 预检计划的最终参数 */
+export interface LXCPreflightPlan {
+  hostname: string;
+  cores: number;
+  memory_mb: number;
+  swap_mb: number;
+  bridge?: string;
+  ip?: string;
+  image_id: string;
+  source: string;
+}
+
+/** 预检结果 */
+export interface LXCPreflightResult {
+  ok: boolean;
+  items: LXCPreflightItem[];
+  host: {
+    cpus: number;
+    mem_total_mb: number;
+    mem_avail_mb: number;
+    swap_avail_mb: number;
+    disk_free_mb: number;
+    bridge?: string;
+  };
+  plan: LXCPreflightPlan;
+}
+
+/** 创建步骤状态 */
+export interface LXCCreateStep {
+  key: string;
+  label: string;
+  status: "done" | "failed" | "skipped";
+  detail?: string;
 }
 
 /** 从镜像创建 LXC 容器结果 */
@@ -66,5 +142,65 @@ export interface LXCCreateContainerResult {
   name: string;
   image_id: string;
   started: boolean;
+  state?: string;
+  pid?: number;
+  ips?: string[];
   start_error?: string;
+  log_tail?: string;
+  steps?: LXCCreateStep[];
+  warnings?: string[];
+}
+
+/** 镜像索引中的一条可拉取项（同步自镜像站 index-system） */
+export interface LXCIndexEntry {
+  dist: string;
+  release: string;
+  arch: string;
+  variant: string;
+  build: string;
+  url: string;
+  available: boolean;
+}
+
+/** 本地索引分页结果 */
+export interface LXCIndexPage {
+  mirror: string;
+  fetched_at: number;
+  count: number;
+  total: number;
+  page: number;
+  page_size: number;
+  /** 从未同步或超过 24 小时未更新 */
+  stale: boolean;
+  items: LXCIndexEntry[];
+}
+
+/** 索引筛选维度 */
+export interface LXCIndexFacets {
+  dists: string[];
+  arches: string[];
+  variants: string[];
+}
+
+/** 索引查询响应 */
+export interface LXCIndexResponse {
+  page: LXCIndexPage;
+  facets: LXCIndexFacets;
+}
+
+/** 索引查询条件 */
+export interface LXCIndexQuery {
+  q?: string;
+  dist?: string;
+  arch?: string;
+  variant?: string;
+  page?: number;
+  page_size?: number;
+}
+
+/** 索引同步结果 */
+export interface LXCIndexSyncResult {
+  mirror: string;
+  fetched_at: number;
+  count: number;
 }

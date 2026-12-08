@@ -1,0 +1,155 @@
+package lxcapi
+
+// create_config.go 把创建参数写成 LXC 容器配置，并写入容器内 DNS。
+//
+// lxc-create 生成的模板配置只保证容器能起来，资源限额、主机名、桥接网卡
+// 都需要二次改写。这里采用“先删除受管键、再追加”的方式，避免同一键出现
+// 多行导致 LXC 取到旧值；模板自带的 include、apparmor、tty 等行原样保留。
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// managedConfigPrefixes 创建流程会重写的配置键前缀。
+var managedConfigPrefixes = []string{
+	`lxc.uts.name`,
+	`lxc.cgroup`,
+	`lxc.cgroup2`,
+	`lxc.net.`,
+	`lxc.start.auto`,
+	`lxc.start.delay`,
+}
+
+// applyCreateConfig 按创建参数改写容器 config。
+func applyCreateConfig(name string, o CreateContainerOptions) error {
+	cfgPath := filepath.Join(lxcPath(), name, `config`)
+	// #nosec G304 -- 路径由固定 LXC 目录与已校验容器名拼接。
+	old, err := os.ReadFile(cfgPath)
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf(`读取 LXC 配置失败: %w`, err)
+	}
+	kept := filterConfigLines(string(old))
+	merged := strings.Join(append(kept, buildConfigLines(o)...), "\n") + "\n"
+	// #nosec G304 G306 -- 固定 LXC 目录内的容器配置；0640 供 LXC 同组读取。
+	if err := os.WriteFile(cfgPath, []byte(merged), 0o640); err != nil {
+		return fmt.Errorf(`写入 LXC 配置失败: %w`, err)
+	}
+	return nil
+}
+
+// filterConfigLines 去掉受管键，保留注释、include 与其他自定义行。
+func filterConfigLines(text string) []string {
+	var kept []string
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == `` {
+			continue
+		}
+		if strings.HasPrefix(trimmed, `#`) {
+			kept = append(kept, line)
+			continue
+		}
+		key := strings.TrimSpace(strings.SplitN(trimmed, `=`, 2)[0])
+		if isManagedKey(key) {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	return kept
+}
+
+func isManagedKey(key string) bool {
+	for _, prefix := range managedConfigPrefixes {
+		if key == prefix || strings.HasPrefix(key, prefix+`.`) ||
+			(prefix == `lxc.net.` && strings.HasPrefix(key, `lxc.net.`)) {
+			return true
+		}
+	}
+	return false
+}
+
+// buildConfigLines 生成资源、主机名、网络与自启配置行。
+func buildConfigLines(o CreateContainerOptions) []string {
+	lines := []string{`lxc.uts.name = ` + o.Hostname}
+	if v := o.memoryBytes(); v > 0 {
+		lines = append(lines, `lxc.cgroup2.memory.max = `+strconv.FormatInt(v, 10))
+		// memory.high 略低于 hard limit，让内核提前回收，避免直接 OOM kill。
+		lines = append(lines, `lxc.cgroup2.memory.high = `+strconv.FormatInt(v*99/100, 10))
+	}
+	if v := o.swapBytes(); v > 0 {
+		lines = append(lines, `lxc.cgroup2.memory.swap.max = `+strconv.FormatInt(v, 10))
+	}
+	if set := o.cpusetExpr(); set != `` {
+		lines = append(lines, `lxc.cgroup2.cpuset.cpus = `+set)
+	}
+	if o.OnBoot {
+		lines = append(lines, `lxc.start.auto = 1`, `lxc.start.delay = 5`)
+	}
+	lines = append(lines, networkConfigLines(o)...)
+	return lines
+}
+
+// networkConfigLines 生成 lxc.net.0.* 配置；mode=none 时不配置网卡。
+func networkConfigLines(o CreateContainerOptions) []string {
+	net := o.Network
+	if net == nil || net.Mode == NetModeNone || net.Bridge == `` {
+		return []string{`lxc.net.0.type = empty`}
+	}
+	lines := []string{
+		`lxc.net.0.type = veth`,
+		`lxc.net.0.link = ` + net.Bridge,
+		`lxc.net.0.name = eth0`,
+		`lxc.net.0.flags = up`,
+	}
+	if net.MAC != `` {
+		lines = append(lines, `lxc.net.0.hwaddr = `+net.MAC)
+	}
+	if net.MTU > 0 {
+		lines = append(lines, `lxc.net.0.mtu = `+strconv.Itoa(net.MTU))
+	}
+	if net.VLAN > 0 {
+		lines = append(lines, `lxc.net.0.vlan_id = `+strconv.Itoa(net.VLAN))
+	}
+	if net.Mode == NetModeStatic {
+		lines = append(lines,
+			`lxc.net.0.ipv4.address = `+net.IP,
+			`lxc.net.0.ipv4.gateway = `+net.Gateway,
+		)
+	}
+	return lines
+}
+
+// writeContainerResolvConf 在容器 rootfs 内写入 /etc/resolv.conf。
+//
+// PVE 在创建阶段就把 nameserver / searchdomain 落到容器内，而不是只记在
+// 宿主配置里；容器启动后 DNS 立即可用。rootfs 结构异常时返回告警而不阻塞创建。
+func writeContainerResolvConf(name string, o CreateContainerOptions) []string {
+	ns := strings.TrimSpace(o.Nameserver)
+	search := strings.TrimSpace(o.SearchDomain)
+	if ns == `` && search == `` {
+		return nil
+	}
+	rootfs := filepath.Join(lxcPath(), name, `rootfs`)
+	if _, err := os.Stat(rootfs); err != nil {
+		return []string{`容器 rootfs 不存在，跳过 DNS 写入`}
+	}
+	var b strings.Builder
+	if search != `` {
+		b.WriteString(`search ` + search + "\n")
+	}
+	if ns != `` {
+		b.WriteString(`nameserver ` + ns + "\n")
+	}
+	path := filepath.Join(rootfs, `etc`, `resolv.conf`)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { // #nosec G301 -- 容器内 /etc 需对其他用户可读，0755 与发行版一致。
+		return []string{`写入 DNS 失败: ` + err.Error()}
+	}
+	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil { // #nosec G304 G306 -- 容器 rootfs 内的标准路径，0644 与容器默认一致。
+		return []string{`写入 DNS 失败: ` + err.Error()}
+	}
+	return nil
+}

@@ -1,0 +1,113 @@
+package lxcapi
+
+// create_host.go 预检用到的宿主机资源探测：CPU、内存、磁盘与桥接口。
+//
+// 与 create_preflight.go 分开：那里是“判定规则”，这里是“读什么数据”，
+// 规则改动频繁、数据来源很稳定，分开更清楚。
+
+import (
+	"bufio"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+)
+
+// hostCapacity 读取宿主机 CPU、内存、swap 与 LXC 目录可用空间。
+func hostCapacity() HostCapacity {
+	total, avail, swap := memInfo()
+	cap := HostCapacity{
+		CPUs:        cpuCount(),
+		MemTotalMB:  int(total / 1024 / 1024),
+		MemAvailMB:  int(avail / 1024 / 1024),
+		SwapAvailMB: int(swap / 1024 / 1024),
+		DiskFreeMB:  int(diskFreeBytes(lxcPath()) / 1024 / 1024),
+		Bridge:      defaultBridge(),
+	}
+	return cap
+}
+
+// memInfo 返回 MemTotal / MemAvailable / SwapFree（字节）。
+func memInfo() (total, avail, swap int64) {
+	f, err := os.Open(`/proc/meminfo`)
+	if err != nil {
+		return 0, 0, 0
+	}
+	defer func() { _ = f.Close() }()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		fields := strings.Fields(sc.Text())
+		if len(fields) < 2 {
+			continue
+		}
+		kib, _ := strconv.ParseInt(fields[1], 10, 64)
+		switch strings.TrimSuffix(fields[0], `:`) {
+		case `MemTotal`:
+			total = kib * 1024
+		case `MemAvailable`:
+			avail = kib * 1024
+		case `SwapFree`:
+			swap = kib * 1024
+		}
+	}
+	return total, avail, swap
+}
+
+// diskFreeBytes 返回目录所在文件系统的可用字节；失败返回 0。
+func diskFreeBytes(path string) int64 {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(path, &st); err != nil {
+		return 0
+	}
+	// 先按无符号相乘并在转换前夹紧，避免超大文件系统溢出成负数。
+	free := uint64(st.Bavail) * uint64(st.Bsize) // #nosec G115 -- statfs 计数恒为非负，转换后立即夹紧。
+	if free > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(free)
+}
+
+// bridgeExists 判断宿主机是否存在指定桥/网卡接口。
+func bridgeExists(name string) bool {
+	if name == `` {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(`/sys/class/net`, name))
+	return err == nil
+}
+
+// defaultBridge 依次探测常见桥接口，供未指定桥时补全。
+func defaultBridge() string {
+	for _, name := range []string{`vmbr0`, `lxcbr0`, `br0`} {
+		if bridgeExists(name) {
+			return name
+		}
+	}
+	return ``
+}
+
+// staticIPInUse 在已有容器配置里查找是否已占用该静态地址，返回占用的容器名。
+func staticIPInUse(ip string) string {
+	if ip == `` {
+		return ``
+	}
+	names, err := listNames(true)
+	if err != nil {
+		return ``
+	}
+	for _, name := range names {
+		cfg := readContainerConfig(name)
+		for _, net := range cfg.nets {
+			addr := strings.TrimSpace(net[`ipv4.address`])
+			if addr == `` {
+				continue
+			}
+			if strings.HasPrefix(addr, ip+`/`) || addr == ip {
+				return name
+			}
+		}
+	}
+	return ``
+}

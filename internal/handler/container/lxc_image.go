@@ -32,6 +32,9 @@ func (h *Handler) registerLXCRoutes(g *gin.RouterGroup) {
 	g.POST(`lxc_image_pull`, h.LxcImagePull)
 	g.POST(`lxc_image_import`, h.LxcImageImport)
 	g.POST(`lxc_image_remove`, h.LxcImageRemove)
+	g.GET(`lxc_image_index`, h.LxcImageIndex)
+	g.POST(`lxc_image_index_sync`, h.LxcImageIndexSync)
+	g.POST(`lxc_container_preflight`, h.LxcContainerPreflight)
 	g.POST(`lxc_container_create`, h.LxcContainerCreate)
 }
 
@@ -250,36 +253,6 @@ func (h *Handler) LxcImageRemove(c *gin.Context) {
 		return
 	}
 	response.OK(c, gin.H{`id`: req.ID})
-}
-
-// LxcContainerCreate 从缓存镜像或本地镜像创建 LXC 容器。
-//
-// @Summary 创建 LXC 容器
-// @Description remote 镜像使用 download 模板（优先命中缓存）；local 镜像解包上传的 rootfs
-// @Tags container
-// @Accept json
-// @Produce json
-// @Param body body lxcapi.CreateContainerOptions true "创建参数"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /manager/container/lxc_container_create [post]
-func (h *Handler) LxcContainerCreate(c *gin.Context) {
-	if !requireLXC(c) {
-		return
-	}
-	var req lxcapi.CreateContainerOptions
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, `请求体非法: `+err.Error())
-		return
-	}
-	if strings.TrimSpace(req.Mirror) == `` {
-		req.Mirror = containersettings.LXCMirrorGet().Mirror
-	}
-	result, err := lxcapi.CreateContainer(c.Request.Context(), req)
-	if err != nil {
-		response.BadRequest(c, err.Error())
-		return
-	}
-	response.OK(c, result)
 }
 
 type lxcRemoveImageRequest struct {

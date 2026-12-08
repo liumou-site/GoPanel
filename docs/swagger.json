@@ -9374,9 +9374,29 @@
                 }
             }
         },
+        "/manager/container/lxc_bridges": {
+            "get": {
+                "description": "返回宿主机 Linux 桥（vmbr0 / lxcbr0 / br0 等）的名称、MAC、MTU、状态、IPv4 地址与接入容器数；仅 LXC 引擎可用",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 宿主机桥接口",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/lxc_container_create": {
             "post": {
-                "description": "remote 镜像使用 download 模板（优先命中缓存）；local 镜像解包上传的 rootfs",
+                "description": "remote 镜像使用 download 模板（优先命中缓存）；local 镜像解包 rootfs；创建后确认 RUNNING",
                 "consumes": [
                     "application/json"
                 ],
@@ -9400,7 +9420,41 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "创建结果（含步骤与启动日志）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_preflight": {
+            "post": {
+                "description": "返回逐项检查结果与最终创建计划（补全默认桥、默认资源），不产生任何写操作",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "预检 LXC 创建参数",
+                "parameters": [
+                    {
+                        "description": "创建参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/lxcapi.CreateContainerOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "预检结果",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9439,6 +9493,97 @@
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_image_index": {
+            "get": {
+                "description": "在本地索引上按关键字 / 发行版 / 架构 / 变体过滤并分页",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "查询 LXC 镜像索引",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "关键字（发行版/版本/架构/变体）",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "发行版精确过滤",
+                        "name": "dist",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "架构精确过滤",
+                        "name": "arch",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "变体精确过滤",
+                        "name": "variant",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码，默认 1",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数，默认 20，最大 200",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "索引分页结果",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_image_index_sync": {
+            "post": {
+                "description": "拉取镜像站 index-system 全量清单并覆盖本地索引文件",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "同步 LXC 镜像索引",
+                "parameters": [
+                    {
+                        "description": "镜像站（留空用当前设置）",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/container.lxcIndexSyncRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "同步结果",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -20618,6 +20763,14 @@
                 }
             }
         },
+        "container.lxcIndexSyncRequest": {
+            "type": "object",
+            "properties": {
+                "mirror": {
+                    "type": "string"
+                }
+            }
+        },
         "container.lxcRemoveImageRequest": {
             "type": "object",
             "properties": {
@@ -22001,9 +22154,21 @@
         "lxcapi.CreateContainerOptions": {
             "type": "object",
             "properties": {
+                "cores": {
+                    "description": "Cores CPU 核数（按 cpuset 绑定前 N 个逻辑核），0 表示不限制。",
+                    "type": "integer"
+                },
+                "hostname": {
+                    "description": "Hostname 容器主机名（lxc.uts.name），空则取容器名。",
+                    "type": "string"
+                },
                 "image_id": {
                     "description": "ImageID 远程缓存镜像（dist/release/arch/variant）或本地镜像（local/name）。",
                     "type": "string"
+                },
+                "memory_mb": {
+                    "description": "MemoryMB 内存上限（MiB），0 表示不限制。",
+                    "type": "integer"
                 },
                 "mirror": {
                     "description": "Mirror 远程镜像创建时使用的镜像站；空则使用镜像缓存记录的镜像站。",
@@ -22012,9 +22177,66 @@
                 "name": {
                     "type": "string"
                 },
+                "nameserver": {
+                    "description": "Nameserver 容器内 /etc/resolv.conf 的 nameserver。",
+                    "type": "string"
+                },
+                "network": {
+                    "description": "Network 网卡参数；nil 表示按默认桥 + DHCP 处理。",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/lxcapi.NetworkOptions"
+                        }
+                    ]
+                },
+                "onboot": {
+                    "description": "OnBoot 宿主机启动时自动拉起（lxc.start.auto）。",
+                    "type": "boolean"
+                },
+                "search_domain": {
+                    "description": "SearchDomain 容器内 /etc/resolv.conf 的 search 域。",
+                    "type": "string"
+                },
                 "start": {
                     "description": "Start 创建完成后立即启动。",
                     "type": "boolean"
+                },
+                "swap_mb": {
+                    "description": "SwapMB swap 上限（MiB），0 表示不限制；与 MemoryMB 同时生效。",
+                    "type": "integer"
+                }
+            }
+        },
+        "lxcapi.NetworkOptions": {
+            "type": "object",
+            "properties": {
+                "bridge": {
+                    "description": "Bridge 宿主机桥接口名（PVE 的 lxc.net.0.link）。",
+                    "type": "string"
+                },
+                "gateway": {
+                    "description": "Gateway 静态网关。",
+                    "type": "string"
+                },
+                "ip": {
+                    "description": "IP 静态地址（IPv4）。",
+                    "type": "string"
+                },
+                "mac": {
+                    "description": "MAC 自定义 MAC；空则由 LXC 生成。",
+                    "type": "string"
+                },
+                "mode": {
+                    "description": "Mode dhcp / static / none；空按 dhcp 处理。",
+                    "type": "string"
+                },
+                "mtu": {
+                    "description": "MTU 网卡 MTU，0 表示沿用桥的 MTU。",
+                    "type": "integer"
+                },
+                "vlan": {
+                    "description": "VLAN 802.1Q VLAN ID，0 表示不做 VLAN。",
+                    "type": "integer"
                 }
             }
         },

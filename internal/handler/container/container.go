@@ -131,6 +131,7 @@ func (h *Handler) registerImageRoutes(g *gin.RouterGroup) {
 // registerInfraRoutes 网络与卷域：网络 / 卷管理、清理候选与批量清理。
 func (h *Handler) registerInfraRoutes(g *gin.RouterGroup) {
 	g.GET(`networks`, h.Networks)
+	g.GET(`lxc_bridges`, h.LxcBridges)
 	g.GET(`network_detail`, h.NetworkDetail)
 	g.POST(`network_create`, h.NetworkCreate)
 	g.POST(`network_update`, h.NetworkUpdate)

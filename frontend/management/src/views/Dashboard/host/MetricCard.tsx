@@ -1,4 +1,5 @@
 /** 单项性能指标卡片（标题 + 进度条 + 附加说明） */
+import type { ReactNode } from "react";
 import { Card, Progress, Tooltip } from "antd";
 import { formatPercent, usageStatus } from "./duration";
 
@@ -8,7 +9,7 @@ interface Props {
   /** 指标不可用时的替代文本 */
   unavailableText?: string;
   available?: boolean; /** 指标是否可用（默认 true） */
-  extra?: string; /** 附加说明文本（可选） */
+  extra?: ReactNode; /** 附加说明（文本或多行节点，可选） */
   extraTip?: string; /** 附加说明的悬浮提示（可选） */
   centered?: boolean; /** 内容是否居中（可选，首页宿主资源用；默认左对齐） */
 }

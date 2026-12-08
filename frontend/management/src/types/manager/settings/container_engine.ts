@@ -63,8 +63,10 @@ export interface DockerRuntimeState extends ContainerEngineProbe {
   docker_only_capabilities: boolean;
   /** 是否具备 Docker 等价的镜像管理能力（LXC 为 false） */
   image_management?: boolean;
-  /** 是否具备 Docker 等价的网络管理能力（LXC 为 false） */
+  /** 是否提供网络视图（LXC 也有：宿主机桥接口只读列表） */
   network_management?: boolean;
+  /** 是否支持创建 / 删除 / 接入网络（LXC 为 false，桥由系统网络设置管理） */
+  network_write?: boolean;
   /** 是否具备 Docker 等价的卷管理能力（LXC 为 false） */
   volume_management?: boolean;
   /** 是否具备 Docker 等价的 compose 编排能力（LXC 为 false） */

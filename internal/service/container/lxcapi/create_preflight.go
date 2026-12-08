@@ -1,0 +1,154 @@
+package lxcapi
+
+// create_preflight.go 创建前预检：把“创建后才发现失败”的常见原因提前到提交前。
+//
+// 参考 PVE 创建容器时的前置校验：模板/镜像可用、vmid 唯一、存储空间足够、
+// 桥接口存在、内存与 CPU 不超售、静态地址不重复。每一项都返回可展示的
+// 条目，前端据此把弹窗里的红色错误 / 黄色提示直接标出来，而不是等到创建
+// 失败才报错。
+
+import "fmt"
+
+// 预检条目级别。
+const (
+	checkError   = `error`
+	checkWarning = `warning`
+	checkInfo    = `info`
+)
+
+// CheckItem 一条预检结果。
+type CheckItem struct {
+	Key     string `json:"key"`
+	Level   string `json:"level"`
+	Message string `json:"message"`
+	Detail  string `json:"detail,omitempty"`
+}
+
+// HostCapacity 宿主机可分配资源，随预检结果一起返回供前端展示。
+type HostCapacity struct {
+	CPUs        int    `json:"cpus"`
+	MemTotalMB  int    `json:"mem_total_mb"`
+	MemAvailMB  int    `json:"mem_avail_mb"`
+	SwapAvailMB int    `json:"swap_avail_mb"`
+	DiskFreeMB  int    `json:"disk_free_mb"`
+	Bridge      string `json:"bridge,omitempty"`
+}
+
+// PreflightResult 预检结果。
+type PreflightResult struct {
+	OK    bool          `json:"ok"`
+	Items []CheckItem   `json:"items"`
+	Host  HostCapacity  `json:"host"`
+	Plan  PreflightPlan `json:"plan"`
+}
+
+// PreflightPlan 预检通过后的实际创建参数（含补全的桥与默认值）。
+type PreflightPlan struct {
+	Hostname string `json:"hostname"`
+	Cores    int    `json:"cores"`
+	MemoryMB int    `json:"memory_mb"`
+	SwapMB   int    `json:"swap_mb"`
+	Bridge   string `json:"bridge,omitempty"`
+	IP       string `json:"ip,omitempty"`
+	ImageID  string `json:"image_id"`
+	Source   string `json:"source"`
+}
+
+// PreflightContainer 对创建参数做完整预检。
+func PreflightContainer(opt CreateContainerOptions) PreflightResult {
+	o := opt.normalized()
+	res := PreflightResult{Items: []CheckItem{}}
+	host := hostCapacity()
+	res.Host = host
+	add := func(level, key, msg, detail string) {
+		res.Items = append(res.Items, CheckItem{Key: key, Level: level, Message: msg, Detail: detail})
+	}
+
+	if err := o.validate(); err != nil {
+		add(checkError, `params`, `创建参数不合法`, err.Error())
+		res.OK = false
+		return res
+	}
+
+	exists, err := containerExists(o.Name)
+	switch {
+	case err != nil:
+		add(checkError, `name`, `无法读取容器列表`, err.Error())
+	case exists:
+		add(checkError, `name`, `容器名已被占用`, `宿主机已存在同名容器 `+o.Name+`，请换一个名称`)
+	}
+
+	image, err := FindImage(o.ImageID)
+	if err != nil {
+		add(checkError, `image`, `镜像不可用`, err.Error())
+	} else {
+		res.Plan.ImageID = image.ID
+		res.Plan.Source = image.Source
+		if image.Source != `local` && !rootfsExists(image.Dist, image.Release, image.Arch, image.Variant) {
+			add(checkWarning, `image`, `镜像尚未完整缓存`, `创建时将直接从镜像站下载，耗时取决于网络`)
+		}
+		needMB := int(image.Size/1024/1024*3 + 256)
+		if host.DiskFreeMB > 0 && host.DiskFreeMB < needMB {
+			add(checkError, `disk`, `磁盘空间不足`, fmt.Sprintf(`预计需要 %d MB，当前可用 %d MB`, needMB, host.DiskFreeMB))
+		}
+	}
+
+	bridge := o.Network.Bridge
+	if o.Network.Mode != NetModeNone {
+		if bridge == `` {
+			bridge = defaultBridge()
+			if bridge == `` {
+				add(checkError, `bridge`, `找不到可用的宿主机桥接口`, `请先在网络设置中创建桥接口（如 vmbr0），或选择“不使用网络”`)
+			}
+		} else if !bridgeExists(bridge) {
+			add(checkError, `bridge`, `桥接口不存在`, `宿主机没有名为 `+bridge+` 的接口`)
+		}
+	} else {
+		bridge = ``
+	}
+	res.Plan.Bridge = bridge
+
+	if o.MemoryMB >= host.MemTotalMB {
+		add(checkError, `memory`, `内存超过宿主机总量`, fmt.Sprintf(`申请 %d MB，宿主机共 %d MB`, o.MemoryMB, host.MemTotalMB))
+	} else if host.MemAvailMB > 0 && o.MemoryMB > host.MemAvailMB {
+		add(checkWarning, `memory`, `内存申请接近上限`, fmt.Sprintf(`当前可用 %d MB，申请 %d MB，可能触发宿主内存回收`, host.MemAvailMB, o.MemoryMB))
+	}
+	if o.SwapMB > 0 && host.SwapAvailMB > 0 && o.SwapMB > host.SwapAvailMB {
+		add(checkWarning, `swap`, `swap 申请超过宿主机可用`, fmt.Sprintf(`当前可用 %d MB，申请 %d MB`, host.SwapAvailMB, o.SwapMB))
+	}
+	if o.Cores > host.CPUs {
+		add(checkError, `cpu`, `CPU 核数超过宿主机`, fmt.Sprintf(`申请 %d 核，宿主机 %d 核`, o.Cores, host.CPUs))
+	}
+
+	if o.Network.Mode == NetModeStatic {
+		if used := staticIPInUse(o.Network.IP); used != `` {
+			add(checkError, `ip`, `静态 IP 已被占用`, `容器 `+used+` 已使用 `+o.Network.IP)
+		}
+		res.Plan.IP = o.Network.IP
+	}
+
+	if o.Network.Mode == NetModeNone {
+		add(checkWarning, `network`, `未配置网络`, `容器创建后无法联网，需要事后手动配置网卡`)
+	}
+	add(checkInfo, `plan`, `创建计划`, fmt.Sprintf(`%s · 主机名 %s · %d 核 / %d MB 内存 / %d MB swap · %s`,
+		o.ImageID, o.Hostname, o.Cores, o.MemoryMB, o.SwapMB, bridgeOrNone(bridge)))
+
+	res.Plan.Hostname = o.Hostname
+	res.Plan.Cores = o.Cores
+	res.Plan.MemoryMB = o.MemoryMB
+	res.Plan.SwapMB = o.SwapMB
+	res.OK = true
+	for _, item := range res.Items {
+		if item.Level == checkError {
+			res.OK = false
+		}
+	}
+	return res
+}
+
+func bridgeOrNone(bridge string) string {
+	if bridge == `` {
+		return `无网络`
+	}
+	return `桥 ` + bridge
+}

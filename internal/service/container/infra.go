@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
 
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
@@ -174,7 +175,13 @@ func (s *Service) ListNetworksAt(endpoint string) ([]NetworkItem, error) {
 }
 
 // listNetworksAtTarget 查询单个引擎端点的网络列表；归属字段由调用方补齐。
+//
+// LXC 没有引擎内部网络对象，容器的网卡直接桥在宿主机桥接口上，所以走
+// 宿主机桥探测而不是 Docker 语义（否则只能返回空列表）。
 func listNetworksAtTarget(target EngineTarget) ([]NetworkItem, error) {
+	if target.Kind == settingsdata.KindLXC {
+		return listLXCBridgeItems()
+	}
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
 	cli, err := target.client()
