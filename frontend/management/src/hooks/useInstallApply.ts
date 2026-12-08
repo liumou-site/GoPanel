@@ -2,7 +2,11 @@
 import { useCallback } from "react";
 import { message } from "antd";
 import { applyStoreApp } from "@/api/store";
-import type { StoreAppItem, StorePlanBinary } from "@/types/store/response";
+import type {
+  StoreAppItem,
+  StorePlanBinary,
+  StorePlanPackage,
+} from "@/types/store/response";
 import type { StoreEnvVarInput } from "@/types/store/request";
 import { reportError } from "@/utils/error";
 import {
@@ -21,6 +25,7 @@ interface UseInstallApplyOptions {
   compose: string;
   generated: string;
   binaryPlan: StorePlanBinary | null;
+  packagePlan: StorePlanPackage | null;
   portConflicts: string[];
   installType: string;
   channel: string;
@@ -45,6 +50,7 @@ export function useInstallApply(opts: UseInstallApplyOptions) {
     compose,
     generated,
     binaryPlan,
+    packagePlan,
     portConflicts,
     installType,
     channel,
@@ -67,7 +73,7 @@ export function useInstallApply(opts: UseInstallApplyOptions) {
       return;
     }
     const targetDetail = detail;
-    if (!binaryPlan && !compose.trim()) {
+    if (!binaryPlan && !packagePlan && !compose.trim()) {
       message.error("编排文件内容不能为空");
       return;
     }
@@ -134,10 +140,14 @@ export function useInstallApply(opts: UseInstallApplyOptions) {
         result.executed
           ? binaryPlan
             ? "安装完成，服务已启动（systemd 管理）"
-            : "安装完成，容器已启动"
+            : packagePlan
+              ? `安装完成，${packagePlan.service}.service 已启动`
+              : "安装完成，容器已启动"
           : binaryPlan
             ? "文件已落盘（未自动启动），可执行 systemctl start gopanel-服务名 启动"
-            : "编排文件已落盘（未自动启动），可手动执行 docker compose -f compose.yaml up -d 启动",
+            : packagePlan
+              ? `安装包已就绪（未自动启动），可执行 systemctl start ${packagePlan.service}.service 启动`
+              : "编排文件已落盘（未自动启动），可手动执行 docker compose -f compose.yaml up -d 启动",
       );
       onInstalled();
     } catch (err) {
@@ -152,6 +162,7 @@ export function useInstallApply(opts: UseInstallApplyOptions) {
     compose,
     generated,
     binaryPlan,
+    packagePlan,
     portConflicts,
     installType,
     channel,

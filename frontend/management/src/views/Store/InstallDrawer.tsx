@@ -18,6 +18,7 @@ import { useInstallDrawer } from "@/hooks/useInstallDrawer";
 import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "@/hooks/installSteps";
 import TaskProgress from "@/components/TaskProgress";
 import InstallBinaryStep from "./InstallBinaryStep";
+import InstallPackageStep from "./InstallPackageStep";
 import InstallComposeStep from "./InstallComposeStep";
 import InstallParamsStep from "./InstallParamsStep";
 import { InstallTypeSelect } from "./InstallTypeSelect";
@@ -45,6 +46,7 @@ export default function InstallDrawer({
     setCompose,
     generated,
     binaryPlan,
+    packagePlan,
     editing,
     setEditing,
     warnings,
@@ -89,14 +91,16 @@ export default function InstallDrawer({
   } = drawer;
   /** 本次安装的部署类型：多类型应用按向导所选，单类型取应用主类型 */
   const installTypeResolved = installType || detail?.type || "docker";
-  /** 当前安装类型是否为二进制（无编排文件，第二步展示下载与 systemd 单元计划） */
+  /** 非容器形态：二进制与原生包都无编排文件，第二步展示对应部署计划 */
   const binary = installTypeResolved === "binary";
+  const isPackage = installTypeResolved === "package";
+  const nonContainer = binary || isPackage;
   /** Docker 应用必须有兼容容器引擎；子组件确认前先按不可用处理，防止抢跑预览 */
   const [engineBlocked, setEngineBlocked] = useState(true);
   /** 应用声明了特殊权限但尚未确认：预览 / 安装按钮禁用（后端同样强制校验）；
    * 二进制由宿主机进程直接运行，[permissions] 的容器能力 / 挂载语义不适用。 */
   const permissionsBlocked =
-    !binary && !!detail?.permissions && !permissionsConfirmed;
+    !nonContainer && !!detail?.permissions && !permissionsConfirmed;
   /** 安装计划检测到端口冲突：第 2 步禁止开始安装，需返回修改宿主机端口 */
   const portConflictBlocked = portConflicts.length > 0;
   /** 多类型应用：第一步展示部署类型选择（Docker 容器 / 二进制 + systemd） */
@@ -127,7 +131,7 @@ export default function InstallDrawer({
               }
               onClick={handlePreview}
             >
-              {binary ? "预览安装并下一步" : "预览编排并下一步"}
+              {nonContainer ? "预览安装并下一步" : "预览编排并下一步"}
             </Button>
           ) : (
             <>
@@ -159,7 +163,7 @@ export default function InstallDrawer({
       {detail ? (
         <>
           <InstallEngineBar
-            active={!binary}
+            active={!nonContainer}
             onBlockedChange={setEngineBlocked}
           />
           {portConflictBlocked && step === STEP_COMPOSE ? (
@@ -181,10 +185,15 @@ export default function InstallDrawer({
             current={step}
             style={{ marginBottom: 16 }}
             items={
-              binary
+              nonContainer
                 ? [
                     { title: "配置参数", description: "填写并预览安装" },
-                    { title: "确认部署", description: "下载 + systemd 注册" },
+                    {
+                      title: "确认部署",
+                      description: isPackage
+                        ? "下载 + 包管理器安装"
+                        : "下载 + systemd 注册",
+                    },
                     { title: "安装进度", description: "后台执行，实时日志" },
                   ]
                 : [
@@ -245,7 +254,13 @@ export default function InstallDrawer({
             )}
           </div>
           <div style={{ display: step === STEP_COMPOSE ? undefined : "none" }}>
-            {binaryPlan ? (
+            {packagePlan ? (
+              <InstallPackageStep
+                plan={packagePlan}
+                warnings={warnings}
+                portConflicts={portConflicts}
+              />
+            ) : binaryPlan ? (
               <InstallBinaryStep
                 binary={binaryPlan}
                 warnings={warnings}

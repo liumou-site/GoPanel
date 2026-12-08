@@ -10,7 +10,8 @@ import (
 	"testing"
 )
 
-// TestParseGitHubReleaseTarget 只识别 GitHub release 下载链接，非归档地址不进入加速链路。
+// TestParseGitHubReleaseTarget 只识别 GitHub release 下载链接（tar.gz / deb / rpm），
+// 非支持后缀的地址不进入加速链路。
 func TestParseGitHubReleaseTarget(t *testing.T) {
 	cases := []struct {
 		raw  string
@@ -23,6 +24,14 @@ func TestParseGitHubReleaseTarget(t *testing.T) {
 		{
 			`https://github.com/o/r/releases/latest/download/app.tar.gz`,
 			&githubReleaseTarget{Slug: `o/r`, Tag: `latest`, AssetName: `app.tar.gz`},
+		},
+		{
+			`https://github.com/libracoder/kiri/releases/download/v0.3.2/kiri-0.3.2-1.aarch64.rpm`,
+			&githubReleaseTarget{Slug: `libracoder/kiri`, Tag: `v0.3.2`, AssetName: `kiri-0.3.2-1.aarch64.rpm`},
+		},
+		{
+			`https://github.com/libracoder/kiri/releases/download/v0.3.2/kiri_0.3.2_arm64.deb`,
+			&githubReleaseTarget{Slug: `libracoder/kiri`, Tag: `v0.3.2`, AssetName: `kiri_0.3.2_arm64.deb`},
 		},
 		{`https://gitee.com/o/r/releases/download/v1/app.tar.gz`, nil},
 		{`https://github.com/o/r/releases/download/v1/app.zip`, nil},

@@ -30,6 +30,7 @@ type exportSpecFile struct {
 	Updated      string              `toml:"updated,omitempty"`
 	Compose      string              `toml:"compose,omitempty"`
 	Binary       *exportBinary       `toml:"binary,omitempty"`
+	Package      *exportPackage      `toml:"package,omitempty"`
 	Options      []exportOption      `toml:"options,omitempty"`
 	Volumes      []exportMount       `toml:"volumes,omitempty"`
 	Ports        []exportPort        `toml:"ports,omitempty"`
@@ -64,6 +65,15 @@ type exportBinary struct {
 	Symlink    bool   `toml:"symlink,omitempty"`     // 是否软链接到 /usr/local/bin
 	Unit       string `toml:"unit,omitempty"`        // systemd 单元配置
 	VersionArg string `toml:"version_arg,omitempty"` // 当前版本输出参数（探测实际运行版本）
+}
+
+// exportPackage [package] 段输出结构（字段名与 packageRaw 对应）。
+type exportPackage struct {
+	Types   []string `toml:"types"`   // 支持的包格式（rpm / deb，必填）
+	Name    string   `toml:"name"`    // 系统包名
+	Service string   `toml:"service"` // 包自带 systemd 单元名
+	DebURL  string   `toml:"deb_url,omitempty"`
+	RPMURL  string   `toml:"rpm_url,omitempty"`
 }
 
 // exportOption options 段输出结构（字段名与 optionRaw 对应）

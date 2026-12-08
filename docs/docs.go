@@ -15860,7 +15860,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "应用类型（docker / binary）",
+                        "description": "应用类型（docker / binary / package）",
                         "name": "type",
                         "in": "query"
                     },
@@ -16110,7 +16110,7 @@ const docTemplate = `{
         },
         "/store/apps/{id}/tags": {
             "get": {
-                "description": "按部署类型返回版本 tag（最新在前）：二进制应用取源码仓库 Git tag（GitHub / Gitee / CNB），容器应用只取镜像仓库实际 tag，不读源码仓库。列表来自服务端每日同步的本地快照（updated_at 为最后一次成功同步时间），进页面不再实时请求远端；快照过期时先返回旧列表并在后台刷新，force=1 时同步重新取数并更新快照。离线应用或无法定位对应来源时返回 400",
+                "description": "按部署类型返回版本 tag（最新在前）：二进制与原生包应用取源码仓库 Git tag（GitHub / Gitee / CNB），容器应用只取镜像仓库实际 tag，不读源码仓库。列表来自服务端每日同步的本地快照（updated_at 为最后一次成功同步时间），进页面不再实时请求远端；快照过期时先返回旧列表并在后台刷新，force=1 时同步重新取数并更新快照。离线应用或无法定位对应来源时返回 400",
                 "produces": [
                     "application/json"
                 ],
@@ -16140,7 +16140,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "本次安装的部署类型（docker / binary）；多类型应用按向导所选，决定取镜像 tag 还是源码 Git tag",
+                        "description": "本次安装的部署类型（docker / binary / package）；多类型应用按向导所选，决定取镜像 tag 还是源码 Git tag",
                         "name": "type",
                         "in": "query"
                     }
@@ -16198,7 +16198,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "安装类型（docker / binary）",
+                        "description": "安装类型（docker / binary / package）",
                         "name": "type",
                         "in": "query"
                     },
@@ -16729,7 +16729,7 @@ const docTemplate = `{
         },
         "/store/installed/{id}/upgrade": {
             "post": {
-                "description": "把已安装应用升级到目标版本（默认平台最新版本），安装时确定的自定义参数\ndocker 沿用现有编排文件并重建容器；binary 只替换主程序，\n原本运行的服务重启。返回后台任务 ID，进度见任务中心。",
+                "description": "把已安装应用升级到目标版本（默认平台最新版本），安装时确定的自定义参数\ndocker 沿用现有编排文件并重建容器；binary 只替换主程序；package 只替换安装包并按原状态恢复服务，\n原本运行的服务重启。返回后台任务 ID，进度见任务中心。",
                 "produces": [
                     "application/json"
                 ],
@@ -22671,6 +22671,14 @@ const docTemplate = `{
                         "$ref": "#/definitions/service.StoreOption"
                     }
                 },
+                "package": {
+                    "description": "原生包应用描述（type = package 时输出，含 types 与包格式地址）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StorePackage"
+                        }
+                    ]
+                },
                 "permissions": {
                     "description": "应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）",
                     "allOf": [
@@ -22739,7 +22747,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "types": {
-                    "description": "支持的全部部署类型（docker / binary；多类型应用含两种，安装时可选择）",
+                    "description": "支持的全部部署类型（docker / binary / package；安装时可选择）",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -23044,7 +23052,7 @@ const docTemplate = `{
                     }
                 },
                 "type": {
-                    "description": "导出部署类型：docker / binary",
+                    "description": "导出部署类型：docker / binary / package",
                     "type": "string"
                 },
                 "version": {
@@ -23127,6 +23135,14 @@ const docTemplate = `{
                 "offline": {
                     "description": "Offline 是否为离线安装（镜像/归档来自上传的安装包，不联网）",
                     "type": "boolean"
+                },
+                "package": {
+                    "description": "Package 原生包应用的安装计划（type = package 时输出；Compose 恒为空）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StorePackagePlan"
+                        }
+                    ]
                 },
                 "permissions": {
                     "description": "Permissions 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）",
@@ -23337,7 +23353,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "type": {
-                    "description": "部署类型：docker / binary",
+                    "description": "部署类型：docker / binary / package",
                     "type": "string"
                 },
                 "version": {
@@ -23490,6 +23506,66 @@ const docTemplate = `{
                 "sync_errors": {
                     "description": "同步出错的仓库数量",
                     "type": "integer"
+                }
+            }
+        },
+        "service.StorePackage": {
+            "type": "object",
+            "properties": {
+                "debURL": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "rpmurl": {
+                    "type": "string"
+                },
+                "service": {
+                    "type": "string"
+                },
+                "types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "service.StorePackagePlan": {
+            "type": "object",
+            "properties": {
+                "format": {
+                    "description": "包格式：deb / rpm",
+                    "type": "string"
+                },
+                "manager": {
+                    "description": "本地包管理器：dpkg / rpm",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "系统包名",
+                    "type": "string"
+                },
+                "package_file": {
+                    "description": "本地落盘文件名（package.deb / package.rpm）",
+                    "type": "string"
+                },
+                "service": {
+                    "description": "包自带 systemd 单元名",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "解析后的下载地址",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "本次安装版本",
+                    "type": "string"
+                },
+                "work_dir": {
+                    "description": "安装包落盘目录",
+                    "type": "string"
                 }
             }
         },

@@ -70,8 +70,9 @@ export default function StoreRepoTags({
   const supported = !!detail.tags_supported;
   const registeredVersion = detail.version || "";
   const rolling = (rollingTag || "").trim();
-  // 二进制部署取源码 Git tag（带 v），与 Docker 镜像 tag 来源不同
-  const isBinary = (installType || detail.type || "docker") === "binary";
+  // 二进制 / 原生包部署取源码 Git tag（带 v），与 Docker 镜像 tag 来源不同
+  const resolvedType = installType || detail.type || "docker";
+  const isBinary = resolvedType === "binary" || resolvedType === "package";
 
   // 手动刷新时保留仍然有效的已选版本；用 ref 读取，避免把 version 放进请求依赖
   const versionRef = useRef(version);

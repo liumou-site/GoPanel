@@ -24,7 +24,7 @@ import (
 // @Produce json
 // @Param keyword query string false "关键字（名称 / 标识 / 简介 / 作者 / 分类模糊匹配）"
 // @Param cate query string false "分类（来自应用描述，精确匹配）"
-// @Param type query string false "安装类型（docker / binary）"
+// @Param type query string false "安装类型（docker / binary / package）"
 // @Param author query string false "作者 / 团队名称（精确匹配）"
 // @Param run_state query string false "运行状态：running / stopped / failed / missing / unknown"
 // @Param upgradable query bool false "仅返回可升级的应用（商店版本新于已安装版本）"

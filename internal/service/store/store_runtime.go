@@ -116,6 +116,9 @@ func resolveStorePortViews(pubs []storeComposePort, containerTypes map[string]st
 // 探测失败返回 unknown（列表不因单应用探测失败而整体报错）。
 // containerTypes 为该应用的「容器端口 → 访问类型」映射（来自应用描述 [[ports]]）。
 func probeStoreRuntime(workDir string, containerTypes map[string]string) (string, []storedata.PortView) {
+	if meta := storePackageReadMeta(workDir); meta.Service != `` {
+		return storeSystemdActive(storePackageUnit(meta.Service)), nil
+	}
 	if _, err := os.Stat(filepath.Join(workDir, `compose.yaml`)); err != nil {
 		// 二进制类型：systemd 单元 gopanel-<ident>.service（workDir 目录名即 ident）
 		return storeSystemdActive(safeStoreUnitName(filepath.Base(workDir))), nil
@@ -151,8 +154,8 @@ func fillInstalledBinaryViews(views []*storedata.InstalledView) {
 		if err != nil {
 			continue
 		}
-		// 多类型应用同样可能以 binary 形态安装：按 spec 声明而非主类型判断
-		if !spec.HasType(StoreTypeBinary) {
+		// 多类型应用同样可能以 binary / package 形态安装：按 spec 声明而非主类型判断
+		if !spec.HasType(StoreTypeBinary) && !spec.HasType(StoreTypePackage) {
 			continue
 		}
 		specs[app.RepoKey+`/`+app.Ident] = spec

@@ -45,11 +45,25 @@ func (s *StoreService) storeOfflineBinaryArchive(ident string) (string, error) {
 	return ``, fmt.Errorf(`未找到离线安装包（%s），请先在「离线安装」上传主应用包`, filepath.ToSlash(filepath.Dir(target)))
 }
 
+// storeOfflinePackageArchive 定位原生包应用的离线安装包（按计划声明的格式）。
+func (s *StoreService) storeOfflinePackageArchive(ident, format string) (string, error) {
+	name := storeOfflinePackageDebName
+	if format == PackageFormatRpm {
+		name = storeOfflinePackageRpmName
+	}
+	target := filepath.Join(s.storeOfflinePkgDir(ident), name)
+	if fi, err := os.Stat(target); err == nil && !fi.IsDir() {
+		return target, nil
+	}
+	return ``, fmt.Errorf(`未找到离线安装包（%s），请先在「离线安装」上传 %s 安装包`,
+		filepath.ToSlash(target), format)
+}
+
 // storeOfflineRemoveSiblingArchives 清理同目录下除 keep 之外的历史归档。
 // 重复上传换压缩格式时落盘名不同（images.tar ↔ images.tar.gz），旧包残留会让
 // 安装步骤按优先级取用到过期归档；逐个删除，失败仅记日志（下次上传再清）。
 func storeOfflineRemoveSiblingArchives(pkgDir, keep string) {
-	for _, name := range []string{storeOfflineDockerArchiveName, storeOfflineDockerArchiveGzName, storeOfflineBinaryArchiveName} {
+	for _, name := range []string{storeOfflineDockerArchiveName, storeOfflineDockerArchiveGzName, storeOfflineBinaryArchiveName, storeOfflinePackageDebName, storeOfflinePackageRpmName} {
 		if name == keep {
 			continue
 		}

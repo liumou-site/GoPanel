@@ -102,9 +102,16 @@ func (s *StoreService) exportSpec(src *storeExportSource) *StoreAppSpec {
 	// 被导入端 ParseStoreApp 的一致性校验拒绝（「compose 但 type 不含 docker」，
 	// docker 导出带 [binary] 同理），导致导出包无法导入。
 	switch src.typ {
-	case StoreTypeBinary:
+	case StoreTypeBinary, StoreTypePackage:
 		spec.Compose = ``
 	case StoreTypeDocker:
+		spec.Binary = nil
+		spec.Package = nil
+	}
+	if src.typ != StoreTypePackage {
+		spec.Package = nil
+	}
+	if src.typ != StoreTypeBinary {
 		spec.Binary = nil
 	}
 	// 镜像引用固化：渠道镜像 + 镜像引用到的安装参数

@@ -42,18 +42,35 @@ import (
 // 面板配置了「代理地址」时通过工具参数注入代理（子进程不受面板进程
 // Transport 影响，只能走 curl --proxy / wget 的 -e 变量）。
 func storeBinaryDownload(ctx context.Context, r *tasksvc.Runner, workDir, url string) (string, error) {
+	return storeDownloadTo(storeDownloadParams{
+		Ctx: ctx, Runner: r, WorkDir: workDir, URL: url, FileName: `archive.tar.gz`,
+	})
+}
+
+// storeDownloadParams 聚合通用下载入参（binary 与原生包共用）。
+type storeDownloadParams struct {
+	Ctx      context.Context
+	Runner   *tasksvc.Runner
+	WorkDir  string
+	URL      string
+	FileName string
+}
+
+// storeDownloadTo 按 FileName 落盘下载（GitHub 加速开启时走加速链路）。
+func storeDownloadTo(p storeDownloadParams) (string, error) {
 	cfg := settingssvc.GithubAccelGet()
-	if cfg != nil && cfg.Enabled && parseGitHubReleaseTarget(url) != nil {
-		return storeBinaryDownloadAccelerated(ctx, accelDownloadParams{
-			Runner: r, WorkDir: workDir, RawURL: url, Config: *cfg,
+	if cfg != nil && cfg.Enabled && parseGitHubReleaseTarget(p.URL) != nil {
+		return storeBinaryDownloadAccelerated(p.Ctx, accelDownloadParams{
+			Runner: p.Runner, WorkDir: p.WorkDir, RawURL: p.URL, FileName: p.FileName, Config: *cfg,
 		})
 	}
-	return storeBinaryDownloadDirect(ctx, r, workDir, url)
+	return storeBinaryDownloadDirect(p)
 }
 
 // storeBinaryDownloadDirect 非 GitHub 源或加速关闭时的原有 curl/wget 直连下载。
-func storeBinaryDownloadDirect(ctx context.Context, r *tasksvc.Runner, workDir, url string) (string, error) {
-	archive := filepath.Join(workDir, `archive.tar.gz`)
+func storeBinaryDownloadDirect(p storeDownloadParams) (string, error) {
+	archive := filepath.Join(p.WorkDir, p.FileName)
+	ctx, r, url := p.Ctx, p.Runner, p.URL
 	if gcsexec.LookPath(`curl`) != `` {
 		args := append([]string{`curl`, `-fsSL`,
 			`--connect-timeout`, `30`, `--max-time`, fmt.Sprintf(`%d`, storeDownloadTimeout)},

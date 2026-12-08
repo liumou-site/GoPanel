@@ -109,8 +109,10 @@ export default function UninstallModal({
   const hasNodes = related.nodes.length > 0;
   const sitesReady = cleanupSites && hasSites;
   const upstreamsReady = hasUpstreams && (sitesReady || !hasSites);
-  // 二进制应用由 systemd 管理，卸载不经过 docker（卷 / 镜像勾选不适用）
+  // 二进制与原生包应用由 systemd 管理，卸载不经过 docker（卷 / 镜像勾选不适用）
   const isBinary = record?.type === "binary";
+  const isPackage = record?.type === "package";
+  const nonContainer = isBinary || isPackage;
 
   /** 关联资源名清单（勾选后展开，次要文字随主题切换） */
   const renderNames = (names: string[]) =>
@@ -137,10 +139,11 @@ export default function UninstallModal({
       width={520}
     >
       <Spin spinning={loading}>
-        {isBinary ? (
+        {nonContainer ? (
           <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
-            面板将停止并禁用该应用的 systemd 服务（systemctl disable
-            --now），删除单元文件与软链接，安装记录一并删除；应用目录默认保留。
+            {isPackage
+              ? "面板将停止并禁用包自带的 systemd 服务（systemctl disable --now），再用系统包管理器卸载软件包；包自带单元由包管理器清理，安装记录一并删除，应用目录默认保留。"
+              : "面板将停止并禁用该应用的 systemd 服务（systemctl disable --now），删除单元文件与软链接，安装记录一并删除；应用目录默认保留。"}
           </Typography.Paragraph>
         ) : (
           <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
@@ -167,7 +170,7 @@ export default function UninstallModal({
           </pre>
         )}
         <div style={{ display: "grid", gap: 8 }}>
-          {!isBinary && (
+          {!nonContainer && (
             <>
               <Checkbox
                 checked={deleteVolumes}
@@ -188,7 +191,7 @@ export default function UninstallModal({
             onChange={(e) => setRemoveDir(e.target.checked)}
           >
             同时删除应用目录（
-            {isBinary ? "含应用文件与数据" : "含编排文件与数据"}
+            {nonContainer ? "含应用文件与数据" : "含编排文件与数据"}
             ，不可恢复）
           </Checkbox>
           <Checkbox

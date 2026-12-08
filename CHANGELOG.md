@@ -1,5 +1,13 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-12-08 应用商店新增原生安装包（deb / rpm）部署类型
+
+1. 商店新增第三部署形态 `type = "package"`：`[package]` 的 `types` 必须显式声明（仅 rpm / deb），并为每种声明的格式提供 `deb_url` / `rpm_url`；安装按声明顺序选本机首个可用包管理器（dpkg / rpm），执行 `dpkg -i` / `rpm -Uvh` 本地安装，服务由安装包自带 systemd 单元管理，面板不写 unit、不注入 .env。
+2. 地址占位符区分发布 tag 与资产文件名版本：`${STORE_APP_VERSION}` 保留原始 tag（如 `v0.3.2`）用于 `/releases/download/` 路径，`${STORE_APP_VERSION_CORE}` 去前导 `v` 用于资产文件名；`${ARCH}` / `${RPM_ARCH}` 分别按 DEB 与 RPM 架构命名解析。GitHub Release 资产解析与加速链路同步支持 `.deb` / `.rpm`。
+3. 覆盖安装计划、下载、安装、状态、日志、启停、升级、卸载、离线导入导出与前端向导 / 标签；只注册除系统基础库外无外部依赖的自包含包，面板不解析、不补装依赖，失败时输出包管理器原始诊断。
+4. Kiri 注册改为该类型并直接指向 GitHub Release 官方包（不再使用 PanelStore 转存 tar.gz 或官网下载地址）；已核对官网与 GitHub 资产同名同 SHA256，版本检测随项目 tag，无需新增每日定时同步。
+5. 验证：`go vet ./...`、`go test ./...`、管理端 `typecheck` / `oxlint` / `vite build`、PanelStore `store-validate.sh` 与检查器回归测试全部通过。
+
 ### 2026-12-08 任务中心增加耗时统计
 
 1. 任务列表新增「耗时」列：执行中的任务显示「已耗时」并每秒刷新，`success` / `failed` / `canceled` 的已结束任务显示「总耗时」。

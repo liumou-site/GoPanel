@@ -144,12 +144,16 @@ export default function AppCard({
       </Typography.Paragraph>
       <Space size={4} wrap>
         <Tag color="blue">{app.category}</Tag>
-        {/* 类型标签：多类型应用同时声明 docker 与 binary 时逐一展示 */}
+        {/* 类型标签：多类型应用逐一展示全部部署形态 */}
         {(app.types && app.types.length > 0 ? app.types : [app.type]).map(
           (t) =>
             t === "binary" ? (
               <Tag color="purple" key="binary">
                 二进制
+              </Tag>
+            ) : t === "package" ? (
+              <Tag color="gold" key="package">
+                原生包
               </Tag>
             ) : (
               <Tag color="cyan" key="docker">

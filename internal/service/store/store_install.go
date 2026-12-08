@@ -37,6 +37,10 @@ func (s *StoreService) BuildInstallPlan(app *storedata.App, req *StoreApplyReque
 	if typ == StoreTypeBinary {
 		return s.buildBinaryInstallPlan(app, spec, req)
 	}
+	// 原生包应用：由系统包管理器安装，包自带 systemd 单元
+	if typ == StoreTypePackage {
+		return s.buildPackageInstallPlan(app, spec, req)
+	}
 	// 数据库关联：只读解析与校验（dry-run 不创建任何资源）；
 	// 一键更新沿用安装时已创建的关联，不重新解析（重新解析会生成新密码）
 	var dbRes []*storeDatabaseResolve

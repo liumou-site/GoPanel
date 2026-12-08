@@ -20,7 +20,7 @@ import (
 // @Summary 一键更新应用
 // @Description 把已安装应用升级到目标版本（默认平台最新版本），安装时确定的自定义参数
 // @Description（选项、.env、挂载、端口、数据库关联、AI 绑定）全部保留：
-// @Description docker 沿用现有编排文件并重建容器；binary 只替换主程序，
+// @Description docker 沿用现有编排文件并重建容器；binary 只替换主程序；package 只替换安装包并按原状态恢复服务，
 // @Description 原本运行的服务重启。返回后台任务 ID，进度见任务中心。
 // @Tags store
 // @Produce json

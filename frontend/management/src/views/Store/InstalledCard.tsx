@@ -156,9 +156,11 @@ export default function InstalledCard({
                 <Tag color="green">已是最新</Tag>
               </Tooltip>
             ) : null}
-            {/* 部署形态标签：二进制应用由 systemd 管理（与容器应用区分） */}
+            {/* 部署形态标签：二进制与原生包均由 systemd 管理，与容器应用区分 */}
             {item.type === "binary" ? (
               <Tag color="purple">二进制</Tag>
+            ) : item.type === "package" ? (
+              <Tag color="gold">原生包</Tag>
             ) : item.type === "docker" ? (
               <Tag color="cyan">容器</Tag>
             ) : null}

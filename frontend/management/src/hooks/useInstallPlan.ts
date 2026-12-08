@@ -8,6 +8,7 @@ import { planStoreApp } from "@/api/store";
 import type {
   StoreAppItem,
   StorePlanBinary,
+  StorePlanPackage,
   StorePlanDatabase,
   StorePlanMount,
   StorePlanSync,
@@ -34,6 +35,8 @@ export function useInstallPlan(
   const [generated, setGenerated] = useState("");
   /** 二进制应用的安装计划（应用类型 binary 时返回；docker 类型为 null） */
   const [binaryPlan, setBinaryPlan] = useState<StorePlanBinary | null>(null);
+  /** 原生包应用的安装计划（应用类型 package 时返回） */
+  const [packagePlan, setPackagePlan] = useState<StorePlanPackage | null>(null);
   const [editing, setEditing] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   /** 宿主机端口冲突（plan 返回）：第二步据此阻断安装，需返回修改端口 */
@@ -85,6 +88,24 @@ export function useInstallPlan(
       if (seq !== planSeq.current) {
         return false;
       }
+      // 原生包应用：compose 恒为空，第二步展示包名 / 地址 / 包管理器命令
+      if (result.package) {
+        setPackagePlan(result.package);
+        setBinaryPlan(null);
+        setCompose("");
+        setGenerated("");
+        setWarnings(result.warnings || []);
+        setPortConflicts(result.port_conflicts || []);
+        setMounts(result.mounts || []);
+        setSyncs(result.syncs || []);
+        setPlanDatabases(result.databases ?? []);
+        setEnvFile(result.env_file || "");
+        setEnvExample(result.example_file || "");
+        setEnvContent(result.env_content || "");
+        setVars(result.vars || {});
+        setEditing(false);
+        return true;
+      }
       // 二进制应用：compose 恒为空，第二步展示下载 / 解压 / systemd 单元计划
       if (result.binary) {
         setBinaryPlan(result.binary);
@@ -103,6 +124,7 @@ export function useInstallPlan(
         return true;
       }
       setBinaryPlan(null);
+      setPackagePlan(null);
       const text = withComposeNotice(
         result.compose ||
           "# 该应用未提供 compose 模板，安装后可在此手工补充编排文件",
@@ -137,6 +159,7 @@ export function useInstallPlan(
     setCompose("");
     setGenerated("");
     setBinaryPlan(null);
+    setPackagePlan(null);
     setEditing(false);
     setWarnings([]);
     setPortConflicts([]);
@@ -154,6 +177,7 @@ export function useInstallPlan(
     generated,
     setGenerated,
     binaryPlan,
+    packagePlan,
     editing,
     setEditing,
     warnings,

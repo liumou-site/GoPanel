@@ -41,8 +41,23 @@ func (s *StoreService) fillInstalledVersionInfo(view *storedata.InstalledView, a
 	current := strings.TrimSpace(view.Version)
 	view.CurrentVersion = current
 	view.CurrentVersionSource = `record`
-	if storeInstalledViewType(view, app) == StoreTypeBinary && spec != nil && spec.Binary != nil {
+	viewType := storeInstalledViewType(view, app)
+	if viewType == StoreTypeBinary && spec != nil && spec.Binary != nil {
 		if probe, ok := storeBinaryProbeVersion(view.WorkDir, spec.Binary.BinaryPath, spec.Binary.VersionArg); ok {
+			current = probe
+			view.CurrentVersion = probe
+			view.CurrentVersionSource = `probe`
+		}
+	}
+	if viewType == StoreTypePackage && spec != nil && spec.Package != nil {
+		meta := storePackageReadMeta(view.WorkDir)
+		if meta.Name == `` {
+			meta.Name = spec.Package.Name
+		}
+		if meta.Format == `` {
+			meta.Format, _ = storePackageSelectFormat(spec.Package.Types)
+		}
+		if probe := storePackageCurrentVersion(meta.Format, meta.Name); probe != `` {
 			current = probe
 			view.CurrentVersion = probe
 			view.CurrentVersionSource = `probe`

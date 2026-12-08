@@ -42,7 +42,7 @@ func (h *Handler) Overview(c *gin.Context) {
 // @Param keyword query string false "关键字（名称 / 标识 / 标签 / 作者 / 发布者）"
 // @Param repo query string false "仓库标识"
 // @Param cate query string false "分类"
-// @Param type query string false "应用类型（docker / binary）"
+// @Param type query string false "应用类型（docker / binary / package）"
 // @Param channel query string false "版本类型（stable / beta / dev）"
 // @Param arch query string false "仅返回支持该架构的应用（如 amd64 / arm64）"
 // @Param author query string false "按作者 / 团队名称精确筛选"
@@ -104,13 +104,13 @@ func (h *Handler) AppDetail(c *gin.Context) {
 // AppTags 读取应用的版本 tag 列表（本地快照优先）。
 //
 // @Summary 应用版本列表
-// @Description 按部署类型返回版本 tag（最新在前）：二进制应用取源码仓库 Git tag（GitHub / Gitee / CNB），容器应用只取镜像仓库实际 tag，不读源码仓库。列表来自服务端每日同步的本地快照（updated_at 为最后一次成功同步时间），进页面不再实时请求远端；快照过期时先返回旧列表并在后台刷新，force=1 时同步重新取数并更新快照。离线应用或无法定位对应来源时返回 400
+// @Description 按部署类型返回版本 tag（最新在前）：二进制与原生包应用取源码仓库 Git tag（GitHub / Gitee / CNB），容器应用只取镜像仓库实际 tag，不读源码仓库。列表来自服务端每日同步的本地快照（updated_at 为最后一次成功同步时间），进页面不再实时请求远端；快照过期时先返回旧列表并在后台刷新，force=1 时同步重新取数并更新快照。离线应用或无法定位对应来源时返回 400
 // @Tags store
 // @Produce json
 // @Param id path int true "应用ID"
 // @Param force query boolean false "立即刷新（true / 1：忽略本地快照同步重新取数，切换镜像源或网络恢复后重试）"
 // @Param image query string false "当前选择的完整镜像地址（含镜像源）；传了就按该仓库实时取数，不回落到应用默认镜像的快照"
-// @Param type query string false "本次安装的部署类型（docker / binary）；多类型应用按向导所选，决定取镜像 tag 还是源码 Git tag"
+// @Param type query string false "本次安装的部署类型（docker / binary / package）；多类型应用按向导所选，决定取镜像 tag 还是源码 Git tag"
 // @Success 200 {object} response.Body{data=storesvc.StoreRepoTagsResult} "操作成功"
 // @Failure 400 {object} response.Body "离线应用 / 缺少可识别的项目地址"
 // @Router /store/apps/{id}/tags [get]

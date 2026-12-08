@@ -16,6 +16,8 @@ import (
 // wg.Wait 后返回，checkInstalledUpdates 的批量检测同样等待全部 worker 结束后
 // 再返回；GitHub 加速的节点测速、双路竞速与站点健康巡检 / 异步单站探测分别
 // 用 wg.Wait、结果通道与 WaitAsync 收齐所有 goroutine 后才返回，均不会残留。
+// 原生安装包（deb / rpm）的安装、启动与卸载沿用同一任务引擎与下载链路，
+// 只增加同步的包管理命令步骤，未引入新的常驻或后台协程。
 func TestMain(m *testing.M) {
 	// 商店单测只渲染计划、不真正调用容器运行时；固定 Docker 端点，
 	// 避免宿主上同时装了 Kiri / Podman 时 ResolveEndpoint 因多引擎歧义失败。

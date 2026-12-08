@@ -118,6 +118,19 @@ func (s *StoreService) checkInstalledUpdate(inst *storedata.Installed) bool {
 		clearStoreBinaryVersionCache(inst.WorkDir, spec.Binary.BinaryPath)
 		storeBinaryProbeVersion(inst.WorkDir, spec.Binary.BinaryPath, spec.Binary.VersionArg)
 		return true
+	case StoreTypePackage:
+		if spec.Package == nil {
+			return false
+		}
+		meta := storePackageReadMeta(inst.WorkDir)
+		if meta.Name == `` {
+			meta.Name = spec.Package.Name
+		}
+		if meta.Format == `` {
+			meta.Format, _ = storePackageSelectFormat(spec.Package.Types)
+		}
+		storePackageCurrentVersion(meta.Format, meta.Name)
+		return true
 	case StoreTypeDocker:
 		clearStoreDockerUpdateCache(inst.Ident)
 		s.storeDockerAppUpdateStatus(app, inst, storeDockerUpdateCheckTimeout)

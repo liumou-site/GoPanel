@@ -72,10 +72,16 @@ func parseGitHubReleaseTarget(raw string) *githubReleaseTarget {
 	default:
 		return nil
 	}
-	if target.AssetName != `` && !strings.HasSuffix(target.AssetName, `.tar.gz`) {
-		return nil // 安装契约只接受 tar.gz，非归档地址不进入加速链路
+	if target.AssetName != `` && !storeGithubSupportedAsset(target.AssetName) {
+		return nil // 只接受面板支持的资产后缀（tar.gz / deb / rpm）
 	}
 	return target
+}
+
+// storeGithubSupportedAsset 报告 GitHub Release 资产后缀是否在加速链路支持范围内。
+func storeGithubSupportedAsset(name string) bool {
+	lower := strings.ToLower(name)
+	return strings.HasSuffix(lower, `.tar.gz`) || strings.HasSuffix(lower, `.deb`) || strings.HasSuffix(lower, `.rpm`)
 }
 
 // resolveGitHubAssetURL 调 GitHub API 取权威资产直链；
@@ -143,7 +149,7 @@ func matchGithubAsset(assets []githubReleaseAPIAsset, target githubReleaseTarget
 	tokens := append([]string{runtime.GOARCH}, archTokens[runtime.GOARCH]...)
 	for i := range assets {
 		name := strings.ToLower(assets[i].Name)
-		if !strings.HasSuffix(name, `.tar.gz`) || strings.Contains(name, `draft`) {
+		if !storeGithubSupportedAsset(name) || strings.Contains(name, `draft`) {
 			continue
 		}
 		if strings.Contains(name, `linux`) && containsAny(name, tokens) {

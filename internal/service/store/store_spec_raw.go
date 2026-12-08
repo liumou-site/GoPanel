@@ -8,7 +8,7 @@ type appFileRaw struct {
 	Name         string                       `toml:"name"`          // 应用展示名
 	Version      string                       `toml:"version"`       // 应用版本
 	Category     string                       `toml:"category"`      // 应用分类
-	Type         any                          `toml:"type"`          // 应用类型：docker（缺省）/ binary；可写字符串或数组（如 ["docker","binary"]）同时发布两种部署形态
+	Type         any                          `toml:"type"`          // 应用类型：docker（缺省）/ binary / package；可写字符串或数组同时发布多种部署形态
 	Icon         string                       `toml:"icon"`          // 应用图标 URL
 	Website      string                       `toml:"website"`       // 应用官网（官方产品站）
 	Homepage     string                       `toml:"homepage"`      // 应用主页（项目页 / 文档站）
@@ -25,6 +25,7 @@ type appFileRaw struct {
 	Updated      string                       `toml:"updated"`       // 最后更新日期文本
 	Compose      string                       `toml:"compose"`       // docker-compose 模板
 	Binary       *binaryRaw                   `toml:"binary"`        // 二进制应用描述（type = binary 时必填）
+	Package      *packageRaw                  `toml:"package"`       // 原生包应用描述（type = package 时必填）
 	Options      []optionRaw                  `toml:"options"`       // 安装参数
 	Volumes      []mountRaw                   `toml:"volumes"`       // 卷挂载
 	Ports        []portRaw                    `toml:"ports"`         // 端口暴露
@@ -53,6 +54,17 @@ type binaryRaw struct {
 	Symlink    bool   `toml:"symlink"`     // 是否软链接到 /usr/local/bin（便于直接在命令行调用）
 	Unit       string `toml:"unit"`        // systemd 单元配置（[Unit] / [Service] 段；ExecStart 可引用绝对路径）
 	VersionArg string `toml:"version_arg"` // 当前版本输出参数（如 -v / version）：探测实际运行版本用，空=不探测
+}
+
+// packageRaw 原生包应用描述（type = package 时必填）。
+// 安装流程：按 types 与本机包管理器交集选格式 → 下载对应 deb/rpm →
+// dpkg -i / rpm -Uvh 本地安装 → 服务由包自带 systemd 单元管理。types 必填。
+type packageRaw struct {
+	Types   []string `toml:"types"`   // 支持的包格式（仅 rpm / deb，必填，去重保序）
+	Name    string   `toml:"name"`    // 系统包名（版本查询与卸载用）
+	Service string   `toml:"service"` // 包自带 systemd 单元名（不含 .service）
+	DebURL  string   `toml:"deb_url"` // .deb 下载地址模板
+	RPMURL  string   `toml:"rpm_url"` // .rpm 下载地址模板
 }
 
 // permissionRaw 特殊权限声明原始结构：仅声明用途与清单，实际能力由 compose 模板

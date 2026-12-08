@@ -39,6 +39,16 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 				plan.Binary.URL, plan.Binary.BinaryPath, plan.Binary.UnitFile)
 			return nil
 		}
+		if tc.req.Type == StoreTypePackage {
+			plan, err := s.buildPackageInstallPlan(tc.app, spec, tc.req)
+			if err != nil {
+				return err
+			}
+			tc.spec, tc.plan = spec, plan
+			r.Logf(`原生包应用安装计划渲染完成：格式 %s，下载 %s，服务 %s`,
+				plan.Package.Format, plan.Package.URL, plan.Package.Service)
+			return nil
+		}
 		if err := CheckStoreArch(spec); err != nil {
 			return err
 		}
@@ -238,7 +248,7 @@ func (s *StoreService) taskStepUpstream(tc *storeTaskContext) tasksvc.StepFunc {
 // taskStepRegister 写安装记录并按需自动注册数据库实例
 func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		executed := tc.req.AutoStart && (tc.plan.Compose != `` || tc.plan.Binary != nil)
+		executed := tc.req.AutoStart && (tc.plan.Compose != `` || tc.plan.Binary != nil || tc.plan.Package != nil)
 		// 安装版本：计划构建时已按选定 tag 覆盖（无 tag 时为商店描述版本）
 		version := tc.plan.Version
 		aiUuid, aiModel := aiBindingOf(tc.plan.AI)

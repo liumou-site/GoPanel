@@ -138,14 +138,15 @@ description = """
 支持多行 Markdown 风格的详细介绍。
 """
 requires   = ["docker"]          # 运行前置条件（展示用）
-type       = "docker"            # 应用类型：docker（缺省，compose 编排）/ binary（systemd 管理，见 2.2）
+type       = "docker"            # 应用类型：docker（缺省，compose 编排）/ binary（systemd 管理）/ package（原生安装包，见 2.2）
 arch       = ["amd64", "arm64"]  # 支持的 CPU 架构；缺省或空 = 不限架构
 updated    = "2026-09-22"        # 应用最后更新时间（可读日期，见下方回退规则）
 ```
 
-> `type` 只接受 `docker` / `binary` 两档，**缺省 `docker`**（存量应用不受影响）。
-> 二进制应用（`type = "binary"`）不使用 compose，改由 `[binary]` 段描述，
-> 安装与生命周期见 2.2 章节末尾「二进制应用（type = binary）」。
+> `type` 接受 `docker` / `binary` / `package` 三档，**缺省 `docker`**（存量应用不受影响）。
+> 二进制应用（`type = "binary"`）不使用 compose，改由 `[binary]` 段描述；
+> 原生包应用（`type = "package"`）使用 `[package]` 段，安装包自带 systemd 单元。
+> 安装与生命周期见 2.2 章节末尾「二进制应用」与「原生包应用」。
 
 > `arch` 取值与 Go 的 `GOARCH` 一致（`amd64` / `arm64` / `arm` / `386`），
 > 也接受常见别名（`x86_64`、`aarch64`、`armv7` 等，自动归一）。
@@ -367,6 +368,58 @@ systemd 处理；已安装列表的二进制应用端口取 `[[ports]]` 声明�
 
 > `type = "binary"` 与 `compose` 互斥：同时声明时面板解析即拒绝；声明了
 > `[binary]` 段但 `type` 非 `binary` 同样拒绝。
+
+#### 原生包应用（type = "package"）
+
+第三种部署形态：`type = "package"` 的应用不使用 compose，也不写自定义 systemd
+单元。面板按 `[package].types` 与本机包管理器选格式，下载 `.deb` / `.rpm`
+安装包并交给 `dpkg` / `rpm` 本地安装，服务由安装包自带的 systemd 单元管理。
+
+```toml
+schema     = "gopanel.store/v1"
+type       = "package"
+ident      = "demo"
+name       = "Demo"
+version    = "v0.3.2"
+repository = "https://github.com/owner/demo"  # 版本检测取自该项目的 tag
+open_source = true
+
+[package]
+types   = ["rpm", "deb"]   # 必填：仅 rpm / deb，去重保序
+name    = "demo"           # 系统包名（版本查询 / 卸载用）
+service = "demo"           # 包自带 systemd 单元名（不含 .service）
+deb_url = "https://github.com/owner/demo/releases/download/${STORE_APP_VERSION}/demo_${STORE_APP_VERSION_CORE}_${ARCH}.deb"
+rpm_url = "https://github.com/owner/demo/releases/download/${STORE_APP_VERSION}/demo-${STORE_APP_VERSION_CORE}-1.${RPM_ARCH}.rpm"
+```
+
+字段与校验：
+
+| 字段 | 说明 |
+|------|------|
+| `[package].types` | **必填**，仅接受 `rpm` / `deb`，去重保序；缺失或含其它值直接判非法 |
+| `[package].name` | 系统包名，只允许字母数字开头与 `. _ + -`；用于版本查询与卸载 |
+| `[package].service` | 包自带 systemd 单元名，只允许字母数字开头与 `. _ @ -`；不含 `.service` |
+| `[package].deb_url` / `rpm_url` | 必须为 `https`，后缀分别为 `.deb` / `.rpm`；声明了哪种格式就必须有对应地址，未声明格式的地址同样判非法 |
+| 占位符 | `${ARCH}`=GOARCH（`amd64` / `arm64`，DEB 口径）；`${RPM_ARCH}`=`x86_64` / `aarch64`；`${STORE_APP_VERSION}`=原始 tag（`v0.3.2`，用于 `/releases/download/` 路径）；`${STORE_APP_VERSION_CORE}`=去 `v` 的 `0.3.2`（用于资产文件名）。其它 `${VAR}` 判非法 |
+
+**版本对应**：非容器类型的安装版本来自项目 Git tag，因此地址模板里的 tag 段
+与资产文件名会同步解析。注册前请确认官网安装包与 GitHub Release 资产同名、
+同 SHA256；若两者脱节，应修正描述而不是回退到商店转存。
+
+**无依赖约束**：只接受除系统基础库外无外部依赖的自包含安装包。面板执行
+`dpkg -i` / `rpm -Uvh` 本地安装，**不解析、不自动补装依赖**；依赖缺失时安装
+失败并在任务日志里给出包管理器原始输出。安装计划、向导与商店检查脚本均提示
+该约束。
+
+安装链路：渲染计划（架构 / 渠道 / 必填项门禁 + 按 `types` 声明顺序选择本机
+首个可用包管理器）→ 下载安装包（GitHub Release 资产可走现有加速链路）→
+`dpkg -i` / `rpm -Uvh` → 勾选自动启动时 `enable` + `start` 包自带单元 →
+防火墙 / 登记。状态、日志、启停、升级（只替换包并按原状态恢复服务）与卸载
+（`disable --now` → `dpkg -r` / `rpm -e`）均按 `package` 类型分派，包自带
+unit 与配置文件由包管理器处理，面板不删除系统单元文件。
+
+> 面板写入的 `.env` 不注入包自带服务单元，仅作配置记录；需要改服务参数请用
+> `systemctl edit <service>` drop-in。
 
 ### 2.3 版本类型（渠道）与支持架构
 

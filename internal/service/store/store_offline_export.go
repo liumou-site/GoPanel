@@ -53,7 +53,7 @@ type StoreExportPreview struct {
 	Ident       string   `json:"ident"`              // 应用标识
 	Name        string   `json:"name"`               // 应用名
 	Version     string   `json:"version"`            // 导出版本（实际安装的版本）
-	Type        string   `json:"type"`               // 导出部署类型：docker / binary
+	Type        string   `json:"type"`               // 导出部署类型：docker / binary / package
 	Arch        string   `json:"arch"`               // 导出包限定架构（当前宿主机 GOARCH）
 	Images      []string `json:"images,omitempty"`   // docker：将打包进主应用包的镜像清单
 	Offline     bool     `json:"offline"`            // 是否离线导入的应用（主应用包直接复用原包）
@@ -101,7 +101,7 @@ func (s *StoreService) loadExportSource(id uint) (*storeExportSource, error) {
 		return nil, fmt.Errorf(`应用描述解析失败，无法导出：%v`, err)
 	}
 	typ := storeInstalledType(installed)
-	if typ != StoreTypeDocker && typ != StoreTypeBinary {
+	if typ != StoreTypeDocker && typ != StoreTypeBinary && typ != StoreTypePackage {
 		typ = spec.Type
 	}
 	version := strings.TrimSpace(installed.Version)
@@ -129,12 +129,21 @@ func storeExportBaseName(ident, version string) string {
 	return fmt.Sprintf(`%s-%s-%s-%s`, storeExportFilePrefix, clean(ident), clean(version), arch)
 }
 
-// storeExportArchiveEntryName 组合包内主应用包的条目名（与离线归档落盘规范一致）
+// storeExportArchiveEntryName 组合包内主应用包的条目名（与离线归档落盘规范一致）。
 func storeExportArchiveEntryName(typ string) string {
 	if typ == StoreTypeBinary {
 		return storeOfflineBinaryArchiveName
 	}
 	return storeOfflineDockerArchiveGzName
+}
+
+// storeExportPackageEntryName 原生包导出时的包内条目名（按元数据里的格式）。
+func storeExportPackageEntryName(workDir string) string {
+	meta := storePackageReadMeta(workDir)
+	if meta.Format == PackageFormatRpm {
+		return storeOfflinePackageRpmName
+	}
+	return storeOfflinePackageDebName
 }
 
 // storeExportTempPath 在离线包暂存目录创建导出临时文件（下载完成即删除）
@@ -175,8 +184,10 @@ func (s *StoreService) InstalledExportPreview(id uint) (*StoreExportPreview, err
 		s.fillDockerExportPreview(src, preview)
 	case StoreTypeBinary:
 		s.fillBinaryExportPreview(src, preview)
+	case StoreTypePackage:
+		s.fillPackageExportPreview(src, preview)
 	default:
-		preview.Problems = append(preview.Problems, fmt.Sprintf(`不支持的部署类型 %q（仅支持 docker / binary）`, src.typ))
+		preview.Problems = append(preview.Problems, fmt.Sprintf(`不支持的部署类型 %q（仅支持 docker / binary / package）`, src.typ))
 	}
 	// 目标机渲染模拟：用导出配置的参数默认值渲染 compose 镜像引用，
 	// 与本机实际镜像对不上的条目提前给出提示（离线安装的就绪核对会兜底报错）
@@ -201,6 +212,23 @@ func (s *StoreService) fillDockerExportPreview(src *storeExportSource, preview *
 		return
 	}
 	preview.Images = images
+}
+
+// fillPackageExportPreview 原生包应用：核对工作目录中的安装包，离线导入时复用原包。
+func (s *StoreService) fillPackageExportPreview(src *storeExportSource, preview *StoreExportPreview) {
+	preview.ArchiveName = storeExportPackageEntryName(src.workDir)
+	meta := storePackageReadMeta(src.workDir)
+	if src.app.RepoKey == StoreOfflineRepoKey {
+		if _, err := s.storeOfflinePackageArchive(src.spec.Ident, meta.Format); err == nil {
+			preview.Warnings = append(preview.Warnings, `该应用为离线导入：主应用包直接复用导入时的原始安装包`)
+			return
+		}
+	}
+	target := filepath.Join(src.workDir, storePackageFile(meta.Format))
+	if _, err := os.Stat(target); err != nil {
+		preview.Problems = append(preview.Problems,
+			fmt.Sprintf(`工作目录中未找到安装包 %s（可能已被清理），无法导出`, storePackageFile(meta.Format)))
+	}
 }
 
 // fillBinaryExportPreview binary 应用：核对声明的可执行文件在工作目录内。

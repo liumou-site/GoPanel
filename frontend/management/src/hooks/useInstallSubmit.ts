@@ -5,7 +5,11 @@
 import { useCallback, useRef } from "react";
 import type { FormInstance } from "antd";
 import { message } from "antd";
-import type { StoreAppItem, StorePlanBinary } from "@/types/store/response";
+import type {
+  StoreAppItem,
+  StorePlanBinary,
+  StorePlanPackage,
+} from "@/types/store/response";
 import type {
   StoreApplyDatabaseInput,
   StoreApplyPortInput,
@@ -31,6 +35,7 @@ export function useInstallSubmit(opts: {
   compose: string;
   generated: string;
   binaryPlan: StorePlanBinary | null;
+  packagePlan: StorePlanPackage | null;
   /** 安装计划中的端口冲突：非空时禁止提交安装（需返回第一步修改端口） */
   portConflicts: string[];
   autoStart: boolean;
@@ -65,6 +70,7 @@ export function useInstallSubmit(opts: {
     compose,
     generated,
     binaryPlan,
+    packagePlan,
     portConflicts,
     autoStart,
     permissionsConfirmed,
@@ -208,6 +214,7 @@ export function useInstallSubmit(opts: {
     compose,
     generated,
     binaryPlan,
+    packagePlan,
     portConflicts,
     installType,
     channel,

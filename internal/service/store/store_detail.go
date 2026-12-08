@@ -1,6 +1,7 @@
 package service
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -51,6 +52,20 @@ func (s *StoreService) InstalledDetail(id uint) (*StoreInstalledDetail, error) {
 			return detail, nil
 		}
 		detail.Compose = string(data)
+		return detail, nil
+	}
+	if storeInstalledType(record) == StoreTypePackage {
+		meta := storePackageReadMeta(record.WorkDir)
+		detail.Compose = fmt.Sprintf("# 原生包应用\n# 包名：%s\n# 格式：%s\n# 服务：%s（由安装包自带，面板不管理单元文件）\n",
+			meta.Name, meta.Format, storePackageUnit(meta.Service))
+		for _, dir := range []string{`/etc/systemd/system`, `/lib/systemd/system`, `/usr/lib/systemd/system`} {
+			// #nosec G304 -- 单元名来自 [package].service 安全字符校验，目录为固定 systemd 路径
+			data, readErr := os.ReadFile(filepath.Join(dir, storePackageUnit(meta.Service)))
+			if readErr == nil {
+				detail.Compose += "\n" + string(data)
+				break
+			}
+		}
 		return detail, nil
 	}
 	data, readErr := os.ReadFile(filepath.Join(record.WorkDir, `compose.yaml`))

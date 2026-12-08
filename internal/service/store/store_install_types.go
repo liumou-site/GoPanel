@@ -50,6 +50,9 @@ type StoreInstallPlan struct {
 	// systemd 单元均为确认信息，Compose 恒为空）
 	Binary *StoreBinaryPlan `json:"binary,omitempty"`
 
+	// Package 原生包应用的安装计划（type = package 时输出；Compose 恒为空）
+	Package *StorePackagePlan `json:"package,omitempty"`
+
 	// Databases 数据库关联概要（应用声明了数据库关联且用户选择了实例时返回）
 	Databases []StoreDatabaseLink `json:"databases,omitempty"`
 
@@ -87,6 +90,19 @@ type StoreBinaryPlan struct {
 
 	// Offline 是否为离线安装（使用上传的压缩包而非 [binary] url 下载）
 	Offline bool `json:"offline"`
+}
+
+// StorePackagePlan 原生包应用的安装计划（type = package 时输出）。
+// 服务由包自带 systemd 单元管理，面板不写自定义 unit、不注入 .env。
+type StorePackagePlan struct {
+	Format      string `json:"format"`       // 包格式：deb / rpm
+	Name        string `json:"name"`         // 系统包名
+	Service     string `json:"service"`      // 包自带 systemd 单元名
+	URL         string `json:"url"`          // 解析后的下载地址
+	PackageFile string `json:"package_file"` // 本地落盘文件名（package.deb / package.rpm）
+	Manager     string `json:"manager"`      // 本地包管理器：dpkg / rpm
+	Version     string `json:"version"`      // 本次安装版本
+	WorkDir     string `json:"work_dir"`     // 安装包落盘目录
 }
 
 // StoreApplyPort 安装端口与防火墙开放选项（参考 1Panel 安装表单的 allowPort）：

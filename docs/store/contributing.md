@@ -46,7 +46,7 @@ author     = "owner"                          # 作者 / 团队名称（卡片�
 author_url = "https://github.com/owner"  # 作者 / 团队主页（可选，卡片上作者名可点击）
 summary    = "一句话简介，用于卡片展示"
 tags       = ["数据库", "工具"]
-type       = "docker"             # 应用类型：docker（缺省，compose 编排）/ binary（systemd 管理，见 spec 2.2）
+type       = "docker"             # 应用类型：docker（缺省，compose 编排）/ binary（systemd 管理）/ package（原生安装包，见 spec 2.2）
 arch       = ["amd64", "arm64"]   # 支持的 CPU 架构；缺省或空 = 不限
 updated    = "2026-09-23"         # 应用最后更新时间，界面展示「最后更新」（可留空自动回退）
 
@@ -302,6 +302,17 @@ git add -A && git commit -m "feat: 新增 <应用名> 应用描述" && git push 
 1. 「设置 → 应用商店 → 仓库源」点击「同步仓库」
 2. 同步成功 → 「应用市场」即可看到新应用并安装
 3. 同步失败 → 「仓库源」列表会显示失败原因（解析失败 / 拉取失败），按提示修正
+
+## 四点五、原生包应用接入
+
+`type = "package"` 的应用使用 `[package]` 段：`types` 必填（仅 `rpm` / `deb`），
+每种声明的格式必须有对应 `deb_url` / `rpm_url`；地址模板用
+`${STORE_APP_VERSION}` 指向 GitHub Release tag，`${STORE_APP_VERSION_CORE}`
+指向资产文件名版本，`${ARCH}` / `${RPM_ARCH}` 分别按 DEB 与 RPM 架构命名解析。
+版本检测来自 `repository` 的 Git tag，注册前请确认官网包与发布资产同名同哈希。
+
+仅登记除系统基础库外无外部依赖的自包含安装包；面板不解析或补装依赖。
+完整字段与生命周期见 [spec.md](spec.md) 的「原生包应用」。
 
 ## 五、远端仓库源怎么被拉到
 

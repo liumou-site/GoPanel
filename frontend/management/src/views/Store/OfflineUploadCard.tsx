@@ -20,6 +20,7 @@ import { reportError } from "@/utils/error";
 export const OFFLINE_TYPE_LABELS: Record<string, string> = {
   docker: "Docker 容器",
   binary: "二进制 + systemd",
+  package: "原生安装包",
 };
 
 interface OfflineUploadCardProps {

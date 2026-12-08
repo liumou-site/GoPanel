@@ -46,7 +46,7 @@ interface InstallParamsStepProps {
   version: string;
   /** 版本变更回调（提交计划与安装时随请求上传） */
   onVersionChange: (tag: string) => void;
-  /** 本次部署类型（docker / binary）：多类型应用按向导所选切换版本来源 */
+  /** 本次部署类型（docker / binary / package）：多类型应用按向导所选切换版本来源 */
   installType?: string;
   /** 是否安装后自动启动 */
   autoStart: boolean;
@@ -119,8 +119,10 @@ export default function InstallParamsStep({
     detail.latest_version || detail.version,
   );
   // 部署形态决定可见配置：Docker 才有镜像、挂载、数据库、AI 与容器权限等概念；
-  // 二进制由 systemd 直接托管，仅保留进程参数、监听端口和 .env。
-  const binaryInstall = (installType || detail.type) === "binary";
+  // 二进制 / 原生包都是非容器形态，仅保留进程参数、监听端口和 .env。
+  const resolvedInstallType = installType || detail.type;
+  const binaryInstall =
+    resolvedInstallType === "binary" || resolvedInstallType === "package";
   const dockerInstall = !binaryInstall;
   const versionTitle = detail.latest_version
     ? "平台返回的最新版本；可在下方安装版本中选择其他版本"

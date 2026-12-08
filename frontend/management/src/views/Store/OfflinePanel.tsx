@@ -96,7 +96,15 @@ export default function OfflinePanel({
             key: "type",
             label: "部署类型",
             children: (
-              <Tag color={result.type === "binary" ? "purple" : "blue"}>
+              <Tag
+                color={
+                  result.type === "binary"
+                    ? "purple"
+                    : result.type === "package"
+                      ? "gold"
+                      : "blue"
+                }
+              >
                 {OFFLINE_TYPE_LABELS[result.type] || result.type}
               </Tag>
             ),

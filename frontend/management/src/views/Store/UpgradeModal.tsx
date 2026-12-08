@@ -89,7 +89,8 @@ export default function UpgradeModal({
     }
   };
 
-  const binary = (preview?.type || record?.type) === "binary";
+  const currentType = preview?.type || record?.type;
+  const binary = currentType === "binary" || currentType === "package";
   return (
     <Modal
       open={open}

@@ -46,6 +46,15 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 			VersionArg: s.Binary.VersionArg,
 		}
 	}
+	if s.Package != nil {
+		out.Package = &exportPackage{
+			Types:   s.Package.Types,
+			Name:    s.Package.Name,
+			Service: s.Package.Service,
+			DebURL:  s.Package.DebURL,
+			RPMURL:  s.Package.RPMURL,
+		}
+	}
 	for _, opt := range s.Options {
 		item := exportOption{
 			Name:        opt.Name,

@@ -61,10 +61,22 @@ func (s *StoreService) UpgradePreview(id uint) (*storedata.UpgradePreview, error
 // storeProbeInstalledVersion 探测已安装二进制应用的实际运行版本：
 // 只对「安装类型为 binary + 描述声明了 version_arg」的记录执行，其余返回 false。
 func storeProbeInstalledVersion(installed *storedata.Installed, spec *StoreAppSpec) (string, bool) {
-	if installed == nil || spec == nil || spec.Binary == nil {
+	if installed == nil || spec == nil {
 		return ``, false
 	}
-	if strings.TrimSpace(spec.Binary.VersionArg) == `` || storeVersionSourceType(nil, spec, installed) != StoreTypeBinary {
+	typ := storeVersionSourceType(nil, spec, installed)
+	if typ == StoreTypePackage && spec.Package != nil {
+		meta := storePackageReadMeta(installed.WorkDir)
+		if meta.Name == `` {
+			meta.Name = spec.Package.Name
+		}
+		if meta.Format == `` {
+			meta.Format, _ = storePackageSelectFormat(spec.Package.Types)
+		}
+		version := storePackageCurrentVersion(meta.Format, meta.Name)
+		return version, version != ``
+	}
+	if spec.Binary == nil || strings.TrimSpace(spec.Binary.VersionArg) == `` || typ != StoreTypeBinary {
 		return ``, false
 	}
 	return storeBinaryProbeVersion(installed.WorkDir, spec.Binary.BinaryPath, spec.Binary.VersionArg)

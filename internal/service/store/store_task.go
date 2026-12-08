@@ -73,9 +73,12 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 				strings.Join(conflicts, `；`))
 		}
 	}
-	if typ == StoreTypeBinary {
+	switch typ {
+	case StoreTypeBinary:
 		steps = s.binaryTaskSteps(tc)
-	} else {
+	case StoreTypePackage:
+		steps = s.packageTaskSteps(tc)
+	default:
 		steps = s.dockerTaskSteps(tc)
 	}
 	// 安装记录先落「安装中」：应用列表在安装期间就能看到这条记录。

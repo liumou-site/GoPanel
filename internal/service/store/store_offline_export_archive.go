@@ -51,6 +51,8 @@ func (s *StoreService) InstalledExportArchive(id uint) (*StoreExportArchive, err
 		return &StoreExportArchive{Path: path, Remove: true}, nil
 	case StoreTypeBinary:
 		return s.exportBinaryArchive(src)
+	case StoreTypePackage:
+		return s.exportPackageArchive(src)
 	default:
 		return nil, fmt.Errorf(`不支持的部署类型 %q，无法导出主应用包`, src.typ)
 	}
@@ -133,6 +135,37 @@ func storeExportDockerSave(dockerBin string, images []string, target string) err
 		return fmt.Errorf(`写入导出归档失败: %v`, outErr)
 	}
 	return nil
+}
+
+// exportPackageArchive 原生包主应用包：离线导入的应用复用上传的原包（永久文件），
+// 在线安装的应用直接导出工作目录中保存的 .deb / .rpm（临时副本，可删）。
+func (s *StoreService) exportPackageArchive(src *storeExportSource) (*StoreExportArchive, error) {
+	meta := storePackageReadMeta(src.workDir)
+	if src.app.RepoKey == StoreOfflineRepoKey {
+		if archive, err := s.storeOfflinePackageArchive(src.spec.Ident, meta.Format); err == nil {
+			return &StoreExportArchive{Path: archive, Remove: false}, nil
+		}
+	}
+	source := filepath.Join(src.workDir, storePackageFile(meta.Format))
+	if info, err := os.Stat(source); err != nil || info.IsDir() {
+		return nil, fmt.Errorf(`%w: 工作目录中未找到安装包 %s，无法导出`, berrors.ErrInvalidInput, storePackageFile(meta.Format))
+	}
+	target, err := s.storeExportTempPath()
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(source) // #nosec G304 -- 路径由工作目录与固定文件名拼接
+	if err != nil {
+		_ = os.Remove(target)
+		return nil, err
+	}
+	// #nosec G703 -- target 由 storeExportTempPath 在离线暂存目录生成，非外部输入
+	if err := os.WriteFile(target, data, 0o644); err != nil { // #nosec G306 -- 导出的是官方安装包，不含密钥，按归档惯例 0644
+		_ = os.Remove(target)
+		return nil, err
+	}
+	logger.Info(`导出原生包应用归档完成`, zap.String(`ident`, src.spec.Ident), zap.String(`file`, target))
+	return &StoreExportArchive{Path: target, Remove: true}, nil
 }
 
 // exportBinaryArchive binary 主应用包：离线导入的应用直接复用原始安装包

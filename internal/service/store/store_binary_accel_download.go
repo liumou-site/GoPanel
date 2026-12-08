@@ -25,7 +25,11 @@ const accelMaxMirrorAttempts = 3
 
 // storeBinaryDownloadAccelerated 解析资产 → 排名镜像 → 下载/校验/原子替换 → 直连兜底。
 func storeBinaryDownloadAccelerated(ctx context.Context, p accelDownloadParams) (string, error) {
-	archive := filepath.Join(p.WorkDir, `archive.tar.gz`)
+	fileName := p.FileName
+	if fileName == `` {
+		fileName = `archive.tar.gz`
+	}
+	archive := filepath.Join(p.WorkDir, fileName)
 	asset := resolveGitHubAssetURL(ctx, githubAssetRequest{RawURL: p.RawURL, Token: storeGitHubToken()})
 	target := asset.URL
 	if asset.Resolved && p.Runner != nil {
@@ -33,7 +37,9 @@ func storeBinaryDownloadAccelerated(ctx context.Context, p accelDownloadParams) 
 	}
 	candidates := githubDownloadCandidates(ctx, target, p.Config)
 	if len(candidates) == 0 {
-		return storeBinaryDownloadDirect(ctx, p.Runner, p.WorkDir, target)
+		return storeBinaryDownloadDirect(storeDownloadParams{
+			Ctx: ctx, Runner: p.Runner, WorkDir: p.WorkDir, URL: target, FileName: fileName,
+		})
 	}
 	if p.Config.RaceDownload && len(candidates) > 1 {
 		return storeBinaryDownloadRace(accelRaceParams{
@@ -162,7 +168,8 @@ func storeBinaryDownloadRace(p accelRaceParams) (string, error) {
 	return p.Archive, lastErr
 }
 
-// verifyGithubDownload 校验 API 摘要（若有）与 tar.gz 结构，防止镜像返回错误内容。
+// verifyGithubDownload 校验 API 摘要（若有）；tar.gz 额外做归档结构预检，
+// deb / rpm 是二进制包，不做 tar 结构校验（包管理器自身会验证格式）。
 func verifyGithubDownload(ctx context.Context, p accelDownloadParams, tmpPath, digest string) error {
 	if digest != `` {
 		sum, err := fileSHA256(tmpPath)
@@ -173,7 +180,7 @@ func verifyGithubDownload(ctx context.Context, p accelDownloadParams, tmpPath, d
 			return fmt.Errorf(`摘要不匹配：期望 %s，实际 %s`, digest, sum)
 		}
 	}
-	if p.Runner == nil {
+	if p.Runner == nil || !strings.HasSuffix(strings.ToLower(p.FileName), `.tar.gz`) {
 		return nil
 	}
 	return storeBinaryArchiveSafe(ctx, p.Runner, p.WorkDir, tmpPath)

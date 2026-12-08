@@ -2498,6 +2498,10 @@ definitions:
         items:
           $ref: '#/definitions/service.StoreOption'
         type: array
+      package:
+        allOf:
+        - $ref: '#/definitions/service.StorePackage'
+        description: 原生包应用描述（type = package 时输出，含 types 与包格式地址）
       permissions:
         allOf:
         - $ref: '#/definitions/service.StorePermissions'
@@ -2549,7 +2553,7 @@ definitions:
         description: 应用类型：docker（容器编排，缺省）/ binary（二进制 + systemd）
         type: string
       types:
-        description: 支持的全部部署类型（docker / binary；多类型应用含两种，安装时可选择）
+        description: 支持的全部部署类型（docker / binary / package；安装时可选择）
         items:
           type: string
         type: array
@@ -2779,7 +2783,7 @@ definitions:
           type: string
         type: array
       type:
-        description: 导出部署类型：docker / binary
+        description: 导出部署类型：docker / binary / package
         type: string
       version:
         description: 导出版本（实际安装的版本）
@@ -2840,6 +2844,10 @@ definitions:
       offline:
         description: Offline 是否为离线安装（镜像/归档来自上传的安装包，不联网）
         type: boolean
+      package:
+        allOf:
+        - $ref: '#/definitions/service.StorePackagePlan'
+        description: Package 原生包应用的安装计划（type = package 时输出；Compose 恒为空）
       permissions:
         allOf:
         - $ref: '#/definitions/service.StorePermissions'
@@ -2995,7 +3003,7 @@ definitions:
         description: 简介
         type: string
       type:
-        description: 部署类型：docker / binary
+        description: 部署类型：docker / binary / package
         type: string
       version:
         description: 版本
@@ -3107,6 +3115,48 @@ definitions:
       sync_errors:
         description: 同步出错的仓库数量
         type: integer
+    type: object
+  service.StorePackage:
+    properties:
+      debURL:
+        type: string
+      name:
+        type: string
+      rpmurl:
+        type: string
+      service:
+        type: string
+      types:
+        items:
+          type: string
+        type: array
+    type: object
+  service.StorePackagePlan:
+    properties:
+      format:
+        description: 包格式：deb / rpm
+        type: string
+      manager:
+        description: 本地包管理器：dpkg / rpm
+        type: string
+      name:
+        description: 系统包名
+        type: string
+      package_file:
+        description: 本地落盘文件名（package.deb / package.rpm）
+        type: string
+      service:
+        description: 包自带 systemd 单元名
+        type: string
+      url:
+        description: 解析后的下载地址
+        type: string
+      version:
+        description: 本次安装版本
+        type: string
+      work_dir:
+        description: 安装包落盘目录
+        type: string
     type: object
   service.StorePermissions:
     properties:
@@ -14788,7 +14838,7 @@ paths:
         in: query
         name: cate
         type: string
-      - description: 应用类型（docker / binary）
+      - description: 应用类型（docker / binary / package）
         in: query
         name: type
         type: string
@@ -14944,7 +14994,7 @@ paths:
       - store
   /store/apps/{id}/tags:
     get:
-      description: 按部署类型返回版本 tag（最新在前）：二进制应用取源码仓库 Git tag（GitHub / Gitee / CNB），容器应用只取镜像仓库实际
+      description: 按部署类型返回版本 tag（最新在前）：二进制与原生包应用取源码仓库 Git tag（GitHub / Gitee / CNB），容器应用只取镜像仓库实际
         tag，不读源码仓库。列表来自服务端每日同步的本地快照（updated_at 为最后一次成功同步时间），进页面不再实时请求远端；快照过期时先返回旧列表并在后台刷新，force=1
         时同步重新取数并更新快照。离线应用或无法定位对应来源时返回 400
       parameters:
@@ -14961,7 +15011,8 @@ paths:
         in: query
         name: image
         type: string
-      - description: 本次安装的部署类型（docker / binary）；多类型应用按向导所选，决定取镜像 tag 还是源码 Git tag
+      - description: 本次安装的部署类型（docker / binary / package）；多类型应用按向导所选，决定取镜像 tag 还是源码
+          Git tag
         in: query
         name: type
         type: string
@@ -14996,7 +15047,7 @@ paths:
         in: query
         name: cate
         type: string
-      - description: 安装类型（docker / binary）
+      - description: 安装类型（docker / binary / package）
         in: query
         name: type
         type: string
@@ -15357,7 +15408,7 @@ paths:
     post:
       description: |-
         把已安装应用升级到目标版本（默认平台最新版本），安装时确定的自定义参数
-        docker 沿用现有编排文件并重建容器；binary 只替换主程序，
+        docker 沿用现有编排文件并重建容器；binary 只替换主程序；package 只替换安装包并按原状态恢复服务，
         原本运行的服务重启。返回后台任务 ID，进度见任务中心。
       parameters:
       - description: 安装ID

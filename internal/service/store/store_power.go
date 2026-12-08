@@ -57,6 +57,10 @@ func (s *StoreService) StoreLogs(id uint, tail int, since string, timestamps boo
 	if storeInstalledType(installed) == StoreTypeBinary {
 		return storeJournalctl(safeStoreUnitName(installed.Ident), tail, since, timestamps)
 	}
+	if storeInstalledType(installed) == StoreTypePackage {
+		meta := storePackageReadMeta(installed.WorkDir)
+		return storeJournalctl(storePackageUnit(meta.Service), tail, since, timestamps)
+	}
 	composePath := filepath.Join(installed.WorkDir, `compose.yaml`)
 	if _, err := os.Stat(composePath); err != nil {
 		return ``, berrors.ErrInvalidInput
@@ -101,8 +105,12 @@ func (s *StoreService) PowerStore(id uint, action string) (string, error) {
 	}
 	// 二进制应用：systemd 电源操作（start / stop / restart 与 compose 同语义，
 	// 直接复用动作名作 systemctl 子命令）
-	if storeInstalledType(installed) == StoreTypeBinary {
-		out, err := storeSystemctl(action, safeStoreUnitName(installed.Ident))
+	unit := safeStoreUnitName(installed.Ident)
+	if storeInstalledType(installed) == StoreTypePackage {
+		unit = storePackageUnit(storePackageReadMeta(installed.WorkDir).Service)
+	}
+	if storeInstalledType(installed) == StoreTypeBinary || storeInstalledType(installed) == StoreTypePackage {
+		out, err := storeSystemctl(action, unit)
 		if err != nil {
 			logger.Warn(`商店应用电源操作失败`,
 				zap.String(`ident`, installed.Ident),

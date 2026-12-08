@@ -61,7 +61,8 @@ func installedScanLimit() int { return 2000 }
 // UninstallStore 卸载应用：按部署形态分派——
 // docker 类型由面板原生执行 docker compose down（停止并删除容器，不执行
 // 应用脚本——规范已禁止脚本）；binary 类型先 systemctl disable --now
-// （停服 + 取消开机自启）并删除软链接，再清理文件。
+// （停服 + 取消开机自启）并删除软链接，再清理文件；package 类型停服后
+// 调用 dpkg -r / rpm -e 卸载软件包，包自带 unit 由包管理器处理。
 // DeleteVolumes 为 true 时追加 -v（docker）；默认保留数据卷（重装可还原）。
 // DeleteImages 为 true 时 down 后删除 compose 声明的镜像（docker）。
 // RemoveDir 为 true 时卸载成功后删除应用安装目录（含编排文件与数据，
@@ -77,8 +78,11 @@ func (s *StoreService) UninstallStore(p *storedata.UninstallParams) (*StoreUnins
 	if err != nil {
 		return nil, err
 	}
-	if storeInstalledType(installed) == StoreTypeBinary {
+	switch storeInstalledType(installed) {
+	case StoreTypeBinary:
 		return s.uninstallStoreBinary(installed, p)
+	case StoreTypePackage:
+		return s.uninstallStorePackage(installed, p)
 	}
 	composePath := filepath.Join(installed.WorkDir, `compose.yaml`)
 	if _, err := os.Stat(composePath); err != nil {

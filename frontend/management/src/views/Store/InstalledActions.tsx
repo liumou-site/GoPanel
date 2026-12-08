@@ -45,7 +45,7 @@ export default function InstalledActions({
   const powerReady = !installing && item.run_state !== "missing";
   const showStart = powerReady && !running;
   const showStop = powerReady && running;
-  const binary = item.type === "binary";
+  const binary = item.type === "binary" || item.type === "package";
   return (
     <div className="store-installed-actions">
       {/* 一键更新：保留安装时的自定义参数，只替换主程序（可升级时置顶显示） */}

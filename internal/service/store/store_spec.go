@@ -10,10 +10,12 @@ import (
 // StoreSpecSchema 当前支持的商店应用描述规范版本
 const StoreSpecSchema = `gopanel.store/v1`
 
-// 应用类型：docker=容器编排（缺省）/ binary=二进制 + systemd 管理
+// 应用类型：docker=容器编排（缺省）/ binary=二进制 + systemd 管理 /
+// package=系统原生安装包（.deb / .rpm）+ 包自带 systemd 单元管理
 const (
-	StoreTypeDocker = `docker`
-	StoreTypeBinary = `binary`
+	StoreTypeDocker  = `docker`
+	StoreTypeBinary  = `binary`
+	StoreTypePackage = `package`
 )
 
 // StoreAppSpec 商店应用描述（TOML）—— 规范化后的字段。
@@ -25,8 +27,8 @@ type StoreAppSpec struct {
 	Name         string             // 应用展示名
 	Version      string             // 应用版本
 	Category     string             // 应用分类
-	Type         string             // 主应用类型：docker / binary（Types[0]，保持旧字段语义）
-	Types        []string           // 支持的全部应用类型（docker / binary；可同时声明两种）
+	Type         string             // 主应用类型：docker / binary / package（Types[0]，保持旧字段语义）
+	Types        []string           // 支持的全部应用类型（docker / binary / package；可同时声明多种）
 	Icon         string             // 应用图标 URL
 	Website      string             // 应用官网（官方产品站，未声明为空；「访问官网」优先用它）
 	Homepage     string             // 应用主页（项目页 / 文档站）
@@ -44,6 +46,7 @@ type StoreAppSpec struct {
 	UpdatedAt    uint               // 已解析的最后更新时间（Unix 秒；0 表示描述未声明或不可解析）
 	Compose      string             // docker-compose 模板内容
 	Binary       *StoreBinary       // 二进制应用描述（type = binary 时必填）
+	Package      *StorePackage      // 原生包应用描述（type = package 时必填）
 	Options      []StoreOption      // 安装参数定义
 	Volumes      []StoreMount       // 卷挂载声明
 	Ports        []StorePort        // 端口暴露建议
@@ -121,7 +124,7 @@ type StoreMount struct {
 // FileSchemaName 返回应用描述文件名的规范称谓
 func FileSchemaName() string { return `app.toml` }
 
-// HasType 报告应用是否支持指定部署类型（docker / binary）。
+// HasType 报告应用是否支持指定部署类型（docker / binary / package）。
 func (s *StoreAppSpec) HasType(typ string) bool {
 	for _, t := range s.Types {
 		if t == typ {
@@ -198,8 +201,19 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	} else if raw.Binary != nil {
 		return nil, fmt.Errorf(`应用声明了 [binary] 段但 type 不含 binary，请在 app.toml 顶层声明 type = "binary" 或 type = ["docker", "binary"]`)
 	}
+	// 原生包形态同样要求 [package] 段与 type 声明双向一致；服务由包自带单元
+	// 管理，描述里不提供 compose / 自定义 unit。
+	if spec.HasType(StoreTypePackage) {
+		pkg, err := normalizeStorePackage(raw.Package)
+		if err != nil {
+			return nil, err
+		}
+		spec.Package = pkg
+	} else if raw.Package != nil {
+		return nil, fmt.Errorf(`应用声明了 [package] 段但 type 不含 package，请在 app.toml 顶层声明 type = "package" 或加入 package 到 type 数组`)
+	}
 	if spec.Compose != `` && !spec.HasType(StoreTypeDocker) {
-		return nil, fmt.Errorf(`应用提供了 compose 模板但 type 不含 docker，请声明 type = "docker" 或 type = ["docker", "binary"]`)
+		return nil, fmt.Errorf(`应用提供了 compose 模板但 type 不含 docker，请声明 type = "docker" 或 type = ["docker", "binary", "package"] 等含 docker 的类型`)
 	}
 	networks, err := normalizeStoreNetworks(raw.Networks)
 	if err != nil {

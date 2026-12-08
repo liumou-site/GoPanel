@@ -18,7 +18,7 @@ export function getStoreInstalled(params: {
   keyword?: string;
   /** 上行参数：分类（来自应用描述，精确匹配），可选 */
   cate?: string;
-  /** 上行参数：安装类型（docker / binary），可选 */
+  /** 上行参数：安装类型（docker / binary / package），可选 */
   type?: string;
   /** 上行参数：作者 / 团队名（精确匹配），可选 */
   author?: string;

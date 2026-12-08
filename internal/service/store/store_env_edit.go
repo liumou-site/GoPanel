@@ -62,15 +62,19 @@ func (s *StoreService) ReadInstalledEnv(id uint) (*InstalledEnv, error) {
 		content = ``
 	}
 	result := &InstalledEnv{Type: typ, EnvFile: envPath, Content: content}
-	if typ == StoreTypeBinary {
+	if typ == StoreTypeBinary || typ == StoreTypePackage {
 		unit := safeStoreUnitName(installed.Ident)
+		if typ == StoreTypePackage {
+			unit = storePackageUnit(storePackageReadMeta(installed.WorkDir).Service)
+		}
 		if _, err := os.Stat(filepath.Join(storeBinaryUnitDir, unit)); err == nil {
 			result.Service = unit
 			result.Active = storeSystemdActive(unit) == `running`
-			// 变量模板存在时一并返回（安装时写了 .env.example），供编辑参考
-			if example, err := envfile.Read(filepath.Join(installed.WorkDir, envfile.ExampleFileName)); err == nil {
-				result.Example = example
-			}
+		}
+		// 变量模板存在时一并返回（安装时写了 .env.example），供编辑参考。
+		// 原生包应用的 .env 不会被包自带单元加载，仅作记录。
+		if example, err := envfile.Read(filepath.Join(installed.WorkDir, envfile.ExampleFileName)); err == nil {
+			result.Example = example
 		}
 	}
 	return result, nil

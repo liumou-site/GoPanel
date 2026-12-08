@@ -45,8 +45,9 @@ export default function InstalledDetailModal({
   const stackURL = normalizeExternalURL(detail?.repo_raw_url || "");
   /** 工作目录绝对路径优先，缺省退回相对路径（老记录未补字段时也能点） */
   const workDir = detail?.work_dir_abs || detail?.record?.work_dir || "";
-  /** 二进制应用：配置内容为 systemd 单元而非 compose.yaml */
-  const binary = detail?.record?.type === "binary";
+  /** 二进制 / 原生包：配置内容为 systemd 单元而非 compose.yaml */
+  const binary =
+    detail?.record?.type === "binary" || detail?.record?.type === "package";
 
   const [aiAccounts, setAiAccounts] = useState<AiAccount[]>([]);
   const [selectedAI, setSelectedAI] = useState("");

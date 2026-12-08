@@ -60,6 +60,21 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 			AppliedAt: util.ToUint(time.Now().Unix()),
 		}, nil
 	}
+	// 原生包应用：dry-run 只返回包格式 / 地址 / 服务确认信息
+	if typ == StoreTypePackage {
+		plan, err := s.buildPackageInstallPlan(app, spec, req)
+		if err != nil {
+			return nil, err
+		}
+		return &StoreInstallResult{
+			Ident:     app.Ident,
+			Type:      typ,
+			Version:   plan.Version,
+			Compose:   ``,
+			WorkDir:   plan.Package.WorkDir,
+			AppliedAt: util.ToUint(time.Now().Unix()),
+		}, nil
+	}
 	// 数据库关联：整次安装只解析一次，保证计划渲染与实际创建的随机账密一致
 	dbRes, err := s.resolveStoreDatabases(spec, req.Databases)
 	if err != nil {

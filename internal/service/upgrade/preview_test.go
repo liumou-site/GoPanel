@@ -142,6 +142,12 @@ func TestPreviewAssemblesSides(t *testing.T) {
 	}))
 	defer srv.Close()
 
+	// 配置目录隔离到临时目录：/etc/gopanel 里可能有本机运行留下的通道选择，
+	// 它会优先于环境变量，导致断言随机器状态漂移。
+	originConfigDir := defaultConfigDir
+	defaultConfigDir = t.TempDir()
+	t.Cleanup(func() { defaultConfigDir = originConfigDir })
+
 	t.Setenv(envChannel, ChannelStable)
 	t.Setenv(envToken, ``)
 	t.Setenv(envWebHost, srv.URL)

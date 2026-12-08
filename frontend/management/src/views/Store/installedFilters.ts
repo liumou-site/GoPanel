@@ -40,6 +40,7 @@ export const INSTALLED_SORT_OPTIONS = [
 export const INSTALLED_TYPE_OPTIONS = [
   { value: "docker", label: "容器应用" },
   { value: "binary", label: "二进制应用" },
+  { value: "package", label: "原生包应用" },
 ] as const;
 
 /**

@@ -43,6 +43,7 @@ interface Props {
 const TYPE_LABELS: Record<string, string> = {
   docker: "Docker 容器",
   binary: "二进制 + systemd",
+  package: "原生安装包",
 };
 
 export default function InstalledExportModal({ record, onClose }: Props) {
@@ -145,7 +146,15 @@ export default function InstalledExportModal({ record, onClose }: Props) {
                 key: "type",
                 label: "部署类型",
                 children: (
-                  <Tag color={preview.type === "binary" ? "purple" : "blue"}>
+                  <Tag
+                    color={
+                      preview.type === "binary"
+                        ? "purple"
+                        : preview.type === "package"
+                          ? "gold"
+                          : "blue"
+                    }
+                  >
                     {TYPE_LABELS[preview.type] || preview.type}
                   </Tag>
                 ),

@@ -19,13 +19,14 @@ import (
 // 字段的 json 标签与前端 src/api/store.ts 的 StoreAppItem 一一对应。
 type StoreAppView struct {
 	*storedata.App                   // 应用元数据（json 标签见 storedata.App，含 type=主类型）
-	Types          []string          `json:"types"`                 // 支持的全部部署类型（docker / binary；多类型应用含两种，安装时可选择）
+	Types          []string          `json:"types"`                 // 支持的全部部署类型（docker / binary / package；安装时可选择）
 	Options        []StoreOption     `json:"options"`               // 动态参数定义
 	Volumes        []StoreMount      `json:"volumes"`               // 卷挂载建议
 	Ports          []StorePort       `json:"ports"`                 // 端口暴露建议
 	Networks       []StoreNetwork    `json:"networks"`              // 自定义网络声明（含固定 IP）
 	Permissions    *StorePermissions `json:"permissions,omitempty"` // 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
 	Binary         *StoreBinary      `json:"binary,omitempty"`      // 二进制应用描述（type = binary 时输出，安装向导据此展示下载/解压/systemd 配置）
+	Package        *StorePackage     `json:"package,omitempty"`     // 原生包应用描述（type = package 时输出，含 types 与包格式地址）
 	Installed      bool              `json:"installed"`             // 是否已安装
 	SchemaOK       bool              `json:"schema_ok"`             // 描述文件的 schema 是否匹配
 	InstallPlan    []string          `json:"install_plan"`          // 安装动作预览（面板原生步骤，无脚本）
@@ -210,6 +211,7 @@ func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, re
 		Ports:         spec.Ports,
 		Networks:      spec.Networks,
 		Binary:        spec.Binary,
+		Package:       spec.Package,
 		SchemaOK:      spec.Schema == StoreSpecSchema,
 		InstallPlan:   storeInstallPlan(spec),
 		ChannelLabel:  DefaultStoreChannel(spec).Label,

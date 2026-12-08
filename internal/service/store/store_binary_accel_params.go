@@ -10,10 +10,11 @@ import (
 
 // accelDownloadParams 聚合加速下载入口入参。
 type accelDownloadParams struct {
-	Runner  *tasksvc.Runner
-	WorkDir string
-	RawURL  string
-	Config  settingsstore.GithubAccelSettings
+	Runner   *tasksvc.Runner
+	WorkDir  string
+	RawURL   string
+	FileName string // 落盘文件名：binary 为 archive.tar.gz，package 为 package.deb / package.rpm
+	Config   settingsstore.GithubAccelSettings
 }
 
 // accelTryParams 聚合单候选下载的全部入参。

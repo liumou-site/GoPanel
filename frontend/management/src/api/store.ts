@@ -77,7 +77,7 @@ export function syncStoreRepo(id?: number) {
 export function getStoreApps(params: {
   keyword?: string;
   cate?: string;
-  /** 应用类型筛选（docker / binary） */
+  /** 应用类型筛选（docker / binary / package） */
   type?: string;
   /** 版本类型筛选（stable / beta / dev） */
   channel?: string;
@@ -167,7 +167,7 @@ export function planStoreApp(
   ports?: StoreApplyPortInput[],
   /** 上行参数：用户是否已确认应用声明的特殊权限（存在 [permissions] 声明时必填 true） */
   permissionsConfirmed?: boolean,
-  /** 上行参数：部署类型 docker / binary（多类型应用必填；空 = 取应用主类型） */
+  /** 上行参数：部署类型 docker / binary / package（多类型应用必填；空 = 取应用主类型） */
   type?: string,
   /** 上行参数：选定的开源版本 tag（空 = 使用应用描述版本；后端校验 tag 存在性） */
   version?: string,

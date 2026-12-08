@@ -89,7 +89,15 @@ export default function EnvEditModal({ installedId, onClose, onSaved }: Props) {
       <Spin spinning={loading}>
         {env ? (
           <>
-            {env.active && env.type === "binary" ? (
+            {env.type === "package" ? (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 12 }}
+                title="原生包应用：.env 不会被包自带服务单元加载"
+                description="此处仅作配置记录，修改不会重启服务；如需调整服务参数，请编辑包自带的 systemd 配置或 drop-in。"
+              />
+            ) : env.active && env.type === "binary" ? (
               <Alert
                 type="info"
                 showIcon

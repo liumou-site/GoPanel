@@ -9,14 +9,19 @@ Kiri 提供 Docker Engine API，面板沿用同一套容器 / 镜像 / 网络 / 
 Linux 上建议保留 Docker 默认 context，只为 CLI 补一个 Kiri context：
 
 ```bash
-# 以 Debian amd64 为例：校验后安装（0.2.x 为 beta，生产请自行评估）
-curl -fsSL https://download.runkiri.com/kiri_0.2.2_amd64.deb -o kiri.deb
-curl -fsSL https://download.runkiri.com/SHA256SUMS-linux -o SHA256SUMS-linux
-sha256sum -c --ignore-missing SHA256SUMS-linux
+# 以 Debian amd64 为例：直接取 GitHub Release 官方包并校验（0.3.2）
+curl -fsSL https://github.com/libracoder/kiri/releases/download/v0.3.2/kiri_0.3.2_amd64.deb -o kiri.deb
+curl -fsSL https://github.com/libracoder/kiri/releases/download/v0.3.2/SHA256SUMS -o SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
 sudo dpkg -i kiri.deb && sudo systemctl enable --now kiri
 docker context create kiri --docker host=unix:///run/kiri/docker.sock
 docker --context kiri version   # 不影响默认 docker context
 ```
+
+应用市场中 Kiri 注册为 `package`（原生安装包）类型：`types = ["rpm", "deb"]`，
+地址模板直接指向上述 GitHub 资产（RPM 为 `kiri-<版本>-1.<架构>.rpm`），安装版本
+跟随该项目的 GitHub tag，安装包与版本检测一一对应。面板只安装单个包，不解析或
+补装依赖；请确认目标主机除系统基础库外无缺失依赖。
 
 在「系统设置 → 容器引擎」选择 Kiri 预设（`unix:///run/kiri/docker.sock`）并保存，
 保存前会做一次连通性探测；切换后面板立即刷新概览缓存，无需重启或改环境变量。

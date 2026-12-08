@@ -20,8 +20,10 @@ func (s *StoreService) validateOfflineArchive(spec *StoreAppSpec, archivePath, a
 		return s.validateOfflineDockerArchive(spec, archivePath, name)
 	case StoreTypeBinary:
 		return s.validateOfflineBinaryArchive(spec, archivePath, name)
+	case StoreTypePackage:
+		return s.validateOfflinePackageArchive(spec, name)
 	default:
-		return nil, ``, nil, offlineInvalid(`不支持的应用类型 %q（仅支持 docker / binary）`, spec.Type)
+		return nil, ``, nil, offlineInvalid(`不支持的应用类型 %q（仅支持 docker / binary / package）`, spec.Type)
 	}
 }
 
@@ -65,6 +67,29 @@ func (s *StoreService) validateOfflineBinaryArchive(spec *StoreAppSpec, archiveP
 	}
 	return nil, storeOfflineBinaryArchiveName, []string{
 		`离线安装将直接解压上传的压缩包（配置文件中 [binary] url 仅用于在线安装，离线时忽略）`,
+	}, nil
+}
+
+// validateOfflinePackageArchive 原生包应用：上传的 .deb / .rpm 必须落在声明的
+// types 中，落盘名按格式规范化；包内容由系统包管理器在安装时校验。
+func (s *StoreService) validateOfflinePackageArchive(spec *StoreAppSpec, name string) ([]string, string, []string, error) {
+	if spec.Package == nil {
+		return nil, ``, nil, offlineInvalid(`package 应用缺少 [package] 描述段`)
+	}
+	lower := strings.ToLower(name)
+	var format, storeName string
+	if strings.HasSuffix(lower, `.deb`) {
+		format, storeName = PackageFormatDeb, storeOfflinePackageDebName
+	} else if strings.HasSuffix(lower, `.rpm`) {
+		format, storeName = PackageFormatRpm, storeOfflinePackageRpmName
+	} else {
+		return nil, ``, nil, offlineInvalid(`原生包应用仅支持 .deb / .rpm 安装包（当前：%s）`, name)
+	}
+	if !packageHasFormat(spec.Package.Types, format) {
+		return nil, ``, nil, offlineInvalid(`上传的 %s 包不在应用声明的 types %v 中`, format, spec.Package.Types)
+	}
+	return nil, storeName, []string{
+		`离线安装将直接交给系统包管理器安装本地安装包（不解析、不补装依赖；配置中的下载地址忽略）`,
 	}, nil
 }
 

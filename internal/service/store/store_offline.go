@@ -60,6 +60,8 @@ const (
 	storeOfflineDockerArchiveName   = `images.tar`    // docker 镜像归档（未压缩）
 	storeOfflineDockerArchiveGzName = `images.tar.gz` // docker 镜像归档（gzip 压缩）
 	storeOfflineBinaryArchiveName   = `app.tar.gz`    // 二进制应用压缩包
+	storeOfflinePackageDebName      = `app.deb`       // 原生包应用 DEB 安装包
+	storeOfflinePackageRpmName      = `app.rpm`       // 原生包应用 RPM 安装包
 	// StoreOfflineMaxConfigBytes 专用配置文件大小上限（1 MiB）
 	StoreOfflineMaxConfigBytes = 1 << 20
 	// StoreOfflineMaxArchiveBytes 主应用包大小上限（2 GiB）
@@ -81,7 +83,7 @@ type StoreOfflineUploadResult struct {
 	Ident    string   `json:"ident"`            // 应用标识
 	Name     string   `json:"name"`             // 应用名
 	Version  string   `json:"version"`          // 版本
-	Type     string   `json:"type"`             // 部署类型：docker / binary
+	Type     string   `json:"type"`             // 部署类型：docker / binary / package
 	Category string   `json:"category"`         // 分类
 	Summary  string   `json:"summary"`          // 简介
 	Arch     []string `json:"arch"`             // 支持架构（空 = 不限）
@@ -175,7 +177,7 @@ func (s *StoreService) checkOfflineSpec(spec *StoreAppSpec) error {
 	}
 	// 离线安装包只承载一种部署形态：单一类型；多类型声明无法决定归档格式
 	if len(spec.Types) != 1 {
-		return offlineInvalid(`离线安装包仅支持单一部署类型（顶层 type = "docker" 或 "binary"），当前声明了 %s`, strings.Join(spec.Types, ` / `))
+		return offlineInvalid(`离线安装包仅支持单一部署类型（顶层 type = "docker" / "binary" / "package"），当前声明了 %s`, strings.Join(spec.Types, ` / `))
 	}
 	if err := CheckStoreArch(spec); err != nil {
 		return offlineInvalid(`%v`, err)

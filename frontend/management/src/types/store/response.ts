@@ -62,9 +62,9 @@ export interface StoreAppItem {
   image_tag?: string;
   /** 下行数据：分类 */
   category: string;
-  /** 下行数据：应用类型（docker=容器编排 / binary=二进制 + systemd 管理；主类型） */
-  type: "docker" | "binary";
-  /** 下行数据：支持的全部部署类型（多类型应用含 docker 与 binary 两种，安装时可选择） */
+  /** 下行数据：应用类型（docker=容器编排 / binary=二进制+systemd / package=原生安装包；主类型） */
+  type: "docker" | "binary" | "package";
+  /** 下行数据：支持的全部部署类型（多类型应用安装时可选择） */
   types?: string[];
   /** 下行数据：图标地址 */
   icon: string;
@@ -152,8 +152,8 @@ export interface StoreOfflineUploadResult {
   name: string;
   /** 版本 */
   version: string;
-  /** 部署类型（docker / binary） */
-  type: "docker" | "binary";
+  /** 部署类型（docker / binary / package） */
+  type: "docker" | "binary" | "package";
   /** 分类 */
   category: string;
   /** 简介 */
@@ -265,6 +265,7 @@ export type {
   StorePlanSync,
   StorePlanResult,
   StorePlanBinary,
+  StorePlanPackage,
 } from "./response_plan";
 
 export type {

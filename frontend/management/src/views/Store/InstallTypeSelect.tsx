@@ -4,9 +4,10 @@ import { Radio, Space, Tag, Typography } from "antd";
 const INSTALL_TYPE_LABELS: Record<string, string> = {
   docker: "Docker 容器",
   binary: "二进制 + systemd",
+  package: "原生安装包",
 };
 
-/** 多类型应用的部署类型选择：Docker 容器 / 二进制 + systemd。 */
+/** 多类型应用的部署类型选择：Docker 容器 / 二进制 + systemd / 原生安装包。 */
 export function InstallTypeSelect({
   types,
   value,
@@ -39,7 +40,9 @@ export function InstallTypeSelect({
             <Space size={4}>
               {INSTALL_TYPE_LABELS[t] || t}
               <Tag
-                color={t === "binary" ? "purple" : "blue"}
+                color={
+                  t === "binary" ? "purple" : t === "package" ? "gold" : "blue"
+                }
                 style={{ marginInlineEnd: 0 }}
               >
                 {t}
@@ -52,8 +55,9 @@ export function InstallTypeSelect({
         type="secondary"
         style={{ marginTop: 8, marginBottom: 0, fontSize: 12 }}
       >
-        该应用同时提供两种部署形态：Docker 容器（compose 编排）与 二进制（下载
-        .tar.gz + systemd 管理）。切换类型后第二步的部署计划会随之更新。
+        该应用提供多种部署形态：Docker 容器（compose 编排）、二进制（下载
+        .tar.gz + systemd 管理）与原生安装包（.deb / .rpm +
+        包自带服务）。切换类型后第二步的部署计划会随之更新。
       </Typography.Paragraph>
     </div>
   );

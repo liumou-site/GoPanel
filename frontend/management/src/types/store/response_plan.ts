@@ -81,6 +81,8 @@ export interface StorePlanResult {
   permissions?: StoreAppPermissions;
   /** 二进制应用的安装计划（应用类型 binary 时返回；compose 恒为空） */
   binary?: StorePlanBinary;
+  /** 原生包应用的安装计划（应用类型 package 时返回；compose 恒为空） */
+  package?: StorePlanPackage;
 }
 
 /** 二进制应用的安装计划（type = binary 时返回） */
@@ -96,5 +98,25 @@ export interface StorePlanBinary {
   /** 单元落盘绝对路径（/etc/systemd/system 下） */
   unit_file: string;
   /** 解压与应用工作目录（绝对路径） */
+  work_dir: string;
+}
+
+/** 原生包应用的安装计划（type = package 时返回） */
+export interface StorePlanPackage {
+  /** 包格式：deb / rpm */
+  format: "deb" | "rpm";
+  /** 系统包名 */
+  name: string;
+  /** 包自带的 systemd 单元名（不含 .service） */
+  service: string;
+  /** 解析后的安装包下载地址 */
+  url: string;
+  /** 本地落盘文件名 */
+  package_file: string;
+  /** 本地包管理器：dpkg / rpm */
+  manager: string;
+  /** 本次安装版本 */
+  version: string;
+  /** 安装包落盘工作目录 */
   work_dir: string;
 }
