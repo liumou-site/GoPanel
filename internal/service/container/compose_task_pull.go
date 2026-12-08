@@ -21,20 +21,27 @@ type pullProgress interface {
 	Command(command string)
 }
 
-// pullImageWithProgress 通过 Docker Engine API 拉取镜像并把 jsonmessage 流
-// 原样转成任务日志：带层 ID 的进度事件按层 ID 原地改写（ReplaceLog），
-// 其余事件（Pulling from / Digest / Status / 报错）一律原文追加。
-//
-// 不做任何「结论式」改写：成功就是引擎说的话，失败就是引擎的报错原文
-// （含 ErrorDetail 的 code / message）。谁都没有比引擎更真实的判断 —— 面板
-// 在这里加一句「镜像已是最新」只会让真正的错误无从查起。
 // pullTarget 一次拉取的镜像引用与认证信息。
 type pullTarget struct {
 	image        string
 	registryAuth string
 }
 
+// pullImageWithProgress 通过 Docker Engine API 拉取镜像并把 jsonmessage 流
+// 原样转成任务日志；Kiri 兼容策略的重试包装见 kiri_pull_policy.go。
 func pullImageWithProgress(ctx context.Context, cli *client.Client, target pullTarget, r pullProgress) error {
+	return pullImageWithKiriPolicy(ctx, cli, target, r)
+}
+
+// pullImageOnce 执行一次拉取（不处理 Kiri 跳转重试）。
+//
+// 带层 ID 的进度事件按层 ID 原地改写（ReplaceLog），
+// 其余事件（Pulling from / Digest / Status / 报错）一律原文追加。
+//
+// 不做任何「结论式」改写：成功就是引擎说的话，失败就是引擎的报错原文
+// （含 ErrorDetail 的 code / message）。谁都没有比引擎更真实的判断 —— 面板
+// 在这里加一句「镜像已是最新」只会让真正的错误无从查起。
+func pullImageOnce(ctx context.Context, cli *client.Client, target pullTarget, r pullProgress) error {
 	image := target.image
 	registryAuth := target.registryAuth
 	// 引擎请求也要留痕：镜像引用是用户可见的输入，出问题时第一个要核对的就是

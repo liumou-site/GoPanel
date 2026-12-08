@@ -2,12 +2,15 @@
 //
 // 用法：
 //
-//	GoPanel -rp                    # 管理员（创始人）密码重置为随机值并打印
+//	GoPanel -rp                    # 管理员（创始人）密码重置为随机值并打印；
+//	                               # 无任何用户时随机创建一个管理员账号
 //	GoPanel -rp=<新密码>            # 管理员（创始人）密码重置为指定值
-//	GoPanel -rp=<用户名>:<新密码>    # 重置指定用户的密码
+//	GoPanel -rp=<用户名>:<新密码>    # 重置指定用户的密码；该用户不存在时创建它
 //
 // 存在意义：管理员忘记密码且没有其他可用账号时，面板无法自行找回——
 // 与安全入口的 -sr 一样，命令行是这条场景的唯一出口（操作者已持有服务器权限）。
+// 面板已初始化但用户被直接从数据库删除时，安装向导不会再次出现，本命令
+// 直接补一个管理员账号（随机用户名/密码），保证排障出口始终可用。
 //
 // 环境变量优先：GOPANEL_RESET_PASSWORD=1 等价 -rp（随机密码），
 // 其余取值等价 -rp=<取值>（纯密码或 用户名:密码）。
@@ -38,6 +41,48 @@ const pwAlphabet = `abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789`
 
 // randomPasswordLen 随机密码长度
 const randomPasswordLen = 16
+
+// usernameAlphabet 随机用户名字符集（去易混淆字符；字母数字组合，
+// 满足安装向导的用户名规则 ^[A-Za-z0-9_.@-]+$）
+const usernameAlphabet = `abcdefghjkmnpqrstuvwxyz23456789`
+
+// randomUsername 生成随机管理员用户名：admin- 前缀 + 8 位随机，
+// 总长 14，稳定落在安装向导的用户名长度与字符集规则内。
+func randomUsername() (string, error) {
+	suffix, err := randomString(usernameAlphabet, 8)
+	if err != nil {
+		return ``, err
+	}
+	return `admin-` + suffix, nil
+}
+
+// randomString 从字符集中取 n 个随机字符（crypto/rand，掩码拒绝采样避免取模偏差）。
+func randomString(alphabet string, n int) (string, error) {
+	if n <= 0 || alphabet == `` {
+		return ``, fmt.Errorf("randomString: 非法参数 n=%d", n)
+	}
+	mask := 1
+	for mask < len(alphabet) {
+		mask <<= 1
+	}
+	mask--
+	out := make([]byte, 0, n)
+	for len(out) < n {
+		buf := make([]byte, 16)
+		if _, err := rand.Read(buf); err != nil {
+			return ``, err
+		}
+		for _, b := range buf {
+			if int(b)&mask < len(alphabet) {
+				out = append(out, alphabet[int(b)&mask])
+				if len(out) == n {
+					break
+				}
+			}
+		}
+	}
+	return string(out), nil
+}
 
 // passwordOptions 后台密码重置的最终生效选项。
 type passwordOptions struct {
@@ -137,9 +182,12 @@ func runPasswordCommand(confFile string, opts passwordOptions) int {
 // runPassword 执行密码重置并返回退出码。
 //
 // 数据库不可用（连接失败 / 尚未安装）时不返回非零码，仅打印提示。
-// 刻意不执行 store.Migrate：未安装的库不该被命令行顺手建表。
+// 刻意不执行 store.Migrate：未安装的库不该被命令行顺手建表——目标用户
+// 不存在时会尝试直接创建（初始化后用户被删的自愈路径），连表都没有的
+// 空库会在创建失败时给出安装向导提示。
 func runPassword(cfg *config.Config, opts passwordOptions) int {
 	username, password := splitPasswordSpec(opts.spec)
+	specifiedUser := username != ``
 
 	db, err := store.Open(cfg.DB)
 	if err != nil {
@@ -158,11 +206,24 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 	store.SetDefault(db)
 
 	repo := user.New()
+	svc := setupsvc.New(repo)
 	target, err := resolveResetTarget(repo, username)
+	created := false
 	if err != nil {
-		_, _ = fmt.Fprintf(os.Stdout, "无法重置密码：%v\n", err)
-		_, _ = fmt.Fprintln(os.Stdout, "提示: 面板尚未安装（无任何用户）时请先完成安装向导")
-		return 0
+		// 目标用户不存在：不直接报错，改为创建（-rp 的存在意义是恢复入口）。
+		// 主要适配「面板已完成初始化、但用户被直接从数据库删除」——此时安装
+		// 向导不会再次出现，命令行是唯一出口；未指定用户名时随机生成一个。
+		created = true
+		if username == `` {
+			if username, err = randomUsername(); err != nil {
+				_, _ = fmt.Fprintf(os.Stdout, "生成随机用户名失败：%v\n", err)
+				return 0
+			}
+		}
+		if verr := svc.ValidateUsername(username); verr != nil {
+			_, _ = fmt.Fprintf(os.Stdout, "用户名不满足要求：%v\n", verr)
+			return 0
+		}
 	}
 
 	// 未指定新密码时生成随机密码
@@ -174,11 +235,36 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 		}
 	}
 	// 与安装向导同一套强度规则，避免重置出一个连面板自己都不接受的密码
-	if err = setupsvc.New(repo).ValidatePassword(password); err != nil {
+	if err = svc.ValidatePassword(password); err != nil {
 		_, _ = fmt.Fprintf(os.Stdout, "新密码不满足要求：%v\n", err)
 		_, _ = fmt.Fprintln(os.Stdout, "要求: 8-64 位，至少包含字母、数字、符号中的两类")
 		return 0
 	}
+
+	if created {
+		// CreateFounder 同时绑定内置 admin 角色：没有角色绑定的账号在
+		// Authz 下会被拒绝访问，不能只插一行用户。
+		if err = repo.CreateFounder(username, password); err != nil {
+			_, _ = fmt.Fprintf(os.Stdout, "创建管理员账号失败：%v\n", err)
+			_, _ = fmt.Fprintln(os.Stdout, "提示: 若面板从未初始化（库中无任何表），请先在浏览器完成安装向导")
+			return 0
+		}
+		if specifiedUser {
+			_, _ = fmt.Fprintf(os.Stdout, "用户 %q 不存在，已创建该管理员账号，请使用以下账号登录：\n", username)
+		} else {
+			_, _ = fmt.Fprintln(os.Stdout, "未找到任何用户，已随机创建管理员账号，请使用以下账号登录：")
+		}
+		_, _ = fmt.Fprintf(os.Stdout, "用户名: %s\n", username)
+		_, _ = fmt.Fprintf(os.Stdout, "新密码: %s\n", password)
+		_, _ = fmt.Fprintln(os.Stdout, "提示: 请妥善保管新密码；登录地址与安全入口保持不变")
+		return 0
+	}
+
+	if target == nil {
+		_, _ = fmt.Fprintln(os.Stdout, "重置密码失败：未找到目标用户")
+		return 0
+	}
+
 	if err = repo.UpdatePassword(target, password); err != nil {
 		_, _ = fmt.Fprintf(os.Stdout, "重置密码失败：%v\n", err)
 		return 0

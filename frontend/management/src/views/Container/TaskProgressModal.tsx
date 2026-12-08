@@ -19,6 +19,7 @@ import {
 } from "antd";
 import { downloadTaskArtifact, getTaskDetail } from "@/api/task";
 import { useTaskStop } from "@/hooks/useTaskStop";
+import TaskDuration from "@/components/TaskDuration";
 import { reportError } from "@/utils/error";
 import type { TaskItem } from "@/types/task/response";
 import "./container.css";
@@ -147,6 +148,7 @@ export default function TaskProgressModal({ taskId, title, onClose }: Props) {
               </Space>
             )}
           </div>
+          <TaskDuration task={task} className="task-duration" />
           {/* 任务结果 / 错误一律按原文展示（pre 保留换行与缩进），
               前端不再二次归纳成「成功」「失败原因」这类结论 —— 原文里
               才带着引擎或上游真正说的话 */}

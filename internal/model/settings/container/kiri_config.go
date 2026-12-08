@@ -9,6 +9,9 @@ type KiriConfig struct {
 	RegistryMirrors []string `json:"registry_mirrors"`
 	// InsecureRegistries 允许明文 HTTP 的仓库地址或私有网段（对应 insecure-registries）。
 	InsecureRegistries []string `json:"insecure_registries"`
+	// SecurityPolicy 镜像拉取安全策略：strict（严格，不自动放宽）或 compatible（兼容，自动放行跳转主机）。
+	// Kiri 本身没有独立的安全策略字段，面板用该策略决定拉取失败时是否自动把 HTTPS→HTTP 跳转主机写入 insecure-registries。
+	SecurityPolicy string `json:"security_policy"`
 	// Path 实际读写的配置文件路径，便于界面核对。
 	Path string `json:"path"`
 }
@@ -17,4 +20,6 @@ type KiriConfig struct {
 type SaveKiriConfigRequest struct {
 	RegistryMirrors    []string `json:"registry_mirrors"`
 	InsecureRegistries []string `json:"insecure_registries"`
+	// SecurityPolicy 留空表示沿用当前策略；可选 strict / compatible。
+	SecurityPolicy string `json:"security_policy"`
 }

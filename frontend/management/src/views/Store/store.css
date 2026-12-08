@@ -234,10 +234,27 @@ a.store-app-publisher:hover {
   gap: 4px 6px;
 }
 
+/* 端口与已安装时间同一行：flex 换行、端口标签块在前、时长文字在后 */
 .store-installed-dur {
   margin-top: 10px;
   font-size: 13px;
   color: var(--text-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.store-installed-ports {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+/* Tag 自带的尾随边距会破坏等距排布，统一清零（与标签行一致） */
+.store-installed-ports .ant-tag {
+  margin-right: 0;
 }
 
 .store-installed-dir {

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -28,6 +29,10 @@ const (
 	kiriMaxInsecure        = 256
 	kiriConfigBackupSuffix = `.gopanel.bak`
 )
+
+// kiriConfigWriteMu 串行化 Kiri 配置文件的「读-改-写」：面板保存与拉取失败
+// 自动追加跳转主机可能并发，后写覆盖前写会丢掉刚加入的不安全仓库。
+var kiriConfigWriteMu sync.Mutex
 
 // KiriConfigPath 返回 Kiri daemon 实际使用的配置路径：
 // systemd 安装的服务 HOME 为 /var/lib/kiri-daemon，用户态启动则取当前用户 HOME。
@@ -45,7 +50,9 @@ func KiriConfigPath() string {
 
 // KiriConfigGet 读取面板管理的 Kiri 配置项；文件不存在时返回空列表。
 func KiriConfigGet() (settingsdata.KiriConfig, error) {
-	return kiriConfigGetAt(KiriConfigPath())
+	cfg, err := kiriConfigGetAt(KiriConfigPath())
+	cfg.SecurityPolicy = KiriSecurityPolicyGet()
+	return cfg, err
 }
 
 // kiriConfigGetAt 从指定路径读取（便于单测注入临时目录）。
@@ -62,6 +69,7 @@ func kiriConfigGetAt(path string) (settingsdata.KiriConfig, error) {
 }
 
 // KiriConfigSave 校验并写入 Kiri 配置，写前备份、同目录临时文件原子替换。
+// 安全策略单独存面板 KV：留空沿用当前策略，兼容旧调用方。
 func KiriConfigSave(req settingsdata.SaveKiriConfigRequest) (settingsdata.KiriConfig, error) {
 	mirrors, err := validateKiriList(req.RegistryMirrors, kiriMaxMirrors, `镜像源`)
 	if err != nil {
@@ -71,7 +79,64 @@ func KiriConfigSave(req settingsdata.SaveKiriConfigRequest) (settingsdata.KiriCo
 	if err != nil {
 		return settingsdata.KiriConfig{Path: KiriConfigPath()}, err
 	}
-	return kiriConfigSaveAt(KiriConfigPath(), mirrors, insecure)
+	policy := KiriSecurityPolicyGet()
+	if strings.TrimSpace(req.SecurityPolicy) != `` {
+		policy, err = ValidateKiriSecurityPolicy(req.SecurityPolicy)
+		if err != nil {
+			return settingsdata.KiriConfig{Path: KiriConfigPath()}, err
+		}
+	}
+	kiriConfigWriteMu.Lock()
+	cfg, err := kiriConfigSaveAt(KiriConfigPath(), mirrors, insecure)
+	kiriConfigWriteMu.Unlock()
+	if err != nil {
+		return cfg, err
+	}
+	if _, serr := KiriSecurityPolicySave(policy); serr != nil {
+		cfg.SecurityPolicy = policy
+		return cfg, fmt.Errorf(`保存 Kiri 安全策略失败: %w`, serr)
+	}
+	cfg.SecurityPolicy = policy
+	return cfg, nil
+}
+
+// KiriAllowInsecureHost 把 HTTPS→HTTP 跳转主机追加到 insecure-registries。
+// 已存在时不重复写入；返回 added 表示是否真的修改了配置。
+func KiriAllowInsecureHost(host string) (bool, settingsdata.KiriConfig, error) {
+	return kiriAllowInsecureHostAt(KiriConfigPath(), host)
+}
+
+// kiriAllowInsecureHostAt 指定配置路径的追加实现（单测注入临时目录）。
+// 读-改-写整体持锁，避免与面板「保存」并发时互相覆盖。
+func kiriAllowInsecureHostAt(path, host string) (bool, settingsdata.KiriConfig, error) {
+	host = strings.TrimSpace(host)
+	if err := validateKiriEntry(host); err != nil {
+		return false, settingsdata.KiriConfig{Path: path}, fmt.Errorf(`跳转主机不合法: %w`, err)
+	}
+	kiriConfigWriteMu.Lock()
+	defer kiriConfigWriteMu.Unlock()
+	cfg, err := kiriConfigGetAt(path)
+	if err != nil {
+		return false, cfg, err
+	}
+	for _, item := range cfg.InsecureRegistries {
+		if strings.EqualFold(item, host) {
+			cfg.SecurityPolicy = KiriSecurityPolicyGet()
+			return false, cfg, nil
+		}
+	}
+	if len(cfg.InsecureRegistries) >= kiriMaxInsecure {
+		return false, cfg, fmt.Errorf(`不安全仓库最多 %d 条，无法自动放行跳转主机 %s`, kiriMaxInsecure, host)
+	}
+	insecure := append(append([]string(nil), cfg.InsecureRegistries...), host)
+	saved, err := kiriConfigSaveAt(path, cfg.RegistryMirrors, insecure)
+	if err != nil {
+		return false, saved, err
+	}
+	saved.SecurityPolicy = KiriSecurityPolicyGet()
+	logger.Info(`Kiri 兼容策略自动放行跳转主机`,
+		zap.String(`host`, host), zap.String(`path`, path))
+	return true, saved, nil
 }
 
 // kiriConfigSaveAt 写入指定路径并保留其它字段（便于单测注入临时目录）。

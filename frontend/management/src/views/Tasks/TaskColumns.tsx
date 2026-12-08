@@ -3,6 +3,7 @@ import { Button, Popconfirm, Progress, Space, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { TaskItem, TaskStatus } from "@/types/task/response";
 import { formatDateTime } from "@/utils/format";
+import TaskDuration from "@/components/TaskDuration";
 import { StatusTag, TYPE_NAMES } from "./TaskTags";
 
 /** 列所需的外部动作：日志查看 / 取消 / 强制终止 / 删除 */
@@ -56,6 +57,14 @@ export function TaskColumns(opts: {
             <span className="task-step">{record.current_step || "-"}</span>
           </Tooltip>
         </Space>
+      ),
+    },
+    {
+      title: "耗时",
+      key: "duration",
+      width: 150,
+      render: (_, record) => (
+        <TaskDuration task={record} className="task-duration" />
       ),
     },
     {

@@ -59,6 +59,24 @@ export function formatDuration(value?: string | number | Date | null): string {
   return `${Math.max(1, minutes)} 分钟`;
 }
 
+/**
+ * 任务耗时：两个 Unix 秒时间戳之间的差值。
+ * 已结束任务传结束时间，执行中的任务传当前时间。
+ */
+export function formatTaskDuration(start?: number, end?: number): string {
+  if (!start || !end) return "-";
+  const total = Math.max(0, Math.floor(end) - Math.floor(start));
+  if (total < 60) return `${total} 秒`;
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  if (days > 0) return hours > 0 ? `${days} 天 ${hours} 小时` : `${days} 天`;
+  if (hours > 0)
+    return minutes > 0 ? `${hours} 小时 ${minutes} 分钟` : `${hours} 小时`;
+  return seconds > 0 ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`;
+}
+
 export function formatBytes(bytes?: number): string {
   if (bytes === undefined || bytes === null) return "-";
   if (bytes === 0) return "0 B";

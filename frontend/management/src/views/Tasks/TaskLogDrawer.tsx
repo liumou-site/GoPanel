@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Drawer, Progress, Space, Tag } from "antd";
 import { getTaskDetail, getTaskLogs } from "@/api/task";
 import type { TaskItem } from "@/types/task/response";
+import TaskDuration from "@/components/TaskDuration";
 import { StatusTag } from "./TaskTags";
 
 interface Props {
@@ -231,6 +232,7 @@ export default function TaskLogDrawer({
         <Space orientation="vertical" size={8} style={{ width: "100%" }}>
           <Space wrap>
             <StatusTag status={detail.status} />
+            <TaskDuration task={detail} className="task-duration" />
             {detail.status === "running" && (
               <Progress
                 percent={detail.progress}

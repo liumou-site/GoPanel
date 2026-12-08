@@ -9,10 +9,10 @@ import (
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
 
-// KiriConfigGet 读取 Kiri 引擎的镜像源与不安全仓库配置。
+// KiriConfigGet 读取 Kiri 引擎的镜像源、不安全仓库与安全策略配置。
 //
 // @Summary Kiri 引擎配置
-// @Description 读取 Kiri daemon 服务 HOME 下 ~/.kiri/daemon.json 中由面板管理的字段
+// @Description 读取 Kiri daemon 服务 HOME 下 ~/.kiri/daemon.json 中由面板管理的字段，以及面板保存的镜像拉取安全策略
 // @Tags container
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -32,7 +32,7 @@ func (h *Handler) KiriConfigGet(c *gin.Context) {
 // KiriConfigSave 保存 Kiri 引擎配置；Kiri 自动热加载，无需重启。
 //
 // @Summary 更新 Kiri 引擎配置
-// @Description 写入 registry-mirrors 与 insecure-registries，保留文件中其它字段
+// @Description 写入 registry-mirrors、insecure-registries 与镜像拉取安全策略，保留 daemon.json 中其它字段
 // @Tags container
 // @Accept json
 // @Produce json

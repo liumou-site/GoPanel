@@ -26,9 +26,16 @@ docker --context kiri version   # 不影响默认 docker context
 
 - `kiri` 用户组等同 root，面板进程需能读写 `/run/kiri/docker.sock`；不要随意把普通用户加组。
 - Kiri 不读 Docker 的 `/etc/docker/daemon.json`。Kiri 模式下「配置」Tab 显示的是 Kiri 专属配置：
-  镜像源（`registry-mirrors`）与不安全仓库（`insecure-registries`），保存即写入 daemon 服务的
+  镜像源（`registry-mirrors`）、不安全仓库（`insecure-registries`）与镜像拉取安全策略，保存即写入 daemon 服务的
   `~/.kiri/daemon.json` 并自动热加载；Docker 的 daemon.json 配置与安全重启入口会被隐藏，服务端也会拒绝直接调用。
   Docker 模式下则只显示原有的 daemon.json 配置，不显示 Kiri 专属项。
+- 镜像拉取安全策略用于处理 Kiri 的安全限制：Kiri 跟随 HTTPS→HTTP 跳转时，目标主机必须在
+  `insecure-registries` 中，否则报 `https to http, to a host not listed in insecure-registries`
+  （腾讯云 CCR 的 blob 可能跳转到 `ccr-maz-*.cos.*.myqcloud.com`）。
+  - **严格（默认）**：不自动放宽，拉取失败时原样返回错误并提示目标主机；
+  - **兼容（推荐）**：自动把错误中明确出现的跳转主机追加到不安全仓库，并重试一次拉取。
+  兼容模式只会追加错误里出现的主机，不会放开其它地址；切回严格模式不会删除已追加的条目，需要时在上方列表手动移除。
+  拉取仍失败时，面板会记录 Kiri 原始错误与本次自动追加动作，便于核对跳转主机是否被正确放行。
 - 与 Docker 同时运行时，若 Kiri 容器网络异常（容器内 DNS / ICMP 失败），检查 `DOCKER-USER`
   iptables 链是否拦截了 `kiri0` / `kiri+` 网桥，按需放行。
 

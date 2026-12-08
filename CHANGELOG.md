@@ -1,5 +1,27 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-12-08 任务中心增加耗时统计
+
+1. 任务列表新增「耗时」列：执行中的任务显示「已耗时」并每秒刷新，`success` / `failed` / `canceled` 的已结束任务显示「总耗时」。
+2. 任务详情抽屉顶部与应用安装、容器操作等后台任务进度弹窗同步展示同一耗时口径，关闭列表后仍可在弹窗中查看当前已耗时。
+3. 新增 `formatTaskDuration` 双时间戳格式化函数与 `TaskDuration` 组件，列表 / 抽屉 / 弹窗共用；不新增后端字段，历史任务直接按 `updated - created` 计算。
+4. 验证：前端 `typecheck`、`oxlint`、`prettier --check`、`vite build` 通过；无头浏览器用运行中 / 成功 / 失败 / 取消四种任务验证列表与抽屉、弹窗样式，运行中耗时 2 秒后正常递增。
+
+### 2026-12-07 `-rp` 用户不存在时随机创建管理员并兼容历史 `[db].file` 配置键
+
+1. `gopanel -rp` 目标用户不存在时不再报「面板尚未安装」退出：未指定用户名则随机生成 `admin-xxxxxxxx` 管理员并打印随机密码，指定了用户名则按给定用户名与密码创建（均绑定内置 admin 角色），适配「面板已完成初始化、但用户被直接从数据库删除」的场景——此时安装向导不会再出现，命令行是唯一出口。
+2. 仍不执行数据库迁移：连表都没有的空库创建失败时提示先完成安装向导，不会顺手建表。
+3. 配置兼容：识别历史 install.sh 生成的 `[db].file` 键（与 `database` 等价，`database` 优先）。此前旧键被静默忽略并回退到相对路径 `data/gopanel.db`——服务靠 systemd 工作目录碰巧读对，而 `-rp` 等排障命令在其它目录执行时会读到另一个空库，出现「浏览器能正常登录、命令行却报未初始化」。
+4. 验证：新增 `[db].file` 键映射、`database` 优先级、随机用户名与「用户被删后随机创建管理员」单测。
+
+### 2026-12-07 Kiri 镜像拉取支持安全策略自动放行 HTTPS→HTTP 跳转
+
+1. 现象：Kiri 拉取 `ccr.ccs.tencentyun.com/ssh-go/backend:v2.11.93` 时，blob 请求 307 跳转到 `http://ccr-maz-*.cos.*.myqcloud.com`，Kiri 因目标主机不在 `insecure-registries` 报 `https to http, to a host not listed in insecure-registries`；Docker 对同一镜像可正常拉取。
+2. Kiri 引擎配置新增「镜像拉取安全策略」：严格（默认）不自动放宽，失败时原样返回并提示跳转主机；兼容（推荐）仅在错误明确为 HTTPS→HTTP 跳转时，把目标主机追加到 `insecure-registries` 并重试一次拉取。策略存面板 KV，不写入 daemon.json。
+3. 自动追加复用 Kiri 配置的原子写入与备份逻辑，保留 daemon.json 未知字段，并与面板「保存」共用写锁，避免并发覆盖；重复主机不重复写入，超过 256 条时拒绝并保留原始错误。
+4. 前端 Kiri 配置页新增策略单选、风险提示与说明；自动追加的主机会回显在不安全仓库列表，切回严格模式不会自动删除。
+5. 文档同步 README、VitePress 容器指南与 Swagger；新增错误解析、策略校验、自动追加与未知字段保留单测。
+
 ### 2026-12-07 LXC 本地模板文件按 PVE 方式作为镜像管理
 
 1. `GET /api/manager/container/lxc_images` 在原有远程 download 缓存、面板上传目录之外，扫描 `/var/lib/gopanel/lxc-images`（可用 `GOPANEL_LXC_IMAGE_DIR` 覆盖）、PVE 默认 `/var/lib/vz/template/cache` 以及 `GOPANEL_LXC_IMAGE_DIRS` 指定的额外目录根层裸归档，支持 `.tar` / `.tar.gz` / `.tgz` / `.tar.xz` / `.tar.zst`。

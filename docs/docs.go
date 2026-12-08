@@ -9274,7 +9274,7 @@ const docTemplate = `{
         },
         "/manager/container/kiri_config": {
             "get": {
-                "description": "读取 Kiri daemon 服务 HOME 下 ~/.kiri/daemon.json 中由面板管理的字段",
+                "description": "读取 Kiri daemon 服务 HOME 下 ~/.kiri/daemon.json 中由面板管理的字段，以及面板保存的镜像拉取安全策略",
                 "produces": [
                     "application/json"
                 ],
@@ -9292,7 +9292,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "写入 registry-mirrors 与 insecure-registries，保留文件中其它字段",
+                "description": "写入 registry-mirrors、insecure-registries 与镜像拉取安全策略，保留 daemon.json 中其它字段",
                 "consumes": [
                     "application/json"
                 ],
@@ -20532,6 +20532,10 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "security_policy": {
+                    "description": "SecurityPolicy 留空表示沿用当前策略；可选 strict / compatible。",
+                    "type": "string"
                 }
             }
         },

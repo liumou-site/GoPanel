@@ -85,7 +85,7 @@ func (s *StoreService) UninstallStore(p *storedata.UninstallParams) (*StoreUnins
 		return nil, berrors.ErrInvalidInput
 	}
 	rel := gatherStoreUninstallRelated(installed.Ident)
-	rel.databases = storedata.ParseInstalledDBLinks(installed.Databases)
+	rel.databases = resolveStoreInstalledDBLinks(installed)
 	res := &StoreUninstallResult{
 		Sites:     rel.siteNames(),
 		Upstreams: rel.upstreamNames(),

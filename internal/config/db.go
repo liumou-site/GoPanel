@@ -49,6 +49,12 @@ type DB struct {
 	Port int `mapstructure:"port"`
 	// Database 数据库名（SQLite 时为数据文件路径）
 	Database string `mapstructure:"database"`
+	// File 兼容历史配置键 [db].file（旧版 install.sh 生成的 sqlite 数据文件路径，
+	// 与 database 等价）。不识别该键会让老部署的路径被静默忽略、回退到相对默认
+	// 路径 data/gopanel.db——服务模式靠 systemd 工作目录碰巧读对，而 -rp 等
+	// 排障命令在任意目录执行时会读到另一个空库，报「未找到任何用户」。
+	// database 优先，仅在其为空时兜底。
+	File string `mapstructure:"file"`
 	// Prefix 数据表前缀（为空时不加前缀）
 	Prefix string `mapstructure:"prefix"`
 	// Debug 是否开启 SQL 调试日志
@@ -73,6 +79,10 @@ func (d *DB) normalize() {
 		d.Type = t
 	}
 	if d.Type == DriverSQLite {
+		// 历史配置键 file 兜底：database 为空时沿用旧键路径（见 DB.File 注释）
+		if d.Database == "" {
+			d.Database = strings.TrimSpace(d.File)
+		}
 		if d.Database == "" {
 			d.Database = DefaultSQLiteFile
 		}

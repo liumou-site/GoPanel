@@ -252,7 +252,7 @@ Docker 之外适配 **Kiri**、**Podman**、**nerdctl** 与 **LXC**。Kiri / Pod
 - **面板内一键切换**：「容器管理 → 引擎」选 Docker / Kiri / Podman / nerdctl / LXC 预设，保存前连通性探测，切换后立即生效、无需重启面板；本机引擎候选列表展示安装状态，可逐个测连通后选用
 - **多引擎强制选择**：本机检测到 ≥2 个引擎且从未显式选择时，容器接口拒绝服务并引导先选默认引擎（不静默默认 Docker）；单引擎自动采用，显式来源始终优先
 - **三级端点优先级**：`DOCKER_HOST` 环境变量 > 「容器管理 → 引擎」保存的设置 > `config.toml [container_engine]` 默认值；自定义 socket 路径也能自动识别引擎类型
-- **引擎专属配置各管各的**：Docker 模式管理 `daemon.json`，Kiri 模式管理 `~/.kiri/daemon.json`（镜像源 / 不安全仓库，保存即热加载）；两端互不越界，Kiri / Podman 模式下 Docker daemon 配置入口自动隐藏、服务端拒绝越界调用（Podman 无 daemon，专属配置与安全重启自动禁用）
+- **引擎专属配置各管各的**：Docker 模式管理 `daemon.json`，Kiri 模式管理 `~/.kiri/daemon.json`（镜像源 / 不安全仓库，保存即热加载），并提供「镜像拉取安全策略」：严格模式不自动放宽；兼容模式在 Kiri 拒绝 HTTPS→HTTP 跳转时，自动把错误中的目标主机写入不安全仓库并重试一次（适合 CCR 等会跳转到对象存储的仓库）；两端互不越界，Kiri / Podman 模式下 Docker daemon 配置入口自动隐藏、服务端拒绝越界调用（Podman 无 daemon，专属配置与安全重启自动禁用）
 - **nerdctl 适配**：适配桥监听 `unix:///run/gopanel/nerdctl.sock`，覆盖容器、镜像、网络、卷与网站识别；编排使用 `nerdctl compose`，不会回退到 Docker daemon
 - **LXC 适配（系统容器）**：适配桥监听 `unix:///run/gopanel/lxc.sock`，支持已有 LXC 容器的列表、详情、启停、暂停、日志、终端与网站识别；LXC 独立镜像页直接列出 download 缓存、面板上传归档，以及宿主机 `/var/lib/vz/template/cache`（PVE 默认 CT 模板目录）和 `GOPANEL_LXC_IMAGE_DIRS` 自定义目录中的裸 `.tar / .tar.gz / .tgz / .tar.xz / .tar.zst` 模板，支持查看、从镜像创建容器与删除；LXC 没有 Docker 网络 / 卷 / compose 等价语义，这些页面与 Docker 镜像接口在 LXC 引擎下仍隐藏或返回 501
 - **兼容老引擎**：客户端保留 API 版本协商，应用商店安装 / 容器编排 / 镜像拉取加速等能力在 Docker / Kiri / Podman / nerdctl 下行为一致
@@ -340,7 +340,7 @@ FTP、云存储、用户角色权限体系等）**不再保留**，当前功能�
 - 应用商店（TOML 规范，面板原生 compose 启停）
 - 证书中心（私有 CA / ACME 双通道 + 自动续签 + 导入导出）
 - SSH 守护（面板进程内监控循环）、主机节点管理
-- 命令行重置后台密码（`-rp`）、安全入口取回 / 重置（`-se` / `-sr`）
+- 命令行重置后台密码（`-rp`，库中无用户时随机创建管理员）、安全入口取回 / 重置（`-se` / `-sr`）
 - 命令行创建 API Key（`gopanel apikey` / `GoPanel-apikey`），运行中的面板 3 秒内自动生效
 - 更新检测双通道（稳定版 / 开发版）与站内通知
 

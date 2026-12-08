@@ -51,6 +51,47 @@ func TestLoadFileThenEnvOverride(t *testing.T) {
 	}
 }
 
+// 历史 install.sh 生成的配置写 [db].file 而非 [db].database：旧键必须被识别，
+// 否则路径被静默忽略、回退到相对默认 data/gopanel.db——服务靠 systemd 工作
+// 目录碰巧读对，-rp 等排障命令在其它目录执行会读到空库（报「未找到任何用户」）。
+func TestLoadLegacyDBFileKey(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	legacyFile := filepath.Join(dir, "legacy.db")
+	content := "[server]\nport = 12395\n\n[db]\ntype = \"sqlite\"\nfile = \"" + legacyFile + "\"\nprefix = \"\"\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOPANEL_DB_DATABASE", "")
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("加载失败: %v", err)
+	}
+	if cfg.DB.Database != legacyFile {
+		t.Fatalf("[db].file 应映射为数据文件路径: got %q, want %q", cfg.DB.Database, legacyFile)
+	}
+}
+
+// database 显式配置时优先于历史 file 键，两者不得互相覆盖。
+func TestLoadDBFileIgnoredWhenDatabaseSet(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	content := "[db]\ntype = \"sqlite\"\ndatabase = \"/data/real.db\"\nfile = \"/data/legacy.db\"\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOPANEL_DB_DATABASE", "")
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("加载失败: %v", err)
+	}
+	if cfg.DB.Database != "/data/real.db" {
+		t.Fatalf("database 应优先于 file: got %q", cfg.DB.Database)
+	}
+}
+
 func TestLoadDefaultsWhenNothingSet(t *testing.T) {
 	t.Setenv("GOPANEL_SERVER_PORT", "")
 	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))

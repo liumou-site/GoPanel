@@ -224,3 +224,11 @@ a {
 .ant-table-wrapper .row-clickable {
   cursor: pointer;
 }
+
+/* 任务耗时（任务列表 / 日志抽屉 / 进度弹窗共用） */
+.task-duration {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  white-space: nowrap;
+}

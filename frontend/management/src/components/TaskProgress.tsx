@@ -18,6 +18,7 @@ import { Button, Popconfirm, Progress, Space, Typography, theme } from "antd";
 import { getTaskDetail, getTaskLogs } from "@/api/task";
 import { useStatusColors } from "@/hooks/useStatusColors";
 import { useTaskStop } from "@/hooks/useTaskStop";
+import TaskDuration from "./TaskDuration";
 import { taskStatusView } from "./TaskProgressStatus";
 import type { TaskItem } from "@/types/task/response";
 import { formatDateTime } from "@/utils/format";
@@ -215,6 +216,11 @@ export default function TaskProgress({
               : "active"
         }
       />
+      {task && (
+        <Text type="secondary" className="task-progress-time">
+          <TaskDuration task={task} className="task-duration" />
+        </Text>
+      )}
       {task?.current_step && (
         <div className="task-progress-step">当前步骤：{task.current_step}</div>
       )}

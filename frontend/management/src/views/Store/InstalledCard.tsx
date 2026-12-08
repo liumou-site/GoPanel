@@ -206,34 +206,41 @@ export default function InstalledCard({
             </Tag>
           </a>
         ))}
-        {ports.slice(0, 3).map((p) => {
-          const url = buildPortAccessURL(accessAddress, p.port, p.type);
-          // 非 Web 端口（tcp / udp）只展示纯端口号；Web 端口才拼接可点击链接
-          const web = p.type === "http" || p.type === "https";
-          const label = web ? `端口：${p.port}` : String(p.port);
-          return url ? (
-            <a
-              key={p.port}
-              className="store-port-link"
-              href={url}
-              target="_blank"
-              rel="noreferrer noopener"
-              title={`打开 ${url}`}
-            >
-              {/* http 蓝 / https 绿 */}
-              <Tag color={p.type === "https" ? "green" : "blue"}>{label}</Tag>
-            </a>
-          ) : (
-            <Tag key={p.port}>{label}</Tag>
-          );
-        })}
-        {ports.length > 3 ? <Tag>+{ports.length - 3}</Tag> : null}
         {item.category ? <Tag>{item.category}</Tag> : null}
         {item.author ? <Tag>{item.author}</Tag> : null}
         {item.publisher ? <Tag>{item.publisher}</Tag> : null}
       </div>
+      {/* 端口与已安装时间同行：端口在前、时长在后（端口块整体移出上方标签行） */}
       <div className="store-installed-dur">
-        已安装：{formatDuration(item.installed_at)}
+        {ports.length > 0 ? (
+          <span className="store-installed-ports">
+            {ports.slice(0, 3).map((p) => {
+              const url = buildPortAccessURL(accessAddress, p.port, p.type);
+              // 非 Web 端口（tcp / udp）只展示纯端口号；Web 端口才拼接可点击链接
+              const web = p.type === "http" || p.type === "https";
+              const label = web ? `端口：${p.port}` : String(p.port);
+              return url ? (
+                <a
+                  key={p.port}
+                  className="store-port-link"
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  title={`打开 ${url}`}
+                >
+                  {/* http 蓝 / https 绿 */}
+                  <Tag color={p.type === "https" ? "green" : "blue"}>
+                    {label}
+                  </Tag>
+                </a>
+              ) : (
+                <Tag key={p.port}>{label}</Tag>
+              );
+            })}
+            {ports.length > 3 ? <Tag>+{ports.length - 3}</Tag> : null}
+          </span>
+        ) : null}
+        <span>已安装：{formatDuration(item.installed_at)}</span>
       </div>
       <div className="store-installed-dir">
         <Tooltip title="在文件管理中打开该目录">

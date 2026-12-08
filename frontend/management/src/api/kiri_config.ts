@@ -6,7 +6,7 @@ import type {
   SaveKiriConfigParams,
 } from "@/types/container/kiri_config";
 
-/** 读取 Kiri 镜像源与不安全仓库配置 */
+/** 读取 Kiri 镜像源、不安全仓库与安全策略配置 */
 export function getKiriConfig() {
   return request<KiriConfig>({
     url: "/manager/container/kiri_config",
