@@ -75,6 +75,7 @@ export function confirmComposeDelete(
           project.name,
           removeFiles.current,
           removeDir.current,
+          project.endpoint,
         );
         message.success("编排已删除");
         onDeleted();

@@ -12,6 +12,8 @@ type LogQuery struct {
 	Container string `json:"container"`
 	// Compose 编排项目名（Type=compose 时必填）
 	Compose string `json:"compose"`
+	// Endpoint 编排项目所属引擎端点（Type=compose 且多引擎聚合时必填）
+	Endpoint string `json:"endpoint,omitempty"`
 	// Tail 返回末尾行数（0 = 全部）
 	Tail int `json:"tail"`
 	// Since 起始时间：预设（all / 24h / 4h / 1h / 10m）、RFC3339 或 Unix 秒

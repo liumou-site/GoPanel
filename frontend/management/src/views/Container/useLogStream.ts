@@ -36,6 +36,8 @@ export type LogStreamConfig = DockerLogQuery & {
   type: "container" | "compose";
   container?: string;
   compose?: string;
+  /** 编排项目所属引擎端点（type=compose 时用于路由到目标引擎） */
+  endpoint?: string;
 };
 
 export function useLogStream(config: LogStreamConfig) {

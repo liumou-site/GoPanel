@@ -24,7 +24,7 @@ export function buildRegistryColumns({
   onRemove,
 }: ColumnActions): ColumnsType<DockerRegistryItem> {
   return [
-    { title: "名称", dataIndex: "name", width: 160, ellipsis: true },
+    { title: "名称", dataIndex: "name", width: 120, ellipsis: true },
     {
       title: "地址",
       dataIndex: "url",
@@ -37,11 +37,11 @@ export function buildRegistryColumns({
         </Tooltip>
       ),
     },
-    { title: "协议", dataIndex: "protocol", width: 90 },
+    { title: "协议", dataIndex: "protocol", width: 80 },
     {
       title: "认证",
       dataIndex: "auth",
-      width: 160,
+      width: 130,
       render: (auth: boolean, record) =>
         auth ? (
           <span>
@@ -59,14 +59,14 @@ export function buildRegistryColumns({
     {
       title: "绑定引擎",
       dataIndex: "engines",
-      width: 180,
+      width: 250,
       render: (engines: string[] | undefined) =>
         engines?.length ? (
           <Space size={2} wrap>
             {engines.map((endpoint) => (
-              <Tooltip key={endpoint} title={endpoint}>
-                <Tag>{endpoint.split("/").slice(-1)[0] || endpoint}</Tag>
-              </Tooltip>
+              <Tag key={endpoint} className="registry-engine-tag">
+                {endpoint}
+              </Tag>
             ))}
           </Space>
         ) : (
@@ -78,7 +78,7 @@ export function buildRegistryColumns({
     {
       title: "访问状态",
       dataIndex: "network_status",
-      width: 120,
+      width: 110,
       render: (status: string, record) => (
         <RegistryStatusTag
           meta={REGISTRY_NETWORK_STATUS_META[status]}
@@ -89,7 +89,7 @@ export function buildRegistryColumns({
     {
       title: "登录状态",
       dataIndex: "auth_status",
-      width: 120,
+      width: 110,
       render: (status: string, record) => (
         <RegistryStatusTag
           meta={REGISTRY_AUTH_STATUS_META[status]}
@@ -100,13 +100,13 @@ export function buildRegistryColumns({
     {
       title: "更新时间",
       dataIndex: "updated",
-      width: 170,
+      width: 165,
       render: (value?: number) => formatDateTime((value || 0) * 1000),
     },
     {
       title: "操作",
       key: "actions",
-      width: 220,
+      width: 190,
       render: (_, record) => (
         <Space size={4}>
           <Button

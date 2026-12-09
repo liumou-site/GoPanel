@@ -18,9 +18,10 @@ const textareaStyle: CSSProperties = {
 
 interface Props {
   project: string; /** 编排项目名称（必填） */
+  endpoint?: string; /** 项目所属引擎端点（多引擎聚合时必传） */
 }
 
-export default function ComposeEnvTab({ project }: Props) {
+export default function ComposeEnvTab({ project, endpoint }: Props) {
   const [env, setEnv] = useState<DockerComposeEnv | null>(null);
   const [envLoading, setEnvLoading] = useState(false);
   const [envContent, setEnvContent] = useState("");
@@ -30,7 +31,7 @@ export default function ComposeEnvTab({ project }: Props) {
     if (!project) return;
     setEnvLoading(true);
     try {
-      const res = await getDockerComposeEnv(project);
+      const res = await getDockerComposeEnv(project, endpoint);
       setEnv(res ?? null);
       setEnvContent(res?.content ?? "");
     } catch (e) {
@@ -38,7 +39,7 @@ export default function ComposeEnvTab({ project }: Props) {
     } finally {
       setEnvLoading(false);
     }
-  }, [project]);
+  }, [project, endpoint]);
 
   // 首次挂载加载环境变量（自 ComposeEditor.tsx 拆分后补齐）
   useEffect(() => {
@@ -49,7 +50,7 @@ export default function ComposeEnvTab({ project }: Props) {
     if (!project) return;
     setEnvSaving(true);
     try {
-      const saved = await saveDockerComposeEnv(project, envContent);
+      const saved = await saveDockerComposeEnv(project, envContent, endpoint);
       setEnv(saved);
       message.success("环境变量已保存");
     } catch (e) {

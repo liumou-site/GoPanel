@@ -15,11 +15,17 @@ import TaskProgressModal from "./TaskProgressModal";
 interface Props {
   /** 当前选中的编排项目名 */
   project: string;
+  /** 项目所属引擎端点（多引擎聚合时必传） */
+  endpoint?: string;
   /** 任务进度弹窗关闭后回调（刷新编排列表与状态） */
   onFinished?: () => void;
 }
 
-export default function ComposeRecreate({ project, onFinished }: Props) {
+export default function ComposeRecreate({
+  project,
+  endpoint,
+  onFinished,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [pull, setPull] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -28,7 +34,7 @@ export default function ComposeRecreate({ project, onFinished }: Props) {
   const submit = async () => {
     setSubmitting(true);
     try {
-      const res = await recreateDockerCompose(project, pull);
+      const res = await recreateDockerCompose(project, pull, endpoint);
       setOpen(false);
       setTaskId(res?.task_id || null);
       if (!res?.task_id) {

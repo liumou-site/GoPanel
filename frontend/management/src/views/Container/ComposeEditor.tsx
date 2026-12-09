@@ -30,11 +30,12 @@ const textareaStyle: CSSProperties = {
 
 interface Props {
   project: string; /** 编排项目名称（必填） */
+  endpoint?: string; /** 项目所属引擎端点（多引擎聚合时必传） */
   /** 保存成功后的回调（普通保存 / 强制更新任务创建成功都会触发，用于刷新编排状态与访问端口） */
   onSaved?: () => void;
 }
 
-export default function ComposeEditor({ project, onSaved }: Props) {
+export default function ComposeEditor({ project, endpoint, onSaved }: Props) {
   const { modal, message } = App.useApp();
   const [yaml, setYaml] = useState<DockerComposeFile | null>(null);
   const [content, setContent] = useState("");
@@ -47,7 +48,7 @@ export default function ComposeEditor({ project, onSaved }: Props) {
   const loadYaml = useCallback(async () => {
     if (!project) return;
     try {
-      const file = await getDockerComposeFile(project);
+      const file = await getDockerComposeFile(project, endpoint);
       setYaml(file);
       setContent(file?.content ?? "");
     } catch (e) {
@@ -55,7 +56,7 @@ export default function ComposeEditor({ project, onSaved }: Props) {
       setYaml(null);
       setContent("");
     }
-  }, [project]);
+  }, [project, endpoint]);
 
   useEffect(() => {
     setYaml(null);
@@ -68,7 +69,7 @@ export default function ComposeEditor({ project, onSaved }: Props) {
   };
 
   const rebuild = async () => {
-    const res = await recreateDockerCompose(project, false);
+    const res = await recreateDockerCompose(project, false, endpoint);
     if (res?.task_id) {
       setUpdateTaskId(res.task_id);
       message.info("已创建重建任务：后台正在重建容器，弹窗可查看实时进度");
@@ -99,7 +100,12 @@ export default function ComposeEditor({ project, onSaved }: Props) {
     if (!project) return;
     setSaving(true);
     try {
-      const saved = await saveDockerComposeFile(project, content, forcePull);
+      const saved = await saveDockerComposeFile(
+        project,
+        content,
+        forcePull,
+        endpoint,
+      );
       setYaml(saved);
       setContent(saved?.content ?? "");
       if (forcePull && saved?.task_id) {
@@ -193,6 +199,7 @@ export default function ComposeEditor({ project, onSaved }: Props) {
                 <ContainerLogViewer
                   type="compose"
                   target={project}
+                  endpoint={endpoint}
                   title={project}
                 />
               ) : null,
@@ -200,7 +207,7 @@ export default function ComposeEditor({ project, onSaved }: Props) {
           {
             key: "env",
             label: "环境变量",
-            children: <ComposeEnvTab project={project} />,
+            children: <ComposeEnvTab project={project} endpoint={endpoint} />,
           },
         ]}
       />

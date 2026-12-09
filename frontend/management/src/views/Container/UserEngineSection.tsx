@@ -1,9 +1,9 @@
 /** 引擎管理 — 用户级（非 root）Kiri / Podman 引擎的添加与移除。
  *
- * 面板不创建系统用户：下拉仅列出宿主机已有可登录用户；添加前面板会探测
- * 对应 socket，未运行时拒绝（用户需先以该用户启动 `kiri daemon` 或
- * `podman system service`）。纳管后的引擎出现在「本机引擎」列表，可设为
- * 默认引擎，并参与多引擎聚合与按端点操作。
+ * 面板不创建系统用户：下拉仅列出宿主机已有可登录用户。添加时先探测
+ * 对应 socket；未初始化则面板以该用户落地用户级 systemd 服务并启动
+ * （Kiri → kiri.service；Podman → linger + podman.socket），随后重新探测后纳管。
+ * 纳管后的引擎出现在「本机引擎」列表，可设为默认引擎，并参与多引擎聚合与按端点操作。
  */
 import { useCallback, useEffect, useState } from "react";
 import { Button, Form, Select, Space, Table, Typography, message } from "antd";
@@ -61,8 +61,12 @@ export default function UserEngineSection({ engines, onChanged }: Props) {
     }
     setAdding(true);
     try {
-      await addUserContainerEngine({ kind, username });
-      message.success(`已纳管 ${kind} 引擎（用户 ${username}）`);
+      const result = await addUserContainerEngine({ kind, username });
+      message.success(
+        result.initialized
+          ? `已按用户 ${username} 初始化并纳管 ${kind} 引擎`
+          : `已纳管 ${kind} 引擎（用户 ${username}）`,
+      );
       setUsername(undefined);
       onChanged();
     } catch (err) {
@@ -98,7 +102,7 @@ export default function UserEngineSection({ engines, onChanged }: Props) {
           </Typography.Text>
         </span>
       }
-      extra="仅可选择已有系统用户，面板不创建用户；添加前请先以该用户启动引擎，socket 不可连会被拒绝"
+      extra="仅可选择已有系统用户，面板不创建用户；引擎未初始化（socket 不可连）时，面板会以该用户落地并启动用户级服务（Kiri：kiri.service；Podman：linger + podman.socket）后再纳管"
     >
       <Space direction="vertical" style={{ width: "100%" }}>
         <Space wrap>

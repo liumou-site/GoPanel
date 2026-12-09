@@ -18,6 +18,12 @@ export const COMPOSE_TEMPLATE = `services:
 interface ComposeCreateModalProps {
   /** 弹窗是否打开 */
   open: boolean;
+  /** 目标引擎端点（当前选中项目所属引擎；留空按 engine 类型 / 默认引擎解析） */
+  endpoint?: string;
+  /** 引擎筛选值（endpoint 为空时按类型解析唯一端点） */
+  engine?: string;
+  /** 目标引擎展示文案（仅提示用） */
+  targetLabel?: string;
   /** 取消 / 关闭 */
   onCancel: () => void;
   /** 创建成功：携带项目名与任务 ID（父组件打开进度弹窗并选中新项目） */
@@ -31,6 +37,9 @@ interface CreateFormValues {
 
 export default function ComposeCreateModal({
   open,
+  endpoint,
+  engine,
+  targetLabel = "默认引擎",
   onCancel,
   onCreated,
 }: ComposeCreateModalProps) {
@@ -44,6 +53,8 @@ export default function ComposeCreateModal({
       const { name, task_id } = await createDockerCompose({
         name: values.name,
         content: values.content,
+        endpoint,
+        engine,
       });
       message.success("编排创建任务已提交");
       onCreated(name, task_id);
@@ -66,6 +77,21 @@ export default function ComposeCreateModal({
       destroyOnHidden
       mask={{ closable: false }}
     >
+      <div
+        style={{
+          marginBottom: 12,
+          padding: "6px 10px",
+          borderRadius: 6,
+          background: "rgba(0,165,239,0.06)",
+          fontSize: 12,
+          color: "var(--text-2)",
+        }}
+      >
+        目标引擎：{targetLabel}
+        {!endpoint && engine
+          ? "；若该类型存在多个用户级端点，请先选中该引擎下的编排项目再新建"
+          : ""}
+      </div>
       <Form
         form={form}
         layout="vertical"

@@ -7,12 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	logger "cnb.cool/liumou178/GoPanel/internal/log"
-	"cnb.cool/liumou178/GoPanel/internal/util"
-
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
-	"go.uber.org/zap"
 )
 
 // maxComposeFileSize 允许读取的 compose YAML 最大字节数（256KB）。
@@ -27,49 +23,21 @@ type ComposeItem struct {
 	ConfigFiles    []string `json:"config_files"`    // compose 配置文件路径列表
 	Services       []string `json:"services"`        // 包含的服务名列表
 	CreatedAt      int64    `json:"created_at"`      // 项目内最新容器的创建时间（Unix 秒；列表按此倒序）
+	// Engine / Owner / Endpoint 项目所属引擎（多引擎聚合时返回）：
+	// 同名项目可能同时存在于 Docker 与某个用户的 Podman，操作需带回 Endpoint。
+	Engine   string `json:"engine,omitempty"`   // 引擎类型（docker / kiri / podman / nerdctl）
+	Owner    string `json:"owner,omitempty"`    // 端点所属宿主用户（rootless 引擎）
+	Endpoint string `json:"endpoint,omitempty"` // 引擎端点地址
 	// IsManaged 是否面板管理的编排（配置文件位于面板工作目录内，如商店应用
 	// 安装目录）：删除时允许勾选一并删除编排目录；外部编排只清理容器与配置文件
 	IsManaged bool `json:"is_managed"`
 }
 
-// ListComposeProjects 按 compose label 分组列出所有编排项目。
+// ListComposeProjects 按 compose label 分组列出所有编排项目（全部引擎）。
 // 自定义编排（面板 data/compose 目录内）即使当前没有容器（启动失败 /
 // 容器已删除）也一并列出，保证可见可编辑。
 func (s *Service) ListComposeProjects() ([]ComposeItem, error) {
-	ctx, cancel := withTimeout(queryTimeout)
-	defer cancel()
-	cli, err := s.Client()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = cli.Close() }()
-	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
-	if err != nil {
-		logger.Error(`查询容器列表失败`, zap.Error(err))
-		return nil, err
-	}
-	items := accumulateComposeProjects(containers.Items)
-	for i := range items {
-		for _, cfg := range items[i].ConfigFiles {
-			if util.WithinPanelWorkDir(cfg) {
-				items[i].IsManaged = true
-				break
-			}
-		}
-	}
-	// 磁盘扫描补充「有编排文件但无容器」的自定义编排
-	seen := make(map[string]struct{}, len(items))
-	for _, item := range items {
-		seen[item.Name] = struct{}{}
-	}
-	items = append(items, scanCustomComposeProjects(seen)...)
-	sort.SliceStable(items, func(i, j int) bool {
-		if items[i].CreatedAt != items[j].CreatedAt {
-			return items[i].CreatedAt > items[j].CreatedAt
-		}
-		return items[i].Name < items[j].Name
-	})
-	return items, nil
+	return s.ListComposeProjectsFiltered(``)
 }
 
 // accumulateComposeProjects 按 compose label 把容器聚合成编排项目概览：
@@ -163,11 +131,25 @@ type ComposeFileView struct {
 	TaskId string `json:"task_id,omitempty"`
 }
 
-// GetComposeContainers 按 project label 过滤容器列表。
+// GetComposeContainers 按 project label 过滤默认引擎上的容器列表。
 func (s *Service) GetComposeContainers(project string) ([]ComposeProjectContainers, error) {
+	return s.GetComposeContainersAt(project, ``)
+}
+
+// GetComposeContainersAt 按 project label 过滤指定引擎上的容器列表。
+func (s *Service) GetComposeContainersAt(project, endpoint string) ([]ComposeProjectContainers, error) {
+	target, err := composeTarget(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	return listComposeContainersAt(target, project)
+}
+
+// listComposeContainersAt 查询单个引擎端点下某编排项目的容器。
+func listComposeContainersAt(target EngineTarget, project string) ([]ComposeProjectContainers, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	cli, err := target.client()
 	if err != nil {
 		return nil, err
 	}
@@ -181,8 +163,12 @@ func (s *Service) GetComposeContainers(project string) ([]ComposeProjectContaine
 		if strings.Compare(c.Labels[composeLabelProject], project) != 0 {
 			continue
 		}
+		name := ``
+		if len(c.Names) > 0 {
+			name = strings.TrimPrefix(c.Names[0], `/`)
+		}
 		out = append(out, ComposeProjectContainers{
-			Name:    strings.TrimPrefix(c.Names[0], `/`),
+			Name:    name,
 			ID:      c.ID,
 			Image:   c.Image,
 			State:   string(c.State),
@@ -193,33 +179,16 @@ func (s *Service) GetComposeContainers(project string) ([]ComposeProjectContaine
 	return out, nil
 }
 
-// GetComposeFile 读取编排项目的 compose YAML 文件内容。
+// GetComposeFile 读取默认引擎上编排项目的 compose YAML 文件内容。
 func (s *Service) GetComposeFile(project string) (*ComposeFileView, error) {
-	ctx, cancel := withTimeout(queryTimeout)
-	defer cancel()
-	cli, err := s.Client()
+	return s.GetComposeFileAt(project, ``)
+}
+
+// GetComposeFileAt 读取指定引擎上编排项目的 compose YAML 文件内容。
+func (s *Service) GetComposeFileAt(project, endpoint string) (*ComposeFileView, error) {
+	configPath, err := s.composeConfigPathAt(project, endpoint)
 	if err != nil {
 		return nil, err
-	}
-	defer func() { _ = cli.Close() }()
-	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true, Limit: 1})
-	if err != nil {
-		return nil, err
-	}
-	_ = containers
-	// 从 label 取配置文件路径，再读取宿主机挂载路径
-	containers, err = cli.ContainerList(ctx, client.ContainerListOptions{All: true})
-	if err != nil {
-		return nil, err
-	}
-	var configPath string
-	for _, c := range containers.Items {
-		if strings.Compare(c.Labels[composeLabelProject], project) == 0 {
-			if cfg := c.Labels[`com.docker.compose.project.config_files`]; strings.Compare(cfg, ``) != 0 {
-				configPath = strings.TrimSpace(strings.Split(cfg, `,`)[0])
-				break
-			}
-		}
 	}
 	if strings.Compare(configPath, ``) == 0 {
 		return &ComposeFileView{Name: project, Content: ``}, nil

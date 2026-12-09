@@ -46,7 +46,12 @@ type composePortDoc struct {
 
 // ComposeAccessPorts 解析指定项目 compose 文件里的宿主机映射端口访问链接。
 func (s *Service) ComposeAccessPorts(project string) ([]ComposePortLink, error) {
-	configPath, err := s.composeConfigPath(project)
+	return s.ComposeAccessPortsAt(project, ``)
+}
+
+// ComposeAccessPortsAt 解析指定引擎上编排项目的宿主机映射端口访问链接。
+func (s *Service) ComposeAccessPortsAt(project, endpoint string) ([]ComposePortLink, error) {
+	configPath, err := s.composeConfigPathAt(project, endpoint)
 	if err != nil {
 		return nil, err
 	}

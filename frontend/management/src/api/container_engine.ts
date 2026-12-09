@@ -7,8 +7,8 @@ import type {
   ContainerEngineProbe,
   ContainerEngineSettings,
   DockerRuntimeState,
-  EngineCandidate,
   SaveContainerEngineParams,
+  UserEngineEntry,
 } from "@/types/manager/settings/container_engine";
 
 /** 读取当前容器引擎设置与本机引擎候选 */
@@ -53,12 +53,12 @@ export function listContainerEngineUsers(): Promise<string[]> {
   });
 }
 
-/** 添加用户级（非 root）Kiri / Podman 引擎（socket 必须已可连） */
+/** 添加用户级（非 root）Kiri / Podman 引擎；端点未运行时会以该用户自动初始化 */
 export function addUserContainerEngine(input: {
   kind: ContainerEngineKind;
   username: string;
-}): Promise<EngineCandidate> {
-  return request<EngineCandidate>({
+}): Promise<UserEngineEntry & { initialized?: boolean }> {
+  return request<UserEngineEntry & { initialized?: boolean }>({
     url: "/manager/settings/container_engine/user_engines",
     method: "POST",
     data: input,

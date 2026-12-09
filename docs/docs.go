@@ -7674,7 +7674,7 @@ const docTemplate = `{
         },
         "/manager/container/compose": {
             "get": {
-                "description": "返回所有 Compose 编排项目（按 com.docker.compose.project label 分组）",
+                "description": "返回所有 Compose 编排项目（按 com.docker.compose.project label 分组），\n聚合本机全部可连引擎；engine 非空时按引擎类型（docker/kiri/podman/nerdctl）过滤",
                 "produces": [
                     "application/json"
                 ],
@@ -7682,6 +7682,14 @@ const docTemplate = `{
                     "container"
                 ],
                 "summary": "编排项目列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "引擎类型过滤（留空=全部引擎）",
+                        "name": "engine",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -7716,6 +7724,12 @@ const docTemplate = `{
                         "name": "action",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "项目所属引擎端点（多引擎聚合时必填，留空=默认引擎）",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -7745,6 +7759,12 @@ const docTemplate = `{
                         "name": "name",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "项目所属引擎端点（留空=默认引擎）",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -7822,6 +7842,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
+                        "type": "string",
+                        "description": "项目所属引擎端点（留空=默认引擎）",
+                        "name": "endpoint",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "1=同时删除编排配置文件（外部编排默认 0 保留）",
                         "name": "remove_files",
@@ -7864,6 +7890,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "项目所属引擎端点（留空=默认引擎）",
+                        "name": "endpoint",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "相对子路径（默认为项目目录根）",
                         "name": "sub",
                         "in": "query"
@@ -7896,6 +7928,12 @@ const docTemplate = `{
                         "name": "name",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "项目所属引擎端点（留空=默认引擎）",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -7925,6 +7963,12 @@ const docTemplate = `{
                         "name": "name",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "项目所属引擎端点（留空=默认引擎）",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -7983,6 +8027,12 @@ const docTemplate = `{
                         "name": "name",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "项目所属引擎端点（留空=默认引擎）",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -8044,6 +8094,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "项目所属引擎端点（留空=默认引擎）",
+                        "name": "endpoint",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "相对文件路径",
                         "name": "sub",
                         "in": "query",
@@ -8077,6 +8133,12 @@ const docTemplate = `{
                         "name": "name",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "项目所属引擎端点（留空=默认引擎）",
+                        "name": "endpoint",
+                        "in": "query"
                     },
                     {
                         "type": "integer",
@@ -8130,6 +8192,12 @@ const docTemplate = `{
                         "name": "project",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "项目所属引擎端点（留空=默认引擎）",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -12024,7 +12092,7 @@ const docTemplate = `{
         },
         "/manager/settings/container_engine/user_engines": {
             "post": {
-                "description": "选择已有系统用户并按约定推导端点（Kiri：\u003chome\u003e/.kiri/run/docker.sock；Podman：/run/user/\u003cuid\u003e/podman/podman.sock）；添加前探测连通性，未运行时拒绝",
+                "description": "选择已有系统用户并按约定推导端点（Kiri：\u003chome\u003e/.kiri/run/docker.sock；Podman：/run/user/\u003cuid\u003e/podman/podman.sock）；添加前探测连通性，未运行时以该用户自动初始化用户级服务（Kiri：kiri.service；Podman：linger + podman.socket）后重新探测再纳管",
                 "consumes": [
                     "application/json"
                 ],
@@ -12048,7 +12116,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功（data 为纳管条目）",
+                        "description": "操作成功（data 为纳管条目，initialized 标记本次是否自动初始化）",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -20316,6 +20384,14 @@ const docTemplate = `{
                     "description": "compose YAML 文件完整内容",
                     "type": "string"
                 },
+                "endpoint": {
+                    "description": "目标引擎端点（留空=默认引擎）",
+                    "type": "string"
+                },
+                "engine": {
+                    "description": "目标引擎类型（只给类型时必须能唯一确定端点）",
+                    "type": "string"
+                },
                 "name": {
                     "description": "编排项目名（小写字母数字开头，即目录名）",
                     "type": "string"
@@ -20329,6 +20405,10 @@ const docTemplate = `{
                     "description": ".env 文件文本内容（KEY=VALUE 格式，# 注释保留）",
                     "type": "string"
                 },
+                "endpoint": {
+                    "description": "项目所属引擎端点（多引擎聚合时必传）",
+                    "type": "string"
+                },
                 "name": {
                     "description": "编排项目名",
                     "type": "string"
@@ -20338,6 +20418,10 @@ const docTemplate = `{
         "container.ComposeRecreateRequest": {
             "type": "object",
             "properties": {
+                "endpoint": {
+                    "description": "项目所属引擎端点（多引擎聚合时必传）",
+                    "type": "string"
+                },
                 "name": {
                     "description": "编排项目名（唯一标识）",
                     "type": "string"
@@ -20353,6 +20437,10 @@ const docTemplate = `{
             "properties": {
                 "content": {
                     "description": "compose YAML 文件完整内容",
+                    "type": "string"
+                },
+                "endpoint": {
+                    "description": "项目所属引擎端点（多引擎聚合时必传）",
                     "type": "string"
                 },
                 "force": {

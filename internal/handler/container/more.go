@@ -13,13 +13,15 @@ import (
 // Composes 编排列表。
 //
 // @Summary 编排项目列表
-// @Description 返回所有 Compose 编排项目（按 com.docker.compose.project label 分组）
+// @Description 返回所有 Compose 编排项目（按 com.docker.compose.project label 分组），
+// @Description 聚合本机全部可连引擎；engine 非空时按引擎类型（docker/kiri/podman/nerdctl）过滤
 // @Tags container
 // @Produce json
+// @Param engine query string false "引擎类型过滤（留空=全部引擎）"
 // @Success 200 {object} response.Body
 // @Router /manager/container/compose [get]
 func (h *Handler) Composes(c *gin.Context) {
-	rows, err := h.svc.ListComposeProjects()
+	rows, err := h.svc.ListComposeProjectsFiltered(c.Query(`engine`))
 	if err != nil {
 		response.ServerError(c, "查询编排项目失败: "+err.Error())
 		return
@@ -35,6 +37,7 @@ func (h *Handler) Composes(c *gin.Context) {
 // @Produce json
 // @Param name query string true "项目名"
 // @Param action query string true "操作: start/stop/down"
+// @Param endpoint query string false "项目所属引擎端点（多引擎聚合时必填，留空=默认引擎）"
 // @Success 200 {object} response.Body
 // @Router /manager/container/compose_action [post]
 func (h *Handler) ComposeAction(c *gin.Context) {
@@ -43,7 +46,7 @@ func (h *Handler) ComposeAction(c *gin.Context) {
 		response.BadRequest(c, "name 与 action 参数不能为空")
 		return
 	}
-	if err := h.svc.ComposeAction(name, action); err != nil {
+	if err := h.svc.ComposeActionAt(name, action, c.Query(`endpoint`)); err != nil {
 		response.ServerError(c, "编排操作失败: "+err.Error())
 		return
 	}
@@ -57,6 +60,7 @@ func (h *Handler) ComposeAction(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param name query string true "项目名"
+// @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
 // @Success 200 {object} response.Body
 // @Router /manager/container/compose_containers [get]
 func (h *Handler) ComposeContainers(c *gin.Context) {
@@ -65,7 +69,7 @@ func (h *Handler) ComposeContainers(c *gin.Context) {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	rows, err := h.svc.GetComposeContainers(name)
+	rows, err := h.svc.GetComposeContainersAt(name, c.Query(`endpoint`))
 	if err != nil {
 		response.ServerError(c, "查询编排容器失败: "+err.Error())
 		return
@@ -80,6 +84,7 @@ func (h *Handler) ComposeContainers(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param name query string true "项目名"
+// @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
 // @Success 200 {object} response.Body
 // @Router /manager/container/compose_file [get]
 func (h *Handler) ComposeFile(c *gin.Context) {
@@ -88,7 +93,7 @@ func (h *Handler) ComposeFile(c *gin.Context) {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	view, err := h.svc.GetComposeFile(name)
+	view, err := h.svc.GetComposeFileAt(name, c.Query(`endpoint`))
 	if err != nil {
 		response.ServerError(c, "读取编排文件失败: "+err.Error())
 		return

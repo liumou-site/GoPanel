@@ -180,6 +180,12 @@ export interface DockerComposeItem {
   services: string[];
   /** 下行数据：项目内最新容器的创建时间（Unix 秒；列表按此倒序） */
   created_at: number;
+  /** 下行数据：项目所属引擎类型（docker / kiri / podman / nerdctl，多引擎聚合时返回） */
+  engine?: string;
+  /** 下行数据：项目所属引擎端点的宿主用户（rootless Podman / 用户态 Kiri） */
+  owner?: string;
+  /** 下行数据：项目所属引擎端点地址（操作时回传，同名项目跨引擎时区分） */
+  endpoint?: string;
 }
 
 // 资源/网络统计与容器大小类型已拆到 stats.ts（单文件 ≤ 300 行门禁）

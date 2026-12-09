@@ -8,6 +8,7 @@ import {
 import type { DockerComposeItem } from "@/types/container/response";
 import type { StoreInstalledItem } from "@/types/store/response";
 import ComposeRecreate from "./ComposeRecreate";
+import { composeProjectKey } from "./ComposeProjectList";
 
 interface ComposeDetailActionsProps {
   current: DockerComposeItem;
@@ -15,7 +16,7 @@ interface ComposeDetailActionsProps {
   acting: string;
   onDir: () => void;
   onJump: () => void;
-  onAction: (project: string, action: string) => void;
+  onAction: (action: string) => void;
   onFinished: () => void;
   onDelete: () => void;
 }
@@ -30,6 +31,7 @@ export default function ComposeDetailActions({
   onFinished,
   onDelete,
 }: ComposeDetailActionsProps) {
+  const key = composeProjectKey(current);
   return (
     <Space>
       <Button size="small" icon={<FolderOpenOutlined />} onClick={onDir}>
@@ -47,8 +49,8 @@ export default function ComposeDetailActions({
         <Button
           size="small"
           type="primary"
-          loading={acting === current.name + "start"}
-          onClick={() => onAction(current.name, "start")}
+          loading={acting === key + "start"}
+          onClick={() => onAction("start")}
         >
           启动
         </Button>
@@ -56,15 +58,16 @@ export default function ComposeDetailActions({
       {current.status === "running" && (
         <Button
           size="small"
-          loading={acting === current.name + "stop"}
-          onClick={() => onAction(current.name, "stop")}
+          loading={acting === key + "stop"}
+          onClick={() => onAction("stop")}
         >
           停止
         </Button>
       )}
       <ComposeRecreate
-        key={current.name}
+        key={key}
         project={current.name}
+        endpoint={current.endpoint}
         onFinished={onFinished}
       />
       <Button

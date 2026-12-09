@@ -13,8 +13,9 @@ import (
 
 // ComposeRecreateRequest 快捷重建编排请求（不修改编排 YAML）。
 type ComposeRecreateRequest struct {
-	Name string `json:"name"` // 编排项目名（唯一标识）
-	Pull bool   `json:"pull"` // true=先逐镜像拉取最新镜像再重建；false=仅强制重建容器
+	Name     string `json:"name"`     // 编排项目名（唯一标识）
+	Endpoint string `json:"endpoint"` // 项目所属引擎端点（多引擎聚合时必传）
+	Pull     bool   `json:"pull"`     // true=先逐镜像拉取最新镜像再重建；false=仅强制重建容器
 }
 
 // ComposeRecreate 快捷重建编排（不改编排 YAML）：创建后台任务立即返回 task_id。
@@ -42,7 +43,7 @@ func (h *Handler) ComposeRecreate(c *gin.Context) {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	taskID, err := h.svc.RecreateComposeTask(req.Name, req.Pull)
+	taskID, err := h.svc.RecreateComposeTaskAt(req.Name, req.Pull, req.Endpoint)
 	switch {
 	case err == nil:
 		response.OK(c, gin.H{"task_id": taskID})

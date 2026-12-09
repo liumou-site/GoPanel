@@ -1,14 +1,12 @@
 /**
- * Docker 编排 Tab：左侧项目列表 + 右侧详情。
- * 右侧：顶部容器表格（名称 / 状态 / 资源使用率 / 终端与日志，不展示镜像地址），
- * 底部编排 YAML 编辑（保存）/ 编排日志 / 环境变量。
+ * Docker 编排 Tab：左侧项目列表 + 右侧详情。列表按引擎聚合 / 筛选，
+ * 每个项目的启停、文件、日志、环境变量、重建、删除都落到其所属引擎端点。
  */
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, Empty, Space, Tag, message } from "antd";
 import {
   dockerComposeAction,
   getDockerComposePorts,
-  getDockerComposeProjects,
   type DockerComposePortLink,
 } from "@/api/container_compose";
 import { getAccessSettings } from "@/api/access_settings";
@@ -18,21 +16,23 @@ import { reportError } from "@/utils/error";
 import UninstallModal from "../Store/UninstallModal";
 import ComposeContainers from "./ComposeContainers";
 import ComposeCreateModal from "./ComposeCreateModal";
-import ComposeProjectList from "./ComposeProjectList";
+import ComposeProjectList, { composeProjectKey } from "./ComposeProjectList";
 import ComposeDetailActions from "./ComposeDetailActions";
 import { confirmComposeDelete } from "./composeDelete";
-import { findStoreInstall, loadStoreInstalled } from "./composeStoreMatch";
+import { findStoreInstall } from "./composeStoreMatch";
 import ComposeDirDrawer from "./ComposeDirDrawer";
 import ComposeEditor from "./ComposeEditor";
 import EngineScopeTip from "./EngineScopeTip";
 import TaskProgressModal from "./TaskProgressModal";
 import { statusMeta } from "./composeMeta";
 import { useComposeFileJump } from "./useComposeFileJump";
+import { composeCreateTarget, useComposeProjects } from "./useComposeProjects";
 
 export default function ComposeTab() {
-  const [projects, setProjects] = useState<DockerComposeItem[]>([]);
+  const { projects, storeInstalled, engine, setEngine, loading, loadProjects } =
+    useComposeProjects();
+  /** 选中项目主键：endpoint::name（同名项目跨引擎时区分） */
   const [selected, setSelected] = useState<string>("");
-  const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState("");
   const [dirOpen, setDirOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -41,10 +41,6 @@ export default function ComposeTab() {
     name: string;
     taskId: string;
   } | null>(null);
-  /** 商店已安装应用缓存：删除编排时判定是否改走应用卸载流程 */
-  const [storeInstalled, setStoreInstalled] = useState<StoreInstalledItem[]>(
-    [],
-  );
   /** 当前要卸载的商店安装记录（非空即打开卸载弹窗） */
   const [uninstallRecord, setUninstallRecord] =
     useState<StoreInstalledItem | null>(null);
@@ -54,43 +50,15 @@ export default function ComposeTab() {
   const [accessAddress, setAccessAddress] = useState("");
   const jumpToFileManager = useComposeFileJump();
 
-  const loadProjects = useCallback(async () => {
-    setLoading(true);
-    // 编排列表与商店已安装应用并行取回、同批 setState：避免「编排已渲染、
-    // 商店列表还没到」的窗口里点删除误走默认分支而残留安装记录。
-    const [composeRes, storeRes] = await Promise.allSettled([
-      getDockerComposeProjects(),
-      loadStoreInstalled(),
-    ]);
-    if (composeRes.status === "fulfilled") {
-      const data = composeRes.value;
-      setProjects(data ?? []);
-      setSelected((cur) => {
-        if (cur && (data ?? []).some((p) => p.name === cur)) return cur;
-        return data && data.length > 0 ? data[0].name : "";
-      });
-    } else {
-      reportError(composeRes.reason, "加载编排项目");
-      setProjects([]);
-    }
-    if (storeRes.status === "fulfilled") {
-      setStoreInstalled(storeRes.value);
-    } else {
-      // 商店列表失败：降级为「全部走默认删除」，只提示不阻断编排列表与删除操作
-      setStoreInstalled([]);
-      message.error(
-        reportError(
-          storeRes.reason,
-          "加载已安装应用失败，删除编排将按普通编排处理",
-        ),
-      );
-    }
-    setLoading(false);
-  }, []);
+  const current = projects.find((p) => composeProjectKey(p) === selected);
 
+  // 列表刷新 / 引擎切换后校正选中项：保持原选择，失效则落首项
   useEffect(() => {
-    loadProjects();
-  }, [loadProjects]);
+    setSelected((cur) => {
+      if (cur && projects.some((p) => composeProjectKey(p) === cur)) return cur;
+      return projects.length > 0 ? composeProjectKey(projects[0]) : "";
+    });
+  }, [projects]);
 
   // 读取访问地址配置（失败不影响编排列表，端口回退当前主机）
   useEffect(() => {
@@ -99,25 +67,32 @@ export default function ComposeTab() {
       .catch(() => setAccessAddress(""));
   }, []);
 
-  // 切换项目时重新解析宿主机映射访问端口（商店编排同样展示，域名地址另由安装记录补齐）
-  const refreshPorts = useCallback((project: string) => {
+  const refreshPorts = (project?: string, endpoint?: string) => {
     if (!project) {
       setPorts([]);
       return;
     }
-    getDockerComposePorts(project)
+    getDockerComposePorts(project, endpoint)
       .then((list) => setPorts(list ?? []))
       .catch(() => setPorts([]));
-  }, []);
+  };
 
+  // 切换项目 / 刷新列表时重新解析宿主机映射访问端口（按项目所属引擎查询）
   useEffect(() => {
-    refreshPorts(selected);
-  }, [selected, refreshPorts]);
+    refreshPorts(current?.name, current?.endpoint);
+  }, [current?.name, current?.endpoint]);
 
-  const handleAction = async (project: string, action: string) => {
-    setActing(project + action);
+  /** 引擎筛选变化：按新范围重新拉取列表 */
+  const handleEngineChange = (value: string) => {
+    setEngine(value);
+    setSelected("");
+    loadProjects(value);
+  };
+
+  const handleAction = async (project: DockerComposeItem, action: string) => {
+    setActing(composeProjectKey(project) + action);
     try {
-      await dockerComposeAction(project, action);
+      await dockerComposeAction(project.name, action, project.endpoint);
       message.success("操作成功");
       loadProjects();
     } catch (e) {
@@ -127,7 +102,6 @@ export default function ComposeTab() {
     }
   };
 
-  const current = projects.find((p) => p.name === selected);
   // 命中商店安装记录 = 该编排来自应用商店（纯前端匹配，后端列表不下发来源）
   const currentStoreInstall = current
     ? findStoreInstall(current, storeInstalled)
@@ -146,6 +120,9 @@ export default function ComposeTab() {
     });
   };
 
+  // 新建编排的目标引擎：优先当前选中项目的端点，其次引擎类型，最后默认引擎
+  const createTarget = composeCreateTarget(current, engine);
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <EngineScopeTip resources="编排项目" />
@@ -154,8 +131,10 @@ export default function ComposeTab() {
           projects={projects}
           selected={selected}
           loading={loading}
+          engine={engine}
+          onEngineChange={handleEngineChange}
           onSelect={setSelected}
-          onRefresh={loadProjects}
+          onRefresh={() => loadProjects(engine)}
           onCreate={() => setCreateOpen(true)}
         />
 
@@ -170,6 +149,11 @@ export default function ComposeTab() {
                 <Tag color={statusMeta[current.status]?.color || "default"}>
                   {statusMeta[current.status]?.label || current.status}
                 </Tag>
+                {current.engine && (
+                  <Tag color="blue">
+                    {composeCreateTarget(current, "").label}
+                  </Tag>
+                )}
                 {currentStoreInstall && <Tag color="blue">商店应用</Tag>}
               </Space>
             ) : (
@@ -183,9 +167,9 @@ export default function ComposeTab() {
                 storeInstall={currentStoreInstall}
                 acting={acting}
                 onDir={() => setDirOpen(true)}
-                onJump={() => jumpToFileManager(current.name)}
-                onAction={handleAction}
-                onFinished={loadProjects}
+                onJump={() => jumpToFileManager(current.name, current.endpoint)}
+                onAction={(action) => handleAction(current, action)}
+                onFinished={() => loadProjects()}
                 onDelete={handleDelete}
               />
             )
@@ -198,15 +182,17 @@ export default function ComposeTab() {
               {/* 访问地址条并入容器表格头部（与「刷新」同排），不再单独占一行 */}
               <ComposeContainers
                 project={current.name}
+                endpoint={current.endpoint}
                 ports={ports}
                 accessAddress={accessAddress}
                 proxyUrls={currentStoreInstall?.proxy_urls ?? []}
               />
               <ComposeEditor
                 project={current.name}
+                endpoint={current.endpoint}
                 onSaved={() => {
                   loadProjects();
-                  refreshPorts(current.name);
+                  refreshPorts(current.name, current.endpoint);
                 }}
               />
             </div>
@@ -216,11 +202,15 @@ export default function ComposeTab() {
           <ComposeDirDrawer
             open={dirOpen}
             project={current.name}
+            endpoint={current.endpoint}
             onClose={() => setDirOpen(false)}
           />
         )}
         <ComposeCreateModal
           open={createOpen}
+          endpoint={createTarget.endpoint}
+          engine={engine}
+          targetLabel={createTarget.label}
           onCancel={() => setCreateOpen(false)}
           onCreated={(name, taskId) => {
             setCreateOpen(false);
@@ -233,8 +223,10 @@ export default function ComposeTab() {
           onClose={() => {
             const name = createTask?.name;
             setCreateTask(null);
-            loadProjects();
-            if (name) setSelected(name);
+            void loadProjects(engine).then((list) => {
+              const item = list.find((p) => p.name === name);
+              if (item) setSelected(composeProjectKey(item));
+            });
           }}
         />
         <UninstallModal

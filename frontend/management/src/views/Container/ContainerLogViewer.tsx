@@ -42,6 +42,7 @@ const STATUS_TEXT: Record<string, { label: string; color: string }> = {
 interface Props {
   type: "container" | "compose"; /** 日志类型 */
   target: string; /** 容器 ID/名称 或 编排项目名 */
+  endpoint?: string; /** 编排项目所属引擎端点（type=compose 时路由用） */
   title?: string; /** 展示名（下载文件名用，缺省用 target） */
   defaultFollow?: boolean; /** 是否默认开启实时追踪 */
   height?: number; /** 日志区高度（px，默认 420） */
@@ -50,6 +51,7 @@ interface Props {
 export default function ContainerLogViewer({
   type,
   target,
+  endpoint,
   title,
   defaultFollow = true,
   height = 420,
@@ -68,12 +70,13 @@ export default function ContainerLogViewer({
       type,
       container: target,
       compose: target,
+      endpoint,
       tail,
       since,
       timestamps,
       follow,
     }),
-    [type, target, tail, since, timestamps, follow],
+    [type, target, endpoint, tail, since, timestamps, follow],
   );
   const { lines, status, error } = useLogStream(config);
 
@@ -106,7 +109,7 @@ export default function ContainerLogViewer({
       const res =
         type === "container"
           ? await getDockerContainerLogs(target, opts)
-          : await getDockerComposeLogs(target, opts);
+          : await getDockerComposeLogs(target, opts, endpoint);
       const blob = new Blob([res.logs || ""], {
         type: "text/plain;charset=utf-8",
       });

@@ -349,6 +349,14 @@
   margin-left: 8px;
 }
 
+/* 绑定引擎列展示端点完整路径：等宽小字，一眼区分同名不同路径的 socket */
+.registry-engine-tag {
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* 新增 / 编辑仓库弹窗：网络访问与登录认证两路测试结果 */
 .registry-test-result-item {
   margin-bottom: 0;

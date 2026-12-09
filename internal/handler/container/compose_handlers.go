@@ -11,28 +11,6 @@ import (
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
-// ComposeSaveRequest 保存编排文件请求。
-type ComposeSaveRequest struct {
-	Name    string `json:"name"`    // 编排项目名（唯一标识）
-	Content string `json:"content"` // compose YAML 文件完整内容
-	// Force 强制拉取新镜像并重建容器：创建任务中心后台任务（逐镜像拉取 +
-	// docker compose up -d --force-recreate），立即返回 task_id 供前端
-	// 弹窗与任务中心轮询实时进度。
-	Force bool `json:"force"`
-}
-
-// ComposeEnvSaveRequest 保存编排项目 .env 环境变量请求。
-type ComposeEnvSaveRequest struct {
-	Name    string `json:"name"`    // 编排项目名
-	Content string `json:"content"` // .env 文件文本内容（KEY=VALUE 格式，# 注释保留）
-}
-
-// ComposeCreateRequest 创建自定义编排请求。
-type ComposeCreateRequest struct {
-	Name    string `json:"name"`    // 编排项目名（小写字母数字开头，即目录名）
-	Content string `json:"content"` // compose YAML 文件完整内容
-}
-
 // ComposeCreate 创建自定义编排（参考 1Panel 的编辑器创建）：校验通过后
 // 创建后台任务——建目录写入编排文件 → 解析镜像清单 → 逐镜像拉取（实时
 // 进度）→ docker compose up -d，立即返回 task_id 供弹窗与任务中心轮询。
@@ -55,7 +33,7 @@ func (h *Handler) ComposeCreate(c *gin.Context) {
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
-	taskID, err := h.svc.CreateCompose(req.Name, req.Content)
+	taskID, err := h.svc.CreateComposeFor(req.Name, req.Content, req.Endpoint, req.Engine)
 	switch {
 	case err == nil:
 		response.OK(c, gin.H{"name": strings.TrimSpace(req.Name), "task_id": taskID})
@@ -85,7 +63,7 @@ func (h *Handler) ComposeSave(c *gin.Context) {
 	}
 	if req.Force {
 		// 强制拉取更新：创建后台任务立即返回任务 ID（弹窗 / 任务中心轮询进度）
-		view, _, err := h.svc.SaveComposeFileTask(req.Name, req.Content)
+		view, _, err := h.svc.SaveComposeFileTaskAt(req.Name, req.Content, req.Endpoint)
 		if err != nil {
 			response.ServerError(c, "创建编排更新任务失败: "+err.Error())
 			return
@@ -93,7 +71,7 @@ func (h *Handler) ComposeSave(c *gin.Context) {
 		response.OK(c, view)
 		return
 	}
-	view, err := h.svc.SaveComposeFile(req.Name, req.Content)
+	view, err := h.svc.SaveComposeFileAt(req.Name, req.Content, req.Endpoint)
 	if err != nil {
 		response.ServerError(c, "保存编排文件失败: "+err.Error())
 		return
@@ -108,6 +86,7 @@ func (h *Handler) ComposeSave(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param name query string true "项目名"
+// @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
 // @Param tail query int false "每容器返回末尾行数（0=全部，默认 200，上限 10000）"
 // @Param since query string false "起始时间：all/24h/4h/1h/10m、RFC3339 或 Unix 秒"
 // @Param until query string false "截止时间：RFC3339 或 Unix 秒"
@@ -120,7 +99,9 @@ func (h *Handler) ComposeLogs(c *gin.Context) {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	view, err := h.svc.ComposeLogs(logQueryFromQuery(c, `compose`, name))
+	q := logQueryFromQuery(c, `compose`, name)
+	q.Endpoint = c.Query(`endpoint`)
+	view, err := h.svc.ComposeLogs(q)
 	if err != nil {
 		response.ServerError(c, "读取编排日志失败: "+err.Error())
 		return
@@ -135,6 +116,7 @@ func (h *Handler) ComposeLogs(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param name query string true "项目名"
+// @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
 // @Param remove_files query int false "1=同时删除编排配置文件（外部编排默认 0 保留）"
 // @Param remove_dir query int false "1=同时删除编排目录（仅面板管理的编排）"
 // @Success 200 {object} response.Body "操作成功"
@@ -147,58 +129,11 @@ func (h *Handler) ComposeDelete(c *gin.Context) {
 	}
 	removeFiles := strings.Compare(c.Query("remove_files"), `1`) == 0
 	removeDir := strings.Compare(c.Query("remove_dir"), `1`) == 0
-	if err := h.svc.ComposeDelete(name, removeFiles, removeDir); err != nil {
+	if err := h.svc.ComposeDeleteAt(name, removeFiles, removeDir, c.Query(`endpoint`)); err != nil {
 		response.ServerError(c, "删除编排失败: "+err.Error())
 		return
 	}
 	response.OK(c, nil)
-}
-
-// ComposeEnv 编排项目 .env 环境变量（项目级，来自 compose 文件同目录的 .env）。
-//
-// @Summary 编排项目环境变量
-// @Description 读取编排项目 compose 文件同目录下的 .env 文件内容（KEY=VALUE 文本）
-// @Tags container
-// @Produce json
-// @Param name query string true "项目名"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /manager/container/compose_env [get]
-func (h *Handler) ComposeEnv(c *gin.Context) {
-	name := c.Query("name")
-	if strings.Compare(name, ``) == 0 {
-		response.BadRequest(c, "name 参数不能为空")
-		return
-	}
-	view, err := h.svc.ComposeEnv(name)
-	if err != nil {
-		response.ServerError(c, "读取环境变量失败: "+err.Error())
-		return
-	}
-	response.OK(c, view)
-}
-
-// ComposeEnvSave 保存编排项目的 .env 环境变量文件（KEY=VALUE 文本）。
-//
-// @Summary 保存编排项目环境变量
-// @Description 将编辑后的文本写回 compose 文件同目录下的 .env（# 注释原样保留）
-// @Tags container
-// @Produce json
-// @Param body body ComposeEnvSaveRequest true "项目名与文本内容"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /manager/container/compose_env [put]
-func (h *Handler) ComposeEnvSave(c *gin.Context) {
-	var req ComposeEnvSaveRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		_ = c.Error(err)
-		response.BadRequest(c, "参数错误: "+err.Error())
-		return
-	}
-	view, err := h.svc.SaveComposeEnv(req.Name, req.Content)
-	if err != nil {
-		response.ServerError(c, "保存环境变量失败: "+err.Error())
-		return
-	}
-	response.OK(c, view)
 }
 
 // ComposeDir 浏览编排项目所在目录（列出文件与子目录，隐藏文件除外）。
@@ -208,6 +143,7 @@ func (h *Handler) ComposeEnvSave(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param name query string true "项目名"
+// @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
 // @Param sub query string false "相对子路径（默认为项目目录根）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/compose_dir [get]
@@ -217,7 +153,7 @@ func (h *Handler) ComposeDir(c *gin.Context) {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	view, err := h.svc.ListComposeDir(name, c.Query("sub"))
+	view, err := h.svc.ListComposeDirAt(name, c.Query("sub"), c.Query(`endpoint`))
 	if err != nil {
 		response.ServerError(c, "读取编排目录失败: "+err.Error())
 		return
@@ -232,6 +168,7 @@ func (h *Handler) ComposeDir(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param name query string true "项目名"
+// @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
 // @Param sub query string true "相对文件路径"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/compose_file_read [get]
@@ -246,7 +183,7 @@ func (h *Handler) ComposeFileRead(c *gin.Context) {
 		response.BadRequest(c, "sub 参数不能为空")
 		return
 	}
-	view, err := h.svc.ReadComposeFile(name, sub)
+	view, err := h.svc.ReadComposeFileAt(name, sub, c.Query(`endpoint`))
 	if err != nil {
 		response.ServerError(c, "读取文件失败: "+err.Error())
 		return
@@ -261,6 +198,7 @@ func (h *Handler) ComposeFileRead(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param name query string true "项目名"
+// @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/compose_dir_host [get]
 func (h *Handler) ComposeDirHost(c *gin.Context) {
@@ -269,7 +207,7 @@ func (h *Handler) ComposeDirHost(c *gin.Context) {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	dir, err := h.svc.ComposeDirHost(name)
+	dir, err := h.svc.ComposeDirHostAt(name, c.Query(`endpoint`))
 	if err != nil {
 		response.ServerError(c, "定位编排目录失败: "+err.Error())
 		return

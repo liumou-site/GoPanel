@@ -18,13 +18,18 @@ import (
 // SaveComposeEnv 把编辑后的文本写回编排项目的 .env 文件（项目级）。
 // .env 不存在时自动创建；空文本即清空 .env。
 func (s *Service) SaveComposeEnv(project, content string) (*ComposeEnvView, error) {
+	return s.SaveComposeEnvAt(project, content, ``)
+}
+
+// SaveComposeEnvAt 把编辑后的文本写回指定引擎上编排项目的 .env 文件。
+func (s *Service) SaveComposeEnvAt(project, content, endpoint string) (*ComposeEnvView, error) {
 	if strings.Compare(strings.TrimSpace(project), ``) == 0 {
 		return nil, fmt.Errorf(`项目名不能为空`)
 	}
 	if err := envfile.Validate(content); err != nil {
 		return nil, err
 	}
-	dir, err := s.composeDirHost(project)
+	dir, err := s.composeDirHostAt(project, endpoint)
 	if err != nil {
 		return nil, err
 	}

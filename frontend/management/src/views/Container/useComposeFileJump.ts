@@ -14,9 +14,9 @@ import { locateFile } from "@/api/file";
 import { reportError } from "@/utils/error";
 
 export function useComposeFileJump() {
-  return useCallback(async (project: string) => {
+  return useCallback(async (project: string, endpoint?: string) => {
     try {
-      const { dir } = await getDockerComposeDirHost(project);
+      const { dir } = await getDockerComposeDirHost(project, endpoint);
       if (!dir) {
         message.warning("未找到该编排项目的配置文件目录");
         return;

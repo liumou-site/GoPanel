@@ -26,10 +26,17 @@ const composeProbeTimeout = 15 * time.Second
 var errComposeUnavailable = errors.New(`compose 命令不可用`)
 
 // composeRunner 命令执行上下文（二进制宿主机安装：命令直接在本机执行）。
-type composeRunner struct{}
+// target 固定本次命令的目标引擎：docker compose 通过 DOCKER_HOST 指向该端点，
+// 避免选中 Podman / 用户态 Kiri 时命令仍打到默认 Docker socket。
+type composeRunner struct {
+	target    EngineTarget
+	hasTarget bool
+}
 
-// newComposeRunner 构建执行器（宿主机直接执行 docker 命令）。
-func newComposeRunner() *composeRunner { return &composeRunner{} }
+// newComposeRunnerAt 构建指定引擎目标的执行器。
+func newComposeRunnerAt(target EngineTarget) *composeRunner {
+	return &composeRunner{target: target, hasTarget: strings.Compare(target.Endpoint, ``) != 0}
+}
 
 // composeUpArgv 重建已存在编排的 compose 命令（docker compose -f <file> up -d
 // --force-recreate）。configPath 只是「要对哪个编排动手」，属于执行上下文而非
@@ -50,11 +57,10 @@ type RunArgv struct {
 // 完整命令行；任务被终止时立即结束命令并如实报「已终止」（compose up 拉取
 // 大镜像会长时间挂住，强制终止必须当场停下）。
 func (r *composeRunner) runInTask(ctx context.Context, timeout time.Duration, argv *RunArgv, rt *tasksvc.Runner) error {
-	bin, prefix, err := r.resolveBinary()
+	bin, args, err := r.build(argv.sub)
 	if err != nil {
 		return fmt.Errorf(`宿主环境缺少可用的 compose 命令，无法执行该编排命令`)
 	}
-	args := append(append([]string{}, prefix...), argv.sub...)
 	res := rt.Exec(ctx, int(timeout/time.Second), bin, args...)
 	if ctx.Err() != nil {
 		return fmt.Errorf(`任务已终止：%w`, ctx.Err())
@@ -71,16 +77,54 @@ func (r *composeRunner) runInTask(ctx context.Context, timeout time.Duration, ar
 	return nil
 }
 
+// build 组装最终命令：可执行文件 + 参数（含 nerdctl --address / DOCKER_HOST 环境前缀）。
+func (r *composeRunner) build(sub []string) (string, []string, error) {
+	bin, prefix, err := r.resolveBinary()
+	if err != nil {
+		return ``, nil, err
+	}
+	args := append(append([]string{}, prefix...), sub...)
+	if host := r.dockerHost(); strings.Compare(host, ``) != 0 {
+		// env DOCKER_HOST=<target> docker compose ...（docker CLI 按该端点执行）
+		return `env`, append([]string{`DOCKER_HOST=` + host, bin}, args...), nil
+	}
+	return bin, args, nil
+}
+
+// dockerHost 本次命令要指向的引擎端点；nerdctl 走 --address，不需要 DOCKER_HOST。
+func (r *composeRunner) dockerHost() string {
+	if !r.hasTarget {
+		return ``
+	}
+	if strings.EqualFold(r.target.Kind, settingsdata.KindNerdctl) {
+		return ``
+	}
+	return r.target.Endpoint
+}
+
 // resolveBinary 探测可用的 compose 命令。
 // nerdctl 引擎必须使用 `nerdctl compose`，不能回退到 docker compose：
 // 否则编排容器会落到 Docker daemon，而不是当前纳管的 containerd。
 func (r *composeRunner) resolveBinary() (string, []string, error) {
-	if _, kind, err := ResolveEndpoint(); err == nil && strings.EqualFold(kind, settingsdata.KindLXC) {
+	kind := r.target.Kind
+	if !r.hasTarget {
+		_, detected, err := ResolveEndpoint()
+		if err != nil {
+			return ``, nil, err
+		}
+		kind = detected
+	}
+	if strings.EqualFold(kind, settingsdata.KindLXC) {
 		return ``, nil, fmt.Errorf(`当前为 LXC 引擎，LXC 没有 docker compose 等价语义`)
 	}
-	if _, kind, err := ResolveEndpoint(); err == nil && strings.EqualFold(kind, settingsdata.KindNerdctl) {
+	if strings.EqualFold(kind, settingsdata.KindNerdctl) {
 		if _, err := r.run(composeProbeTimeout, `nerdctl`, `compose`, `version`); err == nil {
-			return `nerdctl`, []string{`compose`}, nil
+			prefix := []string{`compose`}
+			if r.hasTarget {
+				// nerdctl 的全局 --address 必须出现在子命令之前
+				prefix = []string{`--address`, r.target.Endpoint, `compose`}
+			}
+			return `nerdctl`, prefix, nil
 		}
 		return ``, nil, fmt.Errorf(`当前为 nerdctl 引擎，但 nerdctl compose 不可用`)
 	}

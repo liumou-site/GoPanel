@@ -115,12 +115,12 @@ func (h *Handler) ContainerEngineUsers(c *gin.Context) {
 // ContainerEngineUserAdd 添加用户级（非 root）Kiri / Podman 引擎。
 //
 // @Summary 添加用户级引擎
-// @Description 选择已有系统用户并按约定推导端点（Kiri：<home>/.kiri/run/docker.sock；Podman：/run/user/<uid>/podman/podman.sock）；添加前探测连通性，未运行时拒绝
+// @Description 选择已有系统用户并按约定推导端点（Kiri：<home>/.kiri/run/docker.sock；Podman：/run/user/<uid>/podman/podman.sock）；添加前探测连通性，未运行时以该用户自动初始化用户级服务（Kiri：kiri.service；Podman：linger + podman.socket）后重新探测再纳管
 // @Tags settings
 // @Accept json
 // @Produce json
 // @Param body body object true "引擎类型（kiri / podman）与系统用户名"
-// @Success 200 {object} response.Body "操作成功（data 为纳管条目）"
+// @Success 200 {object} response.Body "操作成功（data 为纳管条目，initialized 标记本次是否自动初始化）"
 // @Failure 400 {object} response.Body "用户不存在 / 类型不支持 / 引擎未运行"
 // @Router /manager/settings/container_engine/user_engines [post]
 func (h *Handler) ContainerEngineUserAdd(c *gin.Context) {
@@ -139,10 +139,20 @@ func (h *Handler) ContainerEngineUserAdd(c *gin.Context) {
 		return
 	}
 	probe := containersvc.Probe(engine.Endpoint)
+	initialized := false
 	if !probe.Reachable {
-		response.BadRequest(c, fmt.Sprintf(`引擎未运行：%s；请先以用户 %s 启动 Kiri / Podman 服务后再添加`,
-			engine.Endpoint, engine.Owner))
-		return
+		// 端点不存在（该用户从未启动过引擎）：面板以其身份落地用户级服务并启动。
+		if err := containersettings.InitializeUserEngine(engine.Kind, engine.Owner); err != nil {
+			response.BadRequest(c, fmt.Sprintf(`引擎未运行：%s；自动初始化失败：%v`, engine.Endpoint, err))
+			return
+		}
+		probe = containersvc.Probe(engine.Endpoint)
+		if !probe.Reachable {
+			response.BadRequest(c, fmt.Sprintf(`已按用户 %s 初始化 %s，但端点 %s 仍不可连；请查看该用户服务状态（runuser -u %s -- systemctl --user status %s）`,
+				engine.Owner, engine.Kind, engine.Endpoint, engine.Owner, containersettings.UserEngineUnitName(engine.Kind)))
+			return
+		}
+		initialized = true
 	}
 	if strings.Compare(probe.Kind, ``) != 0 && !strings.EqualFold(probe.Kind, engine.Kind) {
 		response.BadRequest(c, fmt.Sprintf(`端点实际是 %s，与所选类型 %s 不匹配`, probe.Kind, engine.Kind))
@@ -152,7 +162,10 @@ func (h *Handler) ContainerEngineUserAdd(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, engine)
+	response.OK(c, struct {
+		settingsdata.UserEngine
+		Initialized bool `json:"initialized"`
+	}{UserEngine: engine, Initialized: initialized})
 }
 
 // ContainerEngineUserRemove 移除用户级引擎纳管。

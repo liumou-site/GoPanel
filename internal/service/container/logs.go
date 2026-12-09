@@ -78,6 +78,18 @@ func (s *Service) logTargets(ctx context.Context, cli *client.Client, q containe
 	return targets, nil
 }
 
+// composeLogClient 编排日志的目标引擎客户端：显式 endpoint 优先，留空为默认引擎。
+func (s *Service) composeLogClient(q containerdata.LogQuery) (*client.Client, error) {
+	if strings.Compare(strings.TrimSpace(q.Endpoint), ``) == 0 {
+		return s.Client()
+	}
+	target, err := composeTarget(q.Endpoint)
+	if err != nil {
+		return nil, err
+	}
+	return target.client()
+}
+
 // StreamLogs 按查询持续推送日志到 sink（WS 流与 REST 拉取的统一入口）。
 // 多容器 + follow 时并发合流；单容器或多容器非 follow 时顺序读取。
 func (s *Service) StreamLogs(ctx context.Context, q containerdata.LogQuery, sink func(containerdata.LogLine)) error {
@@ -89,7 +101,7 @@ func (s *Service) StreamLogs(ctx context.Context, q containerdata.LogQuery, sink
 	if strings.Compare(q.Type, `container`) == 0 {
 		cli, err = s.clientForRef(q.Container)
 	} else {
-		cli, err = s.Client()
+		cli, err = s.composeLogClient(q)
 	}
 	if err != nil {
 		return err

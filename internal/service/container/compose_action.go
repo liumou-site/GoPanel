@@ -2,8 +2,10 @@
 package container
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -18,14 +20,23 @@ import (
 //   - stop：停止项目下所有运行中容器
 //   - down：强制删除项目下所有容器
 func (s *Service) ComposeAction(project, action string) error {
+	return s.ComposeActionAt(project, action, ``)
+}
+
+// ComposeActionAt 在指定引擎上对编排项目执行操作（start / stop / down）。
+func (s *Service) ComposeActionAt(project, action, endpoint string) error {
 	switch action {
 	case `start`, `stop`, `down`:
 	default:
 		return fmt.Errorf(`不支持的操作: %s`, action)
 	}
+	target, err := composeTarget(endpoint)
+	if err != nil {
+		return err
+	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	cli, err := target.client()
 	if err != nil {
 		return err
 	}
@@ -73,73 +84,122 @@ func (s *Service) ComposeAction(project, action string) error {
 // removeDir 为 true 时删除编排目录（仅对面板管理的编排生效：目录必须位于
 // 面板工作目录内，服务端强制校验，防止误删任意外部目录）。
 func (s *Service) ComposeDelete(project string, removeFiles, removeDir bool) error {
+	return s.ComposeDeleteAt(project, removeFiles, removeDir, ``)
+}
+
+// ComposeDeleteAt 在指定引擎上删除编排项目。
+func (s *Service) ComposeDeleteAt(project string, removeFiles, removeDir bool, endpoint string) error {
+	target, err := composeTarget(endpoint)
+	if err != nil {
+		return err
+	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	cli, err := target.client()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = cli.Close() }()
-	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
+	configs, workDirs, count, err := removeComposeContainers(ctx, cli, project)
 	if err != nil {
-		logger.Error(`查询编排项目容器失败`, zap.String(`project`, project), zap.Error(err))
 		return err
 	}
-	configs := map[string]struct{}{}
-	workDirs := map[string]struct{}{}
-	count := 0
-	for _, c := range containers.Items {
-		if strings.Compare(c.Labels[composeLabelProject], project) != 0 {
-			continue
+	if count == 0 {
+		// 无容器（自定义编排尚未启动 / 容器已被外部删除）：仅删文件/目录
+		if !removeFiles && !removeDir {
+			return fmt.Errorf(`编排项目 %s 不存在或已无容器`, project)
 		}
-		count++
-		if strings.Compare(string(c.State), `running`) == 0 {
-			if _, err := cli.ContainerStop(ctx, c.ID, client.ContainerStopOptions{}); err != nil {
-				logger.Error(`编排容器停止失败`,
-					zap.String(`project`, project), zap.String(`container`, c.ID), zap.Error(err))
-				return err
-			}
-		}
-		if _, err := cli.ContainerRemove(ctx, c.ID, client.ContainerRemoveOptions{Force: true}); err != nil {
-			logger.Error(`编排容器删除失败`,
-				zap.String(`project`, project), zap.String(`container`, c.ID), zap.Error(err))
+		if configs, workDirs, err = s.composeOrphanTargets(project, endpoint); err != nil {
 			return err
 		}
-		if cfg := c.Labels[composeLabelConfigFiles]; strings.Compare(cfg, ``) != 0 {
-			for _, f := range strings.Split(cfg, `,`) {
-				if f = strings.TrimSpace(f); strings.Compare(f, ``) != 0 {
-					configs[f] = struct{}{}
-				}
-			}
-		}
-		if wd := c.Labels[composeLabelWorkingDir]; strings.Compare(wd, ``) != 0 {
-			workDirs[wd] = struct{}{}
-		}
 	}
-	if count == 0 {
-		return fmt.Errorf(`编排项目 %s 不存在或已无容器`, project)
-	}
-	// 删除编排配置文件本身（勾选时；外部编排目录内的其他文件一律不动）
 	if removeFiles {
-		removed := make([]string, 0, len(configs))
-		for f := range configs {
-			if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
-				logger.Error(`编排配置文件删除失败`,
-					zap.String(`project`, project), zap.String(`file`, f), zap.Error(err))
-				return err
-			}
-			removed = append(removed, f)
+		if err := removeComposeConfigFiles(project, configs); err != nil {
+			return err
 		}
-		logger.Info(`编排配置文件已删除`,
-			zap.String(`project`, project), zap.Strings(`configs`, removed))
 	}
 	logger.Info(`编排容器已清理`, zap.String(`project`, project), zap.Int(`containers`, count))
 	s.InvalidateInfo()
 	if !removeDir {
 		return nil
 	}
-	// 目录删除仅限面板管理的编排（目录必须位于面板工作目录内）
-	for dir := range workDirs {
+	return removeComposeDirs(project, workDirs)
+}
+
+// removeComposeContainers 停止并删除项目下所有容器，同时收集配置文件和目录。
+func removeComposeContainers(ctx context.Context, cli *client.Client, project string) (configs, workDirs map[string]struct{}, count int, err error) {
+	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
+	if err != nil {
+		logger.Error(`查询编排项目容器失败`, zap.String(`project`, project), zap.Error(err))
+		return nil, nil, 0, err
+	}
+	configs = map[string]struct{}{}
+	workDirs = map[string]struct{}{}
+	for _, c := range containers.Items {
+		if strings.Compare(c.Labels[composeLabelProject], project) != 0 {
+			continue
+		}
+		count++
+		if strings.Compare(string(c.State), `running`) == 0 {
+			if _, serr := cli.ContainerStop(ctx, c.ID, client.ContainerStopOptions{}); serr != nil {
+				logger.Error(`编排容器停止失败`,
+					zap.String(`project`, project), zap.String(`container`, c.ID), zap.Error(serr))
+				return nil, nil, 0, serr
+			}
+		}
+		if _, rerr := cli.ContainerRemove(ctx, c.ID, client.ContainerRemoveOptions{Force: true}); rerr != nil {
+			logger.Error(`编排容器删除失败`,
+				zap.String(`project`, project), zap.String(`container`, c.ID), zap.Error(rerr))
+			return nil, nil, 0, rerr
+		}
+		for _, f := range strings.Split(c.Labels[composeLabelConfigFiles], `,`) {
+			if f = strings.TrimSpace(f); strings.Compare(f, ``) != 0 {
+				configs[f] = struct{}{}
+			}
+		}
+		if wd := c.Labels[composeLabelWorkingDir]; strings.Compare(wd, ``) != 0 {
+			workDirs[wd] = struct{}{}
+		}
+	}
+	return configs, workDirs, count, nil
+}
+
+// composeOrphanTargets 无容器项目的删除目标：配置文件路径 + 面板工作目录。
+func (s *Service) composeOrphanTargets(project, endpoint string) (map[string]struct{}, map[string]struct{}, error) {
+	configPath, err := s.composeConfigPathAt(project, endpoint)
+	if err != nil {
+		return nil, nil, err
+	}
+	if strings.Compare(configPath, ``) == 0 {
+		return nil, nil, fmt.Errorf(`编排项目 %s 不存在或已无容器`, project)
+	}
+	configs := map[string]struct{}{configPath: {}}
+	workDirs := map[string]struct{}{}
+	if dir := filepath.Dir(configPath); util.WithinPanelWorkDir(dir) {
+		workDirs[dir] = struct{}{}
+	}
+	return configs, workDirs, nil
+}
+
+// removeComposeConfigFiles 删除勾选的编排配置文件（外部编排目录内其他文件不动）。
+func removeComposeConfigFiles(project string, configs map[string]struct{}) error {
+	removed := make([]string, 0, len(configs))
+	for f := range configs {
+		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+			logger.Error(`编排配置文件删除失败`,
+				zap.String(`project`, project), zap.String(`file`, f), zap.Error(err))
+			return err
+		}
+		removed = append(removed, f)
+	}
+	logger.Info(`编排配置文件已删除`,
+		zap.String(`project`, project), zap.Strings(`configs`, removed))
+	return nil
+}
+
+// removeComposeDirs 删除面板管理编排的目录（目录必须位于面板工作目录内）。
+func removeComposeDirs(project string, dirs map[string]struct{}) error {
+	for dir := range dirs {
 		if !util.WithinPanelWorkDir(dir) {
 			return fmt.Errorf(`编排目录 %s 不在面板工作目录内，不允许整目录删除`, dir)
 		}

@@ -22,6 +22,7 @@ import CopyButton from "@/components/CopyButton";
 interface Props {
   open: boolean; /** 抽屉是否打开（必填） */
   project: string; /** 编排项目名称（必填） */
+  endpoint?: string; /** 项目所属引擎端点（多引擎聚合时必传） */
   onClose: () => void; /** 关闭抽屉回调（必填） */
 }
 
@@ -31,7 +32,12 @@ function fmtSize(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export default function ComposeDirDrawer({ open, project, onClose }: Props) {
+export default function ComposeDirDrawer({
+  open,
+  project,
+  endpoint,
+  onClose,
+}: Props) {
   const [dir, setDir] = useState<DockerComposeDir | null>(null);
   const [sub, setSub] = useState("");
   const [loading, setLoading] = useState(false);
@@ -45,7 +51,7 @@ export default function ComposeDirDrawer({ open, project, onClose }: Props) {
       if (!project) return;
       setLoading(true);
       try {
-        const data = await listDockerComposeDir(project, target);
+        const data = await listDockerComposeDir(project, target, endpoint);
         setDir(data ?? null);
       } catch (e) {
         reportError(e, "读取编排目录");
@@ -54,7 +60,7 @@ export default function ComposeDirDrawer({ open, project, onClose }: Props) {
         setLoading(false);
       }
     },
-    [project],
+    [project, endpoint],
   );
 
   useEffect(() => {
@@ -68,7 +74,7 @@ export default function ComposeDirDrawer({ open, project, onClose }: Props) {
   const enter = (entry: DockerComposeDirEntry) => {
     if (!entry.is_dir) {
       const path = sub ? `${sub}/${entry.name}` : entry.name;
-      readDockerComposeFile(project, path)
+      readDockerComposeFile(project, path, endpoint)
         .then((res) => setViewer({ path, content: res?.content ?? "" }))
         .catch((e) => message.error(reportError(e, "读取文件失败")));
       return;

@@ -34,13 +34,22 @@ const composeConfigTimeout = 60 * time.Second
 
 // composeTaskContext 单次编排更新任务的步骤间共享数据（闭包持有，串行执行无竞态）
 type composeTaskContext struct {
-	project    string   // 项目名
-	content    string   // 校验后的 compose YAML 内容
-	configPath string   // 配置文件宿主机路径
-	images     []string // 解析出的镜像清单
+	project    string       // 项目名
+	content    string       // 校验后的 compose YAML 内容
+	configPath string       // 配置文件宿主机路径
+	target     EngineTarget // 目标引擎（compose CLI 与镜像拉取都落到该端点）
+	images     []string     // 解析出的镜像清单
 	// strictPull 更新路径为 true：拉取失败不得回退本地旧镜像，必须先拉取成功
 	// 才能重建容器。创建编排仍允许安装语义的本地兜底。
 	strictPull bool
+}
+
+// composeTaskKey 任务防重入粒度：同名项目在不同引擎上互不阻塞。
+func composeTaskKey(endpoint, project string) string {
+	if endpoint == `` {
+		return project
+	}
+	return endpoint + `::` + project
 }
 
 // startUpdateTask 创建「编排更新」后台任务并立即返回任务 ID。
@@ -61,12 +70,22 @@ func (s *Service) startUpdateTask(project, name string, steps ...tasksvc.Step) (
 // 后台任务并立即返回任务 ID（弹窗 / 任务中心轮询进度）。
 // 同一编排项目已有运行中的更新任务时返回 ErrTaskRunning（防重入）。
 func (s *Service) SaveComposeFileTask(project, content string) (*ComposeFileView, string, error) {
-	configPath, err := s.prepareComposeSave(project, content)
+	return s.SaveComposeFileTaskAt(project, content, ``)
+}
+
+// SaveComposeFileTaskAt 在指定引擎上保存编排文件并创建更新任务。
+func (s *Service) SaveComposeFileTaskAt(project, content, endpoint string) (*ComposeFileView, string, error) {
+	target, err := composeTarget(endpoint)
 	if err != nil {
 		return nil, ``, err
 	}
-	tc := &composeTaskContext{project: project, content: content, configPath: configPath, strictPull: true}
-	id, err := s.startUpdateTask(project, fmt.Sprintf(`更新编排 [%s]`, project),
+	configPath, err := s.prepareComposeSave(project, content, endpoint)
+	if err != nil {
+		return nil, ``, err
+	}
+	tc := &composeTaskContext{project: project, content: content, configPath: configPath,
+		target: target, strictPull: true}
+	id, err := s.startUpdateTask(composeTaskKey(target.Endpoint, project), fmt.Sprintf(`更新编排 [%s]`, project),
 		tasksvc.Step{Name: `写入编排文件`, Fn: taskStepWriteCompose(tc)},
 		tasksvc.Step{Name: `解析镜像清单`, Fn: taskStepResolveImages(tc)},
 		tasksvc.Step{Name: `拉取镜像`, Fn: taskStepPullImages(tc, s)},
@@ -85,10 +104,19 @@ func (s *Service) SaveComposeFileTask(project, content string) (*ComposeFileView
 // 回退 data/compose/<name> 约定目录），故「已创建未启动」的自定义编排同样可重建。
 // 读取的现有内容只供解析镜像清单的 YAML 回退分支使用，任务内不含写文件步骤。
 func (s *Service) RecreateComposeTask(project string, pull bool) (string, error) {
+	return s.RecreateComposeTaskAt(project, pull, ``)
+}
+
+// RecreateComposeTaskAt 在指定引擎上快捷重建编排。
+func (s *Service) RecreateComposeTaskAt(project string, pull bool, endpoint string) (string, error) {
 	if strings.Compare(strings.TrimSpace(project), ``) == 0 {
 		return ``, fmt.Errorf(`项目名不能为空`)
 	}
-	configPath, err := s.composeConfigPath(project)
+	target, err := composeTarget(endpoint)
+	if err != nil {
+		return ``, err
+	}
+	configPath, err := s.composeConfigPathAt(project, endpoint)
 	if err != nil {
 		return ``, err
 	}
@@ -103,7 +131,8 @@ func (s *Service) RecreateComposeTask(project string, pull bool) (string, error)
 	if len(data) > composeSaveMaxBytes {
 		return ``, fmt.Errorf(`编排文件过大（上限 %d 字节）`, composeSaveMaxBytes)
 	}
-	tc := &composeTaskContext{project: project, content: string(data), configPath: configPath, strictPull: pull}
+	tc := &composeTaskContext{project: project, content: string(data), configPath: configPath,
+		target: target, strictPull: pull}
 	steps := make([]tasksvc.Step, 0, 3)
 	if pull {
 		steps = append(steps,
@@ -116,7 +145,7 @@ func (s *Service) RecreateComposeTask(project string, pull bool) (string, error)
 	if pull {
 		name = fmt.Sprintf(`重建编排 [%s]（拉取最新镜像）`, project)
 	}
-	return s.startUpdateTask(project, name, steps...)
+	return s.startUpdateTask(composeTaskKey(target.Endpoint, project), name, steps...)
 }
 
 // taskStepWriteCompose 写入编排文件（任务内落盘：防重入拒绝时不会误写文件）
@@ -138,7 +167,7 @@ func taskStepWriteCompose(tc *composeTaskContext) tasksvc.StepFunc {
 // 不再静默跳过（把「没拉镜像」伪装成「本地构建」会毁掉强制更新的意义）。
 func taskStepResolveImages(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		images, err := composeConfigImages(tc.configPath)
+		images, err := composeConfigImages(tc.configPath, tc.target)
 		if err != nil {
 			r.Logf(`compose config 解析失败（%v），回退 YAML 直析`, err)
 			var unresolved []string
@@ -177,7 +206,7 @@ func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 			r.Logf(`无镜像需要拉取，跳过`)
 			return nil
 		}
-		cli, err := s.Client()
+		cli, err := tc.target.client()
 		if err != nil {
 			return err
 		}
@@ -212,7 +241,7 @@ func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 // Started 各出现两遍，看起来像容器被建了两次）。
 func taskStepRecreate(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		if err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
+		if err := newComposeRunnerAt(tc.target).runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
 			return fmt.Errorf(`重建容器失败: %v`, err)
 		}
 		r.SetResult(`编排 [%s] 已重建完成`, tc.project)

@@ -28,6 +28,8 @@ import { useContainerStats } from "./useContainerStats";
 
 interface Props {
   project: string; /** 编排项目名称（必填） */
+  /** 项目所属引擎端点（多引擎聚合时必传） */
+  endpoint?: string;
   /** 宿主机映射端口（访问地址条：与「刷新」同排，不再单独占一行） */
   ports?: DockerComposePortLink[];
   /** 系统设置中的访问地址（空则回退当前页面主机） */
@@ -38,6 +40,7 @@ interface Props {
 
 export default function ComposeContainers({
   project,
+  endpoint,
   ports = [],
   accessAddress = "",
   proxyUrls = [],
@@ -57,7 +60,7 @@ export default function ComposeContainers({
     if (!project) return;
     setLoading(true);
     try {
-      const cs = await getDockerComposeContainers(project);
+      const cs = await getDockerComposeContainers(project, endpoint);
       setRows(cs ?? []);
     } catch (e) {
       reportError(e, "加载编排容器");
@@ -65,7 +68,7 @@ export default function ComposeContainers({
     } finally {
       setLoading(false);
     }
-  }, [project]);
+  }, [project, endpoint]);
 
   useEffect(() => {
     setRows([]);

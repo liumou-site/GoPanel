@@ -13,8 +13,13 @@ import "strings"
 // ComposeDirHost 返回编排项目 compose 文件所在目录的宿主机绝对路径。
 // 未找到编排项目时返回空串（不视为错误，前端据此隐藏跳转入口）。
 func (s *Service) ComposeDirHost(project string) (string, error) {
+	return s.ComposeDirHostAt(project, ``)
+}
+
+// ComposeDirHostAt 返回指定引擎上编排项目 compose 文件所在目录的宿主机绝对路径。
+func (s *Service) ComposeDirHostAt(project, endpoint string) (string, error) {
 	if strings.Compare(project, ``) == 0 {
 		return ``, nil
 	}
-	return s.composeDirHost(project)
+	return s.composeDirHostAt(project, endpoint)
 }

@@ -24,16 +24,18 @@ type composeServiceImage struct {
 // （服务级 .env 插值已由 compose 解析）。--project-directory 钉到编排文件
 // 所在目录：.env 按规范与 compose.yaml 同目录，不依赖面板进程的当前工作目录。
 // 命令不可用或输出非 JSON 时报错，由调用方回退 YAML 直析。
-func composeConfigImages(configPath string) ([]string, error) {
-	bin, prefix, err := newComposeRunner().resolveBinary()
+func composeConfigImages(configPath string, target EngineTarget) ([]string, error) {
+	runner := newComposeRunnerAt(target)
+	argv := &RunArgv{sub: []string{
+		`-f`, configPath,
+		`--project-directory`, filepath.Dir(configPath),
+		`config`, `--format`, `json`,
+	}}
+	bin, args, err := runner.build(argv.sub)
 	if err != nil {
 		return nil, err
 	}
-	args := append(append([]string{}, prefix...),
-		`-f`, configPath,
-		`--project-directory`, filepath.Dir(configPath),
-		`config`, `--format`, `json`)
-	out, err := newComposeRunner().run(composeConfigTimeout, bin, args...)
+	out, err := runner.run(composeConfigTimeout, bin, args...)
 	if err != nil {
 		return nil, err
 	}

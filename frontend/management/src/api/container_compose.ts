@@ -1,4 +1,4 @@
-/** Docker 编排项目 API（自 container.ts 拆分） */
+/** Docker 编排项目 API（自 container.ts 拆分，多引擎：列表按 engine 过滤，操作带 endpoint） */
 import { request } from "@/api/client";
 import type {
   DockerComposeDir,
@@ -8,16 +8,22 @@ import type {
 } from "@/types/container/response";
 import type { DockerComposeLogs, DockerLogQuery } from "@/types/container/logs";
 
-/** 编排项目列表 */
-export function getDockerComposeProjects() {
+/** 编排项目列表；engine 非空时只查该引擎类型（留空=全部引擎聚合） */
+export function getDockerComposeProjects(engine = "") {
   return request<DockerComposeItem[]>({
     url: "/manager/container/compose",
     method: "GET",
+    params: { engine: engine || undefined },
   });
 }
 
 /** 创建自定义编排：校验后创建后台任务（写文件 + 拉取镜像 + 启动服务），返回任务 ID */
-export function createDockerCompose(data: { name: string; content: string }) {
+export function createDockerCompose(data: {
+  name: string;
+  content: string;
+  endpoint?: string;
+  engine?: string;
+}) {
   return request<{ name: string; task_id: string }>({
     url: "/manager/container/compose_create",
     method: "POST",
@@ -25,12 +31,16 @@ export function createDockerCompose(data: { name: string; content: string }) {
   });
 }
 
-/** 编排操作（start/stop/down） */
-export function dockerComposeAction(name: string, action: string) {
+/** 编排操作（start/stop/down）；endpoint 为项目所属引擎端点 */
+export function dockerComposeAction(
+  name: string,
+  action: string,
+  endpoint?: string,
+) {
   return request<void>({
     url: "/manager/container/compose_action",
     method: "POST",
-    params: { name, action },
+    params: { name, action, endpoint: endpoint || undefined },
   });
 }
 
@@ -40,11 +50,15 @@ export interface DockerComposeRecreateResult {
   task_id: string;
 }
 
-export function recreateDockerCompose(name: string, pull: boolean) {
+export function recreateDockerCompose(
+  name: string,
+  pull: boolean,
+  endpoint?: string,
+) {
   return request<DockerComposeRecreateResult>({
     url: "/manager/container/compose_recreate",
     method: "POST",
-    data: { name, pull },
+    data: { name, pull, endpoint },
   });
 }
 
@@ -53,6 +67,7 @@ export function deleteDockerCompose(
   name: string,
   removeFiles = false,
   removeDir = false,
+  endpoint?: string,
 ) {
   return request<void>({
     url: "/manager/container/compose_delete",
@@ -61,6 +76,7 @@ export function deleteDockerCompose(
       name,
       remove_files: removeFiles ? 1 : 0,
       remove_dir: removeDir ? 1 : 0,
+      endpoint: endpoint || undefined,
     },
   });
 }
@@ -81,11 +97,11 @@ export interface DockerComposeContainer {
   service: string;
 }
 
-export function getDockerComposeContainers(name: string) {
+export function getDockerComposeContainers(name: string, endpoint?: string) {
   return request<DockerComposeContainer[]>({
     url: "/manager/container/compose_containers",
     method: "GET",
-    params: { name },
+    params: { name, endpoint: endpoint || undefined },
   });
 }
 
@@ -94,56 +110,73 @@ export function saveDockerComposeFile(
   name: string,
   content: string,
   force = false,
+  endpoint?: string,
 ) {
   return request<DockerComposeFile>({
     url: "/manager/container/compose_file",
     method: "PUT",
-    data: { name, content, force },
+    data: { name, content, force, endpoint },
   });
 }
 
 /** 编排项目日志（一次性聚合；实时追踪用 openDockerLogStream） */
-export function getDockerComposeLogs(name: string, opts: DockerLogQuery = {}) {
+export function getDockerComposeLogs(
+  name: string,
+  opts: DockerLogQuery = {},
+  endpoint?: string,
+) {
   return request<DockerComposeLogs>({
     url: "/manager/container/compose_logs",
     method: "GET",
-    params: { name, ...opts },
+    params: { name, endpoint: endpoint || undefined, ...opts },
   });
 }
 
 /** 编排项目环境变量（项目级 .env 文件内容） */
-export function getDockerComposeEnv(name: string) {
+export function getDockerComposeEnv(name: string, endpoint?: string) {
   return request<DockerComposeEnv>({
     url: "/manager/container/compose_env",
     method: "GET",
-    params: { name },
+    params: { name, endpoint: endpoint || undefined },
   });
 }
 
 /** 保存编排项目的 .env 环境变量文件（KEY=VALUE 文本） */
-export function saveDockerComposeEnv(name: string, content: string) {
+export function saveDockerComposeEnv(
+  name: string,
+  content: string,
+  endpoint?: string,
+) {
   return request<DockerComposeEnv>({
     url: "/manager/container/compose_env",
     method: "PUT",
-    data: { name, content },
+    data: { name, content, endpoint },
   });
 }
 
 /** 浏览编排项目所在目录（sub 为相对子路径，默认根） */
-export function listDockerComposeDir(name: string, sub = "") {
+export function listDockerComposeDir(
+  name: string,
+  sub = "",
+  endpoint?: string,
+) {
   return request<DockerComposeDir>({
     url: "/manager/container/compose_dir",
     method: "GET",
-    params: { name, sub },
+    params: { name, sub, endpoint: endpoint || undefined },
   });
 }
 
 /** 读取编排项目目录下指定相对路径的文本文件（只读） */
-export function readDockerComposeFile(name: string, sub: string) {
+export function readDockerComposeFile(
+  name: string,
+  sub: string,
+  endpoint?: string,
+) {
   return request<DockerComposeFileView>({
     url: "/manager/container/compose_file_read",
     method: "GET",
-    params: { name, sub },
+    params: { name, sub, endpoint: endpoint || undefined },
   });
 }
 
@@ -159,20 +192,20 @@ export interface DockerComposeFile {
   task_id?: string;
 }
 
-export function getDockerComposeFile(name: string) {
+export function getDockerComposeFile(name: string, endpoint?: string) {
   return request<DockerComposeFile>({
     url: "/manager/container/compose_file",
     method: "GET",
-    params: { name },
+    params: { name, endpoint: endpoint || undefined },
   });
 }
 
 /** 编排项目目录的宿主机绝对路径（用于跳转文件管理定位） */
-export function getDockerComposeDirHost(name: string) {
+export function getDockerComposeDirHost(name: string, endpoint?: string) {
   return request<{ dir: string }>({
     url: "/manager/container/compose_dir_host",
     method: "GET",
-    params: { name },
+    params: { name, endpoint: endpoint || undefined },
   });
 }
 
@@ -189,10 +222,10 @@ export interface DockerComposePortLink {
 }
 
 /** 查询编排项目宿主机映射端口的访问链接（仅 TCP 固定映射，UDP / 随机端口不返回） */
-export function getDockerComposePorts(name: string) {
+export function getDockerComposePorts(name: string, endpoint?: string) {
   return request<DockerComposePortLink[]>({
     url: "/manager/container/compose_ports",
     method: "GET",
-    params: { project: name },
+    params: { project: name, endpoint: endpoint || undefined },
   });
 }

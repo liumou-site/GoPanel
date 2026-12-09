@@ -1,4 +1,4 @@
-/** 编排项目左侧列表（自 ComposeTab 拆出，控制单文件行数） */
+/** 编排项目左侧列表（自 ComposeTab 拆出，控制单文件行数）：引擎筛选 + 归属标签 */
 import { useState } from "react";
 import { Button, Card, Empty, Input, Space, Tag } from "antd";
 import {
@@ -9,20 +9,35 @@ import {
 import type { DockerComposeItem } from "@/types/container/response";
 import { formatRelativeTime } from "@/utils/format";
 import { statusMeta } from "./composeMeta";
+import EngineFilterSelect from "./EngineFilterSelect";
+import { ENGINE_LABELS } from "./engineFilterOptions";
 
 interface Props {
   projects: DockerComposeItem[];
+  /** 选中项目主键：endpoint::name（无 endpoint 时退化为 name） */
   selected: string;
   loading: boolean;
-  onSelect: (name: string) => void;
+  engine: string;
+  onEngineChange: (value: string) => void;
+  onSelect: (key: string) => void;
   onRefresh: () => void;
   onCreate: () => void;
+}
+
+/** 编排项目主键：同名项目可能同时存在于不同引擎，不能只用 name。 */
+export function composeProjectKey(p: {
+  name: string;
+  endpoint?: string;
+}): string {
+  return p.endpoint ? `${p.endpoint}::${p.name}` : p.name;
 }
 
 export default function ComposeProjectList({
   projects,
   selected,
   loading,
+  engine,
+  onEngineChange,
   onSelect,
   onRefresh,
   onCreate,
@@ -68,13 +83,18 @@ export default function ComposeProjectList({
         </Space>
       }
     >
+      <EngineFilterSelect
+        value={engine}
+        onChange={onEngineChange}
+        placeholder="全部引擎"
+      />
       <Input
         allowClear
         prefix={<SearchOutlined />}
         placeholder="搜索编排项目名称 / 状态"
         value={keyword}
         onChange={(e) => setKeyword(e.target.value)}
-        style={{ marginBottom: 10 }}
+        style={{ marginTop: 10, marginBottom: 10 }}
       />
       {visible.length === 0 && !loading && (
         <Empty description={query ? "未找到匹配的编排项目" : "暂无编排项目"} />
@@ -84,11 +104,15 @@ export default function ComposeProjectList({
           color: "default",
           label: p.status,
         };
-        const active = selected === p.name;
+        const key = composeProjectKey(p);
+        const active = selected === key;
+        const engineLabel = p.engine
+          ? ENGINE_LABELS[p.engine as keyof typeof ENGINE_LABELS] || p.engine
+          : "";
         return (
           <div
-            key={p.name}
-            onClick={() => onSelect(p.name)}
+            key={key}
+            onClick={() => onSelect(key)}
             style={{
               padding: "10px 12px",
               marginBottom: 8,
@@ -104,9 +128,17 @@ export default function ComposeProjectList({
               {p.created_at > 0 &&
                 ` · 更新于 ${formatRelativeTime(p.created_at)}`}
             </div>
-            <Tag color={meta.color} style={{ marginTop: 6 }}>
-              {meta.label}（{p.running_count}/{p.container_count}）
-            </Tag>
+            <Space size={4} wrap style={{ marginTop: 6 }}>
+              <Tag color={meta.color}>
+                {meta.label}（{p.running_count}/{p.container_count}）
+              </Tag>
+              {engineLabel && (
+                <Tag color="blue">
+                  {engineLabel}
+                  {p.owner ? `（${p.owner}）` : ""}
+                </Tag>
+              )}
+            </Space>
           </div>
         );
       })}

@@ -28,10 +28,15 @@ type ComposeDirView struct {
 
 // ListComposeDir 浏览编排项目目录（sub 为相对子路径，禁止逃逸到项目目录之外）。
 func (s *Service) ListComposeDir(project, sub string) (*ComposeDirView, error) {
+	return s.ListComposeDirAt(project, sub, ``)
+}
+
+// ListComposeDirAt 浏览指定引擎上编排项目的目录。
+func (s *Service) ListComposeDirAt(project, sub, endpoint string) (*ComposeDirView, error) {
 	if strings.Compare(strings.TrimSpace(project), ``) == 0 {
 		return nil, fmt.Errorf(`项目名不能为空`)
 	}
-	root, err := s.composeDirHost(project)
+	root, err := s.composeDirHostAt(project, endpoint)
 	if err != nil {
 		return nil, err
 	}
@@ -82,10 +87,15 @@ type ReadComposeFileView struct {
 
 // ReadComposeFile 读取编排项目目录下指定相对路径的文本文件（大小受限）。
 func (s *Service) ReadComposeFile(project, sub string) (*ReadComposeFileView, error) {
+	return s.ReadComposeFileAt(project, sub, ``)
+}
+
+// ReadComposeFileAt 读取指定引擎上编排项目目录内的文本文件。
+func (s *Service) ReadComposeFileAt(project, sub, endpoint string) (*ReadComposeFileView, error) {
 	if strings.Compare(strings.TrimSpace(project), ``) == 0 {
 		return nil, fmt.Errorf(`项目名不能为空`)
 	}
-	root, err := s.composeDirHost(project)
+	root, err := s.composeDirHostAt(project, endpoint)
 	if err != nil {
 		return nil, err
 	}

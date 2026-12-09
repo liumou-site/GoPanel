@@ -137,19 +137,33 @@ func (s *Service) validateComposeCreate(name, content string) (string, error) {
 // 解析镜像 → 拉取 → up -d），返回任务 ID 供弹窗与任务中心轮询。
 // 同名编排的并发创建由任务防重入（ResourceUuid=项目名）约束。
 func (s *Service) CreateCompose(name, content string) (string, error) {
+	return s.CreateComposeAt(name, content, ``)
+}
+
+// CreateComposeAt 在指定引擎上创建自定义编排（默认引擎留空）。
+func (s *Service) CreateComposeAt(name, content, endpoint string) (string, error) {
+	return s.CreateComposeFor(name, content, endpoint, ``)
+}
+
+// CreateComposeFor 按「端点优先、引擎类型兜底」确定新建编排的目标引擎。
+func (s *Service) CreateComposeFor(name, content, endpoint, engine string) (string, error) {
 	name, err := s.validateComposeCreate(name, content)
 	if err != nil {
 		return ``, err
 	}
-	if _, _, err := newComposeRunner().resolveBinary(); err != nil {
+	target, err := s.resolveCreateTarget(endpoint, engine)
+	if err != nil {
+		return ``, err
+	}
+	if _, _, err := newComposeRunnerAt(target).resolveBinary(); err != nil {
 		return ``, fmt.Errorf(`宿主环境缺少可用的 compose 命令，无法创建编排`)
 	}
-	tc := &composeTaskContext{project: name, content: content, configPath: composeCustomPath(name)}
+	tc := &composeTaskContext{project: name, content: content, configPath: composeCustomPath(name), target: target}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
 		Type:         taskdata.TypeDocker,
 		Operate:      taskdata.OperateComposeCreate,
 		Name:         fmt.Sprintf(`创建编排 [%s]`, name),
-		ResourceUuid: name,
+		ResourceUuid: composeTaskKey(target.Endpoint, name),
 	},
 		tasksvc.Step{Name: `写入编排文件`, Fn: taskStepCreateComposeDir(tc)},
 		tasksvc.Step{Name: `解析镜像清单`, Fn: taskStepResolveImages(tc)},
@@ -179,7 +193,7 @@ func taskStepCreateComposeDir(tc *composeTaskContext) tasksvc.StepFunc {
 // 再回放一遍会让每一行出现两次（与 compose_task.go 的 taskStepRecreate 同坑）。
 func taskStepUpCreate(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		if err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
+		if err := newComposeRunnerAt(tc.target).runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
 			return fmt.Errorf(`启动服务失败: %v`, err)
 		}
 		r.SetResult(`编排 [%s] 创建完成`, tc.project)

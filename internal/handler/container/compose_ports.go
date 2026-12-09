@@ -17,6 +17,7 @@ import (
 // @Tags container
 // @Produce json
 // @Param project query string true "编排项目名"
+// @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/compose_ports [get]
 func (h *Handler) ComposePorts(c *gin.Context) {
@@ -25,7 +26,7 @@ func (h *Handler) ComposePorts(c *gin.Context) {
 		response.BadRequest(c, "项目名不能为空")
 		return
 	}
-	rows, err := h.svc.ComposeAccessPorts(project)
+	rows, err := h.svc.ComposeAccessPortsAt(project, c.Query(`endpoint`))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询编排访问端口失败")
