@@ -28,6 +28,8 @@ type containerEngineOverview struct {
 	RequiresChoice bool `json:"requires_choice"`
 	// UserEngines 显式纳管的用户级（非 root）Kiri / Podman 引擎。
 	UserEngines []settingsdata.UserEngine `json:"user_engines"`
+	// RemoteEngines 显式纳管的远程（tcp）引擎。
+	RemoteEngines []settingsdata.RemoteEngine `json:"remote_engines"`
 }
 
 // ContainerEngineGet 读取容器引擎设置。
@@ -45,6 +47,7 @@ func (h *Handler) ContainerEngineGet(c *gin.Context) {
 		Engines:         containersettings.DetectEngines(),
 		RequiresChoice:  containersettings.RequiresEngineChoice(),
 		UserEngines:     containersettings.UserEnginesGet().Engines,
+		RemoteEngines:   containersettings.RemoteEnginesGet().Engines,
 	})
 }
 
@@ -80,7 +83,10 @@ func (h *Handler) ContainerEngineSave(c *gin.Context) {
 			response.BadRequest(c, `引擎不可达：`+probe.Message)
 			return
 		}
-		if strings.Compare(probe.Kind, ``) != 0 && strings.Compare(req.Kind, ``) != 0 && !strings.EqualFold(probe.Kind, req.Kind) {
+		// 远程 tcp 端点可能是对端适配桥，探测到的类型未必等于管理员标记的类型，
+		// 只要可达就按标记纳管；本机端点仍做严格匹配，避免归属串台。
+		if !containersettings.IsRemoteEndpoint(probeEndpoint) &&
+			strings.Compare(probe.Kind, ``) != 0 && strings.Compare(req.Kind, ``) != 0 && !strings.EqualFold(probe.Kind, req.Kind) {
 			response.BadRequest(c, `引擎类型与端点不匹配：选择的是 `+req.Kind+`，端点实际是 `+probe.Kind)
 			return
 		}

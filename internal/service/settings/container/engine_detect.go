@@ -75,6 +75,17 @@ func DetectEngines() []settingsdata.EngineCandidate {
 			appendCandidate(candidate)
 		}
 	}
+	// 显式纳管的远程引擎：tcp 端点不做存在性检查，可达性由 Probe 按需探测。
+	for _, remote := range RemoteEnginesGet().Engines {
+		appendCandidate(settingsdata.EngineCandidate{
+			Kind:       remote.Kind,
+			Label:      remote.Label,
+			Endpoint:   remote.Endpoint,
+			Owner:      RemoteEngineHost(remote.Endpoint),
+			Exists:     true,
+			Accessible: true,
+		})
+	}
 	return out
 }
 

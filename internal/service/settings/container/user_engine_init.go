@@ -114,19 +114,6 @@ func userRuntimeDir(uid string) string {
 	return filepath.Join(`/run/user`, uid)
 }
 
-// initUserPodman 启动 rootless Podman 的 systemd socket。
-func initUserPodman(u *user.User, runtimeDir string) error {
-	out, err := userInitRunAsTarget(u, runtimeDir, `systemctl`, `--user`, `enable`, `--now`, `podman.socket`)
-	if err != nil {
-		return fmt.Errorf(`以用户 %s 启动 podman.socket 失败：%v%s`, u.Username, err, userInitOutputSuffix(out))
-	}
-	socket := filepath.Join(runtimeDir, `podman`, `podman.sock`)
-	if err := userInitWaitForSock(socket, userInitSocketTimeout); err != nil {
-		return fmt.Errorf(`podman.socket 已启动但端点 %s 未就绪：%v`, socket, err)
-	}
-	return nil
-}
-
 // initUserKiri 写入用户级 kiri.service 并启动。
 func initUserKiri(u *user.User, runtimeDir string) error {
 	binary, err := userInitLookPath(`kiri`)
@@ -162,13 +149,17 @@ func kiriUserUnitPath(u *user.User) string {
 
 // ensureKiriUserUnit 单元不存在时写入（不覆盖既有文件，尊重用户自定义）。
 func ensureKiriUserUnit(u *user.User, path, binary string) (bool, error) {
+	return ensureUserUnit(u, path, fmt.Sprintf(kiriUserUnitTemplate, binary))
+}
+
+// ensureUserUnit 写入用户级 systemd 单元：已存在时不覆盖，目录按需创建并归属目标用户。
+func ensureUserUnit(u *user.User, path, content string) (bool, error) {
 	if info, err := os.Stat(path); err == nil && !info.IsDir() {
 		return false, nil
 	}
 	if err := ensureDirOwnedBy(u, filepath.Dir(path)); err != nil {
 		return false, fmt.Errorf(`创建用户级 systemd 目录失败：%v`, err)
 	}
-	content := fmt.Sprintf(kiriUserUnitTemplate, binary)
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil { // #nosec G306 -- 用户级 unit 规范 0644
 		return false, fmt.Errorf(`写入 %s 失败：%v`, path, err)
 	}

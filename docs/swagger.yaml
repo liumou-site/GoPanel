@@ -12470,6 +12470,57 @@ paths:
       summary: 测试容器引擎连接
       tags:
       - settings
+  /manager/settings/container_engine/remote_engines:
+    delete:
+      consumes:
+      - application/json
+      description: 按端点解除纳管，不停止远端服务
+      parameters:
+      - description: 引擎端点
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 端点未纳管
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 移除远程容器引擎
+      tags:
+      - settings
+    post:
+      consumes:
+      - application/json
+      description: 校验 tcp 端点并探测连通性后纳管，纳管后可设为默认引擎
+      parameters:
+      - description: 引擎名称、类型与 tcp 端点
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data 为纳管条目）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误 / 引擎不可达
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 添加远程容器引擎
+      tags:
+      - settings
   /manager/settings/container_engine/user_engines:
     delete:
       consumes:

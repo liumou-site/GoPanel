@@ -46,6 +46,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`/container_engine/users`, h.ContainerEngineUsers)
 	g.POST(`/container_engine/user_engines`, h.ContainerEngineUserAdd)
 	g.DELETE(`/container_engine/user_engines`, h.ContainerEngineUserRemove)
+	g.POST(`/container_engine/remote_engines`, h.ContainerEngineRemoteAdd)
+	g.DELETE(`/container_engine/remote_engines`, h.ContainerEngineRemoteRemove)
 	g.GET(`/store`, h.StoreSettingsGet)
 	g.POST(`/store`, h.StoreSettingsSave)
 	g.GET(`/github_accel`, h.GithubAccelGet)

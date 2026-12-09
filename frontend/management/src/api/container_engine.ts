@@ -7,6 +7,7 @@ import type {
   ContainerEngineProbe,
   ContainerEngineSettings,
   DockerRuntimeState,
+  RemoteEngineEntry,
   SaveContainerEngineParams,
   UserEngineEntry,
 } from "@/types/manager/settings/container_engine";
@@ -69,6 +70,28 @@ export function addUserContainerEngine(input: {
 export function removeUserContainerEngine(endpoint: string) {
   return request<void>({
     url: "/manager/settings/container_engine/user_engines",
+    method: "DELETE",
+    data: { endpoint },
+  });
+}
+
+/** 添加远程（tcp）容器引擎；添加前服务端会探测连通性 */
+export function addRemoteContainerEngine(input: {
+  label: string;
+  kind: ContainerEngineKind;
+  endpoint: string;
+}): Promise<RemoteEngineEntry> {
+  return request<RemoteEngineEntry>({
+    url: "/manager/settings/container_engine/remote_engines",
+    method: "POST",
+    data: input,
+  });
+}
+
+/** 移除远程引擎纳管（仅解除绑定，不影响远端服务） */
+export function removeRemoteContainerEngine(endpoint: string) {
+  return request<void>({
+    url: "/manager/settings/container_engine/remote_engines",
     method: "DELETE",
     data: { endpoint },
   });

@@ -2,8 +2,10 @@
 package container
 
 import (
+	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strings"
@@ -18,6 +20,11 @@ func stubUserInit(t *testing.T) *[]string {
 	oldRun, oldAsTarget := userInitRunCommand, userInitRunAsTarget
 	oldDir, oldSock, oldLook := userInitWaitForDir, userInitWaitForSock, userInitLookPath
 	oldEuid := userInitGeteuid
+	oldPodmanPaths := userInitPodmanUnitPaths
+	unitDir := t.TempDir()
+	userInitPodmanUnitPaths = func(*user.User) (string, string) {
+		return filepath.Join(unitDir, `podman.socket`), filepath.Join(unitDir, `podman.service`)
+	}
 	userInitRunCommand = func(name string, args ...string) (string, error) {
 		calls = append(calls, name+` `+strings.Join(args, ` `))
 		return ``, nil
@@ -34,6 +41,7 @@ func stubUserInit(t *testing.T) *[]string {
 		userInitRunCommand, userInitRunAsTarget = oldRun, oldAsTarget
 		userInitWaitForDir, userInitWaitForSock, userInitLookPath = oldDir, oldSock, oldLook
 		userInitGeteuid = oldEuid
+		userInitPodmanUnitPaths = oldPodmanPaths
 	})
 	return &calls
 }
@@ -154,5 +162,88 @@ func TestWaitForUnixSocketPath(t *testing.T) {
 	}
 	if err := waitForUnixSocketPath(filepath.Join(dir, `missing.sock`), 50*time.Millisecond); err == nil {
 		t.Fatal("不存在的 socket 应超时报错")
+	}
+}
+
+// TestInitUserPodmanMissingUnit 单元不存在时生成用户级 podman 单元并重试 enable。
+func TestInitUserPodmanMissingUnit(t *testing.T) {
+	calls := stubUserInit(t)
+	dir := t.TempDir()
+	socketPath := filepath.Join(dir, `podman.socket`)
+	servicePath := filepath.Join(dir, `podman.service`)
+	userInitPodmanUnitPaths = func(*user.User) (string, string) { return socketPath, servicePath }
+
+	enableAttempts := 0
+	userInitRunAsTarget = func(u *user.User, runtimeDir, name string, args ...string) (string, error) {
+		*calls = append(*calls, name+` `+strings.Join(args, ` `))
+		if strings.Contains(strings.Join(args, ` `), `enable --now podman.socket`) {
+			enableAttempts++
+			if enableAttempts == 1 {
+				return `Failed to enable unit: Unit podman.socket does not exist`, fmt.Errorf(`exit status 1`)
+			}
+		}
+		return ``, nil
+	}
+	u := &user.User{Username: `tester`, Uid: `1002`, Gid: `1002`, HomeDir: dir}
+	if err := initUserPodman(u, `/run/user/1002`); err != nil {
+		t.Fatalf("单元缺失时应自动生成: %v", err)
+	}
+	if enableAttempts != 2 {
+		t.Fatalf("enable 应重试一次，实际次数 %d", enableAttempts)
+	}
+	joined := strings.Join(*calls, "\n")
+	if strings.Count(joined, `daemon-reload`) != 1 || strings.Count(joined, `enable --now podman.socket`) != 2 {
+		t.Fatalf("命令序列不符：\n%s", joined)
+	}
+	socketBody, err := os.ReadFile(socketPath)
+	if err != nil || !strings.Contains(string(socketBody), `/run/user/1002/podman/podman.sock`) {
+		t.Fatalf("socket 单元内容错误: %s err=%v", socketBody, err)
+	}
+	serviceBody, err := os.ReadFile(servicePath)
+	if err != nil || !strings.Contains(string(serviceBody), `/usr/bin/podman system service --time=0`) {
+		t.Fatalf("service 单元内容错误: %s err=%v", serviceBody, err)
+	}
+
+	// 既有单元不覆盖，也不重复 daemon-reload。
+	if err := os.WriteFile(socketPath, []byte("custom\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := initUserPodman(u, `/run/user/1002`); err != nil {
+		t.Fatalf("二次初始化应成功: %v", err)
+	}
+	if body, _ := os.ReadFile(socketPath); strings.Compare(string(body), "custom\n") != 0 {
+		t.Fatalf("既有单元被覆盖: %s", body)
+	}
+	if strings.Count(strings.Join(*calls, "\n"), `daemon-reload`) != 1 {
+		t.Fatal("既有单元不应重复 daemon-reload")
+	}
+}
+
+// TestInitUserPodmanMissingBinary 没有安装 podman 时给出可操作提示。
+func TestInitUserPodmanMissingBinary(t *testing.T) {
+	stubUserInit(t)
+	userInitRunAsTarget = func(u *user.User, runtimeDir, name string, args ...string) (string, error) {
+		return `Failed to enable unit: Unit podman.socket does not exist`, fmt.Errorf(`exit status 1`)
+	}
+	userInitLookPath = func(string) (string, error) { return ``, exec.ErrNotFound }
+	err := initUserPodman(&user.User{Username: `tester`, HomeDir: t.TempDir()}, `/run/user/1002`)
+	if err == nil || !strings.Contains(err.Error(), `未安装 podman`) {
+		t.Fatalf("应提示未安装 podman，实际 %v", err)
+	}
+}
+
+// TestUserInitUnitMissing systemd 单元缺失输出的识别。
+func TestUserInitUnitMissing(t *testing.T) {
+	for _, tc := range []struct {
+		out  string
+		want bool
+	}{
+		{out: `Failed to enable unit: Unit podman.socket does not exist`, want: true},
+		{out: `Failed to enable unit: File podman.socket: No such file or directory`, want: true},
+		{out: `Failed to enable unit: Access denied`, want: false},
+	} {
+		if got := userInitUnitMissing(tc.out); got != tc.want {
+			t.Fatalf("%q: got %v want %v", tc.out, got, tc.want)
+		}
 	}
 }

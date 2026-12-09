@@ -12090,6 +12090,84 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/settings/container_engine/remote_engines": {
+            "post": {
+                "description": "校验 tcp 端点并探测连通性后纳管，纳管后可设为默认引擎",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "添加远程容器引擎",
+                "parameters": [
+                    {
+                        "description": "引擎名称、类型与 tcp 端点",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为纳管条目）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 引擎不可达",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "按端点解除纳管，不停止远端服务",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "移除远程容器引擎",
+                "parameters": [
+                    {
+                        "description": "引擎端点",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "端点未纳管",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/settings/container_engine/user_engines": {
             "post": {
                 "description": "选择已有系统用户并按约定推导端点（Kiri：\u003chome\u003e/.kiri/run/docker.sock；Podman：/run/user/\u003cuid\u003e/podman/podman.sock）；添加前探测连通性，未运行时以该用户自动初始化用户级服务（Kiri：kiri.service；Podman：linger + podman.socket）后重新探测再纳管",
