@@ -10,6 +10,7 @@
 package firewall
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -126,7 +127,7 @@ func (s *ForwardService) probePortStatesLocked(
 			Status:    classifySrcPort(running, occupant, occupied),
 			CheckedAt: now,
 		}
-		if state.Status == firewalldata.SrcPortConflict {
+		if strings.Compare(state.Status, firewalldata.SrcPortConflict) == 0 {
 			state.Occupant = occupant
 		}
 		s.portStates.put(m.Uuid, state)

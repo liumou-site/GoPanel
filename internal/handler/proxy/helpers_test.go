@@ -1,6 +1,9 @@
 package proxy
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestConfigSyncTypeOf(t *testing.T) {
 	cases := []struct {
@@ -15,7 +18,7 @@ func TestConfigSyncTypeOf(t *testing.T) {
 		{"NGINX", "caddy"}, // 严格匹配
 	}
 	for _, tc := range cases {
-		if got := configSyncTypeOf(tc.in); got != tc.want {
+		if got := configSyncTypeOf(tc.in); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("configSyncTypeOf(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}
@@ -23,11 +26,11 @@ func TestConfigSyncTypeOf(t *testing.T) {
 
 func TestStrPtr(t *testing.T) {
 	p := strPtr("hello")
-	if p == nil || *p != "hello" {
+	if p == nil || strings.Compare(*p, "hello") != 0 {
 		t.Fatalf("strPtr() = %v", p)
 	}
 	empty := strPtr("")
-	if empty == nil || *empty != "" {
+	if empty == nil || strings.Compare(*empty, "") != 0 {
 		t.Fatal("空串也应返回非 nil 指针")
 	}
 }

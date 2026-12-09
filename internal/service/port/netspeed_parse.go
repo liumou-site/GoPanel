@@ -24,7 +24,7 @@ func parseSSOutput(text string) []speedConn {
 	out := []speedConn{}
 	var current *speedConn
 	for _, line := range strings.Split(text, "\n") {
-		if strings.TrimSpace(line) == `` {
+		if strings.Compare(strings.TrimSpace(line), ``) == 0 {
 			continue
 		}
 		indented := line[0] == ' ' || line[0] == '\t'

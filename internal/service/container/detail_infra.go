@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"sort"
+	"strings"
 
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/api/types/volume"
@@ -161,7 +162,7 @@ func applyVolumeUsage(d *VolumeDetail, items []volume.Volume) {
 	}
 	for i := range items {
 		item := &items[i]
-		if item.Name != d.Name || item.UsageData == nil {
+		if strings.Compare(item.Name, d.Name) != 0 || item.UsageData == nil {
 			continue
 		}
 		d.RefCount = item.UsageData.RefCount

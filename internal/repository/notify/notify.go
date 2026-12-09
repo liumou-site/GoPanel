@@ -2,6 +2,8 @@
 package notify
 
 import (
+	"strings"
+
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 
@@ -119,7 +121,7 @@ func buildQueryOf(dbx *gorm.DB, query *notifydata.QueryRequest) *gorm.DB {
 	if query == nil {
 		return tx
 	}
-	if query.Level != `` {
+	if strings.Compare(query.Level, ``) != 0 {
 		tx = tx.Where(`level = ?`, query.Level)
 	}
 	switch query.Read {

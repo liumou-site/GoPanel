@@ -8,7 +8,11 @@
 // 会话记录只保存「谁、何时、连了哪台机、用了哪个账号」，不保存任何凭据。
 package bastion
 
-import "cnb.cool/liumou178/GoPanel/internal/util"
+import (
+	"strings"
+
+	"cnb.cool/liumou178/GoPanel/internal/util"
+)
 
 // 会话状态取值
 const (
@@ -70,7 +74,7 @@ func (m *Session) Duration() int64 {
 }
 
 // IsOnline 会话是否仍在进行中
-func (m *Session) IsOnline() bool { return m.Status == SessionStatusOnline }
+func (m *Session) IsOnline() bool { return strings.EqualFold(m.Status, SessionStatusOnline) }
 
 // SessionQuery 会话记录查询参数
 type SessionQuery struct {

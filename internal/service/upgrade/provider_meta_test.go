@@ -2,6 +2,7 @@ package upgrade
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -34,10 +35,10 @@ func mustDecode(t *testing.T, body string) []apiRelease {
 func TestParseDevReleaseMetaPrefersAssetTime(t *testing.T) {
 	// 附件（本机架构升级包）的更新时间优先于 Release 自身的更新时间
 	meta := parseDevReleaseMeta(mustDecode(t, devReleaseJSON), "GoPanel-linux-amd64.tar.gz")
-	if meta.Tag != "dev" {
+	if strings.Compare(meta.Tag, "dev") != 0 {
 		t.Fatalf("应定位 dev 发布，实际 %q", meta.Tag)
 	}
-	if meta.TimeSource != timeSourceAsset {
+	if strings.Compare(meta.TimeSource, timeSourceAsset) != 0 {
 		t.Fatalf("时间来源应为 asset，实际 %q", meta.TimeSource)
 	}
 	want := time.Date(2026, 9, 30, 7, 19, 46, 0, time.UTC)
@@ -58,7 +59,7 @@ func TestParseDevReleaseMetaFallsBackToReleaseTime(t *testing.T) {
   }
 ]`
 	meta := parseDevReleaseMeta(mustDecode(t, noAssets), "GoPanel-linux-amd64.tar.gz")
-	if meta.TimeSource != timeSourceRelease {
+	if strings.Compare(meta.TimeSource, timeSourceRelease) != 0 {
 		t.Fatalf("时间来源应为 release，实际 %q", meta.TimeSource)
 	}
 	want := time.Date(2026, 9, 30, 4, 37, 12, 0, time.UTC)
@@ -71,7 +72,7 @@ func TestParseDevReleaseMetaUsesEarliestArchAsset(t *testing.T) {
 	// 判据取全部架构附件里**最早**的上传完成时刻：上传顺序不定且单附件可能
 	// 停滞（实测 amd64 比arm 晚约 38 分钟），最早的一个最接近构建完成时刻
 	meta := parseDevReleaseMeta(mustDecode(t, devReleaseJSON), "GoPanel-linux-amd64.tar.gz")
-	if meta.TimeSource != timeSourceAsset {
+	if strings.Compare(meta.TimeSource, timeSourceAsset) != 0 {
 		t.Fatalf("时间来源应为 asset，实际 %q", meta.TimeSource)
 	}
 	// devReleaseJSON 的架构附件：amd64 07:19:46 —— 单附件场景取它自身
@@ -101,7 +102,7 @@ func TestParseDevReleaseMetaUsesEarliestArchAsset(t *testing.T) {
 
 func TestParseDevReleaseMetaNoDevRelease(t *testing.T) {
 	meta := parseDevReleaseMeta(mustDecode(t, `[{"tag_name":"v5.4.1"}]`), "GoPanel-linux-amd64.tar.gz")
-	if meta.Tag != "" {
+	if strings.Compare(meta.Tag, "") != 0 {
 		t.Fatalf("无 dev 发布时 Tag 应为空，实际 %q", meta.Tag)
 	}
 }
@@ -109,7 +110,7 @@ func TestParseDevReleaseMetaNoDevRelease(t *testing.T) {
 func TestParseDevReleaseMetaMissingTimestamps(t *testing.T) {
 	// 附件与 Release 都没有可用时间戳时返回零值时间（调用方提示「无法判断」）
 	meta := parseDevReleaseMeta(mustDecode(t, `[{"tag_name":"dev","assets":[{"name":"GoPanel-linux-amd64.tar.gz"}]}]`), "GoPanel-linux-amd64.tar.gz")
-	if meta.Tag != "dev" {
+	if strings.Compare(meta.Tag, "dev") != 0 {
 		t.Fatalf("应定位 dev 发布，实际 %q", meta.Tag)
 	}
 	if !meta.Time.IsZero() {

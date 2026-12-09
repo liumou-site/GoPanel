@@ -3,6 +3,7 @@ package kv
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	kvdata "cnb.cool/liumou178/GoPanel/internal/model/kv"
@@ -56,7 +57,7 @@ func TestKVCRUD(t *testing.T) {
 		t.Fatal("创建后应回填 ID")
 	}
 	got, err := repo.GetByKey("system", "system.cors")
-	if err != nil || got.Value != `{"enabled":true}` {
+	if err != nil || strings.Compare(got.Value, `{"enabled":true}`) != 0 {
 		t.Fatalf("GetByKey 异常: %+v %v", got, err)
 	}
 
@@ -66,7 +67,7 @@ func TestKVCRUD(t *testing.T) {
 		t.Fatalf("更新失败: %v", err)
 	}
 	got2, _ := repo.GetByKey("system", "system.cors")
-	if got2.Value != `{"enabled":false}` {
+	if strings.Compare(got2.Value, `{"enabled":false}`) != 0 {
 		t.Fatalf("更新未生效: %+v", got2)
 	}
 
@@ -101,7 +102,7 @@ func TestKVNotFoundSemantics(t *testing.T) {
 	if row, err := repo.GetByKeyOptional(`nodeagent`, `apikey`); err != nil || row != nil {
 		t.Fatalf("GetByKeyOptional 未找到应返回 (nil, nil)，实际: %+v %v", row, err)
 	}
-	if value, ok, err := repo.GetValue(`nodeagent`, `node_uuid`); err != nil || ok || value != `` {
+	if value, ok, err := repo.GetValue(`nodeagent`, `node_uuid`); err != nil || ok || strings.Compare(value, ``) != 0 {
 		t.Fatalf("GetValue 未找到应返回 (\"\", false, nil)，实际: %q %v %v", value, ok, err)
 	}
 }
@@ -113,7 +114,7 @@ func TestKVListToMap(t *testing.T) {
 		{Key: "b", Value: "2"},
 	}
 	m := repo.ListToMap(rows)
-	if m["a"].Value != "1" || m["b"].Value != "2" {
+	if strings.Compare(m["a"].Value, "1") != 0 || strings.Compare(m["b"].Value, "2") != 0 {
 		t.Fatalf("ListToMap 异常: %+v", m)
 	}
 }

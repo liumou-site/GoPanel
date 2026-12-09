@@ -158,7 +158,7 @@ func levelForMount(m mountEntry) (string, string) {
 
 // isIgnoredFstabType 判断 fstab 项是否本就不该参与「未挂载」告警。
 func isIgnoredFstabType(fsType string) bool {
-	return pseudoFS[fsType] || fsType == `swap`
+	return pseudoFS[fsType] || strings.Compare(fsType, `swap`) == 0
 }
 
 // countDiskMounts 统计需要持久化的挂载点数量（用于 OK 文案）。

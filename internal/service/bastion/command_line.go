@@ -150,7 +150,7 @@ func (b *lineBuffer) take() string {
 
 // appendLine 归集一条非空命令行（单字符行不算命令，多为误触回车）。
 func (b *lineBuffer) appendLine(line string) {
-	if line == `` || len(line) < 2 {
+	if strings.Compare(line, ``) == 0 || len(line) < 2 {
 		return
 	}
 	b.out = append(b.out, line)

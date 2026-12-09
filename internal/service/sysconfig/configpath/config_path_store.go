@@ -43,7 +43,7 @@ func loadConfigPathData() *configPathData {
 		stored := &configPathData{}
 		if jerr := json.Unmarshal([]byte(raw), stored); jerr == nil {
 			for key, value := range stored.Paths {
-				if strings.TrimSpace(value) != `` {
+				if strings.Compare(strings.TrimSpace(value), ``) != 0 {
 					data.Paths[key] = value
 				}
 			}

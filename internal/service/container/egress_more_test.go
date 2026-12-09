@@ -50,9 +50,9 @@ type egressInspectSpec struct {
 // 运行中的容器默认给一个非零 PID，非 Docker 引擎需要用它进入 netns。
 func egressInspect(spec egressInspectSpec) *mobycontainer.InspectResponse {
 	networks := map[string]*network.EndpointSettings{}
-	if spec.networkID != `` {
+	if strings.Compare(spec.networkID, ``) != 0 {
 		ep := &network.EndpointSettings{NetworkID: spec.networkID}
-		if spec.ipv4 != `` {
+		if strings.Compare(spec.ipv4, ``) != 0 {
 			ep.IPAddress = netip.MustParseAddr(spec.ipv4)
 		}
 		networks[`bridge`] = ep
@@ -82,10 +82,10 @@ func mountEgressNetwork(f *fakeEngine, id, driver string) {
 
 // TestEgressPolicyRef 有当前容器 ID 时优先按 ID 定位，否则回退名称。
 func TestEgressPolicyRef(t *testing.T) {
-	if got := egressPolicyRef(containerdata.EgressPolicy{ContainerID: ` cid `, ContainerName: `web`}); got != `cid` {
+	if got := egressPolicyRef(containerdata.EgressPolicy{ContainerID: ` cid `, ContainerName: `web`}); strings.Compare(got, `cid`) != 0 {
 		t.Fatalf(`应优先使用容器 ID: %q`, got)
 	}
-	if got := egressPolicyRef(containerdata.EgressPolicy{ContainerID: `  `, ContainerName: `web`}); got != `web` {
+	if got := egressPolicyRef(containerdata.EgressPolicy{ContainerID: `  `, ContainerName: `web`}); strings.Compare(got, `web`) != 0 {
 		t.Fatalf(`无 ID 时应回退名称: %q`, got)
 	}
 }
@@ -133,10 +133,10 @@ func TestEgressSimpleHelpers(t *testing.T) {
 	if !inspectRunning(&mobycontainer.InspectResponse{State: &mobycontainer.State{Running: true}}) {
 		t.Fatal(`Running=true 应判定为运行中`)
 	}
-	if got := egressContainerName(&mobycontainer.InspectResponse{Name: ` /web `}); got != `web` {
+	if got := egressContainerName(&mobycontainer.InspectResponse{Name: ` /web `}); strings.Compare(got, `web`) != 0 {
 		t.Fatalf(`容器名称规范化异常: %q`, got)
 	}
-	if got := egressContainerName(&mobycontainer.InspectResponse{}); got != `` {
+	if got := egressContainerName(&mobycontainer.InspectResponse{}); strings.Compare(got, ``) != 0 {
 		t.Fatalf(`空名称应返回空串: %q`, got)
 	}
 	for endpoint, want := range map[string]bool{
@@ -149,7 +149,7 @@ func TestEgressSimpleHelpers(t *testing.T) {
 			t.Fatalf(`isLocalEgressEndpoint(%q) = %v，期望 %v`, endpoint, got, want)
 		}
 	}
-	if got := egressMessage(false, egressIPs{}); got != `策略已保存，容器启动后自动生效` {
+	if got := egressMessage(false, egressIPs{}); strings.Compare(got, `策略已保存，容器启动后自动生效`) != 0 {
 		t.Fatalf(`停止容器提示异常: %q`, got)
 	}
 	if got := egressMessage(true, egressIPs{v4: []string{`10.0.0.1`}}); !strings.Contains(got, `仅按 IPv4`) {
@@ -192,7 +192,7 @@ func TestValidateEgressNetworks(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := validateEgressNetworks(context.Background(), cli, tc.inspect)
-			if tc.wantErr == `` {
+			if strings.Compare(tc.wantErr, ``) == 0 {
 				if err != nil {
 					t.Fatalf(`合法网络不应报错: %v`, err)
 				}
@@ -201,7 +201,7 @@ func TestValidateEgressNetworks(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf(`错误应包含 %q，实际 %v`, tc.wantErr, err)
 			}
-			if tc.wantErr == `仅支持 bridge` && !errors.Is(err, ErrEgressUnsupported) {
+			if strings.Compare(tc.wantErr, `仅支持 bridge`) == 0 && !errors.Is(err, ErrEgressUnsupported) {
 				t.Fatalf(`驱动不支持应包装 ErrEgressUnsupported: %v`, err)
 			}
 		})
@@ -263,7 +263,7 @@ func TestSetContainerEgressRunningContainer(t *testing.T) {
 	if err != nil || policy == nil {
 		t.Fatalf(`策略应已落库: policy=%+v err=%v`, policy, err)
 	}
-	if policy.IPv4 != `172.17.0.2` || policy.RuleTag != egressRuleTag(`docker`, `egress-run`) {
+	if strings.Compare(policy.IPv4, `172.17.0.2`) != 0 || strings.Compare(policy.RuleTag, egressRuleTag(`docker`, `egress-run`)) != 0 {
 		t.Fatalf(`运行中容器策略字段异常: %+v`, policy)
 	}
 	found := false
@@ -295,14 +295,14 @@ func TestSetContainerEgressStoppedContainer(t *testing.T) {
 	if !status.Enabled || status.Applied {
 		t.Fatalf(`停止容器应 enabled=true applied=false，实际 %+v`, status)
 	}
-	if status.Message != `策略已保存，容器启动后自动生效` {
+	if strings.Compare(status.Message, `策略已保存，容器启动后自动生效`) != 0 {
 		t.Fatalf(`停止容器提示异常: %q`, status.Message)
 	}
 	policy, err := containerrepo.NewEgressRepo().Find(`docker`, `egress-demo`)
 	if err != nil || policy == nil {
 		t.Fatalf(`策略应已落库: policy=%+v err=%v`, policy, err)
 	}
-	if policy.ContainerID != `c-egress` || policy.RuleTag != egressRuleTag(`docker`, `egress-demo`) {
+	if strings.Compare(policy.ContainerID, `c-egress`) != 0 || strings.Compare(policy.RuleTag, egressRuleTag(`docker`, `egress-demo`)) != 0 {
 		t.Fatalf(`策略字段异常: %+v`, policy)
 	}
 
@@ -376,10 +376,10 @@ func TestSyncContainerEgress(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf(`同步后策略应存在: policy=%+v err=%v`, got, err)
 	}
-	if got.ContainerID != `c-egress` {
+	if strings.Compare(got.ContainerID, `c-egress`) != 0 {
 		t.Fatalf(`同步后容器 ID 应更新: %+v`, got)
 	}
-	if got.RuleTag != egressRuleTag(`docker`, `egress-demo`) {
+	if strings.Compare(got.RuleTag, egressRuleTag(`docker`, `egress-demo`)) != 0 {
 		t.Fatalf(`空备注应补成稳定规则备注: %+v`, got)
 	}
 }
@@ -448,7 +448,7 @@ func TestRenameContainerEgress(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf(`改名后策略应存在: policy=%+v err=%v`, got, err)
 	}
-	if got.RuleTag != egressRuleTag(`docker`, `egress-new`) || got.ContainerID != `c-new` {
+	if strings.Compare(got.RuleTag, egressRuleTag(`docker`, `egress-new`)) != 0 || strings.Compare(got.ContainerID, `c-new`) != 0 {
 		t.Fatalf(`改名后策略字段异常: %+v`, got)
 	}
 }
@@ -480,7 +480,7 @@ func TestReconcileContainerEgress(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf(`对账后合法策略应保留: policy=%+v err=%v`, got, err)
 	}
-	if got.ContainerID != `c-egress` {
+	if strings.Compare(got.ContainerID, `c-egress`) != 0 {
 		t.Fatalf(`对账后容器 ID 应更新: %+v`, got)
 	}
 }

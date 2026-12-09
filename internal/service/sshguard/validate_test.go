@@ -55,7 +55,7 @@ func TestNormalizeServiceName(t *testing.T) {
 		`custom-ssh@x`:  `custom-ssh@x`,
 	}
 	for in, want := range cases {
-		if got := NormalizeServiceName(in); got != want {
+		if got := NormalizeServiceName(in); strings.Compare(got, want) != 0 {
 			t.Fatalf("NormalizeServiceName(%q) = %q，期望 %q", in, got, want)
 		}
 	}
@@ -162,20 +162,20 @@ func TestPortFromSourceDir(t *testing.T) {
 // TestCustomConfigRoundTrip 自定义配置持久化：写入 / 读取 / 空值清除。
 func TestCustomConfigRoundTrip(t *testing.T) {
 	newTestEnv(t)
-	if c := getCustom(); c.Service != `` || c.SourceDir != `` {
+	if c := getCustom(); strings.Compare(c.Service, ``) != 0 || strings.Compare(c.SourceDir, ``) != 0 {
 		t.Fatalf("初始应为空配置，实际: %+v", c)
 	}
 	if err := saveCustom(&CustomConfig{Service: `sshd.service`, SourceDir: `/usr/local/openssh/`}); err != nil {
 		t.Fatalf("保存失败: %v", err)
 	}
 	c := getCustom()
-	if c.Service != `sshd` || c.SourceDir != `/usr/local/openssh` {
+	if strings.Compare(c.Service, `sshd`) != 0 || strings.Compare(c.SourceDir, `/usr/local/openssh`) != 0 {
 		t.Fatalf("读取结果未归一化: %+v", c)
 	}
 	if err := saveCustom(&CustomConfig{}); err != nil {
 		t.Fatalf("清除失败: %v", err)
 	}
-	if c := getCustom(); c.Service != `` || c.SourceDir != `` {
+	if c := getCustom(); strings.Compare(c.Service, ``) != 0 || strings.Compare(c.SourceDir, ``) != 0 {
 		t.Fatalf("清除后应为空配置，实际: %+v", c)
 	}
 }

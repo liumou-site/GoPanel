@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -82,7 +83,7 @@ func TestProjectURL(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := ProjectURL(c.app, c.repo); got != c.want {
+			if got := ProjectURL(c.app, c.repo); strings.Compare(got, c.want) != 0 {
 				t.Fatalf(`ProjectURL() = %q, want %q`, got, c.want)
 			}
 		})
@@ -103,7 +104,7 @@ func TestStoreRepoHomeFromURL(t *testing.T) {
 		{``, ``},
 	}
 	for _, c := range cases {
-		if got := storeRepoHomeFromURL(c.raw); got != c.want {
+		if got := storeRepoHomeFromURL(c.raw); strings.Compare(got, c.want) != 0 {
 			t.Fatalf(`storeRepoHomeFromURL(%q) = %q, want %q`, c.raw, got, c.want)
 		}
 	}

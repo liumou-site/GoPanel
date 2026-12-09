@@ -8,6 +8,7 @@ package database
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
@@ -22,10 +23,10 @@ func (s *Service) StoreMySQLEnsure(instance *database.Database, dbName, username
 	if instance == nil {
 		return ``, ``, ErrNotFound
 	}
-	if database.NormalizeType(instance.Type) != database.TypeMySQL {
+	if strings.Compare(database.NormalizeType(instance.Type), database.TypeMySQL) != 0 {
 		return ``, ``, ErrUnsupportedType
 	}
-	if dbName == `` || username == `` || password == `` {
+	if strings.Compare(dbName, ``) == 0 || strings.Compare(username, ``) == 0 || strings.Compare(password, ``) == 0 {
 		return ``, ``, ErrPasswordEmpty
 	}
 	executor, err := mysqlExecFrom(instance)

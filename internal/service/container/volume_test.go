@@ -2,6 +2,7 @@ package container
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -15,13 +16,13 @@ func TestVolumeCreateOptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`合法入参不应报错: %v`, err)
 	}
-	if name != `app_data` {
+	if strings.Compare(name, `app_data`) != 0 {
 		t.Fatalf(`卷名未去空格: %q`, name)
 	}
-	if driver != defaultVolumeDriver {
+	if strings.Compare(driver, defaultVolumeDriver) != 0 {
 		t.Fatalf(`未指定驱动时应回落到 %s，实际 %s`, defaultVolumeDriver, driver)
 	}
-	if opts["type"] != "nfs" {
+	if strings.Compare(opts["type"], "nfs") != 0 {
 		t.Fatalf(`驱动选项未转换: %+v`, opts)
 	}
 }
@@ -56,11 +57,11 @@ func TestClassifyVolumeError(t *testing.T) {
 	}
 	for _, tc := range cases {
 		err := classifyVolumeError(errors.New(tc.raw))
-		if got := berrors.CodeOf(err); got != tc.want {
+		if got := berrors.CodeOf(err); strings.Compare(string(got), string(tc.want)) != 0 {
 			t.Fatalf(`分类错误: %q → %s（期望 %s）`, tc.raw, got, tc.want)
 		}
 		// 引擎原文必须留在错误链上，排障时能直接看懂根因
-		if !errors.Is(err, errors.New(tc.raw)) && err.Error() == `` {
+		if !errors.Is(err, errors.New(tc.raw)) && strings.Compare(err.Error(), ``) == 0 {
 			t.Fatalf(`分类后不应丢失文案: %q`, tc.raw)
 		}
 	}

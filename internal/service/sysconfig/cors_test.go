@@ -2,6 +2,7 @@ package sysconfig
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	corsdata "cnb.cool/liumou178/GoPanel/internal/model/cors"
@@ -32,11 +33,11 @@ func newCORSEnv(t *testing.T) {
 func TestCORSEffectivePrecedence(t *testing.T) {
 	newCORSEnv(t)
 	SetCORSDefaults(corsdata.Config{Enabled: true, AllowOrigins: []string{"https://a.example.com"}})
-	if CORSSource() != CORSSourceDefault {
+	if strings.Compare(CORSSource(), CORSSourceDefault) != 0 {
 		t.Fatal("未覆盖时应为 default 来源")
 	}
 	eff := EffectiveCORS()
-	if !eff.Enabled || len(eff.AllowOrigins) != 1 || eff.AllowOrigins[0] != "https://a.example.com" {
+	if !eff.Enabled || len(eff.AllowOrigins) != 1 || strings.Compare(eff.AllowOrigins[0], "https://a.example.com") != 0 {
 		t.Fatalf("默认配置未生效: %+v", eff)
 	}
 
@@ -48,14 +49,14 @@ func TestCORSEffectivePrecedence(t *testing.T) {
 	if err := SaveCORS(custom); err != nil {
 		t.Fatalf("保存覆盖失败: %v", err)
 	}
-	if CORSSource() != CORSSourceCustom {
+	if strings.Compare(CORSSource(), CORSSourceCustom) != 0 {
 		t.Fatal("覆盖后应为 custom 来源")
 	}
 	eff = EffectiveCORS()
-	if len(eff.AllowOrigins) != 2 || eff.AllowOrigins[0] != "https://b.example.com" {
+	if len(eff.AllowOrigins) != 2 || strings.Compare(eff.AllowOrigins[0], "https://b.example.com") != 0 {
 		t.Fatalf("覆盖配置未生效: %+v", eff)
 	}
-	if eff.AllowMethods[0] != "GET" {
+	if strings.Compare(eff.AllowMethods[0], "GET") != 0 {
 		t.Fatalf("方法应保留: %+v", eff.AllowMethods)
 	}
 
@@ -63,7 +64,7 @@ func TestCORSEffectivePrecedence(t *testing.T) {
 	if err := ResetCORS(); err != nil {
 		t.Fatalf("重置失败: %v", err)
 	}
-	if CORSSource() != CORSSourceDefault {
+	if strings.Compare(CORSSource(), CORSSourceDefault) != 0 {
 		t.Fatal("重置后应回到 default 来源")
 	}
 }

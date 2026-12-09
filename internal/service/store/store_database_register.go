@@ -56,7 +56,7 @@ func maybeRegisterStoreDBInstance(ident string, version string, vars map[string]
 		return
 	}
 	port := def.defaultPort
-	if raw := strings.TrimSpace(vars[`HOST_PORT`]); raw != `` {
+	if raw := strings.TrimSpace(vars[`HOST_PORT`]); strings.Compare(raw, ``) != 0 {
 		if parsed, err := strconv.ParseUint(raw, 10, 32); err == nil && parsed > 0 {
 			port = uint(parsed)
 		}
@@ -91,7 +91,7 @@ func maybeRegisterStoreDBInstance(ident string, version string, vars map[string]
 // storeVarFirstNonEmpty 按候选变量名顺序取首个非空值（无命中返回空串）
 func storeVarFirstNonEmpty(vars map[string]string, keys []string) string {
 	for _, key := range keys {
-		if value := strings.TrimSpace(vars[key]); value != `` {
+		if value := strings.TrimSpace(vars[key]); strings.Compare(value, ``) != 0 {
 			return value
 		}
 	}

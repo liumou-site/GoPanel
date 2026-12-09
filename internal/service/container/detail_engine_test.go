@@ -3,6 +3,7 @@ package container
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -36,7 +37,7 @@ func TestContainerDetailViaEngine(t *testing.T) {
 	if detail == nil {
 		t.Fatal("成功时不应返回 nil 数据")
 	}
-	if detail.Name != `web-demo` || detail.Image != `nginx:1.27` {
+	if strings.Compare(detail.Name, `web-demo`) != 0 || strings.Compare(detail.Image, `nginx:1.27`) != 0 {
 		t.Errorf("字段映射异常: %+v", detail)
 	}
 }
@@ -81,13 +82,13 @@ func TestVolumeDetailViaEngine(t *testing.T) {
 	if detail == nil {
 		t.Fatal("成功时不应返回 nil 数据")
 	}
-	if detail.Name != `data` || detail.Driver != `local` || detail.Mountpoint != `/var/lib/docker/volumes/data/_data` {
+	if strings.Compare(detail.Name, `data`) != 0 || strings.Compare(detail.Driver, `local`) != 0 || strings.Compare(detail.Mountpoint, `/var/lib/docker/volumes/data/_data`) != 0 {
 		t.Errorf("字段映射异常: %+v", detail)
 	}
 	if detail.Size != 4096 || detail.RefCount != 3 {
 		t.Errorf("用量映射异常: size=%d refCount=%d", detail.Size, detail.RefCount)
 	}
-	if len(detail.Containers) != 1 || detail.Containers[0].Name != `user-1` {
+	if len(detail.Containers) != 1 || strings.Compare(detail.Containers[0].Name, `user-1`) != 0 {
 		t.Errorf("引用容器异常: %+v", detail.Containers)
 	}
 }
@@ -110,7 +111,7 @@ func TestVolumeDetailUsageUnavailable(t *testing.T) {
 	if detail == nil {
 		t.Fatal("失败回退后仍应返回数据")
 	}
-	if detail.Name != `data` {
+	if strings.Compare(detail.Name, `data`) != 0 {
 		t.Errorf("基础字段应照常返回: %+v", detail)
 	}
 	if detail.RefCount != -1 || detail.Size != -1 {

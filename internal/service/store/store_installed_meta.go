@@ -3,6 +3,8 @@
 package service
 
 import (
+	"strings"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	storeapprepo "cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
@@ -78,7 +80,7 @@ func backfillInstalledMeta(view *storedata.InstalledView, app *storedata.App) {
 
 // addInstalledMetaField 只把非空值放进待更新集合（空值不写，避免抹掉已有副本）。
 func addInstalledMetaField(fields map[string]string, column, value string) {
-	if value != `` {
+	if strings.Compare(value, ``) != 0 {
 		fields[column] = value
 	}
 }

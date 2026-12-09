@@ -3,6 +3,7 @@ package middleware
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -30,7 +31,7 @@ func TestIsTicketAuthWS(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
 			c.Request = httptest.NewRequest(http.MethodGet, tc.path, nil)
-			if tc.upgrade != `` {
+			if strings.Compare(tc.upgrade, ``) != 0 {
 				c.Request.Header.Set(`Upgrade`, tc.upgrade)
 			}
 			if got := isTicketAuthWS(c); got != tc.want {

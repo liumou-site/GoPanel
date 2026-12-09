@@ -21,7 +21,7 @@ func limitStoreRepoTags(result *StoreRepoTagsResult) *StoreRepoTagsResult {
 		// 拷贝一份再截断：后面补 latest 时不能改写 result.Tags 的底层数组
 		tags = append([]StoreRepoTag(nil), tags[:limit]...)
 	}
-	if view.Source == storeTagSourceRegistry && !storeTagsHaveLatest(tags) {
+	if strings.Compare(view.Source, storeTagSourceRegistry) == 0 && !storeTagsHaveLatest(tags) {
 		latest := StoreRepoTag{Name: `latest`}
 		if ref, ok := findStoreTag(result.Tags, `latest`); ok {
 			latest = ref

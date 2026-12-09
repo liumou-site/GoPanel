@@ -30,7 +30,7 @@ func TestTaskRecordsCommands(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf(`应记 2 条命令（去重后），实际 %d：%q`, len(lines), m.Commands)
 	}
-	if lines[0] != `docker compose -f /opt/app/compose.yaml up -d` || lines[1] != `systemctl daemon-reload` {
+	if strings.Compare(lines[0], `docker compose -f /opt/app/compose.yaml up -d`) != 0 || strings.Compare(lines[1], `systemctl daemon-reload`) != 0 {
 		t.Fatalf(`命令行原文不符: %q`, lines)
 	}
 	// 日志文件里也要能看到命令行（带 $ 前缀，便于和输出区分）
@@ -60,7 +60,7 @@ func TestTaskExecRecordsCommandAndOutput(t *testing.T) {
 		t.Fatalf(`创建任务: %v`, err)
 	}
 	m := waitDone(t, 5*time.Second, svc, id)
-	if m.Status != taskdata.StatusSuccess {
+	if strings.Compare(m.Status, taskdata.StatusSuccess) != 0 {
 		t.Fatalf(`任务应成功: %s %s`, m.Status, m.ErrorMsg)
 	}
 	if !strings.Contains(m.Commands, `echo hello world`) {
@@ -87,7 +87,7 @@ func TestCommandLine(t *testing.T) {
 		{`cmd`, []string{``}, `cmd ''`},
 	}
 	for _, tc := range cases {
-		if got := CommandLine(tc.name, tc.args...); got != tc.want {
+		if got := CommandLine(tc.name, tc.args...); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("CommandLine(%q, %v) = %q，期望 %q", tc.name, tc.args, got, tc.want)
 		}
 	}

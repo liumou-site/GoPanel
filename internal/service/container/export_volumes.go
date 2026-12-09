@@ -17,7 +17,7 @@ func buildVolumes(hc *container.HostConfig, warnings *[]string) (volumes, tmpfs 
 	if len(specs) == 0 && len(hc.Binds) > 0 {
 		*warnings = append(*warnings, `容器由旧版 API 创建（无 Mounts 明细），挂载已按 Binds 原样导出`)
 		for _, b := range hc.Binds {
-			if src, dst, ok := strings.Cut(b, `:`); ok && src != `` {
+			if src, dst, ok := strings.Cut(b, `:`); ok && strings.Compare(src, ``) != 0 {
 				target := dst
 				if i := strings.Index(target, `:`); i >= 0 {
 					target = target[:i]
@@ -57,7 +57,7 @@ func applyVolumeDecls(file *ComposeFile, hc *container.HostConfig, warnings *[]s
 	}
 	for i := range hc.Mounts {
 		m := &hc.Mounts[i]
-		if m.Type == mount.TypeVolume && m.Source != `` {
+		if strings.Compare(string(m.Type), string(mount.TypeVolume)) == 0 && strings.Compare(m.Source, ``) != 0 {
 			names = append(names, m.Source)
 		}
 	}
@@ -65,7 +65,7 @@ func applyVolumeDecls(file *ComposeFile, hc *container.HostConfig, warnings *[]s
 	if len(names) == 0 {
 		for _, b := range hc.Binds {
 			src, _, ok := strings.Cut(b, `:`)
-			if ok && src != `` && !strings.HasPrefix(src, `/`) &&
+			if ok && strings.Compare(src, ``) != 0 && !strings.HasPrefix(src, `/`) &&
 				!strings.HasPrefix(src, `.`) && !strings.HasPrefix(src, `~`) {
 				names = append(names, src)
 			}
@@ -127,7 +127,7 @@ func buildDevices(devices []container.DeviceMapping) []string {
 	out := make([]string, 0, len(devices))
 	for _, d := range devices {
 		spec := d.PathOnHost + `:` + d.PathInContainer
-		if d.CgroupPermissions != `` {
+		if strings.Compare(d.CgroupPermissions, ``) != 0 {
 			spec += `:` + d.CgroupPermissions
 		}
 		out = append(out, spec)

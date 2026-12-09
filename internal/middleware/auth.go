@@ -44,32 +44,32 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 	return func(c *gin.Context) {
 		// 进程内自调用（AI 数据工具 / MCP）：随机令牌校验通过即以指定用户身份放行，
 		// 令牌只在面板进程内存中存在，外部请求无法伪造（见 internalinvoke 包注释）。
-		if uid := internalinvoke.UID(c.Request); uid != "" {
+		if uid := internalinvoke.UID(c.Request); strings.Compare(uid, "") != 0 {
 			c.Set(CtxUserID, uid)
-			if keyID := internalinvoke.APIKeyID(c.Request); keyID != "" {
+			if keyID := internalinvoke.APIKeyID(c.Request); strings.Compare(keyID, "") != 0 {
 				c.Set(CtxAPIKeyID, keyID)
 			}
 			c.Next()
 			return
 		}
 		uid := ""
-		if token := bearerToken(c); token != "" {
+		if token := bearerToken(c); strings.Compare(token, "") != 0 {
 			uid = tm.Resolve(token)
 			// Authorization: Bearer 同时兼容 API Key（MCP / 外部工具常只支持
 			// 这一种头写法）。先按登录令牌解析，失败再按 API Key 校验；两者
 			// 使用不同前缀，不会把合法 JWT 误判成 Key。
-			if uid == "" {
+			if strings.Compare(uid, "") == 0 {
 				if identity, ok := apikey.VerifyIdentity(token, c.ClientIP()); ok {
 					uid = identity.User
 					c.Set(CtxAPIKeyID, identity.KeyID)
 				}
 			}
 		}
-		if uid == "" {
+		if strings.Compare(uid, "") == 0 {
 			uid = sm.GetUserID(c.Request)
 		}
-		if uid == "" {
-			if key := strings.TrimSpace(c.GetHeader(apikey.HeaderName)); key != "" {
+		if strings.Compare(uid, "") == 0 {
+			if key := strings.TrimSpace(c.GetHeader(apikey.HeaderName)); strings.Compare(key, "") != 0 {
 				identity, ok := apikey.VerifyIdentity(key, c.ClientIP())
 				uid = identity.User
 				if !ok {
@@ -86,7 +86,7 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 				c.Set(CtxAPIKeyID, identity.KeyID)
 			}
 		}
-		if uid == "" {
+		if strings.Compare(uid, "") == 0 {
 			// 401 归因进 gin 错误链（响应日志的 detail 字段带出）：浏览器 WS
 			// 握手无法携带 Authorization 头、只剩会话 Cookie 一条通道，「没带
 			// Cookie」与「带了但会话已失效」的修复动作完全不同——前者查浏览器
@@ -115,7 +115,7 @@ func bearerToken(c *gin.Context) string {
 
 // authFailReason 归因登录校验失败：三种情况在日志里必须能区分。
 func authFailReason(sm *auth.SessionManager, c *gin.Context) error {
-	if bearerToken(c) != "" {
+	if strings.Compare(bearerToken(c), "") != 0 {
 		return errors.New("bearer 令牌无效或已过期")
 	}
 	if _, err := c.Request.Cookie(sm.Cookie.Name); err == nil {

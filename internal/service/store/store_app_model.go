@@ -37,10 +37,10 @@ func (s *StoreService) fetchStoreAppAt(ctx context.Context, load storeAppLoad, e
 	if err != nil {
 		return nil, err
 	}
-	if spec.Ident == `` {
+	if strings.Compare(spec.Ident, ``) == 0 {
 		spec.Ident = entry.Ident
 	}
-	if spec.Name == `` {
+	if strings.Compare(spec.Name, ``) == 0 {
 		spec.Name = entry.Name
 	}
 	// 最后更新时间：描述里声明的 updated 优先，其次描述文件时间、索引文件时间、同步时刻
@@ -52,7 +52,7 @@ func (s *StoreService) fetchStoreAppAt(ctx context.Context, load storeAppLoad, e
 // specToModel 把解析后的应用描述转换为持久化模型
 func (s *StoreService) specToModel(repoKey string, spec *StoreAppSpec, entry StoreEntry) *storedata.App {
 	file := strings.TrimSpace(entry.File)
-	if file == `` {
+	if strings.Compare(file, ``) == 0 {
 		file = entry.Ident + `.toml`
 	}
 	return &storedata.App{

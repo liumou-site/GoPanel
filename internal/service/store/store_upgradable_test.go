@@ -28,7 +28,7 @@ func storeAppUpgradeTarget(app *storedata.App, spec *StoreAppSpec, currentVersio
 			spec, _ = ParseStoreApp([]byte(app.Spec))
 		}
 		if result, err := storeVersionTagFetcher(app, spec, typ); err == nil && result != nil {
-			if tag := firstStoreVersionTagName(result.Tags); tag != `` {
+			if tag := firstStoreVersionTagName(result.Tags); strings.Compare(tag, ``) != 0 {
 				latest = tag
 			}
 		}
@@ -212,7 +212,7 @@ ExecStart=${BINARY}
 	if err != nil {
 		t.Fatalf("docker 版本列表失败: %v", err)
 	}
-	if dockerResult.Source != storeTagSourceRegistry || dockerResult.Tags[0].Name != `0.1.18` {
+	if strings.Compare(dockerResult.Source, storeTagSourceRegistry) != 0 || strings.Compare(dockerResult.Tags[0].Name, `0.1.18`) != 0 {
 		t.Fatalf("docker 版本应取镜像 tag（无 v）, got %+v", dockerResult)
 	}
 
@@ -221,7 +221,7 @@ ExecStart=${BINARY}
 	if err != nil {
 		t.Fatalf("binary 版本列表失败: %v", err)
 	}
-	if binaryResult.Source != storeTagSourceGit || binaryResult.Tags[0].Name != `v0.1.18` {
+	if strings.Compare(binaryResult.Source, storeTagSourceGit) != 0 || strings.Compare(binaryResult.Tags[0].Name, `v0.1.18`) != 0 {
 		t.Fatalf("binary 版本应取源码 Git tag（带 v）, got %+v", binaryResult)
 	}
 

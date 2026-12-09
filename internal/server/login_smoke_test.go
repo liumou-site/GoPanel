@@ -13,6 +13,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -30,6 +31,7 @@ func TestLoginHTTP(t *testing.T) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -65,12 +67,12 @@ func TestLoginHTTP(t *testing.T) {
 			CaptchaID string `json:"captchaID"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &capResp); err != nil || capResp.Code != 200 || capResp.Data.CaptchaID == "" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &capResp); err != nil || capResp.Code != 200 || strings.Compare(capResp.Data.CaptchaID, "") == 0 {
 		t.Fatalf("captcha 返回结构异常: %s", rec.Body.String())
 	}
 
 	// 正确密码（新契约：SM2 密文登录，返回 token + 会话 cookie）
-	if cookie, token := newLoginSession(t, s.Engine, "admin", "admin123"); cookie == "" || token == "" {
+	if cookie, token := newLoginSession(t, s.Engine, "admin", "admin123"); strings.Compare(cookie, "") == 0 || strings.Compare(token, "") == 0 {
 		t.Fatalf("正确密码登录应返回 cookie 与 token")
 	}
 	// 错误密码

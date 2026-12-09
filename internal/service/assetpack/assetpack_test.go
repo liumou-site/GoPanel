@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	assetpackmodel "cnb.cool/liumou178/GoPanel/internal/model/assetpack"
@@ -109,10 +110,10 @@ func TestExportFullCarriesDatabaseSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("全量导出失败: %v", err)
 	}
-	if pkg.Scope != assetpackmodel.ScopeFull || pkg.Database == nil {
+	if strings.Compare(pkg.Scope, assetpackmodel.ScopeFull) != 0 || pkg.Database == nil {
 		t.Fatalf("全量档应带数据库快照，得到 scope=%q dump=%+v", pkg.Scope, pkg.Database)
 	}
-	if pkg.Database.TmpPath == "" {
+	if strings.Compare(pkg.Database.TmpPath, "") == 0 {
 		t.Fatalf("快照应已落盘，得到 %+v", pkg.Database)
 	}
 	info, err := os.Stat(pkg.Database.TmpPath)
@@ -131,7 +132,7 @@ func TestNormalizeScope(t *testing.T) {
 		"weird":  assetpackmodel.ScopeAssets,
 	}
 	for in, want := range cases {
-		if got := NormalizeScope(in); got != want {
+		if got := NormalizeScope(in); strings.Compare(got, want) != 0 {
 			t.Fatalf("NormalizeScope(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -155,7 +156,7 @@ func TestIdentitySpecCoversNodeBinds(t *testing.T) {
 			t.Fatalf("%s 幂等键长度不符：cols=%v fields=%v", sec.key, sec.id.cols, sec.id.fields)
 		}
 		for i := range spec.fields {
-			if sec.id.fields[i] != spec.fields[i] || sec.id.cols[i] != spec.cols[i] {
+			if strings.Compare(sec.id.fields[i], spec.fields[i]) != 0 || strings.Compare(sec.id.cols[i], spec.cols[i]) != 0 {
 				t.Fatalf("%s 幂等键不符：cols=%v fields=%v", sec.key, sec.id.cols, sec.id.fields)
 			}
 		}

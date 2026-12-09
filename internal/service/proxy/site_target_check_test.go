@@ -55,7 +55,7 @@ func TestTargetReadinessError(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := targetReadinessError(tc.target)
-			if tc.code == `` {
+			if strings.Compare(string(tc.code), ``) == 0 {
 				if err != nil {
 					t.Fatalf(`可用目标不应被拦截: %v`, err)
 				}
@@ -64,7 +64,7 @@ func TestTargetReadinessError(t *testing.T) {
 			if err == nil {
 				t.Fatalf(`目标不可用应被拦截`)
 			}
-			if got := berrors.CodeOf(err); got != tc.code {
+			if got := berrors.CodeOf(err); strings.Compare(string(got), string(tc.code)) != 0 {
 				t.Fatalf(`错误码 = %q，期望 %q`, got, tc.code)
 			}
 			for _, w := range tc.words {
@@ -81,7 +81,7 @@ func TestTargetReadinessErrorOrder(t *testing.T) {
 	err := targetReadinessError(&websvcsrv.Target{
 		DisplayName: `nginx`, Installed: false, Running: false, Writable: false,
 	})
-	if got := berrors.CodeOf(err); got != berrors.CodeSiteTargetNotInstalled {
+	if got := berrors.CodeOf(err); strings.Compare(string(got), string(berrors.CodeSiteTargetNotInstalled)) != 0 {
 		t.Fatalf(`应先报「未安装」，得到 %q`, got)
 	}
 }
@@ -93,7 +93,7 @@ func TestCheckSiteTargetEmptyKey(t *testing.T) {
 	if err == nil {
 		t.Fatalf(`空目标应被拦截`)
 	}
-	if got := berrors.CodeOf(err); got != berrors.CodeSiteTargetMissing {
+	if got := berrors.CodeOf(err); strings.Compare(string(got), string(berrors.CodeSiteTargetMissing)) != 0 {
 		t.Fatalf(`错误码 = %q，期望 %q`, got, berrors.CodeSiteTargetMissing)
 	}
 	if !strings.Contains(err.Error(), `Web 服务`) {
@@ -113,7 +113,7 @@ func TestCheckSiteTargetUnknownKeyUnknownTarget(t *testing.T) {
 
 // TestConfDirHint 目录为空时不产出「（）」这种残句。
 func TestConfDirHint(t *testing.T) {
-	if got := confDirHint(``); got != `` {
+	if got := confDirHint(``); strings.Compare(got, ``) != 0 {
 		t.Fatalf(`空目录不应产出括号: %q`, got)
 	}
 	if got := confDirHint(`/etc/nginx/conf.d`); !strings.Contains(got, `/etc/nginx/conf.d`) {

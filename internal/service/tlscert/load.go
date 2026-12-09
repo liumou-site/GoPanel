@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -58,7 +59,7 @@ func loadPairWithCert(certPath, keyPath string) (*x509.Certificate, crypto.Signe
 // ActiveSource 当前证书源（KV 未写或值非法时视为 self）。
 func ActiveSource() string {
 	value, ok, _ := kv.New().GetValue(kvType, kvKeySource)
-	if ok && value == SourceCustom {
+	if ok && strings.EqualFold(value, SourceCustom) {
 		return SourceCustom
 	}
 	return SourceSelf
@@ -66,7 +67,7 @@ func ActiveSource() string {
 
 // SetSource 记录证书源（后台切换证书时调用）。
 func SetSource(source string) error {
-	if source != SourceSelf && source != SourceCustom {
+	if strings.Compare(source, SourceSelf) != 0 && strings.Compare(source, SourceCustom) != 0 {
 		return fmt.Errorf(`未知证书源: %s`, source)
 	}
 	return kv.New().SetValue(kvType, kvKeySource, source, `text`)
@@ -104,7 +105,7 @@ func SummaryOf(certPath, source string) *Info {
 // parsePEMCert 从 PEM 字节解析首张证书。
 func parsePEMCert(data []byte) (*x509.Certificate, error) {
 	block, _ := pem.Decode(data)
-	if block == nil || block.Type != `CERTIFICATE` {
+	if block == nil || strings.Compare(block.Type, `CERTIFICATE`) != 0 {
 		return nil, errors.New(`未找到 CERTIFICATE 块`)
 	}
 	return x509.ParseCertificate(block.Bytes)
@@ -134,7 +135,7 @@ func NewLoader(dir string) *Loader {
 // GetCertificate tls.Config 回调：按源选证书，custom 不可用时回退 self。
 func (l *Loader) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
 	source := l.cachedSource()
-	if source == SourceCustom {
+	if strings.EqualFold(source, SourceCustom) {
 		if pair, err := l.pair(CustomCertPath(l.dir), customKeyPath(l.dir)); err == nil {
 			return pair, nil
 		}
@@ -217,7 +218,7 @@ func BoundAsset() string {
 
 // setBoundAsset 记录 / 清除资产绑定。
 func setBoundAsset(uuid string) error {
-	if uuid == `` {
+	if strings.Compare(uuid, ``) == 0 {
 		return kv.New().SetValue(kvType, kvKeyAsset, ``, `text`)
 	}
 	return kv.New().SetValue(kvType, kvKeyAsset, uuid, `text`)

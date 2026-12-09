@@ -40,13 +40,13 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		return nil, err
 	}
 	req.Type = typ
-	if typ == StoreTypeDocker {
+	if strings.Compare(typ, StoreTypeDocker) == 0 {
 		if err := checkStoreDockerEngine(); err != nil {
 			return nil, err
 		}
 	}
 	// 二进制应用：dry-run 只返回计划确认信息（不渲染 compose）
-	if typ == StoreTypeBinary {
+	if strings.Compare(typ, StoreTypeBinary) == 0 {
 		plan, err := s.buildBinaryInstallPlan(app, spec, req)
 		if err != nil {
 			return nil, err
@@ -61,7 +61,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		}, nil
 	}
 	// 原生包应用：dry-run 只返回包格式 / 地址 / 服务确认信息
-	if typ == StoreTypePackage {
+	if strings.Compare(typ, StoreTypePackage) == 0 {
 		plan, err := s.buildPackageInstallPlan(app, spec, req)
 		if err != nil {
 			return nil, err
@@ -91,7 +91,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		Type:          typ,
 		Version:       plan.Version,
 		Compose:       plan.Compose,
-		Edited:        strings.TrimSpace(req.ComposeOverride) != ``,
+		Edited:        strings.Compare(strings.TrimSpace(req.ComposeOverride), ``) != 0,
 		WorkDir:       filepath.Dir(plan.EnvFile),
 		EnvFile:       plan.EnvFile,
 		Example:       plan.ExampleFile,

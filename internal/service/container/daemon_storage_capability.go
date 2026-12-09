@@ -116,11 +116,11 @@ func supportedDriversOn(fs string) []storageDriverCandidate {
 // 兜住手改的请求体与旧版面板留下的表单。文件系统未知时一律放行 ——
 // 没有探测结果就没有判断依据，此时拦下会误伤能用的配置。
 func driverSupportedOn(driver, fs string) bool {
-	if driver == `` || fs == fsUnknown {
+	if strings.Compare(driver, ``) == 0 || strings.Compare(fs, fsUnknown) == 0 {
 		return true
 	}
 	for _, c := range supportedDriversOn(fs) {
-		if c.Name == driver {
+		if strings.Compare(c.Name, driver) == 0 {
 			return true
 		}
 	}
@@ -193,10 +193,10 @@ func unescapeMountPath(path string) string {
 
 // hasPathPrefix 判断 path 是否落在 mount 之下（按路径段比较，避免 /data 匹配上 /database）。
 func hasPathPrefix(path, mount string) bool {
-	if mount == `/` {
+	if strings.Compare(mount, `/`) == 0 {
 		return strings.HasPrefix(path, `/`)
 	}
-	if path == mount {
+	if strings.Compare(path, mount) == 0 {
 		return true
 	}
 	return strings.HasPrefix(path, strings.TrimRight(mount, `/`)+`/`)
@@ -218,10 +218,10 @@ func (s *Service) probeStorageCapability(cfg *DaemonConfig, runtimeDataRoot stri
 
 // dataRootForProbe 探测用数据目录：配置优先，其次引擎实际值，最后 Docker 默认。
 func dataRootForProbe(cfg *DaemonConfig, runtimeDataRoot string) string {
-	if cfg != nil && strings.TrimSpace(cfg.DataRoot) != `` {
+	if cfg != nil && strings.Compare(strings.TrimSpace(cfg.DataRoot), ``) != 0 {
 		return strings.TrimSpace(cfg.DataRoot)
 	}
-	if strings.TrimSpace(runtimeDataRoot) != `` {
+	if strings.Compare(strings.TrimSpace(runtimeDataRoot), ``) != 0 {
 		return strings.TrimSpace(runtimeDataRoot)
 	}
 	return defaultDataRoot
@@ -251,11 +251,11 @@ func dataRootFilesystemFrom(root string, mounts []mountEntry) (fsType, mountPoin
 			best, bestLen = m.mountPoint, len(m.mountPoint)
 		}
 	}
-	if best == `` {
+	if strings.Compare(best, ``) == 0 {
 		return fsUnknown, ``
 	}
 	for _, m := range mounts {
-		if m.mountPoint == best && m.fsType != `` {
+		if strings.Compare(m.mountPoint, best) == 0 && strings.Compare(m.fsType, ``) != 0 {
 			return m.fsType, best
 		}
 	}
@@ -266,7 +266,7 @@ func dataRootFilesystemFrom(root string, mounts []mountEntry) (fsType, mountPoin
 func storageCapabilityFrom(root string, mounts []mountEntry) storageCapability {
 	fsType, mountPoint := dataRootFilesystemFrom(root, mounts)
 	capability := storageCapability{Filesystem: fsType, MountPoint: mountPoint}
-	if fsType == fsUnknown {
+	if strings.Compare(fsType, fsUnknown) == 0 {
 		capability.Note = `未能识别数据目录所在文件系统，未收窄存储驱动候选`
 		return capability
 	}

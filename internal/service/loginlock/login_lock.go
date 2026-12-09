@@ -152,7 +152,7 @@ func (s *LoginLockService) setConfigLocked(config LoginLockConfig) {
 // 返回空串表示无法识别，调用方应放弃计数（不能按 IP 维度限速）
 func normalizeIP(ip string) string {
 	ip = strings.TrimSpace(ip)
-	if ip == `` {
+	if strings.Compare(ip, ``) == 0 {
 		return ``
 	}
 	if host, _, err := net.SplitHostPort(ip); err == nil {
@@ -171,7 +171,7 @@ func normalizeIP(ip string) string {
 // State 查询指定 IP 当前状态（IP 未记录时返回零值）
 func (s *LoginLockService) State(ip string) LoginLockState {
 	key := normalizeIP(ip)
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return LoginLockState{}
 	}
 	s.mu.Lock()
@@ -199,7 +199,7 @@ func (s *LoginLockService) IsLocked(ip string) bool {
 // 返回记录后的状态；达到阈值时状态中的 LockedUntil 即为锁定截止时间。
 func (s *LoginLockService) Failure(ip string) LoginLockState {
 	key := normalizeIP(ip)
-	if key == `` || !s.IsEnabled() {
+	if strings.Compare(key, ``) == 0 || !s.IsEnabled() {
 		return LoginLockState{IP: key}
 	}
 	s.mu.Lock()

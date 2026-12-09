@@ -4,6 +4,8 @@
 // API Key 仅以 secret 密文形态落库，接口层统一通过 View 结构返回脱敏视图。
 package aiassistant
 
+import "strings"
+
 // Provider AI 服务商类型。
 type Provider string
 
@@ -75,7 +77,7 @@ func (s *ConfigStore) Find(id string) *AiConfig {
 		return nil
 	}
 	for _, item := range s.Items {
-		if item != nil && item.ID == id {
+		if item != nil && strings.Compare(item.ID, id) == 0 {
 			return item
 		}
 	}

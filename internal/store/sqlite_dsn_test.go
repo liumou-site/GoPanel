@@ -13,6 +13,9 @@ func TestSQLiteDSNAddsBusyTimeout(t *testing.T) {
 	if !strings.Contains(got, `_pragma=busy_timeout(5000)`) {
 		t.Fatalf(`SQLite 应启用 busy_timeout，实际 %q`, got)
 	}
+	if !strings.Contains(got, `_txlock=immediate`) {
+		t.Fatalf(`SQLite 事务应以 immediate 开局，避免读后写升级死锁，实际 %q`, got)
+	}
 	if strings.Contains(got, `journal_mode`) {
 		t.Fatalf(`不应在 DSN 中逐连接设置 journal_mode，实际 %q`, got)
 	}

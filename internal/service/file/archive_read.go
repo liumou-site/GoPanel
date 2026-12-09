@@ -211,19 +211,19 @@ func safeExtractPath(targetAbs, entryName string) (string, error) {
 	// 上原样返回，`..\..\etc` 就混过了下面的逃逸检查。
 	entryName = strings.ReplaceAll(entryName, `\`, `/`)
 	name := trimArchiveName(entryName)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return ``, fmt.Errorf(`归档内存在空条目名`)
 	}
 	if strings.HasPrefix(name, `/`) || strings.Contains(name, `:`) {
 		return ``, fmt.Errorf(`归档条目 %s 包含绝对路径，已拒绝解压`, entryName)
 	}
 	cleaned := path.Clean(name)
-	if cleaned == `..` || strings.HasPrefix(cleaned, `../`) {
+	if strings.Compare(cleaned, `..`) == 0 || strings.HasPrefix(cleaned, `../`) {
 		return ``, fmt.Errorf(`归档条目 %s 试图逃逸目标目录，已拒绝解压`, entryName)
 	}
 	dest := filepath.Join(targetAbs, filepath.FromSlash(cleaned))
 	target := filepath.Clean(targetAbs)
-	if dest != target && !strings.HasPrefix(dest, target+string(filepath.Separator)) {
+	if strings.Compare(dest, target) != 0 && !strings.HasPrefix(dest, target+string(filepath.Separator)) {
 		return ``, fmt.Errorf(`归档条目 %s 试图逃逸目标目录，已拒绝解压`, entryName)
 	}
 	return dest, nil

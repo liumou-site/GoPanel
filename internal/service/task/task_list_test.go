@@ -2,6 +2,7 @@ package task
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,7 +30,7 @@ func TestTaskListFilters(t *testing.T) {
 	if total != 1 || len(list) != 1 {
 		t.Fatalf(`无筛选列表结果不符: total=%d len=%d`, total, len(list))
 	}
-	if list[0].Logs != `` {
+	if strings.Compare(list[0].Logs, ``) != 0 {
 		t.Errorf(`列表不应返回日志正文: %q`, list[0].Logs)
 	}
 

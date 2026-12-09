@@ -78,7 +78,7 @@ func (s *Service) EnsureBuiltins() error {
 		return err
 	}
 	for _, p := range platforms {
-		if p.ModelsSynced != 0 || p.Models == `` || p.Models == `[]` {
+		if p.ModelsSynced != 0 || strings.Compare(p.Models, ``) == 0 || strings.Compare(p.Models, `[]`) == 0 {
 			continue
 		}
 		p.Models = `[]`
@@ -130,7 +130,7 @@ func (s *Service) resolved(a *aiassetdata.Account, p *aiassetdata.Platform, key 
 
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
-		if v = strings.TrimSpace(v); v != `` {
+		if v = strings.TrimSpace(v); strings.Compare(v, ``) != 0 {
 			return v
 		}
 	}
@@ -139,7 +139,7 @@ func firstNonEmpty(values ...string) string {
 
 func maskKey(plain string) string {
 	value := strings.TrimSpace(plain)
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return ``
 	}
 	tail := value
@@ -150,7 +150,7 @@ func maskKey(plain string) string {
 }
 
 func redact(text, key string) string {
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return text
 	}
 	return strings.ReplaceAll(text, key, `***`)

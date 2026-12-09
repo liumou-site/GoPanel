@@ -54,10 +54,10 @@ func (s *StoreService) StoreLogs(id uint, tail int, since string, timestamps boo
 	if err != nil {
 		return ``, err
 	}
-	if storeInstalledType(installed) == StoreTypeBinary {
+	if strings.Compare(storeInstalledType(installed), StoreTypeBinary) == 0 {
 		return storeJournalctl(safeStoreUnitName(installed.Ident), tail, since, timestamps)
 	}
-	if storeInstalledType(installed) == StoreTypePackage {
+	if strings.Compare(storeInstalledType(installed), StoreTypePackage) == 0 {
 		meta := storePackageReadMeta(installed.WorkDir)
 		return storeJournalctl(storePackageUnit(meta.Service), tail, since, timestamps)
 	}
@@ -66,7 +66,7 @@ func (s *StoreService) StoreLogs(id uint, tail int, since string, timestamps boo
 		return ``, berrors.ErrInvalidInput
 	}
 	args := []string{`logs`, `--no-color`, `--tail`, strconv.Itoa(tail)}
-	if sinceValue, ok := storeLogSinceOptions[strings.TrimSpace(since)]; ok && sinceValue != `` {
+	if sinceValue, ok := storeLogSinceOptions[strings.TrimSpace(since)]; ok && strings.Compare(sinceValue, ``) != 0 {
 		args = append(args, `--since`, sinceValue)
 	}
 	if timestamps {
@@ -106,10 +106,10 @@ func (s *StoreService) PowerStore(id uint, action string) (string, error) {
 	// 二进制应用：systemd 电源操作（start / stop / restart 与 compose 同语义，
 	// 直接复用动作名作 systemctl 子命令）
 	unit := safeStoreUnitName(installed.Ident)
-	if storeInstalledType(installed) == StoreTypePackage {
+	if strings.Compare(storeInstalledType(installed), StoreTypePackage) == 0 {
 		unit = storePackageUnit(storePackageReadMeta(installed.WorkDir).Service)
 	}
-	if storeInstalledType(installed) == StoreTypeBinary || storeInstalledType(installed) == StoreTypePackage {
+	if strings.Compare(storeInstalledType(installed), StoreTypeBinary) == 0 || strings.Compare(storeInstalledType(installed), StoreTypePackage) == 0 {
 		out, err := storeSystemctl(action, unit)
 		if err != nil {
 			logger.Warn(`商店应用电源操作失败`,

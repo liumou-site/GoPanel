@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
@@ -53,10 +54,10 @@ func TestEntranceGuardPendingInstall(t *testing.T) {
 	if err := json.Unmarshal(rec2.Body.Bytes(), &ar); err != nil || ar.Code != 200 {
 		t.Fatalf("setup/admin 响应异常: %s (err=%v)", rec2.Body.String(), err)
 	}
-	if ar.Data.LoginPath != `/`+entrance+`/login` {
+	if strings.Compare(ar.Data.LoginPath, `/`+entrance+`/login`) != 0 {
 		t.Fatalf("登录路径应为 /%s/login，实际 %q", entrance, ar.Data.LoginPath)
 	}
-	if ar.Data.EntranceToken != entrance {
+	if strings.Compare(ar.Data.EntranceToken, entrance) != 0 {
 		t.Fatalf("入口 token 应为 %q，实际 %q", entrance, ar.Data.EntranceToken)
 	}
 }

@@ -25,7 +25,7 @@ const (
 // storeEntryConfigFile 解析索引条目的描述文件地址，并按 config_type 校验来源。
 func storeEntryConfigFile(entry StoreEntry) (string, error) {
 	file := strings.TrimSpace(entry.File)
-	if file == `` {
+	if strings.Compare(file, ``) == 0 {
 		file = strings.TrimSpace(entry.Ident) + `.toml`
 	}
 	switch strings.ToLower(strings.TrimSpace(entry.ConfigType)) {
@@ -56,23 +56,23 @@ func storeEntryConfigFile(entry StoreEntry) (string, error) {
 func normalizeStoreConfigURL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == `` || (u.Scheme != `http` && u.Scheme != `https`) {
+	if err != nil || strings.Compare(u.Host, ``) == 0 || (strings.Compare(u.Scheme, `http`) != 0 && strings.Compare(u.Scheme, `https`) != 0) {
 		return raw
 	}
 	host := strings.ToLower(u.Hostname())
 	path := u.Path
 	switch {
-	case host == `cnb.cool` || strings.HasSuffix(host, `.cnb.cool`):
+	case strings.Compare(host, `cnb.cool`) == 0 || strings.HasSuffix(host, `.cnb.cool`):
 		path = replaceStorePathMarker(path, `/-/blob/`, `/-/git/raw/`)
 		path = replaceStorePathMarker(path, `/-/raw/`, `/-/git/raw/`)
-	case host == `github.com` || host == `www.github.com`:
+	case strings.Compare(host, `github.com`) == 0 || strings.Compare(host, `www.github.com`) == 0:
 		if rawPath, ok := githubRawContentPath(path); ok {
 			u.Host = `raw.githubusercontent.com`
 			path = rawPath
 		}
-	case host == `gitlab.com` || strings.HasSuffix(host, `.gitlab.com`):
+	case strings.Compare(host, `gitlab.com`) == 0 || strings.HasSuffix(host, `.gitlab.com`):
 		path = replaceStorePathMarker(path, `/-/blob/`, `/-/raw/`)
-	case host == `gitee.com` || strings.HasSuffix(host, `.gitee.com`):
+	case strings.Compare(host, `gitee.com`) == 0 || strings.HasSuffix(host, `.gitee.com`):
 		path = replaceStorePathMarker(path, `/blob/`, `/raw/`)
 	default:
 		return raw
@@ -96,11 +96,11 @@ func replaceStorePathMarker(path, marker, replacement string) string {
 // 换算为 raw.githubusercontent.com 的路径；不是文件页形态时返回 false。
 func githubRawContentPath(path string) (string, bool) {
 	segs := strings.Split(strings.Trim(path, `/`), `/`)
-	if len(segs) < 5 || (segs[2] != `blob` && segs[2] != `raw`) {
+	if len(segs) < 5 || (strings.Compare(segs[2], `blob`) != 0 && strings.Compare(segs[2], `raw`) != 0) {
 		return ``, false
 	}
 	owner, repo, ref := segs[0], segs[1], segs[3]
-	if owner == `` || repo == `` || ref == `` {
+	if strings.Compare(owner, ``) == 0 || strings.Compare(repo, ``) == 0 || strings.Compare(ref, ``) == 0 {
 		return ``, false
 	}
 	return `/` + owner + `/` + repo + `/` + ref + `/` + strings.Join(segs[4:], `/`), true

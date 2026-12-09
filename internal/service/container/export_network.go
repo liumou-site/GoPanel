@@ -4,6 +4,7 @@ package container
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
@@ -18,7 +19,7 @@ func buildNetworks(c *container.InspectResponse, warnings *[]string) (list []str
 	ns := c.NetworkSettings
 	// 注意：moby 的 NetworkMode.IsHost 在 Windows 构建下恒为 false（桩实现），
 	// 这里用字符串比较兜底，保证跨平台一致。
-	if string(hc.NetworkMode) == network.NetworkHost || hc.NetworkMode.IsNone() || hc.NetworkMode.IsContainer() {
+	if strings.EqualFold(string(hc.NetworkMode), network.NetworkHost) || hc.NetworkMode.IsNone() || hc.NetworkMode.IsContainer() {
 		if hc.NetworkMode.IsContainer() {
 			*warnings = append(*warnings, fmt.Sprintf(
 				`容器网络为 container:%s 模式，compose 需目标容器同时存在`, hc.NetworkMode.ConnectedContainer()))
@@ -31,7 +32,7 @@ func buildNetworks(c *container.InspectResponse, warnings *[]string) (list []str
 	names := make([]string, 0, len(ns.Networks))
 	aliases = map[string][]string{}
 	for name, ep := range ns.Networks {
-		if name == composeDefaultNetwork {
+		if strings.Compare(name, composeDefaultNetwork) == 0 {
 			continue
 		}
 		names = append(names, name)

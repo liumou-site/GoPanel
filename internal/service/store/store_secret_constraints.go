@@ -9,6 +9,7 @@ package service
 import (
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 // 密码字段支持的字符集（空字符串 = 不限制，生成器默认使用 alphanumeric）
@@ -38,8 +39,8 @@ var storeSecretCharsetRules = map[string]storeSecretCharsetRule{
 // 放在 ParseStoreApp 阶段，描述写错时同步直接失败，而不是安装到一半才报错。
 func validateStoreOptionConstraints(options []StoreOption) error {
 	for _, opt := range options {
-		if opt.Type != StoreOptionTypePassword {
-			if opt.MinLength != nil || opt.MaxLength != nil || opt.Charset != `` {
+		if strings.Compare(opt.Type, StoreOptionTypePassword) != 0 {
+			if opt.MinLength != nil || opt.MaxLength != nil || strings.Compare(opt.Charset, ``) != 0 {
 				return fmt.Errorf(`参数 %s 声明了 min_length / max_length / charset，但这些约束仅支持 password 类型`, opt.Label)
 			}
 			continue
@@ -53,7 +54,7 @@ func validateStoreOptionConstraints(options []StoreOption) error {
 		if opt.MinLength != nil && opt.MaxLength != nil && *opt.MinLength > *opt.MaxLength {
 			return fmt.Errorf(`参数 %s 的 min_length 不能大于 max_length`, opt.Label)
 		}
-		if opt.Charset != `` {
+		if strings.Compare(opt.Charset, ``) != 0 {
 			if _, ok := storeSecretCharsetRules[opt.Charset]; !ok {
 				return fmt.Errorf(`参数 %s 的 charset=%q 不支持（可选：alphanumeric / letters / digits / hex / base64）`, opt.Label, opt.Charset)
 			}
@@ -65,7 +66,7 @@ func validateStoreOptionConstraints(options []StoreOption) error {
 // validateStorePasswordConstraints 校验提交的密码值是否满足长度与字符集约束。
 // 只处理 password 类型；空值由必填校验负责，这里不重复报错。
 func validateStorePasswordConstraints(opt StoreOption, value string) error {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return nil
 	}
 	if opt.MinLength != nil && len(value) < *opt.MinLength {
@@ -74,7 +75,7 @@ func validateStorePasswordConstraints(opt StoreOption, value string) error {
 	if opt.MaxLength != nil && len(value) > *opt.MaxLength {
 		return fmt.Errorf(`参数 %s 长度不能超过 %d 位`, opt.Label, *opt.MaxLength)
 	}
-	if opt.Charset == `` {
+	if strings.Compare(opt.Charset, ``) == 0 {
 		return nil
 	}
 	rule, ok := storeSecretCharsetRules[opt.Charset]

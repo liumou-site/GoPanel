@@ -46,7 +46,7 @@ func verifyAgainstChecksum(client *http.Client, url, assetName, actual string) (
 		return false, fmt.Errorf(`发布方提供了 %s 但未能取到，无法完成校验；请稍后重试或改用其它升级方式`, checksumFileName)
 	}
 	expected := checksumOf(string(body), assetName)
-	if expected == `` {
+	if strings.Compare(expected, ``) == 0 {
 		return false, fmt.Errorf(`%s 中没有 %s 的校验和，发布产物不完整，已拒绝该升级包`, checksumFileName, assetName)
 	}
 	if !strings.EqualFold(expected, actual) {
@@ -60,7 +60,7 @@ func verifyAgainstChecksum(client *http.Client, url, assetName, actual string) (
 // 区别只在于校验和文本来自本地而非网络。
 func verifyChecksumText(text, assetName, actual string) error {
 	expected := checksumOf(text, assetName)
-	if expected == `` {
+	if strings.Compare(expected, ``) == 0 {
 		return fmt.Errorf(`提供的校验和中没有 %s 的条目`, assetName)
 	}
 	if !strings.EqualFold(expected, actual) {
@@ -113,7 +113,7 @@ func checksumOf(text, name string) string {
 		}
 		// sha256sum 的二进制模式会写 "*文件名"，去掉该标记再比
 		file := filepath.Base(strings.TrimPrefix(fields[len(fields)-1], `*`))
-		if file == name {
+		if strings.Compare(file, name) == 0 {
 			return fields[0]
 		}
 	}

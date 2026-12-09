@@ -29,7 +29,7 @@ func TestNewSessionViewMapping(t *testing.T) {
 	if view == nil {
 		t.Fatal("视图不应为空")
 	}
-	if view.SessionId != "s1" || view.HostName != "web" || view.ClientIP != "127.0.0.1" {
+	if strings.Compare(view.SessionId, "s1") != 0 || strings.Compare(view.HostName, "web") != 0 || strings.Compare(view.ClientIP, "127.0.0.1") != 0 {
 		t.Fatalf("视图字段映射不正确: %+v", view)
 	}
 	if view.Duration != 60 || !view.HasReplay || view.ReplaySize != 512 {
@@ -55,7 +55,7 @@ func TestNewSessionViewsBatch(t *testing.T) {
 		{SessionId: "b", Status: bastiondata.SessionStatusClosed, StartAt: 1, EndAt: 2},
 	}
 	views := NewSessionViews(rows)
-	if len(views) != 2 || views[0].SessionId != "a" || views[1].SessionId != "b" {
+	if len(views) != 2 || strings.Compare(views[0].SessionId, "a") != 0 || strings.Compare(views[1].SessionId, "b") != 0 {
 		t.Fatalf("批量转换不正确: %+v", views)
 	}
 	if empty := NewSessionViews(nil); empty == nil || len(empty) != 0 {
@@ -69,13 +69,13 @@ func TestNewLiveSessionViewMapping(t *testing.T) {
 	})
 	live.AddMonitor("k", func([]byte) error { return nil })
 	view := NewLiveSessionView(live)
-	if view == nil || !view.Online || view.Status != bastiondata.SessionStatusOnline {
+	if view == nil || !view.Online || strings.Compare(view.Status, bastiondata.SessionStatusOnline) != 0 {
 		t.Fatalf("在线视图不正确: %+v", view)
 	}
 	if view.Monitors != 1 {
 		t.Fatalf("旁观人数应为 1: %d", view.Monitors)
 	}
-	if view.SessionId != "live-1" || view.HostAddr != "10.0.0.1:22" {
+	if strings.Compare(view.SessionId, "live-1") != 0 || strings.Compare(view.HostAddr, "10.0.0.1:22") != 0 {
 		t.Fatalf("字段映射不正确: %+v", view)
 	}
 	if NewLiveSessionView(nil) != nil {
@@ -87,17 +87,17 @@ func TestNewLiveSessionViewMapping(t *testing.T) {
 }
 
 func TestTruncateText(t *testing.T) {
-	if got := truncateText("abc", 10); got != "abc" {
+	if got := truncateText("abc", 10); strings.Compare(got, "abc") != 0 {
 		t.Fatalf("未超限应原样返回: %q", got)
 	}
-	if got := truncateText("abcdef", 0); got != "abcdef" {
+	if got := truncateText("abcdef", 0); strings.Compare(got, "abcdef") != 0 {
 		t.Fatalf("上限非正应原样返回: %q", got)
 	}
 	got := truncateText(strings.Repeat("中", 10), 9)
 	if len(got) > 9 || !strings.HasPrefix(strings.Repeat("中", 10), got) {
 		t.Fatalf("应按字节上限截断且不截断多字节字符: %q (%d)", got, len(got))
 	}
-	if got := truncateText("", 5); got != `` {
+	if got := truncateText("", 5); strings.Compare(got, ``) != 0 {
 		t.Fatalf("空串应返回空: %q", got)
 	}
 }
@@ -116,15 +116,15 @@ func TestValidTerminalSize(t *testing.T) {
 
 func TestSessionCloseStateMark(t *testing.T) {
 	st := &sessionCloseState{}
-	if st.By != `` {
+	if strings.Compare(st.By, ``) != 0 {
 		t.Fatalf("初始结束方式应为空: %q", st.By)
 	}
 	st.mark(bastiondata.CloseByAdmin)
-	if st.By != bastiondata.CloseByAdmin {
+	if strings.Compare(st.By, bastiondata.CloseByAdmin) != 0 {
 		t.Fatalf("结束状态未记录: %+v", st)
 	}
 	st.mark(bastiondata.CloseBySelf)
-	if st.Err != `` {
+	if strings.Compare(st.Err, ``) != 0 {
 		t.Fatalf("再次标记应覆盖原因: %+v", st)
 	}
 }

@@ -56,14 +56,14 @@ type applyEnvelope struct {
 // 主节点暂不可达时返回错误——地址已保存，调用方可以稍后重试。
 func (s *Service) RequestJoin(master, address string) (*nodeagentdata.JoinResult, error) {
 	master = strings.TrimRight(strings.TrimSpace(master), `/`)
-	if master == `` {
+	if strings.Compare(master, ``) == 0 {
 		return nil, berrors.ErrInvalidInput
 	}
 	requestId, applySecret, err := s.ensureApplyCredentials()
 	if err != nil {
 		return nil, err
 	}
-	if address == `` {
+	if strings.Compare(address, ``) == 0 {
 		address = s.SelfAddress(master)
 	}
 	report := nodeagentdata.ApplyReport{
@@ -88,7 +88,7 @@ func (s *Service) RequestJoin(master, address string) (*nodeagentdata.JoinResult
 	if err := json.Unmarshal(raw, result); err != nil {
 		return nil, fmt.Errorf(`主节点申请响应解析失败: %v`, err)
 	}
-	if result.Uuid == `` {
+	if strings.Compare(result.Uuid, ``) == 0 {
 		return nil, fmt.Errorf(`主节点未返回申请 ID`)
 	}
 	if err := s.kv.SetValue(nodeagentdata.KVType, nodeagentdata.KVKeyApplyUuid, result.Uuid, `text`); err != nil {
@@ -109,15 +109,15 @@ func (s *Service) RequestJoin(master, address string) (*nodeagentdata.JoinResult
 // 没有进行中的申请时返回 nil（不视为错误）：面板「本机接入」据此展示空状态。
 func (s *Service) RefreshApply() (*nodeagentdata.ApplyState, error) {
 	master, err := s.Master()
-	if err != nil || master == `` {
+	if err != nil || strings.Compare(master, ``) == 0 {
 		return nil, err
 	}
 	applyUuid := s.kvString(nodeagentdata.KVKeyApplyUuid)
-	if applyUuid == `` {
+	if strings.Compare(applyUuid, ``) == 0 {
 		return nil, nil
 	}
 	applySecret, err := s.applySecret()
-	if err != nil || applySecret == `` {
+	if err != nil || strings.Compare(applySecret, ``) == 0 {
 		return nil, err
 	}
 	target := master + nodeagentdata.APIPrefix + `/apply/` + url.PathEscape(applyUuid)
@@ -129,12 +129,12 @@ func (s *Service) RefreshApply() (*nodeagentdata.ApplyState, error) {
 	if err := json.Unmarshal(raw, state); err != nil {
 		return nil, fmt.Errorf(`主节点审批结果解析失败: %v`, err)
 	}
-	if state.Status != `` {
+	if strings.Compare(state.Status, ``) != 0 {
 		if err := s.kv.SetValue(nodeagentdata.KVType, nodeagentdata.KVKeyApplyStatus, state.Status, `text`); err != nil {
 			return nil, err
 		}
 	}
-	if state.Status == `approved` && state.ApiKey != `` {
+	if strings.Compare(state.Status, `approved`) == 0 && strings.Compare(state.ApiKey, ``) != 0 {
 		if err := s.saveAPIKey(state.NodeUuid, state.ApiKey); err != nil {
 			return nil, fmt.Errorf(`保存主节点下发的 API Key 失败: %v`, err)
 		}
@@ -146,7 +146,7 @@ func (s *Service) RefreshApply() (*nodeagentdata.ApplyState, error) {
 func (s *Service) ensureApplyCredentials() (requestId, applySecret string, err error) {
 	// request_id 与 apply_uuid 分开存：前者本机生成、永不改变；后者由主节点分配。
 	requestId = s.kvString(nodeagentdata.KVKeyRequestId)
-	if requestId == `` {
+	if strings.Compare(requestId, ``) == 0 {
 		requestId, err = randomHex(applyIDBytes)
 		if err != nil {
 			return ``, ``, err
@@ -158,7 +158,7 @@ func (s *Service) ensureApplyCredentials() (requestId, applySecret string, err e
 	if applySecret, err = s.applySecret(); err != nil {
 		return ``, ``, err
 	}
-	if applySecret == `` {
+	if strings.Compare(applySecret, ``) == 0 {
 		applySecret, err = randomHex(applySecretBytes)
 		if err != nil {
 			return ``, ``, err
@@ -196,7 +196,7 @@ func (s *Service) doJSON(method, target string, body []byte, applySecret string)
 	if body != nil {
 		req.Header.Set(`Content-Type`, `application/json`)
 	}
-	if applySecret != `` {
+	if strings.Compare(applySecret, ``) != 0 {
 		req.Header.Set(nodeagentdata.HeaderApplySecret, applySecret)
 	}
 	client := &http.Client{Timeout: applyTimeout}
@@ -214,7 +214,7 @@ func (s *Service) doJSON(method, target string, body []byte, applySecret string)
 		return nil, fmt.Errorf(`主节点响应解析失败: %v`, err)
 	}
 	if resp.StatusCode != http.StatusOK || envelope.Code != http.StatusOK {
-		if msg := strings.TrimSpace(envelope.Message); msg != `` {
+		if msg := strings.TrimSpace(envelope.Message); strings.Compare(msg, ``) != 0 {
 			return nil, fmt.Errorf(`主节点拒绝: %s`, msg)
 		}
 		return nil, fmt.Errorf(`主节点返回 HTTP %d`, resp.StatusCode)
@@ -237,17 +237,17 @@ func randomHex(n int) (string, error) {
 // 网卡 IP 拼出来的地址一律不通；否则向主节点地址做 UDP 拨号取本机出口 IP，
 // 拼上面板监听端口。都推不出来时返回空串（由主节点管理员补录地址）。
 func (s *Service) SelfAddress(master string) string {
-	if site := strings.TrimRight(strings.TrimSpace(selfSiteURL()), `/`); site != `` {
+	if site := strings.TrimRight(strings.TrimSpace(selfSiteURL()), `/`); strings.Compare(site, ``) != 0 {
 		return site
 	}
 	host := outboundIP(master)
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		hosts := netaddr.Hosts()
 		if len(hosts) > 0 {
 			host = hosts[0]
 		}
 	}
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		return ``
 	}
 	port := selfPort()
@@ -277,7 +277,7 @@ func selfPort() int {
 // 内核选完路由就能从本地地址读出来；失败返回空串。
 func outboundIP(master string) string {
 	host := master
-	if parsed, err := url.Parse(master); err == nil && parsed.Host != `` {
+	if parsed, err := url.Parse(master); err == nil && strings.Compare(parsed.Host, ``) != 0 {
 		host = parsed.Host
 	}
 	if !strings.Contains(host, `:`) {

@@ -10,6 +10,7 @@ package ssl
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -114,13 +115,13 @@ func (r *Renewer) RunOnce() int {
 
 // shouldRenew 判断某张证书本轮是否需要续签
 func (r *Renewer) shouldRenew(m *certificatedata.Certificate, nodes []int) bool {
-	if m.Source != certificatedata.CertSourceACME {
+	if strings.Compare(m.Source, certificatedata.CertSourceACME) != 0 {
 		return false // 仅云平台（ACME）证书支持无人值守续签
 	}
-	if m.AutoRenew != `on` {
+	if strings.Compare(m.AutoRenew, `on`) != 0 {
 		return false
 	}
-	if m.DNSAccountUuid == `` {
+	if strings.Compare(m.DNSAccountUuid, ``) == 0 {
 		return false
 	}
 	// 命中任一节点即视为到期窗口内（节点为到期前天数，取最大值即可）

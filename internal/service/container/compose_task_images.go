@@ -78,7 +78,7 @@ func loadEnvFile(path string) (map[string]string, error) {
 	env := make(map[string]string)
 	for _, line := range strings.Split(string(raw), "\n") {
 		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), `export `))
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		key, value, ok := strings.Cut(line, `=`)
@@ -92,7 +92,7 @@ func loadEnvFile(path string) (map[string]string, error) {
 		if len(value) >= 2 && (value[0] == '"' && value[len(value)-1] == '"' || value[0] == '\'' && value[len(value)-1] == '\'') {
 			value = value[1 : len(value)-1]
 		}
-		if key != `` {
+		if strings.Compare(key, ``) != 0 {
 			env[key] = value
 		}
 	}
@@ -134,13 +134,13 @@ func interpolateComposeVars(text string, env map[string]string) (string, []strin
 		}
 		value, ok := env[name]
 		switch {
-		case ok && value != ``:
+		case ok && strings.Compare(value, ``) != 0:
 			return value
 		case colonForm:
 			return def
 		case ok:
 			return value // ${VAR-def} / ${VAR}：已定义（可为空）
-		case def != `` || strings.Contains(inner, `-`):
+		case strings.Compare(def, ``) != 0 || strings.Contains(inner, `-`):
 			return def // ${VAR-def}：未定义取默认
 		default:
 			return keepUnresolved(name, full)
@@ -154,11 +154,11 @@ func interpolateComposeVars(text string, env map[string]string) (string, []strin
 			continue
 		}
 		next := text[i+1]
-		switch {
-		case next == '$': // $$ → 字面量 $
+		switch next {
+		case '$': // $$ → 字面量 $
 			sb.WriteByte('$')
 			i++
-		case next == '{': // ${...}
+		case '{': // ${...}
 			end := strings.IndexByte(text[i+2:], '}')
 			if end < 0 { // 未闭合，按字面量输出
 				sb.WriteByte(ch)
@@ -206,7 +206,7 @@ func collectComposeImages(services map[string]composeServiceImage) []string {
 	seen := map[string]bool{}
 	for _, svc := range services {
 		image := strings.TrimSpace(svc.Image)
-		if image == `` || strings.Contains(image, `${`) || seen[image] {
+		if strings.Compare(image, ``) == 0 || strings.Contains(image, `${`) || seen[image] {
 			continue
 		}
 		seen[image] = true
@@ -219,7 +219,7 @@ func collectComposeImages(services map[string]composeServiceImage) []string {
 func splitLogLines(out string) []string {
 	lines := make([]string, 0, 8)
 	for _, line := range strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n") {
-		if line = strings.TrimRight(line, " \t"); line != `` {
+		if line = strings.TrimRight(line, " \t"); strings.Compare(line, ``) != 0 {
 			lines = append(lines, line)
 		}
 	}

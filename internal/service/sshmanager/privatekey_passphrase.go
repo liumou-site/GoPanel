@@ -33,7 +33,7 @@ type passphraseSaveParams struct {
 // 空口令时清理已存在的侧车。
 func (s *Service) savePrivateKeyPassphrase(p passphraseSaveParams) error {
 	path := passFilePath(s.sshDirOf(p.Home), p.Name)
-	if p.Passphrase == `` {
+	if strings.Compare(p.Passphrase, ``) == 0 {
 		_ = os.Remove(path)
 		return nil
 	}

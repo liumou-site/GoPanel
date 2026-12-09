@@ -29,24 +29,24 @@ func TestEncryptDecryptRoundtrip(t *testing.T) {
 		if err != nil {
 			t.Fatalf("context %s 加密失败: %v", ctx, err)
 		}
-		if stored == plain || stored == `` {
+		if strings.Compare(stored, plain) == 0 || strings.Compare(stored, ``) == 0 {
 			t.Fatal("加密结果不应为明文或空")
 		}
 		if !strings.HasPrefix(stored, cipherPrefix) {
 			t.Fatalf("加密结果应带 %s 前缀，实际 %q", cipherPrefix, stored)
 		}
 		keyID, body := splitCipher(stored)
-		if keyID == `` || body == `` {
+		if strings.Compare(keyID, ``) == 0 || strings.Compare(body, ``) == 0 {
 			t.Fatalf("密文应包含 key id 与正文: %q", stored)
 		}
-		if keyID != keyIDOf(testMasterKey) {
+		if strings.Compare(keyID, keyIDOf(testMasterKey)) != 0 {
 			t.Fatalf("key id 应为当前主密钥指纹: %q", keyID)
 		}
 		got, err := Decrypt(stored, ctx)
 		if err != nil {
 			t.Fatalf("context %s 解密失败: %v", ctx, err)
 		}
-		if got != plain {
+		if strings.Compare(got, plain) != 0 {
 			t.Fatalf("解密结果不一致: 期望 %q 实际 %q", plain, got)
 		}
 	}
@@ -132,11 +132,11 @@ func TestDecryptRejectsTamperedBody(t *testing.T) {
 func TestEncryptDecryptEmpty(t *testing.T) {
 	useTestKey(t)
 	stored, err := Encrypt(``, ContextBastionCredential)
-	if err != nil || stored != `` {
+	if err != nil || strings.Compare(stored, ``) != 0 {
 		t.Fatalf("空值加密应返回空: %q %v", stored, err)
 	}
 	got, err := Decrypt(``, ContextBastionCredential)
-	if err != nil || got != `` {
+	if err != nil || strings.Compare(got, ``) != 0 {
 		t.Fatalf("空值解密应返回空: %q %v", got, err)
 	}
 }
@@ -145,7 +145,7 @@ func TestEncryptionProducesDifferentCiphertexts(t *testing.T) {
 	useTestKey(t)
 	a, _ := Encrypt("same", ContextBastionCredential)
 	b, _ := Encrypt("same", ContextBastionCredential)
-	if a == b {
+	if strings.Compare(a, b) == 0 {
 		t.Fatal("相同明文两次加密结果不应相同（随机 nonce）")
 	}
 }

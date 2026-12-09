@@ -7,6 +7,7 @@ package firewall
 
 import (
 	"fmt"
+	"strings"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
@@ -27,7 +28,7 @@ const (
 func configuredOnlyIssues(rules []*firewalldata.Rule) []*firewalldata.RuleIssue {
 	pending := make([]*firewalldata.Rule, 0, 4)
 	for _, r := range rules {
-		if r != nil && r.Status == firewalldata.RuleConfigured {
+		if r != nil && strings.Compare(r.Status, firewalldata.RuleConfigured) == 0 {
 			pending = append(pending, r)
 		}
 	}

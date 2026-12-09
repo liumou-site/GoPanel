@@ -2,6 +2,8 @@
 package bastion
 
 import (
+	"strings"
+
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 
 	"cnb.cool/liumou178/GoPanel/internal/util"
@@ -47,7 +49,7 @@ func NewSessionView(m *bastiondata.Session) *SessionView {
 		Status:     m.Status,
 		CloseBy:    m.CloseBy,
 		ErrMsg:     m.ErrMsg,
-		HasReplay:  m.ReplayPath != ``,
+		HasReplay:  strings.Compare(m.ReplayPath, ``) != 0,
 		ReplaySize: m.ReplaySize,
 		StartAt:    m.StartAt,
 		EndAt:      m.EndAt,

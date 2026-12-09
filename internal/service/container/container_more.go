@@ -19,7 +19,7 @@ const containerCommitTimeout = 300 * time.Second
 // RenameContainer 重命名容器：新名称合法性与占用校验后执行引擎改名。
 func (s *Service) RenameContainer(id, newName string) error {
 	newName = strings.TrimSpace(newName)
-	if id == `` || newName == `` {
+	if strings.Compare(id, ``) == 0 || strings.Compare(newName, ``) == 0 {
 		return fmt.Errorf(`容器 ID 与新名称不能为空`)
 	}
 	if len(newName) > containerNameMaxLen || !containerNamePattern.MatchString(newName) {
@@ -59,10 +59,10 @@ func (s *Service) CommitContainer(req *CommitContainerRequest) (string, error) {
 	req.ID = strings.TrimSpace(req.ID)
 	req.Repo = strings.TrimSpace(req.Repo)
 	req.Tag = strings.TrimSpace(req.Tag)
-	if req.ID == `` || req.Repo == `` {
+	if strings.Compare(req.ID, ``) == 0 || strings.Compare(req.Repo, ``) == 0 {
 		return ``, fmt.Errorf(`容器 ID 与镜像仓库名不能为空`)
 	}
-	if req.Tag == `` {
+	if strings.Compare(req.Tag, ``) == 0 {
 		req.Tag = `latest`
 	}
 	ctx, cancel := withTimeout(containerCommitTimeout)

@@ -23,7 +23,7 @@ type cpuStat struct {
 // sampleCPU 读取 /proc/stat 的 cpu 汇总行
 func sampleCPU() *cpuStat {
 	fields := fieldsOfFirstLine(`/proc/stat`)
-	if len(fields) < 5 || fields[0] != `cpu` {
+	if len(fields) < 5 || strings.Compare(fields[0], `cpu`) != 0 {
 		return nil
 	}
 	stat := &cpuStat{}

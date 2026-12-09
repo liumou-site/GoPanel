@@ -23,14 +23,14 @@ func hostAdoptAddresses(dbType, password, detectedSocket string) []string {
 	socket := strings.TrimSpace(detectedSocket)
 	switch database.NormalizeType(dbType) {
 	case database.TypeMySQL, database.TypeMariaDB:
-		if strings.TrimSpace(password) == `` {
-			if socket != `` {
+		if strings.Compare(strings.TrimSpace(password), ``) == 0 {
+			if strings.Compare(socket, ``) != 0 {
 				return []string{socket, tcp}
 			}
 			return []string{tcp}
 		}
 		// 有密码：TCP 优先，socket 兜底（unix_socket 认证会忽略密码）
-		if socket != `` {
+		if strings.Compare(socket, ``) != 0 {
 			return []string{tcp, socket}
 		}
 		return []string{tcp}

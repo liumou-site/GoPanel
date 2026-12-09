@@ -56,7 +56,7 @@ func tcNotFound(err error) bool {
 		return true
 	}
 	// 记录已被删除后再次删除时返回「记录编号错误」
-	return sdkErr.Code == `InvalidParameter.RecordIdInvalid`
+	return strings.Compare(sdkErr.Code, `InvalidParameter.RecordIdInvalid`) == 0
 }
 
 // verify 连通性校验：列出账号下的域名（只读）
@@ -84,18 +84,18 @@ func (t *tencentDnspod) resolveZone(ctx context.Context, name string) (string, e
 				continue
 			}
 			zone := strings.TrimSuffix(strings.ToLower(*item.Name), `.`)
-			if zone != `` && (name == zone || strings.HasSuffix(name, `.`+zone)) {
+			if strings.Compare(zone, ``) != 0 && (strings.Compare(name, zone) == 0 || strings.HasSuffix(name, `.`+zone)) {
 				if len(zone) > len(best) {
 					best = zone
 				}
 			}
 		}
 		// 已命中或不足一页（无更多数据）时停止翻页
-		if best != `` || len(resp.Response.DomainList) < int(limit) {
+		if strings.Compare(best, ``) != 0 || len(resp.Response.DomainList) < int(limit) {
 			break
 		}
 	}
-	if best == `` {
+	if strings.Compare(best, ``) == 0 {
 		return ``, fmt.Errorf(`腾讯云 DNSPod 账号下未找到 %s 对应的域名`, name)
 	}
 	return best, nil
@@ -118,7 +118,7 @@ func (t *tencentDnspod) findRecord(ctx context.Context, domain, rr, value string
 		if item.RecordId == nil || item.Value == nil {
 			continue
 		}
-		if normalizeTXTValue(*item.Value) == normalizeTXTValue(value) {
+		if strings.Compare(normalizeTXTValue(*item.Value), normalizeTXTValue(value)) == 0 {
 			return *item.RecordId, nil
 		}
 	}
@@ -161,7 +161,7 @@ func (t *tencentDnspod) DeleteTXT(ctx context.Context, record Record) error {
 		return err
 	}
 	id := record.ID
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		rr := splitRecordName(record.Name, domain)
 		found, err := t.findRecord(ctx, domain, rr, record.Value)
 		if err != nil {

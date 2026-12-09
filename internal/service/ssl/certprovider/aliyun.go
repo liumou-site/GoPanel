@@ -48,7 +48,7 @@ func newAliyunCAS(cred *Credentials) (*aliyunCAS, error) {
 		AccessKeySecret: tea.String(cred.AccessSecret),
 		Endpoint:        tea.String(aliyunCASHost),
 	}
-	if proxy := httpx.CurrentProxyURL(); proxy != `` {
+	if proxy := httpx.CurrentProxyURL(); strings.Compare(proxy, ``) != 0 {
 		cfg.HttpProxy, cfg.HttpsProxy = tea.String(proxy), tea.String(proxy)
 	}
 	client, err := cas.NewClient(cfg)
@@ -118,7 +118,7 @@ func (a *aliyunCAS) poll(id int64) (*IssueResult, string, error) {
 		return nil, ``, fmt.Errorf(`阿里云证书订单 %d 不存在`, id)
 	}
 	state := strings.TrimSpace(tea.StringValue(body.Type))
-	if state != aliyunStateCertificate {
+	if !strings.EqualFold(state, aliyunStateCertificate) {
 		return nil, aliyunStateText(state, body), nil
 	}
 	result, err := parseResult(tea.StringValue(body.Certificate), tea.StringValue(body.PrivateKey))

@@ -38,7 +38,7 @@ func (s *SessionService) Online() []*SessionView {
 // Get 会话详情：优先读内存（在线会话），否则回落数据库留痕。
 func (s *SessionService) Get(sessionID string) (*SessionView, error) {
 	id := strings.TrimSpace(sessionID)
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return nil, ErrInvalidInput
 	}
 	if live, ok := onlineSessions.Get(id); ok {
@@ -57,7 +57,7 @@ func (s *SessionService) Get(sessionID string) (*SessionView, error) {
 // ForceClose 管理员强制下线：向在线会话投递关闭信号（结束流程仍由终端主循环统一收尾）。
 func (s *SessionService) ForceClose(sessionID string) error {
 	id := strings.TrimSpace(sessionID)
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return ErrInvalidInput
 	}
 	live, ok := onlineSessions.Get(id)
@@ -78,7 +78,7 @@ func (s *SessionService) ForceClose(sessionID string) error {
 // ReplayPath 返回会话录制文件的相对路径；无录制时返回 ErrReplayNotFound。
 func (s *SessionService) ReplayPath(sessionID string) (string, error) {
 	id := strings.TrimSpace(sessionID)
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return ``, ErrInvalidInput
 	}
 	m, err := sesrepo.New().GetBySessionID(id)
@@ -88,7 +88,7 @@ func (s *SessionService) ReplayPath(sessionID string) (string, error) {
 		}
 		return ``, err
 	}
-	if strings.TrimSpace(m.ReplayPath) == `` {
+	if strings.Compare(strings.TrimSpace(m.ReplayPath), ``) == 0 {
 		return ``, ErrReplayNotFound
 	}
 	return m.ReplayPath, nil

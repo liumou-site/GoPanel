@@ -43,13 +43,13 @@ func Parse(content string) []Entry {
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		switch {
-		case trimmed == ``:
+		case strings.Compare(trimmed, ``) == 0:
 			entries = append(entries, Entry{Raw: line})
 		case strings.HasPrefix(trimmed, `#`):
 			entries = append(entries, Entry{Comment: true, Raw: line})
 		default:
 			key, value := splitLine(trimmed)
-			if key == `` {
+			if strings.Compare(key, ``) == 0 {
 				entries = append(entries, Entry{Comment: true, Raw: line})
 				continue
 			}
@@ -62,7 +62,7 @@ func Parse(content string) []Entry {
 // Lookup 从 .env 文本中取某个键的值（不存在返回空串与 false）。
 func Lookup(content, key string) (string, bool) {
 	for _, item := range Parse(content) {
-		if item.Key == key {
+		if strings.Compare(item.Key, key) == 0 {
 			return item.Value, true
 		}
 	}
@@ -73,7 +73,7 @@ func Lookup(content, key string) (string, bool) {
 func Keys(content string) []string {
 	seen := map[string]struct{}{}
 	for _, item := range Parse(content) {
-		if item.Key != `` {
+		if strings.Compare(item.Key, ``) != 0 {
 			seen[item.Key] = struct{}{}
 		}
 	}
@@ -97,7 +97,7 @@ func Merge(existing string, kv map[string]string) (string, []string) {
 	}
 	lines := make([]string, 0, len(keys))
 	for _, item := range Parse(existing) {
-		if item.Key == `` {
+		if strings.Compare(item.Key, ``) == 0 {
 			lines = append(lines, item.Raw)
 			continue
 		}
@@ -108,7 +108,7 @@ func Merge(existing string, kv map[string]string) (string, []string) {
 		}
 		delete(remaining, item.Key)
 		// 已存在且值相同：原样保留，保住用户写的注释与排版
-		if item.Value == value {
+		if strings.Compare(item.Value, value) == 0 {
 			lines = append(lines, item.Raw)
 			continue
 		}
@@ -167,7 +167,7 @@ func Validate(content string) error {
 func sortedVarKeys(kv map[string]string) []string {
 	keys := make([]string, 0, len(kv))
 	for key := range kv {
-		if strings.TrimSpace(key) != `` {
+		if strings.Compare(strings.TrimSpace(key), ``) != 0 {
 			keys = append(keys, key)
 		}
 	}

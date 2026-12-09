@@ -59,7 +59,7 @@ func GithubAccelGet() *settingsstore.GithubAccelSettings {
 // loadGithubAccelSettings 从 KV 读取；无记录 / 解析失败回退 config.toml 默认值。
 func loadGithubAccelSettings() *settingsstore.GithubAccelSettings {
 	raw, ok, err := kvrepo.New().GetValue(githubAccelKVType, githubAccelKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return defaultGithubAccelSnapshot()
 	}
 	cfg := defaultGithubAccelSnapshot()

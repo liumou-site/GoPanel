@@ -128,7 +128,7 @@ func portFromKey(port network.Port, binding *network.PortBinding) ContainerPortM
 // parsePortNumber 把宿主端口字符串解析为数字（空串或非法值返回 0）。
 func parsePortNumber(v string) uint16 {
 	v = strings.TrimSpace(v)
-	if v == `` {
+	if strings.Compare(v, ``) == 0 {
 		return 0
 	}
 	n := 0

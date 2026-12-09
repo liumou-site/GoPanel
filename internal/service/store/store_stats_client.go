@@ -68,7 +68,7 @@ func statsRemoteURL() string {
 	fn := statsRemote
 	statsMu.Unlock()
 	if fn != nil {
-		if remote := fn(); remote != `` {
+		if remote := fn(); strings.Compare(remote, ``) != 0 {
 			return remote
 		}
 	}
@@ -99,7 +99,7 @@ func (s *StoreService) appInstallCounts(idents []string) map[string]int64 {
 func viewIdents(views []*StoreAppView) []string {
 	out := make([]string, 0, len(views))
 	for _, view := range views {
-		if view != nil && view.Ident != `` {
+		if view != nil && strings.Compare(view.Ident, ``) != 0 {
 			out = append(out, view.Ident)
 		}
 	}
@@ -131,7 +131,7 @@ func fillViewInstalls(views []*StoreAppView, counts map[string]int64) {
 // fetchStatsCounts 请求统计端的批量计数接口。
 func fetchStatsCounts(keys []string) (map[string]int64, error) {
 	base := statsRemoteURL()
-	if base == `` {
+	if strings.Compare(base, ``) == 0 {
 		return nil, errStatsRemoteMissing
 	}
 	endpoint := base + `/api/statistics/apps/counts?idents=` + url.QueryEscape(strings.Join(keys, `,`))
@@ -173,7 +173,7 @@ func normalizeStatIdents(idents []string) []string {
 	seen := make(map[string]struct{}, len(idents))
 	for _, ident := range idents {
 		key := statdata.NormalizeAppIdent(ident)
-		if key == `` {
+		if strings.Compare(key, ``) == 0 {
 			continue
 		}
 		if _, dup := seen[key]; dup {
@@ -192,7 +192,7 @@ func normalizeStatIdents(idents []string) []string {
 func readStatsCache(key string) map[string]int64 {
 	statsMu.Lock()
 	defer statsMu.Unlock()
-	if statsEntry == nil || statsEntry.key != key {
+	if statsEntry == nil || strings.Compare(statsEntry.key, key) != 0 {
 		return nil
 	}
 	if time.Since(statsEntry.at) > statsCacheTTL {

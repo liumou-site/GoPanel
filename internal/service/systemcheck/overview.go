@@ -7,6 +7,7 @@
 package systemcheck
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
@@ -108,7 +109,7 @@ func aggregateOverviewLocked(nodes NodeLister) *NodeSummary {
 		// 本机结论本身与多主机能力无关。
 	}
 	return AggregateNodes(targets, func(target NodeTarget) (*Report, error) {
-		if target.Kind == NodeKindLocal {
+		if strings.Compare(target.Kind, NodeKindLocal) == 0 {
 			return CachedReport(), nil
 		}
 		report := &Report{}

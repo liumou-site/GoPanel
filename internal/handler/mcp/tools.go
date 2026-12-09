@@ -23,7 +23,7 @@ type mcpTool struct {
 // API Key 额外按业务权限过滤，避免暴露 Key 无权调用的工具。
 func (h *Handler) listTools(keyID string) map[string]any {
 	tools := make([]mcpTool, 0, 6)
-	if keyID == `` || apikey.Authorize(keyID, `dashboard`, `read`) {
+	if strings.Compare(keyID, ``) == 0 || apikey.Authorize(keyID, `dashboard`, `read`) {
 		tools = append(tools, mcpTool{
 			Name:        panelOverviewTool,
 			Description: `获取 GoPanel 面板只读概览：资源统计、主机负载与磁盘水位、需关注的异常（证书到期、后端节点离线、DNS 账号失败、容器未运行）与站点清单。不含任何凭据。`,
@@ -34,7 +34,7 @@ func (h *Handler) listTools(keyID string) map[string]any {
 		})
 	}
 	for _, def := range h.svc.ToolDefs() {
-		if keyID != `` && !mcpToolVisible(keyID, def.Function.Name) {
+		if strings.Compare(keyID, ``) != 0 && !mcpToolVisible(keyID, def.Function.Name) {
 			continue
 		}
 		tools = append(tools, mcpTool{
@@ -75,7 +75,7 @@ func (h *Handler) callTool(uid, keyID string, params json.RawMessage) (any, *rpc
 	}
 	switch req.Name {
 	case panelOverviewTool:
-		if keyID != `` && !apikey.Authorize(keyID, `dashboard`, `read`) {
+		if strings.Compare(keyID, ``) != 0 && !apikey.Authorize(keyID, `dashboard`, `read`) {
 			return errorResult(`API Key 缺少 dashboard:read 权限，无法读取面板概览`), nil
 		}
 		return textResult(h.overviewText()), nil

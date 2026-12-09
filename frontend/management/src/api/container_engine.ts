@@ -2,10 +2,12 @@
 
 import { request } from "@/api/client";
 import type {
+  ContainerEngineKind,
   ContainerEngineOverview,
   ContainerEngineProbe,
   ContainerEngineSettings,
   DockerRuntimeState,
+  EngineCandidate,
   SaveContainerEngineParams,
 } from "@/types/manager/settings/container_engine";
 
@@ -40,5 +42,34 @@ export function getDockerRuntime() {
   return request<DockerRuntimeState>({
     url: "/manager/container/runtime",
     method: "GET",
+  });
+}
+
+/** 可选系统用户列表（已有用户；面板不创建用户） */
+export function listContainerEngineUsers(): Promise<string[]> {
+  return request<string[]>({
+    url: "/manager/settings/container_engine/users",
+    method: "GET",
+  });
+}
+
+/** 添加用户级（非 root）Kiri / Podman 引擎（socket 必须已可连） */
+export function addUserContainerEngine(input: {
+  kind: ContainerEngineKind;
+  username: string;
+}): Promise<EngineCandidate> {
+  return request<EngineCandidate>({
+    url: "/manager/settings/container_engine/user_engines",
+    method: "POST",
+    data: input,
+  });
+}
+
+/** 移除用户级引擎纳管（仅解除绑定，不停止引擎） */
+export function removeUserContainerEngine(endpoint: string) {
+  return request<void>({
+    url: "/manager/settings/container_engine/user_engines",
+    method: "DELETE",
+    data: { endpoint },
   });
 }

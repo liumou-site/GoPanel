@@ -31,7 +31,7 @@ func TimezoneGet() *settingsdata.TimezoneInfo {
 	tz := currentTimezone()
 	return &settingsdata.TimezoneInfo{
 		Current: tz,
-		Applied: tz != `` && localtimeMatches(tz),
+		Applied: strings.Compare(tz, ``) != 0 && localtimeMatches(tz),
 	}
 }
 
@@ -41,7 +41,7 @@ func TimezoneSet(tz string) (*settingsdata.TimezoneInfo, error) {
 	if err := ValidateTimezone(tz); err != nil {
 		return nil, err
 	}
-	if sysLookPath(`timedatectl`) != `` {
+	if strings.Compare(sysLookPath(`timedatectl`), ``) != 0 {
 		if _, err := sysRun(`timedatectl`, `set-timezone`, tz); err != nil {
 			return nil, fmt.Errorf(`timedatectl 设置时区失败：%v`, err)
 		}
@@ -61,7 +61,7 @@ func TimezoneSet(tz string) (*settingsdata.TimezoneInfo, error) {
 // ValidateTimezone 校验时区：格式合法且在 zoneinfo 中真实存在（且不是目录）。
 func ValidateTimezone(tz string) error {
 	tz = strings.TrimSpace(tz)
-	if tz == `` {
+	if strings.Compare(tz, ``) == 0 {
 		return fmt.Errorf(`时区不能为空`)
 	}
 	if strings.Contains(tz, `..`) || !timezonePattern.MatchString(tz) {
@@ -80,9 +80,9 @@ func ValidateTimezone(tz string) error {
 
 // currentTimezone 当前时区：优先 timedatectl，回退解析 /etc/localtime 软链。
 func currentTimezone() string {
-	if sysLookPath(`timedatectl`) != `` {
+	if strings.Compare(sysLookPath(`timedatectl`), ``) != 0 {
 		if out, err := sysRun(`timedatectl`, `show`, `-p`, `Timezone`, `--value`); err == nil {
-			if tz := strings.TrimSpace(out); tz != `` {
+			if tz := strings.TrimSpace(out); strings.Compare(tz, ``) != 0 {
 				return tz
 			}
 		}
@@ -108,7 +108,7 @@ func localtimeMatches(tz string) bool {
 	if err != nil {
 		return false
 	}
-	return timezoneFromPath(target) == tz
+	return strings.Compare(timezoneFromPath(target), tz) == 0
 }
 
 // zoneSkipDirs 与正区重复或非时区的子目录（right/posix 为闰秒/POSIX 变体，勿混入列表）。
@@ -126,7 +126,7 @@ func TimezoneList() []string {
 			return nil // 单个子树不可达不影响整体枚举
 		}
 		if d.IsDir() {
-			if path != zoneinfoDir && zoneSkipDirs[d.Name()] {
+			if strings.Compare(path, zoneinfoDir) != 0 && zoneSkipDirs[d.Name()] {
 				return filepath.SkipDir
 			}
 			return nil
@@ -160,7 +160,7 @@ func isTZifFile(path string) bool {
 	if _, err := f.Read(head); err != nil {
 		return false
 	}
-	return string(head) == `TZif`
+	return strings.Compare(string(head), `TZif`) == 0
 }
 
 // sortZones 时区排序：优先名单置顶（名单内按先后），其余字典序。

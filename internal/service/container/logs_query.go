@@ -38,11 +38,11 @@ func NormalizeLogQuery(q *containerdata.LogQuery) error {
 	q.Compose = strings.TrimSpace(q.Compose)
 	switch q.Type {
 	case `container`:
-		if q.Container == `` {
+		if strings.Compare(q.Container, ``) == 0 {
 			return fmt.Errorf(`container 参数不能为空`)
 		}
 	case `compose`:
-		if q.Compose == `` {
+		if strings.Compare(q.Compose, ``) == 0 {
 			return fmt.Errorf(`compose 参数不能为空`)
 		}
 	default:
@@ -60,7 +60,7 @@ func NormalizeLogQuery(q *containerdata.LogQuery) error {
 // validateLogTime 校验时间参数：空白放行、预设放行、RFC3339 与 Unix 秒放行。
 func validateLogTime(value, field string) error {
 	value = strings.TrimSpace(value)
-	if value == `` || value == `all` {
+	if strings.Compare(value, ``) == 0 || strings.Compare(value, `all`) == 0 {
 		return nil
 	}
 	if _, ok := logSincePresets[value]; ok {

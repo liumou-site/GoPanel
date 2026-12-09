@@ -46,7 +46,7 @@ func filterConfigLines(text string) []string {
 	var kept []string
 	for _, line := range strings.Split(text, "\n") {
 		trimmed := strings.TrimSpace(line)
-		if trimmed == `` {
+		if strings.Compare(trimmed, ``) == 0 {
 			continue
 		}
 		if strings.HasPrefix(trimmed, `#`) {
@@ -64,8 +64,8 @@ func filterConfigLines(text string) []string {
 
 func isManagedKey(key string) bool {
 	for _, prefix := range managedConfigPrefixes {
-		if key == prefix || strings.HasPrefix(key, prefix+`.`) ||
-			(prefix == `lxc.net.` && strings.HasPrefix(key, `lxc.net.`)) {
+		if strings.Compare(key, prefix) == 0 || strings.HasPrefix(key, prefix+`.`) ||
+			(strings.Compare(prefix, `lxc.net.`) == 0 && strings.HasPrefix(key, `lxc.net.`)) {
 			return true
 		}
 	}
@@ -83,7 +83,7 @@ func buildConfigLines(o CreateContainerOptions) []string {
 	if v := o.swapBytes(); v > 0 {
 		lines = append(lines, `lxc.cgroup2.memory.swap.max = `+strconv.FormatInt(v, 10))
 	}
-	if set := o.cpusetExpr(); set != `` {
+	if set := o.cpusetExpr(); strings.Compare(set, ``) != 0 {
 		lines = append(lines, `lxc.cgroup2.cpuset.cpus = `+set)
 	}
 	if o.OnBoot {
@@ -96,7 +96,7 @@ func buildConfigLines(o CreateContainerOptions) []string {
 // networkConfigLines 生成 lxc.net.0.* 配置；mode=none 时不配置网卡。
 func networkConfigLines(o CreateContainerOptions) []string {
 	net := o.Network
-	if net == nil || net.Mode == NetModeNone || net.Bridge == `` {
+	if net == nil || strings.Compare(net.Mode, NetModeNone) == 0 || strings.Compare(net.Bridge, ``) == 0 {
 		return []string{`lxc.net.0.type = empty`}
 	}
 	lines := []string{
@@ -105,7 +105,7 @@ func networkConfigLines(o CreateContainerOptions) []string {
 		`lxc.net.0.name = eth0`,
 		`lxc.net.0.flags = up`,
 	}
-	if net.MAC != `` {
+	if strings.Compare(net.MAC, ``) != 0 {
 		lines = append(lines, `lxc.net.0.hwaddr = `+net.MAC)
 	}
 	if net.MTU > 0 {
@@ -114,7 +114,7 @@ func networkConfigLines(o CreateContainerOptions) []string {
 	if net.VLAN > 0 {
 		lines = append(lines, `lxc.net.0.vlan_id = `+strconv.Itoa(net.VLAN))
 	}
-	if net.Mode == NetModeStatic {
+	if strings.Compare(net.Mode, NetModeStatic) == 0 {
 		lines = append(lines,
 			`lxc.net.0.ipv4.address = `+net.IP,
 			`lxc.net.0.ipv4.gateway = `+net.Gateway,
@@ -130,7 +130,7 @@ func networkConfigLines(o CreateContainerOptions) []string {
 func writeContainerResolvConf(name string, o CreateContainerOptions) []string {
 	ns := strings.TrimSpace(o.Nameserver)
 	search := strings.TrimSpace(o.SearchDomain)
-	if ns == `` && search == `` {
+	if strings.Compare(ns, ``) == 0 && strings.Compare(search, ``) == 0 {
 		return nil
 	}
 	rootfs := filepath.Join(lxcPath(), name, `rootfs`)
@@ -138,10 +138,10 @@ func writeContainerResolvConf(name string, o CreateContainerOptions) []string {
 		return []string{`容器 rootfs 不存在，跳过 DNS 写入`}
 	}
 	var b strings.Builder
-	if search != `` {
+	if strings.Compare(search, ``) != 0 {
 		b.WriteString(`search ` + search + "\n")
 	}
-	if ns != `` {
+	if strings.Compare(ns, ``) != 0 {
 		b.WriteString(`nameserver ` + ns + "\n")
 	}
 	path := filepath.Join(rootfs, `etc`, `resolv.conf`)

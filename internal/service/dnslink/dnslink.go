@@ -54,7 +54,7 @@ func New() *Service {
 
 // Configured 是否已配置联动（地址与密钥齐备）。
 func (s *Service) Configured() bool {
-	return s.baseURL != `` && s.apiKey != ``
+	return strings.Compare(s.baseURL, ``) != 0 && strings.Compare(s.apiKey, ``) != 0
 }
 
 // Info 联动配置概览：地址、是否可用、密钥打码形式（不泄露完整密钥）。
@@ -65,7 +65,7 @@ func (s *Service) Info() (baseURL string, configured bool, keyMasked string) {
 // maskKey 密钥打码：保留前 4 后 4 位（不足 12 位整体打码）。
 func maskKey(key string) string {
 	switch {
-	case key == ``:
+	case strings.Compare(key, ``) == 0:
 		return ``
 	case len(key) < 12:
 		return strings.Repeat(`*`, len(key))
@@ -87,11 +87,11 @@ func (s *Service) Records(host, recordType string, page, pageSize int) ([]*dnsli
 	v := url.Values{}
 	v.Set(`page`, fmt.Sprintf(`%d`, page))
 	v.Set(`page_size`, fmt.Sprintf(`%d`, pageSize))
-	if host = strings.TrimSpace(host); host != `` {
+	if host = strings.TrimSpace(host); strings.Compare(host, ``) != 0 {
 		v.Set(`host`, host)
 		v.Set(`host_fuzzy`, `true`)
 	}
-	if recordType = strings.TrimSpace(recordType); recordType != `` {
+	if recordType = strings.TrimSpace(recordType); strings.Compare(recordType, ``) != 0 {
 		v[`types[]`] = []string{recordType}
 	}
 	var list dnslinkdata.RecordList
@@ -154,7 +154,7 @@ func (s *Service) call(method, path string, body any, out any) error {
 		return fmt.Errorf(`dns-go 服务返回 HTTP %d（响应不是有效 JSON）`, resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK || !envelope.Success {
-		if envelope.Message != `` {
+		if strings.Compare(envelope.Message, ``) != 0 {
 			return fmt.Errorf(`dns-go 服务返回错误：%s`, envelope.Message)
 		}
 		return fmt.Errorf(`dns-go 服务返回 HTTP %d`, resp.StatusCode)

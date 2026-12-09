@@ -32,7 +32,7 @@ func listenLocal(t *testing.T) string {
 func planComponent(t *testing.T, plan *desktopdata.SetupPlan, key string) *desktopdata.SetupComponent {
 	t.Helper()
 	for i := range plan.Components {
-		if plan.Components[i].Key == key {
+		if strings.Compare(plan.Components[i].Key, key) == 0 {
 			return &plan.Components[i]
 		}
 	}
@@ -141,7 +141,7 @@ func TestSetupPlanSupportedMatchesEnvironment(t *testing.T) {
 	if plan.Supported != expect {
 		t.Fatalf("supported = %v，与环境判定 %v 不符（reason: %s）", plan.Supported, expect, plan.Reason)
 	}
-	if !plan.Supported && plan.Reason == `` {
+	if !plan.Supported && strings.Compare(plan.Reason, ``) == 0 {
 		t.Fatal("不支持时必须给出原因（按钮禁用文案来源）")
 	}
 }

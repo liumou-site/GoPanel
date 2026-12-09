@@ -63,7 +63,7 @@ func TestInjectStorePortsRemovesDeletedMappings(t *testing.T) {
 		{Host: `${FTP_PORT}`, Container: `21`, Protocol: `tcp`},
 		{Host: `${DNS_PORT}`, Container: `5353`, Protocol: `udp`},
 	})
-	if err != nil || len(none) != 0 || same != storePortDeleteCompose {
+	if err != nil || len(none) != 0 || strings.Compare(same, storePortDeleteCompose) != 0 {
 		t.Fatalf("保留全部端口时不应改写编排: err=%v removed=%v", err, none)
 	}
 }
@@ -102,7 +102,7 @@ func TestInjectStorePortsLongSyntax(t *testing.T) {
 `
 	declared := []StorePort{{Host: `${WEB_PORT}`, Container: `8080`, Protocol: `tcp`}}
 	out, removed, err := injectStorePorts(compose, declared, []StoreApplyPort{{Host: `${WEB_PORT}`, Container: `8080`, Protocol: `tcp`}})
-	if err != nil || len(removed) != 0 || out != compose {
+	if err != nil || len(removed) != 0 || strings.Compare(out, compose) != 0 {
 		t.Fatalf("长语法保留端口不应改写: removed=%v err=%v", removed, err)
 	}
 	out, removed, err = injectStorePorts(compose, declared, []StoreApplyPort{})
@@ -118,7 +118,7 @@ func TestInjectStorePortsLongSyntax(t *testing.T) {
 // 全部映射误删。
 func TestInjectStorePortsLegacyRequest(t *testing.T) {
 	out, removed, err := injectStorePorts(storePortDeleteCompose, storePortDeleteDeclared(), []StoreApplyPort{{Host: `8080`}})
-	if err != nil || len(removed) != 0 || out != storePortDeleteCompose {
+	if err != nil || len(removed) != 0 || strings.Compare(out, storePortDeleteCompose) != 0 {
 		t.Fatalf("旧版请求应原样返回: removed=%v err=%v", removed, err)
 	}
 }

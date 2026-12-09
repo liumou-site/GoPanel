@@ -171,6 +171,8 @@ export function planStoreApp(
   type?: string,
   /** 上行参数：选定的开源版本 tag（空 = 使用应用描述版本；后端校验 tag 存在性） */
   version?: string,
+  /** 上行参数：安装向导选择的容器网络（空 = 引擎默认网络） */
+  network?: string,
 ) {
   return request<StorePlanResult>({
     url: `/store/apps/${id}/plan`,
@@ -187,6 +189,7 @@ export function planStoreApp(
       ports,
       permissions_confirmed: permissionsConfirmed,
       type,
+      network,
     },
   });
 }
@@ -220,6 +223,8 @@ export function applyStoreApp(
     ports?: StoreApplyPortInput[];
     /** 上行参数：用户是否已确认应用声明的特殊权限（存在 [permissions] 声明时必填 true） */
     permissions_confirmed?: boolean;
+    /** 上行参数：安装向导选择的容器网络（空 = 引擎默认网络） */
+    network?: string;
   },
 ) {
   return request<StoreApplyResult>({

@@ -67,7 +67,7 @@ var encoderConfig = zapcore.EncoderConfig{
 // （例如工作目录只读），返回值始终为 nil 以便调用方忽略。
 func Init() {
 	lvl := zap.NewAtomicLevelAt(zap.InfoLevel)
-	if v := os.Getenv(EnvLogLevel); v != `` {
+	if v := os.Getenv(EnvLogLevel); strings.Compare(v, ``) != 0 {
 		if err := lvl.UnmarshalText([]byte(v)); err != nil {
 			// 无效取值时回退 info，并在 stderr 给出可见提示
 			fmt.Fprintln(os.Stderr, `logger: 无效的 `+EnvLogLevel+` 值 `+v+`，回退为 info`)
@@ -76,7 +76,7 @@ func Init() {
 	SetLevelAtomic(lvl)
 
 	flvl := zap.NewAtomicLevelAt(zap.DebugLevel)
-	if v := os.Getenv(EnvLogFileLevel); v != `` {
+	if v := os.Getenv(EnvLogFileLevel); strings.Compare(v, ``) != 0 {
 		if err := flvl.UnmarshalText([]byte(v)); err != nil {
 			fmt.Fprintln(os.Stderr, `logger: 无效的 `+EnvLogFileLevel+` 值 `+v+`，回退为 debug`)
 		}
@@ -101,7 +101,7 @@ func Init() {
 // 使命令行 -log-output 与配置文件中的日志配置同样生效；
 // 传入空值时保持 Init 的结果不变。级别由各自独立的 AtomicLevel 提供，无需重建。
 func SetOutput(mode string) {
-	if strings.TrimSpace(mode) == `` {
+	if strings.Compare(strings.TrimSpace(mode), ``) == 0 {
 		return
 	}
 	lastMode = parseOutput(mode)
@@ -178,7 +178,7 @@ const (
 // parseOutput 解析 EnvLogOutput：console(stdout)/file/all(console,file)/逗号组合
 func parseOutput(v string) outputMode {
 	v = strings.TrimSpace(strings.ToLower(v))
-	if v == `` {
+	if strings.Compare(v, ``) == 0 {
 		return outputBoth
 	}
 	hasConsole, hasFile := false, false
@@ -212,7 +212,7 @@ func SetLevelAtomic(l zap.AtomicLevel) {
 // SetLevel 动态调整终端日志级别（debug/info/warn/error，无效取值忽略）。
 // 只影响终端输出；文件级别见 SetFileLevel。
 func SetLevel(l string) {
-	if l == `` {
+	if strings.Compare(l, ``) == 0 {
 		return
 	}
 	if err := level.UnmarshalText([]byte(l)); err != nil {
@@ -223,7 +223,7 @@ func SetLevel(l string) {
 // SetFileLevel 动态调整文件日志级别（debug/info/warn/error，无效取值忽略）。
 // 只影响文件落盘；终端级别见 SetLevel。
 func SetFileLevel(l string) {
-	if l == `` {
+	if strings.Compare(l, ``) == 0 {
 		return
 	}
 	if err := fileLevel.UnmarshalText([]byte(l)); err != nil {

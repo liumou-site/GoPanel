@@ -69,7 +69,7 @@ func (s *Service) stat(sshDir, name string) *Key {
 		Fingerprint: fingerprint,
 		Comment:     pubComment(pubText),
 		Encrypted:   encrypted,
-		HasPub:      pubText != ``,
+		HasPub:      strings.Compare(pubText, ``) != 0,
 		Size:        info.Size(),
 		Updated:     info.ModTime().Unix(),
 	}

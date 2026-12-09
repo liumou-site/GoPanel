@@ -18,7 +18,7 @@ import (
 // TestEndToEndDownload 端到端：模拟 Release 目录（.tar.gz + SHA256SUMS），
 // 走 download() 全流程，断言落盘的是解压后的裸 ELF 且摘要正确。
 func TestEndToEndDownload(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("Windows 无可执行权限位语义（目标环境 Linux），Windows 下跳过")
 	}
 	dir := t.TempDir()
@@ -55,13 +55,13 @@ func TestEndToEndDownload(t *testing.T) {
 	if !bytes.Equal(got, elf) {
 		t.Fatalf("落盘内容应为解压后的裸 ELF（len got=%d want=%d）", len(got), len(elf))
 	}
-	if result.Version != `5.4.0` {
+	if strings.Compare(result.Version, `5.4.0`) != 0 {
 		t.Fatalf("版本号应为 5.4.0, got %q", result.Version)
 	}
 	if result.Size != int64(len(elf)) {
 		t.Fatalf("Size 应为裸二进制体积 %d, got %d", len(elf), result.Size)
 	}
-	if result.SHA256 != sha256File(target) {
+	if strings.Compare(result.SHA256, sha256File(target)) != 0 {
 		t.Fatal("SHA256 应为落盘裸二进制的摘要")
 	}
 	if info, err := os.Stat(target); err != nil || info.Mode().Perm()&0o100 == 0 {
@@ -211,7 +211,7 @@ func TestGeneratedDownloadURLHasNoDoubleSlash(t *testing.T) {
 			}
 			asset := `GoPanel-linux-amd64.tar.gz`
 			wantPrefix := c.downloadBase
-			if wantPrefix == `` {
+			if strings.Compare(wantPrefix, ``) == 0 {
 				wantPrefix = `https://cnb.cool/liumou178/GoPanel/-/releases/download`
 			}
 			for _, tc := range []struct{ label, url, want string }{
@@ -222,7 +222,7 @@ func TestGeneratedDownloadURLHasNoDoubleSlash(t *testing.T) {
 				if strings.Contains(path, `//`) {
 					t.Fatalf("%s地址不得含双斜杠: %s", tc.label, tc.url)
 				}
-				if tc.url != tc.want {
+				if strings.Compare(tc.url, tc.want) != 0 {
 					t.Fatalf("%s地址应为 %s，实际 %s", tc.label, tc.want, tc.url)
 				}
 			}

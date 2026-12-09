@@ -71,7 +71,7 @@ func diskFreeBytes(path string) int64 {
 
 // bridgeExists 判断宿主机是否存在指定桥/网卡接口。
 func bridgeExists(name string) bool {
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return false
 	}
 	_, err := os.Stat(filepath.Join(`/sys/class/net`, name))
@@ -90,7 +90,7 @@ func defaultBridge() string {
 
 // staticIPInUse 在已有容器配置里查找是否已占用该静态地址，返回占用的容器名。
 func staticIPInUse(ip string) string {
-	if ip == `` {
+	if strings.Compare(ip, ``) == 0 {
 		return ``
 	}
 	names, err := listNames(true)
@@ -101,10 +101,10 @@ func staticIPInUse(ip string) string {
 		cfg := readContainerConfig(name)
 		for _, net := range cfg.nets {
 			addr := strings.TrimSpace(net[`ipv4.address`])
-			if addr == `` {
+			if strings.Compare(addr, ``) == 0 {
 				continue
 			}
-			if strings.HasPrefix(addr, ip+`/`) || addr == ip {
+			if strings.HasPrefix(addr, ip+`/`) || strings.Compare(addr, ip) == 0 {
 				return name
 			}
 		}

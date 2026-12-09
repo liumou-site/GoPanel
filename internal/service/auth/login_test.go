@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
@@ -41,7 +42,7 @@ func TestLoginSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("登录应成功: %v", err)
 	}
-	if u.Username != "admin" {
+	if strings.Compare(u.Username, "admin") != 0 {
 		t.Fatalf("用户不匹配: %s", u.Username)
 	}
 }

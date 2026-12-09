@@ -45,10 +45,10 @@ func TestIptablesAddPersistsByDefault(t *testing.T) {
 		t.Fatalf("新增规则不应报错：%v", err)
 	}
 	got := commandLines(calls)
-	if len(got) == 0 || got[0] != `iptables -A INPUT -p tcp --dport 8080 -j ACCEPT` {
+	if len(got) == 0 || strings.Compare(got[0], `iptables -A INPUT -p tcp --dport 8080 -j ACCEPT`) != 0 {
 		t.Fatalf("第一条命令应为规则下发，实际 %v", got)
 	}
-	if len(got) != 2 || got[1] != `netfilter-persistent save` {
+	if len(got) != 2 || strings.Compare(got[1], `netfilter-persistent save`) != 0 {
 		t.Fatalf("默认持久化应随后保存规则，实际 %v", got)
 	}
 }
@@ -110,7 +110,7 @@ func TestIptablesRemoveSyncsPersistedRules(t *testing.T) {
 		t.Fatalf("删除规则不应报错：%v", err)
 	}
 	got := commandLines(calls)
-	if len(got) != 2 || got[0] != `iptables -t filter -D INPUT 3` || got[1] != `netfilter-persistent save` {
+	if len(got) != 2 || strings.Compare(got[0], `iptables -t filter -D INPUT 3`) != 0 || strings.Compare(got[1], `netfilter-persistent save`) != 0 {
 		t.Fatalf("删除后应同步持久化配置，实际 %v", got)
 	}
 }
@@ -151,7 +151,7 @@ func TestExcludeDockerRules(t *testing.T) {
 	if len(kept) != 1 || skipped != 2 {
 		t.Fatalf("应保留 1 条、剔除 2 条，实际保留 %d 条、剔除 %d 条", len(kept), skipped)
 	}
-	if kept[0].Zone != `filter/INPUT` {
+	if strings.Compare(kept[0].Zone, `filter/INPUT`) != 0 {
 		t.Fatalf("保留的应是用户规则，实际 %+v", kept[0])
 	}
 }

@@ -2,6 +2,8 @@
 package database
 
 import (
+	"strings"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
@@ -29,7 +31,7 @@ func (h *Handler) PgDBs(c *gin.Context) {
 		Page:         atoi(c, "page"),
 		Size:         atoi(c, "size"),
 	}
-	if query.InstanceUuid == `` {
+	if strings.Compare(query.InstanceUuid, ``) == 0 {
 		response.BadRequest(c, "实例UUID不能为空")
 		return
 	}

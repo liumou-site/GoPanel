@@ -51,7 +51,7 @@ func commonNotes(p *probe) []string {
 		return nil
 	}
 	notes := make([]string, 0, 3)
-	if runCmd(p, `timedatectl`, `show`, `--property=NTPSynchronized`, `--value`) == `` {
+	if strings.Compare(runCmd(p, `timedatectl`, `show`, `--property=NTPSynchronized`, `--value`), ``) == 0 {
 		notes = append(notes, `timedatectl 不可用，跳过时间同步检查`)
 	}
 	if _, ok := readProcFile(p, `/proc/swaps`); !ok {
@@ -75,7 +75,7 @@ func mergeCommonOK(items []*Item) []*Item {
 		if item == nil {
 			continue
 		}
-		if item.Level == LevelOK {
+		if strings.Compare(item.Level, LevelOK) == 0 {
 			oks = append(oks, item)
 			continue
 		}
@@ -124,7 +124,7 @@ func parseMemTotal(p *probe) (uint64, bool) {
 	}
 	for _, line := range strings.Split(content, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) < 2 || fields[0] != `MemTotal:` {
+		if len(fields) < 2 || strings.Compare(fields[0], `MemTotal:`) != 0 {
 			continue
 		}
 		kb, ok := firstUint([]string{fields[1]})
@@ -159,10 +159,10 @@ func longestMount(mounts []mountEntry, path string) (mountEntry, bool) {
 //
 // 必须按路径分隔符比：/var 不能算 /varia 的上级，否则 /varia 会被误判成在独立分区上。
 func mountContains(mount, target string) bool {
-	if mount == target {
+	if strings.Compare(mount, target) == 0 {
 		return true
 	}
-	if mount == `/` {
+	if strings.Compare(mount, `/`) == 0 {
 		return true
 	}
 	return strings.HasPrefix(target, mount+`/`)
@@ -171,5 +171,5 @@ func mountContains(mount, target string) bool {
 // isIndependentMount /tmp、/var/tmp 是否为独立挂载点（有则不与根分区共享空间）。
 func isIndependentMount(mounts []mountEntry, path string) bool {
 	m, ok := longestMount(mounts, path)
-	return ok && normalizeMount(m.Path) != `/`
+	return ok && strings.Compare(normalizeMount(m.Path), `/`) != 0
 }

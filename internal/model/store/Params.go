@@ -79,7 +79,7 @@ func (q *AppQueryRequest) Normalize() {
 	if q.Size <= 0 {
 		q.Size = DefaultAppPageSize
 	}
-	if (q.Category == nil || *q.Category == ``) && q.Category2 != `` {
+	if (q.Category == nil || strings.Compare(*q.Category, ``) == 0) && strings.Compare(q.Category2, ``) != 0 {
 		category := q.Category2
 		q.Category = &category
 	}
@@ -88,7 +88,7 @@ func (q *AppQueryRequest) Normalize() {
 // MatchesKeyword 判断应用是否命中关键字（名称/标识/简介/标签/分类/作者/发布者）
 func (q *AppQueryRequest) MatchesKeyword(m *App) bool {
 	keyword := strings.ToLower(strings.TrimSpace(q.Keyword))
-	if keyword == `` {
+	if strings.Compare(keyword, ``) == 0 {
 		return true
 	}
 	haystack := strings.ToLower(strings.Join([]string{
@@ -100,7 +100,7 @@ func (q *AppQueryRequest) MatchesKeyword(m *App) bool {
 // MatchesType 判断应用是否命中类型筛选（docker / binary；未筛选恒为 true）。
 // 按落库列匹配：同步时 specToModel 已把解析后的 Type 写入 App.Type。
 func (q *AppQueryRequest) MatchesType(m *App) bool {
-	if q.Type == nil || strings.TrimSpace(*q.Type) == `` {
+	if q.Type == nil || strings.Compare(strings.TrimSpace(*q.Type), ``) == 0 {
 		return true
 	}
 	return strings.EqualFold(m.Type, strings.TrimSpace(*q.Type))
@@ -157,7 +157,7 @@ func trimOptional(v *string) *string {
 		return nil
 	}
 	trimmed := strings.TrimSpace(*v)
-	if trimmed == `` {
+	if strings.Compare(trimmed, ``) == 0 {
 		return nil
 	}
 	return &trimmed

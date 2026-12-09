@@ -34,7 +34,7 @@ func parseIptablesRuleset(out string) []*firewalldata.Rule {
 // parseIptablesRule 解析单条规则（`-A 链名 ...`）为统一规则模型。
 func parseIptablesRule(table, chain string, number int, line string) *firewalldata.Rule {
 	args := strings.Fields(line)
-	if len(args) < 4 || args[0] != `-A` {
+	if len(args) < 4 || strings.Compare(args[0], `-A`) != 0 {
 		return nil
 	}
 	rule := &firewalldata.Rule{
@@ -55,7 +55,7 @@ func parseIptablesRule(table, chain string, number int, line string) *firewallda
 		switch key {
 		case `-p`:
 			proto := strings.ToLower(value())
-			if proto != `` && proto != `all` {
+			if strings.Compare(proto, ``) != 0 && !strings.EqualFold(proto, `all`) {
 				rule.Protocol = proto
 			}
 			i++
@@ -77,7 +77,7 @@ func parseIptablesRule(table, chain string, number int, line string) *firewallda
 			// 分片匹配，无参数
 		case `-j`, `--jump`:
 			target := value()
-			if action := iptablesAction(target); action != `` {
+			if action := iptablesAction(target); strings.Compare(action, ``) != 0 {
 				rule.Action = action
 			}
 			// 目标（含自定义链、MASQUERADE、LOG 等非终结动作）一律保留，
@@ -88,7 +88,7 @@ func parseIptablesRule(table, chain string, number int, line string) *firewallda
 			rule.Port = value()
 			i++
 		case `--sport`, `--sports`:
-			if rule.Port == `` {
+			if strings.Compare(rule.Port, ``) == 0 {
 				rule.Port = value()
 			}
 			i++
@@ -102,7 +102,7 @@ func parseIptablesRule(table, chain string, number int, line string) *firewallda
 			i++
 		}
 	}
-	if rule.Target == `` {
+	if strings.Compare(rule.Target, ``) == 0 {
 		// 没有 -j 目标的规则（仅匹配/计数，如 -m limit 限速）不属于访问控制规则
 		return nil
 	}
@@ -150,7 +150,7 @@ func iptablesDirection(chain string) string {
 
 // isAnyAddress 判断地址是否为「任意」（0.0.0.0/0 或 0::/0）
 func isAnyAddress(addr string) bool {
-	return addr == `0.0.0.0/0` || addr == `0::/0` || addr == `anywhere`
+	return strings.Compare(addr, `0.0.0.0/0`) == 0 || strings.Compare(addr, `0::/0`) == 0 || strings.Compare(addr, `anywhere`) == 0
 }
 
 // iptablesAction 目标 → 统一动作（非放行/拒绝的目标返回空，如自定义链、MASQUERADE）。

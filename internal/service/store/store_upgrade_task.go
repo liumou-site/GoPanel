@@ -21,7 +21,7 @@ import (
 // —— 容器与安装记录的版本必须一致，否则下次启动才发现镜像其实没换。
 func (s *StoreService) taskStepDockerUpgradeStart(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		if tc.plan.Compose == `` {
+		if strings.Compare(tc.plan.Compose, ``) == 0 {
 			r.Logf(`该应用未提供编排文件，跳过容器重建`)
 			return nil
 		}
@@ -170,7 +170,7 @@ func (s *StoreService) taskStepBinaryUpgradeRestart(tc *storeTaskContext) tasksv
 			return nil
 		}
 		out, err := storeSystemctlInTask(ctx, r, `restart`, unit)
-		if line := strings.TrimSpace(out); line != `` {
+		if line := strings.TrimSpace(out); strings.Compare(line, ``) != 0 {
 			r.Logf(`%s`, line)
 		}
 		if err != nil {

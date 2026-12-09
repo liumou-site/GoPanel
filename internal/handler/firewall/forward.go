@@ -111,7 +111,7 @@ func (h *Handler) ForwardDelete(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if strings.TrimSpace(in.Uuid) == `` {
+	if strings.Compare(strings.TrimSpace(in.Uuid), ``) == 0 {
 		response.BadRequest(c, "缺少规则 id")
 		return
 	}
@@ -144,7 +144,7 @@ func (h *Handler) ForwardOperate(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if strings.TrimSpace(in.Uuid) == `` {
+	if strings.Compare(strings.TrimSpace(in.Uuid), ``) == 0 {
 		response.BadRequest(c, "缺少规则 id")
 		return
 	}

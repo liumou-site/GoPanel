@@ -8,6 +8,7 @@ package statistics
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"cnb.cool/liumou178/GoPanel/internal/util"
@@ -82,7 +83,7 @@ func (s *Service) AppInstallCounts(idents []string) (map[string]int64, error) {
 	seen := make(map[string]struct{}, len(idents))
 	for _, ident := range idents {
 		key := statdata.NormalizeAppIdent(ident)
-		if key == `` {
+		if strings.Compare(key, ``) == 0 {
 			continue
 		}
 		if _, dup := seen[key]; dup {

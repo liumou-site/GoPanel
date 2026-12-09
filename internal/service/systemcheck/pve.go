@@ -63,7 +63,7 @@ func isProxmoxVE(p *probe) bool {
 	}
 	detected := false
 	if p.ReadFile != nil {
-		if content, err := p.ReadFile(pveMarkFile); err == nil && strings.TrimSpace(content) != `` {
+		if content, err := p.ReadFile(pveMarkFile); err == nil && strings.Compare(strings.TrimSpace(content), ``) != 0 {
 			detected = true
 		}
 	}

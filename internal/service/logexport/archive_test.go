@@ -99,7 +99,7 @@ func TestRedactLine(t *testing.T) {
 		`{"access_key":"AKID"}`:                  `{"access_key":"***"}`,
 	}
 	for in, want := range cases {
-		if got := redactLine(in); got != want {
+		if got := redactLine(in); strings.Compare(got, want) != 0 {
 			t.Errorf("redactLine(%q)\n = %q\n want %q", in, got, want)
 		}
 	}
@@ -136,7 +136,7 @@ func TestWriteZipIncludesReadmeAndRedacts(t *testing.T) {
 	if !strings.Contains(entries[readmeName], mainLogName) {
 		t.Error("README 未列出收录文件")
 	}
-	if st.MaxMB <= 0 || st.Dir != dir {
+	if st.MaxMB <= 0 || strings.Compare(st.Dir, dir) != 0 {
 		t.Errorf("状态字段异常: %+v", st)
 	}
 }
@@ -158,7 +158,7 @@ func TestScanPrefersMainLogAndCapsFiles(t *testing.T) {
 	if len(st.Files) != maxFiles {
 		t.Fatalf("应收录 %d 份，实际 %d", maxFiles, len(st.Files))
 	}
-	if st.Files[0].Name != mainLogName {
+	if strings.Compare(st.Files[0].Name, mainLogName) != 0 {
 		t.Errorf("主日志应排第一，实际 %s", st.Files[0].Name)
 	}
 	if len(st.Excluded) == 0 {

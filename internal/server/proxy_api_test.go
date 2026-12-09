@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -14,6 +15,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -32,6 +34,7 @@ func TestProxyAPI(t *testing.T) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -61,7 +64,7 @@ func TestProxyAPI(t *testing.T) {
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &node)
-		if node.Data.Uuid == "" {
+		if strings.Compare(node.Data.Uuid, "") == 0 {
 			t.Fatalf("建节点未返回 uuid: %s", rec.Body.String())
 		}
 		body, _ := json.Marshal(map[string]any{
@@ -145,11 +148,11 @@ func TestProxyAPI(t *testing.T) {
 		if rowCount > 0 {
 			upUuid, dial = r.Data.Rows[0].UpstreamUuid, r.Data.Rows[0].Dial
 		}
-		if total != 1 || rowCount != 1 || upUuid != upID {
+		if total != 1 || rowCount != 1 || strings.Compare(upUuid, upID) != 0 {
 			t.Fatalf("列表应 1 条且直挂上游，实际 total=%d rows=%d up=%q body=%s",
 				total, rowCount, upUuid, rec.Body.String())
 		}
-		if dial == "" {
+		if strings.Compare(dial, "") == 0 {
 			t.Fatalf("列表 dial 不应为空")
 		}
 	}
@@ -169,7 +172,7 @@ func TestProxyAPI(t *testing.T) {
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
-		if r.Data.Upstream == nil || r.Data.Upstream.Name != "up1" {
+		if r.Data.Upstream == nil || strings.Compare(r.Data.Upstream.Name, "up1") != 0 {
 			t.Fatalf("详情上游视图应为 up1，实际 %+v", r.Data.Upstream)
 		}
 	}

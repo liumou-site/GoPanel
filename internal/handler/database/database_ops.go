@@ -2,6 +2,8 @@
 package database
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
@@ -38,7 +40,7 @@ func (h *Handler) Containers(c *gin.Context) {
 // @Router /database/sync/{type} [post]
 func (h *Handler) Sync(c *gin.Context) {
 	instanceUuid := c.Query("instance_uuid")
-	if instanceUuid == `` {
+	if strings.Compare(instanceUuid, ``) == 0 {
 		response.BadRequest(c, "实例UUID不能为空")
 		return
 	}

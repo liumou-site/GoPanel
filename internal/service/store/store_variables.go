@@ -54,7 +54,7 @@ func storeEffectiveValues(options []StoreOption, values map[string]string) map[s
 		merged[key] = value
 	}
 	for _, opt := range options {
-		if merged[opt.Key] == `` && opt.Default != `` {
+		if strings.Compare(merged[opt.Key], ``) == 0 && strings.Compare(opt.Default, ``) != 0 {
 			merged[opt.Key] = opt.Default
 		}
 	}
@@ -63,10 +63,10 @@ func storeEffectiveValues(options []StoreOption, values map[string]string) map[s
 
 // validateStoreOption 校验单个参数值（allowCustom 时 select 可脱离枚举取值）
 func validateStoreOption(opt StoreOption, value string, allowCustom bool) error {
-	if opt.Required && value == `` {
+	if opt.Required && strings.Compare(value, ``) == 0 {
 		return fmt.Errorf(`参数 %s 不能为空`, opt.Label)
 	}
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return nil
 	}
 	switch opt.Type {
@@ -99,7 +99,7 @@ func validateStoreOption(opt StoreOption, value string, allowCustom bool) error 
 			return err
 		}
 	}
-	if opt.Pattern != `` {
+	if strings.Compare(opt.Pattern, ``) != 0 {
 		if !matchOptPattern(opt.Pattern, value) {
 			return fmt.Errorf(`参数 %s 不符合格式要求`, opt.Label)
 		}
@@ -123,11 +123,11 @@ func BuildStoreVars(spec *StoreAppSpec, values map[string]string, extra map[stri
 		vars[key] = value
 	}
 	for _, opt := range spec.Options {
-		if value, ok := values[opt.Key]; ok && value != `` {
+		if value, ok := values[opt.Key]; ok && strings.Compare(value, ``) != 0 {
 			vars[opt.Key] = value
 			continue
 		}
-		if opt.Default != `` {
+		if strings.Compare(opt.Default, ``) != 0 {
 			vars[opt.Key] = opt.Default
 		}
 	}
@@ -199,7 +199,7 @@ func RenderStoreTemplate(text string, vars map[string]string) string {
 // CheckStoreRequired 检查应用声明的必填参数是否齐备（用于安装前校验）。
 // custom 为用户标记「自定义取值」的参数键集合（select 脱离枚举）。
 func CheckStoreRequired(spec *StoreAppSpec, values map[string]string, custom map[string]struct{}) error {
-	if spec.Ident == `` {
+	if strings.Compare(spec.Ident, ``) == 0 {
 		return berrors.ErrInvalidInput
 	}
 	// 安装版本 == 镜像标签：被后端接管的独立标签参数由安装版本注入，
@@ -236,7 +236,7 @@ func isBoolLiteral(v string) bool {
 // storeChoiceExists 判断取值是否命中枚举候选项
 func storeChoiceExists(choices []StoreOptionChoice, value string) bool {
 	for _, c := range choices {
-		if c.Value == value {
+		if strings.Compare(c.Value, value) == 0 {
 			return true
 		}
 	}

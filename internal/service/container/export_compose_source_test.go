@@ -2,6 +2,7 @@ package container
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -15,7 +16,7 @@ func TestResolveComposeSourceKeepsExistingFilesOnly(t *testing.T) {
 		composeLabelConfigFiles: `/gone/missing.yml,` + live,
 	})
 	src := Svc.resolveComposeSource(c)
-	if len(src.Files) != 1 || src.Files[0] != normalizeComposePath(live) {
+	if len(src.Files) != 1 || strings.Compare(src.Files[0], normalizeComposePath(live)) != 0 {
 		t.Fatalf(`应只保留存在的编排文件: %v`, src.Files)
 	}
 }
@@ -30,7 +31,7 @@ func TestResolveComposeSourceWorkingDirFallback(t *testing.T) {
 		composeLabelConfigFiles: filepath.Join(dir, "compose.yaml"),
 	})
 	src := Svc.resolveComposeSource(c)
-	if src.WorkingDir != dir {
+	if strings.Compare(src.WorkingDir, dir) != 0 {
 		t.Fatalf(`工作目录应回退为文件目录，实际 %s`, src.WorkingDir)
 	}
 	if len(src.Files) != 1 {
@@ -48,7 +49,7 @@ func TestContainerComposeSourceFromLabels(t *testing.T) {
 	if !src.FromCompose {
 		t.Fatalf(`应识别为编排来源: %+v`, src)
 	}
-	if src.Project != "shop" || src.WorkingDir != "/srv/shop" {
+	if strings.Compare(src.Project, "shop") != 0 || strings.Compare(src.WorkingDir, "/srv/shop") != 0 {
 		t.Fatalf(`项目信息解析错误: %+v`, src)
 	}
 }
@@ -76,7 +77,7 @@ func TestContainerComposeSourceWithoutLabels(t *testing.T) {
 func TestSourceLabelShortPrefixFallback(t *testing.T) {
 	// 部分客户端写的是短前缀 compose.project
 	got := sourceLabel(map[string]string{`compose.project`: `shop`}, composeLabelProject)
-	if got != `shop` {
+	if strings.Compare(got, `shop`) != 0 {
 		t.Fatalf(`短前缀兜底失败: %q`, got)
 	}
 }
@@ -94,7 +95,7 @@ func TestConfigFileCandidates(t *testing.T) {
 		t.Fatalf(`候选文件数量错误: %v`, got)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if strings.Compare(got[i], want[i]) != 0 {
 			t.Fatalf(`候选文件顺序错误: %v 期望 %v`, got, want)
 		}
 	}

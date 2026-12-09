@@ -10,6 +10,7 @@
 package hostnode
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -102,7 +103,7 @@ func (s *Service) Access(uuid string) (*Access, error) {
 	if err != nil {
 		return nil, err
 	}
-	if apiKey == `` {
+	if strings.Compare(apiKey, ``) == 0 {
 		return nil, berrors.ErrInvalidInput
 	}
 	return &Access{Address: node.Address, ApiKey: apiKey}, nil
@@ -203,11 +204,11 @@ func (s *Service) probeAndLog(node *hostnodedata.HostNode) {
 		logger.Error(`节点巡检失败：本机侧错误`, append(fields, zap.Error(err))...)
 		return
 	}
-	if status == node.Status {
+	if strings.Compare(status, node.Status) == 0 {
 		return
 	}
 	fields = append(fields, zap.String(`from`, node.Status), zap.String(`to`, status))
-	if status == hostnodedata.StatusOffline {
+	if strings.Compare(status, hostnodedata.StatusOffline) == 0 {
 		logger.Warn(`节点转为离线`, append(fields, zap.String(`reason`, reason))...)
 		// 站内通知与日志同源：只在状态翻转时推一次，持续离线不刷屏
 		notifyNodeStatus(node, status, reason)

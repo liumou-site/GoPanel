@@ -17,13 +17,13 @@ import (
 // 显式告警，避免用户以为规则已经能扛过重启。
 func (b *nftablesBackend) Add(opt *CreateRuleOption) error {
 	table := opt.Zone
-	if table == `` {
+	if strings.Compare(table, ``) == 0 {
 		table = `filter/input`
 	}
 	family, chain := splitNftTable(table)
 	expr := buildNftExpr(opt)
 	args := []string{`add`, `rule`, family, chain, expr}
-	if opt.Remark != `` {
+	if strings.Compare(opt.Remark, ``) != 0 {
 		args = append(args, `comment`, quoteNft(opt.Remark))
 	}
 	if _, err := b.runner.RunLogged(`新增 nftables 规则`, `nft`, args...); err != nil {
@@ -44,14 +44,14 @@ func splitNftTable(table string) (family, chain string) {
 	parts := strings.Split(strings.TrimSpace(table), `/`)
 	switch len(parts) {
 	case 1:
-		if parts[0] != `` {
+		if strings.Compare(parts[0], ``) != 0 {
 			chain = parts[0]
 		}
 	case 2:
-		if parts[0] != `` {
+		if strings.Compare(parts[0], ``) != 0 {
 			family = parts[0]
 		}
-		if parts[1] != `` {
+		if strings.Compare(parts[1], ``) != 0 {
 			chain = parts[1]
 		}
 	}
@@ -61,16 +61,16 @@ func splitNftTable(table string) (family, chain string) {
 // buildNftExpr 组装 nft 规则表达式（协议 / 来源 / 目标 / 端口 + 动作）
 func buildNftExpr(opt *CreateRuleOption) string {
 	parts := make([]string, 0, 6)
-	if opt.Protocol != `` && opt.Protocol != `any` {
+	if strings.Compare(opt.Protocol, ``) != 0 && strings.Compare(opt.Protocol, `any`) != 0 {
 		parts = append(parts, `meta l4proto `+opt.Protocol)
 	}
-	if opt.Source != `` {
+	if strings.Compare(opt.Source, ``) != 0 {
 		parts = append(parts, `ip saddr `+opt.Source)
 	}
-	if opt.Dest != `` {
+	if strings.Compare(opt.Dest, ``) != 0 {
 		parts = append(parts, `ip daddr `+opt.Dest)
 	}
-	if opt.Port != `` {
+	if strings.Compare(opt.Port, ``) != 0 {
 		parts = append(parts, `th dport { `+opt.Port+` }`)
 	}
 	parts = append(parts, nftAction(opt.Action))
@@ -98,7 +98,7 @@ func quoteNft(s string) string {
 func (b *nftablesBackend) Remove(rule *firewalldata.Rule) error {
 	family, chain := nftLocation(rule)
 	handle := nftHandle(rule)
-	if handle == `` {
+	if strings.Compare(handle, ``) == 0 {
 		return ErrInvalidRuleID
 	}
 	_, err := b.runner.Output(`nft`, `delete`, `rule`, family, chain, `handle`, handle)
@@ -110,7 +110,7 @@ func (b *nftablesBackend) Remove(rule *firewalldata.Rule) error {
 func nftLocation(rule *firewalldata.Rule) (family, chain string) {
 	family, chain = `inet`, `input`
 	zone := strings.Trim(rule.Zone, `/`)
-	if zone == `` {
+	if strings.Compare(zone, ``) == 0 {
 		return family, chain
 	}
 	parts := strings.Split(zone, `/`)
@@ -118,17 +118,17 @@ func nftLocation(rule *firewalldata.Rule) (family, chain string) {
 	case 1:
 		chain = parts[0]
 	case 2:
-		if parts[0] != `` {
+		if strings.Compare(parts[0], ``) != 0 {
 			family = parts[0]
 		}
-		if parts[1] != `` {
+		if strings.Compare(parts[1], ``) != 0 {
 			chain = parts[1]
 		}
 	default:
-		if parts[0] != `` {
+		if strings.Compare(parts[0], ``) != 0 {
 			family = parts[0]
 		}
-		if parts[len(parts)-1] != `` {
+		if strings.Compare(parts[len(parts)-1], ``) != 0 {
 			chain = parts[len(parts)-1]
 		}
 	}

@@ -81,7 +81,7 @@ func TestTunnelRoundTripREST(t *testing.T) {
 	if resp.Code != http.StatusOK {
 		t.Fatalf("状态码应为 200，实际 %d", resp.Code)
 	}
-	if resp.Headers[`X-Backend`] != `node-1` {
+	if strings.Compare(resp.Headers[`X-Backend`], `node-1`) != 0 {
 		t.Fatalf("响应头应回传，实际 %v", resp.Headers)
 	}
 	out := string(resp.Body)
@@ -139,7 +139,7 @@ func TestTunnelTransportHTTP(t *testing.T) {
 		t.Fatalf("Transport.RoundTrip 失败: %v", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK || resp.Header.Get(`X-Backend`) != `node-1` {
+	if resp.StatusCode != http.StatusOK || strings.Compare(resp.Header.Get(`X-Backend`), `node-1`) != 0 {
 		t.Fatalf("状态/响应头不符: %d %v", resp.StatusCode, resp.Header)
 	}
 	out, _ := io.ReadAll(resp.Body)
@@ -224,10 +224,10 @@ func TestFlatHeadersDropsCredentials(t *testing.T) {
 	in.Set(`X-Node-API-Key`, `k`) // 隧道内不再需要节点令牌
 	in.Set(`Accept`, `application/json`)
 	out := flatHeaders(in)
-	if out[`Authorization`] != `` || out[`Cookie`] != `` || out[`EntranceCode`] != `` || out[`X-Node-API-Key`] != `` {
+	if strings.Compare(out[`Authorization`], ``) != 0 || strings.Compare(out[`Cookie`], ``) != 0 || strings.Compare(out[`EntranceCode`], ``) != 0 || strings.Compare(out[`X-Node-API-Key`], ``) != 0 {
 		t.Fatalf("凭据头应被剔除: %v", out)
 	}
-	if out[`Accept`] != `application/json` {
+	if strings.Compare(out[`Accept`], `application/json`) != 0 {
 		t.Fatalf("普通请求头应保留: %v", out)
 	}
 }
@@ -260,7 +260,7 @@ func TestRegistryLifecycle(t *testing.T) {
 	if r.Conn(`n1`) != c2 {
 		t.Fatalf("注册表应指向新连接")
 	}
-	if got := r.UUIDs(); len(got) != 1 || got[0] != `n1` {
+	if got := r.UUIDs(); len(got) != 1 || strings.Compare(got[0], `n1`) != 0 {
 		t.Fatalf("在线节点应只有 n1: %v", got)
 	}
 

@@ -28,10 +28,10 @@ func TestEnsureMasterKeyCreatesAndReusesKeyFile(t *testing.T) {
 		t.Fatalf("初始化主密钥失败: %v", err)
 	}
 	material, keyID := ActiveKey()
-	if len(material) != keyMaterialBytes*2 || keyID == `` {
+	if len(material) != keyMaterialBytes*2 || strings.Compare(keyID, ``) == 0 {
 		t.Fatalf("自动生成的密钥应为 %d 位 hex: %q", keyMaterialBytes*2, material)
 	}
-	if keyID != keyIDOf(material) {
+	if strings.Compare(keyID, keyIDOf(material)) != 0 {
 		t.Fatalf("key id 应为密钥指纹: %q", keyID)
 	}
 	info, err := os.Stat(path)
@@ -41,7 +41,7 @@ func TestEnsureMasterKeyCreatesAndReusesKeyFile(t *testing.T) {
 	if info.Size() == 0 {
 		t.Fatal("密钥文件不应为空")
 	}
-	if runtime.GOOS != `windows` && info.Mode().Perm() != keyFileMode {
+	if strings.Compare(runtime.GOOS, `windows`) != 0 && info.Mode().Perm() != keyFileMode {
 		t.Fatalf("密钥文件权限应为 %o，实际 %o", keyFileMode, info.Mode().Perm())
 	}
 	// 模拟重启：重新解析应复用同一把密钥
@@ -49,19 +49,19 @@ func TestEnsureMasterKeyCreatesAndReusesKeyFile(t *testing.T) {
 	if err := EnsureMasterKey(); err != nil {
 		t.Fatalf("重新初始化失败: %v", err)
 	}
-	if m2, id2 := ActiveKey(); id2 != keyID || m2 != material {
+	if m2, id2 := ActiveKey(); strings.Compare(id2, keyID) != 0 || strings.Compare(m2, material) != 0 {
 		t.Fatalf("重启后应复用密钥文件中的密钥: %q/%q", id2, m2)
 	}
-	if KeyFilePath() != path {
+	if strings.Compare(KeyFilePath(), path) != 0 {
 		t.Fatalf("密钥文件路径不正确: %q", KeyFilePath())
 	}
 }
 
 func TestDefaultKeyFileIsGlobalMasterKey(t *testing.T) {
-	if DefaultKeyFile != `data/master.key` {
+	if strings.Compare(DefaultKeyFile, `data/master.key`) != 0 {
 		t.Fatalf("默认密钥文件应为全局主密钥路径: %q", DefaultKeyFile)
 	}
-	if EnvKey != `GOPANEL_BASTION_KEY` {
+	if strings.Compare(EnvKey, `GOPANEL_BASTION_KEY`) != 0 {
 		t.Fatalf("主密钥环境变量名被改动: %q", EnvKey)
 	}
 }
@@ -80,7 +80,7 @@ func TestEnvKeyTakesPriorityOverFile(t *testing.T) {
 		t.Fatalf("初始化失败: %v", err)
 	}
 	material, keyID := ActiveKey()
-	if material != "env-master-key" || keyID != keyIDOf("env-master-key") {
+	if strings.Compare(material, "env-master-key") != 0 || strings.Compare(keyID, keyIDOf("env-master-key")) != 0 {
 		t.Fatalf("环境变量应优先: %q %q", material, keyID)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -125,7 +125,7 @@ func TestEnsureMasterKeyReportsUnwritablePath(t *testing.T) {
 	if err := EnsureMasterKey(); err == nil {
 		t.Fatal("密钥文件不可写时应返回错误")
 	}
-	if material, keyID := ActiveKey(); material != `` || keyID != `` {
+	if material, keyID := ActiveKey(); strings.Compare(material, ``) != 0 || strings.Compare(keyID, ``) != 0 {
 		t.Fatalf("密钥不可用时不应返回密钥: %q %q", material, keyID)
 	}
 	if _, err := Encrypt("x", ContextBastionCredential); err == nil {
@@ -148,13 +148,13 @@ func TestRegisterKeySupportsRotation(t *testing.T) {
 		t.Fatalf("初始化失败: %v", err)
 	}
 	oldID := RegisterKey("rotated-old-key")
-	if oldID == `` {
+	if strings.Compare(oldID, ``) == 0 {
 		t.Fatal("注册密钥应返回 key id")
 	}
-	if material, ok := KeyMaterial(oldID); !ok || material != "rotated-old-key" {
+	if material, ok := KeyMaterial(oldID); !ok || strings.Compare(material, "rotated-old-key") != 0 {
 		t.Fatalf("注册的密钥应可查回: %q %v", material, ok)
 	}
-	if RegisterKey("   ") != `` {
+	if strings.Compare(RegisterKey("   "), ``) != 0 {
 		t.Fatal("空密钥不应注册")
 	}
 	if _, ok := KeyMaterial("nonexistent"); ok {

@@ -6,6 +6,7 @@ package storeapptag
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -104,13 +105,13 @@ func buildQuery(db *gorm.DB, query *storedata.AppTagQueryRequest) *gorm.DB {
 	if query == nil {
 		return tx
 	}
-	if query.RepoKey != nil && *query.RepoKey != `` {
+	if query.RepoKey != nil && strings.Compare(*query.RepoKey, ``) != 0 {
 		tx = tx.Where(`repo_key = ?`, *query.RepoKey)
 	}
-	if query.Ident != nil && *query.Ident != `` {
+	if query.Ident != nil && strings.Compare(*query.Ident, ``) != 0 {
 		tx = tx.Where(`ident = ?`, *query.Ident)
 	}
-	if query.Type != nil && *query.Type != `` {
+	if query.Type != nil && strings.Compare(*query.Type, ``) != 0 {
 		tx = tx.Where(`type = ?`, *query.Type)
 	}
 	return tx

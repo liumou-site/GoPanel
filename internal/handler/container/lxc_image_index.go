@@ -84,7 +84,7 @@ func (h *Handler) LxcImageIndexSync(c *gin.Context) {
 	var req lxcIndexSyncRequest
 	_ = c.ShouldBindJSON(&req)
 	mirror := strings.TrimSpace(req.Mirror)
-	if mirror == `` {
+	if strings.Compare(mirror, ``) == 0 {
 		mirror = containersettings.LXCMirrorGet().Mirror
 	}
 	// 镜像站索引在网络差时可能很慢；给足 5 分钟，超时由 ctx 结束请求。
@@ -104,7 +104,7 @@ func (h *Handler) LxcImageIndexSync(c *gin.Context) {
 
 // atoiDefault 解析整型查询参数，非法值用默认值兜底。
 func atoiDefault(raw string, def int) int {
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return def
 	}
 	n, err := strconv.Atoi(raw)

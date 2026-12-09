@@ -21,13 +21,13 @@ func TestLoadEnvDrivenDBConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
-	if cfg.DB.Type != DriverPostgres {
+	if strings.Compare(cfg.DB.Type, DriverPostgres) != 0 {
 		t.Fatalf("GOPANEL_DB_TYPE 未生效: %q", cfg.DB.Type)
 	}
-	if cfg.DB.Host != "db.internal:5433" {
+	if strings.Compare(cfg.DB.Host, "db.internal:5433") != 0 {
 		t.Fatalf("GOPANEL_DB_HOST/PORT 未生效: %q", cfg.DB.Host)
 	}
-	if cfg.DB.Database != "gopanel" || cfg.DB.User != "gopanel" || cfg.DB.Password != "s3cret" {
+	if strings.Compare(cfg.DB.Database, "gopanel") != 0 || strings.Compare(cfg.DB.User, "gopanel") != 0 || strings.Compare(cfg.DB.Password, "s3cret") != 0 {
 		t.Fatalf("连接字段未生效: %+v", cfg.DB)
 	}
 }
@@ -39,13 +39,13 @@ func TestEmptyDBTypeFallsBackToSQLite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("空 db.type 不应报错: %v", err)
 	}
-	if cfg.DB.Type != DriverSQLite || DefaultDBType != DriverSQLite {
+	if strings.Compare(cfg.DB.Type, DriverSQLite) != 0 || strings.Compare(DefaultDBType, DriverSQLite) != 0 {
 		t.Fatalf("默认类型 = %q, want %q", cfg.DB.Type, DriverSQLite)
 	}
-	if cfg.DB.Database != DefaultSQLiteFile {
+	if strings.Compare(cfg.DB.Database, DefaultSQLiteFile) != 0 {
 		t.Fatalf("默认数据文件 = %q, want %q", cfg.DB.Database, DefaultSQLiteFile)
 	}
-	if got := cfg.DB.DSN(); got != DefaultSQLiteFile {
+	if got := cfg.DB.DSN(); strings.Compare(got, DefaultSQLiteFile) != 0 {
 		t.Fatalf("默认 DSN = %q, want %q", got, DefaultSQLiteFile)
 	}
 	if cfg.Server.Port != DefaultPort {
@@ -76,10 +76,10 @@ func TestExplicitMySQLKeepsNetworkDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
-	if cfg.DB.Type != DriverMySQL {
+	if strings.Compare(cfg.DB.Type, DriverMySQL) != 0 {
 		t.Fatalf("GOPANEL_DB_TYPE 未生效: %q", cfg.DB.Type)
 	}
-	if got, want := cfg.DB.DSN(), ":@tcp(127.0.0.1:3306)/?charset=utf8mb4&parseTime=true&loc=Local"; got != want {
+	if got, want := cfg.DB.DSN(), ":@tcp(127.0.0.1:3306)/?charset=utf8mb4&parseTime=true&loc=Local"; strings.Compare(got, want) != 0 {
 		t.Fatalf("MySQL 默认 DSN = %q, want %q", got, want)
 	}
 }
@@ -114,7 +114,7 @@ func TestDBTypeNormalizeAndSQLiteDefault(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NormalizeDBType(%q) 报错: %v", in, err)
 		}
-		if got != want {
+		if strings.Compare(got, want) != 0 {
 			t.Fatalf("NormalizeDBType(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -124,7 +124,7 @@ func TestDBTypeNormalizeAndSQLiteDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
-	if cfg.DB.Database != DefaultSQLiteFile {
+	if strings.Compare(cfg.DB.Database, DefaultSQLiteFile) != 0 {
 		t.Fatalf("SQLite 默认路径 = %q, want %q", cfg.DB.Database, DefaultSQLiteFile)
 	}
 }

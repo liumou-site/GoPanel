@@ -2,6 +2,7 @@ package bastionwatermark
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -37,7 +38,7 @@ func TestWatermarkGetOrCreate(t *testing.T) {
 		t.Fatalf("GetOrCreate 失败: %v", err)
 	}
 	def := bastiondata.DefaultWatermark()
-	if seed.Id == 0 || !seed.Enabled || seed.Text != def.Text || seed.Style != def.Style {
+	if seed.Id == 0 || !seed.Enabled || strings.Compare(seed.Text, def.Text) != 0 || strings.Compare(seed.Style, def.Style) != 0 {
 		t.Fatalf("默认值异常: %+v", seed)
 	}
 
@@ -67,7 +68,7 @@ func TestWatermarkSave(t *testing.T) {
 		t.Fatalf("Save(更新) 失败: %v", err)
 	}
 	got, err := repo.GetOrCreate()
-	if err != nil || got.Text != "changed" || got.Style != bastiondata.WatermarkStyleTile {
+	if err != nil || strings.Compare(got.Text, "changed") != 0 || strings.Compare(got.Style, bastiondata.WatermarkStyleTile) != 0 {
 		t.Fatalf("更新未生效: %v %+v", err, got)
 	}
 }

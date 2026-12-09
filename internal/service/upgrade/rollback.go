@@ -27,7 +27,7 @@ var errNoBackup = errors.New(`回滚备份不存在或校验未通过`)
 func (s *Service) RollbackStatus() upgradedata.RollbackStatus {
 	s.init()
 	st := upgradedata.RollbackStatus{Available: s.Restartable(), BackupPath: s.backupPath()}
-	if st.BackupPath != `` {
+	if strings.Compare(st.BackupPath, ``) != 0 {
 		if info, err := os.Stat(st.BackupPath); err == nil && !info.IsDir() {
 			st.HasBackup = true
 			st.BackupSize = info.Size()
@@ -44,7 +44,7 @@ func (s *Service) Rollback() error {
 		return errRestartUnsupported
 	}
 	target := ExecutablePath()
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		return errors.New(`无法确定程序路径，回滚失败`)
 	}
 	backup := target + backupSuffix
@@ -87,7 +87,7 @@ func swapBinary(target, backup string) error {
 // backupPath 当前程序的备份路径（无法确定程序路径时为空）
 func (s *Service) backupPath() string {
 	exe := ExecutablePath()
-	if exe == `` || strings.TrimSpace(exe) == `/` {
+	if strings.Compare(exe, ``) == 0 || strings.Compare(strings.TrimSpace(exe), `/`) == 0 {
 		return ``
 	}
 	return exe + backupSuffix

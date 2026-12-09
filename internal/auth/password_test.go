@@ -1,6 +1,9 @@
 package auth
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // 密码算法回归测试（bcrypt）。
 
@@ -9,10 +12,10 @@ func TestHashAndCheckPassword(t *testing.T) {
 	if err != nil {
 		t.Fatalf("HashPassword 失败: %v", err)
 	}
-	if hash == `` {
+	if strings.Compare(hash, ``) == 0 {
 		t.Fatal("哈希不应为空")
 	}
-	if hash == `admin123` {
+	if strings.Compare(hash, `admin123`) == 0 {
 		t.Fatal("哈希不应等于明文")
 	}
 	if !CheckPassword(`admin123`, hash) {
@@ -32,7 +35,7 @@ func TestHashPasswordSaltsEachCall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("HashPassword 失败: %v", err)
 	}
-	if h1 == h2 {
+	if strings.Compare(h1, h2) == 0 {
 		t.Fatal("同一密码两次哈希应不同（内嵌随机盐）")
 	}
 	if !CheckPassword(`same-password`, h1) || !CheckPassword(`same-password`, h2) {

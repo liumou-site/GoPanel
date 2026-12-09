@@ -16,10 +16,10 @@ import (
 // normalizeDestination 校验并归一化目标网段/主机地址。
 func normalizeDestination(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
-	if s == `` {
+	if strings.Compare(s, ``) == 0 {
 		return ``, fmt.Errorf(`%w: 目标网段不能为空`, ErrInvalidInput)
 	}
-	if s == `default` {
+	if strings.Compare(s, `default`) == 0 {
 		return s, nil
 	}
 	if _, _, err := net.ParseCIDR(s); err == nil {
@@ -34,7 +34,7 @@ func normalizeDestination(raw string) (string, error) {
 // normalizeGateway 校验并归一化网关地址（允许为空）。
 func normalizeGateway(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
-	if s == `` {
+	if strings.Compare(s, ``) == 0 {
 		return ``, nil
 	}
 	if net.ParseIP(s) == nil {
@@ -46,10 +46,10 @@ func normalizeGateway(raw string) (string, error) {
 // normalizeTableName 校验并归一化表名（允许数字表号与自定义表名）。
 func normalizeTableName(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
-	if s == `` {
+	if strings.Compare(s, ``) == 0 {
 		return routedata.TableMain, nil
 	}
-	if s == routedata.TableLocal {
+	if strings.Compare(s, routedata.TableLocal) == 0 {
 		return ``, fmt.Errorf(`%w: local 表由内核维护，不允许写入`, ErrInvalidInput)
 	}
 	if isValidTableName(s) {
@@ -81,7 +81,7 @@ func isValidTableName(s string) bool {
 // normalizeDevice 校验出口网卡名（允许为空，交由内核按网关推算）。
 func normalizeDevice(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
-	if s == `` {
+	if strings.Compare(s, ``) == 0 {
 		return ``, nil
 	}
 	if !isValidDeviceName(s) {
@@ -95,7 +95,7 @@ func normalizeDevice(raw string) (string, error) {
 // 内核只禁止 / 与空白（以及 . 与 ..），并不要求字母开头 —— eth0 / enp3s0 /
 // wlan0 里数字遍地都是，早期按「字母开头」判会把最常见的网卡名全拒掉。
 func isValidDeviceName(s string) bool {
-	if s == `` || len(s) > 15 || s == `.` || s == `..` {
+	if strings.Compare(s, ``) == 0 || len(s) > 15 || strings.Compare(s, `.`) == 0 || strings.Compare(s, `..`) == 0 {
 		return false
 	}
 	return !strings.ContainsAny(s, "/ \t\n")
@@ -131,10 +131,10 @@ func validateCreate(req *routedata.CreateRequest) error {
 	if err != nil {
 		return err
 	}
-	if gateway == `` && device == `` {
+	if strings.Compare(gateway, ``) == 0 && strings.Compare(device, ``) == 0 {
 		return fmt.Errorf(`%w: 网关与出口网卡至少填写一项`, ErrInvalidInput)
 	}
-	if gateway == `` && strings.HasPrefix(destination, `default`) {
+	if strings.Compare(gateway, ``) == 0 && strings.HasPrefix(destination, `default`) {
 		return fmt.Errorf(`%w: 默认路由必须指定网关`, ErrInvalidInput)
 	}
 	if err := checkFamilyMatch(req.Family, gateway, destination); err != nil {
@@ -152,9 +152,9 @@ func validateCreate(req *routedata.CreateRequest) error {
 
 // checkFamilyMatch 地址族与地址串是否自洽（IPv6 请求里塞 IPv4 网关是最常见的误操作）。
 func checkFamilyMatch(family, gateway, destination string) error {
-	want6 := normalizeFamily(family) == `ipv6`
+	want6 := strings.Compare(normalizeFamily(family), `ipv6`) == 0
 	for _, s := range []string{gateway, destination} {
-		if s == `` || s == `default` {
+		if strings.Compare(s, ``) == 0 || strings.Compare(s, `default`) == 0 {
 			continue
 		}
 		parts := strings.SplitN(s, `/`, 2)

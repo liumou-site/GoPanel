@@ -68,7 +68,7 @@ func IssueHostTerminalTicket(byCode bool) (string, int64, error) {
 // 实际核销仍在 ServeHostTerminal 内完成，这里只用于升级前的准入判定）。
 func HostTerminalTicketByCode(token string) bool {
 	token = strings.TrimSpace(token)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return false
 	}
 	hostTermTicketMu.Lock()
@@ -83,7 +83,7 @@ func HostTerminalTicketByCode(token string) bool {
 // consumeHostTerminalTicket 核销票据（单次有效）。
 func consumeHostTerminalTicket(token string) error {
 	token = strings.TrimSpace(token)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return errors.New(`连接票据无效或已被使用`)
 	}
 	hostTermTicketMu.Lock()

@@ -55,20 +55,20 @@ func TestDialGuacdHandshake(t *testing.T) {
 	if len(got) != 4 {
 		t.Fatalf(`上行指令数 = %d, want 4（%v）`, len(got), got)
 	}
-	if got[0].Opcode != `select` || len(got[0].Args) != 1 || got[0].Args[0] != `vnc` {
+	if strings.Compare(got[0].Opcode, `select`) != 0 || len(got[0].Args) != 1 || strings.Compare(got[0].Args[0], `vnc`) != 0 {
 		t.Fatalf(`select 指令异常: %+v`, got[0])
 	}
-	if got[1].Opcode != `size` || strings.Join(got[1].Args, `x`) != `1280x800x96` {
+	if strings.Compare(got[1].Opcode, `size`) != 0 || strings.Compare(strings.Join(got[1].Args, `x`), `1280x800x96`) != 0 {
 		t.Fatalf(`size 指令异常: %+v`, got[1])
 	}
-	if got[2].Opcode != `image` || len(got[2].Args) == 0 {
+	if strings.Compare(got[2].Opcode, `image`) != 0 || len(got[2].Args) == 0 {
 		t.Fatalf(`image 指令异常: %+v`, got[2])
 	}
-	if got[3].Opcode != `connect` {
+	if strings.Compare(got[3].Opcode, `connect`) != 0 {
 		t.Fatalf(`最后一条握手指令应为 connect: %+v`, got[3])
 	}
 	// connect 首个值回显协议版本，其后才是按 args 顺序的参数值
-	if strings.Join(got[3].Args, `|`) != `VERSION_1_5_0|127.0.0.1|5900|secret` {
+	if strings.Compare(strings.Join(got[3].Args, `|`), `VERSION_1_5_0|127.0.0.1|5900|secret`) != 0 {
 		t.Fatalf(`connect 参数 = %v, want [VERSION_1_5_0 127.0.0.1 5900 secret]`, got[3].Args)
 	}
 }
@@ -187,7 +187,7 @@ func TestVNCParams(t *testing.T) {
 		`disable-display-resize`: `true`,
 	}
 	for key, value := range want {
-		if params[key] != value {
+		if strings.Compare(params[key], value) != 0 {
 			t.Fatalf(`params[%q] = %q, want %q`, key, params[key], value)
 		}
 	}

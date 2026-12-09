@@ -71,7 +71,7 @@ func storeDownloadTo(p storeDownloadParams) (string, error) {
 func storeBinaryDownloadDirect(p storeDownloadParams) (string, error) {
 	archive := filepath.Join(p.WorkDir, p.FileName)
 	ctx, r, url := p.Ctx, p.Runner, p.URL
-	if gcsexec.LookPath(`curl`) != `` {
+	if strings.Compare(gcsexec.LookPath(`curl`), ``) != 0 {
 		args := append([]string{`curl`, `-fsSL`,
 			`--connect-timeout`, `30`, `--max-time`, fmt.Sprintf(`%d`, storeDownloadTimeout)},
 			storeProxyArgs(`curl`)...)
@@ -83,7 +83,7 @@ func storeBinaryDownloadDirect(p storeDownloadParams) (string, error) {
 		}
 		return archive, nil
 	}
-	if gcsexec.LookPath(`wget`) != `` {
+	if strings.Compare(gcsexec.LookPath(`wget`), ``) != 0 {
 		args := append([]string{`wget`, `-q`, `-T`, `30`}, storeProxyArgs(`wget`)...)
 		args = append(args, `-O`, archive, url)
 		res := r.Exec(ctx, storeDownloadTimeout, args[0], args[1:]...)
@@ -104,10 +104,10 @@ func storeProxyArgs(tool string) []string {
 	if u == nil {
 		return nil
 	}
-	if tool == `curl` {
+	if strings.Compare(tool, `curl`) == 0 {
 		return []string{`--proxy`, u.String()}
 	}
-	if u.Scheme == `socks5` {
+	if strings.Compare(u.Scheme, `socks5`) == 0 {
 		return nil
 	}
 	return []string{`-e`, `use_proxy=yes`, `-e`, `http_proxy=` + u.String(), `-e`, `https_proxy=` + u.String()}
@@ -125,7 +125,7 @@ func storeBinaryArchiveSafe(ctx context.Context, r *tasksvc.Runner, workDir, arc
 	}
 	for _, line := range strings.Split(res.Output, "\n") {
 		entry := strings.TrimSpace(line)
-		if entry == `` {
+		if strings.Compare(entry, ``) == 0 {
 			continue
 		}
 		if _, err := pathguard.EntryPath(workDir, entry); err != nil {
@@ -211,7 +211,7 @@ func storeBinaryRenderUnit(unit, workDir, binaryAbs string, vars map[string]stri
 	}
 	keys := make([]string, 0, len(vars))
 	for key := range vars {
-		if key != `WORKDIR` && key != `BINARY` {
+		if strings.Compare(key, `WORKDIR`) != 0 && strings.Compare(key, `BINARY`) != 0 {
 			keys = append(keys, key)
 		}
 	}
@@ -235,7 +235,7 @@ func storeBinaryRenderUnit(unit, workDir, binaryAbs string, vars map[string]stri
 	for _, line := range lines {
 		out = append(out, line)
 		trim := strings.TrimSpace(line)
-		if trim == `[Service]` {
+		if strings.Compare(trim, `[Service]`) == 0 {
 			inService = true
 			out = append(out, `EnvironmentFile=-`+envAbs)
 			continue

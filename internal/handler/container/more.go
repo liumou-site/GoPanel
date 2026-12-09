@@ -2,6 +2,8 @@
 package container
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
@@ -37,7 +39,7 @@ func (h *Handler) Composes(c *gin.Context) {
 // @Router /manager/container/compose_action [post]
 func (h *Handler) ComposeAction(c *gin.Context) {
 	name, action := c.Query("name"), c.Query("action")
-	if name == `` || action == `` {
+	if strings.Compare(name, ``) == 0 || strings.Compare(action, ``) == 0 {
 		response.BadRequest(c, "name 与 action 参数不能为空")
 		return
 	}
@@ -59,7 +61,7 @@ func (h *Handler) ComposeAction(c *gin.Context) {
 // @Router /manager/container/compose_containers [get]
 func (h *Handler) ComposeContainers(c *gin.Context) {
 	name := c.Query("name")
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
@@ -82,7 +84,7 @@ func (h *Handler) ComposeContainers(c *gin.Context) {
 // @Router /manager/container/compose_file [get]
 func (h *Handler) ComposeFile(c *gin.Context) {
 	name := c.Query("name")
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}

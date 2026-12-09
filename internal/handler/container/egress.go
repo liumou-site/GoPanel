@@ -34,7 +34,7 @@ func (h *Handler) ContainerEgress(c *gin.Context) {
 		return
 	}
 	req.ID = strings.TrimSpace(req.ID)
-	if req.ID == `` {
+	if strings.Compare(req.ID, ``) == 0 {
 		response.BadRequest(c, "id 不能为空")
 		return
 	}

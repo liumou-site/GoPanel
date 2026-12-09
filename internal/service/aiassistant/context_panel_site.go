@@ -48,13 +48,13 @@ func siteSummaryLine(site *proxydata.ReverseProxy, upstreamNames, certNames map[
 		fmt.Sprintf(`- %s`, site.DisplayDomain()),
 		`类型 ` + siteTypeName(site.Type),
 	}
-	if target := siteTargetText(site, upstreamNames); target != `` {
+	if target := siteTargetText(site, upstreamNames); strings.Compare(target, ``) != 0 {
 		parts = append(parts, target)
 	}
 	switch {
-	case site.SslEnabled != `on`:
+	case strings.Compare(site.SslEnabled, `on`) != 0:
 		parts = append(parts, `SSL 关`)
-	case certNames[site.SslCertUuid] != ``:
+	case strings.Compare(certNames[site.SslCertUuid], ``) != 0:
 		parts = append(parts, `SSL 证书「`+certNames[site.SslCertUuid]+`」`)
 	default:
 		parts = append(parts, `SSL 开（未绑定托管证书）`)
@@ -67,24 +67,24 @@ func siteSummaryLine(site *proxydata.ReverseProxy, upstreamNames, certNames map[
 func siteTargetText(site *proxydata.ReverseProxy, upstreamNames map[string]string) string {
 	switch site.Type {
 	case proxydata.SiteTypeStatic:
-		if site.SiteDir != `` {
+		if strings.Compare(site.SiteDir, ``) != 0 {
 			return `目录 ` + site.SiteDir
 		}
 		return ``
 	case proxydata.SiteTypeTCP:
-		if site.ProxyTarget != `` {
+		if strings.Compare(site.ProxyTarget, ``) != 0 {
 			protocol := site.ProxyProtocol
-			if protocol == `` {
+			if strings.Compare(protocol, ``) == 0 {
 				protocol = `tcp`
 			}
 			return fmt.Sprintf(`转发 %s %s`, protocol, site.ProxyTarget)
 		}
 		return ``
 	}
-	if name := upstreamNames[site.UpstreamUuid]; name != `` {
+	if name := upstreamNames[site.UpstreamUuid]; strings.Compare(name, ``) != 0 {
 		return `上游「` + name + `」`
 	}
-	if site.UpstreamUuid != `` {
+	if strings.Compare(site.UpstreamUuid, ``) != 0 {
 		return `上游组已不存在`
 	}
 	return `未绑定上游组`
@@ -102,7 +102,7 @@ func siteTypeName(siteType string) string {
 	case proxydata.SiteTypeTCP:
 		return `四层代理`
 	default:
-		if siteType == `` {
+		if strings.Compare(siteType, ``) == 0 {
 			return `未标注`
 		}
 		return siteType
@@ -111,7 +111,7 @@ func siteTypeName(siteType string) string {
 
 // siteStatusName 站点启停状态展示名。
 func siteStatusName(status string) string {
-	if status == `enabled` || status == `` {
+	if strings.Compare(status, `enabled`) == 0 || strings.Compare(status, ``) == 0 {
 		return `启用`
 	}
 	return `已停用`

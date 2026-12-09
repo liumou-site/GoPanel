@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
@@ -35,7 +36,7 @@ const (
 
 // ExportExt 导出产物后缀（下载接口与产物路径共用）。
 func ExportExt(scope string) string {
-	if NormalizeScope(scope) == assetpack.ScopeFull {
+	if strings.Compare(NormalizeScope(scope), assetpack.ScopeFull) == 0 {
 		return ExtZip
 	}
 	return ExtJSON
@@ -45,7 +46,7 @@ func ExportExt(scope string) string {
 func ExportTask(scope string) (string, error) {
 	scope = NormalizeScope(scope)
 	name := `导出资产`
-	if scope == assetpack.ScopeFull {
+	if strings.Compare(scope, assetpack.ScopeFull) == 0 {
 		name = `导出全量数据`
 	}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
@@ -88,7 +89,7 @@ func stepExport(scope string) tasksvc.StepFunc {
 		if err != nil {
 			return fmt.Errorf(`导出资产失败: %v`, err)
 		}
-		if pkg.Database != nil && pkg.Database.TmpPath != `` {
+		if pkg.Database != nil && strings.Compare(pkg.Database.TmpPath, ``) != 0 {
 			defer func() { _ = os.Remove(pkg.Database.TmpPath) }()
 		}
 		raw, err := json.MarshalIndent(pkg, ``, `  `)
@@ -101,7 +102,7 @@ func stepExport(scope string) tasksvc.StepFunc {
 			return err
 		}
 		defer func() { _ = out.Close() }()
-		if ext == ExtJSON {
+		if strings.Compare(ext, ExtJSON) == 0 {
 			if _, err := out.Write(raw); err != nil {
 				return fmt.Errorf(`写入导出文件失败: %v`, err)
 			}
@@ -127,13 +128,13 @@ func writeFullPackage(out *os.File, raw []byte, pkg *assetpack.Package) error {
 	if _, err := w.Write(raw); err != nil {
 		return fmt.Errorf(`写入资产记录失败: %v`, err)
 	}
-	if pkg.Database != nil && pkg.Database.TmpPath != `` {
+	if pkg.Database != nil && strings.Compare(pkg.Database.TmpPath, ``) != 0 {
 		if err := addFileToZip(zw, pkg.Database.TmpPath, pkg.Database.FileName); err != nil {
 			return err
 		}
 	}
 	// 配置文件是可选内容：安装目录可能尚未生成配置，缺失就跳过
-	if cfg := storeConfigFile(); cfg != `` {
+	if cfg := storeConfigFile(); strings.Compare(cfg, ``) != 0 {
 		if err := addFileToZip(zw, cfg, `config/config.toml`); err != nil {
 			return err
 		}

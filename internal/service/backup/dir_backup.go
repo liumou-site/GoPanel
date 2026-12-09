@@ -67,13 +67,13 @@ func (s *Service) buildDirectoryPackage(rec *backupdata.BackupRecord) (string, i
 
 // parseDirExcludes 解析排除规则（逗号分隔；仅保留相对路径段，拒绝绝对路径与 ..）。
 func parseDirExcludes(raw string) []string {
-	if strings.TrimSpace(raw) == `` {
+	if strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return nil
 	}
 	excludes := make([]string, 0, 4)
 	for _, item := range strings.Split(raw, `,`) {
 		item = strings.TrimSpace(item)
-		if item == `` || strings.HasPrefix(item, `/`) || strings.HasPrefix(item, `\`) ||
+		if strings.Compare(item, ``) == 0 || strings.HasPrefix(item, `/`) || strings.HasPrefix(item, `\`) ||
 			strings.Contains(item, `..`) {
 			continue
 		}
@@ -105,14 +105,14 @@ func (s *Service) restoreDirectoryPackage(rec *backupdata.BackupRecord, override
 	if err = readJSONFile(filepath.Join(extractDir, `manifest.json`), manifest); err != nil { // #nosec G304 -- 解包目录内固定文件
 		return ErrManifestInvalid
 	}
-	if manifest.Target != backupdata.TargetDirectory || manifest.Path == `` {
+	if strings.Compare(manifest.Target, backupdata.TargetDirectory) != 0 || strings.Compare(manifest.Path, ``) == 0 {
 		return fmt.Errorf(`%w: 不是目录备份包`, ErrManifestInvalid)
 	}
 	// 还原目标：默认原路径，跨路径恢复时用 override。
 	// 两者都来自包内清单 / 请求参数（不可信），一律先过白名单 —— 包里的
 	// path 写成 /etc 时，这里就是唯一的拦截面（CWE-22）。
 	target := manifest.Path
-	if override != `` && override != manifest.Path {
+	if strings.Compare(override, ``) != 0 && strings.Compare(override, manifest.Path) != 0 {
 		target = override
 	}
 	if target, err = validateDirRestoreTarget(target); err != nil {

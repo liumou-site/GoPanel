@@ -18,6 +18,7 @@ package upgrade
 
 import (
 	"fmt"
+	"strings"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"go.uber.org/zap"
@@ -34,7 +35,7 @@ var freeDiskSpaceFn = freeDiskSpace
 // 体积未知（need<=0）或取不到剩余空间时一律放行：升级路径不该被平台差异挡住，
 // 写入阶段的错误仍会如实返回；只有「明确不够」才拦下来。
 func ensureDiskSpace(dir string, need int64) error {
-	if dir == `` || need <= 0 {
+	if strings.Compare(dir, ``) == 0 || need <= 0 {
 		return nil
 	}
 	free, err := freeDiskSpaceFn(dir)

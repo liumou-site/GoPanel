@@ -40,7 +40,7 @@ func (s *Service) NodeCreate(in *upstreamdata.NodeInput) (string, error) {
 	}
 	// 创建后立即异步探活并落库（不等 60s 后台巡检）；来源用于链路日志关联
 	source := `手动新增`
-	if in.AppIdent != `` {
+	if strings.Compare(in.AppIdent, ``) != 0 {
 		source = `应用 ` + in.AppIdent
 	}
 	s.CheckNodeAsync(m.Uuid, source)
@@ -148,7 +148,7 @@ func (s *Service) checkNodeNameUnique(name, excludeUuid string) error {
 		}
 		return err
 	}
-	if existing.Uuid != excludeUuid {
+	if strings.Compare(existing.Uuid, excludeUuid) != 0 {
 		return berrors.ErrConflict
 	}
 	return nil
@@ -156,10 +156,10 @@ func (s *Service) checkNodeNameUnique(name, excludeUuid string) error {
 
 // validateNodeInput 节点入参校验（名称/地址必填，端口范围）。
 func validateNodeInput(in *upstreamdata.NodeInput) error {
-	if strings.TrimSpace(in.Name) == `` {
+	if strings.Compare(strings.TrimSpace(in.Name), ``) == 0 {
 		return berrors.ErrInvalidInput
 	}
-	if strings.TrimSpace(in.Address) == `` {
+	if strings.Compare(strings.TrimSpace(in.Address), ``) == 0 {
 		return berrors.ErrInvalidInput
 	}
 	if in.Port < 0 || in.Port > 65535 {

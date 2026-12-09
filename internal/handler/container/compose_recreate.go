@@ -38,7 +38,7 @@ func (h *Handler) ComposeRecreate(c *gin.Context) {
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
-	if strings.TrimSpace(req.Name) == `` {
+	if strings.Compare(strings.TrimSpace(req.Name), ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}

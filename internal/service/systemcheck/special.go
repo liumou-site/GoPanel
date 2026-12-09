@@ -63,7 +63,7 @@ func classifySpecial(m mountEntry) (specialPartition, bool) {
 	if isESPMount(lower, m.FSType) {
 		return specialPartition{Mount: mount, FSType: m.FSType, Kind: `efi`}, true
 	}
-	if lower == `/boot` {
+	if strings.Compare(lower, `/boot`) == 0 {
 		return specialPartition{Mount: mount, FSType: m.FSType, Kind: `boot`}, true
 	}
 	return specialPartition{}, false
@@ -77,7 +77,7 @@ func isESPMount(lowerMount, fsType string) bool {
 	}
 	// vfat 出现在 /boot 或其子目录：arch 等发行版把 ESP 直接当 /boot 用，
 	// 扩容 / 清理动作与 ESP 一致（清固件残留、注意权限），按 ESP 处理。
-	if vfatFS[strings.ToLower(fsType)] && (lowerMount == `/boot` || strings.HasPrefix(lowerMount, `/boot/`)) {
+	if vfatFS[strings.ToLower(fsType)] && (strings.Compare(lowerMount, `/boot`) == 0 || strings.HasPrefix(lowerMount, `/boot/`)) {
 		return true
 	}
 	return false
@@ -85,7 +85,7 @@ func isESPMount(lowerMount, fsType string) bool {
 
 // specFor 取该分区的判定规则。
 func specFor(part specialPartition) specialSpec {
-	if part.Kind == `efi` {
+	if strings.Compare(part.Kind, `efi`) == 0 {
 		return specialSpec{
 			Label:        `ESP`,
 			Category:     CategoryBoot,
@@ -156,7 +156,7 @@ func specialCapacityItem(m mountEntry, part specialPartition, spec specialSpec, 
 
 	label := part.Mount // 标题写真实挂载点：一台机器可能同时有 /boot 与 /boot/efi
 	title := fmt.Sprintf(`%s 容量使用 %.1f%%`, label, pct)
-	if level == LevelOK {
+	if strings.Compare(level, LevelOK) == 0 {
 		title = fmt.Sprintf(`%s 容量正常（%.1f%%）`, label, pct)
 	}
 	return &Item{
@@ -175,7 +175,7 @@ func specOverflowAdvice(part specialPartition, severe bool) string {
 	if severe {
 		severity = `空间即将耗尽`
 	}
-	if part.Kind == `efi` {
+	if strings.Compare(part.Kind, `efi`) == 0 {
 		return severity + `：先删 fwupd 历史固件残留（/boot/efi/EFI/*/*.cap 与 fwupd-* 目录）与旧 efi 备份；ESP 满会导致内核更新与固件更新直接失败`
 	}
 	return severity + `：清理旧内核（保留 2 个版本）与残留 initramfs；/boot 满会导致内核升级失败、机器下次重启起不来`
@@ -190,7 +190,7 @@ func specialOptionItems(m mountEntry, part specialPartition, entries []*fstabEnt
 	}
 	options := parseOptions(entry.Options)
 	items := make([]*Item, 0, 1)
-	if part.Kind == `efi` {
+	if strings.Compare(part.Kind, `efi`) == 0 {
 		if !options[`umask`] && !options[`fmask`] {
 			items = append(items, &Item{
 				Category: CategoryBoot,

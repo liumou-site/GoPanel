@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -113,10 +114,10 @@ func transferRaw(t *testing.T, doc *settingsdata.TransferDoc) []byte {
 func TestTransferExportShape(t *testing.T) {
 	ensureTransferDB(t)
 	doc := TransferExport()
-	if doc.Kind != settingsdata.TransferKind || doc.Version != settingsdata.TransferVersion {
+	if strings.Compare(doc.Kind, settingsdata.TransferKind) != 0 || doc.Version != settingsdata.TransferVersion {
 		t.Fatalf("配置包标识/版本不符: %q v%d", doc.Kind, doc.Version)
 	}
-	if doc.ExportedAt <= 0 || doc.PanelVersion == `` {
+	if doc.ExportedAt <= 0 || strings.Compare(doc.PanelVersion, ``) == 0 {
 		t.Fatalf("导出元信息缺失: %+v", doc)
 	}
 	if doc.Settings.Access == nil || doc.Settings.DNS == nil || doc.Settings.LoginBg == nil ||

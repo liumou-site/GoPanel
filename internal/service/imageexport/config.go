@@ -68,7 +68,7 @@ func EffectiveDir() string {
 }
 
 func effectiveDir(cfg Config) string {
-	if d := strings.TrimSpace(cfg.Dir); d != `` {
+	if d := strings.TrimSpace(cfg.Dir); strings.Compare(d, ``) != 0 {
 		return d
 	}
 	return DefaultDir()
@@ -171,14 +171,14 @@ func normalizeRetention(v int) int {
 // validateDir 校验自定义目录：绝对路径、存在且为目录、可写。
 func validateDir(dir string) (string, error) {
 	d := strings.TrimSpace(dir)
-	if d == `` {
+	if strings.Compare(d, ``) == 0 {
 		return ``, nil
 	}
 	if !filepath.IsAbs(d) {
 		return ``, errors.New(`保存路径必须为绝对路径，例如 /data/gopanel-images`)
 	}
 	d = filepath.Clean(d)
-	if d == string(filepath.Separator) {
+	if strings.Compare(d, string(filepath.Separator)) == 0 {
 		return ``, errors.New(`不能把镜像保存到根目录`)
 	}
 	if err := os.MkdirAll(d, 0o750); err != nil {
@@ -212,12 +212,12 @@ func cleanDirs(dirs []string) []string {
 
 func appendDir(dirs []string, dir string) []string {
 	d := strings.TrimSpace(dir)
-	if d == `` {
+	if strings.Compare(d, ``) == 0 {
 		return dirs
 	}
 	d = filepath.Clean(d)
 	for _, old := range dirs {
-		if old == d {
+		if strings.Compare(old, d) == 0 {
 			return dirs
 		}
 	}

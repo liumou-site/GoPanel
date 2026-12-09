@@ -77,7 +77,7 @@ type HealthSummary struct {
 func probeNode(up *upstreamdata.Upstream, node *upstreamdata.Node) NodeCheckResult {
 	result := NodeCheckResult{NodeUuid: node.Uuid, Name: node.Name, Dial: node.Dial()}
 	dial := strings.TrimSpace(node.Dial())
-	if dial == `` {
+	if strings.Compare(dial, ``) == 0 {
 		result.Error = `地址为空`
 		return result
 	}
@@ -86,8 +86,8 @@ func probeNode(up *upstreamdata.Upstream, node *upstreamdata.Node) NodeCheckResu
 		return result
 	}
 	timeout := probeTimeout(up.FailTimeout)
-	if up.Protocol == `http` || up.Protocol == `https` {
-		if up.HealthCheck == `on` {
+	if strings.EqualFold(up.Protocol, `http`) || strings.EqualFold(up.Protocol, `https`) {
+		if strings.EqualFold(up.HealthCheck, `on`) {
 			return probeHTTP(up, dial, timeout, result)
 		}
 	}
@@ -106,11 +106,11 @@ func probeNode(up *upstreamdata.Upstream, node *upstreamdata.Node) NodeCheckResu
 // probeHTTP 拨通 TCP 后按健康路径发 HTTP 请求（HealthCheck=on 的 http/https 上游）。
 func probeHTTP(up *upstreamdata.Upstream, dial string, timeout time.Duration, result NodeCheckResult) NodeCheckResult {
 	scheme := `http`
-	if up.Protocol == `https` {
+	if strings.EqualFold(up.Protocol, `https`) {
 		scheme = `https`
 	}
 	path := strings.TrimSpace(up.HealthPath)
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		path = `/`
 	}
 	if !strings.HasPrefix(path, `/`) {
@@ -193,7 +193,7 @@ func (s *Service) CheckNode(uuid string) (*NodeCheckResult, error) {
 	}
 	probe := &upstreamdata.Upstream{Protocol: `http`, FailTimeout: defaultFailTimeout}
 	result := probeNode(probe, node)
-	if result.Online != `` {
+	if strings.Compare(result.Online, ``) != 0 {
 		_ = s.node.UpdateStatus(node.Uuid, result.Online, util.ToUint(time.Now().Unix()))
 	}
 	return &result, nil
@@ -215,7 +215,7 @@ func (s *Service) enabledNodes(upstreamUuid string) ([]*upstreamdata.Node, error
 	}
 	nodes := make([]*upstreamdata.Node, 0, len(nodeUuids))
 	for _, b := range bindMap[upstreamUuid] {
-		if node, ok := nodeMap[b.NodeUuid]; ok && node.Status == `enabled` {
+		if node, ok := nodeMap[b.NodeUuid]; ok && strings.EqualFold(node.Status, `enabled`) {
 			nodes = append(nodes, node)
 		}
 	}
@@ -229,20 +229,20 @@ func (s *Service) checkUpstreamNodes(up *upstreamdata.Upstream, nodes []*upstrea
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	for _, node := range nodes {
-		if node.Status != `enabled` {
+		if !strings.EqualFold(node.Status, `enabled`) {
 			continue // 禁用节点不参与转发，也不参与探测与聚合
 		}
 		wg.Add(1)
 		go func(node *upstreamdata.Node) {
 			defer wg.Done()
 			check := probeNode(up, node)
-			if check.Online != `` {
+			if strings.Compare(check.Online, ``) != 0 {
 				_ = s.node.UpdateStatus(node.Uuid, check.Online, now)
 			}
 			mu.Lock()
 			defer mu.Unlock()
 			result.Nodes = append(result.Nodes, check)
-			if check.Online == `on` {
+			if strings.EqualFold(check.Online, `on`) {
 				result.Online = `on`
 			}
 		}(node)
@@ -278,7 +278,7 @@ func (s *Service) CheckAll() (*HealthSummary, error) {
 			check := s.checkUpstreamNodes(up, nodes)
 			mu.Lock()
 			defer mu.Unlock()
-			if check.Online == `on` {
+			if strings.EqualFold(check.Online, `on`) {
 				summary.Online++
 			} else {
 				summary.Offline++

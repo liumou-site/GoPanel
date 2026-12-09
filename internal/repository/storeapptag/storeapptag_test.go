@@ -3,6 +3,7 @@ package storeapptag
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -58,10 +59,10 @@ func TestRepoUpsertAndQuery(t *testing.T) {
 	got, err := repo.GetBy(&storedata.AppTagQueryRequest{
 		RepoKey: strPtr(`repo1`), Ident: strPtr(`app1`), Type: strPtr(`docker`),
 	})
-	if err != nil || got.TagCount != 1 || got.Tags != "[\"v1.0.0\"]" || got.Warning != `上次同步失败` {
+	if err != nil || got.TagCount != 1 || strings.Compare(got.Tags, "[\"v1.0.0\"]") != 0 || strings.Compare(got.Warning, `上次同步失败`) != 0 {
 		t.Fatalf(`UPSERT 未更新字段: %v %+v`, err, got)
 	}
-	if got.SpecHash != `new` || got.Platform != `github` || got.Source != `git` || got.SyncedAt != 20 {
+	if strings.Compare(got.SpecHash, `new`) != 0 || strings.Compare(got.Platform, `github`) != 0 || strings.Compare(got.Source, `git`) != 0 || got.SyncedAt != 20 {
 		t.Fatalf(`UPSERT 未更新元数据: %+v`, got)
 	}
 
@@ -78,7 +79,7 @@ func TestRepoUpsertAndQuery(t *testing.T) {
 
 	// 空字符串指针不应成为过滤条件。
 	got, err = repo.GetBy(&storedata.AppTagQueryRequest{RepoKey: strPtr(``), Ident: strPtr(``), Type: strPtr(``)})
-	if err != nil || got.Ident != `app1` {
+	if err != nil || strings.Compare(got.Ident, `app1`) != 0 {
 		t.Fatalf(`空条件不应参与过滤: %v %+v`, err, got)
 	}
 }
@@ -119,7 +120,7 @@ func TestRepoDelete(t *testing.T) {
 		t.Fatalf(`清空仓库源失败: %v`, err)
 	}
 	rows, err = repo.ListAll()
-	if err != nil || len(rows) != 1 || rows[0].Ident != `app3` {
+	if err != nil || len(rows) != 1 || strings.Compare(rows[0].Ident, `app3`) != 0 {
 		t.Fatalf(`repo1 应已清空且保留 repo2: %d %v`, len(rows), err)
 	}
 

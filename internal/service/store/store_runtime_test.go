@@ -1,6 +1,9 @@
 package service
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseStoreComposePs(t *testing.T) {
 	// 真实 compose v2 输出样例：两个服务（nginx 发布 18080，redis 未发布端口），
@@ -9,7 +12,7 @@ func TestParseStoreComposePs(t *testing.T) {
 {"Service":"db","State":"running","Publishers":null}
 `
 	state, ports := parseStoreComposePs(running)
-	if state != `running` {
+	if strings.Compare(state, `running`) != 0 {
 		t.Fatalf("运行中应判定为 running: %s", state)
 	}
 	if len(ports) != 1 || ports[0].Published != 18080 || ports[0].Target != 80 {
@@ -21,7 +24,7 @@ func TestParseStoreComposePs(t *testing.T) {
 {"Service":"db","State":"exited","Publishers":null}
 `
 	state, ports = parseStoreComposePs(exited)
-	if state != `stopped` {
+	if strings.Compare(state, `stopped`) != 0 {
 		t.Fatalf("全部退出应判定为 stopped: %s", state)
 	}
 	if len(ports) != 1 || ports[0].Published != 18080 {
@@ -30,7 +33,7 @@ func TestParseStoreComposePs(t *testing.T) {
 
 	// 容器尚未创建（compose down 后输出为空）：stopped、无端口
 	state, ports = parseStoreComposePs("")
-	if state != `stopped` || len(ports) != 0 {
+	if strings.Compare(state, `stopped`) != 0 || len(ports) != 0 {
 		t.Fatalf("空输出应判定为 stopped 无端口: %s %v", state, ports)
 	}
 
@@ -40,7 +43,7 @@ not-json
 {"Service":"b","State":"running","Publishers":[{"TargetPort":80,"PublishedPort":8080},{"TargetPort":22,"PublishedPort":2222}]}
 `
 	state, ports = parseStoreComposePs(multi)
-	if state != `running` {
+	if strings.Compare(state, `running`) != 0 {
 		t.Fatalf("混合运行应判定为 running: %s", state)
 	}
 	if len(ports) != 3 {
@@ -75,13 +78,13 @@ func TestResolveStorePortViews(t *testing.T) {
 		{2222, `tcp`}, {3306, `tcp`}, {5353, `udp`}, {8080, `http`}, {8443, `https`},
 	}
 	for i, w := range want {
-		if views[i].Port != w.port || views[i].Type != w.typ {
+		if views[i].Port != w.port || strings.Compare(views[i].Type, w.typ) != 0 {
 			t.Fatalf("第 %d 项应为 %+v，实际 %+v", i, w, views[i])
 		}
 	}
 	// 空映射：全部 tcp（安全兜底，不拼跳转 URL）
 	blank := resolveStorePortViews([]storeComposePort{{Published: 8080, Target: 80}}, nil)
-	if len(blank) != 1 || blank[0].Type != `tcp` {
+	if len(blank) != 1 || strings.Compare(blank[0].Type, `tcp`) != 0 {
 		t.Fatalf("无映射时应全部 tcp: %v", blank)
 	}
 }
@@ -132,7 +135,7 @@ type      = "udp"
 	}
 	want := []string{`http`, `https`, `tcp`, `tcp`, `udp`, `udp`}
 	for i, typ := range want {
-		if spec.Ports[i].Type != typ {
+		if strings.Compare(spec.Ports[i].Type, typ) != 0 {
 			t.Fatalf("第 %d 个端口类型应为 %s，实际 %s（全量 %+v）", i, typ, spec.Ports[i].Type, spec.Ports)
 		}
 	}
@@ -154,13 +157,13 @@ func TestStoreBinaryPortViews(t *testing.T) {
 	if len(out) != 3 {
 		t.Fatalf("应解析出 3 个端口: %+v", out)
 	}
-	if out[0].Port != 9871 || out[0].Type != `http` {
+	if out[0].Port != 9871 || strings.Compare(out[0].Type, `http`) != 0 {
 		t.Fatalf("变量插值端口不符: %+v", out[0])
 	}
-	if out[1].Port != 8080 || out[1].Type != `https` {
+	if out[1].Port != 8080 || strings.Compare(out[1].Type, `https`) != 0 {
 		t.Fatalf("字面量端口不符: %+v", out[1])
 	}
-	if out[2].Port != 53 || out[2].Type != `udp` {
+	if out[2].Port != 53 || strings.Compare(out[2].Type, `udp`) != 0 {
 		t.Fatalf("缺省 udp 类型不符: %+v", out[2])
 	}
 }

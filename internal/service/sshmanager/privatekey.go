@@ -64,7 +64,7 @@ func (s *Service) statPrivateKey(home, name string) (*sshdata.PrivateKey, error)
 	if err != nil {
 		return nil, err
 	}
-	if privateKeyPEMType(data) == `` {
+	if strings.Compare(privateKeyPEMType(data), ``) == 0 {
 		return nil, nil
 	}
 	pubText := s.readPubText(home, name)
@@ -75,7 +75,7 @@ func (s *Service) statPrivateKey(home, name string) (*sshdata.PrivateKey, error)
 		Fingerprint: fingerprint,
 		Comment:     pubKeyComment(pubText),
 		Encrypted:   encrypted,
-		HasPub:      pubText != ``,
+		HasPub:      strings.Compare(pubText, ``) != 0,
 		Size:        info.Size(),
 		Updated:     info.ModTime().Unix(),
 		Path:        filepath.Join(home, sshDirName, name),
@@ -86,7 +86,7 @@ func (s *Service) statPrivateKey(home, name string) (*sshdata.PrivateKey, error)
 // 无备注或格式不符返回空。
 func pubKeyComment(pubText string) string {
 	pubText = strings.TrimSpace(pubText)
-	if pubText == `` {
+	if strings.Compare(pubText, ``) == 0 {
 		return ``
 	}
 	// 备注是第三个字段起的所有内容（可含空格），按行首条解析
@@ -178,7 +178,7 @@ func (s *Service) DeletePrivateKey(userName, name string) error {
 		}
 		return err
 	}
-	if privateKeyPEMType(data) == `` {
+	if strings.Compare(privateKeyPEMType(data), ``) == 0 {
 		return fmt.Errorf(`%w: %s 不是私钥文件，拒绝删除`, ErrInvalidInput, name)
 	}
 	if err := os.Remove(abs); err != nil {

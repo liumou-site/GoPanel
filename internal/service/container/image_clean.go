@@ -74,7 +74,7 @@ func (s *Service) ListCleanImages(mode string) ([]CleanImageItem, error) {
 		if used[normalizeImageID(img.ID)] {
 			continue
 		}
-		if mode == ImageCleanUntagged && !isUntaggedImage(img.RepoTags) {
+		if strings.Compare(mode, ImageCleanUntagged) == 0 && !isUntaggedImage(img.RepoTags) {
 			continue
 		}
 		items = append(items, CleanImageItem{
@@ -95,7 +95,7 @@ func isUntaggedImage(tags []string) bool {
 		return true
 	}
 	for _, t := range tags {
-		if t != "<none>:<none>" {
+		if strings.Compare(t, "<none>:<none>") != 0 {
 			return false
 		}
 	}

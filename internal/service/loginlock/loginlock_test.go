@@ -2,6 +2,7 @@ package loginlock
 
 import (
 	"net"
+	"strings"
 	"testing"
 	"time"
 )
@@ -149,7 +150,7 @@ func TestNormalizeIP(t *testing.T) {
 		"not-an-ip":      "",
 	}
 	for in, want := range cases {
-		if got := normalizeIP(in); got != want {
+		if got := normalizeIP(in); strings.Compare(got, want) != 0 {
 			t.Errorf("normalizeIP(%q) = %q, 期望 %q", in, got, want)
 		}
 	}

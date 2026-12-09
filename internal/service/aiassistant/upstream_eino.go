@@ -102,7 +102,7 @@ func (s *Service) streamChat(ctx context.Context, params streamChatParams) (stri
 				TotalTokens:      chunk.ResponseMeta.Usage.TotalTokens,
 			}
 		}
-		if chunk.Content != `` {
+		if strings.Compare(chunk.Content, ``) != 0 {
 			if answer.Len() < maxBufferedAnswer {
 				answer.WriteString(chunk.Content)
 			}
@@ -123,10 +123,10 @@ func (s *Service) streamChat(ctx context.Context, params streamChatParams) (stri
 					maxIndex = index
 				}
 			}
-			if call.ID != `` {
+			if strings.Compare(call.ID, ``) != 0 {
 				entry.ID = call.ID
 			}
-			if call.Function.Name != `` {
+			if strings.Compare(call.Function.Name, ``) != 0 {
 				entry.Function.Name = call.Function.Name
 			}
 			entry.Function.Arguments += call.Function.Arguments
@@ -134,7 +134,7 @@ func (s *Service) streamChat(ctx context.Context, params streamChatParams) (stri
 	}
 	calls := make([]aidata.UpstreamToolCall, 0, len(pending))
 	for i := 0; i <= maxIndex; i++ {
-		if call := pending[i]; call != nil && call.ID != `` && call.Function.Name != `` {
+		if call := pending[i]; call != nil && strings.Compare(call.ID, ``) != 0 && strings.Compare(call.Function.Name, ``) != 0 {
 			calls = append(calls, *call)
 		}
 	}

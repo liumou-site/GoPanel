@@ -14,7 +14,7 @@ import (
 
 // StoreVersionNewer 判断 latest 是否严格新于 current（相等或更旧返回 false）。
 func StoreVersionNewer(latest, current string) bool {
-	if latest == current {
+	if strings.Compare(latest, current) == 0 {
 		return false
 	}
 	ls, cs := storeVersionParts(latest), storeVersionParts(current)
@@ -59,7 +59,7 @@ func storeVersionParts(version string) []any {
 	segs := make([]any, 0, len(parts))
 	for _, p := range parts {
 		p = strings.TrimSpace(p)
-		if p == `` {
+		if strings.Compare(p, ``) == 0 {
 			continue
 		}
 		segs = append(segs, storeVersionSegment(p)...)
@@ -79,7 +79,7 @@ func storeVersionSegment(part string) []any {
 			segs = append(segs, n)
 		}
 	}
-	if rest := strings.TrimSpace(part[i:]); rest != `` {
+	if rest := strings.TrimSpace(part[i:]); strings.Compare(rest, ``) != 0 {
 		segs = append(segs, rest)
 	}
 	if len(segs) == 0 {

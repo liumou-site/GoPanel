@@ -7,6 +7,7 @@ package container
 
 import (
 	"errors"
+	"strings"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
 	"cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
@@ -41,7 +42,7 @@ func (s *Service) ListLXCBridges() ([]LXCBridgeItem, error) {
 
 // listLXCBridgesAtTarget 读取宿主机桥并补齐引擎归属；只允许 LXC 引擎调用。
 func listLXCBridgesAtTarget(target EngineTarget) ([]LXCBridgeItem, error) {
-	if target.Kind != settingsdata.KindLXC {
+	if !strings.EqualFold(target.Kind, settingsdata.KindLXC) {
 		return nil, errNotLXCEngine
 	}
 	bridges, err := lxcapi.HostBridges()
@@ -85,7 +86,7 @@ func listLXCBridgeItems() ([]NetworkItem, error) {
 			IPv4:           len(b.IPv4) > 0,
 			IPv6:           false,
 			Internal:       false,
-			Attachable:     b.State == `up`,
+			Attachable:     strings.EqualFold(b.State, `up`),
 			Builtin:        b.DefaultRoute,
 			ContainerCount: int64(b.ContainerCount),
 			Created:        ``,

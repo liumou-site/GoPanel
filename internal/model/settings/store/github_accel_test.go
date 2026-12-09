@@ -2,12 +2,13 @@ package store
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
 func TestDefaultGithubAccelSettingsCopiesMirrors(t *testing.T) {
 	cfg := DefaultGithubAccelSettings()
-	if !cfg.Enabled || cfg.MirrorAPIURL != DefaultMirrorAPIURL {
+	if !cfg.Enabled || strings.Compare(cfg.MirrorAPIURL, DefaultMirrorAPIURL) != 0 {
 		t.Fatalf(`默认开关或节点接口错误: %+v`, cfg)
 	}
 	if cfg.ProbeIntervalMinutes != DefaultProbeIntervalMinutes ||
@@ -19,7 +20,7 @@ func TestDefaultGithubAccelSettingsCopiesMirrors(t *testing.T) {
 	}
 
 	cfg.Mirrors[0] = `https://mutated.example/`
-	if DefaultGithubAccelMirrors[0] == `https://mutated.example/` {
+	if strings.Compare(DefaultGithubAccelMirrors[0], `https://mutated.example/`) == 0 {
 		t.Fatal(`默认镜像切片被调用方改写，后续请求会串数据`)
 	}
 }
@@ -34,7 +35,7 @@ func TestNormalizeGithubAccelSettings(t *testing.T) {
 		DownloadTimeoutSeconds: 5,
 	}
 	NormalizeGithubAccelSettings(cfg)
-	if cfg.MirrorAPIURL != DefaultMirrorAPIURL {
+	if strings.Compare(cfg.MirrorAPIURL, DefaultMirrorAPIURL) != 0 {
 		t.Fatalf(`非法节点接口应回退默认: %q`, cfg.MirrorAPIURL)
 	}
 	if want := []string{`https://a.example/`}; !reflect.DeepEqual(cfg.Mirrors, want) {
@@ -54,7 +55,7 @@ func TestNormalizeGithubAccelSettings(t *testing.T) {
 		DownloadTimeoutSeconds: 600,
 	}
 	NormalizeGithubAccelSettings(valid)
-	if valid.MirrorAPIURL != `` {
+	if strings.Compare(valid.MirrorAPIURL, ``) != 0 {
 		t.Fatalf(`显式清空节点接口应保留为空: %q`, valid.MirrorAPIURL)
 	}
 	if !reflect.DeepEqual(valid.Mirrors, []string{`https://valid.example/`}) {
@@ -78,7 +79,7 @@ func TestNormalizeMirrorAPIURL(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NormalizeMirrorAPIURL(tt.raw); got != tt.want {
+			if got := NormalizeMirrorAPIURL(tt.raw); strings.Compare(got, tt.want) != 0 {
 				t.Fatalf(`NormalizeMirrorAPIURL(%q)=%q，期望 %q`, tt.raw, got, tt.want)
 			}
 		})
@@ -118,7 +119,7 @@ func TestNormalizeMirrorPrefix(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := NormalizeMirrorPrefix(tt.raw)
-			if got != tt.want || ok != tt.wantOK {
+			if strings.Compare(got, tt.want) != 0 || ok != tt.wantOK {
 				t.Fatalf(`NormalizeMirrorPrefix(%q)=(%q,%v)，期望 (%q,%v)`, tt.raw, got, ok, tt.want, tt.wantOK)
 			}
 		})

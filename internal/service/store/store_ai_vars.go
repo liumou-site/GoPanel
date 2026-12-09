@@ -56,7 +56,7 @@ func storeAppNeedsAI(spec *StoreAppSpec) bool {
 	for _, tag := range spec.Tags {
 		lower := strings.ToLower(strings.TrimSpace(tag))
 		for _, keyword := range aiTagKeywords {
-			if lower == keyword || strings.Contains(lower, keyword+`-`) || strings.HasSuffix(lower, `-`+keyword) {
+			if strings.Compare(lower, keyword) == 0 || strings.Contains(lower, keyword+`-`) || strings.HasSuffix(lower, `-`+keyword) {
 				return true
 			}
 		}
@@ -93,7 +93,7 @@ func resolveStoreAI(spec *StoreAppSpec, req *StoreApplyRequest) (*storeAIResolve
 		return nil, nil
 	}
 	uuid := strings.TrimSpace(req.AIAccountUuid)
-	if uuid == `` {
+	if strings.Compare(uuid, ``) == 0 {
 		if spec.AI.Required {
 			return nil, fmt.Errorf(`该应用需要绑定 AI 平台账户，请先选择一个已验证账户`)
 		}
@@ -106,7 +106,7 @@ func resolveStoreAI(spec *StoreAppSpec, req *StoreApplyRequest) (*storeAIResolve
 	if !account.Verified {
 		return nil, fmt.Errorf(`所选 AI 平台账户尚未通过连接验证，请先在账户资产页执行验证`)
 	}
-	if account.Enabled == aiassetdata.EnabledOff {
+	if strings.Compare(account.Enabled, aiassetdata.EnabledOff) == 0 {
 		return nil, fmt.Errorf(`所选 AI 平台账户已停用`)
 	}
 	resolved, err := aiassetsvc.Svc.Resolve(uuid)
@@ -121,8 +121,8 @@ func resolveStoreAI(spec *StoreAppSpec, req *StoreApplyRequest) (*storeAIResolve
 		keyVar: resolved.APIKey, baseVar: resolved.BaseURL, modelVar: model,
 	}
 	// 平台专用变量名（如 DEEPSEEK_API_KEY）与通用键同时注入，兼容只认平台键的应用。
-	if resolved.EnvKey != `` && resolved.EnvKey != keyVar &&
-		resolved.EnvKey != baseVar && resolved.EnvKey != modelVar {
+	if strings.Compare(resolved.EnvKey, ``) != 0 && strings.Compare(resolved.EnvKey, keyVar) != 0 &&
+		strings.Compare(resolved.EnvKey, baseVar) != 0 && strings.Compare(resolved.EnvKey, modelVar) != 0 {
 		vars[resolved.EnvKey] = resolved.APIKey
 	}
 	keys := make([]string, 0, len(vars))
@@ -146,7 +146,7 @@ func aiBindingOf(ai *StorePlanAI) (string, string) {
 
 func storeAIChoose(values ...string) string {
 	for _, value := range values {
-		if value = strings.TrimSpace(value); value != `` {
+		if value = strings.TrimSpace(value); strings.Compare(value, ``) != 0 {
 			return value
 		}
 	}

@@ -1,6 +1,7 @@
 package bastion
 
 import (
+	"strings"
 	"testing"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -46,7 +47,7 @@ func TestWatermarkRender(t *testing.T) {
 	}
 	live := NewLiveSession("s3", &SessionOpenInput{HostUuid: "h1", HostName: "web-1", Account: "root"})
 	view := WatermarkForSession(live)
-	if view == nil || view.Text == "" {
+	if view == nil || strings.Compare(view.Text, "") == 0 {
 		t.Fatalf("启用时应渲染出水印文本: %#v", view)
 	}
 }
@@ -68,10 +69,10 @@ func TestWatermarkNormalizeClamps(t *testing.T) {
 	if w.Opacity != bastiondata.WatermarkDefaultOpacity || w.FontSize != bastiondata.WatermarkDefaultSize {
 		t.Fatalf("越界参数应回落默认值: %#v", w)
 	}
-	if w.Style != bastiondata.WatermarkStyleDiagonal {
+	if strings.Compare(w.Style, bastiondata.WatermarkStyleDiagonal) != 0 {
 		t.Fatalf("非法样式应回落 diagonal: %q", w.Style)
 	}
-	if w.Text != "{user}" {
+	if strings.Compare(w.Text, "{user}") != 0 {
 		t.Fatalf("文本应去空白: %q", w.Text)
 	}
 }

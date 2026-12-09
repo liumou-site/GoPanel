@@ -1,6 +1,9 @@
 package lxcapi
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestHostBridgesReadable 宿主机桥探测至少不应报错；桥列表允许为空（纯 Docker 主机）。
 func TestHostBridgesReadable(t *testing.T) {
@@ -9,7 +12,7 @@ func TestHostBridgesReadable(t *testing.T) {
 		t.Fatalf(`读取宿主机桥失败: %v`, err)
 	}
 	for _, b := range bridges {
-		if b.Name == `` {
+		if strings.Compare(b.Name, ``) == 0 {
 			t.Fatalf(`桥名为空: %+v`, b)
 		}
 		if b.ContainerCount != len(b.Containers) {

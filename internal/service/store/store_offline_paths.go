@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
@@ -48,7 +49,7 @@ func (s *StoreService) storeOfflineBinaryArchive(ident string) (string, error) {
 // storeOfflinePackageArchive 定位原生包应用的离线安装包（按计划声明的格式）。
 func (s *StoreService) storeOfflinePackageArchive(ident, format string) (string, error) {
 	name := storeOfflinePackageDebName
-	if format == PackageFormatRpm {
+	if strings.Compare(format, PackageFormatRpm) == 0 {
 		name = storeOfflinePackageRpmName
 	}
 	target := filepath.Join(s.storeOfflinePkgDir(ident), name)
@@ -64,7 +65,7 @@ func (s *StoreService) storeOfflinePackageArchive(ident, format string) (string,
 // 安装步骤按优先级取用到过期归档；逐个删除，失败仅记日志（下次上传再清）。
 func storeOfflineRemoveSiblingArchives(pkgDir, keep string) {
 	for _, name := range []string{storeOfflineDockerArchiveName, storeOfflineDockerArchiveGzName, storeOfflineBinaryArchiveName, storeOfflinePackageDebName, storeOfflinePackageRpmName} {
-		if name == keep {
+		if strings.Compare(name, keep) == 0 {
 			continue
 		}
 		target := filepath.Join(pkgDir, name)

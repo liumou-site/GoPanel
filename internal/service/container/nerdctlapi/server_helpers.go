@@ -35,10 +35,10 @@ func runTimeout(ctx context.Context, timeout time.Duration, args ...string) ([]b
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	full := make([]string, 0, len(args)+4)
-	if ns := strings.TrimSpace(os.Getenv(`NERDCTL_NAMESPACE`)); ns != `` {
+	if ns := strings.TrimSpace(os.Getenv(`NERDCTL_NAMESPACE`)); strings.Compare(ns, ``) != 0 {
 		full = append(full, `--namespace`, ns)
 	}
-	if addr := strings.TrimSpace(os.Getenv(`CONTAINERD_ADDRESS`)); addr != `` {
+	if addr := strings.TrimSpace(os.Getenv(`CONTAINERD_ADDRESS`)); strings.Compare(addr, ``) != 0 {
 		full = append(full, `--address`, addr)
 	}
 	full = append(full, args...)
@@ -53,7 +53,7 @@ func runTimeout(ctx context.Context, timeout time.Duration, args ...string) ([]b
 		if errors.As(err, &exitErr) {
 			text = strings.TrimSpace(string(exitErr.Stderr))
 		}
-		if text == `` {
+		if strings.Compare(text, ``) == 0 {
 			text = err.Error()
 		}
 		return out, fmt.Errorf(`nerdctl %s: %s`, strings.Join(args, ` `), text)
@@ -66,10 +66,10 @@ func runStream(ctx context.Context, stdout, stderr io.Writer, args ...string) er
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	full := make([]string, 0, len(args)+4)
-	if ns := strings.TrimSpace(os.Getenv(`NERDCTL_NAMESPACE`)); ns != `` {
+	if ns := strings.TrimSpace(os.Getenv(`NERDCTL_NAMESPACE`)); strings.Compare(ns, ``) != 0 {
 		full = append(full, `--namespace`, ns)
 	}
-	if addr := strings.TrimSpace(os.Getenv(`CONTAINERD_ADDRESS`)); addr != `` {
+	if addr := strings.TrimSpace(os.Getenv(`CONTAINERD_ADDRESS`)); strings.Compare(addr, ``) != 0 {
 		full = append(full, `--address`, addr)
 	}
 	full = append(full, args...)

@@ -28,7 +28,7 @@ func sanitizeName(v string) string {
 		`https://`, ``, `http://`, ``, `:`, `_`, `/`, `_`, `?`, `_`, `&`, `_`, `=`, `_`, `.`, `-`)
 	name := replacer.Replace(strings.ToLower(strings.TrimSpace(v)))
 	name = strings.Trim(name, `_-`)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = `default`
 	}
 	if len(name) > 80 {

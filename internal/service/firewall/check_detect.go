@@ -79,10 +79,10 @@ func wideOpenIssues(rules []*firewalldata.Rule) []*firewalldata.RuleIssue {
 
 // isWideOpen 是否为「放行任意来源」的规则（来源与目标都为空）。
 func isWideOpen(r *firewalldata.Rule) bool {
-	if Action(strings.ToLower(strings.TrimSpace(r.Action))) != ActionAllow {
+	if strings.Compare(string(Action(strings.ToLower(strings.TrimSpace(r.Action)))), string(ActionAllow)) != 0 {
 		return false
 	}
-	return strings.TrimSpace(r.Source) == `` && strings.TrimSpace(r.Dest) == ``
+	return strings.Compare(strings.TrimSpace(r.Source), ``) == 0 && strings.Compare(strings.TrimSpace(r.Dest), ``) == 0
 }
 
 // shadowedIssues 找出被前面的规则完全覆盖、因而永不生效的规则。
@@ -92,7 +92,7 @@ func shadowedIssues(rules []*firewalldata.Rule) []*firewalldata.RuleIssue {
 	shadowed := map[int][]int{} // 被覆盖规则的序号 → 覆盖它的规则序号
 	for i, later := range rules {
 		key := matchKeyOf(later)
-		if key.Direction == `` {
+		if strings.Compare(key.Direction, ``) == 0 {
 			continue // 方向未知时无法判定先后覆盖
 		}
 		for j := 0; j < i; j++ {

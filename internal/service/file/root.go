@@ -47,7 +47,7 @@ func SetExtraRoots(roots ...string) {
 	seen := map[string]bool{Root(): true}
 	for _, r := range roots {
 		r = strings.TrimSpace(r)
-		if r == `` {
+		if strings.Compare(r, ``) == 0 {
 			continue
 		}
 		r = absOf(r)
@@ -87,10 +87,10 @@ func ResetRoot() {
 
 // detectRoot 按优先级解析根目录，返回绝对路径。
 func detectRoot() string {
-	if custom := strings.TrimSpace(os.Getenv(EnvRoot)); custom != `` {
+	if custom := strings.TrimSpace(os.Getenv(EnvRoot)); strings.Compare(custom, ``) != 0 {
 		return absOf(custom)
 	}
-	if configuredRoot != `` {
+	if strings.Compare(configuredRoot, ``) != 0 {
 		return absOf(configuredRoot)
 	}
 	// 缺省 = 面板工作目录（安装目录）：应用目录与面板托管配置都在其内

@@ -16,7 +16,7 @@ func parseNodeRows(t *testing.T, text string) []string {
 	reasons := make([]string, 0, len(records))
 	for _, record := range records {
 		node, reason := parseNodeRow(importRow(record))
-		if reason != `` {
+		if strings.Compare(reason, ``) != 0 {
 			reasons = append(reasons, reason)
 			continue
 		}
@@ -36,7 +36,7 @@ func TestParseNodeRowDefaults(t *testing.T) {
 		t.Fatalf("解析结果 = %v, want %v", got, want)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if strings.Compare(got[i], want[i]) != 0 {
 			t.Fatalf("第 %d 行 = %q, want %q", i+1, got[i], want[i])
 		}
 	}
@@ -61,11 +61,11 @@ func TestParseNodeRowFailures(t *testing.T) {
 		`节点 "node4"：状态 "on" 非法（enabled/disabled）`,
 	}
 	for i, want := range wantReasons {
-		if got[i] != want {
+		if strings.Compare(got[i], want) != 0 {
 			t.Fatalf("第 %d 行原因 = %q, want %q", i+1, got[i], want)
 		}
 	}
-	if got[4] != `ok|10.0.0.9|disabled` {
+	if strings.Compare(got[4], `ok|10.0.0.9|disabled`) != 0 {
 		t.Fatalf("合法行被误判：%q", got[4])
 	}
 }
@@ -79,7 +79,7 @@ func TestNodeImportTemplateRows(t *testing.T) {
 	if len(rows[0]) != len(nodeTransferHeaders) {
 		t.Fatalf("模板表头列数 = %d, want %d", len(rows[0]), len(nodeTransferHeaders))
 	}
-	if rows[0][0] != `节点名称` || rows[0][2] != `端口` {
+	if strings.Compare(rows[0][0], `节点名称`) != 0 || strings.Compare(rows[0][2], `端口`) != 0 {
 		t.Fatalf("模板表头 = %v", rows[0])
 	}
 	for i, row := range rows {

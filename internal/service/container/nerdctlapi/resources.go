@@ -60,21 +60,21 @@ func imageSummaryOf(img *image.InspectResponse) image.Summary {
 }
 
 func handleImageSub(w http.ResponseWriter, r *http.Request, rest string) {
-	if strings.HasSuffix(rest, `/json`) && r.Method == http.MethodGet {
+	if strings.HasSuffix(rest, `/json`) && strings.Compare(r.Method, http.MethodGet) == 0 {
 		ref := strings.TrimSuffix(rest, `/json`)
 		handleImageInspect(w, ref)
 		return
 	}
-	if strings.HasSuffix(rest, `/tag`) && r.Method == http.MethodPost {
+	if strings.HasSuffix(rest, `/tag`) && strings.Compare(r.Method, http.MethodPost) == 0 {
 		ref := strings.TrimSuffix(rest, `/tag`)
 		repo := r.URL.Query().Get(`repo`)
 		tag := r.URL.Query().Get(`tag`)
-		if repo == `` {
+		if strings.Compare(repo, ``) == 0 {
 			writeDockerError(w, http.StatusBadRequest, `缺少 repo`)
 			return
 		}
 		args := []string{`tag`, ref}
-		if tag != `` {
+		if strings.Compare(tag, ``) != 0 {
 			args = append(args, repo+`:`+tag)
 		} else {
 			args = append(args, repo)
@@ -87,9 +87,9 @@ func handleImageSub(w http.ResponseWriter, r *http.Request, rest string) {
 		return
 	}
 	ref, _ := url.PathUnescape(rest)
-	if r.Method == http.MethodDelete {
+	if strings.Compare(r.Method, http.MethodDelete) == 0 {
 		args := []string{`rmi`}
-		if r.URL.Query().Get(`force`) == `1` {
+		if strings.Compare(r.URL.Query().Get(`force`), `1`) == 0 {
 			args = append(args, `-f`)
 		}
 		args = append(args, ref)
@@ -121,12 +121,12 @@ func handleImageInspect(w http.ResponseWriter, ref string) {
 func handleImagePull(w http.ResponseWriter, r *http.Request) {
 	repo := r.URL.Query().Get(`fromImage`)
 	tag := r.URL.Query().Get(`tag`)
-	if repo == `` {
+	if strings.Compare(repo, ``) == 0 {
 		writeDockerError(w, http.StatusBadRequest, `缺少 fromImage`)
 		return
 	}
 	ref := repo
-	if tag != `` {
+	if strings.Compare(tag, ``) != 0 {
 		ref += `:` + tag
 	}
 	w.Header().Set(`Content-Type`, `application/json`)
@@ -141,7 +141,7 @@ func handleImagePull(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, line := range strings.Split(strings.TrimSpace(string(cmdOut)), "\n") {
 		line = strings.TrimSpace(line)
-		if line == `` {
+		if strings.Compare(line, ``) == 0 {
 			continue
 		}
 		_ = json.NewEncoder(w).Encode(map[string]string{`status`: line})
@@ -210,7 +210,7 @@ func handleAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	args := []string{`login`, `-u`, body.Username, `--password-stdin`}
-	if body.ServerAddress != `` {
+	if strings.Compare(body.ServerAddress, ``) != 0 {
 		args = append(args, body.ServerAddress)
 	}
 	cmd := command(r.Context(), args...)

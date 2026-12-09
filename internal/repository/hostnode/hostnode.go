@@ -6,6 +6,7 @@ package hostnode
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
@@ -154,16 +155,16 @@ func buildHostNodeQuery(db *gorm.DB, query *hostnodedata.QueryRequest) *gorm.DB 
 	if query == nil {
 		return tx
 	}
-	if query.Uuid != nil && *query.Uuid != `` {
+	if query.Uuid != nil && strings.Compare(*query.Uuid, ``) != 0 {
 		tx = tx.Where(`uuid = ?`, *query.Uuid)
 	}
-	if query.Name != nil && *query.Name != `` {
+	if query.Name != nil && strings.Compare(*query.Name, ``) != 0 {
 		tx = tx.Where(`name = ?`, *query.Name)
 	}
-	if query.Status != nil && *query.Status != `` {
+	if query.Status != nil && strings.Compare(*query.Status, ``) != 0 {
 		tx = tx.Where(`status = ?`, *query.Status)
 	}
-	if query.LikeName != `` {
+	if strings.Compare(query.LikeName, ``) != 0 {
 		tx = tx.Where(`name LIKE ?`, `%`+query.LikeName+`%`)
 	}
 	return tx

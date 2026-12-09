@@ -39,7 +39,7 @@ func httpGetBytesContext(ctx context.Context, target string) ([]byte, time.Time,
 // lastModifiedTime 解析响应头的 Last-Modified（缺失或格式异常时返回零值）
 func lastModifiedTime(header http.Header) time.Time {
 	value := strings.TrimSpace(header.Get(`Last-Modified`))
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return time.Time{}
 	}
 	parsed, err := http.ParseTime(value)

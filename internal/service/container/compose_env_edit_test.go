@@ -27,7 +27,7 @@ func TestSafeJoinNormal(t *testing.T) {
 		if err != nil {
 			t.Fatalf(`safeJoin(%q) 报错: %v`, c.sub, err)
 		}
-		if got != c.want {
+		if strings.Compare(got, c.want) != 0 {
 			t.Errorf(`safeJoin(%q) = %q，期望 %q`, c.sub, got, c.want)
 		}
 	}
@@ -54,7 +54,7 @@ func TestCleanRel(t *testing.T) {
 		`a\b`:    `a/b`,
 	}
 	for in, want := range cases {
-		if got := cleanRel(in); got != want {
+		if got := cleanRel(in); strings.Compare(got, want) != 0 {
 			t.Errorf(`cleanRel(%q) = %q，期望 %q`, in, got, want)
 		}
 	}
@@ -63,14 +63,14 @@ func TestCleanRel(t *testing.T) {
 func TestBuildManualEnvHeader(t *testing.T) {
 	dir := t.TempDir()
 	path := envfile.ManualEnvPath(dir)
-	if path != filepath.Join(dir, `.env`) {
+	if strings.Compare(path, filepath.Join(dir, `.env`)) != 0 {
 		t.Fatalf(`.env 应落在编排文件同目录，实际 %s`, path)
 	}
 	first := envfile.BuildManual("FOO=bar\n")
 	if !strings.Contains(first, envfile.ManualMark) || !strings.Contains(first, "FOO=bar") {
 		t.Fatalf(`首次保存应补说明头并保留内容：%s`, first)
 	}
-	if again := envfile.BuildManual(first); again != first {
+	if again := envfile.BuildManual(first); strings.Compare(again, first) != 0 {
 		t.Fatalf(`重复保存不应重复写入说明头：%s`, again)
 	}
 }

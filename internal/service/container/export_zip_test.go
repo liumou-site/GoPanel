@@ -77,7 +77,7 @@ func TestWriteZipFileAndReadBack(t *testing.T) {
 		t.Fatalf(`关闭失败: %v`, err)
 	}
 	files := readZip(t, buf.Bytes())
-	if files["a-compose.yml"] != "services: {}\n" || files["README.md"] != "# hi\n" {
+	if strings.Compare(files["a-compose.yml"], "services: {}\n") != 0 || strings.Compare(files["README.md"], "# hi\n") != 0 {
 		t.Fatalf(`压缩包内容不符: %v`, files)
 	}
 }
@@ -90,7 +90,7 @@ func TestUniqueName(t *testing.T) {
 	}
 	want := []string{"web-compose", "api-compose", "web-compose-2", "web-compose-3"}
 	for i := range want {
-		if names[i] != want[i] {
+		if strings.Compare(names[i], want[i]) != 0 {
 			t.Fatalf(`重名处理错误: %v 期望 %v`, names, want)
 		}
 	}
@@ -135,7 +135,7 @@ func TestParseLoadedImages(t *testing.T) {
 		t.Fatalf(`解析结果数量错误: %v`, got)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if strings.Compare(got[i], want[i]) != 0 {
 			t.Fatalf(`解析结果错误: %v 期望 %v`, got, want)
 		}
 	}
@@ -162,7 +162,7 @@ func TestComposeExportResultNaming(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`生成失败: %v`, err)
 	}
-	if res.FileName != "web-demo-compose.yml" {
+	if strings.Compare(res.FileName, "web-demo-compose.yml") != 0 {
 		t.Fatalf(`文件名错误: %s`, res.FileName)
 	}
 	if !strings.HasPrefix(string(res.Content), "# 由 GoPanel 容器管理导出") {

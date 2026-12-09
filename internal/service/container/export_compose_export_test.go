@@ -27,7 +27,7 @@ func TestExportFromComposeSourceKeepsOriginalContent(t *testing.T) {
 	if !strings.Contains(string(got.Content), "compose 项目: shop") {
 		t.Fatalf(`缺少来源注释:\n%s`, got.Content)
 	}
-	if got.FileName != "shop-docker-compose.yml" {
+	if strings.Compare(got.FileName, "shop-docker-compose.yml") != 0 {
 		t.Fatalf(`文件名错误: %s`, got.FileName)
 	}
 	// 依赖 .env 时必须提示

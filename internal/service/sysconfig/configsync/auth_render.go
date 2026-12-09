@@ -33,7 +33,7 @@ func siteAuthUsers(proxy *proxydata.ReverseProxy) []authPlain {
 	out := make([]authPlain, 0, len(users))
 	for _, u := range users {
 		username := strings.TrimSpace(u.Username)
-		if username == `` || u.Password == `` {
+		if strings.Compare(username, ``) == 0 || strings.Compare(u.Password, ``) == 0 {
 			continue
 		}
 		plain, err := secret.Decrypt(u.Password, secret.ContextProxyAuthUser)
@@ -53,7 +53,7 @@ func AuthFileName(siteName string) string {
 // authFilePath 授权文件路径（kind 生效配置目录内；目录不可得时返回空）
 func authFilePath(kind, siteName string) string {
 	dir, err := configDirFor(kind)
-	if err != nil || dir == `` {
+	if err != nil || strings.Compare(dir, ``) == 0 {
 		return ``
 	}
 	return filepath.Join(dir, AuthFileName(siteName))
@@ -68,11 +68,11 @@ func (s *ConfigSyncService) renderNginxAuthLines(kind string, proxy *proxydata.R
 		return ``
 	}
 	path := authFilePath(kind, proxy.Name)
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return ``
 	}
 	realm := strings.TrimSpace(proxy.AuthRealm)
-	if realm == `` {
+	if strings.Compare(realm, ``) == 0 {
 		realm = `Authorized`
 	}
 	var sb strings.Builder
@@ -123,7 +123,7 @@ func htpasswdLines(proxy *proxydata.ReverseProxy) []string {
 // 四层代理不适用 Basic Auth。返回实际写入的文件路径列表；
 // 未启用授权或无有效用户时返回空列表。
 func (s *ConfigSyncService) ExportSiteAuthFile(proxy *proxydata.ReverseProxy) ([]string, error) {
-	if !proxy.AuthEnabledOn() || proxy.Type == proxydata.SiteTypeTCP {
+	if !proxy.AuthEnabledOn() || strings.EqualFold(proxy.Type, proxydata.SiteTypeTCP) {
 		return nil, nil
 	}
 	lines := htpasswdLines(proxy)
@@ -133,7 +133,7 @@ func (s *ConfigSyncService) ExportSiteAuthFile(proxy *proxydata.ReverseProxy) ([
 	written := []string{}
 	for _, kind := range []string{`nginx`, `openresty`} {
 		path := authFilePath(kind, proxy.Name)
-		if path == `` {
+		if strings.Compare(path, ``) == 0 {
 			continue
 		}
 		cleaned, err := safeConfigPath(kind, path)
@@ -152,7 +152,7 @@ func (s *ConfigSyncService) ExportSiteAuthFile(proxy *proxydata.ReverseProxy) ([
 func (s *ConfigSyncService) RemoveSiteAuthFile(proxy *proxydata.ReverseProxy) {
 	for _, kind := range []string{`nginx`, `openresty`} {
 		path := authFilePath(kind, proxy.Name)
-		if path == `` {
+		if strings.Compare(path, ``) == 0 {
 			continue
 		}
 		if cleaned, err := safeConfigPath(kind, path); err == nil {

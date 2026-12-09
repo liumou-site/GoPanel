@@ -47,14 +47,14 @@ func fetchStoreReleaseMetaByTag(target *storeRepoTarget, tag string) (*storeRele
 // 先匿名走站点侧（公开仓库常态），失败且配置了令牌时再走 OpenAPI。
 func fetchStoreCNBReleaseMeta(target *storeRepoTarget, tag string) (*storeReleaseMeta, error) {
 	host := target.Host
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		host = storeCNBWebHost
 	}
 	meta, err := storeCNBReleaseMetaVia(host, target, tag, ``)
 	if err == nil {
 		return meta, nil
 	}
-	if token := storeCNBToken(); token != `` {
+	if token := storeCNBToken(); strings.Compare(token, ``) != 0 {
 		if authed, authedErr := storeCNBReleaseMetaVia(storeCNBAPIHost, target, tag, token); authedErr == nil {
 			return authed, nil
 		}
@@ -77,7 +77,7 @@ func storeCNBReleaseMetaVia(base string, target *storeRepoTarget, tag, token str
 	}
 	releaseURL := storeCNBWebHost + `/` + target.Slug + `/-/releases`
 	for _, row := range rows {
-		if row == nil || strings.TrimSpace(row.TagName) != tag {
+		if row == nil || strings.Compare(strings.TrimSpace(row.TagName), tag) != 0 {
 			continue
 		}
 		return &storeReleaseMeta{
@@ -135,7 +135,7 @@ func fetchStoreRESTReleaseMeta(q storeReleaseRESTQuery) (*storeReleaseMeta, erro
 		return &storeReleaseMeta{Tag: q.Tag, URL: q.PageURL}, nil
 	}
 	releaseURL := strings.TrimSpace(resp.HTMLURL)
-	if releaseURL == `` {
+	if strings.Compare(releaseURL, ``) == 0 {
 		releaseURL = q.PageURL
 	}
 	return &storeReleaseMeta{
@@ -159,7 +159,7 @@ func storeReleaseHTTPGet(target, token string) ([]byte, int, error) {
 	}
 	req.Header.Set(`User-Agent`, `GoPanel-Store/1.0`)
 	req.Header.Set(`Accept`, `application/json`)
-	if token = strings.TrimSpace(token); token != `` {
+	if token = strings.TrimSpace(token); strings.Compare(token, ``) != 0 {
 		req.Header.Set(`Authorization`, `Bearer `+token)
 	}
 	resp, err := httpx.DefaultClient().Do(req)
@@ -181,7 +181,7 @@ func storeReleaseHTTPGet(target, token string) ([]byte, int, error) {
 func parseStoreReleaseTime(values ...string) time.Time {
 	for _, value := range values {
 		value = strings.TrimSpace(value)
-		if value == `` {
+		if strings.Compare(value, ``) == 0 {
 			continue
 		}
 		if at, err := time.Parse(time.RFC3339, value); err == nil {

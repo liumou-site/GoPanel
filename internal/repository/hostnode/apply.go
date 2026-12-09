@@ -3,6 +3,7 @@ package hostnode
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
@@ -74,7 +75,7 @@ func (r *Repo) ListApplies(q *hostnodedata.ApplyQuery) ([]*hostnodedata.NodeAppl
 		return nil, 0, err
 	}
 	db := dbx.Model(&hostnodedata.NodeApply{})
-	if q != nil && q.Status != `` {
+	if q != nil && strings.Compare(q.Status, ``) != 0 {
 		db = db.Where(`status = ?`, q.Status)
 	}
 	var total int64
@@ -120,7 +121,7 @@ func (r *Repo) DeleteAppliesByNode(nodeUuid string) error {
 // 同一台机器重复点「申请接入」会不断产生新申请：只保留最新一张，
 // 避免主节点管理员面对一列重复条目。
 func (r *Repo) ReplacePendingByAddress(address, keepUuid string) error {
-	if address == `` {
+	if strings.Compare(address, ``) == 0 {
 		return nil
 	}
 	dbx, err := store.GetDB()

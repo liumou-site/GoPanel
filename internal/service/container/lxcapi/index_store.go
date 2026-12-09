@@ -86,7 +86,7 @@ var indexMu sync.Mutex
 
 // indexFilePath 返回索引文件路径，可用 GOPANEL_LXC_INDEX_FILE 覆盖（测试用）。
 func indexFilePath() string {
-	if v := strings.TrimSpace(os.Getenv(`GOPANEL_LXC_INDEX_FILE`)); v != `` {
+	if v := strings.TrimSpace(os.Getenv(`GOPANEL_LXC_INDEX_FILE`)); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	return defaultIndexFile
@@ -147,11 +147,11 @@ func SyncIndex(ctx context.Context, mirror string) (IndexSnapshot, error) {
 func dedupeIndex(entries []lxcIndexEntry) []IndexEntry {
 	best := make(map[string]IndexEntry, len(entries))
 	for _, e := range entries {
-		if e.Dist == `` || e.Release == `` || e.Arch == `` {
+		if strings.Compare(e.Dist, ``) == 0 || strings.Compare(e.Release, ``) == 0 || strings.Compare(e.Arch, ``) == 0 {
 			continue
 		}
 		variant := e.Variant
-		if variant == `` {
+		if strings.Compare(variant, ``) == 0 {
 			variant = `default`
 		}
 		key := strings.Join([]string{e.Dist, e.Release, e.Arch, variant}, `/`)
@@ -169,13 +169,13 @@ func dedupeIndex(entries []lxcIndexEntry) []IndexEntry {
 		out = append(out, item)
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if out[i].Dist != out[j].Dist {
+		if strings.Compare(out[i].Dist, out[j].Dist) != 0 {
 			return out[i].Dist < out[j].Dist
 		}
-		if out[i].Release != out[j].Release {
+		if strings.Compare(out[i].Release, out[j].Release) != 0 {
 			return out[i].Release < out[j].Release
 		}
-		if out[i].Arch != out[j].Arch {
+		if strings.Compare(out[i].Arch, out[j].Arch) != 0 {
 			return out[i].Arch < out[j].Arch
 		}
 		return out[i].Variant < out[j].Variant

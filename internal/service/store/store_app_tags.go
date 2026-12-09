@@ -36,7 +36,7 @@ var storeAppTagRefreshing sync.Map
 // 所选镜像所在仓库，成功结果也不覆盖默认镜像的快照。
 func (s *StoreService) AppRepoTagsWithImage(id uint, image string) (*StoreRepoTagsResult, error) {
 	image = strings.TrimSpace(image)
-	if image == `` {
+	if strings.Compare(image, ``) == 0 {
 		return s.AppRepoTags(id, false)
 	}
 	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &id})
@@ -50,7 +50,7 @@ func (s *StoreService) AppRepoTagsWithImage(id uint, image string) (*StoreRepoTa
 	if specErr != nil {
 		return nil, fmt.Errorf(`应用描述解析失败: %w`, specErr)
 	}
-	if storeAppVersionType(app, spec, ``) != StoreTypeDocker {
+	if strings.Compare(storeAppVersionType(app, spec, ``), StoreTypeDocker) != 0 {
 		return nil, fmt.Errorf("%w: 仅容器应用支持按镜像源刷新版本", berrors.ErrInvalidInput)
 	}
 	result, err := storeImageRefTags(image)
@@ -89,12 +89,12 @@ func (s *StoreService) appRepoTagsTyped(id uint, force bool, installType string)
 		return nil, fmt.Errorf(`应用描述解析失败: %w`, specErr)
 	}
 	// 显式指定的类型必须落在应用声明范围内，防止客户端传入任意值走错取数链路
-	if installType != `` && !spec.HasType(installType) {
+	if strings.Compare(installType, ``) != 0 && !spec.HasType(installType) {
 		return nil, fmt.Errorf("%w: 应用不支持安装类型 %q", berrors.ErrInvalidInput, installType)
 	}
 	installType = storeAppVersionType(app, spec, installType)
 	// 只有二进制应用依赖项目地址；Docker 应用按镜像标签取数，与仓库地址无关
-	if installType != StoreTypeDocker && storeAppRepoURL(app) == `` {
+	if strings.Compare(installType, StoreTypeDocker) != 0 && strings.Compare(storeAppRepoURL(app), ``) == 0 {
 		return nil, fmt.Errorf("%w: 该应用未提供可识别的项目地址（repository / 仓库主页），无法获取平台版本列表", berrors.ErrInvalidInput)
 	}
 	if force {
@@ -143,7 +143,7 @@ func storeAppTagRefreshNow(app *storedata.App, spec *StoreAppSpec, installType s
 // 刷新失败不影响本次返回：旧列表继续可用，快照里的 warning 会在下次展示。
 func (s *StoreService) refreshAppTagAsync(app *storedata.App, installType string) {
 	key := storeAppTagCacheKey(app, installType)
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return
 	}
 	if _, loaded := storeAppTagRefreshing.LoadOrStore(key, true); loaded {

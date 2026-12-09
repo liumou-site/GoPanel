@@ -2,6 +2,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
@@ -37,7 +38,7 @@ func TestProxyAccessURL(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := proxyAccessURL(tc.site); got != tc.want {
+			if got := proxyAccessURL(tc.site); strings.Compare(got, tc.want) != 0 {
 				t.Errorf("proxyAccessURL() = %q, want %q", got, tc.want)
 			}
 		})

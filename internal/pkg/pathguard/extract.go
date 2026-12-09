@@ -25,14 +25,14 @@ func EntryPath(root, entry string) (string, error) {
 		return ``, err
 	}
 	name := strings.TrimSpace(strings.ReplaceAll(entry, `\`, `/`))
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return ``, fmt.Errorf(`归档存在空条目名`)
 	}
 	if strings.HasPrefix(name, `/`) || strings.Contains(name, `:`) {
 		return ``, fmt.Errorf(`归档条目 %s 是绝对路径`, entry)
 	}
 	clean := path.Clean(name)
-	if clean == `..` || strings.HasPrefix(clean, `../`) {
+	if strings.Compare(clean, `..`) == 0 || strings.HasPrefix(clean, `../`) {
 		return ``, fmt.Errorf(`归档条目 %s 试图逃逸目标目录`, entry)
 	}
 	slashRoot := filepath.ToSlash(base)
@@ -51,7 +51,7 @@ func LinkWithin(root, target, linkname string) error {
 		return err
 	}
 	name := strings.TrimSpace(strings.ReplaceAll(linkname, `\`, `/`))
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return fmt.Errorf(`符号链接 %s 的目标为空`, target)
 	}
 	if strings.HasPrefix(name, `/`) || strings.Contains(name, `:`) {
@@ -80,7 +80,7 @@ func NoSymlinkEscape(root, target string) error {
 		resolved, evalErr := filepath.EvalSymlinks(probe)
 		if evalErr == nil {
 			real := resolved
-			if tail != `` {
+			if strings.Compare(tail, ``) != 0 {
 				real = filepath.Join(resolved, tail)
 			}
 			if isWithin(realBase, real) {
@@ -89,7 +89,7 @@ func NoSymlinkEscape(root, target string) error {
 			return fmt.Errorf(`非法路径: %s 的真实路径不在根目录 %s 之内`, target, root)
 		}
 		parent := filepath.Dir(probe)
-		if parent == probe {
+		if strings.Compare(parent, probe) == 0 {
 			return fmt.Errorf(`非法路径: %s 无法解析`, target)
 		}
 		tail = filepath.Join(filepath.Base(probe), tail)
@@ -99,10 +99,10 @@ func NoSymlinkEscape(root, target string) error {
 
 // withinSlash 纯字符串前缀判定（base / target 均为 POSIX 形式）。
 func withinSlash(base, target string) bool {
-	if target == base {
+	if strings.Compare(target, base) == 0 {
 		return true
 	}
-	if base == `/` {
+	if strings.Compare(base, `/`) == 0 {
 		return strings.HasPrefix(target, `/`)
 	}
 	return strings.HasPrefix(target, base+`/`)

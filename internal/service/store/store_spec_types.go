@@ -37,7 +37,7 @@ func normalizeStoreTypes(raw any) ([]string, error) {
 	seen := make(map[string]bool, len(values))
 	for _, v := range values {
 		item := strings.ToLower(strings.TrimSpace(v))
-		if item != StoreTypeDocker && item != StoreTypeBinary && item != StoreTypePackage {
+		if strings.Compare(item, StoreTypeDocker) != 0 && strings.Compare(item, StoreTypeBinary) != 0 && strings.Compare(item, StoreTypePackage) != 0 {
 			item = StoreTypeDocker
 		}
 		if seen[item] {

@@ -2,6 +2,7 @@ package certprovider
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
@@ -78,10 +79,10 @@ func TestValidateChannelAllowsOfficialCAForAnyVendor(t *testing.T) {
 }
 
 func TestProviderCertChannel(t *testing.T) {
-	if ProviderCertChannel(dnsaccountdata.ProviderCloudflare) != `` {
+	if strings.Compare(ProviderCertChannel(dnsaccountdata.ProviderCloudflare), ``) != 0 {
 		t.Fatal(`Cloudflare 没有自有 CA，不应映射到云厂商证书通道`)
 	}
-	if ProviderCertChannel(dnsaccountdata.ProviderNamesilo) != `` {
+	if strings.Compare(ProviderCertChannel(dnsaccountdata.ProviderNamesilo), ``) != 0 {
 		t.Fatal(`NameSilo 没有自有 CA，不应映射到云厂商证书通道`)
 	}
 	if !SupportedProvider(dnsaccountdata.ProviderAliyun) {

@@ -33,11 +33,11 @@ func collectNginxUpstreams(blocks []*nginxBlock) map[string]*nginxUpstream {
 	var walk func([]*nginxBlock)
 	walk = func(items []*nginxBlock) {
 		for _, b := range items {
-			if b.name == `upstream` && len(b.args) > 0 {
+			if strings.Compare(b.name, `upstream`) == 0 && len(b.args) > 0 {
 				up := &nginxUpstream{Name: b.args[0], Servers: []string{}, Backups: []string{}}
 				for _, item := range b.items {
 					host, backup := nginxUpstreamServer(item)
-					if host == `` {
+					if strings.Compare(host, ``) == 0 {
 						continue
 					}
 					if backup {
@@ -58,7 +58,7 @@ func collectNginxUpstreams(blocks []*nginxBlock) map[string]*nginxUpstream {
 // walkNginxServers 递归查找 server 块（兼容 http 包裹与自定义片段）
 func walkNginxServers(blocks []*nginxBlock, upstreams map[string]*nginxUpstream, sites *[]ParsedSite) {
 	for _, b := range blocks {
-		if b.name == `server` {
+		if strings.Compare(b.name, `server`) == 0 {
 			*sites = append(*sites, nginxServerSites(b, upstreams)...)
 			continue
 		}
@@ -100,7 +100,7 @@ type nginxWalkCtx struct {
 func walkNginxLocations(blocks []*nginxBlock, walk *nginxWalkCtx, sites *[]ParsedSite) {
 	domain, listen, upstreams := walk.Domain, walk.Listen, walk.Upstreams
 	for _, loc := range blocks {
-		if loc.name != `location` {
+		if strings.Compare(loc.name, `location`) != 0 {
 			continue
 		}
 		if site := nginxLocationSite(loc, domain, listen, upstreams); site != nil {
@@ -116,19 +116,19 @@ func walkNginxLocations(blocks []*nginxBlock, walk *nginxWalkCtx, sites *[]Parse
 func nginxLocationSite(loc *nginxBlock, domain, listen string, upstreams map[string]*nginxUpstream) *ParsedSite {
 	target := ``
 	for _, item := range loc.items {
-		if firstWord(item) == `proxy_pass` {
+		if strings.Compare(firstWord(item), `proxy_pass`) == 0 {
 			target = nginxDirectiveArgs(item)
 			break
 		}
 	}
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		return nil
 	}
 	path := `/`
 	if len(loc.args) > 0 {
 		path = loc.args[0]
 	}
-	if path == `=` || path == `^~` || path == `~` || path == `~*` {
+	if strings.Compare(path, `=`) == 0 || strings.Compare(path, `^~`) == 0 || strings.Compare(path, `~`) == 0 || strings.Compare(path, `~*`) == 0 {
 		if len(loc.args) > 1 {
 			path = loc.args[1]
 		}
@@ -162,7 +162,7 @@ func nginxProxyDials(target string, upstreams map[string]*nginxUpstream) []strin
 			// 组内没有有效 server 行（如仅 keepalive）：按组名字面保留，避免丢失代理配置
 		}
 	}
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		return nil
 	}
 	return []string{target}
@@ -183,7 +183,7 @@ func nginxServerNames(item string) []string {
 	fields := strings.Fields(nginxDirectiveArgs(item))
 	hosts := make([]string, 0, len(fields))
 	for _, field := range fields {
-		if field == `_` || field == `` {
+		if strings.Compare(field, `_`) == 0 || strings.Compare(field, ``) == 0 {
 			continue
 		}
 		hosts = append(hosts, field)
@@ -196,7 +196,7 @@ func nginxServerNames(item string) []string {
 
 // nginxUpstreamServer 解析 upstream 中的 server 行，返回地址与是否 backup
 func nginxUpstreamServer(item string) (string, bool) {
-	if firstWord(item) != `server` {
+	if strings.Compare(firstWord(item), `server`) != 0 {
 		return ``, false
 	}
 	fields := strings.Fields(nginxDirectiveArgs(item))

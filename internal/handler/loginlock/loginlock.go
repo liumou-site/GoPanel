@@ -5,6 +5,8 @@
 package loginlock
 
 import (
+	"strings"
+
 	loginlockdata "cnb.cool/liumou178/GoPanel/internal/model/loginlock"
 	"github.com/gin-gonic/gin"
 
@@ -72,7 +74,7 @@ func (h *Handler) Unlock(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	if form.IP == `` || form.IP == `all` {
+	if strings.Compare(form.IP, ``) == 0 || strings.EqualFold(form.IP, `all`) {
 		unlocked := loginlock.LoginLock.UnlockAll()
 		response.OK(c, loginlockdata.UnlockResponse{Unlocked: unlocked})
 		return

@@ -24,18 +24,18 @@ const restartWait = 3 * time.Second
 // rescueCustomService 自定义服务名接管：服务非运行状态时按该服务名重启。
 // 未配置自定义服务名（按环境自动探测）时不做任何动作。
 func rescueCustomService(custom *CustomConfig) {
-	if custom == nil || custom.Service == `` {
+	if custom == nil || strings.Compare(custom.Service, ``) == 0 {
 		return
 	}
 	unit := custom.Service + `.service`
-	if out, err := runCommand(`systemctl`, `is-active`, unit); err == nil && strings.TrimSpace(out) == `active` {
+	if out, err := runCommand(`systemctl`, `is-active`, unit); err == nil && strings.Compare(strings.TrimSpace(out), `active`) == 0 {
 		return
 	}
 	appendLoopLog(fmt.Sprintf(`自定义 SSH 服务 %s 未运行，按该服务名重启`, unit))
 	out, err := runCommand(`systemctl`, `restart`, unit)
 	if err != nil {
 		detail := strings.TrimSpace(out)
-		if detail == `` {
+		if strings.Compare(detail, ``) == 0 {
 			detail = err.Error()
 		}
 		appendLoopLog(fmt.Sprintf(`按自定义服务名重启 %s 失败: %s`, unit, detail))

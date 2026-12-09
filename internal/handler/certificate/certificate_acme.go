@@ -122,7 +122,7 @@ func (h *Handler) CADownload(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /certificate/cas [get]
 func (h *Handler) CAs(c *gin.Context) {
-	if provider := strings.TrimSpace(c.Query(`provider`)); provider != `` {
+	if provider := strings.TrimSpace(c.Query(`provider`)); strings.Compare(provider, ``) != 0 {
 		list := certificatedata.CAsForProvider(provider)
 		response.OK(c, certificatedata.CAListResult{List: list, Total: len(list)})
 		return

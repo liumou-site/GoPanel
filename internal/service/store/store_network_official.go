@@ -51,14 +51,40 @@ const (
 // 未指定引擎或无法识别（nerdctl 适配桥等）时按 Docker 处理，保证总有确定的
 // 172 段可用。
 func officialStoreNetworkRange(kind string) (subnet, gateway string) {
-	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case settingsdata.KindKiri:
+	kind = strings.TrimSpace(kind)
+	switch {
+	case strings.EqualFold(kind, settingsdata.KindKiri):
 		return officialStoreNetworkKiriSubnet, officialStoreNetworkKiriGateway
-	case settingsdata.KindPodman:
+	case strings.EqualFold(kind, settingsdata.KindPodman):
 		return officialStoreNetworkPodmanSubnet, officialStoreNetworkPodmanGateway
 	default:
 		return officialStoreNetworkDockerSubnet, officialStoreNetworkDockerGateway
 	}
+}
+
+// applyStoreNetworkChoice 按安装向导的网络选择调整网络声明。
+//   - ""（引擎默认网络）：剥离面板补写的 official 声明，作者声明原样保留，
+//     容器落在 compose 项目默认网络；
+//   - gopanel-net：保留 official 声明（现行为）；
+//   - 其它：保留作者声明，追加一条接入全部服务的 external 声明；同名作者
+//     声明原样保留（静态 IP 语义不变，注入层对同名 external 声明去重）。
+func applyStoreNetworkChoice(nets []StoreNetwork, network string) []StoreNetwork {
+	network = strings.TrimSpace(network)
+	kept := make([]StoreNetwork, 0, len(nets)+1)
+	for _, n := range nets {
+		// 剥离面板补写的 gopanel-net：official 标记（新描述）或网络名
+		// （存量旧描述未带 official 标记）都认；作者声明的其它网络不动
+		if (n.Official || strings.Compare(n.Name, OfficialStoreNetworkName) == 0) && strings.Compare(network, OfficialStoreNetworkName) != 0 {
+			continue
+		}
+		kept = append(kept, n)
+	}
+	if strings.Compare(network, ``) == 0 || strings.Compare(network, OfficialStoreNetworkName) == 0 {
+		return kept
+	}
+	// 追加接入全部服务的声明；同名作者声明原样保留（静态 IP 语义不变，
+	// 注入层对同名 external 声明去重，两个声明只合并引用不重复写配置）
+	return append(kept, StoreNetwork{Name: network, External: true, Official: true})
 }
 
 // isOfficialStoreNetworkSubnet 判断子网是否为面板给 gopanel-net 写过的取值
@@ -141,7 +167,7 @@ func isOfficialNetworkEntry(entry map[string]any) bool {
 	// 老描述（补写机制上线前）没有 official 标记，按名字 + 面板写过的子网认：
 	// 只有这个组合才可能是面板自己写的，用户自建的 gopanel-net 不在此列。
 	name, _ := entry[`name`].(string)
-	if strings.TrimSpace(name) != OfficialStoreNetworkName {
+	if strings.Compare(strings.TrimSpace(name), OfficialStoreNetworkName) != 0 {
 		return false
 	}
 	subnet, _ := entry[`subnet`].(string)
@@ -156,7 +182,7 @@ func renderOfficialStoreTOML(doc map[string]any, note string) []byte {
 		return nil
 	}
 	text := buf.String()
-	if note == `` {
+	if strings.Compare(note, ``) == 0 {
 		return []byte(text)
 	}
 	lines := strings.Split(text, "\n")

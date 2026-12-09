@@ -25,7 +25,7 @@ func splitEmbeddedBlocks(content string,
 		}
 		// 片段名取首个站点地址；与既有片段重名时追加序号
 		name := sanitizeCaddyName(b.Keys[0].Text)
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			name = `site`
 		}
 		for i := 2; ; i++ {
@@ -69,7 +69,7 @@ func blockLineSpan(b *caddyfile.ServerBlock, lines []string) (int, int) {
 			touch(t.Line + t.NumLineBreaks())
 		}
 	}
-	if end >= 0 && end+1 < len(lines) && strings.TrimSpace(lines[end+1]) == `}` {
+	if end >= 0 && end+1 < len(lines) && strings.Compare(strings.TrimSpace(lines[end+1]), `}`) == 0 {
 		end++
 	}
 	if start < 0 {
@@ -103,10 +103,10 @@ func siteInfoFromBlock(b *caddyfile.ServerBlock, file string) (servicemgrdata.Si
 	site := servicemgrdata.SiteInfo{Source: file}
 	for _, k := range b.Keys {
 		host, port := parseCaddyKey(k.Text)
-		if host != `` {
+		if strings.Compare(host, ``) != 0 {
 			site.Domains = append(site.Domains, host)
 		}
-		if port != `` && len(site.Listen) == 0 {
+		if strings.Compare(port, ``) != 0 && len(site.Listen) == 0 {
 			site.Listen = append(site.Listen, port)
 		}
 	}
@@ -155,7 +155,7 @@ func parseCaddyKey(key string) (host, port string) {
 	if i := strings.Index(key, `/`); i >= 0 {
 		key = key[:i]
 	}
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return ``, ``
 	}
 	if strings.HasPrefix(key, `:`) {

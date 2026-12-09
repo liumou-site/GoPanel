@@ -63,7 +63,7 @@ func (h *Handler) Test(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	if strings.TrimSpace(rc.Model) == `` {
+	if strings.Compare(strings.TrimSpace(rc.Model), ``) == 0 {
 		response.BadRequest(c, `请先填写模型名称`)
 		return
 	}

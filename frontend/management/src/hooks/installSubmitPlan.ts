@@ -15,6 +15,8 @@ export interface InstallSubmitData {
   extraEnv: StoreEnvVarInput[];
   permissionsConfirmed: boolean;
   version: string;
+  /** 安装向导选择的容器网络（空 = 引擎默认网络） */
+  network: string;
 }
 
 interface PlanSignatureContext {
@@ -22,6 +24,7 @@ interface PlanSignatureContext {
   version: string;
   installType: string;
   permissionsConfirmed: boolean;
+  network: string;
 }
 
 export function installPlanSignature(
@@ -39,5 +42,6 @@ export function installPlanSignature(
     customOptions: data.customOptions,
     extraEnv: data.extraEnv,
     permissionsConfirmed: ctx.permissionsConfirmed,
+    network: ctx.network,
   });
 }

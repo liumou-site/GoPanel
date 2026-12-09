@@ -12,7 +12,11 @@
 // 用户才知道「我加的这条规则到底管不管用」。
 package firewall
 
-import firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
+import (
+	"strings"
+
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
+)
 
 // RuleStatus 单条规则的生效状态判定结果。
 type RuleStatus struct {
@@ -53,7 +57,7 @@ func inRuleset(target *firewalldata.Rule, rules []*firewalldata.Rule) bool {
 	}
 	key := ruleFingerprint(target)
 	for _, r := range rules {
-		if ruleFingerprint(r) == key {
+		if strings.Compare(ruleFingerprint(r), key) == 0 {
 			return true
 		}
 	}

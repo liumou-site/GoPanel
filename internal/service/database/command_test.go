@@ -28,7 +28,7 @@ func TestNormalizeQuickDBType(t *testing.T) {
 			t.Errorf("%q：err = %v，期望 bad=%v", c.in, err, c.bad)
 			continue
 		}
-		if got != c.want {
+		if strings.Compare(got, c.want) != 0 {
 			t.Errorf("%q：得到 %q，期望 %q", c.in, got, c.want)
 		}
 	}
@@ -40,12 +40,12 @@ func TestBuiltinQuickCommands(t *testing.T) {
 		t.Fatalf("四种类型各 4 条预设，实际 %d", len(all))
 	}
 	for _, v := range all {
-		if !v.Builtin || !isBuiltinQuickCommand(v.Uuid) || v.Command == `` || v.DBType == `` {
+		if !v.Builtin || !isBuiltinQuickCommand(v.Uuid) || strings.Compare(v.Command, ``) == 0 || strings.Compare(v.DBType, ``) == 0 {
 			t.Fatalf("内置预设字段不完整: %+v", v)
 		}
 	}
 	mysqlOnly := builtinViews(database.TypeMySQL)
-	if len(mysqlOnly) != 4 || mysqlOnly[0].DBType != database.TypeMySQL {
+	if len(mysqlOnly) != 4 || strings.Compare(mysqlOnly[0].DBType, database.TypeMySQL) != 0 {
 		t.Fatalf("按类型过滤不符，实际 %v", mysqlOnly)
 	}
 }
@@ -92,7 +92,7 @@ func TestToQuickCommandView(t *testing.T) {
 		Sort: 3, Builtin: false, Created: 123,
 	}
 	v := toQuickCommandView(m)
-	if v.Uuid != `u1` || v.Sort != 3 || v.Created != 123 || v.Builtin {
+	if strings.Compare(v.Uuid, `u1`) != 0 || v.Sort != 3 || v.Created != 123 || v.Builtin {
 		t.Fatalf("视图转换不符: %+v", v)
 	}
 }

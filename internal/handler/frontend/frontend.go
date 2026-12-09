@@ -51,7 +51,7 @@ func cachePolicyFor(name string) string {
 	if strings.HasPrefix(name, "assets/") {
 		return cacheHashed
 	}
-	if name == "index.html" {
+	if strings.Compare(name, "index.html") == 0 {
 		return cacheEntry
 	}
 	// public/ 目录原样拷贝的文件（favicon、logo 等）名字不含哈希：必须每次校验
@@ -78,14 +78,14 @@ func New(p Params) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		reqPath := c.Request.URL.Path
 		// API 请求不处理
-		if strings.HasPrefix(reqPath, "/api/") || reqPath == "/api" {
+		if strings.HasPrefix(reqPath, "/api/") || strings.Compare(reqPath, "/api") == 0 {
 			c.Next()
 			return
 		}
 
 		// 清理路径：去掉首尾斜杠，防止 `..` 越权读取
 		name := cleanPath(reqPath)
-		if name == "" {
+		if strings.Compare(name, "") == 0 {
 			name = "index.html"
 		}
 
@@ -100,7 +100,7 @@ func New(p Params) gin.HandlerFunc {
 		//
 		// 这里绝不回退 index.html：把 HTML 当 JS/CSS 返回会让浏览器报 MIME 错误，
 		// 掩盖「产物已更新、旧文件已不存在」这一真实原因。
-		if ext := path.Ext(name); ext != "" && staticExts[ext] {
+		if ext := path.Ext(name); strings.Compare(ext, "") != 0 && staticExts[ext] {
 			c.Status(http.StatusNotFound)
 			return
 		}
@@ -120,11 +120,11 @@ func New(p Params) gin.HandlerFunc {
 func cleanPath(urlPath string) string {
 	cleaned := path.Clean("/" + strings.TrimPrefix(urlPath, "/"))
 	cleaned = strings.TrimPrefix(cleaned, "/")
-	if cleaned == "." {
+	if strings.Compare(cleaned, ".") == 0 {
 		return ""
 	}
 	// path.Clean 已消解 `..`；此处再挡一次，避免不同实现下的越界读取
-	if strings.HasPrefix(cleaned, "../") || cleaned == ".." {
+	if strings.HasPrefix(cleaned, "../") || strings.Compare(cleaned, "..") == 0 {
 		return ""
 	}
 	return cleaned
@@ -132,7 +132,7 @@ func cleanPath(urlPath string) string {
 
 // contentType 依据扩展名推断 Content-Type
 func contentType(name string) string {
-	if ct := mime.TypeByExtension(filepath.Ext(name)); ct != "" {
+	if ct := mime.TypeByExtension(filepath.Ext(name)); strings.Compare(ct, "") != 0 {
 		return ct
 	}
 	return "application/octet-stream"

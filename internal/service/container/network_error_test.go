@@ -65,7 +65,7 @@ func TestClassifyNetworkError(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := classifyNetworkError(errors.New(tc.raw))
-			if got := berrors.CodeOf(err); got != tc.want {
+			if got := berrors.CodeOf(err); strings.Compare(string(got), string(tc.want)) != 0 {
 				t.Fatalf("错误码 = %q，期望 %q", got, tc.want)
 			}
 			if !errors.Is(err, &berrors.Error{Code: tc.want}) {

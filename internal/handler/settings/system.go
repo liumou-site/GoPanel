@@ -172,7 +172,7 @@ func (h *Handler) TimeSyncTest(c *gin.Context) {
 	}
 	taskID, err := settingssvc.TimeSyncTestTask(strings.TrimSpace(req.Server))
 	switch {
-	case err == nil && taskID != ``:
+	case err == nil && strings.Compare(taskID, ``) != 0:
 		response.OK(c, settingsdata.TimeSyncTestTaskResponse{TaskID: taskID})
 	case err == nil:
 		response.ServerError(c, `创建 NTP 测试任务失败`)

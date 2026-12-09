@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/moby/moby/client"
 )
@@ -80,7 +81,7 @@ var optionVersions = []OptionVersion{
 // optionVersionOf 查字段的版本边界（无边界时返回 false）
 func optionVersionOf(key string) (OptionVersion, bool) {
 	for _, ov := range optionVersions {
-		if ov.Key == key {
+		if strings.EqualFold(ov.Key, key) {
 			return ov, true
 		}
 	}
@@ -257,9 +258,9 @@ func annotateItemsVersion(items []ItemStatus, v DockerVersion, known bool) []Ite
 		items[i].Deprecated = item.Deprecated
 		items[i].MinVersion = item.MinVersion
 		items[i].VersionNote = item.Note
-		if item.Reason != `` {
+		if strings.Compare(item.Reason, ``) != 0 {
 			// 版本冲突的说明优先于原来的生效说明：它决定「这项还能不能动」
-			if items[i].Note != `` {
+			if strings.Compare(items[i].Note, ``) != 0 {
 				items[i].Note = item.Reason + `；` + items[i].Note
 			} else {
 				items[i].Note = item.Reason

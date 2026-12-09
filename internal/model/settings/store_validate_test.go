@@ -1,6 +1,9 @@
 package settings
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestNormalizeStoreMaxVersionTags(t *testing.T) {
 	cases := map[int]int{
@@ -32,7 +35,7 @@ func TestNormalizeStoreHubTagPriority(t *testing.T) {
 		`mirror-only`:    DefaultStoreHubTagPriority, // 未定义写法按默认，不落库怪值
 	}
 	for input, want := range cases {
-		if got := NormalizeStoreHubTagPriority(input); got != want {
+		if got := NormalizeStoreHubTagPriority(input); strings.Compare(got, want) != 0 {
 			t.Errorf("NormalizeStoreHubTagPriority(%q) = %q, want %q", input, got, want)
 		}
 	}

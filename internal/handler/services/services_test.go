@@ -56,7 +56,7 @@ func TestShowUnknownService(t *testing.T) {
 	if code != http.StatusNotFound {
 		t.Fatalf("清单外服务应返回 404: %d %v", code, body)
 	}
-	if msg, _ := body[`message`].(string); msg != `服务不在管理清单内` {
+	if msg, _ := body[`message`].(string); strings.Compare(msg, `服务不在管理清单内`) != 0 {
 		t.Fatalf("错误文案不符: %v", body[`message`])
 	}
 }
@@ -76,7 +76,7 @@ func TestConfigWhitelistRejections(t *testing.T) {
 }
 
 func TestConfigMissingFileTreatedAsError(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("依赖 POSIX 绝对路径与符号链接语义（目标环境 Linux），Windows 下跳过")
 	}
 	r := newTestRouter(t)

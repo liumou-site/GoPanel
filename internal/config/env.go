@@ -75,7 +75,7 @@ var _ = []string{
 // 全部未设置时返回空串。当前调用方均为同一配置键的 GOPANEL_ 候选。
 func FirstEnv(keys ...string) string {
 	for _, key := range keys {
-		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		if value := strings.TrimSpace(os.Getenv(key)); strings.Compare(value, "") != 0 {
 			return value
 		}
 	}
@@ -87,7 +87,7 @@ func FirstEnv(keys ...string) string {
 func FirstEnvInt(keys ...string) (int, bool) {
 	for _, key := range keys {
 		value := strings.TrimSpace(os.Getenv(key))
-		if value == "" {
+		if strings.Compare(value, "") == 0 {
 			continue
 		}
 		n, err := strconv.Atoi(value)
@@ -103,7 +103,7 @@ func FirstEnvInt(keys ...string) (int, bool) {
 func FirstEnvDuration(keys ...string) (time.Duration, bool) {
 	for _, key := range keys {
 		value := strings.TrimSpace(os.Getenv(key))
-		if value == "" {
+		if strings.Compare(value, "") == 0 {
 			continue
 		}
 		d, err := time.ParseDuration(value)

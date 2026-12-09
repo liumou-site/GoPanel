@@ -2,6 +2,7 @@ package storeapp
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -55,7 +56,7 @@ func TestStoreAppLifecycle(t *testing.T) {
 	// 按分类过滤
 	category := "network"
 	network, err := repo.List(&storedata.AppQueryRequest{Category: &category})
-	if err != nil || len(network) != 1 || network[0].Ident != "ddnsmanager" {
+	if err != nil || len(network) != 1 || strings.Compare(network[0].Ident, "ddnsmanager") != 0 {
 		t.Fatalf("按分类过滤异常: %d %v", len(network), err)
 	}
 
@@ -75,7 +76,7 @@ func TestStoreAppLifecycle(t *testing.T) {
 		t.Fatalf("按仓库删除失败: %v", err)
 	}
 	remain, _ := repo.List(&storedata.AppQueryRequest{Page: 1, Size: 10})
-	if len(remain) != 1 || remain[0].Ident != "webssh" {
+	if len(remain) != 1 || strings.Compare(remain[0].Ident, "webssh") != 0 {
 		t.Fatalf("保留列表异常: %+v", remain)
 	}
 

@@ -18,6 +18,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -70,6 +71,7 @@ func TestNodeTunnelReverseProxy(t *testing.T) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -113,7 +115,7 @@ func TestNodeTunnelReverseProxy(t *testing.T) {
 		}
 		_ = json.Unmarshal([]byte(out), &approved)
 		nodeUUID = approved.Data.Uuid
-		if nodeUUID == `` {
+		if strings.Compare(nodeUUID, ``) == 0 {
 			t.Fatalf("审批应返回节点 UUID: %s", out)
 		}
 
@@ -167,7 +169,7 @@ func TestNodeTunnelReverseProxy(t *testing.T) {
 				Ticket string `json:"ticket"`
 			} `json:"data"`
 		}
-		if err := json.Unmarshal([]byte(out), &ticketBody); err != nil || ticketBody.Data.Ticket == `` {
+		if err := json.Unmarshal([]byte(out), &ticketBody); err != nil || strings.Compare(ticketBody.Data.Ticket, ``) == 0 {
 			t.Fatalf("应返回一次性票据: %s (err=%v)", out, err)
 		}
 		wsURL := `ws` + strings.TrimPrefix(masterURL, `http`) + `/api/node/` + nodeUUID + `/system/metrics_stream?ticket=` + url.QueryEscape(ticketBody.Data.Ticket)

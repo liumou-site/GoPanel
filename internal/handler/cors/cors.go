@@ -102,7 +102,7 @@ func (h *Handler) Reset(c *gin.Context) {
 func cleanOrigins(items []string) []string {
 	out := make([]string, 0, len(items))
 	for _, item := range items {
-		if trimmed := strings.TrimSpace(item); trimmed != `` {
+		if trimmed := strings.TrimSpace(item); strings.Compare(trimmed, ``) != 0 {
 			out = append(out, trimmed)
 		}
 	}

@@ -15,8 +15,8 @@ import (
 
 // annotateFirewall 为端口列表填充防火墙放行状态
 func annotateFirewall(list []*ListeningPort, status *firewalldata.Status, rules []*firewalldata.Rule) {
-	enabled := status != nil && status.Enabled && status.Backend != `` &&
-		status.Backend != string(firewall.BackendNone)
+	enabled := status != nil && status.Enabled && strings.Compare(status.Backend, ``) != 0 &&
+		strings.Compare(status.Backend, string(firewall.BackendNone)) != 0
 	backend := ``
 	if status != nil {
 		backend = status.Backend
@@ -38,7 +38,7 @@ func annotateFirewall(list []*ListeningPort, status *firewalldata.Status, rules 
 			matched := matchRules(rules, item.Port, item.Protocol)
 			state, rule := portFirewallState(matched)
 			item.Firewall = state
-			item.FirewallOK = state == fwAllowed
+			item.FirewallOK = strings.Compare(state, fwAllowed) == 0
 			if rule != nil {
 				item.RuleID = rule.ID
 			}
@@ -77,7 +77,7 @@ func matchRules(rules []*firewalldata.Rule, portNum int, protocol string) []*fir
 	protocol = strings.ToLower(strings.TrimSpace(protocol))
 	out := make([]*firewalldata.Rule, 0, 4)
 	for _, rule := range rules {
-		if rule == nil || rule.Port == `` {
+		if rule == nil || strings.Compare(rule.Port, ``) == 0 {
 			continue
 		}
 		if !portMatches(rule.Port, portNum) {
@@ -94,7 +94,7 @@ func matchRules(rules []*firewalldata.Rule, portNum int, protocol string) []*fir
 // portMatches 判断规则端口字段是否覆盖指定端口（支持单端口与端口范围）
 func portMatches(rulePort string, portNum int) bool {
 	rulePort = strings.TrimSpace(rulePort)
-	if rulePort == `` {
+	if strings.Compare(rulePort, ``) == 0 {
 		return false
 	}
 	// 兼容 "80/tcp" / "80,443" 等形式
@@ -123,11 +123,11 @@ func portMatches(rulePort string, portNum int) bool {
 // protocolMatches 判断规则协议是否匹配（规则协议为空 / any 视为匹配全部）
 func protocolMatches(ruleProtocol, protocol string) bool {
 	ruleProtocol = strings.ToLower(strings.TrimSpace(ruleProtocol))
-	if ruleProtocol == `` || ruleProtocol == `any` || ruleProtocol == `all` {
+	if strings.Compare(ruleProtocol, ``) == 0 || strings.Compare(ruleProtocol, `any`) == 0 || strings.Compare(ruleProtocol, `all`) == 0 {
 		return true
 	}
-	if protocol == `` {
+	if strings.Compare(protocol, ``) == 0 {
 		return true
 	}
-	return ruleProtocol == protocol
+	return strings.Compare(ruleProtocol, protocol) == 0
 }

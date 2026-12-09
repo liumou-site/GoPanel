@@ -83,7 +83,7 @@ func IssueTerminalTicket(container string) (string, int64, error) {
 // ConsumeTerminalTicket 核销票据（单次有效），成功返回容器 ID 或名称。
 func ConsumeTerminalTicket(token string) (string, error) {
 	token = strings.TrimSpace(token)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return ``, ErrTerminalTicketInvalid
 	}
 	terminalTicketMu.Lock()
@@ -238,7 +238,7 @@ func pumpWSToExec(ctx context.Context, b terminalBridge) chan struct{} {
 			}
 			if msgType == websocket.TextMessage {
 				var rm resizeMessage
-				if json.Unmarshal(data, &rm) == nil && rm.Type == `resize` &&
+				if json.Unmarshal(data, &rm) == nil && strings.Compare(rm.Type, `resize`) == 0 &&
 					rm.Cols > 0 && rm.Cols <= 500 && rm.Rows > 0 && rm.Rows <= 500 {
 					_, _ = b.cli.ExecResize(ctx, b.execID, client.ExecResizeOptions{
 						Height: uint(rm.Rows), Width: uint(rm.Cols),

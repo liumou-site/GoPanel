@@ -2,6 +2,8 @@
 package container
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
@@ -70,7 +72,7 @@ func (h *Handler) InfoRefresh(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/containers [get]
 func (h *Handler) Containers(c *gin.Context) {
-	result, err := h.svc.ListContainersResultFiltered(c.Query("name"), c.Query("all") == `1`, c.Query("status"), c.Query("engine"))
+	result, err := h.svc.ListContainersResultFiltered(c.Query("name"), strings.Compare(c.Query("all"), `1`) == 0, c.Query("status"), c.Query("engine"))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询容器列表失败："+err.Error())
@@ -90,7 +92,7 @@ func (h *Handler) Containers(c *gin.Context) {
 // @Router /manager/container/container_action [post]
 func (h *Handler) ContainerAction(c *gin.Context) {
 	id, action := c.Query("id"), c.Query("action")
-	if id == `` || action == `` {
+	if strings.Compare(id, ``) == 0 || strings.Compare(action, ``) == 0 {
 		response.BadRequest(c, "id 与 action 参数不能为空")
 		return
 	}
@@ -123,7 +125,7 @@ func (h *Handler) ContainerAction(c *gin.Context) {
 // @Router /manager/container/container_logs [get]
 func (h *Handler) ContainerLogs(c *gin.Context) {
 	id := c.Query("id")
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
@@ -170,7 +172,7 @@ func (h *Handler) Images(c *gin.Context) {
 // @Router /manager/container/image_remove [post]
 func (h *Handler) ImageRemove(c *gin.Context) {
 	id := c.Query("id")
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -15,10 +16,10 @@ import (
 func TestStoreInstalledVarMap(t *testing.T) {
 	raw := "PORT=9871\nBASE_URL=http://127.0.0.1:8080/?a=b\n# 注释\n\nMOUNT=/data\n"
 	got := storeInstalledVarMap(raw)
-	if got[`PORT`] != `9871` || got[`MOUNT`] != `/data` {
+	if strings.Compare(got[`PORT`], `9871`) != 0 || strings.Compare(got[`MOUNT`], `/data`) != 0 {
 		t.Fatalf("普通键解析异常: %v", got)
 	}
-	if got[`BASE_URL`] != `http://127.0.0.1:8080/?a=b` {
+	if strings.Compare(got[`BASE_URL`], `http://127.0.0.1:8080/?a=b`) != 0 {
 		t.Fatalf("值里的 = 不应被当作分隔符: %q", got[`BASE_URL`])
 	}
 	if _, ok := got[`# 注释`]; ok {
@@ -34,7 +35,7 @@ func TestStoreUpgradeValuesOnlyDeclaredOptions(t *testing.T) {
 		Vars: "PORT=9871\nMODE=server\nOPENAI_API_KEY=sk-secret\nDB_PASSWORD=pwd\n",
 	}
 	got := storeUpgradeValues(spec, installed)
-	if got[`PORT`] != `9871` || got[`MODE`] != `server` {
+	if strings.Compare(got[`PORT`], `9871`) != 0 || strings.Compare(got[`MODE`], `server`) != 0 {
 		t.Fatalf("应回填已声明的选项: %v", got)
 	}
 	if _, ok := got[`OPENAI_API_KEY`]; ok {
@@ -58,7 +59,7 @@ func TestStoreUpgradeCustomOptions(t *testing.T) {
 			Options: []StoreOptionChoice{{Value: `server`}}},
 	}}
 	got := storeUpgradeCustomOptions(spec, map[string]string{`VERSION`: `8.0`, `MODE`: `server`})
-	if len(got) != 1 || got[0] != `VERSION` {
+	if len(got) != 1 || strings.Compare(got[0], `VERSION`) != 0 {
 		t.Fatalf("只有枚举外的 VERSION 应标记为自定义取值，实际 %v", got)
 	}
 }
@@ -100,7 +101,7 @@ func assertStepPresent(t *testing.T, names []string, want ...string) {
 	for _, name := range want {
 		found := false
 		for _, got := range names {
-			if got == name {
+			if strings.Compare(got, name) == 0 {
 				found = true
 				break
 			}
@@ -115,7 +116,7 @@ func assertStepAbsent(t *testing.T, names []string, unwanted ...string) {
 	t.Helper()
 	for _, name := range unwanted {
 		for _, got := range names {
-			if got == name {
+			if strings.Compare(got, name) == 0 {
 				t.Fatalf("一键更新不应包含步骤 %q，实际步骤: %v", name, names)
 			}
 		}
@@ -140,10 +141,10 @@ func TestStoreBinaryReplaceFile(t *testing.T) {
 		t.Fatalf("替换失败: %v", err)
 	}
 	data, err := os.ReadFile(dst) // #nosec G304 -- 测试路径
-	if err != nil || string(data) != `v2` {
+	if err != nil || strings.Compare(string(data), `v2`) != 0 {
 		t.Fatalf("主程序内容未替换: %q err=%v", data, err)
 	}
-	if runtime.GOOS != `windows` {
+	if strings.Compare(runtime.GOOS, `windows`) != 0 {
 		info, err := os.Stat(dst)
 		if err != nil || info.Mode().Perm()&0o111 == 0 {
 			t.Fatalf("替换后应保留可执行权限: %v", info.Mode())
@@ -155,7 +156,7 @@ func TestStoreBinaryReplaceFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
-		if entry.Name() != `app` {
+		if strings.Compare(entry.Name(), `app`) != 0 {
 			t.Fatalf("临时文件未清理: %s", entry.Name())
 		}
 	}

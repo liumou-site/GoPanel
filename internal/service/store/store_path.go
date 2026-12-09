@@ -26,7 +26,7 @@ import (
 // absStorePath 把商店侧的落盘路径换算为绝对路径（已是绝对路径时原样返回）
 func absStorePath(p string) string {
 	p = strings.TrimSpace(p)
-	if p == `` {
+	if strings.Compare(p, ``) == 0 {
 		return ``
 	}
 	if filepath.IsAbs(p) {
@@ -66,19 +66,19 @@ const storeRepoDirSegmentMaxLen = 96
 //   - 本地目录键（绝对路径）：原样返回，维持既有目录结构。
 func storeRepoDirSegment(repoKey string) string {
 	key := strings.TrimSpace(repoKey)
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return `unknown-repo`
 	}
 	if !isStoreRemoteURL(key) {
 		return key
 	}
 	name := key
-	if u, err := url.Parse(key); err == nil && u.Host != `` {
+	if u, err := url.Parse(key); err == nil && strings.Compare(u.Host, ``) != 0 {
 		name = u.Host + strings.TrimRight(u.Path, `/`)
 	}
 	name = strings.ToLower(name)
 	name = strings.TrimSuffix(name, `/`+storeIndexFile)
-	if folded := foldStoreDirName(name); folded != `` {
+	if folded := foldStoreDirName(name); strings.Compare(folded, ``) != 0 {
 		return folded
 	}
 	return `remote-repo`
@@ -107,12 +107,12 @@ func storeRepoKeyValid(key string) bool {
 // 同一地址重复生成得到同一 KEY。
 func storeRepoKeySlug(raw string) string {
 	raw = strings.TrimSpace(raw)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return ``
 	}
 	name := raw
 	if isStoreRemoteURL(raw) {
-		if u, err := url.Parse(raw); err == nil && u.Host != `` {
+		if u, err := url.Parse(raw); err == nil && strings.Compare(u.Host, ``) != 0 {
 			name = u.Host + strings.TrimRight(u.Path, `/`)
 		}
 	} else if abs, err := filepath.Abs(raw); err == nil {
@@ -137,7 +137,7 @@ func foldStoreDirName(name string) string {
 	}, name)
 	folded = collapseStoreSymbolRuns(folded)
 	folded = strings.Trim(folded, `_-.`)
-	if folded == `` {
+	if strings.Compare(folded, ``) == 0 {
 		return ``
 	}
 	if len(folded) <= storeRepoDirSegmentMaxLen {

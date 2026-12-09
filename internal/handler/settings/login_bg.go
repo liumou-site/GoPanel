@@ -5,6 +5,8 @@
 package settings
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
@@ -73,7 +75,7 @@ func (h *Handler) LoginBgUpload(c *gin.Context) {
 		response.BadRequest(c, `请选择要上传的图片文件`)
 		return
 	}
-	if contentType := settingsdata.LoginBgImageContentType(fileHeader.Filename); contentType == `` {
+	if contentType := settingsdata.LoginBgImageContentType(fileHeader.Filename); strings.Compare(contentType, ``) == 0 {
 		response.BadRequest(c, `不支持的图片格式：仅支持 PNG / JPG / WebP / GIF / AVIF / BMP / SVG`)
 		return
 	}

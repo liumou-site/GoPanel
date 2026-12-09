@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -52,7 +53,7 @@ func TestMigrateDropsLegacyTablesAndKeepsActiveUser(t *testing.T) {
 	if err = db.Table(`nging_user`).Select(`username`).Where(`id = 1`).Scan(&username).Error; err != nil {
 		t.Fatalf("读取存量用户失败: %v", err)
 	}
-	if username != `keep` {
+	if strings.Compare(username, `keep`) != 0 {
 		t.Fatalf("存量用户被破坏: %q", username)
 	}
 	for _, table := range []string{`auth_role`, `auth_role_permission`, `auth_user_role`} {

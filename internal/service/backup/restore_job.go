@@ -4,6 +4,7 @@ package backup
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
@@ -19,7 +20,7 @@ func (s *Service) CreateRestore(req *backupdata.RestoreRequest) (string, error) 
 	if err != nil {
 		return ``, err
 	}
-	if rec.Status != backupdata.StatusSuccess {
+	if strings.Compare(rec.Status, backupdata.StatusSuccess) != 0 {
 		return ``, ErrRecordNotSuccess
 	}
 	if running, _ := s.records.HasRunningByTarget(rec.TargetType, rec.TargetName); running {

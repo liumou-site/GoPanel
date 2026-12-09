@@ -82,7 +82,7 @@ func (s *StoreService) unpackOfflineBundle(bundlePath string) ([]byte, string, s
 			return nil, ``, ``, offlineInvalid(`组合包包含危险路径条目（%s），已拒绝`, hdr.Name)
 		}
 		switch {
-		case name == storeOfflineConfigName:
+		case strings.Compare(name, storeOfflineConfigName) == 0:
 			// 配置文件：限 1 MiB（与两文件上传同口径）
 			data, readErr := io.ReadAll(io.LimitReader(tr, StoreOfflineMaxConfigBytes+1))
 			if readErr != nil {
@@ -95,7 +95,7 @@ func (s *StoreService) unpackOfflineBundle(bundlePath string) ([]byte, string, s
 			}
 			configData = data
 		case archiveEntryName(name):
-			if archivePath != `` {
+			if strings.Compare(archivePath, ``) != 0 {
 				_ = os.Remove(archivePath)
 				return nil, ``, ``, offlineInvalid(`组合包内包含多个主应用包（%s 与 %s），请只保留一份`, filepath.Base(archivePath), name)
 			}
@@ -112,7 +112,7 @@ func (s *StoreService) unpackOfflineBundle(bundlePath string) ([]byte, string, s
 		_ = os.Remove(archivePath)
 		return nil, ``, ``, offlineInvalid(`组合包内缺少专用配置文件（app.toml），请使用应用商店导出的组合包或补齐后重新打包`)
 	}
-	if archivePath == `` {
+	if strings.Compare(archivePath, ``) == 0 {
 		return nil, ``, ``, offlineInvalid(`组合包内缺少主应用包（images.tar.gz / app.tar.gz），请使用应用商店导出的组合包或补齐后重新打包`)
 	}
 	return configData, archivePath, archiveName, nil
@@ -122,7 +122,7 @@ func (s *StoreService) unpackOfflineBundle(bundlePath string) ([]byte, string, s
 // 危险形态（与 binary 压缩包校验同口径），返回净化后的条目名。
 func bundleEntryName(raw string) (string, bool) {
 	clean := strings.TrimSuffix(strings.TrimPrefix(strings.ReplaceAll(raw, `\`, `/`), `./`), `/`)
-	if clean == `` || strings.HasPrefix(clean, `/`) || strings.Contains(clean, `../`) {
+	if strings.Compare(clean, ``) == 0 || strings.HasPrefix(clean, `/`) || strings.Contains(clean, `../`) {
 		return ``, false
 	}
 	// 多级目录条目按末段参与匹配（容错手工打包时套了一层目录的组合包）
@@ -135,7 +135,7 @@ func bundleEntryName(raw string) (string, bool) {
 // archiveEntryName 判断条目名是否为主应用包
 func archiveEntryName(name string) bool {
 	for _, candidate := range storeOfflineBundleArchiveNames {
-		if name == candidate {
+		if strings.Compare(name, candidate) == 0 {
 			return true
 		}
 	}

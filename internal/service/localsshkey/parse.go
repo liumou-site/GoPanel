@@ -23,15 +23,15 @@ func parseKey(data []byte, pubText string) (parsedKey, bool) {
 		return parsedKey{keyType: pub.Type(), fingerprint: ssh.FingerprintSHA256(pub)}, true
 	}
 	var missing *ssh.PassphraseMissingError
-	encrypted := errors.As(err, &missing) || pemType(data) == `ENCRYPTED PRIVATE KEY`
-	if pubText != `` {
+	encrypted := errors.As(err, &missing) || strings.Compare(pemType(data), `ENCRYPTED PRIVATE KEY`) == 0
+	if strings.Compare(pubText, ``) != 0 {
 		if pub, _, _, _, perr := ssh.ParseAuthorizedKey([]byte(strings.TrimSpace(pubText))); perr == nil {
 			return parsedKey{keyType: pub.Type(), fingerprint: ssh.FingerprintSHA256(pub), encrypted: encrypted}, true
 		}
 	}
 	// 结构可识别但内容解析失败（多为加密私钥）：至少给出 PEM 块类型；
 	// 解析不了就按「视同加密」处理，既不算出错误指纹，也提醒用户补口令
-	if t := pemType(data); t != `` {
+	if t := pemType(data); strings.Compare(t, ``) != 0 {
 		return parsedKey{keyType: t, encrypted: true}, true
 	}
 	return parsedKey{}, false
@@ -40,7 +40,7 @@ func parseKey(data []byte, pubText string) (parsedKey, bool) {
 // pubComment 从公钥文本（`type base64 comment…`）取备注字段。
 func pubComment(pubText string) string {
 	pubText = strings.TrimSpace(pubText)
-	if pubText == `` {
+	if strings.Compare(pubText, ``) == 0 {
 		return ``
 	}
 	line, _, _ := strings.Cut(pubText, "\n")

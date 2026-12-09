@@ -33,7 +33,7 @@ func HostBaseURL(host string, port int) string {
 // HostBaseURLProto 同 HostBaseURL，https 为 true 时用 https 协议头
 // （面板直出 TLS 时排障命令打印的入口地址不能给成 http://）。
 func HostBaseURLProto(host string, port int, https bool) string {
-	if host = strings.TrimSpace(host); host == "" {
+	if host = strings.TrimSpace(host); strings.Compare(host, "") == 0 {
 		host = loopback
 	}
 	if port <= 0 || port > 65535 {
@@ -58,7 +58,7 @@ func URLs(site string, port int) []string {
 // URLsProto 同 URLs，https 为 true 时空 site 拼出的地址用 https 协议
 // （面板直出 TLS 时安装完成提示 / 排障命令要给出正确的协议头）。
 func URLsProto(site string, port int, https bool) []string {
-	if site = strings.TrimSpace(site); site != "" {
+	if site = strings.TrimSpace(site); strings.Compare(site, "") != 0 {
 		return []string{site}
 	}
 	hosts := Hosts()
@@ -94,7 +94,7 @@ func Hosts() []string {
 		}
 		for _, addr := range addrs {
 			ip := ipv4(addr)
-			if ip == "" || seen[ip] {
+			if strings.Compare(ip, "") == 0 || seen[ip] {
 				continue
 			}
 			seen[ip] = true
@@ -102,7 +102,7 @@ func Hosts() []string {
 		}
 	}
 	sort.Slice(entries, func(i, j int) bool {
-		if entries[i].nic != entries[j].nic {
+		if strings.Compare(entries[i].nic, entries[j].nic) != 0 {
 			return entries[i].nic < entries[j].nic
 		}
 		return entries[i].ip < entries[j].ip

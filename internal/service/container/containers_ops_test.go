@@ -60,19 +60,19 @@ func TestListContainers(t *testing.T) {
 		t.Fatalf("应返回 3 条容器，实际 %d", len(rows))
 	}
 	first := rows[0]
-	if first.ID != `c11111111111` || first.Name != `web-alpha` || first.Image != `nginx:1.27` {
+	if strings.Compare(first.ID, `c11111111111`) != 0 || strings.Compare(first.Name, `web-alpha`) != 0 || strings.Compare(first.Image, `nginx:1.27`) != 0 {
 		t.Errorf("字段映射异常: %+v", first)
 	}
-	if first.State != `running` || first.Status != `Up 2 hours` || first.Created != 1700000000 {
+	if strings.Compare(first.State, `running`) != 0 || strings.Compare(first.Status, `Up 2 hours`) != 0 || first.Created != 1700000000 {
 		t.Errorf("状态/时间映射异常: %+v", first)
 	}
 	// 端口摘要：有宿主端口为 宿主:容器/协议，仅私有端口为 端口/协议
 	want := []string{`8080:80/tcp`, `53/udp`}
-	if len(first.Ports) != len(want) || first.Ports[0] != want[0] || first.Ports[1] != want[1] {
+	if len(first.Ports) != len(want) || strings.Compare(first.Ports[0], want[0]) != 0 || strings.Compare(first.Ports[1], want[1]) != 0 {
 		t.Errorf("端口摘要 = %v，期望 %v", first.Ports, want)
 	}
 	// 无 Names 的容器名称为空
-	if rows[2].Name != `` {
+	if strings.Compare(rows[2].Name, ``) != 0 {
 		t.Errorf("无名称容器的 Name 应为空，实际 %q", rows[2].Name)
 	}
 
@@ -81,7 +81,7 @@ func TestListContainers(t *testing.T) {
 	if err != nil || filtered == nil {
 		t.Fatalf("名称过滤不应报错: %v", err)
 	}
-	if len(filtered) != 1 || filtered[0].Name != `web-alpha` {
+	if len(filtered) != 1 || strings.Compare(filtered[0].Name, `web-alpha`) != 0 {
 		t.Errorf("名称过滤结果异常: %+v", filtered)
 	}
 
@@ -153,7 +153,7 @@ func TestContainerAction(t *testing.T) {
 				t.Fatalf("ContainerAction(%s) 不应报错: %v", tc.action, err)
 			}
 			last := f.lastRequest()
-			if last.Method != tc.wantMethod || last.Path != tc.wantPath {
+			if strings.Compare(last.Method, tc.wantMethod) != 0 || strings.Compare(last.Path, tc.wantPath) != 0 {
 				t.Errorf("请求 = %s %s，期望 %s %s", last.Method, last.Path, tc.wantMethod, tc.wantPath)
 			}
 		})
@@ -205,7 +205,7 @@ func TestPortSummary(t *testing.T) {
 		t.Fatalf("portSummary = %v，期望 %v", got, want)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if strings.Compare(got[i], want[i]) != 0 {
 			t.Errorf("portSummary[%d] = %q，期望 %q", i, got[i], want[i])
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
@@ -21,7 +22,7 @@ func (s *StoreService) writePlanFiles(plan *StoreInstallPlan, workDir string) er
 	if err := os.MkdirAll(workDir, 0o750); err != nil {
 		return fmt.Errorf(`创建应用目录失败: %w`, err)
 	}
-	if plan.Compose != `` {
+	if strings.Compare(plan.Compose, ``) != 0 {
 		file := filepath.Join(workDir, `compose.yaml`)
 		if err := os.WriteFile(file, []byte(plan.Compose), 0o600); err != nil {
 			return fmt.Errorf(`写入编排文件失败: %w`, err)
@@ -47,7 +48,7 @@ func (s *StoreService) writePlanFiles(plan *StoreInstallPlan, workDir string) er
 // docker compose up -d（不再执行应用脚本）。未勾选自动启动或缺少编排文件时
 // 只返回提示日志，不视为错误。
 func (s *StoreService) startStoreCompose(ctx context.Context, r *tasksvc.Runner, plan *StoreInstallPlan, autoStart bool) (string, error) {
-	if plan.Compose == `` {
+	if strings.Compare(plan.Compose, ``) == 0 {
 		return `该应用未提供 compose 模板，未执行启动；请在应用目录补充 compose.yaml 后手动执行 docker compose -f compose.yaml up -d`, nil
 	}
 	if !autoStart {

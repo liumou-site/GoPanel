@@ -3,6 +3,7 @@ package sshmanager
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -13,34 +14,34 @@ func TestSelectServiceUnit(t *testing.T) {
 	// 用户场景：ssh 单元存在但实际由 sshd 运行 → 应选 sshd
 	got := selectServiceUnit(cands,
 		func(unit string) (string, bool) {
-			if unit == `sshd` {
+			if strings.Compare(unit, `sshd`) == 0 {
 				return `1234`, true
 			}
 			return `0`, true
 		},
-		func(unit string) bool { return unit == `ssh` })
-	if got != `sshd` {
+		func(unit string) bool { return strings.Compare(unit, `ssh`) == 0 })
+	if strings.Compare(got, `sshd`) != 0 {
 		t.Fatalf("实际运行 sshd 时应选中 sshd，得到 %q", got)
 	}
 
 	// 反向场景：sshd 单元存在但实际由 ssh 运行 → 应选 ssh
 	got = selectServiceUnit(cands,
 		func(unit string) (string, bool) {
-			if unit == `ssh` {
+			if strings.Compare(unit, `ssh`) == 0 {
 				return `5678`, true
 			}
 			return `0`, true
 		},
 		func(unit string) bool { return false })
-	if got != `ssh` {
+	if strings.Compare(got, `ssh`) != 0 {
 		t.Fatalf("实际运行 ssh 时应选中 ssh，得到 %q", got)
 	}
 
 	// 均未运行：优先开机自启的单元
 	got = selectServiceUnit(cands,
 		func(unit string) (string, bool) { return `0`, true },
-		func(unit string) bool { return unit == `sshd` })
-	if got != `sshd` {
+		func(unit string) bool { return strings.Compare(unit, `sshd`) == 0 })
+	if strings.Compare(got, `sshd`) != 0 {
 		t.Fatalf("均未运行时应选中自启的 sshd，得到 %q", got)
 	}
 
@@ -48,7 +49,7 @@ func TestSelectServiceUnit(t *testing.T) {
 	got = selectServiceUnit(cands,
 		func(unit string) (string, bool) { return `0`, true },
 		func(unit string) bool { return false })
-	if got != `ssh` {
+	if strings.Compare(got, `ssh`) != 0 {
 		t.Fatalf("兜底应选中首个候选 ssh，得到 %q", got)
 	}
 }
@@ -64,14 +65,14 @@ func TestServiceCandidates(t *testing.T) {
 		t.Fatalf("写单元文件失败: %v", err)
 	}
 	s := &Service{}
-	if got := s.serviceCandidates(); len(got) != 1 || got[0] != `ssh` {
+	if got := s.serviceCandidates(); len(got) != 1 || strings.Compare(got[0], `ssh`) != 0 {
 		t.Fatalf("仅 ssh.service 时应得到 [ssh]，得到 %v", got)
 	}
 
 	if err := os.WriteFile(filepath.Join(dir, `sshd.service`), []byte(`[Unit]`), 0o644); err != nil {
 		t.Fatalf("写单元文件失败: %v", err)
 	}
-	if got := s.serviceCandidates(); len(got) != 2 || got[0] != `ssh` || got[1] != `sshd` {
+	if got := s.serviceCandidates(); len(got) != 2 || strings.Compare(got[0], `ssh`) != 0 || strings.Compare(got[1], `sshd`) != 0 {
 		t.Fatalf("两单元并存时应得到 [ssh sshd]，得到 %v", got)
 	}
 }
@@ -80,7 +81,7 @@ func TestServiceCandidates(t *testing.T) {
 
 func TestParseLine(t *testing.T) {
 	kw, val, ok := parseLine("PermitRootLogin yes")
-	if !ok || kw != "PermitRootLogin" || val != "yes" {
+	if !ok || strings.Compare(kw, "PermitRootLogin") != 0 || strings.Compare(val, "yes") != 0 {
 		t.Fatalf("解析失败: %q %q %v", kw, val, ok)
 	}
 	_, _, ok = parseLine("# comment")
@@ -94,13 +95,13 @@ func TestParseLine(t *testing.T) {
 }
 
 func TestStripCommentAndUnquote(t *testing.T) {
-	if got := stripComment(`Port 2222 # comment`); got != "Port 2222" {
+	if got := stripComment(`Port 2222 # comment`); strings.Compare(got, "Port 2222") != 0 {
 		t.Fatalf("stripComment = %q", got)
 	}
-	if got := unquote(`"quoted value"`); got != "quoted value" {
+	if got := unquote(`"quoted value"`); strings.Compare(got, "quoted value") != 0 {
 		t.Fatalf("unquote = %q", got)
 	}
-	if got := unquote(`plain`); got != "plain" {
+	if got := unquote(`plain`); strings.Compare(got, "plain") != 0 {
 		t.Fatalf("unquote(plain) = %q", got)
 	}
 }
@@ -108,7 +109,7 @@ func TestStripCommentAndUnquote(t *testing.T) {
 func TestSplitFields(t *testing.T) {
 	// strings.Fields 按空白拆分（引号不做特殊处理）
 	fields := splitFields(`AllowUsers root  "dev user"`)
-	if len(fields) != 4 || fields[0] != "AllowUsers" || fields[1] != "root" {
+	if len(fields) != 4 || strings.Compare(fields[0], "AllowUsers") != 0 || strings.Compare(fields[1], "root") != 0 {
 		t.Fatalf("splitFields = %v", fields)
 	}
 }
@@ -130,10 +131,10 @@ func TestSSHDConfigParseAndGet(t *testing.T) {
 		t.Fatal("配置不应为空")
 	}
 	port := cfg.get("Port")
-	if port == "" {
+	if strings.Compare(port, "") == 0 {
 		t.Fatal("应解析到 Port")
 	}
-	if got := cfg.firstPort(); got == "" {
+	if got := cfg.firstPort(); strings.Compare(got, "") == 0 {
 		t.Fatal("firstPort 不应为空")
 	}
 	users := cfg.userNames("AllowUsers")

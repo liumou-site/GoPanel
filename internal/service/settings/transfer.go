@@ -72,7 +72,7 @@ var transferItems = []transferItem{
 				return `未启用`
 			}
 			source := `外链 ` + transferText(s.LoginBg.URL, `（空）`)
-			if settingsdata.NormalizeLoginBgSource(s.LoginBg.Source) == settingsdata.LoginBgSourceUpload {
+			if strings.Compare(settingsdata.NormalizeLoginBgSource(s.LoginBg.Source), settingsdata.LoginBgSourceUpload) == 0 {
 				source = `本地上传 ` + transferText(s.LoginBg.File, `（空）`)
 			}
 			return `启用：` + source
@@ -169,7 +169,7 @@ func transferExcluded() []string {
 
 // transferPanelVersion 面板版本（取不到时返回 unknown，不猜值）。
 func transferPanelVersion() string {
-	if about := upgradesvc.UpgradeSvc.About(); about.Version != `` {
+	if about := upgradesvc.UpgradeSvc.About(); strings.Compare(about.Version, ``) != 0 {
 		return about.Version
 	}
 	return `unknown`
@@ -181,13 +181,13 @@ func transferDBDialect() string {
 	if err != nil || db == nil {
 		return `unknown`
 	}
-	return db.Dialector.Name()
+	return db.Name()
 }
 
 // transferText 空值兜底文案。
 func transferText(value, empty string) string {
 	text := strings.TrimSpace(value)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return empty
 	}
 	return text

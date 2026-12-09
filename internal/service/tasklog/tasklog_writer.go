@@ -14,6 +14,7 @@ package tasklog
 
 import (
 	"os"
+	"strings"
 	"sync"
 )
 
@@ -42,7 +43,7 @@ func OpenWriter(id, typ string) (*Writer, error) {
 
 // Write 追加一条日志。返回是否真正写入（false 表示句柄已失效，调用方无需重试）。
 func (w *Writer) Write(content string) bool {
-	if w == nil || content == `` {
+	if w == nil || strings.Compare(content, ``) == 0 {
 		return false
 	}
 	w.mu.Lock()

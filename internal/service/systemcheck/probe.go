@@ -70,7 +70,7 @@ func defaultProbe() *probe {
 		Statfs:   statfsPath,
 		Mounts:   readMounts,
 		Devices:  readBlockDevices,
-		LookPath: func(name string) bool { return gcsexec.LookPath(name) != `` },
+		LookPath: func(name string) bool { return strings.Compare(gcsexec.LookPath(name), ``) != 0 },
 		Run:      runOutput,
 		IsRoot:   func() bool { return os.Geteuid() == 0 },
 		IsLinux:  func() bool { return isLinux() },
@@ -138,12 +138,12 @@ func readBlockDevices() map[string]string {
 		}
 		source := ``
 		for i, field := range fields {
-			if field == `-` && i+2 < len(fields) {
+			if strings.Compare(field, `-`) == 0 && i+2 < len(fields) {
 				source = fields[i+2]
 				break
 			}
 		}
-		if source == `` {
+		if strings.Compare(source, ``) == 0 {
 			continue
 		}
 		index[source] = unescapeMount(fields[4])

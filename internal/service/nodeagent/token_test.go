@@ -1,6 +1,7 @@
 package nodeagent
 
 import (
+	"strings"
 	"testing"
 
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
@@ -59,7 +60,7 @@ func TestAPIKeyLifecycle(t *testing.T) {
 		t.Fatal("空 Key 应被拒绝")
 	}
 
-	if view, err := svc.Self(); err != nil || !view.Configured || view.NodeUuid != nodeUuid {
+	if view, err := svc.Self(); err != nil || !view.Configured || strings.Compare(view.NodeUuid, nodeUuid) != 0 {
 		t.Fatalf("接入后应展示节点 UUID，实际 %+v (err=%v)", view, err)
 	}
 

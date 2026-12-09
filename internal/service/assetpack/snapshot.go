@@ -4,6 +4,7 @@ package assetpack
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
 	"cnb.cool/liumou178/GoPanel/internal/store"
@@ -14,7 +15,7 @@ const DBEntry = `database/gopanel.db`
 
 // NormalizeScope 归一化导出范围（未知值一律按「仅资产」处理）。
 func NormalizeScope(scope string) string {
-	if scope == assetpack.ScopeFull {
+	if strings.Compare(scope, assetpack.ScopeFull) == 0 {
 		return assetpack.ScopeFull
 	}
 	return assetpack.ScopeAssets
@@ -45,5 +46,5 @@ func snapshotAssets() (*assetpack.DatabaseDump, error) {
 
 // HasSnapshot 包内是否带数据库快照（全量档）。
 func HasSnapshot(pkg *assetpack.Package) bool {
-	return pkg != nil && pkg.Database != nil && pkg.Database.FileName != ``
+	return pkg != nil && pkg.Database != nil && strings.Compare(pkg.Database.FileName, ``) != 0
 }

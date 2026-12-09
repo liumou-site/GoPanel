@@ -31,7 +31,7 @@ var dangerRules = []struct {
 // GuardCommand 检查命令是否命中危险规则；返回是否拦截与原因。
 func GuardCommand(cmd string) (bool, string) {
 	normalized := strings.TrimSpace(cmd)
-	if normalized == `` {
+	if strings.Compare(normalized, ``) == 0 {
 		return true, `命令不能为空`
 	}
 	if len(normalized) > maxCommandLen {

@@ -3,6 +3,7 @@ package bastion
 
 import (
 	"errors"
+	"strings"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 
@@ -31,7 +32,7 @@ func (h *Handler) HostCheckInput(c *gin.Context) {
 		return
 	}
 	// 回退使用托管凭据（编辑模式留空凭据）属于凭据类操作，需通过安全码门禁
-	if req.Uuid != `` && !req.HasCredential() && !h.requireGate(c) {
+	if strings.Compare(req.Uuid, ``) != 0 && !req.HasCredential() && !h.requireGate(c) {
 		return
 	}
 	result, err := bastion.BastionHostCheckInput(req)

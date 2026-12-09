@@ -28,7 +28,7 @@ func appendCrontab(path, content string) error {
 	if data, err := os.ReadFile(path); err == nil {
 		previous = string(data)
 	}
-	if previous != `` && !strings.HasSuffix(previous, "\n") {
+	if strings.Compare(previous, ``) != 0 && !strings.HasSuffix(previous, "\n") {
 		previous += "\n"
 	}
 	return writeCrontab(path, strings.Split(previous+content, "\n"))
@@ -39,7 +39,7 @@ func writeCrontab(path string, lines []string) error {
 	content := strings.Join(lines, "\n")
 	// 规范结尾：空文件保持为空，否则以换行结尾
 	content = strings.TrimRight(content, "\n")
-	if content != `` {
+	if strings.Compare(content, ``) != 0 {
 		content += "\n"
 	}
 	tmp := path + `.gopanel-tmp`
@@ -49,10 +49,10 @@ func writeCrontab(path string, lines []string) error {
 	}
 	defer func() { _ = os.Remove(tmp) }()
 	mode := systemFileMode
-	if spoolUserOf(path) != `` {
+	if strings.Compare(spoolUserOf(path), ``) != 0 {
 		mode = spoolFileMode
 		// 用户 crontab 属主修正为该用户
-		if owner := spoolUserOf(path); owner != `` {
+		if owner := spoolUserOf(path); strings.Compare(owner, ``) != 0 {
 			if u, err := user.Lookup(owner); err == nil {
 				uid, err1 := strconv.Atoi(u.Uid)
 				gid, err2 := strconv.Atoi(u.Gid)
@@ -80,9 +80,9 @@ func fileExists(path string) bool {
 // sourceTypeOf 按路径推断来源类型
 func sourceTypeOf(path string) string {
 	switch {
-	case spoolUserOf(path) != ``:
+	case strings.Compare(spoolUserOf(path), ``) != 0:
 		return SourceTypeUser
-	case path == `/etc/crontab`:
+	case strings.Compare(path, `/etc/crontab`) == 0:
 		return SourceTypeSystem
 	default:
 		return SourceTypeCronD

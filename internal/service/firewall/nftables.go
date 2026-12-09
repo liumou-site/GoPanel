@@ -48,7 +48,7 @@ func (b *nftablesBackend) probe() *firewalldata.Status {
 // serviceActive 判断 nftables.service 是否处于 active
 func (b *nftablesBackend) serviceActive() bool {
 	out, err := b.runner.Output(`systemctl`, `is-active`, `nftables`)
-	return err == nil && strings.TrimSpace(out) == `active`
+	return err == nil && strings.Compare(strings.TrimSpace(out), `active`) == 0
 }
 
 // nftRuleSet nft -j list ruleset 的 JSON 结构（仅保留所需字段）
@@ -101,7 +101,7 @@ func parseNftRules(out string) []*firewalldata.Rule {
 		r := item.Rule
 		// 仅关注 filter 表中的规则（nat/mangle 不属于常规访问控制）
 		zone := r.Table + `/` + r.Chain
-		if r.Family != `` {
+		if strings.Compare(r.Family, ``) != 0 {
 			zone = r.Family + `/` + zone
 		}
 		rule := &firewalldata.Rule{
@@ -113,7 +113,7 @@ func parseNftRules(out string) []*firewalldata.Rule {
 			Raw:       nftRuleText(r),
 		}
 		applyNftExpr(rule, r.Expr)
-		if rule.Action == `` {
+		if strings.Compare(rule.Action, ``) == 0 {
 			// 无终结动作的规则（如仅计数）不作为访问控制规则展示
 			continue
 		}

@@ -25,7 +25,7 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 			t.Fatalf("应解析出 1 条网络声明: %+v", spec.Networks)
 		}
 		net := spec.Networks[0]
-		if net.Name != OfficialStoreNetworkName || net.Subnet != `` {
+		if strings.Compare(net.Name, OfficialStoreNetworkName) != 0 || strings.Compare(net.Subnet, ``) != 0 {
 			t.Fatalf("网络取值不符（网段由运行期按引擎解析，描述里不写死）: %+v", net)
 		}
 		if !net.Official {
@@ -39,7 +39,7 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 	t.Run(`重复补写幂等`, func(t *testing.T) {
 		once := applyOfficialStoreNetwork([]byte(base), true)
 		twice := applyOfficialStoreNetwork(once, true)
-		if string(once) != string(twice) {
+		if strings.Compare(string(once), string(twice)) != 0 {
 			t.Fatalf("第二次补写不应改动内容:\n%s\n---\n%s", once, twice)
 		}
 		spec, err := ParseStoreApp(twice)
@@ -63,7 +63,7 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 			names = append(names, n.Name)
 		}
 		got := strings.Join(names, `,`)
-		if got != `app-net` {
+		if strings.Compare(got, `app-net`) != 0 {
 			t.Fatalf("有自定义网络时不应追加 gopanel-net: %s", got)
 		}
 		if spec.Networks[0].Official {
@@ -79,7 +79,7 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 		if err != nil {
 			t.Fatalf("解析失败: %v", err)
 		}
-		if len(spec.Networks) != 1 || spec.Networks[0].Name != `app-net` {
+		if len(spec.Networks) != 1 || strings.Compare(spec.Networks[0].Name, `app-net`) != 0 {
 			t.Fatalf("应只保留作者网络并移除旧 gopanel-net: %+v", spec.Networks)
 		}
 	})
@@ -91,7 +91,7 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 		if err != nil {
 			t.Fatalf("解析失败: %v", err)
 		}
-		if len(spec.Networks) != 1 || spec.Networks[0].Subnet != `` {
+		if len(spec.Networks) != 1 || strings.Compare(spec.Networks[0].Subnet, ``) != 0 {
 			t.Fatalf("旧官方声明应被替换为不带固定网段的当前声明: %+v", spec.Networks)
 		}
 	})
@@ -115,7 +115,7 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 		if err != nil {
 			t.Fatalf("解析失败: %v", err)
 		}
-		if len(spec.Networks) != 1 || spec.Networks[0].Subnet != `` {
+		if len(spec.Networks) != 1 || strings.Compare(spec.Networks[0].Subnet, ``) != 0 {
 			t.Fatalf("旧网段声明应被替换: %+v", spec.Networks)
 		}
 	})
@@ -129,21 +129,21 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 		if err != nil {
 			t.Fatalf("解析失败: %v", err)
 		}
-		if len(spec.Networks) != 1 || spec.Networks[0].Subnet != `10.201.0.0/24` ||
+		if len(spec.Networks) != 1 || strings.Compare(spec.Networks[0].Subnet, `10.201.0.0/24`) != 0 ||
 			spec.Networks[0].Official {
 			t.Fatalf("作者自建网络应原样保留: %+v", spec.Networks)
 		}
 	})
 
 	t.Run(`非官方仓库原样返回`, func(t *testing.T) {
-		if got := string(applyOfficialStoreNetwork([]byte(base), false)); got != base {
+		if got := string(applyOfficialStoreNetwork([]byte(base), false)); strings.Compare(got, base) != 0 {
 			t.Fatalf("非官方仓库不应改写描述:\n%s", got)
 		}
 	})
 
 	t.Run(`无法解析的描述原样返回`, func(t *testing.T) {
 		broken := []byte("schema = [\n")
-		if got := string(applyOfficialStoreNetwork(broken, true)); got != string(broken) {
+		if got := string(applyOfficialStoreNetwork(broken, true)); strings.Compare(got, string(broken)) != 0 {
 			t.Fatalf("解析失败应原样返回，交由同步流程告警")
 		}
 	})
@@ -179,7 +179,7 @@ func TestOfficialStoreNetworkRange(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			subnet, gateway := officialStoreNetworkRange(tc.kind)
-			if subnet != tc.subnet || gateway != tc.gateway {
+			if strings.Compare(subnet, tc.subnet) != 0 || strings.Compare(gateway, tc.gateway) != 0 {
 				t.Fatalf("引擎 %q 应为 %s / %s，实际 %s / %s",
 					tc.kind, tc.subnet, tc.gateway, subnet, gateway)
 			}

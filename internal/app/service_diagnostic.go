@@ -38,7 +38,7 @@ func runServiceCommandOutput(name string, args ...string) (string, error) {
 // emitCommandOutput 输出命令结果；空输出时返回 false，便于调用方补提示。
 func emitCommandOutput(out string, w io.Writer) bool {
 	out = strings.TrimRight(out, "\n")
-	if strings.TrimSpace(out) == "" {
+	if strings.Compare(strings.TrimSpace(out), "") == 0 {
 		return false
 	}
 	_, _ = fmt.Fprintln(w, out)

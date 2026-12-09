@@ -5,6 +5,8 @@
 package container
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
@@ -58,7 +60,7 @@ func (h *Handler) NetworkRemove(c *gin.Context) {
 		return
 	}
 	id := c.Query("id")
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
@@ -86,7 +88,7 @@ func (h *Handler) NetworkConnect(c *gin.Context) {
 		return
 	}
 	id := c.Query("id")
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
@@ -120,16 +122,16 @@ func (h *Handler) NetworkDisconnect(c *gin.Context) {
 		return
 	}
 	id := c.Query("id")
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
 	container := c.Query("container")
-	if container == `` {
+	if strings.Compare(container, ``) == 0 {
 		response.BadRequest(c, "container 参数不能为空")
 		return
 	}
-	force := c.Query("force") == `true`
+	force := strings.EqualFold(c.Query("force"), `true`)
 	if err := h.svc.DisconnectNetworkAt(c.Query(`endpoint`), id, container, force); err != nil {
 		infraError(c, err, "断开容器与网络")
 		return
@@ -157,7 +159,7 @@ func (h *Handler) NetworkUpdate(c *gin.Context) {
 		return
 	}
 	id := c.Query("id")
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}

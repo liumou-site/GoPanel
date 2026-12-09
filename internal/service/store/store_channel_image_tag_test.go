@@ -74,7 +74,7 @@ func TestRewriteChannelImageTag(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got, changed := rewriteChannelImageTag(c.image, c.tag)
-			if got != c.want || changed != c.changed {
+			if strings.Compare(got, c.want) != 0 || changed != c.changed {
 				t.Fatalf(`rewriteChannelImageTag(%q, %q) = (%q, %v), want (%q, %v)`,
 					c.image, c.tag, got, changed, c.want, c.changed)
 			}
@@ -91,7 +91,7 @@ func TestApplyStoreChannelImageTag(t *testing.T) {
 	if !applyStoreChannelImageTag(vars, `9.0.3`) {
 		t.Fatal(`硬编码 tag 应被改写`)
 	}
-	if vars[storeVarChannelImage] != `2fauth/2fauth:9.0.3` {
+	if strings.Compare(vars[storeVarChannelImage], `2fauth/2fauth:9.0.3`) != 0 {
 		t.Fatalf(`CHANNEL_IMAGE 未对齐所选版本: %q`, vars[storeVarChannelImage])
 	}
 	// 第二次调用已一致：不应再报告改写（避免重复告警）
@@ -134,10 +134,10 @@ default = true
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
-	if tagged.Image != `2fauth/2fauth:9.0.3` {
+	if strings.Compare(tagged.Image, `2fauth/2fauth:9.0.3`) != 0 {
 		t.Fatalf("写死 tag 的镜像应改写到所选版本: %s", tagged.Image)
 	}
-	if !tagged.TagOverridden || tagged.AppliedTag != `9.0.3` {
+	if !tagged.TagOverridden || strings.Compare(tagged.AppliedTag, `9.0.3`) != 0 {
 		t.Fatalf("应标记改写与生效标签: overridden=%v tag=%q",
 			tagged.TagOverridden, tagged.AppliedTag)
 	}
@@ -147,7 +147,7 @@ default = true
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
-	if registered.Image != `2fauth/2fauth:8.0.2` || registered.TagOverridden {
+	if strings.Compare(registered.Image, `2fauth/2fauth:8.0.2`) != 0 || registered.TagOverridden {
 		t.Fatalf("一致时不应标记改写: %+v", registered)
 	}
 }
@@ -171,10 +171,10 @@ image   = "reg.example.com/owner/demo:${STORE_IMAGE_TAG}"
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
-	if view.Image != `reg.example.com/owner/demo:v1.9.1` {
+	if strings.Compare(view.Image, `reg.example.com/owner/demo:v1.9.1`) != 0 {
 		t.Fatalf("地址应跟随所选版本: %s", view.Image)
 	}
-	if view.TagOverridden || view.AppliedTag != `v1.9.1` {
+	if view.TagOverridden || strings.Compare(view.AppliedTag, `v1.9.1`) != 0 {
 		t.Fatalf("引用占位符的描述不应标记改写: %+v", view)
 	}
 }
@@ -206,10 +206,10 @@ func TestResolveInstallInputsRewritesHardcodedImageTag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("推导安装输入失败: %v", err)
 	}
-	if inputs.version != `9.0.3` {
+	if strings.Compare(inputs.version, `9.0.3`) != 0 {
 		t.Fatalf("安装版本应为所选 tag，实际 %q", inputs.version)
 	}
-	if got := inputs.vars[storeVarChannelImage]; got != `2fauth/2fauth:9.0.3` {
+	if got := inputs.vars[storeVarChannelImage]; strings.Compare(got, `2fauth/2fauth:9.0.3`) != 0 {
 		t.Fatalf("CHANNEL_IMAGE 未按所选版本改写: %q", got)
 	}
 	if !hasStoreWarning(inputs.warnings, `未引用 ${STORE_IMAGE_TAG}`) {
@@ -243,7 +243,7 @@ func TestResolveInstallInputsKeepsTemplateTag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("推导安装输入失败: %v", err)
 	}
-	if got := inputs.vars[storeVarChannelImage]; got != `reg.example.com/owner/demo:v1.9.1` {
+	if got := inputs.vars[storeVarChannelImage]; strings.Compare(got, `reg.example.com/owner/demo:v1.9.1`) != 0 {
 		t.Fatalf("CHANNEL_IMAGE 应跟随所选版本: %q", got)
 	}
 	if hasStoreWarning(inputs.warnings, `未引用 ${STORE_IMAGE_TAG}`) {

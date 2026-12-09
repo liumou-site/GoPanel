@@ -58,7 +58,7 @@ func validateDirTarget(raw string) (string, error) {
 		if rootErr != nil {
 			continue
 		}
-		if resolved == rootResolved || strings.HasPrefix(resolved, rootResolved+string(filepath.Separator)) {
+		if strings.Compare(resolved, rootResolved) == 0 || strings.HasPrefix(resolved, rootResolved+string(filepath.Separator)) {
 			return resolved, nil
 		}
 	}
@@ -72,7 +72,7 @@ func validateDirTarget(raw string) (string, error) {
 // 父链符号链接复核，比前缀比较严格。
 func validateDirRestoreTarget(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
-	if trimmed == `` {
+	if strings.Compare(trimmed, ``) == 0 {
 		return ``, ErrPathNotAllowed
 	}
 	// 还原清单属于不可信输入：只接受绝对路径，避免 `../../etc` 经 Abs 后
@@ -81,7 +81,7 @@ func validateDirRestoreTarget(raw string) (string, error) {
 		return ``, ErrPathNotAllowed
 	}
 	abs, err := filepath.Abs(trimmed)
-	if err != nil || abs == string(filepath.Separator) {
+	if err != nil || strings.Compare(abs, string(filepath.Separator)) == 0 {
 		return ``, ErrPathNotAllowed
 	}
 	for _, root := range dirBackupRoots() {

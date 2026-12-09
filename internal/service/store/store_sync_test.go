@@ -44,16 +44,16 @@ container = "/app/plain"
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	if spec.Volumes[0].SyncFrom != `/etc/nginx/conf.d` || spec.Volumes[0].SyncRequired {
+	if strings.Compare(spec.Volumes[0].SyncFrom, `/etc/nginx/conf.d`) != 0 || spec.Volumes[0].SyncRequired {
 		t.Fatalf("同步声明解析失败: %+v", spec.Volumes[0])
 	}
-	if spec.Volumes[1].SyncFrom != `` {
+	if strings.Compare(spec.Volumes[1].SyncFrom, ``) != 0 {
 		t.Fatalf("skip = true 应关闭同步: %+v", spec.Volumes[1])
 	}
-	if spec.Volumes[2].SyncFrom != `/app/conf` || !spec.Volumes[2].SyncRequired {
+	if strings.Compare(spec.Volumes[2].SyncFrom, `/app/conf`) != 0 || !spec.Volumes[2].SyncRequired {
 		t.Fatalf("require 声明解析失败: %+v", spec.Volumes[2])
 	}
-	if spec.Volumes[3].SyncFrom != `` {
+	if strings.Compare(spec.Volumes[3].SyncFrom, ``) != 0 {
 		t.Fatalf("未声明 sync 的挂载不应同步: %+v", spec.Volumes[3])
 	}
 }
@@ -123,12 +123,12 @@ func TestPlanStoreSyncs(t *testing.T) {
 	if len(ops) != 2 {
 		t.Fatalf("应规划 2 条同步（已存在的目录跳过）: %+v", ops)
 	}
-	if ops[0].Dir != filepath.Join(workDir, `conf.d`) || ops[0].Source != `/etc/nginx/conf.d` {
+	if strings.Compare(ops[0].Dir, filepath.Join(workDir, `conf.d`)) != 0 || strings.Compare(ops[0].Source, `/etc/nginx/conf.d`) != 0 {
 		t.Fatalf("目录挂载同步目标错误: %+v", ops[0])
 	}
 	// 源在挂载点之下：目标 = 挂载点 + 相对路径
 	want := filepath.Join(workDir, `sites`, `default.conf`)
-	if ops[1].Dir != want || ops[1].Source != `/etc/nginx/conf.d/default.conf` || !ops[1].Required {
+	if strings.Compare(ops[1].Dir, want) != 0 || strings.Compare(ops[1].Source, `/etc/nginx/conf.d/default.conf`) != 0 || !ops[1].Required {
 		t.Fatalf("单文件同步目标错误: %+v（期望 %s）", ops[1], want)
 	}
 }
@@ -147,7 +147,7 @@ func TestPlanStoreSyncsNotContained(t *testing.T) {
 
 // TestPlanStoreSyncsUserOverride 用户改写的宿主机路径优先于 spec 声明
 func TestPlanStoreSyncsUserOverride(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("依赖 POSIX 路径语义（目标环境 Linux），Windows 下跳过")
 	}
 	workDir := t.TempDir()
@@ -155,17 +155,17 @@ func TestPlanStoreSyncsUserOverride(t *testing.T) {
 		{Host: `./conf`, Container: `/app/conf`, SyncFrom: `/app/conf`},
 	}
 	ops, _ := planStoreSyncs(mounts, workDir, map[string]string{`/app/conf`: `/srv/custom/conf`})
-	if len(ops) != 1 || ops[0].Dir != `/srv/custom/conf` || ops[0].Host != `/srv/custom/conf` {
+	if len(ops) != 1 || strings.Compare(ops[0].Dir, `/srv/custom/conf`) != 0 || strings.Compare(ops[0].Host, `/srv/custom/conf`) != 0 {
 		t.Fatalf("应落在用户改写后的宿主机路径: %+v", ops)
 	}
 }
 
 // TestStoreSyncRel 相对路径计算：自身为空串，子路径带斜杠分隔
 func TestStoreSyncRel(t *testing.T) {
-	if rel, ok := storeSyncRel(`/a/b`, `/a/b`); !ok || rel != `` {
+	if rel, ok := storeSyncRel(`/a/b`, `/a/b`); !ok || strings.Compare(rel, ``) != 0 {
 		t.Fatalf("自身应得到空相对路径: %q %v", rel, ok)
 	}
-	if rel, ok := storeSyncRel(`/a/b`, `/a/b/c/d.conf`); !ok || rel != `c/d.conf` {
+	if rel, ok := storeSyncRel(`/a/b`, `/a/b/c/d.conf`); !ok || strings.Compare(rel, `c/d.conf`) != 0 {
 		t.Fatalf("子路径相对计算错误: %q", rel)
 	}
 	if _, ok := storeSyncRel(`/a/b`, `/a/bc`); ok {
@@ -180,7 +180,7 @@ func TestFormatStoreSyncLogs(t *testing.T) {
 		!strings.Contains(out, `[配置初始化] 警告: 某条失败`) {
 		t.Fatalf("日志汇总格式错误:\n%s", out)
 	}
-	if formatStoreSyncLogs(nil, nil) != `` {
+	if strings.Compare(formatStoreSyncLogs(nil, nil), ``) != 0 {
 		t.Fatalf("空输入应返回空串")
 	}
 }

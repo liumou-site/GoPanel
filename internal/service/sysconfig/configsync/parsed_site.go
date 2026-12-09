@@ -23,14 +23,14 @@ type ParsedSite struct {
 // nginx / caddy1 / caddy2 三套解析器共用，避免"同配置不同站点名"导致重复导出。
 func siteName(host, path, listen string) string {
 	name := strings.TrimSpace(host)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		if port := listenPortOf(listen); port > 0 {
 			name = `:` + strconv.Itoa(port)
 		} else {
 			name = `localhost`
 		}
 	}
-	if path != `` && path != `/` {
+	if strings.Compare(path, ``) != 0 && strings.Compare(path, `/`) != 0 {
 		name += path
 	}
 	return name
@@ -47,7 +47,7 @@ func splitHosts(raw string) []string {
 	seen := map[string]bool{}
 	for _, field := range fields {
 		host := strings.TrimSpace(field)
-		if host == `` || host == `{` || seen[host] {
+		if strings.Compare(host, ``) == 0 || strings.Compare(host, `{`) == 0 || seen[host] {
 			continue
 		}
 		seen[host] = true

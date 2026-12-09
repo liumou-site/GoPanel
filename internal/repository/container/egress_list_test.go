@@ -1,6 +1,7 @@
 package container
 
 import (
+	"strings"
 	"testing"
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
@@ -34,7 +35,7 @@ func TestEgressRepoListOrderAndDeleteByID(t *testing.T) {
 		{`kiri`, `web-a`},
 	}
 	for i, exp := range want {
-		if list[i].Engine != exp.engine || list[i].ContainerName != exp.name {
+		if strings.Compare(list[i].Engine, exp.engine) != 0 || strings.Compare(list[i].ContainerName, exp.name) != 0 {
 			t.Fatalf(`List[%d] = %s/%s，期望 %s/%s`,
 				i, list[i].Engine, list[i].ContainerName, exp.engine, exp.name)
 		}

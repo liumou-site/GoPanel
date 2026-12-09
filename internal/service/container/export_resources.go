@@ -24,7 +24,7 @@ func buildResources(hc *container.HostConfig) (deploy *ComposeDeploy, shares, pe
 	if r.Memory > 0 {
 		limits.Memory = byteSize(r.Memory)
 	}
-	if limits.CPUs != `` || limits.Memory != `` {
+	if strings.Compare(limits.CPUs, ``) != 0 || strings.Compare(limits.Memory, ``) != 0 {
 		deploy = &ComposeDeploy{Resources: &ComposeResources{Limits: limits}}
 	}
 	if r.Memory > 0 {

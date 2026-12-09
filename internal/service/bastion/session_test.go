@@ -3,6 +3,7 @@ package bastion
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -29,6 +30,9 @@ func newBastionTestDB(t *testing.T) {
 	}
 	onlineSessions.Reset()
 	t.Cleanup(func() { onlineSessions.Reset() })
+	// 最后登记、最先执行：先等审计落库协程收尾，再关库 / 删临时目录，
+	// 避免在途写事务的日志文件在 RemoveAll 期间闪现（TempDir 清理竞态）。
+	t.Cleanup(auditInFlight.Wait)
 }
 
 // openTestSession 建立一个测试会话。
@@ -60,17 +64,17 @@ func TestSessionOpenRegistersAndPersists(t *testing.T) {
 		t.Fatalf("注册表应有 1 个在线会话: %d", OnlineSessionCount())
 	}
 	views := svc.Online()
-	if len(views) != 1 || !views[0].Online || views[0].Status != bastiondata.SessionStatusOnline {
+	if len(views) != 1 || !views[0].Online || strings.Compare(views[0].Status, bastiondata.SessionStatusOnline) != 0 {
 		t.Fatalf("在线视图异常: %+v", views)
 	}
-	if views[0].HostName != "web-1" || views[0].Account != "root" || views[0].Monitors != 0 {
+	if strings.Compare(views[0].HostName, "web-1") != 0 || strings.Compare(views[0].Account, "root") != 0 || views[0].Monitors != 0 {
 		t.Fatalf("在线视图字段异常: %+v", views[0])
 	}
 	rows, total, err := svc.List(&bastiondata.SessionQuery{})
 	if err != nil || total != 1 || len(rows) != 1 {
 		t.Fatalf("落库查询异常: rows=%d total=%d err=%v", len(rows), total, err)
 	}
-	if rows[0].Protocol != bastiondata.ProtocolSSH || rows[0].ClientIP != "127.0.0.1" {
+	if strings.Compare(rows[0].Protocol, bastiondata.ProtocolSSH) != 0 || strings.Compare(rows[0].ClientIP, "127.0.0.1") != 0 {
 		t.Fatalf("落库字段异常: %+v", rows[0])
 	}
 	// 详情优先取内存
@@ -106,10 +110,10 @@ func TestSessionFinishWritesBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取会话失败: %v", err)
 	}
-	if detail.Status != bastiondata.SessionStatusClosed || detail.EndAt == 0 || detail.Online {
+	if strings.Compare(detail.Status, bastiondata.SessionStatusClosed) != 0 || detail.EndAt == 0 || detail.Online {
 		t.Fatalf("结束信息未回写: %+v", detail)
 	}
-	if detail.CloseBy != bastiondata.CloseBySelf {
+	if strings.Compare(detail.CloseBy, bastiondata.CloseBySelf) != 0 {
 		t.Fatalf("结束方式未回写: %+v", detail)
 	}
 	// 重复结束是幂等的（会话记录仍在）
@@ -187,7 +191,7 @@ func TestSessionForceClose(t *testing.T) {
 	default:
 		t.Fatal("强制下线应投递关闭信号")
 	}
-	if live.CloseReason() != bastiondata.CloseByAdmin {
+	if strings.Compare(live.CloseReason(), bastiondata.CloseByAdmin) != 0 {
 		t.Fatalf("结束方式应为 admin: %q", live.CloseReason())
 	}
 	// 收尾后（已不在线）再次强制下线 → 会话已结束
@@ -218,7 +222,7 @@ func TestSessionCloseStaleOnline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取会话失败: %v", err)
 	}
-	if detail.Status != bastiondata.SessionStatusClosed || detail.CloseBy != bastiondata.CloseByError {
+	if strings.Compare(detail.Status, bastiondata.SessionStatusClosed) != 0 || strings.Compare(detail.CloseBy, bastiondata.CloseByError) != 0 {
 		t.Fatalf("残留在线会话应被置为异常结束: %+v", detail)
 	}
 	if OnlineSessionCount() != 0 {

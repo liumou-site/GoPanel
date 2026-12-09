@@ -4,6 +4,7 @@ package bastion
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -43,7 +44,7 @@ func TestHostPassphrase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取口令失败: %v", err)
 	}
-	if got != "secret-pass" {
+	if strings.Compare(got, "secret-pass") != 0 {
 		t.Fatalf("口令解密结果 = %q，期望原文", got)
 	}
 
@@ -57,7 +58,7 @@ func TestHostPassphrase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取未设置口令失败: %v", err)
 	}
-	if got2 != `` {
+	if strings.Compare(got2, ``) != 0 {
 		t.Fatalf("未设置口令应返回空串，实际 %q", got2)
 	}
 

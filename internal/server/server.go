@@ -48,7 +48,7 @@ type Server struct {
 // New 创建 Server：创建引擎、装配全局中间件链，再委托 routes.go 注册业务路由。
 // opts 注入入口侧依赖（当前为 SPA 资源，见 frontend_assets.go）。
 func New(cfg *config.Config, opts ...Option) *Server {
-	if cfg.Sys.Env != "dev" {
+	if !strings.EqualFold(cfg.Sys.Env, "dev") {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	e := gin.New()
@@ -57,7 +57,7 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	// 取对端地址；反向代理部署时通过 GOPANEL_TRUSTED_PROXIES 指定可信
 	// 代理网段（逗号分隔，如 127.0.0.1/32,10.0.0.0/8），仅这些代理写入的
 	// XFF 才会被采信。
-	if trusted := strings.TrimSpace(os.Getenv(`GOPANEL_TRUSTED_PROXIES`)); trusted != `` {
+	if trusted := strings.TrimSpace(os.Getenv(`GOPANEL_TRUSTED_PROXIES`)); strings.Compare(trusted, ``) != 0 {
 		proxies := strings.Split(trusted, `,`)
 		for i := range proxies {
 			proxies[i] = strings.TrimSpace(proxies[i])

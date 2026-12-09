@@ -18,6 +18,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -47,7 +48,7 @@ func httpDo(t *testing.T, p httpReq) (int, string) {
 	if err != nil {
 		t.Fatalf("构造请求失败: %v", err)
 	}
-	if p.cookie != `` {
+	if strings.Compare(p.cookie, ``) != 0 {
 		req.Header.Set(`Cookie`, p.cookie)
 	}
 	if p.body != nil {
@@ -89,6 +90,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -151,7 +153,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 		_ = json.Unmarshal([]byte(out), &approved)
 		nodeUUID = approved.Data.Uuid
-		if nodeUUID == `` {
+		if strings.Compare(nodeUUID, ``) == 0 {
 			t.Fatalf("审批应返回节点 UUID: %s", out)
 		}
 	}
@@ -171,7 +173,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 		_ = json.Unmarshal([]byte(out), &r)
 		nodeApiKey = r.Data.ApiKey
-		if nodeApiKey == `` || r.Data.NodeUuid != nodeUUID {
+		if strings.Compare(nodeApiKey, ``) == 0 || strings.Compare(r.Data.NodeUuid, nodeUUID) != 0 {
 			t.Fatalf("应领取到绑定节点 UUID 的 Key: %s", out)
 		}
 		code, out = httpDo(t, httpReq{base: nodeURL, cookie: nodeCookie, method: http.MethodGet, path: "/api/nodeagent/self"})
@@ -208,7 +210,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 				OS      string `json:"os"`
 			} `json:"data"`
 		}
-		if err := json.Unmarshal([]byte(out), &r); err != nil || r.Data.Version == "" {
+		if err := json.Unmarshal([]byte(out), &r); err != nil || strings.Compare(r.Data.Version, "") == 0 {
 			t.Fatalf("agent/status 应返回版本信息: %s (err=%v)", out, err)
 		}
 	}
@@ -286,7 +288,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 				Ticket string `json:"ticket"`
 			} `json:"data"`
 		}
-		if err := json.Unmarshal([]byte(out), &ticketBody); err != nil || ticketBody.Data.Ticket == `` {
+		if err := json.Unmarshal([]byte(out), &ticketBody); err != nil || strings.Compare(ticketBody.Data.Ticket, ``) == 0 {
 			t.Fatalf("应返回一次性票据: %s (err=%v)", out, err)
 		}
 		wsURL := `ws` + strings.TrimPrefix(masterURL, `http`) + `/api/node/` + nodeUUID + `/system/metrics_stream?ticket=` + url.QueryEscape(ticketBody.Data.Ticket)

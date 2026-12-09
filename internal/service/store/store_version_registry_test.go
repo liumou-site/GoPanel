@@ -62,11 +62,11 @@ func TestStoreAppVersionTagsUsesActualImageTags(t *testing.T) {
 	if gitCalls != 0 {
 		t.Fatalf("CNB 制品库镜像不应回落 Git tag，实际调用 %d 次", gitCalls)
 	}
-	if got.Source != storeTagSourceRegistry || len(got.Tags) != 2 || got.Tags[0].Name != `v2.0.0` {
+	if strings.Compare(got.Source, storeTagSourceRegistry) != 0 || len(got.Tags) != 2 || strings.Compare(got.Tags[0].Name, `v2.0.0`) != 0 {
 		t.Fatalf("应以制品库实际镜像 tag 为准: %+v", got)
 	}
 	for _, tag := range got.Tags {
-		if tag.Name == `v1.9.1` {
+		if strings.Compare(tag.Name, `v1.9.1`) == 0 {
 			t.Fatal("已被清理、只剩仓库 tag 的版本不应出现在安装版本列表")
 		}
 	}
@@ -114,7 +114,7 @@ func TestStoreAppVersionTagsNonCNBImageUsesImageTags(t *testing.T) {
 				Tags: []StoreRepoTag{{Name: `v3.0.0`}}}, nil
 		}, &gitCalls)
 	stubImageV2Tags(t, func(host, path string) (*StoreRepoTagsResult, error) {
-		if host != `docker.io` || path != `library/nginx` {
+		if strings.Compare(host, `docker.io`) != 0 || strings.Compare(path, `library/nginx`) != 0 {
 			t.Fatalf("应按 Docker Hub 官方镜像路径请求，实际 %s/%s", host, path)
 		}
 		return &StoreRepoTagsResult{Platform: `registry`, Source: storeTagSourceRegistry,
@@ -126,7 +126,7 @@ func TestStoreAppVersionTagsNonCNBImageUsesImageTags(t *testing.T) {
 	if err != nil || gitCalls != 0 {
 		t.Fatalf("非 CNB 镜像应取镜像标签而非 Git tag: got=%+v err=%v calls=%d", got, err, gitCalls)
 	}
-	if got.Source != storeTagSourceRegistry || len(got.Tags) != 1 || got.Tags[0].Name != `1.29.1` {
+	if strings.Compare(got.Source, storeTagSourceRegistry) != 0 || len(got.Tags) != 1 || strings.Compare(got.Tags[0].Name, `1.29.1`) != 0 {
 		t.Fatalf("应以镜像仓库实际 tag 为准: %+v", got)
 	}
 }
@@ -141,7 +141,7 @@ func TestStoreAppVersionTagsBinaryUsesGitOnly(t *testing.T) {
 			return nil, nil
 		},
 		func(url string) (*StoreRepoTagsResult, error) {
-			if url != `https://cnb.cool/owner/demo` {
+			if strings.Compare(url, `https://cnb.cool/owner/demo`) != 0 {
 				t.Fatalf("应按应用项目地址拉取 Git tag，实际 %q", url)
 			}
 			return &StoreRepoTagsResult{Platform: `cnb`, Source: storeTagSourceGit,
@@ -154,7 +154,7 @@ func TestStoreAppVersionTagsBinaryUsesGitOnly(t *testing.T) {
 	app := cnbImageApp()
 	app.Type = StoreTypeBinary
 	got, err := storeAppVersionTags(app, cnbImageSpec(), StoreTypeBinary)
-	if err != nil || gitCalls != 1 || got.Tags[0].Name != `v1.9.1` {
+	if err != nil || gitCalls != 1 || strings.Compare(got.Tags[0].Name, `v1.9.1`) != 0 {
 		t.Fatalf("二进制应用应取 Git tag: got=%+v err=%v calls=%d", got, err, gitCalls)
 	}
 }
@@ -183,7 +183,7 @@ func TestStoreAppVersionTagsRequestedTypeWins(t *testing.T) {
 		Channels: []StoreChannel{{Name: StoreChannelStable, Image: `docker.io/owner/app:${STORE_IMAGE_TAG}`, Default: true}},
 	}
 	got, err := storeAppVersionTags(cnbImageApp(), dual, StoreTypeBinary)
-	if err != nil || gitCalls != 1 || got.Source != storeTagSourceGit {
+	if err != nil || gitCalls != 1 || strings.Compare(got.Source, storeTagSourceGit) != 0 {
 		t.Fatalf("请求 binary 安装应取 Git tag: got=%+v err=%v calls=%d", got, err, gitCalls)
 	}
 	// 主类型 binary 的应用请求 docker 安装时走镜像标签
@@ -193,7 +193,7 @@ func TestStoreAppVersionTagsRequestedTypeWins(t *testing.T) {
 		Channels: []StoreChannel{{Name: StoreChannelStable, Image: `docker.io/owner/app:${STORE_IMAGE_TAG}`, Default: true}},
 	}
 	got, err = storeAppVersionTags(cnbImageApp(), binaryPrimary, StoreTypeDocker)
-	if err != nil || got.Source != storeTagSourceRegistry || got.Tags[0].Name != `1.29.1` {
+	if err != nil || strings.Compare(got.Source, storeTagSourceRegistry) != 0 || strings.Compare(got.Tags[0].Name, `1.29.1`) != 0 {
 		t.Fatalf("请求 docker 安装应取镜像标签: got=%+v err=%v", got, err)
 	}
 }
@@ -202,7 +202,7 @@ func TestStoreAppVersionTagsRequestedTypeWins(t *testing.T) {
 func TestStoreAppTagsSupportedWithoutRepoURL(t *testing.T) {
 	app := &storedata.App{Ident: `demo`, Spec: dockerCNBTagSpecTOML}
 	supported, platform := storeAppTagsSupported(app)
-	if !supported || platform != `cnb` {
+	if !supported || strings.Compare(platform, `cnb`) != 0 {
 		t.Fatalf("CNB 制品库镜像应支持拉取版本列表，实际 (%v,%q)", supported, platform)
 	}
 }

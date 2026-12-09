@@ -8,10 +8,12 @@
 //   - 本文件只返回目录路径（不做越界判定，判定交给文件管理域）
 package container
 
+import "strings"
+
 // ComposeDirHost 返回编排项目 compose 文件所在目录的宿主机绝对路径。
 // 未找到编排项目时返回空串（不视为错误，前端据此隐藏跳转入口）。
 func (s *Service) ComposeDirHost(project string) (string, error) {
-	if project == `` {
+	if strings.Compare(project, ``) == 0 {
 		return ``, nil
 	}
 	return s.composeDirHost(project)

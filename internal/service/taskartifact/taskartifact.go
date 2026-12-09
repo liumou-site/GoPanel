@@ -45,7 +45,7 @@ func SetDir(d string) {
 func dir() string {
 	mu.Lock()
 	defer mu.Unlock()
-	if baseDir != `` {
+	if strings.Compare(baseDir, ``) != 0 {
 		return baseDir
 	}
 	return DirName
@@ -73,7 +73,7 @@ func sanitize(s string) string {
 		}
 	}
 	out := strings.Trim(b.String(), `_.-`)
-	if out == `` {
+	if strings.Compare(out, ``) == 0 {
 		return `task`
 	}
 	return out

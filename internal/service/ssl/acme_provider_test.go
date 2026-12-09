@@ -91,7 +91,7 @@ func TestIssueACMETaskUsesVendorAPI(t *testing.T) {
 		t.Fatalf(`创建签发任务失败: %v`, err)
 	}
 	m := waitTask(t, taskID)
-	if m.Status != taskdata.StatusSuccess {
+	if strings.Compare(m.Status, taskdata.StatusSuccess) != 0 {
 		t.Fatalf(`任务应成功: %s / %s`, m.Status, m.ErrorMsg)
 	}
 	if len(signer.applied) == 0 {
@@ -105,10 +105,10 @@ func TestIssueACMETaskUsesVendorAPI(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`证书应已落库: %v`, err)
 	}
-	if row.Issuer != `stub-vendor` {
+	if strings.Compare(row.Issuer, `stub-vendor`) != 0 {
 		t.Fatalf(`签发者应来自厂商接口: %q`, row.Issuer)
 	}
-	if row.Fingerprint == `` || row.NotAfter == 0 {
+	if strings.Compare(row.Fingerprint, ``) == 0 || row.NotAfter == 0 {
 		t.Fatal(`厂商通道也要补齐指纹与有效期`)
 	}
 }
@@ -148,7 +148,7 @@ func TestPrepareStandardEnvForOfficialCA(t *testing.T) {
 	if env.provider != nil {
 		t.Fatal(`官方 CA 不应构造厂商证书客户端`)
 	}
-	if env.client == nil || env.directory == `` {
+	if env.client == nil || strings.Compare(env.directory, ``) == 0 {
 		t.Fatal(`标准通道应备好 CA 目录与客户端`)
 	}
 	if env.cred == nil {

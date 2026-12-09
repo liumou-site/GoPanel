@@ -3,6 +3,7 @@ package port
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 )
@@ -24,16 +25,16 @@ func TestParseSSOutput(t *testing.T) {
 		t.Fatalf("应解析出 3 个连接, got %d", len(conns))
 	}
 	first := conns[0]
-	if first.key != `10.0.0.5:22-10.0.0.1:50234` {
+	if strings.Compare(first.key, `10.0.0.5:22-10.0.0.1:50234`) != 0 {
 		t.Fatalf("连接标识异常: %q", first.key)
 	}
-	if first.process != `sshd` || len(first.pids) != 1 || first.pids[0] != 812 {
+	if strings.Compare(first.process, `sshd`) != 0 || len(first.pids) != 1 || first.pids[0] != 812 {
 		t.Fatalf("进程归属异常: %+v", first)
 	}
 	if first.sample.sent != 181542 || first.sample.recv != 31244 {
 		t.Fatalf("字节计数异常: %+v", first.sample)
 	}
-	if conns[2].process != `` || conns[2].sample.sent != 500 {
+	if strings.Compare(conns[2].process, ``) != 0 || conns[2].sample.sent != 500 {
 		t.Fatalf("无 users 字段的连接应保留计数: %+v", conns[2])
 	}
 }
@@ -78,7 +79,7 @@ func TestNetSpeedDelta(t *testing.T) {
 	if second.IntervalMs < 1500 {
 		t.Fatalf("采样间隔异常: %v", second.IntervalMs)
 	}
-	if second.List[0].Process != "nginx" {
+	if strings.Compare(second.List[0].Process, "nginx") != 0 {
 		t.Fatalf("进程名异常: %q", second.List[0].Process)
 	}
 }

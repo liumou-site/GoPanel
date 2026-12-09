@@ -4,6 +4,8 @@
 // 密钥与所选模型；账户的实时连接状态与余额单独一行保存，避免污染账户主表。
 package aiasset
 
+import "strings"
+
 // 连接状态取值（ai_account_status.health_status）。
 const (
 	HealthUnknown = `unknown`
@@ -58,16 +60,16 @@ func (Platform) TableName() string { return `ai_platform` }
 
 // ApplyDefaults 新建平台的默认值。
 func (m *Platform) ApplyDefaults() {
-	if m.QuotaAuthType == `` {
+	if strings.Compare(m.QuotaAuthType, ``) == 0 {
 		m.QuotaAuthType = QuotaAuthBearer
 	}
-	if m.APIType == `` {
+	if strings.Compare(m.APIType, ``) == 0 {
 		m.APIType = `openai_completions`
 	}
-	if m.AuthMode == `` {
+	if strings.Compare(m.AuthMode, ``) == 0 {
 		m.AuthMode = `bearer`
 	}
-	if m.Models == `` {
+	if strings.Compare(m.Models, ``) == 0 {
 		m.Models = `[]`
 	}
 }
@@ -96,7 +98,7 @@ func (Account) TableName() string { return `ai_account` }
 
 // ApplyDefaults 新建账户的默认值。
 func (m *Account) ApplyDefaults() {
-	if m.Enabled == `` {
+	if strings.Compare(m.Enabled, ``) == 0 {
 		m.Enabled = EnabledOn
 	}
 }

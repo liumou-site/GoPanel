@@ -74,7 +74,7 @@ func (s *Service) RenameContainerEgress(ref, newName string) {
 		return
 	}
 	newName = strings.TrimSpace(newName)
-	if policy.ContainerName == newName {
+	if strings.Compare(policy.ContainerName, newName) == 0 {
 		return
 	}
 	engine := defaultEgressEngine(policy.Engine)
@@ -116,11 +116,11 @@ func (s *Service) RenameContainerEgress(ref, newName string) {
 
 func (s *Service) applyExistingEgress(policy containerdata.EgressPolicy, target RuntimeTarget, inspect *container.InspectResponse) error {
 	engine := defaultEgressEngine(target.Kind)
-	if engine == `` {
+	if strings.Compare(engine, ``) == 0 {
 		engine = defaultEgressEngine(policy.Engine)
 	}
 	tag := strings.TrimSpace(policy.RuleTag)
-	if tag == "" || !strings.HasPrefix(tag, egressRulePrefix) {
+	if strings.Compare(tag, "") == 0 || !strings.HasPrefix(tag, egressRulePrefix) {
 		tag = egressRuleTag(engine, policy.ContainerName)
 	}
 	if err := s.validateEgressTarget(target, inspect); err != nil {

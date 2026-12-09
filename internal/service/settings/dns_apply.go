@@ -91,7 +91,7 @@ func readResolvConf(path string) ([]string, bool, error) {
 		return nil, false, err
 	}
 	raw := strings.TrimSuffix(string(data), "\n")
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return []string{}, true, nil
 	}
 	return strings.Split(raw, "\n"), true, nil
@@ -106,12 +106,12 @@ func removeBlock(lines []string) []string {
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		switch {
-		case trimmed == blockEnd:
+		case strings.Compare(trimmed, blockEnd) == 0:
 			if inBlock {
 				inBlock = false
 				seenEnd = true
 			}
-		case trimmed == blockBegin:
+		case strings.Compare(trimmed, blockBegin) == 0:
 			inBlock = true
 		case !inBlock:
 			out = append(out, line)
@@ -126,7 +126,7 @@ func removeBlock(lines []string) []string {
 // isActiveNameserver 判断是否为生效中的 nameserver 行（非注释）。
 func isActiveNameserver(line string) bool {
 	trimmed := strings.TrimSpace(line)
-	if trimmed == `` || strings.HasPrefix(trimmed, `#`) {
+	if strings.Compare(trimmed, ``) == 0 || strings.HasPrefix(trimmed, `#`) {
 		return false
 	}
 	return strings.HasPrefix(trimmed, `nameserver`)
@@ -168,7 +168,7 @@ func resolvConfApplied(path string, servers []string) bool {
 		return false
 	}
 	for i := range servers {
-		if block[i] != servers[i] {
+		if strings.Compare(block[i], servers[i]) != 0 {
 			return false
 		}
 	}
@@ -183,12 +183,12 @@ func extractBlock(lines []string) ([]string, bool) {
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		switch {
-		case trimmed == blockEnd:
+		case strings.Compare(trimmed, blockEnd) == 0:
 			if inBlock {
 				inBlock = false
 				seenEnd = true
 			}
-		case trimmed == blockBegin:
+		case strings.Compare(trimmed, blockBegin) == 0:
 			inBlock = true
 		case inBlock && isActiveNameserver(line):
 			block = append(block, nameserverValue(line))
@@ -203,7 +203,7 @@ func extractBlock(lines []string) ([]string, bool) {
 // writeResolvConf 原子写回：先写临时文件再 rename。
 func writeResolvConf(path string, lines []string) error {
 	content := strings.Join(lines, "\n")
-	if content != `` {
+	if strings.Compare(content, ``) != 0 {
 		content += "\n"
 	}
 	tmp := path + `.gopanel.tmp`
@@ -220,7 +220,7 @@ func writeResolvConf(path string, lines []string) error {
 // isEmpty 判断行列表是否全为空白（用于恢复时决定是否删除文件）。
 func isEmpty(lines []string) bool {
 	for _, line := range lines {
-		if strings.TrimSpace(line) != `` {
+		if strings.Compare(strings.TrimSpace(line), ``) != 0 {
 			return false
 		}
 	}

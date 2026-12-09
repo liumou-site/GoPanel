@@ -40,7 +40,7 @@ func (s *StoreService) generateRepoKeyInto(repo *storedata.Repo) error {
 // 冲突时追加序号 -2 / -3…，结果恒定可复现。
 func (s *StoreService) generateRepoKey(repo *storedata.Repo) (string, error) {
 	base := storeRepoKeySlug(repo.URL)
-	if base == `` {
+	if strings.Compare(base, ``) == 0 {
 		return ``, fmt.Errorf("%w: 无法根据仓库地址生成唯一 KEY", berrors.ErrInvalidInput)
 	}
 	key := base
@@ -74,7 +74,7 @@ func (s *StoreService) repoKeyOwner(key string) (uint, error) {
 // KEY 发生变化时把旧键下的登记迁移到新键（应用目录随之切换，记录同步回写）。
 func (s *StoreService) applyStoreIndexKey(repo *storedata.Repo, declared string) {
 	key := strings.ToLower(strings.TrimSpace(declared))
-	if key == `` || key == repo.Key {
+	if strings.Compare(key, ``) == 0 || strings.Compare(key, repo.Key) == 0 {
 		return
 	}
 	if !storeRepoKeyValid(key) {
@@ -105,11 +105,11 @@ func (s *StoreService) applyStoreIndexKey(repo *storedata.Repo, declared string)
 // 迁移到当前 KEY 下（幂等；键相同或无匹配行时空操作）。
 // UK 冲突（如两个旧键下存在同一应用标识）仅告警，不阻断同步。
 func (s *StoreService) migrateRepoKeyRegistrations(repo *storedata.Repo, old string) {
-	if strings.TrimSpace(repo.Key) == `` {
+	if strings.Compare(strings.TrimSpace(repo.Key), ``) == 0 {
 		return
 	}
 	old = strings.TrimSpace(old)
-	if old == `` || old == repo.Key {
+	if strings.Compare(old, ``) == 0 || strings.Compare(old, repo.Key) == 0 {
 		return
 	}
 	if err := storeapprepo.New().UpdateRepoKey(old, repo.Key); err != nil {

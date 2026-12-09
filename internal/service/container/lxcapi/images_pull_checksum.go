@@ -26,7 +26,7 @@ func pullHTTPClient() *http.Client {
 			if len(via) >= 10 {
 				return fmt.Errorf(`跳转次数过多`)
 			}
-			if len(via) > 0 && via[len(via)-1].URL.Scheme == `https` && req.URL.Scheme != `https` {
+			if len(via) > 0 && strings.Compare(via[len(via)-1].URL.Scheme, `https`) == 0 && strings.Compare(req.URL.Scheme, `https`) != 0 {
 				return fmt.Errorf(`拒绝 HTTPS 降级跳转到 %s`, req.URL)
 			}
 			return nil
@@ -77,7 +77,7 @@ func parseSHA256SUMS(body string) map[string]string {
 			continue
 		}
 		name := strings.TrimPrefix(fields[1], `*`)
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			continue
 		}
 		out[name] = strings.ToLower(fields[0])
@@ -107,7 +107,7 @@ func verifyDownloaded(p pullLogger, path string, sums map[string]string) error {
 		return fmt.Errorf(`计算 %s 校验和失败: %w`, base, err)
 	}
 	got := hex.EncodeToString(h.Sum(nil))
-	if got != want {
+	if strings.Compare(got, want) != 0 {
 		return fmt.Errorf(`%s SHA256 不匹配（期望 %s，实际 %s），镜像可能已被篡改`, base, want, got)
 	}
 	p.log(`✔ %s SHA256 校验通过`, base)

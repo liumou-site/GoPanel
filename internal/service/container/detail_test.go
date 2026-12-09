@@ -2,6 +2,7 @@ package container
 
 import (
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,48 +71,48 @@ func sampleContainerInspect(t *testing.T) *container.InspectResponse {
 
 func TestBuildContainerDetail(t *testing.T) {
 	d := buildContainerDetail(sampleContainerInspect(t))
-	if d.Name != "web-demo" {
+	if strings.Compare(d.Name, "web-demo") != 0 {
 		t.Fatalf(`容器名未去前导斜杠: %s`, d.Name)
 	}
-	if d.State != "running" || !d.Running {
+	if strings.Compare(d.State, "running") != 0 || !d.Running {
 		t.Fatalf(`状态错误: %s/%v`, d.State, d.Running)
 	}
-	if d.Image != "nginx:1.27" || d.ImageID != "sha256:imageid" {
+	if strings.Compare(d.Image, "nginx:1.27") != 0 || strings.Compare(d.ImageID, "sha256:imageid") != 0 {
 		t.Fatalf(`镜像字段错误: %s / %s`, d.Image, d.ImageID)
 	}
-	if d.Created != "2026-10-01T10:00:00Z" || d.StartedAt != "2026-10-01T10:00:05Z" {
+	if strings.Compare(d.Created, "2026-10-01T10:00:00Z") != 0 || strings.Compare(d.StartedAt, "2026-10-01T10:00:05Z") != 0 {
 		t.Fatalf(`时间字段错误: %s / %s`, d.Created, d.StartedAt)
 	}
 	if d.RestartCount != 2 || d.ExitCode != 0 {
 		t.Fatalf(`重启/退出码错误: %d / %d`, d.RestartCount, d.ExitCode)
 	}
-	if d.Entrypoint != "/docker-entrypoint.sh" || d.Cmd != "nginx -g daemon off;" {
+	if strings.Compare(d.Entrypoint, "/docker-entrypoint.sh") != 0 || strings.Compare(d.Cmd, "nginx -g daemon off;") != 0 {
 		t.Fatalf(`命令拼接错误: %s / %s`, d.Entrypoint, d.Cmd)
 	}
-	if len(d.Labels) != 2 || d.Labels[0] != "app=web" || d.Labels[1] != "env=prod" {
+	if len(d.Labels) != 2 || strings.Compare(d.Labels[0], "app=web") != 0 || strings.Compare(d.Labels[1], "env=prod") != 0 {
 		t.Fatalf(`标签未排序输出: %v`, d.Labels)
 	}
-	if len(d.Mounts) != 2 || d.Mounts[1].Mode != "ro" || d.Mounts[1].RW {
+	if len(d.Mounts) != 2 || strings.Compare(d.Mounts[1].Mode, "ro") != 0 || d.Mounts[1].RW {
 		t.Fatalf(`挂载字段错误: %+v`, d.Mounts)
 	}
 	if len(d.Ports) != 2 {
 		t.Fatalf(`端口映射数量错误: %+v`, d.Ports)
 	}
-	if d.Ports[0].PrivatePort != 53 || d.Ports[0].Type != "udp" || d.Ports[0].PublicPort != 0 {
+	if d.Ports[0].PrivatePort != 53 || strings.Compare(d.Ports[0].Type, "udp") != 0 || d.Ports[0].PublicPort != 0 {
 		t.Fatalf(`未发布端口错误: %+v`, d.Ports[0])
 	}
-	if d.Ports[1].PrivatePort != 80 || d.Ports[1].PublicPort != 8080 || d.Ports[1].Type != "tcp" {
+	if d.Ports[1].PrivatePort != 80 || d.Ports[1].PublicPort != 8080 || strings.Compare(d.Ports[1].Type, "tcp") != 0 {
 		t.Fatalf(`已发布端口错误: %+v`, d.Ports[1])
 	}
-	if len(d.Networks) != 1 || d.Networks[0].IPAddress != "172.17.0.2" ||
-		d.Networks[0].MacAddress != "02:42:ac:11:00:02" || d.Networks[0].IPPrefixLen != 16 {
+	if len(d.Networks) != 1 || strings.Compare(d.Networks[0].IPAddress, "172.17.0.2") != 0 ||
+		strings.Compare(d.Networks[0].MacAddress, "02:42:ac:11:00:02") != 0 || d.Networks[0].IPPrefixLen != 16 {
 		t.Fatalf(`网络字段错误: %+v`, d.Networks)
 	}
 }
 
 func TestBuildContainerDetailNil(t *testing.T) {
 	d := buildContainerDetail(nil)
-	if d == nil || d.ID != `` {
+	if d == nil || strings.Compare(d.ID, ``) != 0 {
 		t.Fatalf(`nil 输入应返回空详情: %+v`, d)
 	}
 }
@@ -144,32 +145,32 @@ func TestBuildImageDetail(t *testing.T) {
 		},
 	}
 	d := buildImageDetail(res)
-	if d.ID != "sha256:imageid" || len(d.Tags) != 1 || d.Tags[0] != "nginx:1.27" {
+	if strings.Compare(d.ID, "sha256:imageid") != 0 || len(d.Tags) != 1 || strings.Compare(d.Tags[0], "nginx:1.27") != 0 {
 		t.Fatalf(`镜像标识字段错误: %+v`, d)
 	}
-	if d.SizeBytes != 187_000_000 || d.Architecture != "amd64" || d.Variant != "v8" {
+	if d.SizeBytes != 187_000_000 || strings.Compare(d.Architecture, "amd64") != 0 || strings.Compare(d.Variant, "v8") != 0 {
 		t.Fatalf(`大小/架构字段错误: %+v`, d)
 	}
-	if d.LastTagTime != "2026-10-02T09:30:00Z" {
+	if strings.Compare(d.LastTagTime, "2026-10-02T09:30:00Z") != 0 {
 		t.Fatalf(`最近打标签时间错误: %s`, d.LastTagTime)
 	}
-	if d.Entrypoint != "/docker-entrypoint.sh" || d.Cmd != "nginx -g daemon off;" {
+	if strings.Compare(d.Entrypoint, "/docker-entrypoint.sh") != 0 || strings.Compare(d.Cmd, "nginx -g daemon off;") != 0 {
 		t.Fatalf(`命令拼接错误: %s / %s`, d.Entrypoint, d.Cmd)
 	}
-	if len(d.ExposedPorts) != 1 || d.ExposedPorts[0] != "80/tcp" {
+	if len(d.ExposedPorts) != 1 || strings.Compare(d.ExposedPorts[0], "80/tcp") != 0 {
 		t.Fatalf(`暴露端口错误: %v`, d.ExposedPorts)
 	}
-	if len(d.Volumes) != 1 || d.Volumes[0] != "/var/www" {
+	if len(d.Volumes) != 1 || strings.Compare(d.Volumes[0], "/var/www") != 0 {
 		t.Fatalf(`卷声明错误: %v`, d.Volumes)
 	}
-	if len(d.Labels) != 1 || d.Labels[0] != "maintainer=nginx" {
+	if len(d.Labels) != 1 || strings.Compare(d.Labels[0], "maintainer=nginx") != 0 {
 		t.Fatalf(`标签错误: %v`, d.Labels)
 	}
 }
 
 func TestBuildImageDetailNil(t *testing.T) {
 	d := buildImageDetail(nil)
-	if d == nil || d.ID != `` {
+	if d == nil || strings.Compare(d.ID, ``) != 0 {
 		t.Fatalf(`nil 输入应返回空详情: %+v`, d)
 	}
 }

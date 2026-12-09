@@ -38,7 +38,7 @@ func processIDs(procDir string) []int {
 
 // ownersOfInode 返回持有指定套接字 inode 的进程（带缓存避免重复扫描）
 func ownersOfInode(pids []int, inode string, cache map[string][]PortProcess) []PortProcess {
-	if inode == `` || inode == `0` {
+	if strings.Compare(inode, ``) == 0 || strings.Compare(inode, `0`) == 0 {
 		return []PortProcess{}
 	}
 	if owners, ok := cache[inode]; ok {
@@ -84,11 +84,11 @@ func processInfo(procDir string, pid int) PortProcess {
 	base := filepath.Join(procDir, strconv.Itoa(pid))
 	info := PortProcess{PID: pid, Name: processComm(base)}
 	info.Path = processExe(base)
-	if info.Name == `` {
+	if strings.Compare(info.Name, ``) == 0 {
 		info.Name = filepath.Base(info.Path)
 	}
 	info.Command = processCommand(base)
-	if info.Command == `` {
+	if strings.Compare(info.Command, ``) == 0 {
 		info.Command = info.Path
 	}
 	return info
@@ -96,7 +96,7 @@ func processInfo(procDir string, pid int) PortProcess {
 
 // processComm 进程名（/proc/<pid>/comm）
 func processComm(base string) string {
-	if name := trimLabel(readText(filepath.Join(base, `comm`))); name != `` {
+	if name := trimLabel(readText(filepath.Join(base, `comm`))); strings.Compare(name, ``) != 0 {
 		return name
 	}
 	return ``
@@ -120,7 +120,7 @@ func processCommand(base string) string {
 		return ``
 	}
 	content := strings.TrimRight(string(raw), "\x00")
-	if content == `` {
+	if strings.Compare(content, ``) == 0 {
 		return `` // 内核线程无命令行
 	}
 	return trimLabel(strings.ReplaceAll(content, "\x00", ` `))
@@ -132,7 +132,7 @@ func sortPorts(list []Port) {
 		if list[i].Port != list[j].Port {
 			return list[i].Port < list[j].Port
 		}
-		if list[i].Protocol != list[j].Protocol {
+		if strings.Compare(list[i].Protocol, list[j].Protocol) != 0 {
 			return list[i].Protocol < list[j].Protocol
 		}
 		return list[i].Address < list[j].Address

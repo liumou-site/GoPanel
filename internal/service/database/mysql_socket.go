@@ -34,7 +34,7 @@ func isSocketAddr(addr string) bool {
 // 全不存在返回空。纯函数，便于注入临时桩做单测。
 func firstExistingSocket(paths []string) string {
 	for _, p := range paths {
-		if p == `` {
+		if strings.Compare(p, ``) == 0 {
 			continue
 		}
 		info, err := os.Stat(p)
@@ -92,11 +92,11 @@ func wrapMysqlAuthHint(err error, sockPath, pass string) error {
 	if err == nil {
 		return nil
 	}
-	if !isMySQLAuthError(err) || strings.TrimSpace(pass) != `` {
+	if !isMySQLAuthError(err) || strings.Compare(strings.TrimSpace(pass), ``) != 0 {
 		return err
 	}
 	hint := "（root@localhost 走 unix_socket 免密认证：TCP 通道无法免密，请把地址改为本机 socket 路径"
-	if sockPath != `` {
+	if strings.Compare(sockPath, ``) != 0 {
 		hint += fmt.Sprintf("（已探测到 %s）", sockPath)
 	}
 	hint += "；且面板需以 root 用户运行）"

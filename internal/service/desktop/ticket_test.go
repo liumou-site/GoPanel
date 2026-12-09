@@ -3,6 +3,7 @@ package desktop
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -47,7 +48,7 @@ func TestConsumeTicketCarriesUser(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`核销失败: %v`, err)
 	}
-	if info.UserID != `admin` {
+	if strings.Compare(info.UserID, `admin`) != 0 {
 		t.Fatalf(`用户 ID = %q, want admin`, info.UserID)
 	}
 }

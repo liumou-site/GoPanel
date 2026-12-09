@@ -9,6 +9,7 @@ package settings
 
 import (
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 
 	"cnb.cool/liumou178/GoPanel/internal/util"
@@ -65,7 +66,7 @@ func TlsState() *TlsStateResponse {
 		BoundAsset: tlscert.BoundAsset(),
 		Assets:     TlsAssets(),
 	}
-	if state.Source == tlscert.SourceCustom && state.Custom != nil {
+	if strings.EqualFold(state.Source, tlscert.SourceCustom) && state.Custom != nil {
 		state.Active = state.Custom
 	} else {
 		state.Active = state.Self
@@ -83,12 +84,12 @@ func TlsSave(req *TlsSaveRequest) (*TlsStateResponse, error) {
 	dir := certDir()
 	switch req.Source {
 	case tlscert.SourceCustom:
-		if req.AssetUuid != `` {
+		if strings.Compare(req.AssetUuid, ``) != 0 {
 			if err := ExportAssetToTls(req.AssetUuid); err != nil {
 				return nil, err
 			}
 		} else {
-			if req.Cert == `` || req.Key == `` {
+			if strings.Compare(req.Cert, ``) == 0 || strings.Compare(req.Key, ``) == 0 {
 				return nil, berrors.ErrInvalidInput
 			}
 			if err := tlscert.SaveCustom(dir, req.Cert, req.Key); err != nil {

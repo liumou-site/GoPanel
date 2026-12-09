@@ -75,7 +75,7 @@ func (h *Handler) Export(c *gin.Context) {
 		return
 	}
 	format := strings.TrimSpace(c.Query(`format`))
-	if format == `` {
+	if strings.Compare(format, ``) == 0 {
 		format = sslsvc.ExportPEM
 	}
 	data, ext, err := h.svc.Export(uuid, format, c.Query(`password`))

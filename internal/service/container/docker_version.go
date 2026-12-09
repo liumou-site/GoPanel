@@ -57,7 +57,7 @@ type DockerVersion struct {
 
 // String 版本的展示文本（`26.1`）
 func (v DockerVersion) String() string {
-	if v.Raw != "" && v.Major == 0 {
+	if strings.Compare(v.Raw, "") != 0 && v.Major == 0 {
 		return v.Raw
 	}
 	return fmt.Sprintf(`%d.%d`, v.Major, v.Minor)
@@ -88,7 +88,7 @@ func (v DockerVersion) Known() bool { return v.Major > 0 }
 func parseDockerVersion(raw string) (DockerVersion, error) {
 	text := strings.TrimSpace(raw)
 	text = strings.TrimPrefix(text, `v`)
-	if text == "" {
+	if strings.Compare(text, "") == 0 {
 		return DockerVersion{}, fmt.Errorf(`版本号为空`)
 	}
 	// 截掉 `-rc1` / `+dfsg1` / 空格后缀等非版本主体

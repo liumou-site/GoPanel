@@ -16,7 +16,7 @@ import (
 // ensureGroupUuidByName 按名称解析分组UUID，不存在则创建（导入边界）。
 func ensureGroupUuidByName(name string) (string, error) {
 	name = strings.TrimSpace(name)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return ``, nil
 	}
 	g, err := sshhrepo.New().GroupFindByName(name)
@@ -35,7 +35,7 @@ func ensureGroupUuidByName(name string) (string, error) {
 
 // groupNameByUuid 按uuid解析分组名（导出边界）；组已删除按无组处理。
 func groupNameByUuid(uuid string) (string, error) {
-	if uuid == `` {
+	if strings.Compare(uuid, ``) == 0 {
 		return ``, nil
 	}
 	g, err := sshhrepo.New().GroupFindByUuid(uuid)

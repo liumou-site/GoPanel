@@ -75,7 +75,7 @@ func normalizeQuickDBType(v string) (string, error) {
 func builtinViews(typeFilter string) []*database.DBQuickCommandView {
 	out := make([]*database.DBQuickCommandView, 0)
 	for _, t := range []string{database.TypeMySQL, database.TypePostgresql, database.TypeRedis, database.TypeMongodb} {
-		if typeFilter != `` && typeFilter != t {
+		if strings.Compare(typeFilter, ``) != 0 && strings.Compare(typeFilter, t) != 0 {
 			continue
 		}
 		for i, p := range builtinQuickCommands[t] {
@@ -92,7 +92,7 @@ func builtinViews(typeFilter string) []*database.DBQuickCommandView {
 // validateQuickCommand 自定义命令字段校验（禁止 NUL，长度与列宽对齐）。
 func validateQuickCommand(name, command string) error {
 	name, command = strings.TrimSpace(name), strings.TrimSpace(command)
-	if name == `` || command == `` {
+	if strings.Compare(name, ``) == 0 || strings.Compare(command, ``) == 0 {
 		return fmt.Errorf(`%w: 名称与命令不能为空`, ErrInvalidInput)
 	}
 	if len([]rune(name)) > 100 || len(command) > 2000 {
@@ -138,7 +138,7 @@ func (s *Service) CreateQuickCommand(req *database.DBQuickCommandCreate) (*datab
 	if err != nil {
 		return nil, err
 	}
-	if t == `` {
+	if strings.Compare(t, ``) == 0 {
 		return nil, fmt.Errorf(`%w: 请选择数据库类型`, ErrInvalidInput)
 	}
 	name, command := strings.TrimSpace(req.Name), strings.TrimSpace(req.Command)
@@ -154,7 +154,7 @@ func (s *Service) CreateQuickCommand(req *database.DBQuickCommandCreate) (*datab
 
 // UpdateQuickCommand 修改自定义命令（空字段沿用原值）。
 func (s *Service) UpdateQuickCommand(req *database.DBQuickCommandUpdate) (*database.DBQuickCommandView, error) {
-	if req == nil || strings.TrimSpace(req.Uuid) == `` {
+	if req == nil || strings.Compare(strings.TrimSpace(req.Uuid), ``) == 0 {
 		return nil, ErrInvalidInput
 	}
 	if isBuiltinQuickCommand(req.Uuid) {
@@ -164,15 +164,15 @@ func (s *Service) UpdateQuickCommand(req *database.DBQuickCommandUpdate) (*datab
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	if name := strings.TrimSpace(req.Name); name != `` {
+	if name := strings.TrimSpace(req.Name); strings.Compare(name, ``) != 0 {
 		m.Name = name
 	}
-	if command := strings.TrimSpace(req.Command); command != `` {
+	if command := strings.TrimSpace(req.Command); strings.Compare(command, ``) != 0 {
 		m.Command = command
 	}
-	if req.DBType != `` {
+	if strings.Compare(req.DBType, ``) != 0 {
 		t, e := normalizeQuickDBType(req.DBType)
-		if e != nil || t == `` {
+		if e != nil || strings.Compare(t, ``) == 0 {
 			return nil, fmt.Errorf(`%w: 不支持的数据库类型`, ErrInvalidInput)
 		}
 		m.DBType = t
@@ -191,7 +191,7 @@ func (s *Service) UpdateQuickCommand(req *database.DBQuickCommandUpdate) (*datab
 
 // DeleteQuickCommand 删除自定义命令。
 func (s *Service) DeleteQuickCommand(uuid string) error {
-	if strings.TrimSpace(uuid) == `` || isBuiltinQuickCommand(uuid) {
+	if strings.Compare(strings.TrimSpace(uuid), ``) == 0 || isBuiltinQuickCommand(uuid) {
 		return fmt.Errorf(`%w: 内置预设不可删除`, ErrInvalidInput)
 	}
 	if _, err := s.commands.GetBy(uuid); err != nil {

@@ -129,7 +129,7 @@ func readLocalImage(name string) (ImageEntry, error) {
 		return ImageEntry{}, err
 	}
 	file := filepath.Base(meta.Original)
-	if file == `` {
+	if strings.Compare(file, ``) == 0 {
 		file = filepath.Base(archive)
 	}
 	size := meta.Size
@@ -161,7 +161,7 @@ func splitRemoteID(id string) ([4]string, error) {
 }
 
 func validImagePart(part string) bool {
-	if part == `` || len(part) > 64 || part == `.` || part == `..` {
+	if strings.Compare(part, ``) == 0 || len(part) > 64 || strings.Compare(part, `.`) == 0 || strings.Compare(part, `..`) == 0 {
 		return false
 	}
 	for _, r := range part {
@@ -188,7 +188,7 @@ func remoteImageDir(dist, release, arch, variant string) string {
 }
 
 func localImageRoot() string {
-	if v := strings.TrimSpace(os.Getenv(`GOPANEL_LXC_IMAGE_DIR`)); v != `` {
+	if v := strings.TrimSpace(os.Getenv(`GOPANEL_LXC_IMAGE_DIR`)); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	return `/var/lib/gopanel/lxc-images`

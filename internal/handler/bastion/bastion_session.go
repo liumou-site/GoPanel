@@ -55,7 +55,7 @@ func (h *Handler) SessionIndex(c *gin.Context) {
 		Page:     atoi(c, `page`),
 		Size:     atoi(c, `size`),
 	}
-	if hostUuid := strings.TrimSpace(c.Query(`host_uuid`)); hostUuid != `` {
+	if hostUuid := strings.TrimSpace(c.Query(`host_uuid`)); strings.Compare(hostUuid, ``) != 0 {
 		req.HostUuid = hostUuid
 	}
 	req.Normalize()

@@ -85,7 +85,7 @@ func classifySrcPort(running bool, occupant string, occupied bool) string {
 	switch {
 	case running && occupied && isSocatOwner(occupant):
 		return firewalldata.SrcPortListening
-	case running && occupied && occupant == unknownSocketOwner:
+	case running && occupied && strings.Compare(occupant, unknownSocketOwner) == 0:
 		return firewalldata.SrcPortListening
 	case running && occupied:
 		return firewalldata.SrcPortConflict

@@ -33,7 +33,7 @@ func PanelWorkDir() string {
 // 空路径与相对路径一律返回 false；用于删除类操作的边界强制校验。
 func WithinPanelWorkDir(path string) bool {
 	path = strings.TrimSpace(path)
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return false
 	}
 	abs, err := filepath.Abs(path)
@@ -42,7 +42,7 @@ func WithinPanelWorkDir(path string) bool {
 	}
 	abs = filepath.Clean(abs)
 	root := PanelWorkDir()
-	if abs == root {
+	if strings.Compare(abs, root) == 0 {
 		return true
 	}
 	return strings.HasPrefix(abs, root+string(filepath.Separator))

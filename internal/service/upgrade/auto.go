@@ -65,7 +65,7 @@ type notifiedState struct {
 // notifyKeyOf 检查结果对应的去重键：稳定通道用版本号，开发通道用发布时间
 // （版本号恒为 dev，只有发布时间能区分构建）。
 func notifyKeyOf(info upgradedata.Info) string {
-	if info.Channel == ChannelDev {
+	if strings.Compare(info.Channel, ChannelDev) == 0 {
 		return `dev@` + strconv.FormatInt(info.LatestBuiltAt, 10)
 	}
 	return `stable@v` + info.LatestVersion
@@ -118,12 +118,12 @@ func (s *Service) autoCheckOnce() {
 // 手动检查（仪表盘 / 升级页）与自动检查共用同一段去重标记，同一版本只
 // 通知一次，避免重复打扰。
 func (s *Service) NotifyCheck(info upgradedata.Info) {
-	if !info.HasUpdate || info.Ignored || info.Message == `` {
+	if !info.HasUpdate || info.Ignored || strings.Compare(info.Message, ``) == 0 {
 		return
 	}
 	key := notifyKeyOf(info)
 	s.mu.Lock()
-	already := s.notified.Key == key
+	already := strings.Compare(s.notified.Key, key) == 0
 	s.mu.Unlock()
 	if already {
 		return
@@ -144,7 +144,7 @@ func (s *Service) NotifyCheck(info upgradedata.Info) {
 
 // autoNotifyTitle 通知标题与级别
 func autoNotifyTitle(info upgradedata.Info) string {
-	if info.Channel == ChannelDev {
+	if strings.Compare(info.Channel, ChannelDev) == 0 {
 		return `开发通道发现新构建`
 	}
 	return `发现新版本 v` + info.LatestVersion

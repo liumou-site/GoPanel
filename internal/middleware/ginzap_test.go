@@ -50,7 +50,7 @@ func findEntry(t *testing.T, logs *observer.ObservedLogs, msg string) observer.L
 	t.Helper()
 	all := logs.All()
 	for _, e := range all {
-		if e.Message == msg {
+		if strings.Compare(e.Message, msg) == 0 {
 			return e
 		}
 	}
@@ -145,7 +145,7 @@ func TestSanitizeQueryRedactsCredentials(t *testing.T) {
 	if !strings.Contains(got, `q=hello`) {
 		t.Fatalf("普通参数应保留: %s", got)
 	}
-	if sanitizeQuery(`bad=%zz`) != `[invalid-query-omitted]` {
+	if strings.Compare(sanitizeQuery(`bad=%zz`), `[invalid-query-omitted]`) != 0 {
 		t.Fatalf("非法查询串不应保留原文")
 	}
 }

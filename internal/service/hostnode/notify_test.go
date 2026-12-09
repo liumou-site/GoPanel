@@ -35,7 +35,7 @@ func TestBuildNodeStatusAlert(t *testing.T) {
 	}
 
 	offline := buildNodeStatusAlert(node, hostnodedata.StatusOffline, `连接超时`)
-	if !offline.ok || offline.level != notifydata.LevelError {
+	if !offline.ok || strings.Compare(offline.level, notifydata.LevelError) != 0 {
 		t.Fatalf("离线应为 error 级通知，实际 %+v", offline)
 	}
 	if !strings.Contains(offline.title, `node-a`) || !strings.Contains(offline.content, `连接超时`) {
@@ -43,7 +43,7 @@ func TestBuildNodeStatusAlert(t *testing.T) {
 	}
 
 	recovered := buildNodeStatusAlert(node, hostnodedata.StatusOnline, ``)
-	if !recovered.ok || recovered.level != notifydata.LevelInfo {
+	if !recovered.ok || strings.Compare(recovered.level, notifydata.LevelInfo) != 0 {
 		t.Fatalf("恢复应为 info 级通知，实际 %+v", recovered)
 	}
 	if !strings.Contains(recovered.content, `10.0.0.2`) {
@@ -69,14 +69,14 @@ func TestNotifyNodeApplyContent(t *testing.T) {
 		t.Fatalf("应只发布 1 条通知，实际 %d", len(*got))
 	}
 	msg := (*got)[0]
-	if msg.Level != notifydata.LevelWarn {
+	if strings.Compare(msg.Level, notifydata.LevelWarn) != 0 {
 		t.Fatalf("接入申请应为 warn 级，实际 %s", msg.Level)
 	}
 	if !strings.Contains(msg.Title, `node-b`) || !strings.Contains(msg.Content, `10.0.0.3`) {
 		t.Fatalf("通知应带节点名与地址，实际 %+v", msg)
 	}
 	// 申请阶段节点还没有 UUID，标签用主机名
-	if msg.NodeUUID != `` || msg.NodeName != `node-b` {
+	if strings.Compare(msg.NodeUUID, ``) != 0 || strings.Compare(msg.NodeName, `node-b`) != 0 {
 		t.Fatalf("申请通知应无 uuid 且以主机名作标签，实际 uuid=%q name=%q", msg.NodeUUID, msg.NodeName)
 	}
 	if !strings.Contains(msg.Content, `待审批`) {
@@ -97,7 +97,7 @@ func TestNotifyNodeStatusCarriesNode(t *testing.T) {
 		t.Fatalf("应发布 1 条通知，实际 %d", len(*got))
 	}
 	msg := (*got)[0]
-	if msg.NodeUUID != `node-1` || msg.NodeName != `node-a` {
+	if strings.Compare(msg.NodeUUID, `node-1`) != 0 || strings.Compare(msg.NodeName, `node-a`) != 0 {
 		t.Fatalf("状态通知应带节点 uuid 与展示名，实际 uuid=%q name=%q", msg.NodeUUID, msg.NodeName)
 	}
 }

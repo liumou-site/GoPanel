@@ -1,6 +1,8 @@
 package ssh
 
 import (
+	"strings"
+
 	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
 	"cnb.cool/liumou178/GoPanel/internal/service/sshmanager"
 	"go.uber.org/zap"
@@ -152,7 +154,7 @@ func SSHImportPrivateKey(p SSHImportPrivateKeyParams) (*sshdata.PrivateKey, *ssh
 	if item != nil && key != nil {
 		logger.Info(`导入 SSH 私钥成功`,
 			zap.String(`user`, p.User), zap.String(`name`, item.Name),
-			zap.Bool(`has_public_key`, key.PublicKey != ``),
+			zap.Bool(`has_public_key`, strings.Compare(key.PublicKey, ``) != 0),
 			zap.Bool(`install_public_key`, p.InstallPub))
 	}
 	return item, key, nil

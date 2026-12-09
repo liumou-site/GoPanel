@@ -196,7 +196,7 @@ func displayLogTail() string {
 		b.WriteString("\n")
 	}
 	out := b.String()
-	if out == `` {
+	if strings.Compare(out, ``) == 0 {
 		return `（未找到 lightdm / Xorg 日志文件）`
 	}
 	const maxLen = 2400

@@ -3,6 +3,7 @@ package backupaccount
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -95,7 +96,7 @@ func (r *Repo) List(query *backupdata.AccountQuery) ([]*backupdata.BackupAccount
 	}
 	tx := dbx.Model(&backupdata.BackupAccount{})
 	if query != nil {
-		if query.Type != `` {
+		if strings.Compare(query.Type, ``) != 0 {
 			tx = tx.Where(`type = ?`, query.Type)
 		}
 		if query.Enabled != nil {
@@ -134,7 +135,7 @@ func (r *Repo) CountByType(typ string) (int64, error) {
 	}
 	var count int64
 	tx := dbx.Model(&backupdata.BackupAccount{})
-	if typ != `` {
+	if strings.Compare(typ, ``) != 0 {
 		tx = tx.Where(`type = ?`, typ)
 	}
 	err = tx.Count(&count).Error

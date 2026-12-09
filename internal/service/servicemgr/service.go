@@ -76,7 +76,7 @@ func (s *Service) hasSystemd() bool {
 	if s.systemdFn != nil {
 		return s.systemdFn()
 	}
-	return gcsexec.LookPath(`systemctl`) != ``
+	return strings.Compare(gcsexec.LookPath(`systemctl`), ``) != 0
 }
 
 // binPath 目标环境中服务二进制的可用路径（探测候选列表，支持 * 通配，
@@ -90,7 +90,7 @@ func (s *Service) binPath(candidates []string) string {
 			continue
 		}
 		if !strings.HasPrefix(p, `/`) {
-			if gcsexec.LookPath(p) != `` {
+			if strings.Compare(gcsexec.LookPath(p), ``) != 0 {
 				return p
 			}
 			continue
@@ -196,9 +196,9 @@ func (s *Service) statusOf(entry *servicemgrdata.Entry,
 	}
 	bin := s.binPath(entry.Binaries)
 	unit := s.resolveUnit(entry.Units)
-	mode, cinfo, cfg := s.detectConfig(entry, items, bin != `` || unit != ``, preferredID)
+	mode, cinfo, cfg := s.detectConfig(entry, items, strings.Compare(bin, ``) != 0 || strings.Compare(unit, ``) != 0, preferredID)
 	st.RunMode, st.Container, st.Config = mode, cinfo, cfg
-	if mode == servicemgrdata.ModeDocker {
+	if strings.Compare(mode, servicemgrdata.ModeDocker) == 0 {
 		return s.statusFromContainer(st, cinfo)
 	}
 	return s.nativeStatusOf(st, entry, bin, unit)
@@ -213,14 +213,14 @@ func (s *Service) statusFromContainer(st *servicemgrdata.Status,
 		return st
 	}
 	st.Installed = true
-	st.Running = cinfo.State == `running`
+	st.Running = strings.EqualFold(cinfo.State, `running`)
 	st.ActiveState = cinfo.State
 	st.Unit = cinfo.Name
 	// 暴露重启策略原始值（always / unless-stopped / on-failure / no），
 	// 前端按此展示容器服务的自启状态
 	if policy, err := s.containerRestartPolicy(cinfo.ID); err == nil {
 		cinfo.RestartPolicy = policy
-		st.Enabled = policy == restartPolicyAlways || policy == restartPolicyUnlessStopped
+		st.Enabled = strings.Compare(policy, restartPolicyAlways) == 0 || strings.Compare(policy, restartPolicyUnlessStopped) == 0
 	} else {
 		logger.Debug(`容器自启状态读取失败`,
 			zap.String(`service`, st.Name), zap.String(`container`, cinfo.ID), zap.Error(err))
@@ -231,11 +231,11 @@ func (s *Service) statusFromContainer(st *servicemgrdata.Status,
 // nativeStatusOf 原生模式状态填充（版本 + systemd 状态）
 func (s *Service) nativeStatusOf(st *servicemgrdata.Status,
 	entry *servicemgrdata.Entry, bin, unit string) *servicemgrdata.Status {
-	if unit == `` && bin != `` {
+	if strings.Compare(unit, ``) == 0 && strings.Compare(bin, ``) != 0 {
 		unit = entry.Units[0] // 有二进制无 unit：兜底主 unit（systemctl 给出 inactive）
 	}
 	st.Unit = unit
-	st.Installed = bin != `` || unit != ``
+	st.Installed = strings.Compare(bin, ``) != 0 || strings.Compare(unit, ``) != 0
 	if !st.Installed {
 		st.ActiveState = `inactive`
 		return st
@@ -245,12 +245,12 @@ func (s *Service) nativeStatusOf(st *servicemgrdata.Status,
 		st.ActiveState = `unknown`
 		return st
 	}
-	if out, err := s.run(`systemctl`, `is-active`, unit); err == nil && out != `` {
+	if out, err := s.run(`systemctl`, `is-active`, unit); err == nil && strings.Compare(out, ``) != 0 {
 		st.ActiveState = out
-		st.Running = out == `active`
+		st.Running = strings.EqualFold(out, `active`)
 	}
-	if out, err := s.run(`systemctl`, `is-enabled`, unit); err == nil && out != `` {
-		st.Enabled = out == `enabled`
+	if out, err := s.run(`systemctl`, `is-enabled`, unit); err == nil && strings.Compare(out, ``) != 0 {
+		st.Enabled = strings.EqualFold(out, `enabled`)
 	}
 	return st
 }
@@ -258,12 +258,12 @@ func (s *Service) nativeStatusOf(st *servicemgrdata.Status,
 // fillNativeVersion 原生模式版本探测（nginx -v 输出到 stderr，统一拼接后提取）
 func (s *Service) fillNativeVersion(st *servicemgrdata.Status,
 	entry *servicemgrdata.Entry, bin string) {
-	if bin == `` || len(entry.VersionArgs) == 0 {
+	if strings.Compare(bin, ``) == 0 || len(entry.VersionArgs) == 0 {
 		return
 	}
 	stdout, err := s.run(bin, entry.VersionArgs...)
 	text := stdout
-	if err != nil && strings.TrimSpace(text) == `` {
+	if err != nil && strings.Compare(strings.TrimSpace(text), ``) == 0 {
 		// 版本探测失败不影响状态可用性，debug 留痕便于排查异常二进制
 		logger.Debug(`服务版本探测失败`,
 			zap.String(`service`, entry.Name), zap.String(`binary`, bin), zap.Error(err))

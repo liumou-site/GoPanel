@@ -2,6 +2,8 @@
 package container
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
@@ -19,7 +21,7 @@ import (
 // @Router /manager/container/compose_ports [get]
 func (h *Handler) ComposePorts(c *gin.Context) {
 	project := c.Query("project")
-	if project == `` {
+	if strings.Compare(project, ``) == 0 {
 		response.BadRequest(c, "项目名不能为空")
 		return
 	}

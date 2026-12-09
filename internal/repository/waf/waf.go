@@ -3,6 +3,7 @@ package waf
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
@@ -57,7 +58,7 @@ func (r *Repo) ListCustomRules(query *wafdata.WafRuleQuery) ([]wafdata.WafCustom
 		return nil, 0, err
 	}
 	q := dbx.Model(&wafdata.WafCustomRule{})
-	if query.Enabled != `` && query.Enabled != `all` {
+	if strings.Compare(query.Enabled, ``) != 0 && strings.Compare(query.Enabled, `all`) != 0 {
 		q = q.Where(`enabled = ?`, query.Enabled)
 	}
 	var total int64

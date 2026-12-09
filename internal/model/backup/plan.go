@@ -55,7 +55,7 @@ func parseIdList(raw string) []uint {
 	ids := make([]uint, 0, len(fields))
 	for _, f := range fields {
 		f = strings.TrimSpace(f)
-		if f == `` || f == TargetAll {
+		if strings.Compare(f, ``) == 0 || strings.EqualFold(f, TargetAll) {
 			return nil
 		}
 		v, err := strconv.ParseUint(f, 10, 64)

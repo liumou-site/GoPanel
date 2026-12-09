@@ -22,7 +22,7 @@ type InstalledDBLink struct {
 // ParseInstalledDBLinks 解析安装记录的数据库关联清单（空 / 解析失败返回 nil）。
 func ParseInstalledDBLinks(raw string) []*InstalledDBLink {
 	raw = strings.TrimSpace(raw)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return nil
 	}
 	var links []*InstalledDBLink

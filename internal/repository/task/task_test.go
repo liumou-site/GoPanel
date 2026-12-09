@@ -2,6 +2,7 @@ package task
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
@@ -48,7 +49,7 @@ func TestTaskRepo(t *testing.T) {
 
 	// GetBy / 不存在
 	got, err := repo.GetBy("t-1")
-	if err != nil || got.Name != "安装 [nginx]" || got.Logs != "done" {
+	if err != nil || strings.Compare(got.Name, "安装 [nginx]") != 0 || strings.Compare(got.Logs, "done") != 0 {
 		t.Fatalf("GetBy 异常: %v %+v", err, got)
 	}
 	if _, err := repo.GetBy("none"); err != berrors.ErrNotFound {
@@ -61,7 +62,7 @@ func TestTaskRepo(t *testing.T) {
 		t.Fatalf("List 分页异常: %d/%d %v", len(found), total, err)
 	}
 	// 列表不含日志与命令正文
-	if found[0].Logs != "" || found[0].Commands != "" {
+	if strings.Compare(found[0].Logs, "") != 0 || strings.Compare(found[0].Commands, "") != 0 {
 		t.Fatalf("列表不应返回 logs/commands 正文")
 	}
 
@@ -100,7 +101,7 @@ func TestTaskRepo(t *testing.T) {
 		t.Fatalf("MarkRunningFailed 异常: %d %v", n, err)
 	}
 	got, _ = repo.GetBy("t-2")
-	if got.Status != taskdata.StatusFailed || got.ErrorMsg != "面板重启" {
+	if strings.Compare(got.Status, taskdata.StatusFailed) != 0 || strings.Compare(got.ErrorMsg, "面板重启") != 0 {
 		t.Fatalf("MarkRunningFailed 未生效: %+v", got)
 	}
 

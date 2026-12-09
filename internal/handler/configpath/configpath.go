@@ -61,7 +61,7 @@ func (h *Handler) Save(c *gin.Context) {
 	paths := configpath.ConfigPathRequestPaths(req)
 	for key, value := range paths {
 		trimmed := strings.TrimSpace(value)
-		if trimmed == `` {
+		if strings.Compare(trimmed, ``) == 0 {
 			continue
 		}
 		if err := configpath.EnsureDir(trimmed); err != nil {

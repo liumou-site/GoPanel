@@ -65,7 +65,7 @@ var (
 // wait>0 时（更新预览）最多等待 wait 让后台检测完成；列表传 0，只读缓存并触发
 // 后台刷新，绝不阻塞请求。
 func (s *StoreService) storeDockerAppUpdateStatus(app *storedata.App, installed *storedata.Installed, wait time.Duration) storeDockerUpdateStatus {
-	if installed == nil || strings.TrimSpace(installed.WorkDir) == `` {
+	if installed == nil || strings.Compare(strings.TrimSpace(installed.WorkDir), ``) == 0 {
 		return storeDockerUpdateStatus{Warning: `安装记录缺少工作目录，无法检测镜像更新`}
 	}
 	if StoreIsOfflineApp(app) {
@@ -192,7 +192,7 @@ func (s *StoreService) checkStoreDockerAppUpdate(ctx context.Context, installed 
 				RemoteDigest: result.check.RemoteDigest,
 			}
 		}
-		if result.check.Reason != `` {
+		if strings.Compare(result.check.Reason, ``) != 0 {
 			warnings = append(warnings, fmt.Sprintf(`%s：%s`, result.image, result.check.Reason))
 		}
 	}

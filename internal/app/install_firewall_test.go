@@ -107,18 +107,18 @@ func TestOpenPanelPortAddsRuleWhenMissing(t *testing.T) {
 
 	openPanelPort()
 
-	if fake.listQuery == nil || fake.listQuery.Port != `12395` ||
-		fake.listQuery.Action != string(firewallsvc.ActionAllow) ||
-		fake.listQuery.Protocol != `tcp` {
+	if fake.listQuery == nil || strings.Compare(fake.listQuery.Port, `12395`) != 0 ||
+		strings.Compare(fake.listQuery.Action, string(firewallsvc.ActionAllow)) != 0 ||
+		strings.Compare(fake.listQuery.Protocol, `tcp`) != 0 {
 		t.Fatalf("查重应按 allow/tcp/12395 过滤，实际 %+v", fake.listQuery)
 	}
 	if len(fake.addOpts) != 1 {
 		t.Fatalf("应补一条放行规则，实际 %d 条", len(fake.addOpts))
 	}
 	opt := fake.addOpts[0]
-	if opt.Port != `12395` || opt.Protocol != `tcp` ||
-		opt.Action != string(firewallsvc.ActionAllow) ||
-		opt.Direction != string(firewallsvc.DirectionIn) || opt.Remark == `` {
+	if strings.Compare(opt.Port, `12395`) != 0 || strings.Compare(opt.Protocol, `tcp`) != 0 ||
+		strings.Compare(opt.Action, string(firewallsvc.ActionAllow)) != 0 ||
+		strings.Compare(opt.Direction, string(firewallsvc.DirectionIn)) != 0 || strings.Compare(opt.Remark, ``) == 0 {
 		t.Fatalf("放行规则参数不符合预期: %+v", opt)
 	}
 	if !strings.Contains(readOut(), `放行面板端口`) {

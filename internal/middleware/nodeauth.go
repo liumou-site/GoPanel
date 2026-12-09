@@ -38,7 +38,7 @@ func NodeTokenAuth(verify func(token string) nodeagentdata.VerifyReason) gin.Han
 		switch {
 		case verify == nil:
 			reason = nodeagentdata.VerifyNotJoined
-		case token == ``:
+		case strings.Compare(token, ``) == 0:
 			reason = nodeagentdata.VerifyNoToken
 		default:
 			reason = verify(token)

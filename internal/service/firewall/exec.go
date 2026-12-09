@@ -150,10 +150,10 @@ func (r *Runner) FileExists(path string) bool {
 // commandError 把命令失败结果转换为携带 stderr 的错误信息
 func commandError(result *CommandResult) error {
 	msg := strings.TrimSpace(result.Stderr)
-	if msg == `` {
+	if strings.Compare(msg, ``) == 0 {
 		msg = strings.TrimSpace(result.Stdout)
 	}
-	if msg == `` {
+	if strings.Compare(msg, ``) == 0 {
 		msg = `命令执行失败`
 	}
 	return errors.New(msg)

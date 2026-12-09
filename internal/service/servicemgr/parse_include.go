@@ -22,7 +22,7 @@ func (s *Service) nativeIncludeReader(cfg *servicemgrdata.ConfigInfo) nginxInclu
 		candidates := []string{pattern}
 		if !filepath.IsAbs(pattern) {
 			candidates = []string{filepath.Join(filepath.Dir(sourceFile), pattern)}
-		} else if host := logicalToSiteHost(cfg, pattern); host != `` {
+		} else if host := logicalToSiteHost(cfg, pattern); strings.Compare(host, ``) != 0 {
 			candidates = append(candidates, host)
 		}
 		for _, candidate := range candidates {
@@ -40,7 +40,7 @@ func (s *Service) nativeIncludeReader(cfg *servicemgrdata.ConfigInfo) nginxInclu
 // 未挂载或未命中时回退 Docker API（列目录 + 匹配 + 逐个读）。
 func (s *Service) dockerIncludeReader(c *container.Summary) nginxIncludeReader {
 	return func(sourceFile, pattern string) []nginxSnippet {
-		if host, _ := mapToHostPath(pattern, c.Mounts); host != `` {
+		if host, _ := mapToHostPath(pattern, c.Mounts); strings.Compare(host, ``) != 0 {
 			if snippets, ok := readHostSnippets(host); ok {
 				return snippets
 			}
@@ -96,7 +96,7 @@ func readHostSnippets(glob string) ([]nginxSnippet, bool) {
 // logicalToSiteHost 把站点目录内的逻辑路径映射为宿主机路径（未命中返回空）。
 func logicalToSiteHost(cfg *servicemgrdata.ConfigInfo, logical string) string {
 	for _, d := range cfg.SiteDirs {
-		if d.Path != `` && strings.HasPrefix(logical, d.Path+`/`) {
+		if strings.Compare(d.Path, ``) != 0 && strings.HasPrefix(logical, d.Path+`/`) {
 			return filepath.Join(d.HostPath, strings.TrimPrefix(logical, d.Path+`/`))
 		}
 	}
@@ -121,7 +121,7 @@ func (s *Service) nativeMainContent(cfg *servicemgrdata.ConfigInfo) (string, str
 func (s *Service) dockerMainContent(c *container.Summary,
 	cfg *servicemgrdata.ConfigInfo) (string, string) {
 	for _, f := range cfg.Files {
-		if f.HostPath != `` {
+		if strings.Compare(f.HostPath, ``) != 0 {
 			if data, err := os.ReadFile(s.hostReadablePath(f.HostPath)); err == nil {
 				return string(data), f.Path
 			}

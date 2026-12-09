@@ -49,7 +49,7 @@ func splitDomains(raw string) []string {
 	})
 	out := make([]string, 0, len(fields))
 	for _, field := range fields {
-		if field = strings.TrimSpace(field); field != `` {
+		if field = strings.TrimSpace(field); strings.Compare(field, ``) != 0 {
 			out = append(out, field)
 		}
 	}

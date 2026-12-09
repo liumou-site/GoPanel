@@ -99,14 +99,14 @@ func (s *Service) APIRequestScoped(uid, keyID, path string) (*aidata.APIInvokeRe
 // sanitizeAPIPath 校验并规范化接口路径：仅 /api/ 下、无 scheme/host、GET 可达。
 func sanitizeAPIPath(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return ``, fmt.Errorf(`接口路径不能为空`)
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil {
 		return ``, fmt.Errorf(`接口路径解析失败：%v`, err)
 	}
-	if parsed.Scheme != `` || parsed.Host != `` || !strings.HasPrefix(parsed.Path, `/api/`) {
+	if strings.Compare(parsed.Scheme, ``) != 0 || strings.Compare(parsed.Host, ``) != 0 || !strings.HasPrefix(parsed.Path, `/api/`) {
 		return ``, fmt.Errorf(`仅允许调用本面板 /api/ 开头的接口路径`)
 	}
 	if strings.Contains(parsed.Path, `..`) {
@@ -114,19 +114,19 @@ func sanitizeAPIPath(raw string) (string, error) {
 	}
 	cleaned := strings.TrimSuffix(parsed.Path, `/`)
 	for _, prefix := range apiDenyPrefixes {
-		if cleaned == prefix || strings.HasPrefix(cleaned, prefix+`/`) {
+		if strings.Compare(cleaned, prefix) == 0 || strings.HasPrefix(cleaned, prefix+`/`) {
 			return ``, fmt.Errorf(`接口 %s 属于受限范围（鉴权/文件/终端/备份等），不允许 AI 调用`, prefix)
 		}
 	}
 	for _, segment := range apiDenySegments {
 		for _, part := range strings.Split(parsed.Path, `/`) {
-			if part == segment {
+			if strings.Compare(part, segment) == 0 {
 				return ``, fmt.Errorf(`接口路径包含受限段（导出/下载/私钥/终端），不允许 AI 调用`)
 			}
 		}
 	}
 	query := parsed.RawQuery
-	if query != `` {
+	if strings.Compare(query, ``) != 0 {
 		return cleaned + `?` + query, nil
 	}
 	return cleaned, nil

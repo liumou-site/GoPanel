@@ -3,6 +3,7 @@ package backuprecord
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"cnb.cool/liumou178/GoPanel/internal/util"
@@ -175,7 +176,7 @@ func (r *Repo) buildQueryOf(dbx *gorm.DB, query *backupdata.RecordQuery) *gorm.D
 	if query.PlanId > 0 {
 		tx = tx.Where(`plan_id = ?`, query.PlanId)
 	}
-	if query.Keyword != `` {
+	if strings.Compare(query.Keyword, ``) != 0 {
 		like := `%` + query.Keyword + `%`
 		tx = tx.Where(`target_name LIKE ? OR file_name LIKE ?`, like, like)
 	}

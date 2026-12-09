@@ -31,7 +31,7 @@ const imageExportTimeout = 30 * time.Minute
 // 同一引擎同一引用已有导出任务时返回 tasksvc.ErrTaskRunning。
 func (s *Service) ExportImageTask(image, endpoint string) (string, error) {
 	ref := strings.TrimSpace(image)
-	if ref == `` {
+	if strings.Compare(ref, ``) == 0 {
 		return ``, fmt.Errorf(`镜像引用不能为空`)
 	}
 	target, err := resolveEngineTarget(endpoint)

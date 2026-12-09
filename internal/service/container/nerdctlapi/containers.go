@@ -97,7 +97,7 @@ func portSummaries(ports network.PortMap) []container.PortSummary {
 }
 
 func handleContainerList(w http.ResponseWriter, r *http.Request) {
-	all := r.URL.Query().Get(`all`) == `1` || r.URL.Query().Get(`all`) == `true`
+	all := strings.Compare(r.URL.Query().Get(`all`), `1`) == 0 || strings.Compare(r.URL.Query().Get(`all`), `true`) == 0
 	items, err := listSummary(all)
 	if err != nil {
 		writeDockerError(w, http.StatusInternalServerError, err.Error())
@@ -105,7 +105,7 @@ func handleContainerList(w http.ResponseWriter, r *http.Request) {
 	}
 	// Docker API 的 status / name 过滤由上层自己也会做；这里兜底一个 status 过滤，
 	// 避免 nerdctl 适配桥把已退出容器返回到“仅运行中”的列表。
-	if status := r.URL.Query().Get(`filters`); status != `` {
+	if status := r.URL.Query().Get(`filters`); strings.Compare(status, ``) != 0 {
 		items = filterSummary(items, status)
 	}
 	writeJSON(w, http.StatusOK, items)

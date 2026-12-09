@@ -3,6 +3,7 @@ package backup
 
 import (
 	"path/filepath"
+	"strings"
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -34,7 +35,7 @@ func (s *Service) ListAppTargets() ([]*backupdata.TargetView, error) {
 
 // installedTypeText 安装类型展示文本。
 func installedTypeText(m *storedata.Installed) string {
-	if m.Type == `` {
+	if strings.Compare(m.Type, ``) == 0 {
 		return `docker`
 	}
 	return m.Type

@@ -104,12 +104,12 @@ func buildNetworkUpdateOptions(draft networkDraft, in *NetworkUpdateInput) (clie
 // buildNetworkUpdateIPAM 组装重建用的 IPAM（与创建同口径：各协议一条 Config）。
 func buildNetworkUpdateIPAM(next networkDraft) *network.IPAM {
 	cfg := []network.IPAMConfig{}
-	if next.IPv4 && next.IPv4Subnet != `` {
+	if next.IPv4 && strings.Compare(next.IPv4Subnet, ``) != 0 {
 		if sub, gw, err := parseSubnet(`IPv4`, next.IPv4Subnet, next.IPv4Gateway, false); err == nil {
 			cfg = append(cfg, network.IPAMConfig{Subnet: sub, Gateway: gw})
 		}
 	}
-	if next.IPv6 && next.IPv6Subnet != `` {
+	if next.IPv6 && strings.Compare(next.IPv6Subnet, ``) != 0 {
 		if sub, gw, err := parseSubnet(`IPv6`, next.IPv6Subnet, next.IPv6Gateway, true); err == nil {
 			cfg = append(cfg, network.IPAMConfig{Subnet: sub, Gateway: gw})
 		}
@@ -134,8 +134,8 @@ func networkUpdateChanged(draft, next networkDraft) bool {
 	}
 	return !sameSubnetText(draft.IPv4Subnet, next.IPv4Subnet, `IPv4`) ||
 		!sameSubnetText(draft.IPv6Subnet, next.IPv6Subnet, `IPv6`) ||
-		normalizeSubnetText(draft.IPv4Gateway, `IPv4`) != normalizeSubnetText(next.IPv4Gateway, `IPv4`) ||
-		normalizeSubnetText(draft.IPv6Gateway, `IPv6`) != normalizeSubnetText(next.IPv6Gateway, `IPv6`)
+		strings.Compare(normalizeSubnetText(draft.IPv4Gateway, `IPv4`), normalizeSubnetText(next.IPv4Gateway, `IPv4`)) != 0 ||
+		strings.Compare(normalizeSubnetText(draft.IPv6Gateway, `IPv6`), normalizeSubnetText(next.IPv6Gateway, `IPv6`)) != 0
 }
 
 // validateNetworkUpdate 校验改动后的组合是否可下发（错误信息指名具体字段）。
@@ -150,18 +150,18 @@ func validateNetworkUpdate(draft, next networkDraft, in *NetworkUpdateInput) err
 	if !next.IPv6 {
 		next.IPv6Subnet, next.IPv6Gateway = ``, ``
 	}
-	if next.IPv4Subnet != `` {
+	if strings.Compare(next.IPv4Subnet, ``) != 0 {
 		if _, _, err := parseSubnet(`IPv4`, next.IPv4Subnet, next.IPv4Gateway, false); err != nil {
 			return err
 		}
-	} else if next.IPv4Gateway != `` && subnetEdited(in) {
+	} else if strings.Compare(next.IPv4Gateway, ``) != 0 && subnetEdited(in) {
 		return fmt.Errorf(`IPv4 网关需在填写子网后设置`)
 	}
-	if next.IPv6Subnet != `` {
+	if strings.Compare(next.IPv6Subnet, ``) != 0 {
 		if _, _, err := parseSubnet(`IPv6`, next.IPv6Subnet, next.IPv6Gateway, true); err != nil {
 			return err
 		}
-	} else if next.IPv6Gateway != `` && subnetEdited(in) {
+	} else if strings.Compare(next.IPv6Gateway, ``) != 0 && subnetEdited(in) {
 		return fmt.Errorf(`IPv6 网关需在填写子网后设置`)
 	}
 	// 子网确实变了才要确认：只把 172.30.0.0/24 写成 172.30.0.0 不算改动，
@@ -180,16 +180,16 @@ func subnetEdited(in *NetworkUpdateInput) bool {
 
 // sameSubnetText 比较子网：先归一化（补默认位宽、掩成网络地址）再按文本比。
 func sameSubnetText(draft, next, label string) bool {
-	return normalizeSubnetText(draft, label) == normalizeSubnetText(next, label)
+	return strings.Compare(normalizeSubnetText(draft, label), normalizeSubnetText(next, label)) == 0
 }
 
 // normalizeSubnetText 子网归一化文本；空值或非法值原样返回（非法值由校验层报错）。
 func normalizeSubnetText(value, label string) string {
 	text := strings.TrimSpace(value)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return ``
 	}
-	prefix, err := parseSubnetPrefix(text, label == `IPv6`)
+	prefix, err := parseSubnetPrefix(text, strings.Compare(label, `IPv6`) == 0)
 	if err != nil {
 		return text
 	}
@@ -204,7 +204,7 @@ func kvListMap(list []ContainerCreateKV) map[string]string {
 	out := make(map[string]string, len(list))
 	for _, kv := range list {
 		key := strings.TrimSpace(kv.Key)
-		if key == `` {
+		if strings.Compare(key, ``) == 0 {
 			continue
 		}
 		out[key] = strings.TrimSpace(kv.Value)
@@ -218,7 +218,7 @@ func sameStringMap(a, b map[string]string) bool {
 		return false
 	}
 	for k, v := range a {
-		if bv, ok := b[k]; !ok || bv != v {
+		if bv, ok := b[k]; !ok || strings.Compare(bv, v) != 0 {
 			return false
 		}
 	}

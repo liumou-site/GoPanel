@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -29,7 +30,7 @@ func assertNames(t *testing.T, got []*storedata.InstalledView, want ...string) {
 		t.Fatalf("数量不符: got=%v want=%v", names, want)
 	}
 	for i := range want {
-		if names[i] != want[i] {
+		if strings.Compare(names[i], want[i]) != 0 {
 			t.Fatalf("顺序不符: got=%v want=%v", names, want)
 		}
 	}
@@ -129,7 +130,7 @@ func TestSortInstalledViews(t *testing.T) {
 	// 可升级优先，组内仍按安装时间倒序
 	sortInstalledViews(views, storedata.StoreInstalledSortUpgraded)
 	first := views[0].AppName
-	if first != "alpha" {
+	if strings.Compare(first, "alpha") != 0 {
 		t.Fatalf("可升级应用应排最前，实际 %s", first)
 	}
 }
@@ -144,7 +145,7 @@ func TestSortInstalledViewsStableKeys(t *testing.T) {
 	sortInstalledViews(views, storedata.StoreInstalledSortName)
 	// 空名回退标识 c；同名 Same 之间按标识 a → b
 	assertNames(t, views, "", "Same", "Same")
-	if views[1].Ident != "a" || views[2].Ident != "b" {
+	if strings.Compare(views[1].Ident, "a") != 0 || strings.Compare(views[2].Ident, "b") != 0 {
 		t.Fatalf("同名排序不确定: %s %s", views[1].Ident, views[2].Ident)
 	}
 
@@ -154,7 +155,7 @@ func TestSortInstalledViewsStableKeys(t *testing.T) {
 	}
 	sortInstalledViews(views, ``)
 	// 同刻按名称升序 → x 在 y 前
-	if views[0].Ident != "x" || views[1].Ident != "y" {
+	if strings.Compare(views[0].Ident, "x") != 0 || strings.Compare(views[1].Ident, "y") != 0 {
 		t.Fatalf("同刻排序不确定: %s %s", views[0].Ident, views[1].Ident)
 	}
 }
@@ -198,10 +199,10 @@ func TestInstalledQueryNormalize(t *testing.T) {
 	if q.Page != 1 || q.Size != 20 {
 		t.Fatalf("分页规范化异常: %d/%d", q.Page, q.Size)
 	}
-	if q.Keyword != "mysql" || q.Sort != storedata.StoreInstalledSortName {
+	if strings.Compare(q.Keyword, "mysql") != 0 || strings.Compare(q.Sort, storedata.StoreInstalledSortName) != 0 {
 		t.Fatalf("关键字/排序规范化异常: %q %q", q.Keyword, q.Sort)
 	}
-	if q.Category == nil || *q.Category != "数据库" {
+	if q.Category == nil || strings.Compare(*q.Category, "数据库") != 0 {
 		t.Fatalf("分类应去空白: %v", q.Category)
 	}
 	// 空白的筛选项归一为 nil，避免退化成 `col = ''` 的空筛选

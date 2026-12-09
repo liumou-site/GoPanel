@@ -53,7 +53,7 @@ func (s *StoreService) PreviewStoreChannelImageTag(app *storedata.App, channel s
 	ch := ResolveStoreChannel(spec, channel)
 	vars, _ := BuildStoreVars(spec, values, nil)
 	version := strings.TrimSpace(tag)
-	if version != `` {
+	if strings.Compare(version, ``) != 0 {
 		vars[builtinStoreVarPrefix+`APP_VERSION`] = version
 	}
 	// 与安装执行同源：独立镜像标签参数跟随安装版本，预览地址才与实际拉取一致
@@ -89,7 +89,7 @@ func storeUnresolvedVars(template string, vars map[string]string) []string {
 		}
 		seen[name] = true
 		value, ok := vars[name]
-		if !ok || strings.TrimSpace(value) == `` {
+		if !ok || strings.Compare(strings.TrimSpace(value), ``) == 0 {
 			unresolved = append(unresolved, name)
 			continue
 		}
@@ -115,7 +115,7 @@ func storeVarRefs(text string) []string {
 			break
 		}
 		name := strings.TrimSpace(rest[:end])
-		if name != `` && !seen[name] {
+		if strings.Compare(name, ``) != 0 && !seen[name] {
 			seen[name] = true
 			out = append(out, name)
 		}
@@ -138,7 +138,7 @@ func storeRelevantVars(template string, vars map[string]string) []StoreVariable 
 		}
 		seen[name] = true
 		value, ok := vars[name]
-		if !ok || strings.TrimSpace(value) == `` {
+		if !ok || strings.Compare(strings.TrimSpace(value), ``) == 0 {
 			continue
 		}
 		names = append(names, name)

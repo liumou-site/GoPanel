@@ -9,7 +9,7 @@ import (
 
 func (b *firewalldBackend) Remove(rule *firewalldata.Rule) error {
 	zone := rule.Zone
-	if zone == `` {
+	if strings.Compare(zone, ``) == 0 {
 		zone = b.defaultZone()
 	}
 	switch {
@@ -17,7 +17,7 @@ func (b *firewalldBackend) Remove(rule *firewalldata.Rule) error {
 		if _, err := b.runner.Output(b.cmd, `--zone`, zone, `--permanent`, `--remove-rich-rule=`+rule.Raw); err != nil {
 			return err
 		}
-	case rule.Source != `` && rule.Port == ``:
+	case strings.Compare(rule.Source, ``) != 0 && strings.Compare(rule.Port, ``) == 0:
 		if _, err := b.runner.Output(b.cmd, `--zone`, zone, `--permanent`, `--remove-source=`+rule.Source); err != nil {
 			return err
 		}

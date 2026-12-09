@@ -2,6 +2,7 @@ package certificate
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,7 +37,7 @@ func TestCertificate(t *testing.T) {
 		t.Fatalf("创建失败: %v", err)
 	}
 	got, err := repo.GetBy(&certificatedata.QueryRequest{Uuid: c.Uuid})
-	if err != nil || got.Name != "example.com" {
+	if err != nil || strings.Compare(got.Name, "example.com") != 0 {
 		t.Fatalf("查询异常: %v", err)
 	}
 	rows, total, err := repo.List(&certificatedata.QueryRequest{Keyword: "example", Page: 1, Size: 10})
@@ -73,11 +74,11 @@ func TestListExpiringAndNameMap(t *testing.T) {
 		t.Fatalf("到期查询异常: rows=%d err=%v", len(rows), err)
 	}
 	// 按到期时间升序：已过期的排在最前
-	if rows[0].Name != "expired" || rows[1].Name != "soon" {
+	if strings.Compare(rows[0].Name, "expired") != 0 || strings.Compare(rows[1].Name, "soon") != 0 {
 		t.Fatalf("到期排序异常: %s, %s", rows[0].Name, rows[1].Name)
 	}
 	limited, err := repo.ListExpiring(7, 1)
-	if err != nil || len(limited) != 1 || limited[0].Name != "expired" {
+	if err != nil || len(limited) != 1 || strings.Compare(limited[0].Name, "expired") != 0 {
 		t.Fatalf("条数限制异常: rows=%d err=%v", len(limited), err)
 	}
 
@@ -85,7 +86,7 @@ func TestListExpiringAndNameMap(t *testing.T) {
 	if err != nil || len(names) != len(cases) {
 		t.Fatalf("名称映射异常: len=%d err=%v", len(names), err)
 	}
-	if names[cases[2].Uuid] != "far" {
+	if strings.Compare(names[cases[2].Uuid], "far") != 0 {
 		t.Fatalf("名称映射内容异常: %q", names[cases[2].Uuid])
 	}
 }

@@ -33,19 +33,19 @@ func setupGuard(t *testing.T) (svc *Service, root, cfgPath string) {
 func TestRootPriority(t *testing.T) {
 	explicit := t.TempDir()
 	Configure(explicit)
-	if got := Root(); got != filepath.Clean(explicit) {
+	if got := Root(); strings.Compare(got, filepath.Clean(explicit)) != 0 {
 		t.Errorf("显式配置未生效: Root() = %q", got)
 	}
 	// 环境变量优先于显式配置
 	other := t.TempDir()
 	t.Setenv(EnvRoot, other)
 	ResetRoot()
-	if got := Root(); got != filepath.Clean(other) {
+	if got := Root(); strings.Compare(got, filepath.Clean(other)) != 0 {
 		t.Errorf("环境变量未优先: Root() = %q", got)
 	}
 	// 全部缺省 = 面板工作目录
 	ResetRoot()
-	if got := Root(); got == `` || !filepath.IsAbs(got) {
+	if got := Root(); strings.Compare(got, ``) == 0 || !filepath.IsAbs(got) {
 		t.Errorf("缺省根目录应为绝对路径的工作目录: Root() = %q", got)
 	}
 }
@@ -64,7 +64,7 @@ func TestResolveForWriteBlocksProtectedConfig(t *testing.T) {
 		t.Fatalf("子目录同名文件不应被拦截: %v", err)
 	}
 	// 读取配置文件允许（浏览 / 查看不受限）
-	if abs, err := svc.Resolve(`config.toml`); err != nil || abs != cfgPath {
+	if abs, err := svc.Resolve(`config.toml`); err != nil || strings.Compare(abs, cfgPath) != 0 {
 		t.Fatalf("读取受保护文件不应被拦截: abs = %q, err = %v", abs, err)
 	}
 }

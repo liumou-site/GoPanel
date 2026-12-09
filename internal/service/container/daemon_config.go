@@ -138,17 +138,17 @@ func writeDockerBase(merged map[string]any, in *DaemonConfig) {
 	} else {
 		delete(merged, `registry-mirrors`)
 	}
-	if in.CgroupDriver != `` {
+	if strings.Compare(in.CgroupDriver, ``) != 0 {
 		merged[`cgroup-driver`] = in.CgroupDriver
 	}
 	merged[`iptables`] = in.Iptables
 	merged[`live-restore`] = in.LiveRestore
-	if in.LogMaxSize != `` || in.LogMaxFile > 0 {
+	if strings.Compare(in.LogMaxSize, ``) != 0 || in.LogMaxFile > 0 {
 		logOpts, _ := merged[`log-opts`].(map[string]any)
 		if logOpts == nil {
 			logOpts = map[string]any{}
 		}
-		if in.LogMaxSize != `` {
+		if strings.Compare(in.LogMaxSize, ``) != 0 {
 			logOpts[`max-size`] = in.LogMaxSize
 		}
 		if in.LogMaxFile > 0 {
@@ -156,7 +156,7 @@ func writeDockerBase(merged map[string]any, in *DaemonConfig) {
 		}
 		merged[`log-opts`] = logOpts
 	}
-	if in.DataRoot != `` {
+	if strings.Compare(in.DataRoot, ``) != 0 {
 		merged[`data-root`] = in.DataRoot
 	} else {
 		delete(merged, `data-root`)
@@ -171,7 +171,7 @@ func writeDockerBase(merged map[string]any, in *DaemonConfig) {
 // 上一次重启的现场已经被覆盖了。
 func writeDockerRuntime(merged map[string]any, in *DaemonConfig) {
 	setOrDeleteString(merged, `storage-driver`, in.StorageDriver)
-	if in.DefaultAddressPool != `` {
+	if strings.Compare(in.DefaultAddressPool, ``) != 0 {
 		pool := map[string]any{`base`: in.DefaultAddressPool}
 		if in.DefaultAddressPoolSize > 0 {
 			pool[`size`] = in.DefaultAddressPoolSize
@@ -186,7 +186,7 @@ func writeDockerRuntime(merged map[string]any, in *DaemonConfig) {
 	if len(in.DefaultULimits) > 0 {
 		limits := map[string]any{}
 		for key, val := range in.DefaultULimits {
-			if strings.TrimSpace(val) == `` {
+			if strings.Compare(strings.TrimSpace(val), ``) == 0 {
 				continue
 			}
 			limits[key] = val
@@ -199,7 +199,7 @@ func writeDockerRuntime(merged map[string]any, in *DaemonConfig) {
 
 // setOrDeleteString 非空则写、空则删（避免在 daemon.json 里留下空字段）
 func setOrDeleteString(merged map[string]any, key, value string) {
-	if value != `` {
+	if strings.Compare(value, ``) != 0 {
 		merged[key] = value
 		return
 	}

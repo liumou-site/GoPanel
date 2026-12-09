@@ -15,7 +15,7 @@ func parseOctal(s string) (int64, error) {
 }
 
 // isLinux 当前宿主是否为 Linux。
-func isLinux() bool { return runtime.GOOS == `linux` }
+func isLinux() bool { return strings.Compare(runtime.GOOS, `linux`) == 0 }
 
 // percent 占比（总量为 0 时返回 0）。
 func percent(used, total uint64) float64 {
@@ -74,7 +74,7 @@ var networkFS = map[string]bool{
 // isPseudoDevice 是否为「不该进 fstab」的挂载源。
 func isPseudoDevice(device string) bool {
 	switch {
-	case device == ``, device == `none`, device == `nodev`:
+	case strings.Compare(device, ``) == 0, strings.Compare(device, `none`) == 0, strings.Compare(device, `nodev`) == 0:
 		return true
 	case strings.HasPrefix(device, `/dev/loop`):
 		return true // snap / loop 镜像，由各自运行时管理
@@ -90,7 +90,7 @@ func isPseudoDevice(device string) bool {
 // 同时保留 UUID= / LABEL= 原样（fstab 里这两种写法最常见）。
 func normalizeDevice(device string) string {
 	d := strings.TrimSpace(device)
-	if d == `` {
+	if strings.Compare(d, ``) == 0 {
 		return d
 	}
 	if strings.HasPrefix(d, `UUID=`) || strings.HasPrefix(d, `LABEL=`) ||

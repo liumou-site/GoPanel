@@ -46,15 +46,15 @@ func planStoreSyncs(mounts []StoreMount, workDir string, overrides map[string]st
 	notes := make([]string, 0)
 	for _, mount := range mounts {
 		from := strings.TrimSpace(mount.SyncFrom)
-		if from == `` {
+		if strings.Compare(from, ``) == 0 {
 			continue
 		}
 		container := strings.TrimSpace(mount.Container)
 		host := strings.TrimSpace(overrides[container])
-		if host == `` {
+		if strings.Compare(host, ``) == 0 {
 			host = strings.TrimSpace(mount.Host)
 		}
-		if host == `` {
+		if strings.Compare(host, ``) == 0 {
 			continue
 		}
 		dir := storeSyncDir(host, workDir)
@@ -104,7 +104,7 @@ func storeSyncRel(base, child string) (string, bool) {
 	if !pathContains(child, base) {
 		return ``, false
 	}
-	if child == base {
+	if strings.Compare(child, base) == 0 {
 		return ``, true
 	}
 	return strings.TrimPrefix(child, strings.TrimSuffix(base, `/`)+`/`), true
@@ -127,7 +127,7 @@ func applyStoreSyncs(workDir string, ops []StoreSyncOperation) (string, []string
 		}
 		detail := strings.TrimSpace(out)
 		msg := fmt.Sprintf(`从容器 %s 初始化 %s 失败: %v`, op.Source, op.Host, err)
-		if detail != `` {
+		if strings.Compare(detail, ``) != 0 {
 			msg += `（` + firstStoreOutputLine(detail) + `）`
 		}
 		if op.Required {
@@ -141,7 +141,7 @@ func applyStoreSyncs(workDir string, ops []StoreSyncOperation) (string, []string
 // firstStoreOutputLine 取命令输出的首条非空行（错误详情用，避免把整段日志塞进一行）
 func firstStoreOutputLine(out string) string {
 	for _, line := range strings.Split(out, "\n") {
-		if line = strings.TrimSpace(line); line != `` {
+		if line = strings.TrimSpace(line); strings.Compare(line, ``) != 0 {
 			return line
 		}
 	}

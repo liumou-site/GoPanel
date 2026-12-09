@@ -1,17 +1,20 @@
 package githubsite
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestSiteApplyDefaults(t *testing.T) {
 	empty := &Site{}
 	empty.ApplyDefaults()
-	if empty.Online != OnlineUnknown {
+	if strings.Compare(empty.Online, OnlineUnknown) != 0 {
 		t.Fatalf(`空在线状态应回填为 %q，实际 %q`, OnlineUnknown, empty.Online)
 	}
 
 	known := &Site{Online: OnlineOn}
 	known.ApplyDefaults()
-	if known.Online != OnlineOn {
+	if strings.Compare(known.Online, OnlineOn) != 0 {
 		t.Fatalf(`已有在线状态不应被覆盖: %q`, known.Online)
 	}
 }
@@ -59,7 +62,7 @@ func TestSiteAvailable(t *testing.T) {
 }
 
 func TestSiteTableName(t *testing.T) {
-	if got := (Site{}).TableName(); got != `github_accel_site` {
+	if got := (Site{}).TableName(); strings.Compare(got, `github_accel_site`) != 0 {
 		t.Fatalf(`表名错误: %q`, got)
 	}
 }

@@ -19,10 +19,10 @@ func TestParseSHA256SUMS(t *testing.T) {
 		"garbage line\n" +
 		"zzzz rootfs.squashfs\n"
 	sums := parseSHA256SUMS(body)
-	if got := sums[`rootfs.tar.xz`]; got != strings.ToLower(sum) {
+	if got := sums[`rootfs.tar.xz`]; strings.Compare(got, strings.ToLower(sum)) != 0 {
 		t.Fatalf(`rootfs 校验和解析错误: %q`, got)
 	}
-	if got := sums[`meta.tar.xz`]; got != strings.Repeat(`cd`, 32) {
+	if got := sums[`meta.tar.xz`]; strings.Compare(got, strings.Repeat(`cd`, 32)) != 0 {
 		t.Fatalf(`meta 校验和解析错误: %q`, got)
 	}
 	if _, ok := sums[`rootfs.squashfs`]; ok {
@@ -97,7 +97,7 @@ func TestFetchSHA256SUMS(t *testing.T) {
 	defer ts.Close()
 
 	sums, err := fetchSHA256SUMS(context.Background(), ts.URL, `/build`)
-	if err != nil || sums[`rootfs.tar.xz`] != sum {
+	if err != nil || strings.Compare(sums[`rootfs.tar.xz`], sum) != 0 {
 		t.Fatalf(`正常获取失败: sums=%v err=%v`, sums, err)
 	}
 	// 404 视为镜像站未提供：(nil, nil)。

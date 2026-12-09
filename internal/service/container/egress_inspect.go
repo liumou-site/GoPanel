@@ -27,7 +27,7 @@ func (s *Service) inspectEgressContainer(ref string) (RuntimeTarget, *container.
 // inspectEgressContainerInEngine 在指定引擎类型内定位容器；engine 为空表示全部。
 func (s *Service) inspectEgressContainerInEngine(engine, ref string) (RuntimeTarget, *container.InspectResponse, error) {
 	ref = strings.TrimSpace(ref)
-	if ref == `` {
+	if strings.Compare(ref, ``) == 0 {
 		return RuntimeTarget{}, nil, fmt.Errorf(`容器标识不能为空`)
 	}
 	engine = normalizeEgressEngine(engine)
@@ -42,7 +42,7 @@ func (s *Service) inspectEgressContainerInEngine(engine, ref string) (RuntimeTar
 		if !isLocalEgressEndpoint(target.Endpoint) {
 			continue
 		}
-		if engine != `` && normalizeEgressEngine(target.Kind) != engine {
+		if strings.Compare(engine, ``) != 0 && !strings.EqualFold(normalizeEgressEngine(target.Kind), engine) {
 			continue
 		}
 		cli, cerr := newClientAt(target.Endpoint)
@@ -56,7 +56,7 @@ func (s *Service) inspectEgressContainerInEngine(engine, ref string) (RuntimeTar
 			lastErr = ierr
 			continue
 		}
-		if foundInspect != nil && foundTarget.Endpoint != target.Endpoint {
+		if foundInspect != nil && strings.Compare(foundTarget.Endpoint, target.Endpoint) != 0 {
 			return RuntimeTarget{}, nil, errAmbiguousContainerRef
 		}
 		foundTarget, foundInspect = target, &res.Container
@@ -68,7 +68,7 @@ func (s *Service) inspectEgressContainerInEngine(engine, ref string) (RuntimeTar
 	if lastErr != nil {
 		return RuntimeTarget{}, nil, fmt.Errorf(`读取容器详情失败: %w`, lastErr)
 	}
-	if engine != `` {
+	if strings.Compare(engine, ``) != 0 {
 		return RuntimeTarget{}, nil, fmt.Errorf(`未找到可用的本地 %s 引擎`, egressEngineLabel(engine))
 	}
 	return RuntimeTarget{}, nil, fmt.Errorf(`未找到可用的本地容器引擎`)
@@ -76,7 +76,7 @@ func (s *Service) inspectEgressContainerInEngine(engine, ref string) (RuntimeTar
 
 // egressPolicyRef 优先使用当前容器 ID，避免容器改名后按旧名称找不到。
 func egressPolicyRef(policy containerdata.EgressPolicy) string {
-	if ref := strings.TrimSpace(policy.ContainerID); ref != `` {
+	if ref := strings.TrimSpace(policy.ContainerID); strings.Compare(ref, ``) != 0 {
 		return ref
 	}
 	return strings.TrimSpace(policy.ContainerName)
@@ -93,9 +93,9 @@ func (s *Service) ensureEgressSupported(target RuntimeTarget, cli *client.Client
 	}
 	mode := strings.ToLower(strings.TrimSpace(string(inspect.HostConfig.NetworkMode)))
 	switch {
-	case mode == `host`:
+	case strings.EqualFold(mode, `host`):
 		return fmt.Errorf(`%w: host 网络容器没有独立网络命名空间`, ErrEgressUnsupported)
-	case mode == `none`:
+	case strings.EqualFold(mode, `none`):
 		return fmt.Errorf(`%w: none 网络容器本身无法访问外部`, ErrEgressUnsupported)
 	case strings.HasPrefix(mode, `container:`):
 		return fmt.Errorf(`%w: 共享其他容器网络命名空间`, ErrEgressUnsupported)
@@ -106,7 +106,7 @@ func (s *Service) ensureEgressSupported(target RuntimeTarget, cli *client.Client
 	if inspectRunning(inspect) && (inspect.State == nil || inspect.State.Pid <= 0) {
 		return fmt.Errorf(`%w: 无法获取容器网络命名空间进程`, ErrEgressUnsupported)
 	}
-	if defaultEgressEngine(target.Kind) == egressEngineDocker && cli != nil {
+	if strings.EqualFold(defaultEgressEngine(target.Kind), egressEngineDocker) && cli != nil {
 		if err := validateEgressNetworks(context.Background(), cli, inspect); err != nil {
 			return err
 		}
@@ -141,7 +141,7 @@ func egressContainerIPs(inspect *container.InspectResponse) egressIPs {
 			addr := ep.IPAddress.Unmap()
 			if addr.Is4() {
 				s := addr.String()
-				if _, ok := seen4[s]; !ok && s != `` {
+				if _, ok := seen4[s]; !ok && strings.Compare(s, ``) != 0 {
 					seen4[s] = struct{}{}
 					out.v4 = append(out.v4, s)
 				}
@@ -151,7 +151,7 @@ func egressContainerIPs(inspect *container.InspectResponse) egressIPs {
 			addr := ep.GlobalIPv6Address.Unmap()
 			if addr.Is6() {
 				s := addr.String()
-				if _, ok := seen6[s]; !ok && s != `` {
+				if _, ok := seen6[s]; !ok && strings.Compare(s, ``) != 0 {
 					seen6[s] = struct{}{}
 					out.v6 = append(out.v6, s)
 				}
@@ -166,7 +166,7 @@ func validateEgressNetworks(ctx context.Context, cli *client.Client, inspect *co
 		return fmt.Errorf(`%w: 缺少网络配置`, ErrEgressUnsupported)
 	}
 	for name, ep := range inspect.NetworkSettings.Networks {
-		if ep == nil || strings.TrimSpace(ep.NetworkID) == `` {
+		if ep == nil || strings.Compare(strings.TrimSpace(ep.NetworkID), ``) == 0 {
 			return fmt.Errorf(`%w: 网络 %s 缺少 ID`, ErrEgressUnsupported, name)
 		}
 		res, err := cli.NetworkInspect(ctx, ep.NetworkID, client.NetworkInspectOptions{})
@@ -174,7 +174,7 @@ func validateEgressNetworks(ctx context.Context, cli *client.Client, inspect *co
 			return fmt.Errorf(`读取网络 %s 失败: %w`, name, err)
 		}
 		driver := strings.ToLower(strings.TrimSpace(res.Network.Driver))
-		if driver != `bridge` && driver != `nat` {
+		if strings.Compare(driver, `bridge`) != 0 && strings.Compare(driver, `nat`) != 0 {
 			return fmt.Errorf(`%w: 网络 %s 的驱动为 %s，仅支持 bridge`, ErrEgressUnsupported, name, driver)
 		}
 	}
@@ -204,7 +204,7 @@ func isLocalEgressEndpoint(endpoint string) bool {
 // 只在 Docker 分支执行，其他引擎使用 netns 规则。
 func (s *Service) validateEgressTarget(target RuntimeTarget, inspect *container.InspectResponse) error {
 	var cli *client.Client
-	if defaultEgressEngine(target.Kind) == egressEngineDocker {
+	if strings.EqualFold(defaultEgressEngine(target.Kind), egressEngineDocker) {
 		var err error
 		cli, err = newClientAt(target.Endpoint)
 		if err != nil {
@@ -221,7 +221,7 @@ func egressPolicyTags(policy *containerdata.EgressPolicy, engine, name string) [
 	out := make([]string, 0, 4)
 	appendTag := func(tag string) {
 		tag = strings.TrimSpace(tag)
-		if tag == `` {
+		if strings.Compare(tag, ``) == 0 {
 			return
 		}
 		if _, ok := seen[tag]; ok {
@@ -234,7 +234,7 @@ func egressPolicyTags(policy *containerdata.EgressPolicy, engine, name string) [
 		appendTag(policy.RuleTag)
 	}
 	appendTag(egressRuleTag(engine, name))
-	if defaultEgressEngine(engine) == egressEngineDocker {
+	if strings.EqualFold(defaultEgressEngine(engine), egressEngineDocker) {
 		appendTag(legacyEgressRuleTag(name))
 	}
 	return out
@@ -246,7 +246,7 @@ func normalizeEgressEngine(engine string) string {
 
 // defaultEgressEngine 把历史空值视为 Docker；用于落库与前端默认展示。
 func defaultEgressEngine(engine string) string {
-	if normalized := normalizeEgressEngine(engine); normalized != `` {
+	if normalized := normalizeEgressEngine(engine); strings.Compare(normalized, ``) != 0 {
 		return normalized
 	}
 	return egressEngineDocker

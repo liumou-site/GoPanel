@@ -50,19 +50,19 @@ func TestWriteFillsFields(t *testing.T) {
 		t.Fatalf("应写入 1 条，实际 %d", r.count())
 	}
 	m := r.rows[0]
-	if m.Category != ngingdata.OperationCategoryWrite {
+	if strings.Compare(m.Category, ngingdata.OperationCategoryWrite) != 0 {
 		t.Errorf("分类默认应为 write，实际 %q", m.Category)
 	}
-	if m.Action != ngingdata.OperationActionUnspecified {
+	if strings.Compare(m.Action, ngingdata.OperationActionUnspecified) != 0 {
 		t.Errorf("动作默认应为 other，实际 %q", m.Action)
 	}
-	if m.Method != `POST` {
+	if strings.Compare(m.Method, `POST`) != 0 {
 		t.Errorf("方法应转大写，实际 %q", m.Method)
 	}
-	if m.Success != `Y` {
+	if strings.Compare(m.Success, `Y`) != 0 {
 		t.Errorf("201 应记成功，实际 %q", m.Success)
 	}
-	if m.Day == `` || m.Created == 0 {
+	if strings.Compare(m.Day, ``) == 0 || m.Created == 0 {
 		t.Errorf("日期与创建时间必须补齐: day=%q created=%d", m.Day, m.Created)
 	}
 }
@@ -70,7 +70,7 @@ func TestWriteFillsFields(t *testing.T) {
 func TestWriteFailureFlag(t *testing.T) {
 	s, r := newTestService()
 	s.Write(Entry{Method: `DELETE`, Path: `/api/proxy/1`, Status: 500})
-	if r.rows[0].Success != `N` {
+	if strings.Compare(r.rows[0].Success, `N`) != 0 {
 		t.Errorf("500 应记失败，实际 %q", r.rows[0].Success)
 	}
 }
@@ -122,7 +122,7 @@ func TestWriteRepoErrorDoesNotPanic(t *testing.T) {
 func TestSuccessFlag(t *testing.T) {
 	cases := map[int]string{200: `Y`, 204: `Y`, 302: `Y`, 400: `N`, 401: `N`, 500: `N`}
 	for status, want := range cases {
-		if got := successFlag(status); got != want {
+		if got := successFlag(status); strings.Compare(got, want) != 0 {
 			t.Errorf("status=%d 期望 %q，实际 %q", status, want, got)
 		}
 	}

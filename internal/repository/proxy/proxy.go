@@ -6,6 +6,7 @@ package proxy
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
@@ -208,31 +209,31 @@ func buildProxyQuery(db *gorm.DB, query *proxydata.QueryRequest) *gorm.DB {
 	if query == nil {
 		return tx
 	}
-	if query.Uuid != `` {
+	if strings.Compare(query.Uuid, ``) != 0 {
 		tx = tx.Where(`uuid = ?`, query.Uuid)
 	}
 	if query.ID != nil {
 		tx = tx.Where(`id = ?`, *query.ID)
 	}
-	if query.Name != nil && *query.Name != `` {
+	if query.Name != nil && strings.Compare(*query.Name, ``) != 0 {
 		tx = tx.Where(`name = ?`, *query.Name)
 	}
-	if query.Type != nil && *query.Type != `` {
+	if query.Type != nil && strings.Compare(*query.Type, ``) != 0 {
 		tx = tx.Where(`type = ?`, *query.Type)
 	}
-	if query.Status != nil && *query.Status != `` {
+	if query.Status != nil && strings.Compare(*query.Status, ``) != 0 {
 		tx = tx.Where(`status = ?`, *query.Status)
 	}
-	if query.LikeName != `` {
+	if strings.Compare(query.LikeName, ``) != 0 {
 		tx = tx.Where(`name LIKE ?`, `%`+query.LikeName+`%`)
 	}
-	if query.LikeDomain != `` {
+	if strings.Compare(query.LikeDomain, ``) != 0 {
 		tx = tx.Where(`domain LIKE ?`, `%`+query.LikeDomain+`%`)
 	}
-	if query.DeployTarget != nil && *query.DeployTarget != `` {
+	if query.DeployTarget != nil && strings.Compare(*query.DeployTarget, ``) != 0 {
 		tx = tx.Where(`deploy_target = ?`, *query.DeployTarget)
 	}
-	if query.ConfFile != nil && *query.ConfFile != `` {
+	if query.ConfFile != nil && strings.Compare(*query.ConfFile, ``) != 0 {
 		tx = tx.Where(`conf_file = ?`, *query.ConfFile)
 	}
 	return tx

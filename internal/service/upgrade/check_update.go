@@ -9,6 +9,7 @@ package upgrade
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
@@ -45,10 +46,10 @@ func (s *Service) CheckAndDownload() (upgradedata.Info, bool, error) {
 // 通道禁用（GOPANEL_UPGRADE_DISABLED）或解析不出附件时如实报错，不做猜测。
 func (s *Service) CheckAndDownloadForce() (upgradedata.Info, bool, error) {
 	info := s.Check()
-	if info.LatestVersion == `` {
+	if strings.Compare(info.LatestVersion, ``) == 0 {
 		return info, false, fmt.Errorf(`无法解析当前通道的最新版本：%s`, info.Message)
 	}
-	if info.DownloadURL == `` {
+	if strings.Compare(info.DownloadURL, ``) == 0 {
 		return info, false, fmt.Errorf(
 			`当前部署方式（%s）没有可用的发布附件，无法在线重装，请到发布页手动下载：%s`,
 			info.Method, info.ReleaseURL)
@@ -66,7 +67,7 @@ func (s *Service) CheckAndDownloadForce() (upgradedata.Info, bool, error) {
 
 // shouldDownload 该检查结果是否需要下载升级包
 func (s *Service) shouldDownload(info upgradedata.Info) bool {
-	if !info.HasUpdate || info.Ignored || info.DownloadURL == `` {
+	if !info.HasUpdate || info.Ignored || strings.Compare(info.DownloadURL, ``) == 0 {
 		// 已是最新 / 被忽略 / 无可用附件（manual 形态）：只提示不下载
 		return false
 	}
@@ -116,7 +117,7 @@ func (s *Service) ClearPending() bool {
 	s.pendingPath = ``
 	s.progress = upgradedata.Progress{Status: statusIdle, Message: `已取消待生效的升级包`}
 	s.mu.Unlock()
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return false
 	}
 	if err := os.Remove(path); err != nil {

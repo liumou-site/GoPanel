@@ -26,13 +26,13 @@ func withRoots(t *testing.T, entries map[string]string) map[string]string {
 
 // 相对子路径正常拼接；../ 逃逸与绝对形态越界一律拒绝。
 func TestOpenRejectsEscape(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("依赖 POSIX 绝对路径与符号链接语义（目标环境 Linux），Windows 下跳过")
 	}
 	root := t.TempDir()
 	dirs := withRoots(t, map[string]string{DirConfig: root})
 	got, err := Open(dirs[DirConfig], `conf/app.conf`)
-	if err != nil || got != filepath.Join(root, `conf`, `app.conf`) {
+	if err != nil || strings.Compare(got, filepath.Join(root, `conf`, `app.conf`)) != 0 {
 		t.Fatalf("合法子路径应拼接成功: %q, %v", got, err)
 	}
 	for _, sub := range []string{`../escape`, `a/../../b`, `/etc/passwd`, `/tmp`, `..`} {
@@ -41,7 +41,7 @@ func TestOpenRejectsEscape(t *testing.T) {
 		}
 	}
 	// 绝对形态落在 root 之内时等价于相对形态
-	if got, err := Open(dirs[DirConfig], filepath.Join(root, `conf`)); err != nil || got != filepath.Join(root, `conf`) {
+	if got, err := Open(dirs[DirConfig], filepath.Join(root, `conf`)); err != nil || strings.Compare(got, filepath.Join(root, `conf`)) != 0 {
 		t.Fatalf("root 内绝对路径应放行: %q, %v", got, err)
 	}
 }
@@ -71,7 +71,7 @@ func TestResolveExistingRejectsSymlinkEscape(t *testing.T) {
 	if err := os.WriteFile(inside, []byte(`k`), 0o600); err != nil {
 		t.Fatalf("准备文件失败: %v", err)
 	}
-	if got, err := ResolveExisting(dirs[DirData], `ok.txt`); err != nil || got != inside {
+	if got, err := ResolveExisting(dirs[DirData], `ok.txt`); err != nil || strings.Compare(got, inside) != 0 {
 		t.Fatalf("root 内文件应放行: %q, %v", got, err)
 	}
 }
@@ -101,15 +101,15 @@ func TestResolveParentRejectsSymlinkDirEscape(t *testing.T) {
 func TestDirFallback(t *testing.T) {
 	Configure(map[string]string{})
 	dir := Dir(DirConfig)
-	if dir == `` || !filepath.IsAbs(dir) {
+	if strings.Compare(dir, ``) == 0 || !filepath.IsAbs(dir) {
 		t.Fatalf("未注入时 Dir(%q) = %q，应为绝对路径", DirConfig, dir)
 	}
 	root := t.TempDir()
 	withRoots(t, map[string]string{DirConfig: root})
-	if got := Dir(DirConfig); got != root {
+	if got := Dir(DirConfig); strings.Compare(got, root) != 0 {
 		t.Fatalf("Dir(%q) = %q, want %q", DirConfig, got, root)
 	}
-	if got := Dir(`不存在`); got == `` || !filepath.IsAbs(got) {
+	if got := Dir(`不存在`); strings.Compare(got, ``) == 0 || !filepath.IsAbs(got) {
 		t.Fatalf("未知目录名应兜底为绝对路径: %q", got)
 	}
 }
@@ -135,7 +135,7 @@ func TestRootsCopy(t *testing.T) {
 	withRoots(t, map[string]string{DirData: root})
 	got := Roots()
 	got[DirData] = `/tmp`
-	if Dir(DirData) != root {
+	if strings.Compare(Dir(DirData), root) != 0 {
 		t.Fatal("Roots 返回值应为副本")
 	}
 	if !strings.HasPrefix(Dir(DirData), root) {

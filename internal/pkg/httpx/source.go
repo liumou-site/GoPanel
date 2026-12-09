@@ -63,7 +63,7 @@ func currentProxy() *url.URL {
 // resolveProxyLocked 从 KV（回退环境变量）解析代理配置（调用方已持写锁）。
 func resolveProxyLocked() {
 	proxyRaw, proxyParsed = ``, nil
-	if raw := loadRawProxy(); raw != `` {
+	if raw := loadRawProxy(); strings.Compare(raw, ``) != 0 {
 		if u, err := ParseProxyURL(raw); err == nil {
 			proxyRaw, proxyParsed = raw, u
 		}

@@ -3,6 +3,7 @@
 package container
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -34,7 +35,7 @@ func TestBuildNetworkCreateOptions(t *testing.T) {
 				}
 				return
 			}
-			if opts.Driver != `bridge` {
+			if strings.Compare(opts.Driver, `bridge`) != 0 {
 				t.Fatalf("驱动应为 bridge: %q", opts.Driver)
 			}
 			if opts.EnableIPv4 == nil || !*opts.EnableIPv4 {
@@ -74,22 +75,22 @@ func TestBuildNetworkCreateOptionsDualStack(t *testing.T) {
 	if opts.IPAM == nil || len(opts.IPAM.Config) != 2 {
 		t.Fatalf("IPAM 应含两条子网配置: %+v", opts.IPAM)
 	}
-	if got := opts.IPAM.Config[0].Subnet.String(); got != `172.30.0.0/16` {
+	if got := opts.IPAM.Config[0].Subnet.String(); strings.Compare(got, `172.30.0.0/16`) != 0 {
 		t.Fatalf("IPv4 子网错误: %s", got)
 	}
-	if got := opts.IPAM.Config[0].Gateway.String(); got != `172.30.0.1` {
+	if got := opts.IPAM.Config[0].Gateway.String(); strings.Compare(got, `172.30.0.1`) != 0 {
 		t.Fatalf("IPv4 网关错误: %s", got)
 	}
-	if got := opts.IPAM.Config[1].Subnet.String(); got != `fd00:abcd::/64` {
+	if got := opts.IPAM.Config[1].Subnet.String(); strings.Compare(got, `fd00:abcd::/64`) != 0 {
 		t.Fatalf("IPv6 子网错误: %s", got)
 	}
-	if got := opts.IPAM.Config[1].Gateway.String(); got != `fd00:abcd::1` {
+	if got := opts.IPAM.Config[1].Gateway.String(); strings.Compare(got, `fd00:abcd::1`) != 0 {
 		t.Fatalf("IPv6 网关错误: %s", got)
 	}
-	if opts.Options[`com.docker.network.bridge.name`] != `br-dual` {
+	if strings.Compare(opts.Options[`com.docker.network.bridge.name`], `br-dual`) != 0 {
 		t.Fatalf("驱动选项未透传: %+v", opts.Options)
 	}
-	if opts.Labels[`env`] != `prod` {
+	if strings.Compare(opts.Labels[`env`], `prod`) != 0 {
 		t.Fatalf("标签未透传: %+v", opts.Labels)
 	}
 }
@@ -124,7 +125,7 @@ func TestBuildNetworkCreateOptionsSubnetMasked(t *testing.T) {
 	if err != nil {
 		t.Fatalf("应通过: %v", err)
 	}
-	if got := opts.IPAM.Config[0].Subnet.String(); got != `172.30.0.0/16` {
+	if got := opts.IPAM.Config[0].Subnet.String(); strings.Compare(got, `172.30.0.0/16`) != 0 {
 		t.Fatalf("子网未掩码: %s", got)
 	}
 }
@@ -145,10 +146,10 @@ func TestBuildNetworkCreateOptionsSubnetDefaultBits(t *testing.T) {
 	if opts.IPAM == nil || len(opts.IPAM.Config) != 2 {
 		t.Fatalf("IPAM 应含两条子网配置: %+v", opts.IPAM)
 	}
-	if got := opts.IPAM.Config[0].Subnet.String(); got != `172.30.0.0/24` {
+	if got := opts.IPAM.Config[0].Subnet.String(); strings.Compare(got, `172.30.0.0/24`) != 0 {
 		t.Fatalf("IPv4 未补 /24: %s", got)
 	}
-	if got := opts.IPAM.Config[1].Subnet.String(); got != `fd00:abcd::/64` {
+	if got := opts.IPAM.Config[1].Subnet.String(); strings.Compare(got, `fd00:abcd::/64`) != 0 {
 		t.Fatalf("IPv6 未补 /64: %s", got)
 	}
 }
@@ -181,7 +182,7 @@ func TestBuildNetworkCreateOptionsSubnetDefaultBitsMasked(t *testing.T) {
 	if err != nil {
 		t.Fatalf("应通过: %v", err)
 	}
-	if got := opts.IPAM.Config[0].Subnet.String(); got != `10.20.30.0/24` {
+	if got := opts.IPAM.Config[0].Subnet.String(); strings.Compare(got, `10.20.30.0/24`) != 0 {
 		t.Fatalf("未按 /24 掩码: %s", got)
 	}
 }
@@ -200,7 +201,7 @@ func TestBuildNetworkCreateOptionsIPv4Disabled(t *testing.T) {
 	if opts.EnableIPv6 == nil || !*opts.EnableIPv6 {
 		t.Fatalf("IPv6 应启用")
 	}
-	if opts.IPAM == nil || len(opts.IPAM.Config) != 1 || opts.IPAM.Config[0].Subnet.String() != `fd00::/64` {
+	if opts.IPAM == nil || len(opts.IPAM.Config) != 1 || strings.Compare(opts.IPAM.Config[0].Subnet.String(), `fd00::/64`) != 0 {
 		t.Fatalf("IPv6 子网配置错误: %+v", opts.IPAM)
 	}
 }
@@ -252,14 +253,14 @@ func TestBuildEndpointSettings(t *testing.T) {
 			if ep == nil {
 				t.Fatalf("应有端点配置")
 			}
-			if tc.name == `仅别名` {
-				if len(ep.Aliases) != 2 || ep.Aliases[0] != `web` || ep.Aliases[1] != `api` {
+			if strings.Compare(tc.name, `仅别名`) == 0 {
+				if len(ep.Aliases) != 2 || strings.Compare(ep.Aliases[0], `web`) != 0 || strings.Compare(ep.Aliases[1], `api`) != 0 {
 					t.Fatalf("别名未归一化: %v", ep.Aliases)
 				}
 			}
-			if tc.name == `静态双栈` {
-				if ep.IPAMConfig == nil || ep.IPAMConfig.IPv4Address.String() != `172.30.0.5` ||
-					ep.IPAMConfig.IPv6Address.String() != `fd00::5` {
+			if strings.Compare(tc.name, `静态双栈`) == 0 {
+				if ep.IPAMConfig == nil || strings.Compare(ep.IPAMConfig.IPv4Address.String(), `172.30.0.5`) != 0 ||
+					strings.Compare(ep.IPAMConfig.IPv6Address.String(), `fd00::5`) != 0 {
 					t.Fatalf("静态地址错误: %+v", ep.IPAMConfig)
 				}
 			}

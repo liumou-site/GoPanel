@@ -38,7 +38,7 @@ func TestBuildUpstreamAlert(t *testing.T) {
 	groupOff := buildUpstreamAlert(preUp(`on`, 1000),
 		&UpstreamCheckResult{Online: `off`, Nodes: []NodeCheckResult{checkNode(node1Uuid, `off`, `connection refused`)}},
 		[]*upstreamdata.Node{preNode(node1Uuid, `on`, 1000)})
-	if !groupOff.ok || groupOff.level != `error` || !strings.Contains(groupOff.title, `上游离线`) {
+	if !groupOff.ok || strings.Compare(groupOff.level, `error`) != 0 || !strings.Contains(groupOff.title, `上游离线`) {
 		t.Errorf("组整体离线应为 error 通知: %+v", groupOff)
 	}
 	if !strings.Contains(groupOff.content, `connection refused`) {
@@ -49,7 +49,7 @@ func TestBuildUpstreamAlert(t *testing.T) {
 	groupOn := buildUpstreamAlert(preUp(`off`, 1000),
 		&UpstreamCheckResult{Online: `on`, Nodes: []NodeCheckResult{checkNode(node1Uuid, `on`, ``)}},
 		[]*upstreamdata.Node{preNode(node1Uuid, `off`, 1000)})
-	if !groupOn.ok || groupOn.level != `info` || !strings.Contains(groupOn.title, `上游恢复`) {
+	if !groupOn.ok || strings.Compare(groupOn.level, `info`) != 0 || !strings.Contains(groupOn.title, `上游恢复`) {
 		t.Errorf("组整体恢复应为 info 通知: %+v", groupOn)
 	}
 
@@ -57,7 +57,7 @@ func TestBuildUpstreamAlert(t *testing.T) {
 	nodeOff := buildUpstreamAlert(preUp(`on`, 1000),
 		&UpstreamCheckResult{Online: `on`, Nodes: []NodeCheckResult{checkNode(node1Uuid, `off`, `timeout`), checkNode(node2Uuid, `on`, ``)}},
 		[]*upstreamdata.Node{preNode(node1Uuid, `on`, 1000), preNode(node2Uuid, `on`, 1000)})
-	if !nodeOff.ok || nodeOff.level != `warn` || !strings.Contains(nodeOff.title, `节点离线`) {
+	if !nodeOff.ok || strings.Compare(nodeOff.level, `warn`) != 0 || !strings.Contains(nodeOff.title, `节点离线`) {
 		t.Errorf("节点降级应为 warn 通知: %+v", nodeOff)
 	}
 

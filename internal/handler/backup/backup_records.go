@@ -107,7 +107,7 @@ func (h *Handler) RecordDownload(c *gin.Context) {
 		return
 	}
 	name := rec.FileName
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = filepath.Base(localPath)
 	}
 	c.FileAttachment(localPath, name)

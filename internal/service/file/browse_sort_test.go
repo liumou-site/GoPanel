@@ -1,6 +1,7 @@
 package file
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -47,7 +48,7 @@ func TestSortEntriesDescending(t *testing.T) {
 		sortEntries(list, c.sortBy, c.desc)
 		got := names(list)
 		for i := range c.want {
-			if got[i] != c.want[i] {
+			if strings.Compare(got[i], c.want[i]) != 0 {
 				t.Fatalf(`sortBy=%q desc=%v 期望 %v，实际 %v`, c.sortBy, c.desc, c.want, got)
 			}
 		}

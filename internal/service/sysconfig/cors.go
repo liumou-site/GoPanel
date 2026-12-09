@@ -141,7 +141,7 @@ func loadCORSOverride() *corsdata.Config {
 // readCORSOverride 从 KV 读取原始 JSON（数据库未就绪/无记录/解析失败均返回 nil）
 func readCORSOverride() *corsdata.Config {
 	raw, ok, err := kvrepo.New().GetValue(corsKVType, corsKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return nil
 	}
 	cfg := &corsdata.Config{}
@@ -179,7 +179,7 @@ func normalizeCORS(c *corsdata.Config) {
 // 中间件会回显具体 Origin，仍可携带凭证）
 func containsWildcardOrigin(origins []string) bool {
 	for _, o := range origins {
-		if o == `*` {
+		if strings.Compare(o, `*`) == 0 {
 			return true
 		}
 	}
@@ -190,7 +190,7 @@ func containsWildcardOrigin(origins []string) bool {
 func cleanCORSList(items []string) []string {
 	out := make([]string, 0, len(items))
 	for _, item := range items {
-		if trimmed := strings.TrimSpace(item); trimmed != `` {
+		if trimmed := strings.TrimSpace(item); strings.Compare(trimmed, ``) != 0 {
 			out = append(out, trimmed)
 		}
 	}

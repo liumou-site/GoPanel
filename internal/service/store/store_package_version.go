@@ -13,11 +13,11 @@ import (
 //   - ${STORE_APP_VERSION_CORE}：去前导 v 的核心版本（0.3.2），用于资产文件名；
 //   - 没有占位符时沿用二进制链路的硬编码版本段改写，保持描述兼容性。
 func storePackageResolveVersion(value, specVersion, tagVersion string) string {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return value
 	}
 	effective := specVersion
-	if tagVersion != `` {
+	if strings.Compare(tagVersion, ``) != 0 {
 		effective = tagVersion
 	}
 	core := strings.TrimPrefix(strings.TrimPrefix(effective, `v`), `V`)
@@ -55,7 +55,7 @@ func storePackageRPMArch() string {
 
 // storePackageManager 返回本地安装包格式对应的包管理器名。
 func storePackageManager(format string) string {
-	if format == PackageFormatRpm {
+	if strings.Compare(format, PackageFormatRpm) == 0 {
 		return `rpm`
 	}
 	return `dpkg`
@@ -63,7 +63,7 @@ func storePackageManager(format string) string {
 
 // storePackageFile 返回安装包落盘文件名。
 func storePackageFile(format string) string {
-	if format == PackageFormatRpm {
+	if strings.Compare(format, PackageFormatRpm) == 0 {
 		return `package.rpm`
 	}
 	return `package.deb`

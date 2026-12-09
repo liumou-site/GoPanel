@@ -93,7 +93,7 @@ func (h *Handler) Ignore(c *gin.Context) {
 		return
 	}
 	version := strings.TrimSpace(req.Version)
-	if version == `` {
+	if strings.Compare(version, ``) == 0 {
 		response.BadRequest(c, "版本号不能为空")
 		return
 	}
@@ -139,9 +139,9 @@ func (h *Handler) Download(c *gin.Context) {
 	}
 	_ = c.ShouldBindJSON(&req)
 	url := strings.TrimSpace(req.URL)
-	if url == `` {
+	if strings.Compare(url, ``) == 0 {
 		info := h.svc.Check()
-		if !info.HasUpdate || info.DownloadURL == `` {
+		if !info.HasUpdate || strings.Compare(info.DownloadURL, ``) == 0 {
 			response.BadRequest(c, "没有可下载的新版本（"+info.Message+"）")
 			return
 		}

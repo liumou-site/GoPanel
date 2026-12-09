@@ -19,10 +19,10 @@ func TestMysqlArgvAndEnv(t *testing.T) {
 	if strings.Contains(joined, `p@ss word`) {
 		t.Fatalf("密码不得进 argv，实际 %q", joined)
 	}
-	if joined != `-h 10.0.0.7 -P 3307 -u root app` {
+	if strings.Compare(joined, `-h 10.0.0.7 -P 3307 -u root app`) != 0 {
 		t.Fatalf("MySQL 参数不符，实际 %q", joined)
 	}
-	if len(p.CliEnv) != 1 || p.CliEnv[0] != `MYSQL_PWD=p@ss word` {
+	if len(p.CliEnv) != 1 || strings.Compare(p.CliEnv[0], `MYSQL_PWD=p@ss word`) != 0 {
 		t.Fatalf("密码应经 MYSQL_PWD 传递，实际 %v", p.CliEnv)
 	}
 }
@@ -31,10 +31,10 @@ func TestRedisArgvUsesAuthEnv(t *testing.T) {
 	p := &terminalParams{Type: `redis`}
 	p.CliPath = `redis-cli`
 	applyHostCliArgs(p, hostConn{dbType: `redis`, host: `127.0.0.1`, port: 6379, pass: `secret`})
-	if strings.Join(p.CliArgs, ` `) != `-h 127.0.0.1 -p 6379` {
+	if strings.Compare(strings.Join(p.CliArgs, ` `), `-h 127.0.0.1 -p 6379`) != 0 {
 		t.Fatalf("Redis 参数不符，实际 %v", p.CliArgs)
 	}
-	if len(p.CliEnv) != 1 || p.CliEnv[0] != `REDISCLI_AUTH=secret` {
+	if len(p.CliEnv) != 1 || strings.Compare(p.CliEnv[0], `REDISCLI_AUTH=secret`) != 0 {
 		t.Fatalf("Redis 密码应经 REDISCLI_AUTH 传递，实际 %v", p.CliEnv)
 	}
 }

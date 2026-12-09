@@ -58,7 +58,7 @@ func randomUsername() (string, error) {
 
 // randomString 从字符集中取 n 个随机字符（crypto/rand，掩码拒绝采样避免取模偏差）。
 func randomString(alphabet string, n int) (string, error) {
-	if n <= 0 || alphabet == `` {
+	if n <= 0 || strings.Compare(alphabet, ``) == 0 {
 		return ``, fmt.Errorf("randomString: 非法参数 n=%d", n)
 	}
 	mask := 1
@@ -91,15 +91,15 @@ type passwordOptions struct {
 
 // passwordRequested 是否请求了密码重置（命令行或环境变量任一命中）。
 func passwordRequested(cli Options) bool {
-	return cli.ResetPW || strings.TrimSpace(os.Getenv(envResetPassword)) != ""
+	return cli.ResetPW || strings.Compare(strings.TrimSpace(os.Getenv(envResetPassword)), "") != 0
 }
 
 // passwordOptionsOf 合并命令行与环境变量来源（命令行优先）。
 func passwordOptionsOf(cli Options) passwordOptions {
-	if cli.ResetPWValue != "" {
+	if strings.Compare(cli.ResetPWValue, "") != 0 {
 		return passwordOptions{spec: cli.ResetPWValue}
 	}
-	if value := strings.TrimSpace(os.Getenv(envResetPassword)); value != "" && !EnvBoolValue(value) {
+	if value := strings.TrimSpace(os.Getenv(envResetPassword)); strings.Compare(value, "") != 0 && !EnvBoolValue(value) {
 		return passwordOptions{spec: value}
 	}
 	return passwordOptions{}
@@ -109,7 +109,7 @@ func passwordOptionsOf(cli Options) passwordOptions {
 // 按第一个冒号拆分（密码本身可含冒号）；冒号前为空时整体视为密码。
 func splitPasswordSpec(spec string) (username, password string) {
 	before, after, found := strings.Cut(spec, ":")
-	if !found || strings.TrimSpace(before) == "" {
+	if !found || strings.Compare(strings.TrimSpace(before), "") == 0 {
 		return "", strings.TrimSpace(spec)
 	}
 	return strings.TrimSpace(before), strings.TrimSpace(after)
@@ -187,7 +187,7 @@ func runPasswordCommand(confFile string, opts passwordOptions) int {
 // 空库会在创建失败时给出安装向导提示。
 func runPassword(cfg *config.Config, opts passwordOptions) int {
 	username, password := splitPasswordSpec(opts.spec)
-	specifiedUser := username != ``
+	specifiedUser := strings.Compare(username, ``) != 0
 
 	db, err := store.Open(cfg.DB)
 	if err != nil {
@@ -214,7 +214,7 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 		// 主要适配「面板已完成初始化、但用户被直接从数据库删除」——此时安装
 		// 向导不会再次出现，命令行是唯一出口；未指定用户名时随机生成一个。
 		created = true
-		if username == `` {
+		if strings.Compare(username, ``) == 0 {
 			if username, err = randomUsername(); err != nil {
 				_, _ = fmt.Fprintf(os.Stdout, "生成随机用户名失败：%v\n", err)
 				return 0
@@ -227,7 +227,7 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 	}
 
 	// 未指定新密码时生成随机密码
-	if password == "" {
+	if strings.Compare(password, "") == 0 {
 		password, err = generateRandomPassword()
 		if err != nil {
 			_, _ = fmt.Fprintf(os.Stdout, "生成随机密码失败：%v\n", err)
@@ -273,7 +273,7 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 	_, _ = fmt.Fprintln(os.Stdout, "后台密码已重置，请使用以下账号重新登录：")
 	_, _ = fmt.Fprintf(os.Stdout, "用户名: %s\n", target.Username)
 	_, _ = fmt.Fprintf(os.Stdout, "新密码: %s\n", password)
-	if target.Disabled == `Y` {
+	if strings.EqualFold(target.Disabled, `Y`) {
 		_, _ = fmt.Fprintf(os.Stdout, "注意: 该账号当前处于禁用状态，请先在数据库中恢复或由其他管理员启用\n")
 	}
 	_, _ = fmt.Fprintln(os.Stdout, "提示: 请妥善保管新密码；登录地址与安全入口保持不变")
@@ -282,7 +282,7 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 
 // resolveResetTarget 确定重置目标：指定用户名时精确查找，否则取创始人（最早创建的用户）。
 func resolveResetTarget(repo *user.Repo, username string) (*ngingdata.User, error) {
-	if username != "" {
+	if strings.Compare(username, "") != 0 {
 		u, err := repo.GetByUsername(username)
 		if err != nil {
 			return nil, fmt.Errorf("用户 %q 不存在", username)

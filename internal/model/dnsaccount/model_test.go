@@ -1,6 +1,9 @@
 package dnsaccount
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestDefaultCertChannel(t *testing.T) {
 	cases := []struct {
@@ -14,7 +17,7 @@ func TestDefaultCertChannel(t *testing.T) {
 		{"", CertProviderACME},
 	}
 	for _, tc := range cases {
-		if got := DefaultCertChannel(tc.provider); got != tc.want {
+		if got := DefaultCertChannel(tc.provider); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("DefaultCertChannel(%q) = %q，期望 %q", tc.provider, got, tc.want)
 		}
 	}
@@ -46,12 +49,12 @@ func TestValidCertProvider(t *testing.T) {
 func TestAccountApplyDefaults(t *testing.T) {
 	m := &Account{}
 	m.ApplyDefaults()
-	if m.Enabled != "on" || m.CertProvider != CertProviderACME || m.ConnStatus != "unknown" {
+	if strings.Compare(m.Enabled, "on") != 0 || strings.Compare(m.CertProvider, CertProviderACME) != 0 || strings.Compare(m.ConnStatus, "unknown") != 0 {
 		t.Fatalf("Account.ApplyDefaults() = %+v", m)
 	}
 	custom := &Account{Enabled: "off", CertProvider: ProviderAliyun, ConnStatus: "ok"}
 	custom.ApplyDefaults()
-	if custom.Enabled != "off" || custom.CertProvider != ProviderAliyun || custom.ConnStatus != "ok" {
+	if strings.Compare(custom.Enabled, "off") != 0 || strings.Compare(custom.CertProvider, ProviderAliyun) != 0 || strings.Compare(custom.ConnStatus, "ok") != 0 {
 		t.Fatalf("已有值被覆盖：%+v", custom)
 	}
 }

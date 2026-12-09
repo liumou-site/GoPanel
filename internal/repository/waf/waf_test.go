@@ -2,6 +2,7 @@ package waf
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
@@ -44,7 +45,7 @@ func TestWafSetting(t *testing.T) {
 		t.Fatalf("SaveSetting 失败: %v", err)
 	}
 	got, err := repo.GetSetting()
-	if err != nil || got.Enabled != wafdata.FlagOn || got.Mode != wafdata.ModeBlock {
+	if err != nil || strings.Compare(got.Enabled, wafdata.FlagOn) != 0 || strings.Compare(got.Mode, wafdata.ModeBlock) != 0 {
 		t.Fatalf("保存后读取异常: %v %+v", err, got)
 	}
 }
@@ -79,7 +80,7 @@ func TestWafCustomRules(t *testing.T) {
 
 	// Get / Update
 	got, err := repo.GetCustomRule(rows[0].Id)
-	if err != nil || got.Rule != rows[0].Rule {
+	if err != nil || strings.Compare(got.Rule, rows[0].Rule) != 0 {
 		t.Fatalf("GetCustomRule 异常: %v %+v", err, got)
 	}
 	got.Enabled = wafdata.FlagOff
@@ -87,7 +88,7 @@ func TestWafCustomRules(t *testing.T) {
 		t.Fatalf("UpdateCustomRule 失败: %v", err)
 	}
 	got, _ = repo.GetCustomRule(rows[0].Id)
-	if got.Enabled != wafdata.FlagOff {
+	if strings.Compare(got.Enabled, wafdata.FlagOff) != 0 {
 		t.Fatalf("UpdateCustomRule 未生效: %+v", got)
 	}
 
@@ -118,7 +119,7 @@ func TestWafSiteRules(t *testing.T) {
 		t.Fatalf("SaveSiteRule 失败: %v", err)
 	}
 	got, err := repo.GetSiteRule("site-1")
-	if err != nil || got == nil || got.Enabled != wafdata.FlagOn {
+	if err != nil || got == nil || strings.Compare(got.Enabled, wafdata.FlagOn) != 0 {
 		t.Fatalf("保存后读取异常: %v %+v", err, got)
 	}
 
@@ -128,7 +129,7 @@ func TestWafSiteRules(t *testing.T) {
 		t.Fatalf("SaveSiteRule(更新) 失败: %v", err)
 	}
 	rows, err := repo.ListSiteRules()
-	if err != nil || len(rows) != 1 || rows[0].Mode != wafdata.ModeBlock {
+	if err != nil || len(rows) != 1 || strings.Compare(rows[0].Mode, wafdata.ModeBlock) != 0 {
 		t.Fatalf("upsert 应只有一行: %d %v %+v", len(rows), err, rows)
 	}
 }

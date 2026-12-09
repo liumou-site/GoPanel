@@ -11,10 +11,10 @@ func TestCreateOptionsNormalizeDefaults(t *testing.T) {
 	if o.Cores != defaultCores || o.MemoryMB != defaultMemoryMB || o.SwapMB != defaultSwapMB {
 		t.Fatalf(`默认资源未补齐: %+v`, o)
 	}
-	if o.Hostname != `demo` {
+	if strings.Compare(o.Hostname, `demo`) != 0 {
 		t.Fatalf(`主机名应回落为容器名: %q`, o.Hostname)
 	}
-	if o.Network == nil || o.Network.Mode != NetModeDHCP {
+	if o.Network == nil || strings.Compare(o.Network.Mode, NetModeDHCP) != 0 {
 		t.Fatalf(`网络应默认 DHCP: %+v`, o.Network)
 	}
 
@@ -134,7 +134,7 @@ func TestPreflightRejectsDuplicateContainerName(t *testing.T) {
 	}
 	var found bool
 	for _, item := range res.Items {
-		if item.Key == `name` && item.Level == checkError {
+		if strings.Compare(item.Key, `name`) == 0 && strings.Compare(item.Level, checkError) == 0 {
 			found = true
 		}
 	}

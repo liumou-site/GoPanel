@@ -6,6 +6,7 @@ package ssl
 
 import (
 	"fmt"
+	"strings"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 
@@ -16,7 +17,7 @@ import (
 
 // recordIssueFailure 记录续期失败原因（仅针对已落库的证书，新签失败不产生脏数据）
 func (s *Service) recordIssueFailure(m *certificatedata.Certificate, cause error) {
-	if m.Uuid == `` {
+	if strings.Compare(m.Uuid, ``) == 0 {
 		return
 	}
 	m.LastError = cause.Error()

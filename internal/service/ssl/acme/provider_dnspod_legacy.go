@@ -45,7 +45,7 @@ func (p *dnspodProvider) legacyCreateTXT(ctx context.Context, record Record) (st
 	rr := splitRecordName(record.Name, domain)
 	if id, err := p.legacyFindRecord(ctx, domain, rr, record.Value); err != nil {
 		return ``, err
-	} else if id != `` {
+	} else if strings.Compare(id, ``) != 0 {
 		return id, nil
 	}
 	body, err := p.call(ctx, `Record.Create`, map[string]string{
@@ -73,9 +73,9 @@ func (p *dnspodProvider) legacyDeleteTXT(ctx context.Context, record Record) err
 		return err
 	}
 	id := record.ID
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		rr := splitRecordName(record.Name, domain)
-		if id, err = p.legacyFindRecord(ctx, domain, rr, record.Value); err != nil || id == `` {
+		if id, err = p.legacyFindRecord(ctx, domain, rr, record.Value); err != nil || strings.Compare(id, ``) == 0 {
 			return err
 		}
 	}
@@ -118,23 +118,23 @@ func (p *dnspodProvider) legacyResolveZone(ctx context.Context, name string) (st
 	if err := json.Unmarshal(body, &raw); err != nil {
 		return ``, fmt.Errorf(`解析 DNSPod 域名列表失败: %w`, err)
 	}
-	if raw.Status.Code != `1` {
+	if strings.Compare(raw.Status.Code, `1`) != 0 {
 		return ``, fmt.Errorf(`DNSPod 查询域名失败: %s (%s)`, raw.Status.Message, raw.Status.Code)
 	}
 	lower := strings.ToLower(strings.TrimSuffix(name, `.`))
 	best := ``
 	for _, d := range raw.Domains {
 		zone := strings.ToLower(strings.TrimSuffix(d.Name, `.`))
-		if zone == `` {
+		if strings.Compare(zone, ``) == 0 {
 			continue
 		}
-		if lower == zone || strings.HasSuffix(lower, `.`+zone) {
+		if strings.Compare(lower, zone) == 0 || strings.HasSuffix(lower, `.`+zone) {
 			if len(zone) > len(best) {
 				best = zone
 			}
 		}
 	}
-	if best == `` {
+	if strings.Compare(best, ``) == 0 {
 		return ``, fmt.Errorf(`DNSPod 账号下未找到 %s 对应的域名`, name)
 	}
 	return best, nil
@@ -156,7 +156,7 @@ func (p *dnspodProvider) legacyFindRecord(ctx context.Context, domain, rr, value
 		return ``, nil
 	}
 	for _, item := range resp.Records {
-		if strings.EqualFold(item.Name, rr) && normalizeTXTValue(item.Value) == normalizeTXTValue(value) {
+		if strings.EqualFold(item.Name, rr) && strings.Compare(normalizeTXTValue(item.Value), normalizeTXTValue(value)) == 0 {
 			return item.Id.String(), nil
 		}
 	}
@@ -166,7 +166,7 @@ func (p *dnspodProvider) legacyFindRecord(ctx context.Context, domain, rr, value
 // call 执行 DNSPod API 请求
 func (p *dnspodProvider) call(ctx context.Context, action string, params map[string]string) ([]byte, error) {
 	token := p.cred.AccessSecret
-	if p.cred.AccessKey != `` {
+	if strings.Compare(p.cred.AccessKey, ``) != 0 {
 		token = p.cred.AccessKey + `,` + p.cred.AccessSecret
 	}
 	form := url.Values{}
@@ -200,7 +200,7 @@ func parseDNSPodResponse(body []byte) (*dnspodResponse, error) {
 	if err := json.Unmarshal(body, resp); err != nil {
 		return nil, fmt.Errorf(`解析 DNSPod 响应失败: %w`, err)
 	}
-	if resp.Status.Code != `1` {
+	if strings.Compare(resp.Status.Code, `1`) != 0 {
 		return nil, fmt.Errorf(`DNSPod 接口失败: %s (%s)`, resp.Status.Message, resp.Status.Code)
 	}
 	return resp, nil

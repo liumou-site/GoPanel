@@ -81,7 +81,7 @@ func smartctlTemperature(bin, device string) (float64, bool) {
 			continue
 		}
 		// SATA: "194 Temperature_Celsius  0x0022  038  053  000  Old_age  Always  -  38"
-		if len(fields) >= 10 && fields[0] == `194` {
+		if len(fields) >= 10 && strings.Compare(fields[0], `194`) == 0 {
 			raw := fields[9]
 			if idx := strings.Index(raw, `(`); idx > 0 {
 				raw = raw[:idx]
@@ -91,7 +91,7 @@ func smartctlTemperature(bin, device string) (float64, bool) {
 			}
 		}
 		// NVMe: "Temperature: 40 Celsius"
-		if fields[0] == `Temperature:` && len(fields) >= 3 {
+		if strings.Compare(fields[0], `Temperature:`) == 0 && len(fields) >= 3 {
 			if value, convErr := strconv.ParseFloat(fields[1], 64); convErr == nil && value > 0 && value < 150 {
 				return value, true
 			}

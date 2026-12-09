@@ -76,7 +76,7 @@ func ensureVNC(opt Options) (string, string, error) {
 		}
 	}
 	// Wayland：x11vnc 抓不到画面，采集端只能在会话内自建，面板不代为拉起
-	if sessionType(opt.Display) == sessionWayland {
+	if strings.Compare(sessionType(opt.Display), sessionWayland) == 0 {
 		return ``, ``, ErrWaylandCaptureMissing
 	}
 	if !isLocalAddr(opt.VNCAddr) {
@@ -97,7 +97,7 @@ func ensureVNC(opt Options) (string, string, error) {
 		stopVNCProcess(vncState.proc)
 		vncState.proc = nil
 	}
-	if vncState.password == `` {
+	if strings.Compare(vncState.password, ``) == 0 {
 		vncState.password = randomPassword()
 	}
 	passwdFile, err := writeVNCPassword(vncState.password)
@@ -128,7 +128,7 @@ func Shutdown() {
 // RestartVNCWithPassword 用指定口令重启面板拉起的 x11vnc。
 // password 为空时生成随机口令。外部 VNC 实例不受影响。
 func RestartVNCWithPassword(password string) error {
-	if password == `` {
+	if strings.Compare(password, ``) == 0 {
 		password = randomPassword()
 	}
 	vncState.mu.Lock()

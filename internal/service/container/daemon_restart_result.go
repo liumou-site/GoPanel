@@ -95,8 +95,8 @@ func (s *Service) failureResult(rc *restartContext, start time.Time, firstErr, r
 		Advisories:     rc.advisories,
 		Logs:           logs,
 	}
-	switch {
-	case restoreErr == nil:
+	switch restoreErr {
+	case nil:
 		// 还原成功：重启虽然失败，但现场已经回到改配置之前
 		res.Status = RestartStatusRestored
 		res.Restarted = true
@@ -122,7 +122,7 @@ func (s *Service) systemctlRestart() error {
 		return nil
 	}
 	detail := strings.TrimSpace(res.Output)
-	if detail == `` {
+	if strings.Compare(detail, ``) == 0 {
 		detail = res.Err.Error()
 	}
 	return fmt.Errorf(`systemctl restart docker 失败: %s`, detail)
@@ -144,7 +144,7 @@ func (s *Service) waitDaemonReady(start time.Time) (int, error) {
 		}
 		if time.Now().After(deadline) {
 			return int(time.Since(start).Seconds()),
-				fmt.Errorf(`Docker API 在 %d 秒内未恢复就绪，服务可能启动失败`,
+				fmt.Errorf(`docker API 在 %d 秒内未恢复就绪，服务可能启动失败`,
 					int(daemonRestartWait.Seconds()))
 		}
 		time.Sleep(500 * time.Millisecond)
@@ -189,8 +189,8 @@ func buildRestartReport(summary string, rc *restartContext, logs *DaemonLogs, ok
 		if !st.Ok {
 			mark = `✘`
 		}
-		sb.WriteString(fmt.Sprintf("%d. %s %s（%d 秒）", i+1, mark, st.Name, st.ElapsedSeconds))
-		if st.Detail != `` {
+		fmt.Fprintf(&sb, "%d. %s %s（%d 秒）", i+1, mark, st.Name, st.ElapsedSeconds)
+		if strings.Compare(st.Detail, ``) != 0 {
 			sb.WriteString(` — ` + st.Detail)
 		}
 		sb.WriteString("\n")
@@ -198,13 +198,13 @@ func buildRestartReport(summary string, rc *restartContext, logs *DaemonLogs, ok
 	sb.WriteString("\n【Docker 服务最近日志】\n")
 	if logs == nil || logs.LineCount == 0 {
 		note := `未读取到日志`
-		if logs != nil && logs.Note != `` {
+		if logs != nil && strings.Compare(logs.Note, ``) != 0 {
 			note = logs.Note
 		}
 		sb.WriteString(note + "\n")
 		return sb.String()
 	}
-	sb.WriteString(fmt.Sprintf("来源：%s（%d 行）\n", logs.Source, logs.LineCount))
+	fmt.Fprintf(&sb, "来源：%s（%d 行）\n", logs.Source, logs.LineCount)
 	sb.WriteString(logs.Lines + "\n")
 	return sb.String()
 }

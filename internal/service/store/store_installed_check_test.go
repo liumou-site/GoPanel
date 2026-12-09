@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -69,7 +70,7 @@ func TestCheckInstalledUpdatesReprobesBinary(t *testing.T) {
 	if _, err := (&StoreService{}).storeUpgradeApp(inst); err != nil {
 		t.Fatalf(`关联商店应用失败: %v`, err)
 	}
-	if typ := storeInstalledType(inst); typ != StoreTypeBinary {
+	if typ := storeInstalledType(inst); strings.Compare(typ, StoreTypeBinary) != 0 {
 		t.Fatalf(`安装类型应为 binary，实际 %q`, typ)
 	}
 	// 先探测一次填充缓存，主动检测必须失效缓存后重新执行

@@ -17,7 +17,7 @@ func TestResolveEndpointEnvPriority(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveEndpoint 不应报错: %v", err)
 	}
-	if endpoint != settingsdata.DefaultKiriEndpoint || kind != settingsdata.KindKiri {
+	if strings.Compare(endpoint, settingsdata.DefaultKiriEndpoint) != 0 || strings.Compare(kind, settingsdata.KindKiri) != 0 {
 		t.Fatalf("期望 %s / kiri，实际 %s / %s", settingsdata.DefaultKiriEndpoint, endpoint, kind)
 	}
 }
@@ -35,7 +35,7 @@ func TestResolveEndpointRejectsInvalidEnv(t *testing.T) {
 func TestResolveEndpointMultiEngineRequiresChoice(t *testing.T) {
 	t.Setenv(`DOCKER_HOST`, ``)
 	defer containersettings.SetEndpointExistsForTest(func(ep string) bool {
-		return ep == settingsdata.DefaultDockerEndpoint || ep == settingsdata.DefaultPodmanEndpoint
+		return strings.Compare(ep, settingsdata.DefaultDockerEndpoint) == 0 || strings.Compare(ep, settingsdata.DefaultPodmanEndpoint) == 0
 	})()
 	// 非 root 运行时可连性会真实试连 socket，测试里替换为恒真
 	defer containersettings.SetEndpointAccessibleForTest(func(string) bool { return true })()
@@ -55,7 +55,7 @@ func TestResolveEndpointMultiEngineRequiresChoice(t *testing.T) {
 func TestResolveEndpointSingleEngineAutoUse(t *testing.T) {
 	t.Setenv(`DOCKER_HOST`, ``)
 	defer containersettings.SetEndpointExistsForTest(func(ep string) bool {
-		return ep == settingsdata.DefaultPodmanEndpoint
+		return strings.Compare(ep, settingsdata.DefaultPodmanEndpoint) == 0
 	})()
 	// 非 root 运行时可连性会真实试连 socket，测试里替换为恒真
 	defer containersettings.SetEndpointAccessibleForTest(func(string) bool { return true })()
@@ -66,7 +66,7 @@ func TestResolveEndpointSingleEngineAutoUse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveEndpoint 不应报错: %v", err)
 	}
-	if endpoint != settingsdata.DefaultPodmanEndpoint || kind != settingsdata.KindPodman {
+	if strings.Compare(endpoint, settingsdata.DefaultPodmanEndpoint) != 0 || strings.Compare(kind, settingsdata.KindPodman) != 0 {
 		t.Fatalf("期望 %s / podman，实际 %s / %s", settingsdata.DefaultPodmanEndpoint, endpoint, kind)
 	}
 }

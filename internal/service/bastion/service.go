@@ -135,7 +135,7 @@ func (s *Service) Update(uuid string, in *HostInput) (*HostView, error) {
 	if err != nil {
 		return nil, err
 	}
-	if exists > 0 && old.Name != in.Name {
+	if exists > 0 && strings.Compare(old.Name, in.Name) != 0 {
 		return nil, ErrConflict
 	}
 	if err := s.ensureCredential(in, false); err != nil {
@@ -239,11 +239,11 @@ func (s *Service) ensureCredential(in *HostInput, isCreate bool) error {
 	}
 	switch in.AuthType {
 	case bastiondata.AuthPassword:
-		if strings.TrimSpace(in.Password) == `` {
+		if strings.Compare(strings.TrimSpace(in.Password), ``) == 0 {
 			return ErrCredentialMissing
 		}
 	case bastiondata.AuthKey:
-		if strings.TrimSpace(in.PrivateKey) == `` {
+		if strings.Compare(strings.TrimSpace(in.PrivateKey), ``) == 0 {
 			return ErrCredentialMissing
 		}
 	}

@@ -103,7 +103,7 @@ func TestStoreExportPackageRoundTrip(t *testing.T) {
 		t.Fatalf(`导出预览失败: %v`, err)
 	}
 	base := `gopanel-demo-bundle-1.0.0-` + HostArch()
-	if preview.PackageName != base+`-offline.tar.gz` {
+	if strings.Compare(preview.PackageName, base+`-offline.tar.gz`) != 0 {
 		t.Fatalf(`组合包文件名不符预期: %s`, preview.PackageName)
 	}
 	if len(preview.Problems) != 0 {
@@ -114,7 +114,7 @@ func TestStoreExportPackageRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`打包组合包失败: %v`, err)
 	}
-	if pkg.FileName != preview.PackageName {
+	if strings.Compare(pkg.FileName, preview.PackageName) != 0 {
 		t.Fatalf(`组合包规范文件名不符预期: %s`, pkg.FileName)
 	}
 	defer func() { _ = os.Remove(pkg.Path) }()
@@ -132,7 +132,7 @@ func TestStoreExportPackageRoundTrip(t *testing.T) {
 		t.Fatalf(`应包含已安装覆盖警告: %v`, result.Warnings)
 	}
 	// 登记结果与归档落盘
-	if result.Ident != `demo-bundle` || result.Type != `binary` {
+	if strings.Compare(result.Ident, `demo-bundle`) != 0 || strings.Compare(result.Type, `binary`) != 0 {
 		t.Fatalf(`登记结果不符预期: %+v`, result)
 	}
 	for _, name := range []string{`app.toml`, `app.tar.gz`} {
@@ -188,7 +188,7 @@ ExecStart=/usr/local/bin/demo
 	if err != nil {
 		t.Fatalf(`双形态应用导出的组合包无法导入: %v`, err)
 	}
-	if result.Ident != `demo-bundle` || result.Type != `binary` {
+	if strings.Compare(result.Ident, `demo-bundle`) != 0 || strings.Compare(result.Type, `binary`) != 0 {
 		t.Fatalf(`登记结果不符预期: %+v`, result)
 	}
 	// 导入登记的应用描述已按单一类型净化：不携带 compose 模板
@@ -201,10 +201,10 @@ ExecStart=/usr/local/bin/demo
 	if err != nil {
 		t.Fatalf(`登记的应用描述无法解析: %v`, err)
 	}
-	if imported.Compose != `` {
+	if strings.Compare(imported.Compose, ``) != 0 {
 		t.Fatalf(`binary 形态导入的应用不应携带 compose 模板`)
 	}
-	if imported.Binary == nil || imported.Binary.BinaryPath != `demo` {
+	if imported.Binary == nil || strings.Compare(imported.Binary.BinaryPath, `demo`) != 0 {
 		t.Fatalf(`导入的应用应保留 [binary] 段: %+v`, imported.Binary)
 	}
 }
@@ -300,7 +300,7 @@ func TestStoreOfflineBundleRejectsUnsafe(t *testing.T) {
 			if !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf(`错误信息不符预期: %v`, err)
 			}
-			if !strings.Contains(err.Error(), berrors.ErrInvalidInput.Error()) && tc.wantErr != `` {
+			if !strings.Contains(err.Error(), berrors.ErrInvalidInput.Error()) && strings.Compare(tc.wantErr, ``) != 0 {
 				// 参数类错误应可转 400（包装 ErrInvalidInput）
 				t.Fatalf(`应为参数类错误（ErrInvalidInput）: %v`, err)
 			}

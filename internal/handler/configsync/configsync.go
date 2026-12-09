@@ -5,6 +5,8 @@
 package configsync
 
 import (
+	"strings"
+
 	configpathdata "cnb.cool/liumou178/GoPanel/internal/model/configpath"
 	configsyncdata "cnb.cool/liumou178/GoPanel/internal/model/configsync"
 	"github.com/gin-gonic/gin"
@@ -49,7 +51,7 @@ func (h *Handler) RegisterFiles(g *gin.RouterGroup) {
 // kind 读取请求中的服务类型参数（nginx/caddy；为空或 all 表示全部）。
 func kind(c *gin.Context) string {
 	k := c.Query("kind")
-	if k == `` {
+	if strings.Compare(k, ``) == 0 {
 		k = c.Query("type")
 	}
 	return k

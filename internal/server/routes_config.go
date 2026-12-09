@@ -10,6 +10,8 @@
 package server
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
@@ -90,7 +92,7 @@ func registerAIPlatformRoutes(authed *gin.RouterGroup, engine *gin.Engine) {
 // （测试环境不启动：后台循环会与临时库的生命周期交叉，列表按需补测已足够）。
 func bootFirewallBackground(cfg *config.Config) {
 	go firewallsvc.ForwardSvc.Recover()
-	if cfg.Sys.Env != `test` {
+	if !strings.EqualFold(cfg.Sys.Env, `test`) {
 		firewallsvc.ForwardSvc.StartPortMonitor()
 	}
 }

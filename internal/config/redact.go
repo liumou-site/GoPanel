@@ -7,12 +7,13 @@ package config
 import (
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 // RedactDSN 对连接串脱敏（密码替换为 ****），用于日志输出。
 // SQLite 直接返回文件路径（不含凭据）。
 func RedactDSN(dsn string) string {
-	if dsn == "" {
+	if strings.Compare(dsn, "") == 0 {
 		return ""
 	}
 	// key=value 形式（PostgreSQL）
@@ -24,7 +25,7 @@ func RedactDSN(dsn string) string {
 
 // MaskSecret 对密码等敏感值脱敏：空值返回 "(empty)"，其余返回 ****（附长度）。
 func MaskSecret(v string) string {
-	if v == "" {
+	if strings.Compare(v, "") == 0 {
 		return "(empty)"
 	}
 	return fmt.Sprintf("****(len=%d)", len(v))

@@ -152,7 +152,7 @@ func mongoLookup(doc bson.M, path string) (interface{}, bool) {
 		case bson.D:
 			found := false
 			for _, e := range v {
-				if e.Key == part {
+				if strings.Compare(e.Key, part) == 0 {
 					cur = e.Value
 					found = true
 					break
@@ -224,7 +224,7 @@ func (m *mongoClient) LoadUserPrivileges(database, username string) (string, err
 	}
 	for _, u := range doc.Users {
 		for _, r := range u.Roles {
-			if r.DB == database && validMongoPermission(r.Role) {
+			if strings.Compare(r.DB, database) == 0 && validMongoPermission(r.Role) {
 				return r.Role, nil
 			}
 		}

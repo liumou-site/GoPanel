@@ -34,7 +34,7 @@ func nginxConfCandidates() []string {
 func (s *Service) DetectEngine() (installed bool, version string, kind string) {
 	version = s.engineVersion()
 	// 1) 原生形态：主配置已注入 load_module（动态模块加载）
-	if bin := nginxBinary(); bin != `` {
+	if bin := nginxBinary(); strings.Compare(bin, ``) != 0 {
 		kind = `nginx`
 		if strings.Contains(bin, `openresty`) {
 			kind = `openresty`
@@ -57,7 +57,7 @@ func (s *Service) DetectEngine() (installed bool, version string, kind string) {
 		return false, version, t.kind
 	}
 	// 版本记录缺省补一条容器形态说明（原生由安装脚本写入）
-	if version == `` {
+	if strings.Compare(version, ``) == 0 {
 		version = `coraza-nginx（容器镜像内置）`
 		_ = os.WriteFile(engineVersionFile(), []byte(version+"\n"), 0o640) // #nosec G306 -- coraza 版本标记文件，不含敏感信息，0640 与 data/waf 其余文件同口径
 	}
@@ -91,7 +91,7 @@ func (s *Service) InstallEngine() (string, error) {
 	if err := ensureDirs(); err != nil {
 		return ``, err
 	}
-	if nginxBinary() == `` {
+	if strings.Compare(nginxBinary(), ``) == 0 {
 		return s.installEngineInContainer()
 	}
 	script := buildEngineScript()

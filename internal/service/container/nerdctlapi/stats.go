@@ -29,7 +29,7 @@ func handleStats(w http.ResponseWriter, r *http.Request, ref string) {
 		return
 	}
 	var stat nerdctlStat
-	if err := json.Unmarshal(out, &stat); err != nil || stat.ID == `` {
+	if err := json.Unmarshal(out, &stat); err != nil || strings.Compare(stat.ID, ``) == 0 {
 		// 兼容 nerdctl 旧版本输出数组的情况。
 		var list []nerdctlStat
 		if jerr := json.Unmarshal(out, &list); jerr != nil || len(list) == 0 {
@@ -108,7 +108,7 @@ func parseMemUsage(s string) (uint64, uint64) {
 
 func parseSize(s string) uint64 {
 	s = strings.TrimSpace(s)
-	if s == `` || s == `0B` {
+	if strings.Compare(s, ``) == 0 || strings.Compare(s, `0B`) == 0 {
 		return 0
 	}
 	units := []struct {

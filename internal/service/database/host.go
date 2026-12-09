@@ -49,7 +49,7 @@ func (s *Service) HostServices() ([]*database.HostServiceView, error) {
 		if st == nil || !st.Installed {
 			continue
 		}
-		if owner := servicemgrsvc.Svc.OwnerEntry(name, st); owner != `` && owner != name {
+		if owner := servicemgrsvc.Svc.OwnerEntry(name, st); strings.Compare(owner, ``) != 0 && strings.Compare(owner, name) != 0 {
 			continue
 		}
 		out = append(out, s.hostServiceView(name, st, existing))
@@ -64,7 +64,7 @@ func (s *Service) hostServiceView(name string, st *servicemgrdata.Status, existi
 		DBType:  dbServiceTypes[name],
 	}
 	for _, entry := range servicemgrsvc.Catalog() {
-		if entry.Name == name && len(entry.Ports) > 0 {
+		if strings.Compare(entry.Name, name) == 0 && len(entry.Ports) > 0 {
 			view.Port = entry.Ports[0]
 		}
 	}
@@ -74,7 +74,7 @@ func (s *Service) hostServiceView(name string, st *servicemgrdata.Status, existi
 		view.RunMode = st.RunMode
 		view.Unit = st.Unit
 		view.Version = st.Version
-		if st.Container != nil && st.Container.Name != `` {
+		if st.Container != nil && strings.Compare(st.Container.Name, ``) != 0 {
 			view.Unit = st.Container.Name
 		}
 	}
@@ -86,14 +86,14 @@ func (s *Service) hostServiceView(name string, st *servicemgrdata.Status, existi
 	}
 	// 已纳管判定：native 看 From=host；docker 看 From=local 且 Address=容器名
 	for _, item := range existing {
-		if database.NormalizeType(item.Type) != database.NormalizeType(view.DBType) {
+		if strings.Compare(database.NormalizeType(item.Type), database.NormalizeType(view.DBType)) != 0 {
 			continue
 		}
 		switch {
-		case view.RunMode == servicemgrdata.ModeNative && item.From == database.FromHost:
+		case strings.Compare(view.RunMode, servicemgrdata.ModeNative) == 0 && strings.Compare(item.From, database.FromHost) == 0:
 			view.Adopted, view.InstanceUuid = true, item.Uuid
-		case view.RunMode == servicemgrdata.ModeDocker && item.From == database.FromLocal &&
-			item.Address == view.Unit:
+		case strings.Compare(view.RunMode, servicemgrdata.ModeDocker) == 0 && strings.Compare(item.From, database.FromLocal) == 0 &&
+			strings.Compare(item.Address, view.Unit) == 0:
 			view.Adopted, view.InstanceUuid = true, item.Uuid
 		}
 		if view.Adopted {
@@ -107,7 +107,7 @@ func (s *Service) hostServiceView(name string, st *servicemgrdata.Status, existi
 func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseView, error) {
 	service := strings.TrimSpace(req.Service)
 	dbType := dbServiceTypes[service]
-	if dbType == `` {
+	if strings.Compare(dbType, ``) == 0 {
 		return nil, fmt.Errorf(`%w: 未知的服务 %s`, ErrInvalidInput, service)
 	}
 	st := servicemgrsvc.Svc.StatusWithSelection(service, ``)
@@ -125,12 +125,12 @@ func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseV
 		InitialDB:   strings.TrimSpace(req.InitialDB),
 		Description: strings.TrimSpace(req.Description),
 	}
-	if create.Name == `` {
+	if strings.Compare(create.Name, ``) == 0 {
 		create.Name = service
 	}
 	switch st.RunMode {
 	case servicemgrdata.ModeDocker:
-		if st.Container == nil || st.Container.Name == `` {
+		if st.Container == nil || strings.Compare(st.Container.Name, ``) == 0 {
 			return nil, errors.New(`容器信息缺失，无法纳管`)
 		}
 		create.From = database.FromLocal
@@ -141,13 +141,13 @@ func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseV
 			if create.Port == 0 {
 				create.Port = probe.Port
 			}
-			if create.Username == `` {
+			if strings.Compare(create.Username, ``) == 0 {
 				create.Username = probe.Username
 			}
-			if create.Password == `` {
+			if strings.Compare(create.Password, ``) == 0 {
 				create.Password = probe.Password
 			}
-			if create.InitialDB == `` {
+			if strings.Compare(create.InitialDB, ``) == 0 {
 				create.InitialDB = probe.InitialDB
 			}
 		}
@@ -157,7 +157,7 @@ func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseV
 	default:
 		create.From = database.FromHost
 		create.ServiceUnit = st.Unit
-		if create.ServiceUnit == `` {
+		if strings.Compare(create.ServiceUnit, ``) == 0 {
 			create.ServiceUnit = defaultUnitOf(service)
 		}
 		if create.Port == 0 {
@@ -165,7 +165,7 @@ func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseV
 		}
 	}
 	// 免密服务补齐约定账号名（仅用于展示/驱动兼容，不参与免密连接）
-	if create.Username == `` {
+	if strings.Compare(create.Username, ``) == 0 {
 		create.Username = defaultAdminUser(dbType)
 	}
 	// 宿主机安装：按候选地址逐个尝试（免密走本机 socket 优先，有密码 TCP 优先），
@@ -179,7 +179,7 @@ func (s *Service) InstanceServiceAction(uuid, action string) (*database.HostServ
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	if item.From != database.FromHost || item.ServiceUnit == `` {
+	if strings.Compare(item.From, database.FromHost) != 0 || strings.Compare(item.ServiceUnit, ``) == 0 {
 		return nil, errors.New(`仅宿主机安装（host）且绑定了 systemd 服务的实例支持该操作`)
 	}
 	if err := servicemgrsvc.Svc.ActionByUnit(item.ServiceUnit, action); err != nil {
@@ -196,7 +196,7 @@ func (s *Service) containerServiceProbe(dbType, containerName string) *Container
 		return nil
 	}
 	for i := range probes {
-		if probes[i].ContainerName == containerName {
+		if strings.Compare(probes[i].ContainerName, containerName) == 0 {
 			return &probes[i]
 		}
 	}
@@ -237,7 +237,7 @@ func defaultAdminUser(dbType string) string {
 // defaultUnitOf 服务清单名的首个候选 unit（状态探测未取到时的兜底）。
 func defaultUnitOf(service string) string {
 	for _, entry := range servicemgrsvc.Catalog() {
-		if entry.Name == service && len(entry.Units) > 0 {
+		if strings.Compare(entry.Name, service) == 0 && len(entry.Units) > 0 {
 			return entry.Units[0]
 		}
 	}

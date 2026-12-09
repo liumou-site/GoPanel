@@ -60,7 +60,7 @@ func TestIptablesDisableSetsPolicyAndFlushes(t *testing.T) {
 		t.Fatalf("关闭命令数不符：得到 %v，期望 %v", got, want)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if strings.Compare(got[i], want[i]) != 0 {
 			t.Fatalf("第 %d 条命令不符：得到 %q，期望 %q", i+1, got[i], want[i])
 		}
 	}
@@ -115,7 +115,7 @@ func TestIptablesEnableReloadsSavedRules(t *testing.T) {
 		t.Fatalf("开启防火墙不应报错：%v", err)
 	}
 	got := commandLines(calls)
-	if len(got) != 1 || got[0] != `netfilter-persistent reload` {
+	if len(got) != 1 || strings.Compare(got[0], `netfilter-persistent reload`) != 0 {
 		t.Fatalf("开启应只下发一次加载命令，实际 %v", got)
 	}
 }

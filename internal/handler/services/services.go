@@ -83,7 +83,7 @@ func (h *Handler) Show(c *gin.Context) {
 // @Router /manager/services/install [post]
 func (h *Handler) Install(c *gin.Context) {
 	var req servicemgrdata.InstallRequest
-	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Name) == `` {
+	if err := c.ShouldBindJSON(&req); err != nil || strings.Compare(strings.TrimSpace(req.Name), ``) == 0 {
 		_ = c.Error(err)
 		response.BadRequest(c, "参数错误：需要服务名（name）")
 		return
@@ -115,7 +115,7 @@ func (h *Handler) Install(c *gin.Context) {
 // @Failure 404 {object} response.Body "Fail2ban 未安装"
 // @Router /manager/services/{name}/jails [get]
 func (h *Handler) Fail2banJails(c *gin.Context) {
-	if c.Param(`name`) != `fail2ban` {
+	if strings.Compare(c.Param(`name`), `fail2ban`) != 0 {
 		response.BadRequest(c, "封禁概览仅支持 fail2ban 服务")
 		return
 	}

@@ -63,7 +63,7 @@ func (s *StoreService) checkoutStoreRepo(ctx context.Context, p storedata.Checko
 		return ``, err
 	}
 	storeRoot := cloneDir
-	if p.Source.Subdir != `` {
+	if strings.Compare(p.Source.Subdir, ``) != 0 {
 		storeRoot = filepath.Join(cloneDir, filepath.FromSlash(p.Source.Subdir))
 		if info, statErr := os.Stat(storeRoot); statErr != nil || !info.IsDir() {
 			return ``, fmt.Errorf(`仓库子目录 %s 不存在`, p.Source.Subdir)
@@ -105,7 +105,7 @@ func storeRepoCheckoutOf(repo *storedata.Repo) (storedata.CheckoutSource, bool) 
 		return storedata.CheckoutSource{}, false
 	}
 	u, err := url.Parse(strings.TrimSpace(repo.URL))
-	if err != nil || u.Host == `` {
+	if err != nil || strings.Compare(u.Host, ``) == 0 {
 		return storedata.CheckoutSource{}, false
 	}
 	path := strings.TrimSuffix(u.Path, `/`)
@@ -114,7 +114,7 @@ func storeRepoCheckoutOf(repo *storedata.Repo) (storedata.CheckoutSource, bool) 
 		rest := strings.TrimPrefix(path[idx:], cnbTreeSegment)
 		branch, subdir, _ := strings.Cut(rest, `/`)
 		subdir = cleanStoreSubdir(subdir)
-		if branch == `` || subdir == `..` {
+		if strings.Compare(branch, ``) == 0 || strings.Compare(subdir, `..`) == 0 {
 			return storedata.CheckoutSource{}, false
 		}
 		u.Path = path[:idx]
@@ -144,7 +144,7 @@ func storeRepoCheckoutOf(repo *storedata.Repo) (storedata.CheckoutSource, bool) 
 // storeRepoCacheKey 仓库缓存目录名（优先唯一 KEY，其次主键）。
 func storeRepoCacheKey(repo *storedata.Repo) string {
 	key := strings.TrimSpace(repo.Key)
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		key = fmt.Sprintf(`id-%d`, repo.Id)
 	}
 	replacer := strings.NewReplacer(`/`, `_`, `\`, `_`, `:`, `_`, ` `, `_`)
@@ -154,11 +154,11 @@ func storeRepoCacheKey(repo *storedata.Repo) string {
 // cleanStoreSubdir 规范化目录页携带的仓库内子目录；越界返回 ".."。
 func cleanStoreSubdir(sub string) string {
 	sub = strings.Trim(strings.TrimSpace(sub), `/`)
-	if sub == `` {
+	if strings.Compare(sub, ``) == 0 {
 		return ``
 	}
 	cleaned := filepath.ToSlash(filepath.Clean(sub))
-	if cleaned == `..` || strings.HasPrefix(cleaned, `../`) {
+	if strings.Compare(cleaned, `..`) == 0 || strings.HasPrefix(cleaned, `../`) {
 		return `..`
 	}
 	return cleaned
@@ -170,14 +170,14 @@ func isRemoteGitURL(raw string) bool {
 	if err != nil {
 		return false
 	}
-	return u.Scheme == `http` || u.Scheme == `https` || u.Scheme == `ssh` || u.Scheme == `git`
+	return strings.Compare(u.Scheme, `http`) == 0 || strings.Compare(u.Scheme, `https`) == 0 || strings.Compare(u.Scheme, `ssh`) == 0 || strings.Compare(u.Scheme, `git`) == 0
 }
 
 // isStoreGitHost 常见代码托管平台（这些平台的仓库根地址可按 Git 克隆）。
 func isStoreGitHost(host string) bool {
 	host = strings.ToLower(host)
 	for _, known := range []string{`cnb.cool`, `github.com`, `gitee.com`, `gitlab.com`, `gitcode.com`, `bitbucket.org`} {
-		if host == known || strings.HasSuffix(host, `.`+known) {
+		if strings.Compare(host, known) == 0 || strings.HasSuffix(host, `.`+known) {
 			return true
 		}
 	}

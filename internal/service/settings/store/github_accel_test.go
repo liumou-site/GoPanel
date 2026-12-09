@@ -2,6 +2,7 @@
 package store
 
 import (
+	"strings"
 	"testing"
 
 	settingsstore "cnb.cool/liumou178/GoPanel/internal/model/settings/store"
@@ -16,10 +17,10 @@ func TestNormalizeGithubAccelSettings(t *testing.T) {
 		DownloadTimeoutSeconds: 1,
 	}
 	settingsstore.NormalizeGithubAccelSettings(cfg)
-	if cfg.MirrorAPIURL != settingsstore.DefaultMirrorAPIURL {
+	if strings.Compare(cfg.MirrorAPIURL, settingsstore.DefaultMirrorAPIURL) != 0 {
 		t.Errorf("非法节点 API 应回退默认，实际 %q", cfg.MirrorAPIURL)
 	}
-	if len(cfg.Mirrors) != 1 || cfg.Mirrors[0] != `https://ok.example/` {
+	if len(cfg.Mirrors) != 1 || strings.Compare(cfg.Mirrors[0], `https://ok.example/`) != 0 {
 		t.Errorf("非法镜像应剔除，实际 %v", cfg.Mirrors)
 	}
 	if cfg.ProbeIntervalMinutes != settingsstore.DefaultProbeIntervalMinutes ||
@@ -33,7 +34,7 @@ func TestDefaultGithubAccelSettings(t *testing.T) {
 	first := settingsstore.DefaultGithubAccelSettings()
 	first.Mirrors[0] = `changed`
 	second := settingsstore.DefaultGithubAccelSettings()
-	if second.Mirrors[0] == `changed` {
+	if strings.Compare(second.Mirrors[0], `changed`) == 0 {
 		t.Fatal(`默认镜像列表应返回副本`)
 	}
 	if len(second.Mirrors) == 0 || !second.Enabled {

@@ -59,7 +59,7 @@ func PullStrategyGet() settingsdata.PullStrategySettings {
 
 func loadPullStrategySettings() *settingsdata.PullStrategySettings {
 	raw, ok, err := kvrepo.New().GetValue(pullStrategyKVType, pullStrategyKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return defaultPullStrategySettings()
 	}
 	cfg := defaultPullStrategySettings()
@@ -106,7 +106,7 @@ func NormalizePullStrategy(raw string) string {
 // ValidatePullStrategy 校验策略取值（留空表示使用默认的并行竞速）。
 func ValidatePullStrategy(raw string) (string, error) {
 	strategy := NormalizePullStrategy(raw)
-	if strategy == `` {
+	if strings.Compare(strategy, ``) == 0 {
 		return ``, fmt.Errorf(`拉取策略不合法（可选 %s / %s）: %s`, PullStrategyParallel, PullStrategySerial, strings.TrimSpace(raw))
 	}
 	return strategy, nil

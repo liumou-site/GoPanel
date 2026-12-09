@@ -20,15 +20,15 @@ const loopbackBase = "http://127.0.0.1:18080"
 func TestResolveBaseURLsExplicit(t *testing.T) {
 	t.Setenv(envBaseURL, "")
 	got := resolveBaseURLs(&config.Config{}, "https://panel.example.com")
-	if len(got) != 1 || got[0] != "https://panel.example.com" {
+	if len(got) != 1 || strings.Compare(got[0], "https://panel.example.com") != 0 {
 		t.Fatalf("显式站点地址应单条返回: %v", got)
 	}
 	got = resolveBaseURLs(&config.Config{}, "panel.example.com:8443")
-	if len(got) != 1 || got[0] != "http://panel.example.com:8443" {
+	if len(got) != 1 || strings.Compare(got[0], "http://panel.example.com:8443") != 0 {
 		t.Fatalf("缺协议应补 http://: %v", got)
 	}
 	got = resolveBaseURLs(&config.Config{}, "https://panel.example.com/")
-	if len(got) != 1 || got[0] != "https://panel.example.com" {
+	if len(got) != 1 || strings.Compare(got[0], "https://panel.example.com") != 0 {
 		t.Fatalf("末尾斜杠应剔除: %v", got)
 	}
 }
@@ -42,10 +42,10 @@ func TestResolveBaseURLsFromInterfaces(t *testing.T) {
 	if len(got) < 2 {
 		t.Fatalf("至少应给出回环与主机名两条入口: %v", got)
 	}
-	if got[len(got)-1] != loopbackBase {
+	if strings.Compare(got[len(got)-1], loopbackBase) != 0 {
 		// 回环由 netaddr.Hosts() 排在网卡之后，主机名推断的地址再垫最后一层
 		hostname, _ := os.Hostname()
-		if want := netaddr.HostBaseURL(hostname, 18080); got[len(got)-1] != want {
+		if want := netaddr.HostBaseURL(hostname, 18080); strings.Compare(got[len(got)-1], want) != 0 {
 			t.Fatalf("末条应为主机名入口 %q: %v", want, got)
 		}
 	}
@@ -97,7 +97,7 @@ func TestResolveBaseURLsHTTPS(t *testing.T) {
 		}
 	}
 	// 显式站点地址原样透传，不被 tls_enable 改写（反代可能是 http 或 https）
-	if got := resolveBaseURLs(cfg, "http://panel.example.com"); len(got) != 1 || got[0] != "http://panel.example.com" {
+	if got := resolveBaseURLs(cfg, "http://panel.example.com"); len(got) != 1 || strings.Compare(got[0], "http://panel.example.com") != 0 {
 		t.Fatalf("显式站点地址不应被改写: %v", got)
 	}
 }
@@ -127,7 +127,7 @@ func TestWithScheme(t *testing.T) {
 		"a.com:8080/":   "http://a.com:8080",
 		"  a.com  ":     "http://a.com",
 	} {
-		if got := withScheme(in); got != want {
+		if got := withScheme(in); strings.Compare(got, want) != 0 {
 			t.Errorf("withScheme(%q) = %q, want %q", in, got, want)
 		}
 	}

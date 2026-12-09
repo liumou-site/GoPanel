@@ -5,6 +5,7 @@
 package container
 
 import (
+	"strings"
 	"testing"
 
 	daemondata "cnb.cool/liumou178/GoPanel/internal/model/container"
@@ -28,13 +29,13 @@ func TestBoolItem(t *testing.T) {
 				Key: `live-restore`, Label: labelLiveRestore,
 				Configured: tc.configured, Runtime: tc.live, Note: `说明`,
 			})
-			if it.Status != tc.want {
+			if strings.Compare(it.Status, tc.want) != 0 {
 				t.Fatalf("Status=%q，期望 %q（%+v）", it.Status, tc.want, it)
 			}
-			if it.Note == `` {
+			if strings.Compare(it.Note, ``) == 0 {
 				t.Fatalf("状态说明不应为空: %+v", it)
 			}
-			if it.Configured == `` || it.Runtime == `` {
+			if strings.Compare(it.Configured, ``) == 0 || strings.Compare(it.Runtime, ``) == 0 {
 				t.Fatalf("配置值与实际值都必须给出: %+v", it)
 			}
 		})
@@ -69,10 +70,10 @@ func TestCgroupItem(t *testing.T) {
 			it := cgroupItem(&DaemonConfig{CgroupDriver: tc.cfg}, daemonRuntimeFacts{
 				available: true, cgroupDriver: tc.runtime,
 			})
-			if it.Status != tc.want {
+			if strings.Compare(it.Status, tc.want) != 0 {
 				t.Fatalf("Status=%q，期望 %q（%+v）", it.Status, tc.want, it)
 			}
-			if tc.wantNotePart != `` && !contains(it.Note, tc.wantNotePart) {
+			if strings.Compare(tc.wantNotePart, ``) != 0 && !contains(it.Note, tc.wantNotePart) {
 				t.Fatalf("说明里应包含 %q: %q", tc.wantNotePart, it.Note)
 			}
 		})
@@ -97,7 +98,7 @@ func TestDataRootItem(t *testing.T) {
 			it := dataRootItem(&DaemonConfig{DataRoot: tc.cfg}, daemonRuntimeFacts{
 				available: true, dataRoot: tc.runtime,
 			})
-			if it.Status != tc.want {
+			if strings.Compare(it.Status, tc.want) != 0 {
 				t.Fatalf("Status=%q，期望 %q（%+v）", it.Status, tc.want, it)
 			}
 		})
@@ -108,14 +109,14 @@ func TestDataRootItem(t *testing.T) {
 func TestStorageDriverItem(t *testing.T) {
 	facts := daemonRuntimeFacts{available: true, storageDriver: `overlay2`}
 	idle := storageDriverItem(&DaemonConfig{}, facts)
-	if idle.Configured != `（未配置）` || idle.Runtime != `overlay2` {
+	if strings.Compare(idle.Configured, `（未配置）`) != 0 || strings.Compare(idle.Runtime, `overlay2`) != 0 {
 		t.Fatalf("未配置时应展示引擎实际值: %+v", idle)
 	}
-	if idle.Status != StatusActive {
+	if strings.Compare(idle.Status, StatusActive) != 0 {
 		t.Fatalf("未配置不算不一致: %+v", idle)
 	}
 	changed := storageDriverItem(&DaemonConfig{StorageDriver: `btrfs`}, facts)
-	if changed.Status != StatusPendingRestart {
+	if strings.Compare(changed.Status, StatusPendingRestart) != 0 {
 		t.Fatalf("配置与运行时不同应待重启: %+v", changed)
 	}
 }
@@ -129,15 +130,15 @@ func TestRegistryMirrorsItem(t *testing.T) {
 	same := registryMirrorsItem(&DaemonConfig{
 		RegistryMirrors: []string{`https://a.example`, `https://b.example`},
 	}, facts)
-	if same.Status != StatusActive {
+	if strings.Compare(same.Status, StatusActive) != 0 {
 		t.Fatalf("同集合不同顺序应视为生效: %+v", same)
 	}
 	diff := registryMirrorsItem(&DaemonConfig{RegistryMirrors: []string{`https://c.example`}}, facts)
-	if diff.Status != StatusPendingRestart {
+	if strings.Compare(diff.Status, StatusPendingRestart) != 0 {
 		t.Fatalf("集合不同应待重启: %+v", diff)
 	}
 	idle := registryMirrorsItem(&DaemonConfig{}, daemonRuntimeFacts{available: true})
-	if idle.Status != StatusActive || !contains(idle.Note, `registry-1.docker.io`) {
+	if strings.Compare(idle.Status, StatusActive) != 0 || !contains(idle.Note, `registry-1.docker.io`) {
 		t.Fatalf("未配置时应说明走官方地址: %+v", idle)
 	}
 }
@@ -146,16 +147,16 @@ func TestRegistryMirrorsItem(t *testing.T) {
 func TestAddressPoolItem(t *testing.T) {
 	facts := daemonRuntimeFacts{available: true, bip: `172.17.0.1`}
 	same := addressPoolItem(&DaemonConfig{BIP: `172.17.0.1/16`}, facts)
-	if same.Status != StatusActive {
+	if strings.Compare(same.Status, StatusActive) != 0 {
 		t.Fatalf("网关一致应视为生效: %+v", same)
 	}
 	diff := addressPoolItem(&DaemonConfig{BIP: `172.18.0.1/16`}, facts)
-	if diff.Status != StatusPendingRestart {
+	if strings.Compare(diff.Status, StatusPendingRestart) != 0 {
 		t.Fatalf("网关不同应待重启: %+v", diff)
 	}
 	pool := addressPoolItem(&DaemonConfig{DefaultAddressPool: `10.20.0.0/16`, DefaultAddressPoolSize: 24},
 		daemonRuntimeFacts{available: true, addressPools: []string{`10.20.0.0/16,24`}})
-	if pool.Status != StatusActive {
+	if strings.Compare(pool.Status, StatusActive) != 0 {
 		t.Fatalf("地址池一致应视为生效: %+v", pool)
 	}
 }
@@ -163,10 +164,10 @@ func TestAddressPoolItem(t *testing.T) {
 // TestULimitsAndLogOptsItem 引擎不上报的两项：如实说明，不假装知道实际值。
 func TestULimitsAndLogOptsItem(t *testing.T) {
 	limits := ulimitsItem(&DaemonConfig{DefaultULimits: map[string]string{`nofile`: `1024/65535`}})
-	if limits.Configured != `nofile=1024/65535` {
+	if strings.Compare(limits.Configured, `nofile=1024/65535`) != 0 {
 		t.Fatalf("配置值应展开展示: %+v", limits)
 	}
-	if limits.Runtime == `` {
+	if strings.Compare(limits.Runtime, ``) == 0 {
 		t.Fatalf("实际值应明确标注「引擎不上报」: %+v", limits)
 	}
 	logs := logOptsItem(&DaemonConfig{LogMaxSize: `10m`, LogMaxFile: 3},
@@ -183,7 +184,7 @@ func TestBuildDaemonStatusItemsNilConfig(t *testing.T) {
 		t.Fatal("应返回占位状态项")
 	}
 	for _, it := range items {
-		if it.Status != StatusUnknown {
+		if strings.Compare(it.Status, StatusUnknown) != 0 {
 			t.Fatalf("配置不可读时应为 unknown: %+v", it)
 		}
 	}
@@ -193,10 +194,10 @@ func TestBuildDaemonStatusItemsNilConfig(t *testing.T) {
 func TestBuildDaemonStatusItemsUnavailable(t *testing.T) {
 	items := buildDaemonStatusItems(&DaemonConfig{Iptables: false}, daemonRuntimeFacts{})
 	for _, it := range items {
-		if it.Status != StatusUnknown {
+		if strings.Compare(it.Status, StatusUnknown) != 0 {
 			t.Fatalf("引擎不可用时应为 unknown: %+v", it)
 		}
-		if it.Key == `iptables` && it.Configured != `关` {
+		if strings.Compare(it.Key, `iptables`) == 0 && strings.Compare(it.Configured, `关`) != 0 {
 			t.Fatalf("配置值应保留以便对照: %+v", it)
 		}
 	}
@@ -211,7 +212,7 @@ func TestBuildDaemonStatusItemsCoversKeys(t *testing.T) {
 	keys := map[string]bool{}
 	for _, it := range items {
 		keys[it.Key] = true
-		if it.Label == `` {
+		if strings.Compare(it.Label, ``) == 0 {
 			t.Fatalf("每项都要有中文名，前端不再维护对照表: %+v", it)
 		}
 	}

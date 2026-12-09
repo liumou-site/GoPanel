@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -19,19 +20,19 @@ func TestResolveConfigFile(t *testing.T) {
 	t.Setenv(config.EnvConfigFile, ``)
 
 	explicit := filepath.Join(t.TempDir(), `custom.toml`)
-	if got := resolveConfigFile(explicit); got != explicit {
+	if got := resolveConfigFile(explicit); strings.Compare(got, explicit) != 0 {
 		t.Fatalf("显式配置路径应原样返回，got=%q want=%q", got, explicit)
 	}
 
 	dir := t.TempDir()
 	want := filepath.Join(dir, filepath.Base(config.DefaultConfigFile))
-	if got := resolveConfigFile(dir); got != want {
+	if got := resolveConfigFile(dir); strings.Compare(got, want) != 0 {
 		t.Fatalf("目录应补默认配置文件名，got=%q want=%q", got, want)
 	}
 
 	envPath := filepath.Join(t.TempDir(), `env.toml`)
 	t.Setenv(config.EnvConfigFile, envPath)
-	if got := resolveConfigFile(`/ignored/config.toml`); got != envPath {
+	if got := resolveConfigFile(`/ignored/config.toml`); strings.Compare(got, envPath) != 0 {
 		t.Fatalf("环境变量应优先于 CLI 参数，got=%q want=%q", got, envPath)
 	}
 }

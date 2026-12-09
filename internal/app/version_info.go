@@ -4,6 +4,7 @@ package app
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"cnb.cool/liumou178/GoPanel/internal/bootstrap"
@@ -19,17 +20,17 @@ import (
 // 版本输出走 stdout（非日志库）：脚本按行读取。
 func printVersionInfo() {
 	_, _ = fmt.Fprintln(os.Stdout, bootstrap.Version())
-	if c := bootstrap.Commit(); c != `` && c != `unknown` {
+	if c := bootstrap.Commit(); strings.Compare(c, ``) != 0 && strings.Compare(c, `unknown`) != 0 {
 		_, _ = fmt.Fprintln(os.Stdout, `提交: `+c)
 	}
-	if t := bootstrap.BuildTime(); t != `` && t != `unknown` {
+	if t := bootstrap.BuildTime(); strings.Compare(t, ``) != 0 && strings.Compare(t, `unknown`) != 0 {
 		if at, err := time.Parse(time.RFC3339, t); err == nil {
 			_, _ = fmt.Fprintln(os.Stdout, `构建时间: `+at.Local().Format(`2006-01-02 15:04:05 -0700`)+`（`+t+`）`)
 		} else {
 			_, _ = fmt.Fprintln(os.Stdout, `构建时间: `+t)
 		}
 	}
-	if p := bootstrap.Package(); p != `` {
+	if p := bootstrap.Package(); strings.Compare(p, ``) != 0 {
 		_, _ = fmt.Fprintln(os.Stdout, `发行包: `+p)
 	}
 }

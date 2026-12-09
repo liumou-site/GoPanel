@@ -39,7 +39,7 @@ func tarGzDir(srcDir, dstFile string, excludes ...string) (string, error) {
 		if relErr != nil {
 			return relErr
 		}
-		if rel == `.` {
+		if strings.Compare(rel, `.`) == 0 {
 			return nil
 		}
 		if excludedRel(rel, excludes) {
@@ -65,10 +65,10 @@ func tarGzDir(srcDir, dstFile string, excludes ...string) (string, error) {
 // excludedRel 判断相对路径是否命中排除规则（前缀段匹配）。
 func excludedRel(rel string, excludes []string) bool {
 	for _, ex := range excludes {
-		if ex == `` {
+		if strings.Compare(ex, ``) == 0 {
 			continue
 		}
-		if rel == ex || strings.HasPrefix(rel, ex+string(filepath.Separator)) {
+		if strings.Compare(rel, ex) == 0 || strings.HasPrefix(rel, ex+string(filepath.Separator)) {
 			return true
 		}
 	}

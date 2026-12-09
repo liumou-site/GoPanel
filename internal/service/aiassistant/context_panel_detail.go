@@ -2,6 +2,7 @@ package aiassistant
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -75,7 +76,7 @@ func backendNodeAlertLines() []string {
 			address = fmt.Sprintf(`%s:%d`, node.Address, node.Port)
 		}
 		status := `启用`
-		if node.Status != `` && node.Status != `enabled` {
+		if strings.Compare(node.Status, ``) != 0 && strings.Compare(node.Status, `enabled`) != 0 {
 			status = `已禁用`
 		}
 		lines = append(lines, fmt.Sprintf(`- %s（%s，%s，最近检测 %s）`,
@@ -94,7 +95,7 @@ func hostNodeAlertLines() []string {
 	lines := []string{}
 	total := 0
 	for _, node := range rows {
-		if node.Status == hostnodedata.StatusOnline {
+		if strings.Compare(node.Status, hostnodedata.StatusOnline) == 0 {
 			continue
 		}
 		total++
@@ -141,7 +142,7 @@ func containerAlertLines() []string {
 	lines := []string{}
 	total := 0
 	for _, item := range items {
-		if item.State == `running` {
+		if strings.Compare(item.State, `running`) == 0 {
 			continue
 		}
 		total++

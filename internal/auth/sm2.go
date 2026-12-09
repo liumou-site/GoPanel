@@ -159,7 +159,7 @@ func SM2DecryptPassword(hexCipher, userAgent string, now time.Time) (string, err
 	// 环境密钥格式为 MD5(UA)|时间戳（与 SM2EnvKey 一致）：
 	// 比对指纹部分，并校验其时间戳与载荷 T 均未过期
 	fp, ts := sm2ParseEnvKey(p.E)
-	if fp != sm2EnvKeyFingerprint(userAgent) {
+	if strings.Compare(fp, sm2EnvKeyFingerprint(userAgent)) != 0 {
 		return "", fmt.Errorf("环境密钥不匹配")
 	}
 	if ts > 0 && sm2Abs(now.Unix()-ts) > int64(sm2EnvKeyTTL.Seconds()) {
@@ -168,7 +168,7 @@ func SM2DecryptPassword(hexCipher, userAgent string, now time.Time) (string, err
 	if p.T <= 0 || sm2Abs(now.UnixMilli()-p.T) > sm2EnvKeyTTL.Milliseconds() {
 		return "", fmt.Errorf("载荷已过期")
 	}
-	if p.P == `` {
+	if strings.Compare(p.P, ``) == 0 {
 		return "", fmt.Errorf("密码为空")
 	}
 	return p.P, nil

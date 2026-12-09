@@ -30,7 +30,7 @@ func DnsCheckServers(servers []string, domain string) (*settingsdata.TestRespons
 	if err != nil {
 		return nil, err
 	}
-	if domain = strings.TrimSpace(domain); domain == `` {
+	if domain = strings.TrimSpace(domain); strings.Compare(domain, ``) == 0 {
 		domain = defaultTestDomain
 	}
 	resp := &settingsdata.TestResponse{Domain: domain, Results: make([]settingsdata.TestResult, 0, len(clean))}

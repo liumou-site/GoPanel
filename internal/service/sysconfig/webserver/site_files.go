@@ -15,7 +15,7 @@ import (
 // RemoveSiteFile 删除站点落盘文件并重载目标服务（ConfFile 为空或目标不可用时静默跳过）。
 // proxy 非 nil 且目标为 1Panel 布局时，同时清理 sites/<主域名>/proxy/<站点>.conf 反代片段。
 func RemoveSiteFile(confFile, targetKey string, proxy *proxydata.ReverseProxy) {
-	if strings.TrimSpace(confFile) == `` {
+	if strings.Compare(strings.TrimSpace(confFile), ``) == 0 {
 		return
 	}
 	removed := false
@@ -28,7 +28,7 @@ func RemoveSiteFile(confFile, targetKey string, proxy *proxydata.ReverseProxy) {
 		removed = true
 	}
 	if target := ResolveTarget(targetKey); target != nil && proxy != nil {
-		if snippet := panelSnippetPathOf(target, proxy); snippet != `` && snippet != confFile {
+		if snippet := panelSnippetPathOf(target, proxy); strings.Compare(snippet, ``) != 0 && strings.Compare(snippet, confFile) != 0 {
 			if err := os.Remove(snippet); err != nil {
 				if !os.IsNotExist(err) {
 					logger.Warn(`删除站点反代片段失败`, zap.String(`file`, snippet), zap.Error(err))
@@ -62,7 +62,7 @@ func CleanupStaleSiteFiles(targetKey string, prev, cur *proxydata.ReverseProxy) 
 		return false
 	}
 	removed := false
-	if prev.ConfFile != `` && cur.ConfFile != `` && prev.ConfFile != cur.ConfFile {
+	if strings.Compare(prev.ConfFile, ``) != 0 && strings.Compare(cur.ConfFile, ``) != 0 && strings.Compare(prev.ConfFile, cur.ConfFile) != 0 {
 		if err := os.Remove(prev.ConfFile); err != nil {
 			if !os.IsNotExist(err) {
 				logger.Warn(`清理旧站点配置文件失败`, zap.String(`file`, prev.ConfFile), zap.Error(err))
@@ -71,8 +71,8 @@ func CleanupStaleSiteFiles(targetKey string, prev, cur *proxydata.ReverseProxy) 
 			removed = true
 		}
 	}
-	if oldSnippet := panelSnippetPathOf(target, prev); oldSnippet != `` {
-		if newSnippet := panelSnippetPathOf(target, cur); oldSnippet != newSnippet {
+	if oldSnippet := panelSnippetPathOf(target, prev); strings.Compare(oldSnippet, ``) != 0 {
+		if newSnippet := panelSnippetPathOf(target, cur); strings.Compare(oldSnippet, newSnippet) != 0 {
 			if err := os.Remove(oldSnippet); err != nil {
 				if !os.IsNotExist(err) {
 					logger.Warn(`清理旧站点反代片段失败`, zap.String(`file`, oldSnippet), zap.Error(err))
@@ -97,7 +97,7 @@ func renderTargetOf(target *Target) configsync.RenderTarget {
 
 // panelSnippetPathOf 目标布局下站点的反代片段落盘路径（非 1Panel 布局返回空）。
 func panelSnippetPathOf(target *Target, proxy *proxydata.ReverseProxy) string {
-	if target.PanelSitesDir == `` {
+	if strings.Compare(target.PanelSitesDir, ``) == 0 {
 		return ``
 	}
 	return configsync.PanelSnippetPath(renderTargetOf(target), proxy)

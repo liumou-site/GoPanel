@@ -24,11 +24,11 @@ import (
 // 让后续的合法性校验去报错，而不是在这里抛一个用户看不懂的解析错误。
 func normalizeMirrorURL(raw string) string {
 	text := strings.TrimSpace(raw)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return ``
 	}
 	parsed, err := url.Parse(text)
-	if err != nil || parsed.Host == `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 {
 		return strings.TrimRight(text, `/`)
 	}
 	parsed.Scheme = strings.ToLower(parsed.Scheme)
@@ -46,7 +46,7 @@ func normalizeMirrorList(list []string) []string {
 	seen := make(map[string]struct{}, len(list))
 	for _, raw := range list {
 		item := normalizeMirrorURL(raw)
-		if item == `` {
+		if strings.Compare(item, ``) == 0 {
 			continue
 		}
 		if _, ok := seen[item]; ok {
@@ -74,7 +74,7 @@ func validateRegistryMirrors(list []string) ([]string, error) {
 	seen := make(map[string]string, len(list))
 	for _, raw := range list {
 		item := normalizeMirrorURL(raw)
-		if item == `` {
+		if strings.Compare(item, ``) == 0 {
 			continue
 		}
 		if err := validateMirrorURL(item); err != nil {
@@ -93,10 +93,10 @@ func validateRegistryMirrors(list []string) ([]string, error) {
 // validateMirrorURL 校验单个镜像加速地址的合法性。
 func validateMirrorURL(item string) error {
 	parsed, err := url.Parse(item)
-	if err != nil || parsed.Host == `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 {
 		return fmt.Errorf(`镜像加速地址不合法（需如 https://docker.1ms.run）: %s`, item)
 	}
-	if parsed.Scheme != `http` && parsed.Scheme != `https` {
+	if !strings.EqualFold(parsed.Scheme, `http`) && !strings.EqualFold(parsed.Scheme, `https`) {
 		return fmt.Errorf(`镜像加速地址必须以 http:// 或 https:// 开头: %s`, item)
 	}
 	return nil

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"net/http/httptest"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -42,6 +44,7 @@ func newEntranceServer(t *testing.T) (http.Handler, string) {
 		t.Fatalf("迁移失败: %v", err)
 	}
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := user.New().CreateFounder("admin", "admin123"); err != nil {
 		t.Fatalf("创建创始人失败: %v", err)
 	}
@@ -55,7 +58,7 @@ func newEntranceServer(t *testing.T) (http.Handler, string) {
 		_, _ = safeentry.SafeEntry.SetEnabled(false)
 		safeentry.ResetSafeEntryCacheForTest()
 	})
-	if info.Path == "" {
+	if strings.Compare(info.Path, "") == 0 {
 		t.Fatalf("启用后应有随机路径")
 	}
 	return s.Engine, info.Path
@@ -83,10 +86,10 @@ type doReqParams struct {
 // doReq 带可选 Cookie 与 EntranceCode 头执行请求。
 func doReq(p doReqParams) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(p.method, p.path, bytes.NewReader(nil))
-	if p.entrance != "" {
+	if strings.Compare(p.entrance, "") != 0 {
 		req.Header.Set("EntranceCode", entranceHeader(p.entrance))
 	}
-	if p.cookie != "" {
+	if strings.Compare(p.cookie, "") != 0 {
 		req.Header.Set("Cookie", p.cookie)
 	}
 	rec := httptest.NewRecorder()
@@ -139,7 +142,7 @@ func TestEntranceGuard(t *testing.T) {
 
 	// 7. 带入口头完整登录 → 成功；之后凭 SecurityEntrance Cookie 免头访问受保护接口
 	cookie, token := entranceLogin(t, entranceLoginParams{e: e, username: "admin", password: "admin123", entrance: entrance})
-	if cookie == "" || token == "" {
+	if strings.Compare(cookie, "") == 0 || strings.Compare(token, "") == 0 {
 		t.Fatalf("带入口登录应返回 cookie 与 token")
 	}
 	// 7a. 带 Cookie 不带入口头 → 通过（登录已回写 SecurityEntrance Cookie）
@@ -186,7 +189,7 @@ func entranceLogin(t *testing.T, p entranceLoginParams) (string, string) {
 			EnvKey    string `json:"envKey"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &kr); err != nil || kr.Code != 200 || kr.Data.PublicKey == `` {
+	if err := json.Unmarshal(rec.Body.Bytes(), &kr); err != nil || kr.Code != 200 || strings.Compare(kr.Data.PublicKey, ``) == 0 {
 		t.Fatalf("sm2-key 响应异常: %s (err=%v)", rec.Body.String(), err)
 	}
 	// 登录现在硬前置验证码：取一张并从默认内存 store 读取答案（仅测试辅助）。
@@ -200,11 +203,11 @@ func entranceLogin(t *testing.T, p entranceLoginParams) (string, string) {
 			CaptchaID string `json:"captchaID"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(capRec.Body.Bytes(), &capResp); err != nil || capResp.Code != http.StatusOK || capResp.Data.CaptchaID == `` {
+	if err := json.Unmarshal(capRec.Body.Bytes(), &capResp); err != nil || capResp.Code != http.StatusOK || strings.Compare(capResp.Data.CaptchaID, ``) == 0 {
 		t.Fatalf(`获取验证码失败: %s (err=%v)`, capRec.Body.String(), err)
 	}
 	captchaCode := base64Captcha.DefaultMemStore.Get(capResp.Data.CaptchaID, false)
-	if captchaCode == `` {
+	if strings.Compare(captchaCode, ``) == 0 {
 		t.Fatal(`验证码答案缺失`)
 	}
 	cipher := sm2EncryptForLogin(t, kr.Data.PublicKey, kr.Data.EnvKey, p.password)

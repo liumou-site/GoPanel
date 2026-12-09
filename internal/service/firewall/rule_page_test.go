@@ -1,6 +1,7 @@
 package firewall
 
 import (
+	"strings"
 	"testing"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
@@ -79,7 +80,7 @@ func TestPaginateRulesDockerAndPaging(t *testing.T) {
 			page.Total, page.DockerFiltered, len(page.List))
 	}
 	page = paginateRules(rules, &firewalldata.RulePageQuery{Page: 2, Size: 2, ExcludeDocker: true})
-	if page.Total != 3 || len(page.List) != 1 || page.List[0].Port != `8080` {
+	if page.Total != 3 || len(page.List) != 1 || strings.Compare(page.List[0].Port, `8080`) != 0 {
 		t.Fatalf("剔除 Docker 后第二页错误：total=%d list=%+v", page.Total, page.List)
 	}
 

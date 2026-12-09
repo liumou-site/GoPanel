@@ -49,16 +49,16 @@ func (s *Service) Sites() ([]wafdata.WafSiteItem, error) {
 
 // SaveSite 保存站点级 WAF 设置（siteUuid 对应 reverse_proxy.uuid）。
 func (s *Service) SaveSite(siteUuid string, in *wafdata.WafSiteSave) error {
-	if strings.TrimSpace(siteUuid) == `` {
+	if strings.Compare(strings.TrimSpace(siteUuid), ``) == 0 {
 		return errInvalid(`站点 uuid 不能为空`)
 	}
 	if in == nil {
 		return errInvalid(`参数不能为空`)
 	}
-	if in.Enabled != `` && in.Enabled != wafdata.FlagOn && in.Enabled != wafdata.FlagOff {
+	if strings.Compare(in.Enabled, ``) != 0 && strings.Compare(in.Enabled, wafdata.FlagOn) != 0 && strings.Compare(in.Enabled, wafdata.FlagOff) != 0 {
 		return errInvalid(`enabled 只接受 on / off`)
 	}
-	if in.Mode != `` && in.Mode != wafdata.ModeDetect && in.Mode != wafdata.ModeBlock {
+	if strings.Compare(in.Mode, ``) != 0 && strings.Compare(in.Mode, wafdata.ModeDetect) != 0 && strings.Compare(in.Mode, wafdata.ModeBlock) != 0 {
 		return errInvalid(`mode 只接受 detect / block`)
 	}
 	rule := &wafdata.WafSiteRule{

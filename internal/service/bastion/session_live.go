@@ -5,6 +5,7 @@
 package bastion
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -59,7 +60,7 @@ func NewLiveSession(sessionID string, in *SessionOpenInput) *LiveSession {
 		s.Account = in.Account
 		s.Username = in.Username
 		s.ClientIP = in.ClientIP
-		if in.Protocol != `` {
+		if strings.Compare(in.Protocol, ``) != 0 {
 			s.Protocol = in.Protocol
 		}
 	}
@@ -161,7 +162,7 @@ func (s *LiveSession) AddMonitor(key string, send func([]byte) error) func() {
 	if s == nil {
 		return func() {}
 	}
-	if key == `` || send == nil {
+	if strings.Compare(key, ``) == 0 || send == nil {
 		return func() {}
 	}
 	s.mu.Lock()
@@ -191,7 +192,7 @@ func (s *LiveSession) Close(reason string) {
 	}
 	s.closeOnce.Do(func() {
 		s.mu.Lock()
-		if reason == `` {
+		if strings.Compare(reason, ``) == 0 {
 			reason = bastiondata.CloseBySelf
 		}
 		s.closeReason = reason

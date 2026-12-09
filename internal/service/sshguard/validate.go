@@ -102,7 +102,7 @@ func dirOf(path string) string {
 
 // vPath 把「目标环境绝对路径」映射为当前进程可访问的路径（测试重定向）。
 func vPath(path string) string {
-	if validateRoot == `` || !isAbsPath(path) {
+	if strings.Compare(validateRoot, ``) == 0 || !isAbsPath(path) {
 		return path
 	}
 	return filepath.Join(validateRoot, filepath.FromSlash(strings.TrimPrefix(cleanPath(path), `/`)))
@@ -126,7 +126,7 @@ func ValidateCustom(service, sourceDir string) error {
 // ValidateService 校验自定义 SSH 服务名：格式合法且 systemd 单元真实存在。
 func ValidateService(name string) error {
 	name = NormalizeServiceName(name)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return nil
 	}
 	if len(name) > maxServiceNameLen || !serviceNamePattern.MatchString(name) {
@@ -143,7 +143,7 @@ func ValidateService(name string) error {
 // ValidateSourceDir 校验自定义 SSH 配置源目录（空值直接放行）。
 func ValidateSourceDir(dir string) error {
 	dir = strings.TrimSpace(dir)
-	if dir == `` {
+	if strings.Compare(dir, ``) == 0 {
 		return nil
 	}
 	if !isAbsPath(dir) {
@@ -182,11 +182,11 @@ func serviceUnitExists(name string) bool {
 			return true
 		}
 	}
-	if lookupCommand(`systemctl`) == `` {
+	if strings.Compare(lookupCommand(`systemctl`), ``) == 0 {
 		return false
 	}
 	out, err := runCommand(`systemctl`, `cat`, name+`.service`)
-	return err == nil && strings.TrimSpace(out) != ``
+	return err == nil && strings.Compare(strings.TrimSpace(out), ``) != 0
 }
 
 // isInstallPrefix 目录是否为编译安装前缀形态（库 isSSHInstallationDir 口径）。
@@ -211,21 +211,21 @@ func hasConfigFile(dir string) bool {
 
 // isEtcSSH 目录（软链解析后）是否等价于 /etc/ssh。
 func isEtcSSH(dir string) bool {
-	if cleanPath(dir) == `/etc/ssh` {
+	if strings.Compare(cleanPath(dir), `/etc/ssh`) == 0 {
 		return true
 	}
 	resolved, err := filepath.EvalSymlinks(vPath(dir))
 	if err != nil {
 		return false
 	}
-	return filepath.Clean(resolved) == filepath.Clean(vPath(`/etc/ssh`))
+	return strings.Compare(filepath.Clean(resolved), filepath.Clean(vPath(`/etc/ssh`))) == 0
 }
 
 // sshdTestConfig 用 sshd -t 校验配置文件语法。
 // bin 为空时按标准路径探测 sshd；找不到 sshd 即视为校验失败 —— 严格口径下
 // 无法证明配置可用就不放行。
 func sshdTestConfig(bin, configFile string) error {
-	if bin == `` {
+	if strings.Compare(bin, ``) == 0 {
 		for _, p := range sshdBinCandidates {
 			if _, err := os.Stat(vPath(p)); err == nil {
 				bin = p
@@ -233,7 +233,7 @@ func sshdTestConfig(bin, configFile string) error {
 			}
 		}
 	}
-	if bin == `` {
+	if strings.Compare(bin, ``) == 0 {
 		return fmt.Errorf(`%w: 未找到 sshd 可执行文件，无法校验配置 %s`, ErrInvalidConfig, configFile)
 	}
 	if _, err := os.Stat(vPath(configFile)); err != nil {
@@ -242,7 +242,7 @@ func sshdTestConfig(bin, configFile string) error {
 	out, err := runCommand(bin, `-t`, `-f`, configFile)
 	if err != nil {
 		msg := strings.TrimSpace(out)
-		if msg == `` {
+		if strings.Compare(msg, ``) == 0 {
 			msg = err.Error()
 		}
 		return fmt.Errorf(`%w: sshd -t 校验 %s 失败: %s`, ErrInvalidConfig, configFile, msg)

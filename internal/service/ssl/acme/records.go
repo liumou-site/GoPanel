@@ -35,7 +35,7 @@ type RecordSource interface {
 
 // rrMatches 主机记录模糊匹配（大小写不敏感的包含匹配；空关键字全通过）
 func rrMatches(rr, keyword string) bool {
-	if keyword = strings.TrimSpace(keyword); keyword == `` {
+	if keyword = strings.TrimSpace(keyword); strings.Compare(keyword, ``) == 0 {
 		return true
 	}
 	return strings.Contains(strings.ToLower(rr), strings.ToLower(keyword))
@@ -56,7 +56,7 @@ func rrStatus(v string) string {
 func stripZoneSuffix(fqdn, domain string) string {
 	name := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fqdn)), `.`)
 	domain = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), `.`)
-	if domain == `` || name == `` || name == domain {
+	if strings.Compare(domain, ``) == 0 || strings.Compare(name, ``) == 0 || strings.Compare(name, domain) == 0 {
 		return `@`
 	}
 	return strings.TrimSuffix(name, `.`+domain)

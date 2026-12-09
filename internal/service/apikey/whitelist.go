@@ -26,7 +26,7 @@ func Verify(key, clientIP string) (string, bool) {
 
 // VerifyIdentity 与 Verify 同口径，同时返回 Key 标识，供后续按 Key 权限判定。
 func VerifyIdentity(key, clientIP string) (Identity, bool) {
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return Identity{}, false
 	}
 	st := snapshot()
@@ -54,7 +54,7 @@ func VerifyIdentity(key, clientIP string) (Identity, bool) {
 // 密钥列表核对、来源 IP 不在白名单要去改该密钥的来源限制。调用方对外只能给
 // 一句统一文案，所以把判定过程复述到日志里。**不回显密钥内容**。
 func FailReason(key, clientIP string) string {
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return `API Key 鉴权失败：请求未携带 ` + HeaderName + ` 请求头`
 	}
 	st := snapshot()
@@ -88,7 +88,7 @@ func ValidateWhitelist(list []string) error {
 	}
 	for _, item := range list {
 		item = strings.TrimSpace(item)
-		if item == `` {
+		if strings.Compare(item, ``) == 0 {
 			return fmt.Errorf(`IP 白名单存在空条目`)
 		}
 		if strings.Contains(item, `/`) {
@@ -119,7 +119,7 @@ func normalizeWhitelist(list []string) []string {
 	seen := map[string]bool{}
 	for _, item := range list {
 		item = strings.TrimSpace(item)
-		if item == `` || seen[item] {
+		if strings.Compare(item, ``) == 0 || seen[item] {
 			continue
 		}
 		seen[item] = true

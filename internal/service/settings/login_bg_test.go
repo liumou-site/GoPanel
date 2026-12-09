@@ -53,7 +53,7 @@ func TestLoginBgImageContentType(t *testing.T) {
 		`d.svg`: `image/svg+xml`, `e.txt`: ``, `f`: ``,
 	}
 	for name, want := range cases {
-		if got := settingsdata.LoginBgImageContentType(name); got != want {
+		if got := settingsdata.LoginBgImageContentType(name); strings.Compare(got, want) != 0 {
 			t.Errorf("LoginBgImageContentType(%q) = %q, want %q", name, got, want)
 		}
 	}
@@ -89,10 +89,10 @@ func TestLoginBgNormalize(t *testing.T) {
 	if got := settingsdata.NormalizeLoginBgMask(130); got != 100 {
 		t.Errorf("超上限应收敛为 100，得到 %d", got)
 	}
-	if got := settingsdata.NormalizeLoginBgSource(`UPLOAD`); got != settingsdata.LoginBgSourceUpload {
+	if got := settingsdata.NormalizeLoginBgSource(`UPLOAD`); strings.Compare(got, settingsdata.LoginBgSourceUpload) != 0 {
 		t.Errorf("UPLOAD 应归一化为 upload，得到 %q", got)
 	}
-	if got := settingsdata.NormalizeLoginBgSource(`whatever`); got != settingsdata.LoginBgSourceURL {
+	if got := settingsdata.NormalizeLoginBgSource(`whatever`); strings.Compare(got, settingsdata.LoginBgSourceURL) != 0 {
 		t.Errorf("非法来源应回退 url，得到 %q", got)
 	}
 }
@@ -129,7 +129,7 @@ func TestSaveLoginBgImageWritesFileAndState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取已上传图片失败: %v", err)
 	}
-	if contentType != `image/png` {
+	if strings.Compare(contentType, `image/png`) != 0 {
 		t.Errorf("Content-Type = %q，期望 image/png", contentType)
 	}
 	if !bytes.Equal(data, body) {
@@ -152,7 +152,7 @@ func TestSaveLoginBgImageReplacesOldFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("二次上传失败: %v", err)
 	}
-	if second.FileName == first.FileName {
+	if strings.Compare(second.FileName, first.FileName) == 0 {
 		t.Fatal("换图应生成新文件名（避免浏览器复用旧缓存）")
 	}
 	if _, err = os.Stat(loginBgFilePath(first.FileName)); !os.IsNotExist(err) {
@@ -171,7 +171,7 @@ func TestLoginBgStateWarnsWhenFileMissing(t *testing.T) {
 	if len(state.Warnings) == 0 {
 		t.Fatal("文件缺失时应给出提示")
 	}
-	if state.EffectiveURL == `` {
+	if strings.Compare(state.EffectiveURL, ``) == 0 {
 		t.Error("upload 来源应返回固定接口地址")
 	}
 }
@@ -180,14 +180,14 @@ func TestLoginBgEffectiveURLBySource(t *testing.T) {
 	withTempLoginBgDir(t)
 	cfg := defaultLoginBgSettings()
 	setLoginBgCache(cfg)
-	if got := LoginBgEffectiveURL(); got != `` {
+	if got := LoginBgEffectiveURL(); strings.Compare(got, ``) != 0 {
 		t.Errorf("未启用时应为空，得到 %q", got)
 	}
 	cfg.Enabled = true
 	cfg.Source = settingsdata.LoginBgSourceURL
 	cfg.URL = `https://cdn.example.com/a.png`
 	setLoginBgCache(cfg)
-	if got := LoginBgEffectiveURL(); got != cfg.URL {
+	if got := LoginBgEffectiveURL(); strings.Compare(got, cfg.URL) != 0 {
 		t.Errorf("外链来源应回原地址，得到 %q", got)
 	}
 }

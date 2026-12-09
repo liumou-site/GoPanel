@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -78,7 +79,7 @@ func (h *Handler) Export(c *gin.Context) {
 // @Router /assetpack/download [get]
 func (h *Handler) Download(c *gin.Context) {
 	taskID := c.Query(`task_id`)
-	if taskID == `` {
+	if strings.Compare(taskID, ``) == 0 {
 		response.BadRequest(c, "task_id 不能为空")
 		return
 	}
@@ -87,7 +88,7 @@ func (h *Handler) Download(c *gin.Context) {
 		response.NotFound(c, "任务不存在")
 		return
 	}
-	if m.Operate != taskdata.OperateExport || m.Status != taskdata.StatusSuccess {
+	if strings.Compare(m.Operate, taskdata.OperateExport) != 0 || strings.Compare(m.Status, taskdata.StatusSuccess) != 0 {
 		response.BadRequest(c, "该任务尚未成功完成，无法下载")
 		return
 	}

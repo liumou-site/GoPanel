@@ -43,7 +43,7 @@ type ipRule struct {
 // buildRule 把 ip -j route 的元素转换为领域结构（family 由调用方给出）。
 func buildRule(family, table string, in *ipRoute) *routedata.Rule {
 	dst := strings.TrimSpace(in.Dst)
-	if dst == `` {
+	if strings.Compare(dst, ``) == 0 {
 		dst = `default`
 	}
 	rule := &routedata.Rule{
@@ -67,7 +67,7 @@ func buildRule(family, table string, in *ipRoute) *routedata.Rule {
 // normalizeTable 归一化表名：空 → main；纯数字表号还原为内置表名（只认 254=main、255=local）。
 func normalizeTable(showTable, raw string) string {
 	table := strings.TrimSpace(raw)
-	if table == `` {
+	if strings.Compare(table, ``) == 0 {
 		table = strings.TrimSpace(showTable)
 	}
 	switch table {
@@ -81,7 +81,7 @@ func normalizeTable(showTable, raw string) string {
 
 // normalizeType 归一化路由类型（空 = unicast，是默认类型）。
 func normalizeType(t string) string {
-	if v := strings.TrimSpace(t); v != `` {
+	if v := strings.TrimSpace(t); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	return `unicast`
@@ -92,13 +92,13 @@ func normalizeType(t string) string {
 // 判定理由：local 表由内核按本机地址自动维护，删掉会直接影响本机通信；
 // 直连路由（scope link 且无网关）由内核在地址配置时生成，删掉也会立刻回来。
 func isManaged(r *routedata.Rule) bool {
-	if r.Table == routedata.TableLocal {
+	if strings.Compare(r.Table, routedata.TableLocal) == 0 {
 		return false
 	}
-	if r.Scope == routedata.ScopeLink && r.Gateway == `` {
+	if strings.Compare(r.Scope, routedata.ScopeLink) == 0 && strings.Compare(r.Gateway, ``) == 0 {
 		return false
 	}
-	if r.Protocol == `kernel` && r.Scope == routedata.ScopeUniverse && r.Gateway == `` {
+	if strings.Compare(r.Protocol, `kernel`) == 0 && strings.Compare(r.Scope, routedata.ScopeUniverse) == 0 && strings.Compare(r.Gateway, ``) == 0 {
 		return false
 	}
 	return true
@@ -107,10 +107,10 @@ func isManaged(r *routedata.Rule) bool {
 // describeRule 拼一行人类可读文本（前端「原始」列与排障日志复用）。
 func describeRule(r *routedata.Rule) string {
 	parts := []string{r.Destination}
-	if r.Gateway != `` {
+	if strings.Compare(r.Gateway, ``) != 0 {
 		parts = append(parts, `via `+r.Gateway)
 	}
-	if r.Device != `` {
+	if strings.Compare(r.Device, ``) != 0 {
 		parts = append(parts, `dev `+r.Device)
 	}
 	if r.Metric > 0 {
@@ -143,7 +143,7 @@ func buildPolicyRule(family string, in *ipRule) *routedata.PolicyRule {
 
 // defaultAll 空条件归一化为 all（ip rule 输出中条件缺省即不限）。
 func defaultAll(v string) string {
-	if s := strings.TrimSpace(v); s != `` {
+	if s := strings.TrimSpace(v); strings.Compare(s, ``) != 0 {
 		return s
 	}
 	return `all`
@@ -151,7 +151,7 @@ func defaultAll(v string) string {
 
 // normalizeAction 归一化策略动作（空 = lookup）。
 func normalizeAction(a string) string {
-	if v := strings.TrimSpace(a); v != `` {
+	if v := strings.TrimSpace(a); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	return `lookup`

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -29,10 +30,10 @@ func TestBearerToken(t *testing.T) {
 	for _, tc := range cases {
 		c, _ := gin.CreateTestContext(httptest.NewRecorder())
 		c.Request = httptest.NewRequest("GET", "/x", nil)
-		if tc.header != "" {
+		if strings.Compare(tc.header, "") != 0 {
 			c.Request.Header.Set("Authorization", tc.header)
 		}
-		if got := bearerToken(c); got != tc.want {
+		if got := bearerToken(c); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("bearerToken(%q) = %q，期望 %q", tc.header, got, tc.want)
 		}
 	}
@@ -46,7 +47,7 @@ func TestSetEntranceCookie(t *testing.T) {
 	c0, _ := gin.CreateTestContext(w0)
 	c0.Request = httptest.NewRequest("GET", "/x", nil)
 	setEntranceCookie(c0, "", false)
-	if w0.Header().Get("Set-Cookie") != "" {
+	if strings.Compare(w0.Header().Get("Set-Cookie"), "") != 0 {
 		t.Fatal("空入口不应写 Cookie")
 	}
 
@@ -57,7 +58,7 @@ func TestSetEntranceCookie(t *testing.T) {
 	cookie := w.Result().Cookies()
 	var found bool
 	for _, ck := range cookie {
-		if ck.Name != authsvc.EntranceCookieName {
+		if strings.Compare(ck.Name, authsvc.EntranceCookieName) != 0 {
 			continue
 		}
 		found = true
@@ -67,7 +68,7 @@ func TestSetEntranceCookie(t *testing.T) {
 			t.Fatalf("Cookie 值 URL 解码失败: %v", uerr)
 		}
 		decoded, err := base64.StdEncoding.DecodeString(raw)
-		if err != nil || string(decoded) != "/secret-entry" {
+		if err != nil || strings.Compare(string(decoded), "/secret-entry") != 0 {
 			t.Errorf("Cookie 值应是可解码的 base64，实际 %q (%v)", ck.Value, err)
 		}
 		if !ck.HttpOnly {

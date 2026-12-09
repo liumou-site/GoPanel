@@ -37,7 +37,7 @@ func randomSerial() (*big.Int, error) {
 // serialFromHex 由十六进制序列号还原（用于按原序列号重签，保证续期后指纹可追溯）
 func serialFromHex(hex string) *big.Int {
 	hex = strings.TrimSpace(hex)
-	if hex == `` {
+	if strings.Compare(hex, ``) == 0 {
 		return nil
 	}
 	serial := new(big.Int)
@@ -57,7 +57,7 @@ func parseCertificate(certPEM []byte) (*x509.Certificate, error) {
 		if block == nil {
 			break
 		}
-		if block.Type != `CERTIFICATE` {
+		if strings.Compare(block.Type, `CERTIFICATE`) != 0 {
 			continue
 		}
 		cert, err := x509.ParseCertificate(block.Bytes)

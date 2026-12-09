@@ -17,7 +17,7 @@ func TestNormalizeStoreNetworks(t *testing.T) {
 		if err != nil {
 			t.Fatalf("合法声明应通过: %v", err)
 		}
-		if len(nets) != 1 || nets[0].Driver != `bridge` {
+		if len(nets) != 1 || strings.Compare(nets[0].Driver, `bridge`) != 0 {
 			t.Fatalf("驱动缺省应为 bridge: %+v", nets)
 		}
 	})
@@ -28,7 +28,7 @@ func TestNormalizeStoreNetworks(t *testing.T) {
 		if err != nil {
 			t.Fatalf("不应报错: %v", err)
 		}
-		if len(nets) != 1 || nets[0].Name != `ok-net` {
+		if len(nets) != 1 || strings.Compare(nets[0].Name, `ok-net`) != 0 {
 			t.Fatalf("非法名应被丢弃: %+v", nets)
 		}
 	})
@@ -196,7 +196,7 @@ func TestInjectStoreNetworks(t *testing.T) {
 	t.Run(`空声明原样返回`, func(t *testing.T) {
 		compose := "services:\n  web:\n    image: nginx\n"
 		out, warnings, err := injectStoreNetworks(compose, nil)
-		if err != nil || out != compose || warnings != nil {
+		if err != nil || strings.Compare(out, compose) != 0 || warnings != nil {
 			t.Fatalf("空声明应原样返回: %q %v %v", out, warnings, err)
 		}
 	})
@@ -277,7 +277,7 @@ func composeServiceHasNetwork(svc map[string]any, name string) bool {
 		for _, item := range v {
 			switch entry := item.(type) {
 			case string:
-				if entry == name {
+				if strings.Compare(entry, name) == 0 {
 					return true
 				}
 			case map[string]any:
@@ -301,7 +301,7 @@ func TestStoreNetworkServiceNamesAndSummary(t *testing.T) {
 		{Name: `c-net`, Service: `db`, StaticIP: `172.23.0.5`},
 	}
 	names := storeNetworkServiceNames(nets)
-	if strings.Join(names, `,`) != `db,web` {
+	if strings.Compare(strings.Join(names, `,`), `db,web`) != 0 {
 		t.Fatalf("服务名应去重并排序: %v", names)
 	}
 	summary := storeNetworkSummary(nets)

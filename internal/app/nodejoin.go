@@ -41,7 +41,7 @@ type nodeJoinOptions struct {
 // nodeJoinRequested 是否请求了节点接入（两个参数任一出现即视为请求，
 // 缺项报用法错误——只给一半参数是最常见的误用）。
 func nodeJoinRequested(cli Options) bool {
-	return cli.NodeJoin != `` || cli.NodeJoinAddress != ``
+	return strings.Compare(cli.NodeJoin, ``) != 0 || strings.Compare(cli.NodeJoinAddress, ``) != 0
 }
 
 // nodeJoinOptionsOf 提取节点接入参数。
@@ -51,7 +51,7 @@ func nodeJoinOptionsOf(cli Options) nodeJoinOptions {
 
 // runNodeJoinCommand 读取配置后提交申请（命令行入口，不初始化日志与服务）。
 func runNodeJoinCommand(confFile string, opts nodeJoinOptions) int {
-	if opts.master == `` {
+	if strings.Compare(opts.master, ``) == 0 {
 		_, _ = fmt.Fprintln(os.Stderr, strings.TrimSpace(nodeJoinUsage))
 		return 2
 	}
@@ -127,18 +127,18 @@ func runNodeJoin(cfg *config.Config, opts nodeJoinOptions) int {
 // 申请凭据 —— 服务端用自己的主密钥解密失败，表现为「申请提交成功、审批后一直
 // 领不到 Key」，且毫无报错线索。
 func anchorKeyFilePath() error {
-	if strings.TrimSpace(os.Getenv(secret.EnvKey)) != `` {
+	if strings.Compare(strings.TrimSpace(os.Getenv(secret.EnvKey)), ``) != 0 {
 		return nil // 密钥来自环境变量，与服务同源即可
 	}
 	path := secret.KeyFilePath()
-	if path == `` || filepath.IsAbs(path) {
+	if strings.Compare(path, ``) == 0 || filepath.IsAbs(path) {
 		return nil
 	}
 	if _, err := os.Stat(path); err == nil {
 		return nil // 当前目录下就有（已 cd 到安装目录）
 	}
 	dir := executableDirProbe()
-	if dir == `` {
+	if strings.Compare(dir, ``) == 0 {
 		return nil
 	}
 	anchored := filepath.Join(dir, path)

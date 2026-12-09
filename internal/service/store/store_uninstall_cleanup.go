@@ -40,7 +40,7 @@ type storeUninstallRelated struct {
 // 不应阻断卸载主流程）。
 func gatherStoreUninstallRelated(ident string) *storeUninstallRelated {
 	rel := &storeUninstallRelated{}
-	if strings.TrimSpace(ident) == `` {
+	if strings.Compare(strings.TrimSpace(ident), ``) == 0 {
 		return rel
 	}
 	upstreams, _, err := upstreamrepo.NewUpstream().ListByAppIdents([]string{ident})
@@ -70,7 +70,7 @@ func gatherStoreUninstallRelated(ident string) *storeUninstallRelated {
 
 // siteName 站点展示名（优先域名，退回名称）
 func siteName(m *proxydata.ReverseProxy) string {
-	if domain := strings.TrimSpace(m.DisplayDomain()); domain != `` {
+	if domain := strings.TrimSpace(m.DisplayDomain()); strings.Compare(domain, ``) != 0 {
 		return domain
 	}
 	return m.Name

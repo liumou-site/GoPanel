@@ -2,6 +2,8 @@
 package database
 
 import (
+	"strings"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
@@ -130,7 +132,7 @@ func (s *Service) UpdateMysqlUser(req *database.MysqlUserUpdate) error {
 	}
 	// 迁移本地账号记录（删旧建新，保留 uuid 需另行更新）
 	meta.Host = req.NewHost
-	if req.Description != `` {
+	if strings.Compare(req.Description, ``) != 0 {
 		meta.Description = req.Description
 	}
 	meta.Id = 0

@@ -2,6 +2,8 @@
 package container
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -60,19 +62,19 @@ func (h *Handler) Runtime(c *gin.Context) {
 		Version:                probe.Version,
 		APIVersion:             probe.APIVersion,
 		Message:                probe.Message,
-		DockerOnlyCapabilities: probe.Kind == settingsdata.KindDocker,
-		ImageManagement:        probe.Kind != settingsdata.KindLXC,
+		DockerOnlyCapabilities: strings.EqualFold(probe.Kind, settingsdata.KindDocker),
+		ImageManagement:        !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
 		// LXC 也有“网络”可看：宿主机桥接口（桥名 / IPv4 / 接入容器数），
 		// 但没有 Docker 语义的创建与删除，由 NetworkWrite 单独控制。
 		NetworkManagement: true,
-		NetworkWrite:      probe.Kind != settingsdata.KindLXC,
-		VolumeManagement:  probe.Kind != settingsdata.KindLXC,
-		ComposeManagement: probe.Kind != settingsdata.KindLXC,
-		ContainerCreate:   probe.Kind != settingsdata.KindLXC,
-		ContainerExport:   probe.Kind != settingsdata.KindLXC,
-		ContainerClean:    probe.Kind != settingsdata.KindLXC,
+		NetworkWrite:      !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		VolumeManagement:  !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		ComposeManagement: !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		ContainerCreate:   !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		ContainerExport:   !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		ContainerClean:    !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
 	}
-	if state.Endpoint == `` {
+	if strings.Compare(state.Endpoint, ``) == 0 {
 		state.Endpoint = cfg.Endpoint
 		state.Kind = cfg.Kind
 	}
@@ -89,7 +91,7 @@ func requireDockerOnly(c *gin.Context) bool {
 		response.BadRequest(c, `容器引擎未确定：`+err.Error())
 		return false
 	}
-	if kind == settingsdata.KindDocker {
+	if strings.EqualFold(kind, settingsdata.KindDocker) {
 		return true
 	}
 	response.BadRequest(c, `当前容器引擎为 `+containersettings.KindLabel(kind)+
@@ -101,7 +103,7 @@ func requireDockerOnly(c *gin.Context) bool {
 // 代替宿主机网络配置去增删桥接口，直接给出手动配置指引。
 func requireNetworkWrite(c *gin.Context) bool {
 	_, kind, err := containersvc.ResolveEndpoint()
-	if err == nil && kind == settingsdata.KindLXC {
+	if err == nil && strings.EqualFold(kind, settingsdata.KindLXC) {
 		response.BadRequest(c, `LXC 引擎的网络即宿主机桥接口（vmbr0 / lxcbr0 等），`+
 			`请使用系统网络设置创建或修改桥，面板只提供只读视图`)
 		return false
@@ -114,7 +116,7 @@ func requireNetworkWrite(c *gin.Context) bool {
 // 占位结果，保证配置页在引擎异常时也能打开（状态显示「未知」而非整页报错）。
 func requireDockerOnlyRead(c *gin.Context) bool {
 	_, kind, err := containersvc.ResolveEndpoint()
-	if err != nil || kind == settingsdata.KindDocker {
+	if err != nil || strings.EqualFold(kind, settingsdata.KindDocker) {
 		return true
 	}
 	response.BadRequest(c, `当前容器引擎为 `+containersettings.KindLabel(kind)+
@@ -126,7 +128,7 @@ func requireDockerOnlyRead(c *gin.Context) bool {
 // Docker 模式下直接调接口也会被拒绝，避免误写 Kiri 的 daemon.json。
 func requireKiri(c *gin.Context) bool {
 	_, kind, err := containersvc.ResolveEndpoint()
-	if err == nil && kind == settingsdata.KindKiri {
+	if err == nil && strings.EqualFold(kind, settingsdata.KindKiri) {
 		return true
 	}
 	response.BadRequest(c, `当前容器引擎不是 Kiri：Kiri 专属配置不可用`)

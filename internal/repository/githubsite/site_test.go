@@ -3,6 +3,7 @@ package githubsite
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	githubsitedata "cnb.cool/liumou178/GoPanel/internal/model/githubsite"
@@ -42,7 +43,7 @@ func TestRepoCRUDAndHealth(t *testing.T) {
 	if err := repo.Create(a); err != nil {
 		t.Fatalf(`创建站点失败: %v`, err)
 	}
-	if a.Id == 0 || a.Uuid == `` || a.Created == 0 {
+	if a.Id == 0 || strings.Compare(a.Uuid, ``) == 0 || a.Created == 0 {
 		t.Fatalf(`创建后未回填主键/UUID/时间: %+v`, a)
 	}
 	b := &githubsitedata.Site{Name: `B`, Prefix: `https://b.example/`, Enabled: false, Online: githubsitedata.OnlineUnknown}
@@ -51,14 +52,14 @@ func TestRepoCRUDAndHealth(t *testing.T) {
 	}
 
 	got, err := repo.GetByUuid(a.Uuid)
-	if err != nil || got.Name != `A` {
+	if err != nil || strings.Compare(got.Name, `A`) != 0 {
 		t.Fatalf(`按 UUID 查询失败: %v %+v`, err, got)
 	}
 	if _, err := repo.GetByUuid(`missing`); !errors.Is(err, berrors.ErrNotFound) {
 		t.Fatalf(`未找到应返回 ErrNotFound，实际 %v`, err)
 	}
 	byPrefix, err := repo.GetByPrefix(a.Prefix)
-	if err != nil || byPrefix.Uuid != a.Uuid {
+	if err != nil || strings.Compare(byPrefix.Uuid, a.Uuid) != 0 {
 		t.Fatalf(`按前缀查询失败: %v %+v`, err, byPrefix)
 	}
 
@@ -68,7 +69,7 @@ func TestRepoCRUDAndHealth(t *testing.T) {
 		t.Fatalf(`更新站点失败: %v`, err)
 	}
 	updated, err := repo.GetByUuid(a.Uuid)
-	if err != nil || updated.Name != `A2` || updated.Enabled {
+	if err != nil || strings.Compare(updated.Name, `A2`) != 0 || updated.Enabled {
 		t.Fatalf(`更新未生效: %v %+v`, err, updated)
 	}
 
@@ -76,7 +77,7 @@ func TestRepoCRUDAndHealth(t *testing.T) {
 		t.Fatalf(`更新健康状态失败: %v`, err)
 	}
 	updated, _ = repo.GetByUuid(a.Uuid)
-	if updated.Online != githubsitedata.OnlineOff || updated.LastCheckAt != 123 {
+	if strings.Compare(updated.Online, githubsitedata.OnlineOff) != 0 || updated.LastCheckAt != 123 {
 		t.Fatalf(`健康状态未落库: %+v`, updated)
 	}
 
@@ -96,12 +97,12 @@ func TestRepoCRUDAndHealth(t *testing.T) {
 	}
 	updated, _ = repo.GetByUuid(a.Uuid)
 	if updated.FailCount != 0 || updated.CooldownUntil != 0 ||
-		updated.Online != githubsitedata.OnlineOn || updated.LastCheckAt != 456 {
+		strings.Compare(updated.Online, githubsitedata.OnlineOn) != 0 || updated.LastCheckAt != 456 {
 		t.Fatalf(`重置健康状态未生效: %+v`, updated)
 	}
 
 	rows, err = repo.List()
-	if err != nil || len(rows) != 2 || rows[0].Uuid != a.Uuid || rows[1].Uuid != b.Uuid {
+	if err != nil || len(rows) != 2 || strings.Compare(rows[0].Uuid, a.Uuid) != 0 || strings.Compare(rows[1].Uuid, b.Uuid) != 0 {
 		t.Fatalf(`列表顺序或数量错误: %d %v`, len(rows), err)
 	}
 

@@ -3,6 +3,7 @@ package auth
 
 import (
 	"errors"
+	"strings"
 
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 
@@ -32,7 +33,7 @@ func (s *LoginService) Login(username, password string) (*ngingdata.User, error)
 	if err != nil {
 		return nil, ErrUserNotFound
 	}
-	if u.Disabled == `Y` {
+	if strings.EqualFold(u.Disabled, `Y`) {
 		return nil, ErrUserDisabled
 	}
 	if !s.users.CheckPassword(u, password) {

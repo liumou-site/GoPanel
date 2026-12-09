@@ -12,6 +12,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
+	"strings"
 
 	"github.com/gorilla/websocket"
 	"go.uber.org/zap"
@@ -106,7 +107,7 @@ var upgradeWS = func(w http.ResponseWriter, r *http.Request) (*websocket.Conn, e
 func flatHeaders(h http.Header) map[string]string {
 	out := map[string]string{}
 	for k, vals := range h {
-		if len(vals) == 0 || vals[0] == `` {
+		if len(vals) == 0 || strings.Compare(vals[0], ``) == 0 {
 			continue
 		}
 		switch k {

@@ -12,7 +12,7 @@ import (
 // detectPanelSitesDir 探测站点配置目录是否为 1Panel 站点布局
 // （conf.d 同级存在 sites 目录，站点反代片段拆在 sites/<主域名>/proxy/ 下）。
 func detectPanelSitesDir(confDir string) string {
-	if strings.TrimSpace(confDir) == `` {
+	if strings.Compare(strings.TrimSpace(confDir), ``) == 0 {
 		return ``
 	}
 	dir := filepath.Join(filepath.Dir(filepath.Clean(confDir)), `sites`)
@@ -29,7 +29,7 @@ func hostToLogical(mounts []servicemgrdata.MountInfo, hostPath string) string {
 	best := -1
 	for i := range mounts {
 		m := &mounts[i]
-		if (m.Type != `bind` && m.Type != `volume`) || m.Destination == `` || m.Source == `` {
+		if (strings.Compare(m.Type, `bind`) != 0 && strings.Compare(m.Type, `volume`) != 0) || strings.Compare(m.Destination, ``) == 0 || strings.Compare(m.Source, ``) == 0 {
 			continue
 		}
 		source := strings.TrimSuffix(m.Source, `/`)

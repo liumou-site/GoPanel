@@ -1,6 +1,9 @@
 package store
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func strPtr(s string) *string { return &s }
 
@@ -21,7 +24,7 @@ func TestRepoQueryRequestNormalize(t *testing.T) {
 		if got.Page != tc.wantPage || got.Size != tc.wantSize {
 			t.Errorf("Normalize() = (%d,%d)，期望 (%d,%d)", got.Page, got.Size, tc.wantPage, tc.wantSize)
 		}
-		if got.LikeName != "keep" {
+		if strings.Compare(got.LikeName, "keep") != 0 {
 			t.Error("Normalize 误改了筛选字段")
 		}
 	}
@@ -39,7 +42,7 @@ func TestAppQueryRequestNormalize(t *testing.T) {
 	t.Run("cate 回填到 Category", func(t *testing.T) {
 		q := &AppQueryRequest{Page: 2, Size: 5, Category2: "database"}
 		q.Normalize()
-		if q.Category == nil || *q.Category != "database" {
+		if q.Category == nil || strings.Compare(*q.Category, "database") != 0 {
 			t.Fatalf("Category = %v，期望 database", q.Category)
 		}
 		if q.Page != 2 || q.Size != 5 {
@@ -50,7 +53,7 @@ func TestAppQueryRequestNormalize(t *testing.T) {
 	t.Run("已有 Category 优先", func(t *testing.T) {
 		q := &AppQueryRequest{Category: strPtr("tool"), Category2: "database"}
 		q.Normalize()
-		if *q.Category != "tool" {
+		if strings.Compare(*q.Category, "tool") != 0 {
 			t.Fatalf("Category = %q，期望 tool 不被 cate 覆盖", *q.Category)
 		}
 	})
@@ -107,7 +110,7 @@ func TestTrimOptional(t *testing.T) {
 		t.Fatal("空白值应归一为 nil")
 	}
 	got := trimOptional(strPtr("  docker  "))
-	if got == nil || *got != "docker" {
+	if got == nil || strings.Compare(*got, "docker") != 0 {
 		t.Fatalf("应返回去空白后的值，实际 %v", got)
 	}
 }
@@ -121,13 +124,13 @@ func TestInstalledQueryRequestNormalize(t *testing.T) {
 	if q.Page != 1 || q.Size != 20 {
 		t.Fatalf("分页 = %d/%d，期望 1/20", q.Page, q.Size)
 	}
-	if q.Keyword != "nginx" || q.Sort != "name" {
+	if strings.Compare(q.Keyword, "nginx") != 0 || strings.Compare(q.Sort, "name") != 0 {
 		t.Fatalf("Keyword/Sort = %q/%q，期望 nginx/name", q.Keyword, q.Sort)
 	}
 	if q.Category != nil {
 		t.Fatal("空白 Category 应归一为 nil")
 	}
-	if q.Type == nil || *q.Type != "docker" {
+	if q.Type == nil || strings.Compare(*q.Type, "docker") != 0 {
 		t.Fatalf("Type = %v，期望 docker", q.Type)
 	}
 }
@@ -135,7 +138,7 @@ func TestInstalledQueryRequestNormalize(t *testing.T) {
 func TestRepoApplyDefaultsAndIsRemote(t *testing.T) {
 	r := &Repo{URL: "  https://example.com/repo.toml  "}
 	r.ApplyDefaults()
-	if r.URL != "https://example.com/repo.toml" || r.Name != r.URL || r.Enabled != "1" || r.Branch != "main" {
+	if strings.Compare(r.URL, "https://example.com/repo.toml") != 0 || strings.Compare(r.Name, r.URL) != 0 || strings.Compare(r.Enabled, "1") != 0 || strings.Compare(r.Branch, "main") != 0 {
 		t.Fatalf("ApplyDefaults() = %+v", r)
 	}
 	if !r.IsRemote() {
@@ -147,7 +150,7 @@ func TestRepoApplyDefaultsAndIsRemote(t *testing.T) {
 	if !local.IsRemote() {
 		t.Fatal("大写 HTTPS 也应判定为远端（大小写不敏感）")
 	}
-	if local.Name != "x" || local.Enabled != "0" || local.Branch != "dev" {
+	if strings.Compare(local.Name, "x") != 0 || strings.Compare(local.Enabled, "0") != 0 || strings.Compare(local.Branch, "dev") != 0 {
 		t.Fatalf("已有值不应被覆盖：%+v", local)
 	}
 	local.URL = "/opt/store"

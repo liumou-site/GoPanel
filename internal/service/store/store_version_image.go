@@ -33,7 +33,7 @@ func storeImageTagOf(image string) string {
 // （latest / bookworm 等）返回空串。
 func storeImageVersionTag(image string) string {
 	tag := storeImageTagOf(image)
-	if tag == `` {
+	if strings.Compare(tag, ``) == 0 {
 		return ``
 	}
 	// 剥离变体后缀（18-bookworm / 8.4-alpine → 18 / 8.4）
@@ -49,7 +49,7 @@ func storeImageVersionTag(image string) string {
 // storeImageMajorVersion 镜像版本 tag 的主版本号（无法解析返回 0）
 func storeImageMajorVersion(image string) int {
 	tag := storeImageVersionTag(image)
-	if tag == `` {
+	if strings.Compare(tag, ``) == 0 {
 		return 0
 	}
 	major, _, _ := strings.Cut(tag, `.`)

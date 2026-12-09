@@ -22,7 +22,7 @@ func parseAppEnv(content string) map[string]string {
 	vars := make(map[string]string, 16)
 	for _, line := range strings.Split(content, "\n") {
 		line = strings.TrimSpace(line)
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		key, value, ok := strings.Cut(line, `=`)
@@ -31,7 +31,7 @@ func parseAppEnv(content string) map[string]string {
 		}
 		key = strings.TrimSpace(key)
 		value = strings.Trim(strings.TrimSpace(value), `"'`)
-		if key != `` {
+		if strings.Compare(key, ``) != 0 {
 			vars[key] = value
 		}
 	}
@@ -40,7 +40,7 @@ func parseAppEnv(content string) map[string]string {
 
 // readAppEnvVars 读取应用的连接变量：优先 .env 文件，回退安装记录 Vars。
 func readAppEnvVars(m *storedata.Installed) map[string]string {
-	if m.EnvFile != `` {
+	if strings.Compare(m.EnvFile, ``) != 0 {
 		if data, err := os.ReadFile(m.EnvFile); err == nil { // #nosec G304 -- 安装记录内登记的 env 路径
 			return parseAppEnv(string(data))
 		}
@@ -58,7 +58,7 @@ func (s *Service) detectAppDatabases(m *storedata.Installed) ([]*databasemodel.D
 	port, _ := strconv.Atoi(strings.TrimSpace(vars[`DB_PORT`]))
 	name := strings.TrimSpace(vars[`DB_NAME`])
 	host := strings.TrimSpace(vars[`DB_HOST`])
-	if port <= 0 || name == `` {
+	if port <= 0 || strings.Compare(name, ``) == 0 {
 		return nil, ``, nil
 	}
 	if isRemoteDBHost(host) {

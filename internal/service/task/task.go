@@ -12,6 +12,7 @@ package task
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
@@ -75,7 +76,7 @@ func (s *Service) Start(opt StartOptions, steps ...Step) (string, error) {
 		return ``, errors.New(`任务至少需要一个步骤`)
 	}
 	repo := taskRepo()
-	if opt.ResourceUuid != `` {
+	if strings.Compare(opt.ResourceUuid, ``) != 0 {
 		if running, err := repo.HasRunningByResource(opt.Type, opt.ResourceUuid); err != nil {
 			return ``, err
 		} else if running {
@@ -142,7 +143,7 @@ func publishTaskNotify(m *taskdata.Task) {
 		level = `info`
 		title = fmt.Sprintf(`任务完成：%s`, m.Name)
 		content = m.Result
-		if content == `` {
+		if strings.Compare(content, ``) == 0 {
 			content = `全部步骤执行成功`
 		}
 	case taskdata.StatusFailed:

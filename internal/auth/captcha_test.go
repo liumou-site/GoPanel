@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func newCaptchaWithIsolatedStore() *Captcha {
 func captchaAnswer(t *testing.T, c *Captcha, id string) string {
 	t.Helper()
 	answer := c.store.Get(id, false)
-	if answer == `` {
+	if strings.Compare(answer, ``) == 0 {
 		t.Fatalf("验证码答案未写入 store：id=%s", id)
 	}
 	return answer
@@ -79,7 +80,7 @@ func TestVerifyDetailOK(t *testing.T) {
 
 // wrongAnswer 把答案末位替换成另一个数字（当前字符集为纯数字）。
 func wrongAnswer(answer string) string {
-	if answer == `` {
+	if strings.Compare(answer, ``) == 0 {
 		return `0`
 	}
 	repl := byte('0')

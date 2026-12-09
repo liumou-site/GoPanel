@@ -4,6 +4,7 @@ package middleware
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -30,17 +31,17 @@ func Authz(svc *rbacsvc.Service) gin.HandlerFunc {
 		// CtxUserID 是登录链路写入的用户名（TokenManager.Issue、
 		// SessionManager.SetUser、apikey.CreatedBy 均为用户名口径）。
 		uid := c.GetString(CtxUserID)
-		if uid == `` {
+		if strings.Compare(uid, ``) == 0 {
 			response.Error(c, http.StatusUnauthorized, "未登录或会话已过期")
 			c.Abort()
 			return
 		}
 		fullPath := c.FullPath()
-		if fullPath == `` {
+		if strings.Compare(fullPath, ``) == 0 {
 			fullPath = c.Request.URL.Path
 		}
 		resource := rbacsvc.ResourceForPath(fullPath)
-		if resource == `` {
+		if strings.Compare(resource, ``) == 0 {
 			// 无法归类的路由没有可授权资源，直接拒绝，避免新路由默认放行。
 			_ = c.Error(fmt.Errorf(`RBAC 无法识别路由资源: %s`, fullPath))
 			response.Error(c, http.StatusForbidden, "无权访问该资源")

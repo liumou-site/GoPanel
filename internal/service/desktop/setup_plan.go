@@ -71,7 +71,7 @@ func firstPackageManager() string {
 // 的兜底判定一致：发行版认不出时同样按可用包管理器落到正确分支，因此预检
 // 只看「有没有可用的包管理器」，不维护第二份发行版词表。
 func hasAnyPackageManager() bool {
-	return firstPackageManager() != ``
+	return strings.Compare(firstPackageManager(), ``) != 0
 }
 
 // lookPathOK 判断命令是否在 PATH 中（exec.LookPath 返回双值，封装便于布尔使用）。
@@ -94,7 +94,7 @@ func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
 	opt := currentOptions()
 	rel := parseOSRelease()
 	plan.OSName = rel.Name
-	if plan.OSName == `` {
+	if strings.Compare(plan.OSName, ``) == 0 {
 		plan.OSName = rel.ID
 	}
 	plan.OSFamily = rel.ID

@@ -40,7 +40,7 @@ func TestInstallIDFingerprintStableAcrossReinstall(t *testing.T) {
 	dir := t.TempDir()
 	resetInstallID()
 	first := InstallID(dir)
-	if first != fp {
+	if strings.Compare(first, fp) != 0 {
 		t.Fatalf("指纹模式应直接采用硬件指纹: %q != %q", first, fp)
 	}
 
@@ -50,7 +50,7 @@ func TestInstallIDFingerprintStableAcrossReinstall(t *testing.T) {
 	}
 	resetInstallID()
 	reinstalled := InstallID(dir)
-	if reinstalled != fp {
+	if strings.Compare(reinstalled, fp) != 0 {
 		t.Fatalf("重装后应得到同一设备 ID（硬件指纹稳定）: %q != %q", reinstalled, fp)
 	}
 }
@@ -63,7 +63,7 @@ func TestInstallIDFilePreventsFingerprintDrift(t *testing.T) {
 	stubFingerprint(t, fixedFingerprint("hw-v1"))
 	resetInstallID()
 	first := InstallID(dir)
-	if first != fixedFingerprint("hw-v1") {
+	if strings.Compare(first, fixedFingerprint("hw-v1")) != 0 {
 		t.Fatalf("首次应采用指纹: %q", first)
 	}
 
@@ -71,7 +71,7 @@ func TestInstallIDFilePreventsFingerprintDrift(t *testing.T) {
 	stubFingerprint(t, fixedFingerprint("hw-v2"))
 	resetInstallID()
 	second := InstallID(dir)
-	if second != first {
+	if strings.Compare(second, first) != 0 {
 		t.Fatalf("已有有效 ID 文件时应保持原身份不漂移: %q != %q", second, first)
 	}
 }
@@ -89,12 +89,12 @@ func TestInstallIDOldRandomFileRegenerated(t *testing.T) {
 	}
 	resetInstallID()
 	id := InstallID(dir)
-	if id != fp {
+	if strings.Compare(id, fp) != 0 {
 		t.Fatalf("旧随机 ID 应视为无效并按指纹重建: %q != %q", id, fp)
 	}
 	// 落盘内容被替换为指纹
 	data, err := os.ReadFile(filepath.Join(dir, InstallIDFile))
-	if err != nil || strings.TrimSpace(string(data)) != fp {
+	if err != nil || strings.Compare(strings.TrimSpace(string(data)), fp) != 0 {
 		t.Fatalf("落盘文件应更新为指纹: err=%v data=%q", err, data)
 	}
 }
@@ -107,7 +107,7 @@ func TestInstallIDNoHardwareSkipsReport(t *testing.T) {
 
 	dir := t.TempDir()
 	resetInstallID()
-	if id := InstallID(dir); id != `` {
+	if id := InstallID(dir); strings.Compare(id, ``) != 0 {
 		t.Fatalf("指纹不可用时应返回空串跳过上报，实际 %q", id)
 	}
 	if _, err := os.Stat(filepath.Join(dir, InstallIDFile)); !os.IsNotExist(err) {
@@ -125,7 +125,7 @@ func TestInstallIDCorruptedFileRegenerates(t *testing.T) {
 		t.Fatalf("写入损坏文件失败: %v", err)
 	}
 	resetInstallID()
-	if id := InstallID(dir); id != fp {
+	if id := InstallID(dir); strings.Compare(id, fp) != 0 {
 		t.Fatalf("损坏文件应触发指纹重建，实际 %q", id)
 	}
 }
@@ -157,25 +157,25 @@ func TestFingerprintDeterminism(t *testing.T) {
 		DiskSerials:  []string{"disk-1", "disk-2"},
 	}
 	same := base
-	if base.Fingerprint() != same.Fingerprint() {
+	if strings.Compare(base.Fingerprint(), same.Fingerprint()) != 0 {
 		t.Fatal("相同硬件标识应产生相同指纹")
 	}
 
 	changed := base
 	changed.MACAddresses = []string{"aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:03"}
-	if base.Fingerprint() == changed.Fingerprint() {
+	if strings.Compare(base.Fingerprint(), changed.Fingerprint()) == 0 {
 		t.Fatal("硬件标识变化应产生不同指纹")
 	}
 
 	// 标识顺序不影响结果（库内排序保证）
 	reordered := base
 	reordered.MACAddresses = []string{"aa:bb:cc:dd:ee:02", "aa:bb:cc:dd:ee:01"}
-	if base.Fingerprint() != reordered.Fingerprint() {
+	if strings.Compare(base.Fingerprint(), reordered.Fingerprint()) != 0 {
 		t.Fatal("标识顺序不应影响指纹")
 	}
 
 	emptySource := license.FingerprintSource{}
-	if empty := emptySource.Fingerprint(); empty != emptyFingerprint {
+	if empty := emptySource.Fingerprint(); strings.Compare(empty, emptyFingerprint) != 0 {
 		t.Fatalf("全空标识应返回 sha256(\"\") 常量: %q != %q", empty, emptyFingerprint)
 	}
 }
@@ -198,7 +198,7 @@ func TestNormalizeInstallID(t *testing.T) {
 		{"空串拒绝", ``, ``},
 	}
 	for _, c := range cases {
-		if got := normalizeInstallID(c.raw); got != c.want {
+		if got := normalizeInstallID(c.raw); strings.Compare(got, c.want) != 0 {
 			t.Errorf("%s: normalizeInstallID(%q) = %q, want %q", c.name, c.raw, got, c.want)
 		}
 	}

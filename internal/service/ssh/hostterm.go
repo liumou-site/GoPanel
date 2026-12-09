@@ -49,12 +49,12 @@ var hostTermTicketUpgrader = websocket.Upgrader{
 // HostTerminalAvailable 当前环境是否可开宿主机终端（Linux + root 即可，
 // 不依赖 sshd —— SSH 服务停止/关闭/未安装均不影响）
 func HostTerminalAvailable() bool {
-	return runtime.GOOS == `linux` && os.Geteuid() == 0
+	return strings.Compare(runtime.GOOS, `linux`) == 0 && os.Geteuid() == 0
 }
 
 // hostShell 选择本机可用的 Shell：SHELL 环境变量优先，回退 bash / sh。
 func hostShell() (string, error) {
-	if sh := strings.TrimSpace(os.Getenv(`SHELL`)); sh != `` {
+	if sh := strings.TrimSpace(os.Getenv(`SHELL`)); strings.Compare(sh, ``) != 0 {
 		if p, err := exec.LookPath(sh); err == nil {
 			return p, nil
 		}
@@ -138,7 +138,7 @@ func startHostPTY(shell string) (*exec.Cmd, *os.File, error) {
 	cmd := exec.Command(shell)
 	cmd.Env = append(os.Environ(), `TERM=xterm-256color`)
 	// 起始工作目录取面板用户 HOME（root 安装时即 /root），失败则跟随服务进程
-	if home, herr := os.UserHomeDir(); herr == nil && home != `` {
+	if home, herr := os.UserHomeDir(); herr == nil && strings.Compare(home, ``) != 0 {
 		cmd.Dir = home
 	}
 	ptmx, err := pty.Start(cmd)
@@ -188,7 +188,7 @@ func pumpWSToPTY(ws *websocket.Conn, ptmx *os.File) chan struct{} {
 			}
 			if msgType == websocket.TextMessage {
 				var rm hostTermResizeMessage
-				if json.Unmarshal(data, &rm) == nil && rm.Type == `resize` &&
+				if json.Unmarshal(data, &rm) == nil && strings.EqualFold(rm.Type, `resize`) &&
 					rm.Cols > 0 && rm.Cols <= 500 && rm.Rows > 0 && rm.Rows <= 500 {
 					_ = pty.Setsize(ptmx, &pty.Winsize{Rows: uint16(rm.Rows), Cols: uint16(rm.Cols)})
 					continue

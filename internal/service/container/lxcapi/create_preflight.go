@@ -7,7 +7,10 @@ package lxcapi
 // 条目，前端据此把弹窗里的红色错误 / 黄色提示直接标出来，而不是等到创建
 // 失败才报错。
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // 预检条目级别。
 const (
@@ -84,7 +87,7 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 	} else {
 		res.Plan.ImageID = image.ID
 		res.Plan.Source = image.Source
-		if image.Source != `local` && !rootfsExists(image.Dist, image.Release, image.Arch, image.Variant) {
+		if strings.Compare(image.Source, `local`) != 0 && !rootfsExists(image.Dist, image.Release, image.Arch, image.Variant) {
 			add(checkWarning, `image`, `镜像尚未完整缓存`, `创建时将直接从镜像站下载，耗时取决于网络`)
 		}
 		needMB := int(image.Size/1024/1024*3 + 256)
@@ -94,10 +97,10 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 	}
 
 	bridge := o.Network.Bridge
-	if o.Network.Mode != NetModeNone {
-		if bridge == `` {
+	if strings.Compare(o.Network.Mode, NetModeNone) != 0 {
+		if strings.Compare(bridge, ``) == 0 {
 			bridge = defaultBridge()
-			if bridge == `` {
+			if strings.Compare(bridge, ``) == 0 {
 				add(checkError, `bridge`, `找不到可用的宿主机桥接口`, `请先在网络设置中创建桥接口（如 vmbr0），或选择“不使用网络”`)
 			}
 		} else if !bridgeExists(bridge) {
@@ -120,14 +123,14 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 		add(checkError, `cpu`, `CPU 核数超过宿主机`, fmt.Sprintf(`申请 %d 核，宿主机 %d 核`, o.Cores, host.CPUs))
 	}
 
-	if o.Network.Mode == NetModeStatic {
-		if used := staticIPInUse(o.Network.IP); used != `` {
+	if strings.Compare(o.Network.Mode, NetModeStatic) == 0 {
+		if used := staticIPInUse(o.Network.IP); strings.Compare(used, ``) != 0 {
 			add(checkError, `ip`, `静态 IP 已被占用`, `容器 `+used+` 已使用 `+o.Network.IP)
 		}
 		res.Plan.IP = o.Network.IP
 	}
 
-	if o.Network.Mode == NetModeNone {
+	if strings.Compare(o.Network.Mode, NetModeNone) == 0 {
 		add(checkWarning, `network`, `未配置网络`, `容器创建后无法联网，需要事后手动配置网卡`)
 	}
 	add(checkInfo, `plan`, `创建计划`, fmt.Sprintf(`%s · 主机名 %s · %d 核 / %d MB 内存 / %d MB swap · %s`,
@@ -139,7 +142,7 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 	res.Plan.SwapMB = o.SwapMB
 	res.OK = true
 	for _, item := range res.Items {
-		if item.Level == checkError {
+		if strings.Compare(item.Level, checkError) == 0 {
 			res.OK = false
 		}
 	}
@@ -147,7 +150,7 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 }
 
 func bridgeOrNone(bridge string) string {
-	if bridge == `` {
+	if strings.Compare(bridge, ``) == 0 {
 		return `无网络`
 	}
 	return `桥 ` + bridge

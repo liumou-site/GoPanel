@@ -7,6 +7,8 @@
 package safeentry
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
@@ -84,7 +86,7 @@ func (h *Handler) Reset(c *gin.Context) {
 		info safesvc.SafeEntryInfo
 		err  error
 	)
-	if req.Path == `` {
+	if strings.Compare(req.Path, ``) == 0 {
 		info, err = safesvc.SafeEntry.Generate()
 	} else {
 		info, err = safesvc.SafeEntry.SetPath(req.Path)

@@ -61,7 +61,7 @@ func TestSanitizeSQL(t *testing.T) {
 	}
 	for _, tc := range cases {
 		stmt, err := sanitizeSQL(tc.sql)
-		if tc.want == `` {
+		if strings.Compare(tc.want, ``) == 0 {
 			if err == nil {
 				t.Fatalf(`应拒绝 %q，实际放行为 %q`, tc.sql, stmt)
 			}
@@ -117,7 +117,7 @@ func TestSanitizeAPIPath(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got, err := sanitizeAPIPath(tc.path)
-		if tc.want == `` {
+		if strings.Compare(tc.want, ``) == 0 {
 			if err == nil {
 				t.Fatalf(`应拒绝 %q，实际放行为 %q`, tc.path, got)
 			}
@@ -126,7 +126,7 @@ func TestSanitizeAPIPath(t *testing.T) {
 		if err != nil {
 			t.Fatalf(`应放行 %q，实际拒绝：%v`, tc.path, err)
 		}
-		if got != tc.want {
+		if strings.Compare(got, tc.want) != 0 {
 			t.Fatalf(`%q 规范化结果期望 %q，实际 %q`, tc.path, tc.want, got)
 		}
 	}

@@ -1,6 +1,9 @@
 package nodeagent
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestVerifyReasonString(t *testing.T) {
 	cases := []struct {
@@ -14,7 +17,7 @@ func TestVerifyReasonString(t *testing.T) {
 		{VerifyReason(999), "API Key 无效或与本机节点 ID 不匹配"}, // 未知值走兜底
 	}
 	for _, tc := range cases {
-		if got := tc.in.String(); got != tc.want {
+		if got := tc.in.String(); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("VerifyReason(%d).String() = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}

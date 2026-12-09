@@ -32,7 +32,7 @@ func ruleFingerprint(r *firewalldata.Rule) string {
 // normalizeProtocol 归一化协议：空与 any 等价（表示全部协议）。
 func normalizeProtocol(proto string) string {
 	proto = strings.ToLower(strings.TrimSpace(proto))
-	if proto == `any` {
+	if strings.EqualFold(proto, `any`) {
 		return ``
 	}
 	return proto
@@ -68,7 +68,7 @@ func matchKeyOf(r *firewalldata.Rule) matchKey {
 
 // covers 判断 a 的匹配范围是否完全包含 b（a 在前时 b 永不生效）。
 func covers(a, b matchKey) bool {
-	if a.Direction != b.Direction {
+	if strings.Compare(a.Direction, b.Direction) != 0 {
 		return false
 	}
 	if !coversValue(a.Protocol, b.Protocol) || !coversPort(a.Port, b.Port) {
@@ -79,15 +79,15 @@ func covers(a, b matchKey) bool {
 
 // coversValue 集合型条件（协议）的包含判断：空表示全部，空覆盖一切。
 func coversValue(a, b string) bool {
-	return a == `` || a == b
+	return strings.Compare(a, ``) == 0 || strings.EqualFold(a, b)
 }
 
 // coversPort 端口的包含判断：空表示全部端口，相等或数值范围包含才算覆盖。
 func coversPort(a, b string) bool {
-	if a == `` {
+	if strings.Compare(a, ``) == 0 {
 		return true
 	}
-	if a == b {
+	if strings.Compare(a, b) == 0 {
 		return true
 	}
 	aStart, aEnd, aok := portRange(a)

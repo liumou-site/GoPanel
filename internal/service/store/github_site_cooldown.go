@@ -7,6 +7,7 @@ package service
 
 import (
 	"net/url"
+	"strings"
 
 	githubsitedata "cnb.cool/liumou178/GoPanel/internal/model/githubsite"
 
@@ -18,7 +19,7 @@ import (
 // GithubSiteRecordFailure 下载失败时按前缀累计失败次数；达到阈值写入冷却截止时间。
 // 找不到对应站点（直连目标 github.com 等）时静默返回。
 func GithubSiteRecordFailure(prefix string) {
-	if prefix == `` {
+	if strings.Compare(prefix, ``) == 0 {
 		return
 	}
 	now := utilNowUnix()
@@ -52,7 +53,7 @@ func GithubSiteRecordFailure(prefix string) {
 
 // GithubSiteRecover 半开探测 / 下载成功时恢复站点候选资格。
 func GithubSiteRecover(prefix string) {
-	if prefix == `` {
+	if strings.Compare(prefix, ``) == 0 {
 		return
 	}
 	if row, err := siteRepo.GetByPrefix(prefix); err == nil {
@@ -77,7 +78,7 @@ func GithubSiteRecover(prefix string) {
 // githubCandidatePrefix 从候选 URL 提取站点前缀（scheme://host/）。
 func githubCandidatePrefix(candidate string) string {
 	parsed, err := url.Parse(candidate)
-	if err != nil || parsed.Host == `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 {
 		return ``
 	}
 	return parsed.Scheme + `://` + parsed.Host + `/`
@@ -99,7 +100,7 @@ func filterAvailableGithubCandidates(candidates []string) []string {
 	skipPrefixes := map[string]bool{}
 	for _, candidate := range candidates {
 		prefix := githubCandidatePrefix(candidate)
-		if prefix == `` || skipPrefixes[prefix] {
+		if strings.Compare(prefix, ``) == 0 || skipPrefixes[prefix] {
 			continue
 		}
 		if githubSiteUnavailable(prefix, now) {

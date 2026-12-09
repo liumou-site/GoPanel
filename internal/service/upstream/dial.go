@@ -5,6 +5,8 @@
 package upstream
 
 import (
+	"strings"
+
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
@@ -75,14 +77,14 @@ func (s *Service) assembleDials(upstreamUuids []string, bindMap map[string][]*up
 			if !ok {
 				continue // 节点已被删除：孤儿绑定跳过
 			}
-			if node.Status != `enabled` {
+			if !strings.EqualFold(node.Status, `enabled`) {
 				continue // 禁用节点不参与转发与在线汇总
 			}
 			detail.Nodes = append(detail.Nodes, node)
-			if dial := node.Dial(); dial != `` {
+			if dial := node.Dial(); strings.Compare(dial, ``) != 0 {
 				detail.Dials = append(detail.Dials, dial)
 			}
-			if node.Online == `on` {
+			if strings.EqualFold(node.Online, `on`) {
 				detail.Online = `on`
 			}
 		}

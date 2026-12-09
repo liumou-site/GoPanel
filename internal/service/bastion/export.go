@@ -81,10 +81,10 @@ func exportRows(opts *ExportOptions) ([]*bastiondata.Host, error) {
 		Keyword: opts.Keyword,
 		Size:    -1, // 负值表示不分页
 	}
-	if opts.GroupUuid != `` {
+	if strings.Compare(opts.GroupUuid, ``) != 0 {
 		query.GroupUuid = opts.GroupUuid
 	}
-	if opts.Status != `` {
+	if strings.Compare(opts.Status, ``) != 0 {
 		query.Status = &opts.Status
 	}
 	rows, _, err := sshhrepo.New().List(query)
@@ -96,7 +96,7 @@ func exportRows(opts *ExportOptions) ([]*bastiondata.Host, error) {
 
 // renderExportText 按格式拼装文件文本
 func renderExportText(entries []*exportEntry, opts *ExportOptions) string {
-	if opts.Format == ExportFormatInventory {
+	if strings.EqualFold(string(opts.Format), string(ExportFormatInventory)) {
 		return renderInventory(entries)
 	}
 	return renderSSHConfig(entries)
@@ -108,7 +108,7 @@ func exportFileName(format ExportFormat, withKey bool) string {
 	if withKey {
 		return `bastion-hosts.zip`
 	}
-	if format == ExportFormatInventory {
+	if strings.EqualFold(string(format), string(ExportFormatInventory)) {
 		return `bastion-hosts.txt`
 	}
 	return `ssh_config`
@@ -132,7 +132,7 @@ func (s *Service) ListExportFiles(opts *ExportOptions) (*ExportFile, []*ExportAu
 	used := map[string]int{}
 	for _, row := range rows {
 		entry := newExportEntry(row, opts)
-		if entry.PrivateKey == `` {
+		if strings.Compare(entry.PrivateKey, ``) == 0 {
 			continue
 		}
 		path := exportKeyPath(entry, opts, used)
@@ -154,7 +154,7 @@ type ExportAuxFile struct {
 
 // exportKeyPath 计算私钥在包内的路径；同名主机自动加序号避免互相覆盖
 func exportKeyPath(entry *exportEntry, opts *ExportOptions, used map[string]int) string {
-	if !opts.IncludePrivateKey || entry.PrivateKey == `` {
+	if !opts.IncludePrivateKey || strings.Compare(entry.PrivateKey, ``) == 0 {
 		return ``
 	}
 	name := exportKeyFileName(entry.Name)
@@ -226,7 +226,7 @@ func dedupeWarnings(list []string) []string {
 	seen := make(map[string]bool, len(list))
 	out := make([]string, 0, len(list))
 	for _, item := range list {
-		if item == `` || seen[item] {
+		if strings.Compare(item, ``) == 0 || seen[item] {
 			continue
 		}
 		seen[item] = true

@@ -42,7 +42,7 @@ func TestCaptchaEndpointRejectsWhenUnavailable(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("状态码 = %d, want 503: %s", rec.Code, rec.Body.String())
 	}
-	if got := rec.Header().Get(`Cache-Control`); got != `no-store` {
+	if got := rec.Header().Get(`Cache-Control`); strings.Compare(got, `no-store`) != 0 {
 		t.Fatalf("Cache-Control = %q, want no-store", got)
 	}
 	if !strings.Contains(rec.Body.String(), `验证码服务不可用`) {

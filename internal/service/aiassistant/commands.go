@@ -1,6 +1,7 @@
 package aiassistant
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -44,7 +45,7 @@ type auditParams struct {
 // Execute 校验审批凭证后受控执行一条命令，并写操作审计。
 // 无论成功、拦截、失败都会留痕；凭证一次性，执行后即失效。
 func (s *Service) Execute(userID string, req *aidata.ExecuteCommandRequest, meta AuditMeta) (*aidata.ExecResult, error) {
-	if req == nil || strings.TrimSpace(req.ApprovalID) == `` {
+	if req == nil || strings.Compare(strings.TrimSpace(req.ApprovalID), ``) == 0 {
 		return nil, fmt.Errorf(`%w：缺少审批凭证`, ErrInvalidInput)
 	}
 	if err := consumeApproval(userID, req.ApprovalID, req.Cmd, req.Cwd); err != nil {
@@ -83,7 +84,7 @@ func (s *Service) runGuarded(userID string, req *aidata.ExecuteCommandRequest, m
 		audit()
 		return result
 	}
-	if reason := validateCwd(req.Cwd); reason != `` {
+	if reason := validateCwd(req.Cwd); strings.Compare(reason, ``) != 0 {
 		result.Blocked, result.Message = true, reason
 		audit()
 		return result
@@ -100,7 +101,7 @@ func (s *Service) runGuarded(userID string, req *aidata.ExecuteCommandRequest, m
 	if timeout <= 0 || timeout > maxExecTimeout {
 		timeout = defaultExecTimeout
 	}
-	res := gcsexec.RunScriptCtx(nil, timeout, gcsexec.ScriptSpec{Script: req.Cmd, Dir: req.Cwd})
+	res := gcsexec.RunScriptCtx(context.TODO(), timeout, gcsexec.ScriptSpec{Script: req.Cmd, Dir: req.Cwd})
 	result.Output = truncate(res.Output, maxExecOutput)
 	result.ExitCode = res.ExitCode
 	result.OK = res.Err == nil && res.ExitCode == 0
@@ -119,7 +120,7 @@ func (s *Service) runGuarded(userID string, req *aidata.ExecuteCommandRequest, m
 // validateCwd 工作目录必须是不含控制字符的绝对路径且真实存在。
 func validateCwd(cwd string) string {
 	dir := strings.TrimSpace(cwd)
-	if dir == `` {
+	if strings.Compare(dir, ``) == 0 {
 		return ``
 	}
 	if !filepath.IsAbs(dir) || strings.ContainsAny(dir, "\n\r\x00") {

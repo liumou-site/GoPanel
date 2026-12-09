@@ -31,7 +31,7 @@ type healthResult struct {
 // 401/403 判定密钥无效；2xx 按耗时区分正常/慢；其余为失败。
 func (s *Service) checkHealth(r *Resolved) healthResult {
 	result := healthResult{Status: aiassetdata.HealthFailed}
-	if strings.TrimSpace(r.APIKey) == `` {
+	if strings.Compare(strings.TrimSpace(r.APIKey), ``) == 0 {
 		result.Message = `API Key 为空`
 		return result
 	}
@@ -78,7 +78,7 @@ func (s *Service) checkHealth(r *Resolved) healthResult {
 // setAuth 按鉴权方式写入请求头（bearer / raw / x-api-key）。
 func (s *Service) setAuth(req *http.Request, r *Resolved, quotaAuth string) {
 	mode := strings.ToLower(strings.TrimSpace(quotaAuth))
-	if mode == aiassetdata.QuotaAuthRaw {
+	if strings.Compare(mode, aiassetdata.QuotaAuthRaw) == 0 {
 		req.Header.Set(`Authorization`, r.APIKey)
 		return
 	}

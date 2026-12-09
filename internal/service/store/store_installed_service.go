@@ -238,6 +238,8 @@ type StoreApplyForm struct {
 	Ports []StoreApplyPort `json:"ports"`
 	// PermissionsConfirmed 用户是否已确认应用声明的特殊权限（存在 [permissions] 声明时必填 true）
 	PermissionsConfirmed bool `json:"permissions_confirmed"`
+	// Network 安装向导选择的容器网络（空 = 引擎默认网络，见 StoreApplyRequest.Network）
+	Network string `json:"network"`
 }
 
 // ToRequest 转换为内部安装请求
@@ -261,5 +263,6 @@ func (f *StoreApplyForm) ToRequest() *StoreApplyRequest {
 		Mounts:               f.Mounts,
 		Ports:                f.Ports,
 		PermissionsConfirmed: f.PermissionsConfirmed,
+		Network:              f.Network,
 	}
 }

@@ -3,6 +3,7 @@ package ssl
 
 import (
 	"errors"
+	"strings"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 
@@ -88,10 +89,10 @@ func (s *Service) Status() (*StatusView, error) {
 		default:
 			view.Internal++
 		}
-		if row.Source == certificatedata.CertSourceACME && row.AutoRenew == `on` && row.DNSAccountUuid != `` {
+		if strings.EqualFold(row.Source, certificatedata.CertSourceACME) && strings.EqualFold(row.AutoRenew, `on`) && strings.Compare(row.DNSAccountUuid, ``) != 0 {
 			view.AutoRenewable++
 		}
-		if row.LastError != `` {
+		if strings.Compare(row.LastError, ``) != 0 {
 			view.RenewFailed++
 		}
 		remaining := row.ExpiringIn()

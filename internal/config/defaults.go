@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // defaultConfigTemplate 默认主配置模板（%d = 监听端口，%s = sqlite 数据文件路径）。
@@ -49,12 +50,12 @@ func WriteDefaultConfig(path, sqliteFile string) error {
 	if defaultConfigFileExists(path) {
 		return nil
 	}
-	if dir := filepath.Dir(path); dir != "" && dir != "." {
+	if dir := filepath.Dir(path); strings.Compare(dir, "") != 0 && strings.Compare(dir, ".") != 0 {
 		if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- 配置目录需被服务账号与外部工具读取，保持 0755
 			return fmt.Errorf("创建配置目录 %s 失败: %w", dir, err)
 		}
 	}
-	if sqliteFile == "" {
+	if strings.Compare(sqliteFile, "") == 0 {
 		sqliteFile = DefaultSQLiteFile
 	}
 	content := fmt.Sprintf(defaultConfigTemplate, DefaultPort, sqliteFile)

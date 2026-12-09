@@ -1,6 +1,7 @@
 package servicemgr
 
 import (
+	"strings"
 	"testing"
 
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
@@ -37,7 +38,7 @@ func TestOwnerByPrimaryUnit(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := ownerByPrimaryUnit(c.unitFile, entryOf(t, c.current))
-		if got != c.want {
+		if strings.Compare(got, c.want) != 0 {
 			t.Errorf("%s：ownerByPrimaryUnit(%q, %s) = %q，期望 %q",
 				c.name, c.unitFile, c.current, got, c.want)
 		}
@@ -63,7 +64,7 @@ func TestOwnerByPrimaryBinary(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := ownerByPrimaryBinary(c.binary, entryOf(t, c.current))
-		if got != c.want {
+		if strings.Compare(got, c.want) != 0 {
 			t.Errorf("%s：ownerByPrimaryBinary(%q, %s) = %q，期望 %q",
 				c.name, c.binary, c.current, got, c.want)
 		}
@@ -87,7 +88,7 @@ func TestOwnerByImage(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := ownerByImage(c.image, entryOf(t, c.current))
-		if got != c.want {
+		if strings.Compare(got, c.want) != 0 {
 			t.Errorf("%s：ownerByImage(%q, %s) = %q，期望 %q",
 				c.name, c.image, c.current, got, c.want)
 		}

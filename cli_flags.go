@@ -34,7 +34,7 @@ import (
 // 静默忽略即可——脚本透传的遗留值很常见，不该为它们刷告警。
 // （与解析层同源：internal/app 里的启动编排不感知裸词判定，故此处持有。）
 func looksLikeCommand(token string) bool {
-	if token == "" || strings.HasPrefix(token, "-") {
+	if strings.Compare(token, "") == 0 || strings.HasPrefix(token, "-") {
 		return false
 	}
 	for _, r := range token {
@@ -111,7 +111,7 @@ func normalizeArgs(args []string) []string {
 	nextIsValue := false
 	for _, raw := range args {
 		token := strings.TrimSpace(raw)
-		if token == "" {
+		if strings.Compare(token, "") == 0 {
 			continue
 		}
 		if nextIsValue {
@@ -131,7 +131,7 @@ func normalizeArgs(args []string) []string {
 				continue
 			}
 			out = append(out, mapped)
-			if mapped == "--service" {
+			if strings.Compare(mapped, "--service") == 0 {
 				nextIsValue = true // 动作名取下一个参数
 			}
 			continue
@@ -234,7 +234,7 @@ func newFlagSet() *flag.FlagSet {
 // 显式传 -p/--port 则覆盖（临时调试）。非法值告警并回落内置默认端口，
 // 不阻断启动（配置层 viper 接线读到同一变量时会再按配置层校验）。
 func envPortDefault() int {
-	if value := strings.TrimSpace(os.Getenv(config.EnvServerPort)); value != "" {
+	if value := strings.TrimSpace(os.Getenv(config.EnvServerPort)); strings.Compare(value, "") != 0 {
 		port, err := strconv.Atoi(value)
 		if err == nil && port >= 1 && port <= 65535 {
 			return port

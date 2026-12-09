@@ -124,12 +124,12 @@ func AllPoolEnvKeys() []string {
 func applyEnvOverrides(v *viper.Viper) {
 	assigned := make(map[string]bool, len(envBindings))
 	for _, b := range envBindings {
-		if b.key == "db.database" || assigned[b.key] {
+		if strings.Compare(b.key, "db.database") == 0 || assigned[b.key] {
 			continue
 		}
 		for _, env := range b.envs {
 			value := strings.TrimSpace(os.Getenv(env))
-			if value == "" {
+			if strings.Compare(value, "") == 0 {
 				continue
 			}
 			v.Set(b.key, value)
@@ -144,7 +144,7 @@ func applyEnvOverrides(v *viper.Viper) {
 // 在环境变量主循环之后执行（此时 db.type 已由主循环与配置文件确定）。
 // SQLite 形态下该值就是数据文件路径；MySQL/PostgreSQL 形态下是库名。
 func applyDBDatabaseOverride(v *viper.Viper) {
-	if value := strings.TrimSpace(os.Getenv(EnvDBDatabase)); value != "" {
+	if value := strings.TrimSpace(os.Getenv(EnvDBDatabase)); strings.Compare(value, "") != 0 {
 		v.Set("db.database", value)
 	}
 }

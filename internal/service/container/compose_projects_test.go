@@ -3,6 +3,7 @@ package container
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -20,14 +21,14 @@ type composeSummarySpec struct {
 
 // composeSummary 构造一条带 compose project 标签的容器列表项。
 func composeSummary(spec composeSummarySpec) container.Summary {
-	if spec.state == `` {
+	if strings.Compare(string(spec.state), ``) == 0 {
 		spec.state = `running`
 	}
 	labels := map[string]string{composeLabelProject: spec.project}
-	if spec.service != `` {
+	if strings.Compare(spec.service, ``) != 0 {
 		labels[composeLabelService] = spec.service
 	}
-	if spec.configs != `` {
+	if strings.Compare(spec.configs, ``) != 0 {
 		labels[composeLabelConfigFiles] = spec.configs
 	}
 	return container.Summary{
@@ -52,11 +53,11 @@ func TestAccumulateComposeProjectsGroupsAndSkipsNonCompose(t *testing.T) {
 		t.Fatalf(`应聚合出 2 个项目，实际 %d 个: %+v`, len(out), out)
 	}
 	// blog 最新容器 150 < shop 最新容器 300，倒序后 shop 应在前面
-	if out[0].Name != `shop` || out[1].Name != `blog` {
+	if strings.Compare(out[0].Name, `shop`) != 0 || strings.Compare(out[1].Name, `blog`) != 0 {
 		t.Fatalf(`应按最新容器创建时间倒序：[shop, blog]，实际 %+v`, namesOf(out))
 	}
 	shop := out[0]
-	if shop.ContainerCount != 3 || shop.RunningCount != 2 || shop.Status != `partial` {
+	if shop.ContainerCount != 3 || shop.RunningCount != 2 || strings.Compare(shop.Status, `partial`) != 0 {
 		t.Fatalf(`shop 聚合错误: %+v`, shop)
 	}
 	if shop.CreatedAt != 300 {
@@ -68,7 +69,7 @@ func TestAccumulateComposeProjectsGroupsAndSkipsNonCompose(t *testing.T) {
 	if want := []string{`db`, `web`}; !reflect.DeepEqual(shop.Services, want) {
 		t.Fatalf(`服务去重+排序不符，期望 %v 实际 %v`, want, shop.Services)
 	}
-	if blog := out[1]; blog.CreatedAt != 150 || blog.Status != `running` || blog.RunningCount != 1 || blog.ContainerCount != 1 {
+	if blog := out[1]; blog.CreatedAt != 150 || strings.Compare(blog.Status, `running`) != 0 || blog.RunningCount != 1 || blog.ContainerCount != 1 {
 		t.Fatalf(`blog 聚合错误: %+v`, blog)
 	}
 }
@@ -81,7 +82,7 @@ func TestAccumulateComposeProjectsAllStopped(t *testing.T) {
 	if len(out) != 1 {
 		t.Fatalf(`应聚合出 1 个项目，实际 %d`, len(out))
 	}
-	if out[0].Status != `stopped` || out[0].RunningCount != 0 || out[0].CreatedAt != 20 {
+	if strings.Compare(out[0].Status, `stopped`) != 0 || out[0].RunningCount != 0 || out[0].CreatedAt != 20 {
 		t.Fatalf(`全停止项目状态/统计错误: %+v`, out[0])
 	}
 }

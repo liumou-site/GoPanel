@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -15,7 +16,7 @@ func TestRootLoginValidAndLabel(t *testing.T) {
 		if !v.Valid() {
 			t.Errorf("RootLogin(%q).Valid() 应为 true", v)
 		}
-		if got := v.Label(); got != want {
+		if got := v.Label(); strings.Compare(got, want) != 0 {
 			t.Errorf("RootLogin(%q).Label() = %q，期望 %q", v, got, want)
 		}
 	}
@@ -23,7 +24,7 @@ func TestRootLoginValidAndLabel(t *testing.T) {
 		if v.Valid() {
 			t.Errorf("RootLogin(%q).Valid() 应为 false", v)
 		}
-		if got := v.Label(); got != string(v) {
+		if got := v.Label(); strings.Compare(got, string(v)) != 0 {
 			t.Errorf("未知档位 Label 应回退原值，实际 %q", got)
 		}
 	}
@@ -36,10 +37,10 @@ func TestLoginModeValidAndAllowsRoot(t *testing.T) {
 	if LoginMode("").Valid() || LoginMode("KEY-ONLY").Valid() {
 		t.Fatal("空值与大小写不一致的值不应合法")
 	}
-	if got := LoginModePassword.Label(); got != "允许密码登录" {
+	if got := LoginModePassword.Label(); strings.Compare(got, "允许密码登录") != 0 {
 		t.Fatalf("允许密码登录 Label = %q", got)
 	}
-	if got := LoginModeKeyOnly.Label(); got != "仅密钥登录" {
+	if got := LoginModeKeyOnly.Label(); strings.Compare(got, "仅密钥登录") != 0 {
 		t.Fatalf("仅密钥登录 Label = %q", got)
 	}
 

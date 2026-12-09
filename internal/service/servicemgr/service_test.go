@@ -22,14 +22,14 @@ func TestBinPathAbsolute(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := NewService()
-	if got := s.binPath([]string{bin}); got != bin {
+	if got := s.binPath([]string{bin}); strings.Compare(got, bin) != 0 {
 		t.Fatalf("存在的绝对路径应命中: %q", got)
 	}
-	if got := s.binPath([]string{filepath.Join(dir, `missing`)}); got != `` {
+	if got := s.binPath([]string{filepath.Join(dir, `missing`)}); strings.Compare(got, ``) != 0 {
 		t.Fatalf("不存在的路径应返回空: %q", got)
 	}
 	// 目录不算可执行二进制
-	if got := s.binPath([]string{dir}); got != `` {
+	if got := s.binPath([]string{dir}); strings.Compare(got, ``) != 0 {
 		t.Fatalf("目录不应命中: %q", got)
 	}
 }
@@ -41,10 +41,10 @@ func TestBinPathGlob(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := NewService()
-	if got := s.binPath([]string{filepath.Join(dir, `postgres-*-bin`)}); got != bin {
+	if got := s.binPath([]string{filepath.Join(dir, `postgres-*-bin`)}); strings.Compare(got, bin) != 0 {
 		t.Fatalf("通配候选应命中匹配项: %q", got)
 	}
-	if got := s.binPath([]string{filepath.Join(dir, `mysql-*-bin`)}); got != `` {
+	if got := s.binPath([]string{filepath.Join(dir, `mysql-*-bin`)}); strings.Compare(got, ``) != 0 {
 		t.Fatalf("无匹配的通配应返回空: %q", got)
 	}
 }
@@ -59,7 +59,7 @@ func TestBinPathFirstMatchWins(t *testing.T) {
 		}
 	}
 	s := NewService()
-	if got := s.binPath([]string{filepath.Join(dir, `missing`), second, first}); got != second {
+	if got := s.binPath([]string{filepath.Join(dir, `missing`), second, first}); strings.Compare(got, second) != 0 {
 		t.Fatalf("应命中首个可用候选: %q", got)
 	}
 }
@@ -85,7 +85,7 @@ func TestFillNativeVersionExtract(t *testing.T) {
 		return gcsexec.Result{Output: `fake version: v1.2.3 (built 2026)`}
 	}
 	s.fillNativeVersion(st, entry, `/usr/bin/fake`)
-	if st.Version != `1.2.3` {
+	if strings.Compare(st.Version, `1.2.3`) != 0 {
 		t.Fatalf("应提取主版本号: %q", st.Version)
 	}
 
@@ -95,7 +95,7 @@ func TestFillNativeVersionExtract(t *testing.T) {
 	}
 	st2 := &servicemgrdata.Status{ActiveState: `unknown`}
 	s.fillNativeVersion(st2, entry, `/usr/bin/fake`)
-	if st2.Version != `` {
+	if strings.Compare(st2.Version, ``) != 0 {
 		t.Fatalf("失败探测不应产生版本号: %q", st2.Version)
 	}
 }
@@ -103,7 +103,7 @@ func TestFillNativeVersionExtract(t *testing.T) {
 func TestResolveUnitMissing(t *testing.T) {
 	// 测试环境不存在清单 unit 文件 → 返回空
 	s := NewService()
-	if got := s.resolveUnit([]string{`gopanel-no-such-unit.service`}); got != `` {
+	if got := s.resolveUnit([]string{`gopanel-no-such-unit.service`}); strings.Compare(got, ``) != 0 {
 		t.Fatalf("不存在的 unit 应返回空: %q", got)
 	}
 }
@@ -132,16 +132,16 @@ func TestStatusOfNativeWithFakeRunner(t *testing.T) {
 		VersionArgs: []string{`-v`},
 	}
 	st := s.statusOf(entry, nil, ``)
-	if !st.Installed || !st.Running || st.ActiveState != `active` || !st.Enabled {
+	if !st.Installed || !st.Running || strings.Compare(st.ActiveState, `active`) != 0 || !st.Enabled {
 		t.Fatalf("原生状态不符: %+v", st)
 	}
-	if st.Version != `2.0.1` {
+	if strings.Compare(st.Version, `2.0.1`) != 0 {
 		t.Fatalf("版本提取不符: %q", st.Version)
 	}
-	if st.Unit != `fakesvc.service` {
+	if strings.Compare(st.Unit, `fakesvc.service`) != 0 {
 		t.Fatalf("unit 应回退主 unit: %q", st.Unit)
 	}
-	if st.RunMode != servicemgrdata.ModeNative {
+	if strings.Compare(st.RunMode, servicemgrdata.ModeNative) != 0 {
 		t.Fatalf("无容器时应为 native 模式: %q", st.RunMode)
 	}
 }

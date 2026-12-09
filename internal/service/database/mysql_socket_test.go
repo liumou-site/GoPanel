@@ -37,11 +37,11 @@ func TestFirstExistingSocket(t *testing.T) {
 	defer l.Close()
 
 	got := firstExistingSocket([]string{`/nonexistent/a.sock`, sock, dir + "/b.sock"})
-	if got != sock {
+	if strings.Compare(got, sock) != 0 {
 		t.Fatalf("firstExistingSocket 应返回 %s，实际 %s", sock, got)
 	}
 	// 全不存在
-	if got := firstExistingSocket([]string{`/nonexistent/a.sock`, `/nonexistent/b.sock`}); got != `` {
+	if got := firstExistingSocket([]string{`/nonexistent/a.sock`, `/nonexistent/b.sock`}); strings.Compare(got, ``) != 0 {
 		t.Fatalf("firstExistingSocket 全不存在应返回空，实际 %s", got)
 	}
 	// 路径存在但不是 socket（普通文件）应跳过
@@ -49,7 +49,7 @@ func TestFirstExistingSocket(t *testing.T) {
 	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
 		t.Fatalf("写临时文件失败: %v", err)
 	}
-	if got := firstExistingSocket([]string{file}); got != `` {
+	if got := firstExistingSocket([]string{file}); strings.Compare(got, ``) != 0 {
 		t.Fatalf("非 socket 文件应被跳过，实际 %s", got)
 	}
 }
@@ -57,12 +57,12 @@ func TestFirstExistingSocket(t *testing.T) {
 func TestMysqlConnArgs(t *testing.T) {
 	// socket 形态：只 -S + -u，不带端口
 	got := mysqlConnArgs(`/run/mysqld/mysqld.sock`, 3306, `root`)
-	if strings.Join(got, " ") != `-S /run/mysqld/mysqld.sock -u root` {
+	if strings.Compare(strings.Join(got, " "), `-S /run/mysqld/mysqld.sock -u root`) != 0 {
 		t.Fatalf("socket 参数不符，实际 %v", got)
 	}
 	// TCP 形态：带 -h/-P/-u
 	got = mysqlConnArgs(`127.0.0.1`, 3306, `root`)
-	if strings.Join(got, " ") != `-h 127.0.0.1 -P 3306 -u root` {
+	if strings.Compare(strings.Join(got, " "), `-h 127.0.0.1 -P 3306 -u root`) != 0 {
 		t.Fatalf("TCP 参数不符，实际 %v", got)
 	}
 }

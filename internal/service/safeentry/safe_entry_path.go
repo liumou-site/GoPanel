@@ -25,7 +25,7 @@ func (s *SafeEntryService) Info() SafeEntryInfo {
 
 // LoginURL 由路径片段拼出登录页地址（相对站点根路径）
 func (s *SafeEntryService) LoginURL(entryPath string) string {
-	if entryPath == `` {
+	if strings.Compare(entryPath, ``) == 0 {
 		return ``
 	}
 	return `/` + entryPath + safeEntryRouteLogin
@@ -72,7 +72,7 @@ func (s *SafeEntryService) SetEnabled(enabled bool) (SafeEntryInfo, error) {
 		Path:      data.Path,
 		UpdatedAt: nowUnixSec(),
 	}
-	if enabled && next.Path == `` {
+	if enabled && strings.Compare(next.Path, ``) == 0 {
 		next.Path = GenerateSafeEntryPath()
 	}
 	if err := saveSafeEntryData(next); err != nil {
@@ -94,7 +94,7 @@ func (s *SafeEntryService) Path() string {
 // LoginEntryPath 随机路径下的登录页路径（如 /x7k2m9qd/login）；未启用时为空
 func (s *SafeEntryService) LoginEntryPath() string {
 	data := currentSafeEntry()
-	if !data.Enabled || data.Path == `` {
+	if !data.Enabled || strings.Compare(data.Path, ``) == 0 {
 		return ``
 	}
 	return `/` + data.Path + safeEntryRouteLogin
@@ -103,7 +103,7 @@ func (s *SafeEntryService) LoginEntryPath() string {
 // VisibleEntryPath 当前对外可见（无需重定向即可访问）的入口基路径：/路径；未启用时为空
 func (s *SafeEntryService) VisibleEntryPath() string {
 	data := currentSafeEntry()
-	if !data.Enabled || data.Path == `` {
+	if !data.Enabled || strings.Compare(data.Path, ``) == 0 {
 		return ``
 	}
 	return `/` + data.Path
@@ -119,7 +119,7 @@ func (s *SafeEntryService) VisibleEntryPath() string {
 // 返回值 modified 表示路径是否被改写。
 func (s *SafeEntryService) RewritePath(requestPath string) (string, bool) {
 	data := currentSafeEntry()
-	if !data.Enabled || data.Path == `` {
+	if !data.Enabled || strings.Compare(data.Path, ``) == 0 {
 		return requestPath, false
 	}
 	// 尚未完成初始化：根路径与安装向导保持可达，保证首次部署能进入引导页
@@ -128,12 +128,12 @@ func (s *SafeEntryService) RewritePath(requestPath string) (string, bool) {
 		return requestPath, false
 	}
 	entry := `/` + data.Path
-	if requestPath == entry || strings.HasPrefix(requestPath, entry+`/`) {
+	if strings.Compare(requestPath, entry) == 0 || strings.HasPrefix(requestPath, entry+`/`) {
 		stripped := strings.TrimPrefix(requestPath, entry)
-		if stripped == `` {
+		if strings.Compare(stripped, ``) == 0 {
 			stripped = `/`
 		}
-		return stripped, stripped != requestPath
+		return stripped, strings.Compare(stripped, requestPath) != 0
 	}
 	if isBlockedLoginPath(requestPath) {
 		return SafeEntryNotFoundPath, true
@@ -148,18 +148,18 @@ const SafeEntryNotFoundPath = `/-/safe-entry-not-found`
 
 // isBlockedLoginPath 是否属于「必须经随机路径访问」的入口页面
 func isBlockedLoginPath(requestPath string) bool {
-	if requestPath == `/` {
+	if strings.Compare(requestPath, `/`) == 0 {
 		return true
 	}
 	cleaned := path.Clean(requestPath)
-	if cleaned != `/` {
+	if strings.Compare(cleaned, `/`) != 0 {
 		cleaned = strings.TrimSuffix(cleaned, `/`)
 	}
-	if cleaned == `/index.html` {
+	if strings.Compare(cleaned, `/index.html`) == 0 {
 		return true
 	}
 	for _, route := range []string{safeEntryRouteLogin, safeEntryRouteSetup, `/index`} {
-		if cleaned == route {
+		if strings.Compare(cleaned, route) == 0 {
 			return true
 		}
 	}

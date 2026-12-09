@@ -6,6 +6,7 @@ package container
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -77,7 +78,7 @@ func TestCollectVersionIssuesOrdering(t *testing.T) {
 func TestApplicabilityOf(t *testing.T) {
 	// ip6tables 一直存在（26 上需 experimental），27 起退出试验并默认开启：
 	// 没有版本门槛，任何版本都可用，只是把版本差异写进说明
-	if got := applicabilityOf(`ip6tables`, DockerVersion{Major: 26, Minor: 1}, true); !got.Applicable || got.Note == `` {
+	if got := applicabilityOf(`ip6tables`, DockerVersion{Major: 26, Minor: 1}, true); !got.Applicable || strings.Compare(got.Note, ``) == 0 {
 		t.Fatalf("26 上 ip6tables 应可用且带版本说明: %+v", got)
 	}
 	if got := applicabilityOf(`ip6tables`, DockerVersion{Major: 27, Minor: 0}, true); !got.Applicable || got.Deprecated {
@@ -120,7 +121,7 @@ func TestAnnotateItemsVersion(t *testing.T) {
 	if byKey[`firewall-backend`].Applicable {
 		t.Fatalf("26.1 上 firewall-backend 应标为不可用: %+v", byKey[`firewall-backend`])
 	}
-	if !byKey[`storage-driver`].Applicable || byKey[`storage-driver`].MinVersion != `` {
+	if !byKey[`storage-driver`].Applicable || strings.Compare(byKey[`storage-driver`].MinVersion, ``) != 0 {
 		t.Fatalf("无版本边界的字段应保持可用且无最低版本: %+v", byKey[`storage-driver`])
 	}
 }
@@ -132,7 +133,7 @@ func TestAnnotateVersionSupportUnknownVersion(t *testing.T) {
 	if !status.VersionSupported {
 		t.Fatal("版本未知时不应判定为不达标")
 	}
-	if status.VersionNote == `` {
+	if strings.Compare(status.VersionNote, ``) == 0 {
 		t.Fatal("版本未知时应给出说明")
 	}
 	if !status.Items[0].Applicable {
@@ -147,7 +148,7 @@ func TestAnnotateVersionSupportTooLow(t *testing.T) {
 	if status.VersionSupported {
 		t.Fatal("17.12.1 应被判为低于最低支持版本")
 	}
-	if status.EngineVersion != `17.12.1` {
+	if strings.Compare(status.EngineVersion, `17.12.1`) != 0 {
 		t.Fatalf("引擎版本原文应保留: %q", status.EngineVersion)
 	}
 }

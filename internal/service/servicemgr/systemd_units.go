@@ -70,18 +70,18 @@ func (s *Service) SystemdDetail(unit string) (*servicemgrdata.SystemdDetail, err
 		return nil, err
 	}
 	props := s.systemdShow(unit)
-	if len(props) == 0 || props[`LoadState`] == `not-found` {
+	if len(props) == 0 || strings.Compare(props[`LoadState`], `not-found`) == 0 {
 		return nil, fmt.Errorf(`%w: unit %s`, ErrNotFound, unit)
 	}
 
 	statusText, statusErr := s.run(`systemctl`, `status`, unit,
 		`--no-pager`, `-l`, `--full`)
-	if statusErr != nil && strings.TrimSpace(statusText) == `` {
+	if statusErr != nil && strings.Compare(strings.TrimSpace(statusText), ``) == 0 {
 		statusText = `读取 systemctl status 失败: ` + statusErr.Error()
 	}
 	logs, logErr := s.run(`journalctl`, `-u`, unit, `-n`, strconv.Itoa(systemdLogLines),
 		`--no-pager`, `--no-hostname`)
-	if logErr != nil && strings.TrimSpace(logs) == `` {
+	if logErr != nil && strings.Compare(strings.TrimSpace(logs), ``) == 0 {
 		logs = `读取 journalctl 失败: ` + logErr.Error()
 	}
 
@@ -99,7 +99,7 @@ func (s *Service) SystemdDetail(unit string) (*servicemgrdata.SystemdDetail, err
 	}
 	detail.MainPID = atoiDefault(props[`MainPID`])
 	detail.ExecMainStatus = atoiDefault(props[`ExecMainStatus`])
-	if state != nil && state.ActiveState != `active` && props[`InactiveEnterTimestamp`] != `` {
+	if state != nil && strings.Compare(state.ActiveState, `active`) != 0 && strings.Compare(props[`InactiveEnterTimestamp`], ``) != 0 {
 		detail.ActiveSince = props[`InactiveEnterTimestamp`]
 	}
 	return detail, nil
@@ -118,7 +118,7 @@ func (s *Service) SystemdAction(unit, action string) (*servicemgrdata.SystemdAct
 	}
 
 	props := s.systemdShow(unit)
-	if props[`LoadState`] == `not-found` {
+	if strings.Compare(props[`LoadState`], `not-found`) == 0 {
 		return nil, fmt.Errorf(`%w: unit %s`, ErrNotFound, unit)
 	}
 	out, runErr := s.runWithTimeout(systemdActionTimeoutSeconds, `systemctl`, action, unit)
@@ -162,7 +162,7 @@ func (s *Service) systemdUnitState(unit string) *servicemgrdata.SystemdUnit {
 
 // systemdUnitFromProps 把 systemctl show 属性转换为列表态。
 func systemdUnitFromProps(unit string, props map[string]string) *servicemgrdata.SystemdUnit {
-	if props[`LoadState`] == `not-found` {
+	if strings.Compare(props[`LoadState`], `not-found`) == 0 {
 		return nil
 	}
 	name := firstNonEmpty(props[`Id`], unit)
@@ -176,9 +176,9 @@ func systemdUnitFromProps(unit string, props map[string]string) *servicemgrdata.
 		ActiveState:   state,
 		SubState:      sub,
 		UnitFileState: fileState,
-		Enabled:       fileState == `enabled` || fileState == `enabled-runtime`,
-		Running:       state == `active` && sub == `running`,
-		Failed:        state == `failed`,
+		Enabled:       strings.Compare(fileState, `enabled`) == 0 || strings.Compare(fileState, `enabled-runtime`) == 0,
+		Running:       strings.Compare(state, `active`) == 0 && strings.Compare(sub, `running`) == 0,
+		Failed:        strings.Compare(state, `failed`) == 0,
 		Actionable:    systemdActionable(name, props[`LoadState`]),
 	}
 }

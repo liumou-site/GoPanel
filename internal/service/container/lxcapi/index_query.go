@@ -74,16 +74,16 @@ func filterIndex(items []IndexEntry, q IndexQuery) []IndexEntry {
 	variant := strings.ToLower(strings.TrimSpace(q.Variant))
 	out := make([]IndexEntry, 0, len(items))
 	for _, item := range items {
-		if dist != `` && strings.ToLower(item.Dist) != dist {
+		if strings.Compare(dist, ``) != 0 && strings.Compare(strings.ToLower(item.Dist), dist) != 0 {
 			continue
 		}
-		if arch != `` && strings.ToLower(item.Arch) != arch {
+		if strings.Compare(arch, ``) != 0 && strings.Compare(strings.ToLower(item.Arch), arch) != 0 {
 			continue
 		}
-		if variant != `` && strings.ToLower(item.Variant) != variant {
+		if strings.Compare(variant, ``) != 0 && strings.Compare(strings.ToLower(item.Variant), variant) != 0 {
 			continue
 		}
-		if kw != `` && !indexMatch(item, kw) {
+		if strings.Compare(kw, ``) != 0 && !indexMatch(item, kw) {
 			continue
 		}
 		out = append(out, item)

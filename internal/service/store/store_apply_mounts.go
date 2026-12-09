@@ -41,7 +41,7 @@ func effectiveStoreMounts(spec *StoreAppSpec, submitted []StoreApplyMount) ([]St
 	for _, item := range submitted {
 		host := strings.TrimSpace(item.Host)
 		container := strings.TrimSpace(item.Container)
-		if host == `` || container == `` {
+		if strings.Compare(host, ``) == 0 || strings.Compare(container, ``) == 0 {
 			continue // 未填完的行忽略（不参与创建与注入）
 		}
 		if _, dup := seen[container]; dup {
@@ -62,7 +62,7 @@ func effectiveStoreMounts(spec *StoreAppSpec, submitted []StoreApplyMount) ([]St
 		if base, ok := specByContainer[container]; ok {
 			readOnly = base.ReadOnly
 			syncFrom, syncRequired = base.SyncFrom, base.SyncRequired
-			if uid == `` && gid == `` {
+			if strings.Compare(uid, ``) == 0 && strings.Compare(gid, ``) == 0 {
 				uid, gid = base.UID, base.GID
 			}
 		}
@@ -88,7 +88,7 @@ func storeMountOverrides(submitted []StoreApplyMount) map[string]string {
 	out := make(map[string]string, len(submitted))
 	for _, item := range submitted {
 		container, host := strings.TrimSpace(item.Container), strings.TrimSpace(item.Host)
-		if container == `` || host == `` {
+		if strings.Compare(container, ``) == 0 || strings.Compare(host, ``) == 0 {
 			continue
 		}
 		out[container] = host
@@ -106,13 +106,13 @@ func storeMountsChanged(specMounts, effective []StoreMount) bool {
 	byContainer := make(map[string]StoreMount, len(effective))
 	for _, m := range effective {
 		container := strings.TrimSpace(m.Container)
-		if container != `` {
+		if strings.Compare(container, ``) != 0 {
 			byContainer[container] = m
 		}
 	}
 	for _, m := range specMounts {
 		base, ok := byContainer[strings.TrimSpace(m.Container)]
-		if !ok || strings.TrimSpace(base.Host) != strings.TrimSpace(m.Host) || base.ReadOnly != m.ReadOnly {
+		if !ok || strings.Compare(strings.TrimSpace(base.Host), strings.TrimSpace(m.Host)) != 0 || base.ReadOnly != m.ReadOnly {
 			return true
 		}
 	}

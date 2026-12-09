@@ -8,6 +8,8 @@
 package bastion
 
 import (
+	"strings"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"go.uber.org/zap"
 )
@@ -57,7 +59,7 @@ func BastionHostExport(opts *ExportOptions) (*BastionExportResult, error) {
 
 // bastionExportListName 清单文件在导出包内的文件名
 func bastionExportListName(file *ExportFile) string {
-	if file.Format == ExportFormatInventory {
+	if strings.Compare(string(file.Format), string(ExportFormatInventory)) == 0 {
 		return `bastion-hosts.txt`
 	}
 	return `ssh_config`

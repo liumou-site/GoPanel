@@ -5,7 +5,10 @@
 // 非 Hub 仓库不拼接。归一化见 settings/docker 的同名单测。
 package container
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestMirrorImageRef 拼接：Hub 镜像补 library/，非 Hub 仓库不拼接。
 func TestMirrorImageRef(t *testing.T) {
@@ -46,7 +49,7 @@ func TestMirrorImageRef(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got, ok := mirrorImageRef(tc.mirror, tc.image)
-		if ok != tc.ok || got != tc.want {
+		if ok != tc.ok || strings.Compare(got, tc.want) != 0 {
 			t.Errorf("mirrorImageRef(%q, %q) = (%q, %v)，期望 (%q, %v)",
 				tc.mirror, tc.image, got, ok, tc.want, tc.ok)
 		}

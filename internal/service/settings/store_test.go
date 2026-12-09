@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"strings"
 	"testing"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
@@ -26,7 +27,7 @@ func TestStoreSettingsDefaults(t *testing.T) {
 	if cfg.MaxVersionTags != settingsdata.DefaultStoreMaxVersionTags {
 		t.Errorf("默认版本展示数量 = %d, want %d", cfg.MaxVersionTags, settingsdata.DefaultStoreMaxVersionTags)
 	}
-	if cfg.HubTagPriority != settingsdata.DefaultStoreHubTagPriority {
+	if strings.Compare(cfg.HubTagPriority, settingsdata.DefaultStoreHubTagPriority) != 0 {
 		t.Errorf("默认 tag 取数优先方式 = %q, want %q", cfg.HubTagPriority, settingsdata.DefaultStoreHubTagPriority)
 	}
 }
@@ -52,7 +53,7 @@ func TestStoreSettingsSaveNormalizes(t *testing.T) {
 	if saved.MaxVersionTags != settingsdata.MaxStoreVersionTags {
 		t.Errorf("超过上限应收敛到 %d，实际 %d", settingsdata.MaxStoreVersionTags, saved.MaxVersionTags)
 	}
-	if saved.HubTagPriority != settingsdata.StoreHubTagPriorityDirectFirst {
+	if strings.Compare(saved.HubTagPriority, settingsdata.StoreHubTagPriorityDirectFirst) != 0 {
 		t.Errorf("优先方式应归一化为小写，实际 %q", saved.HubTagPriority)
 	}
 
@@ -60,7 +61,7 @@ func TestStoreSettingsSaveNormalizes(t *testing.T) {
 	if cached.MaxVersionTags != saved.MaxVersionTags || cached.DefaultCreateUpstream != saved.DefaultCreateUpstream || cached.DefaultCreateBackendNode != saved.DefaultCreateBackendNode {
 		t.Errorf("缓存未热更新: %+v", cached)
 	}
-	if cached.HubTagPriority != settingsdata.StoreHubTagPriorityDirectFirst {
+	if strings.Compare(cached.HubTagPriority, settingsdata.StoreHubTagPriorityDirectFirst) != 0 {
 		t.Errorf("优先方式缓存未热更新: %+v", cached)
 	}
 
@@ -69,7 +70,7 @@ func TestStoreSettingsSaveNormalizes(t *testing.T) {
 	if zero == nil || zero.MaxVersionTags != settingsdata.DefaultStoreMaxVersionTags {
 		t.Errorf("非正数应回退默认 %d，实际 %+v", settingsdata.DefaultStoreMaxVersionTags, zero)
 	}
-	if zero.HubTagPriority != settingsdata.DefaultStoreHubTagPriority {
+	if strings.Compare(zero.HubTagPriority, settingsdata.DefaultStoreHubTagPriority) != 0 {
 		t.Errorf("未传优先方式应回退默认 %q，实际 %q", settingsdata.DefaultStoreHubTagPriority, zero.HubTagPriority)
 	}
 }

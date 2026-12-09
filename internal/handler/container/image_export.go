@@ -3,6 +3,7 @@ package container
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -23,7 +24,7 @@ import (
 // @Router /manager/container/image_export [post]
 func (h *Handler) ImageExport(c *gin.Context) {
 	image := c.Query(`image`)
-	if image == `` {
+	if strings.Compare(image, ``) == 0 {
 		response.BadRequest(c, "image 参数不能为空")
 		return
 	}

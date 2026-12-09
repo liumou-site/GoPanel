@@ -19,19 +19,19 @@ func handleContainerSub(w http.ResponseWriter, r *http.Request, rest string) {
 	}
 	ref, _ = url.PathUnescape(ref)
 	switch {
-	case sub == `json` && r.Method == http.MethodGet:
+	case strings.Compare(sub, `json`) == 0 && strings.Compare(r.Method, http.MethodGet) == 0:
 		handleInspect(w, ref)
-	case sub == `start` && r.Method == http.MethodPost:
+	case strings.Compare(sub, `start`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		simpleAction(w, `start`, ref)
-	case sub == `stop` && r.Method == http.MethodPost:
+	case strings.Compare(sub, `stop`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		simpleAction(w, `stop`, ref)
-	case sub == `restart` && r.Method == http.MethodPost:
+	case strings.Compare(sub, `restart`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		simpleAction(w, `restart`, ref)
-	case sub == `kill` && r.Method == http.MethodPost:
+	case strings.Compare(sub, `kill`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		simpleAction(w, `kill`, ref)
-	case sub == `rename` && r.Method == http.MethodPost:
+	case strings.Compare(sub, `rename`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		name := r.URL.Query().Get(`name`)
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			writeDockerError(w, http.StatusBadRequest, `缺少 name`)
 			return
 		}
@@ -40,26 +40,26 @@ func handleContainerSub(w http.ResponseWriter, r *http.Request, rest string) {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
-	case sub == `logs` && r.Method == http.MethodGet:
+	case strings.Compare(sub, `logs`) == 0 && strings.Compare(r.Method, http.MethodGet) == 0:
 		handleLogs(w, r, ref)
-	case sub == `stats` && r.Method == http.MethodGet:
+	case strings.Compare(sub, `stats`) == 0 && strings.Compare(r.Method, http.MethodGet) == 0:
 		handleStats(w, r, ref)
-	case sub == `exec` && r.Method == http.MethodPost:
+	case strings.Compare(sub, `exec`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		handleExecCreate(w, r, ref)
-	case sub == `wait` && r.Method == http.MethodPost:
+	case strings.Compare(sub, `wait`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		handleWait(w, r, ref)
-	case sub == `commit` && r.Method == http.MethodPost:
+	case strings.Compare(sub, `commit`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		handleCommit(w, r, ref)
-	case sub == `archive` && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+	case strings.Compare(sub, `archive`) == 0 && (strings.Compare(r.Method, http.MethodGet) == 0 || strings.Compare(r.Method, http.MethodHead) == 0):
 		handleArchive(w, r, ref)
-	case sub == `resize` || sub == `top` || sub == `changes`:
+	case strings.Compare(sub, `resize`) == 0 || strings.Compare(sub, `top`) == 0 || strings.Compare(sub, `changes`) == 0:
 		writeJSON(w, http.StatusOK, map[string]any{})
-	case sub == `` && r.Method == http.MethodDelete:
+	case strings.Compare(sub, ``) == 0 && strings.Compare(r.Method, http.MethodDelete) == 0:
 		args := []string{`rm`}
-		if r.URL.Query().Get(`force`) == `1` {
+		if strings.Compare(r.URL.Query().Get(`force`), `1`) == 0 {
 			args = append(args, `-f`)
 		}
-		if r.URL.Query().Get(`v`) == `1` {
+		if strings.Compare(r.URL.Query().Get(`v`), `1`) == 0 {
 			args = append(args, `-v`)
 		}
 		args = append(args, ref)
@@ -110,19 +110,19 @@ func handleLogs(w http.ResponseWriter, r *http.Request, ref string) {
 		}
 	}
 	args := []string{`logs`}
-	if r.URL.Query().Get(`timestamps`) == `1` {
+	if strings.Compare(r.URL.Query().Get(`timestamps`), `1`) == 0 {
 		args = append(args, `--timestamps`)
 	}
-	if v := r.URL.Query().Get(`tail`); v != `` {
+	if v := r.URL.Query().Get(`tail`); strings.Compare(v, ``) != 0 {
 		args = append(args, `--tail`, v)
 	}
-	if v := r.URL.Query().Get(`since`); v != `` {
+	if v := r.URL.Query().Get(`since`); strings.Compare(v, ``) != 0 {
 		args = append(args, `--since`, v)
 	}
-	if v := r.URL.Query().Get(`until`); v != `` {
+	if v := r.URL.Query().Get(`until`); strings.Compare(v, ``) != 0 {
 		args = append(args, `--until`, v)
 	}
-	follow := r.URL.Query().Get(`follow`) == `1`
+	follow := strings.Compare(r.URL.Query().Get(`follow`), `1`) == 0
 	if follow {
 		args = append(args, `--follow`)
 	}
@@ -179,12 +179,12 @@ func handleCommit(w http.ResponseWriter, r *http.Request, ref string) {
 	repo := r.URL.Query().Get(`repo`)
 	tag := r.URL.Query().Get(`tag`)
 	args := []string{`commit`}
-	if repo != `` {
+	if strings.Compare(repo, ``) != 0 {
 		image := repo
-		if tag != `` {
+		if strings.Compare(tag, ``) != 0 {
 			image += `:` + tag
 		}
-		if comment := r.URL.Query().Get(`comment`); comment != `` {
+		if comment := r.URL.Query().Get(`comment`); strings.Compare(comment, ``) != 0 {
 			args = append(args, `--message`, comment)
 		}
 		args = append(args, image)

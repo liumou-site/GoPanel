@@ -1,6 +1,7 @@
 package aiasset
 
 import (
+	"strings"
 	"testing"
 
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
@@ -19,7 +20,7 @@ func TestNormalizeKind(t *testing.T) {
 		{"HEALTH", aiassetdata.RefreshAll}, // 严格匹配，不做大小写归一
 	}
 	for _, tc := range cases {
-		if got := normalizeKind(tc.in); got != tc.want {
+		if got := normalizeKind(tc.in); strings.Compare(string(got), string(tc.want)) != 0 {
 			t.Errorf("normalizeKind(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}

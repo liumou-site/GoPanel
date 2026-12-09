@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"strings"
 
 	"github.com/creack/pty"
 	"github.com/moby/moby/api/pkg/stdcopy"
@@ -51,7 +52,7 @@ func OpenTerminalSession(p *terminalParams, size terminalSize) (*terminalSession
 	default:
 		return nil, ErrTerminalUnsupported
 	}
-	if p.Container != `` {
+	if strings.Compare(p.Container, ``) != 0 {
 		return openContainerSession(p, size)
 	}
 	return openHostSession(p, size)
@@ -59,7 +60,7 @@ func OpenTerminalSession(p *terminalParams, size terminalSize) (*terminalSession
 
 // hostCommand 宿主侧要执行的命令（客户端不可用时退化为交互 Shell）。
 func hostCommand(p *terminalParams) (string, []string, []string) {
-	if p.CliPath == `` {
+	if strings.Compare(p.CliPath, ``) == 0 {
 		return p.ShellPath, []string{`-i`}, nil
 	}
 	return p.CliPath, p.CliArgs, p.CliEnv
@@ -100,7 +101,7 @@ func openHostSession(p *terminalParams, size terminalSize) (*terminalSession, er
 
 // writeCredFile 落盘临时客户端凭据文件（0600，仅属主可读）。
 func writeCredFile(f *cliConfigFile) error {
-	if f == nil || f.Path == `` {
+	if f == nil || strings.Compare(f.Path, ``) == 0 {
 		return nil
 	}
 	if err := os.WriteFile(f.Path, []byte(f.Content), 0o600); err != nil {
@@ -111,7 +112,7 @@ func writeCredFile(f *cliConfigFile) error {
 
 // removeCredFile 删除临时客户端凭据文件（不存在/未落盘时静默）。
 func removeCredFile(f *cliConfigFile) {
-	if f == nil || f.Path == `` {
+	if f == nil || strings.Compare(f.Path, ``) == 0 {
 		return
 	}
 	_ = os.Remove(f.Path)
@@ -123,12 +124,12 @@ func containerEnv(p *terminalParams, pass string) []string {
 	case database.TypeMySQL:
 		return []string{`MYSQL_PWD=` + pass}
 	case database.TypePostgresql:
-		if pass == `` {
+		if strings.Compare(pass, ``) == 0 {
 			return nil
 		}
 		return []string{`PGPASSWORD=` + pass}
 	case database.TypeRedis:
-		if pass == `` {
+		if strings.Compare(pass, ``) == 0 {
 			return nil
 		}
 		return []string{`REDISCLI_AUTH=` + pass}
@@ -160,7 +161,7 @@ func openContainerSession(p *terminalParams, size terminalSize) (*terminalSessio
 func startContainerTerminal(dcli *client.Client, p *terminalParams, size terminalSize) (*terminalSession, error) {
 	ctx := context.Background()
 	cmd, env := []string{p.shell()}, []string{`TERM=xterm-256color`}
-	if p.CliPath != `` {
+	if strings.Compare(p.CliPath, ``) != 0 {
 		cmd = append([]string{p.CliPath}, p.CliArgs...)
 		env = append(env, containerEnv(p, p.Password)...)
 	}

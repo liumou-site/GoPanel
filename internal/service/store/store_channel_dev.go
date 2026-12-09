@@ -28,13 +28,13 @@ type storeChannelOptions struct {
 func resolveStoreDevChannel(enabled bool, tag string) (storeChannelOptions, error) {
 	tag = strings.TrimSpace(tag)
 	if !enabled {
-		if tag != `` {
+		if strings.Compare(tag, ``) != 0 {
 			return storeChannelOptions{}, fmt.Errorf(
 				`声明了 dev_tag 但未开启开发版：请补充 dev = true，或改用 [[channels]] 的 tag 为单个渠道指定滚动标签`)
 		}
 		return storeChannelOptions{}, nil
 	}
-	if tag == `` {
+	if strings.Compare(tag, ``) == 0 {
 		return storeChannelOptions{}, fmt.Errorf(
 			`开启开发版（dev = true）时必须声明 dev_tag 滚动标签，如 dev_tag = "dev"`)
 	}
@@ -47,7 +47,7 @@ func resolveStoreDevChannel(enabled bool, tag string) (storeChannelOptions, erro
 // validateStoreImageTag 校验滚动标签可作为镜像 tag：Docker 只允许字母、数字、
 // 下划线、点与中划线，首字符不能是点或中划线，长度上限 128。
 func validateStoreImageTag(tag string) error {
-	if tag == `` {
+	if strings.Compare(tag, ``) == 0 {
 		return fmt.Errorf(`镜像标签不能为空`)
 	}
 	if len(tag) > 128 {
@@ -72,10 +72,10 @@ func validateStoreImageTag(tag string) error {
 //   - 渠道列表已有开发版：未写 tag 时补上 dev_tag。
 func withStoreDevChannel(list []StoreChannel, opt storeChannelOptions) []StoreChannel {
 	for i := range list {
-		if list[i].Name != StoreChannelDev {
+		if strings.Compare(list[i].Name, StoreChannelDev) != 0 {
 			continue
 		}
-		if list[i].Tag == `` && opt.tag != `` {
+		if strings.Compare(list[i].Tag, ``) == 0 && strings.Compare(opt.tag, ``) != 0 {
 			list[i].Tag = opt.tag
 		}
 		return list
@@ -104,7 +104,7 @@ func withStoreDevChannel(list []StoreChannel, opt storeChannelOptions) []StoreCh
 // storeChannelImageTag 本次安装的镜像标签：渠道声明滚动标签时固定跟随它
 // （开发版安装不再受「安装版本」下拉影响），否则跟随安装版本。
 func storeChannelImageTag(channel StoreChannel, vars map[string]string) string {
-	if tag := strings.TrimSpace(channel.Tag); tag != `` {
+	if tag := strings.TrimSpace(channel.Tag); strings.Compare(tag, ``) != 0 {
 		return tag
 	}
 	return vars[builtinStoreVarPrefix+`APP_VERSION`]
@@ -121,5 +121,5 @@ func storeChannelRollingTag(spec *StoreAppSpec, name string) string {
 // storeChannelHasRollingTag 选中的渠道是否声明了滚动标签（开发版）。
 // 声明后镜像 tag 由滚动标签决定，安装版本 tag 不再参与镜像渲染。
 func storeChannelHasRollingTag(spec *StoreAppSpec, name string) bool {
-	return storeChannelRollingTag(spec, name) != ``
+	return strings.Compare(storeChannelRollingTag(spec, name), ``) != 0
 }

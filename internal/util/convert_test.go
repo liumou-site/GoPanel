@@ -2,6 +2,7 @@ package util
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 )
@@ -135,7 +136,7 @@ func TestJoinDials(t *testing.T) {
 		{[]string{"tcp:1", "udp:2"}, "tcp:1 udp:2"},
 	}
 	for _, c := range cases {
-		if got := JoinDials(c.in); got != c.want {
+		if got := JoinDials(c.in); strings.Compare(got, c.want) != 0 {
 			t.Fatalf("JoinDials(%v) = %q, want %q", c.in, got, c.want)
 		}
 	}
@@ -143,7 +144,7 @@ func TestJoinDials(t *testing.T) {
 
 func TestWithinPanelWorkDir(t *testing.T) {
 	root := PanelWorkDir()
-	if root == "" {
+	if strings.Compare(root, "") == 0 {
 		t.Fatalf("PanelWorkDir 不应为空")
 	}
 	if !WithinPanelWorkDir(root) {

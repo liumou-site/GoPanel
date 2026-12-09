@@ -113,11 +113,11 @@ func (s *Service) ExecuteToolCall(uid, name, argsJSON string) (string, string, b
 // ExecuteToolCallScoped 在 API Key 场景下执行工具：先按 Key 业务权限过滤，
 // 再把 Key 标识透传给 api_request 的内部调用，确保不能借 MCP 越权。
 func (s *Service) ExecuteToolCallScoped(uid, keyID, name, argsJSON string) (string, string, bool, error) {
-	if keyID != `` {
+	if strings.Compare(keyID, ``) != 0 {
 		if message, denied := apiKeyToolDenied(keyID, name); denied {
 			return toolDisplay(name, ``), toolErrorJSON(fmt.Errorf(`%s`, message)), true, nil
 		}
-		if name == ToolAPIQuery {
+		if strings.EqualFold(name, ToolAPIQuery) {
 			return s.execAPIQueryScoped(uid, keyID, argsJSON)
 		}
 	}
@@ -165,7 +165,7 @@ func apiKeyToolDenied(keyID, name string) (string, bool) {
 // execViewTool 日志/通知类工具的通用执行：解析参数 → 调用 → JSON 化并按预算截断。
 func execViewTool[P any](_ P, name, argsJSON string, run func(*P) (any, error)) (string, string, bool, error) {
 	params := new(P)
-	if strings.TrimSpace(argsJSON) != `` {
+	if strings.Compare(strings.TrimSpace(argsJSON), ``) != 0 {
 		if err := json.Unmarshal([]byte(argsJSON), params); err != nil {
 			return ``, ``, false, fmt.Errorf(`参数解析失败：%v`, err)
 		}

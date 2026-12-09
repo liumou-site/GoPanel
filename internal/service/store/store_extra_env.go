@@ -31,7 +31,7 @@ func ValidateStoreExtraEnv(envs []StoreEnvVar, options []StoreOption) error {
 	seen := make(map[string]struct{}, len(envs))
 	for _, item := range envs {
 		name := strings.TrimSpace(item.Name)
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			continue // 空名行由调用方跳过，视为未填写
 		}
 		if !storeEnvNameRe.MatchString(name) {
@@ -81,14 +81,14 @@ func injectExtraEnv(composeText string, envs []StoreEnvVar) (string, error) {
 			return composeText, nil
 		}
 		for _, item := range envs {
-			if strings.TrimSpace(item.Name) == `` {
+			if strings.Compare(strings.TrimSpace(item.Name), ``) == 0 {
 				continue
 			}
 			env[item.Name] = item.Value
 		}
 	case []any:
 		for _, item := range envs {
-			if strings.TrimSpace(item.Name) == `` {
+			if strings.Compare(strings.TrimSpace(item.Name), ``) == 0 {
 				continue
 			}
 			env = append(env, item.Name+`=`+item.Value)
@@ -97,7 +97,7 @@ func injectExtraEnv(composeText string, envs []StoreEnvVar) (string, error) {
 	default:
 		merged := map[string]any{}
 		for _, item := range envs {
-			if strings.TrimSpace(item.Name) == `` {
+			if strings.Compare(strings.TrimSpace(item.Name), ``) == 0 {
 				continue
 			}
 			merged[item.Name] = item.Value

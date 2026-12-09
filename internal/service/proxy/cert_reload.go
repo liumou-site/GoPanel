@@ -8,6 +8,7 @@ package proxy
 
 import (
 	"fmt"
+	"strings"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
@@ -27,10 +28,10 @@ func (s *Service) ReloadSitesByCert(certUuid, certName string) (int, []string) {
 	reloaded := 0
 	failures := make([]string, 0)
 	for _, m := range rows {
-		if m.Status != `enabled` || m.DeployTarget == `` {
+		if strings.Compare(m.Status, `enabled`) != 0 || strings.Compare(m.DeployTarget, ``) == 0 {
 			continue
 		}
-		if m.SslEnabled != `on` && m.Protocol != `https` {
+		if strings.Compare(m.SslEnabled, `on`) != 0 && strings.Compare(m.Protocol, `https`) != 0 {
 			continue
 		}
 		if _, err := websvcsrv.ApplySite(m, m.DeployTarget); err != nil {

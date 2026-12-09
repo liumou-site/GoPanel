@@ -3,6 +3,7 @@ package container
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -68,10 +69,10 @@ func TestCollectSystemInfo(t *testing.T) {
 	if info == nil {
 		t.Fatal("collectSystemInfo 成功时不应返回 nil 数据")
 	}
-	if info.Version != `27.5.1` || info.APIVersion != fakeAPIVersion {
+	if strings.Compare(info.Version, `27.5.1`) != 0 || strings.Compare(info.APIVersion, fakeAPIVersion) != 0 {
 		t.Errorf("版本映射 = %s/%s", info.Version, info.APIVersion)
 	}
-	if info.OS != `linux` || info.Arch != `amd64` {
+	if strings.Compare(info.OS, `linux`) != 0 || strings.Compare(info.Arch, `amd64`) != 0 {
 		t.Errorf("系统信息映射 = %s/%s", info.OS, info.Arch)
 	}
 	if info.ContainersTotal != 5 || info.ContainersRunning != 3 ||
@@ -81,8 +82,8 @@ func TestCollectSystemInfo(t *testing.T) {
 	if info.Images != 7 || info.Networks != 2 {
 		t.Errorf("镜像/网络数 = %d/%d", info.Images, info.Networks)
 	}
-	if info.CgroupDriver != `systemd` || info.DockerRootDir != `/var/lib/docker` ||
-		info.StorageDriver != `overlay2` {
+	if strings.Compare(info.CgroupDriver, `systemd`) != 0 || strings.Compare(info.DockerRootDir, `/var/lib/docker`) != 0 ||
+		strings.Compare(info.StorageDriver, `overlay2`) != 0 {
 		t.Errorf("引擎配置映射异常: %+v", info)
 	}
 	if info.ImagesSize != 1024 || info.ContainersSize != 2048 ||
@@ -93,7 +94,7 @@ func TestCollectSystemInfo(t *testing.T) {
 	// static 非空时复用缓存版本，不再请求 /version
 	before := 0
 	for _, r := range f.recorded() {
-		if r.Path == `/version` {
+		if strings.Compare(r.Path, `/version`) == 0 {
 			before++
 		}
 	}
@@ -101,12 +102,12 @@ func TestCollectSystemInfo(t *testing.T) {
 	if err != nil || cached == nil {
 		t.Fatalf("带 static 采集失败: %v", err)
 	}
-	if cached.Version != `1.2.3` || cached.APIVersion != `1.40` {
+	if strings.Compare(cached.Version, `1.2.3`) != 0 || strings.Compare(cached.APIVersion, `1.40`) != 0 {
 		t.Errorf("应复用 static 版本，实际 %s/%s", cached.Version, cached.APIVersion)
 	}
 	after := 0
 	for _, r := range f.recorded() {
-		if r.Path == `/version` {
+		if strings.Compare(r.Path, `/version`) == 0 {
 			after++
 		}
 	}

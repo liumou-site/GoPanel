@@ -4,6 +4,7 @@ package service
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -27,19 +28,19 @@ func TestStoreCNBGitTagsVia(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SDK 拉取 tag 失败: %v", err)
 	}
-	if gotPath != `/owner/repo/-/git/tags` {
+	if strings.Compare(gotPath, `/owner/repo/-/git/tags`) != 0 {
 		t.Fatalf("请求路径不符: %s", gotPath)
 	}
-	if gotQuery == `` {
+	if strings.Compare(gotQuery, ``) == 0 {
 		t.Fatal("应带分页参数请求 tag 列表")
 	}
 	if len(tags) != 2 {
 		t.Fatalf("空名 tag 应被跳过，实际 %d 条: %+v", len(tags), tags)
 	}
-	if tags[0].Name != `v1.9.1` || tags[0].SHA != `abc123` || tags[0].Date != `2026-11-06T04:27:08+08:00` {
+	if strings.Compare(tags[0].Name, `v1.9.1`) != 0 || strings.Compare(tags[0].SHA, `abc123`) != 0 || strings.Compare(tags[0].Date, `2026-11-06T04:27:08+08:00`) != 0 {
 		t.Fatalf("tag 映射不符: %+v", tags[0])
 	}
-	if tags[1].Name != `latest` || tags[1].Date != `` {
+	if strings.Compare(tags[1].Name, `latest`) != 0 || strings.Compare(tags[1].Date, ``) != 0 {
 		t.Fatalf("缺提交时间的 tag 应留空: %+v", tags[1])
 	}
 }
@@ -66,10 +67,10 @@ func TestStoreCNBClientInvalidBase(t *testing.T) {
 func TestNewStoreRepoTagsResult(t *testing.T) {
 	result := newStoreRepoTagsResult(`https://cnb.cool/owner/repo`, `cnb`, storeTagSourceRegistry,
 		[]StoreRepoTag{{Name: `latest`}, {Name: `v1.0.0`}, {Name: `v1.2.0`}})
-	if result.Source != storeTagSourceRegistry || result.Platform != `cnb` {
+	if strings.Compare(result.Source, storeTagSourceRegistry) != 0 || strings.Compare(result.Platform, `cnb`) != 0 {
 		t.Fatalf("来源 / 平台不符: %+v", result)
 	}
-	if result.Tags[0].Name != `v1.2.0` {
+	if strings.Compare(result.Tags[0].Name, `v1.2.0`) != 0 {
 		t.Fatalf("版本形 tag 应排在流动标签之前: %+v", result.Tags)
 	}
 	if empty := newStoreRepoTagsResult(``, `cnb`, storeTagSourceGit, nil); empty.Tags == nil {

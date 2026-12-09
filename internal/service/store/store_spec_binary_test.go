@@ -42,7 +42,7 @@ func TestNormalizeStoreBinaryVersionArg(t *testing.T) {
 			if err != nil {
 				t.Fatalf(`不期望报错: %v`, err)
 			}
-			if got != c.want {
+			if strings.Compare(got, c.want) != 0 {
 				t.Fatalf(`取值不符：got %q want %q`, got, c.want)
 			}
 		})
@@ -72,7 +72,7 @@ ExecStart=${BINARY}
 	if err != nil {
 		t.Fatalf(`解析失败: %v`, err)
 	}
-	if spec.Binary == nil || spec.Binary.VersionArg != `-v` {
+	if spec.Binary == nil || strings.Compare(spec.Binary.VersionArg, `-v`) != 0 {
 		t.Fatalf(`version_arg 未解析: %+v`, spec.Binary)
 	}
 

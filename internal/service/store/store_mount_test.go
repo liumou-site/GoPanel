@@ -66,16 +66,16 @@ func TestPlanStoreMounts(t *testing.T) {
 	if len(plans) != 3 {
 		t.Fatalf("应有 3 个待处理挂载（数字 + 绝对路径 + 名称），实际 %d: %+v", len(plans), plans)
 	}
-	if plans[0].UID != `10001` || plans[0].GID != `10001` || plans[0].Dir != filepath.Join(workDir, "logs") {
+	if strings.Compare(plans[0].UID, `10001`) != 0 || strings.Compare(plans[0].GID, `10001`) != 0 || strings.Compare(plans[0].Dir, filepath.Join(workDir, "logs")) != 0 {
 		t.Fatalf("数字 ID 挂载计划异常: %+v", plans[0])
 	}
 	if plans[0].uid != 10001 || plans[0].gid != 10001 {
 		t.Fatalf("数字 ID 应解析为 10001:10001，实际 %d:%d", plans[0].uid, plans[0].gid)
 	}
-	if plans[1].UID != `1000` || plans[1].Dir != `/var/lib/demo` || !plans[1].abs {
+	if strings.Compare(plans[1].UID, `1000`) != 0 || strings.Compare(plans[1].Dir, `/var/lib/demo`) != 0 || !plans[1].abs {
 		t.Fatalf("绝对路径挂载应纳入计划: %+v", plans[1])
 	}
-	if plans[2].UID != `root` || plans[2].uid != 0 || plans[2].gid != 0 {
+	if strings.Compare(plans[2].UID, `root`) != 0 || plans[2].uid != 0 || plans[2].gid != 0 {
 		t.Fatalf("英文名称挂载计划异常: %+v", plans[2])
 	}
 	if len(skipped) != 2 {
@@ -171,7 +171,7 @@ func TestStoreMountGroupOnly(t *testing.T) {
 
 // TestFormatStoreMountLogs 挂载处理日志汇总
 func TestFormatStoreMountLogs(t *testing.T) {
-	if got := formatStoreMountLogs(nil, nil); got != `` {
+	if got := formatStoreMountLogs(nil, nil); strings.Compare(got, ``) != 0 {
 		t.Fatalf("无处理结果应返回空串: %q", got)
 	}
 	out := formatStoreMountLogs([]string{`挂载目录 ./logs 属主已设为 10001:10001`}, []string{`调整失败`})
@@ -190,7 +190,7 @@ func TestBuildInstallPlanExposesMounts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("生成安装计划失败: %v", err)
 	}
-	if len(plan.Mounts) != 3 || plan.Mounts[0].UID != `10001` || plan.Mounts[1].UID != `1000` || plan.Mounts[2].UID != `root` {
+	if len(plan.Mounts) != 3 || strings.Compare(plan.Mounts[0].UID, `10001`) != 0 || strings.Compare(plan.Mounts[1].UID, `1000`) != 0 || strings.Compare(plan.Mounts[2].UID, `root`) != 0 {
 		t.Fatalf("计划未带出挂载权限清单: %+v", plan.Mounts)
 	}
 	if len(plan.Warnings) == 0 {

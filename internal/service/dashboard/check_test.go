@@ -3,6 +3,7 @@ package dashboard
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	systemchecksvc "cnb.cool/liumou178/GoPanel/internal/service/systemcheck"
@@ -41,7 +42,7 @@ func TestCheckOverviewSingleNode(t *testing.T) {
 		t.Fatalf("单机部署 Items 长度 = %d，期望 1", len(overview.Items))
 	}
 	item := overview.Items[0]
-	if item.Kind != systemchecksvc.NodeKindLocal {
+	if strings.Compare(item.Kind, systemchecksvc.NodeKindLocal) != 0 {
 		t.Fatalf("唯一条目 Kind = %q，期望 %q", item.Kind, systemchecksvc.NodeKindLocal)
 	}
 }

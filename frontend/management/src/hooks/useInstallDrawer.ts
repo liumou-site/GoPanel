@@ -58,6 +58,8 @@ export function useInstallDrawer(
   const { permissionsConfirmed, setPermissionsConfirmed } =
     useInstallPermissions();
   const [channel, setChannel] = useState("");
+  /** 安装向导选择的容器网络（空 = 引擎默认网络），独立「选择网络」步骤维护 */
+  const [network, setNetwork] = useState("");
   /** 选定的平台版本 tag（空 = 应用注册版本；列表由 StoreRepoTags 拉取并回填默认值） */
   const [version, setVersion] = useState("");
   const lastPlanSignature = useRef("");
@@ -89,6 +91,7 @@ export function useInstallDrawer(
     normalizeExtraEnv,
     collectMounts,
     setPlanDatabases,
+    network,
   );
 
   useInstallLoad({
@@ -102,6 +105,7 @@ export function useInstallDrawer(
     setStep,
     setTaskId,
     setPermissionsConfirmed,
+    setNetwork,
     loadMountDefaults,
     loadPortDefaults,
     loadDatabaseFormDefaults,
@@ -126,6 +130,7 @@ export function useInstallDrawer(
     installType,
     channel,
     version,
+    network,
     compose,
     generated,
     binaryPlan,
@@ -153,6 +158,9 @@ export function useInstallDrawer(
     installType,
     setInstallType,
     step,
+    setStep,
+    network,
+    setNetwork,
     compose,
     setCompose,
     generated,

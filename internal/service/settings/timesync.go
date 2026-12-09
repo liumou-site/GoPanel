@@ -40,7 +40,7 @@ func defaultTimeSyncSettings() *settingsdata.TimeSyncSettings {
 // loadTimeSyncSettings 从 KV 读取配置；无记录 / 解析失败回退默认值。
 func loadTimeSyncSettings() *settingsdata.TimeSyncSettings {
 	raw, ok, err := kvrepo.New().GetValue(timesyncKVType, timesyncKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return defaultTimeSyncSettings()
 	}
 	cfg := defaultTimeSyncSettings()
@@ -69,7 +69,7 @@ func normalizeNTPServers(servers []string) ([]string, error) {
 	out := make([]string, 0, len(servers))
 	for _, raw := range servers {
 		s := strings.TrimSpace(raw)
-		if s == `` {
+		if strings.Compare(s, ``) == 0 {
 			continue
 		}
 		if _, _, err := splitNTPHost(s); err != nil {
@@ -97,7 +97,7 @@ func TimeSyncGetState() *settingsdata.TimeState {
 		Now:        time.Now().Format(`2006-01-02 15:04:05`),
 		UTC:        time.Now().UTC().Format(`2006-01-02 15:04:05`),
 		Timezone:   currentTimezone(),
-		NTPActive:  ntpActive(service != ``),
+		NTPActive:  ntpActive(strings.Compare(service, ``) != 0),
 		NTPService: service,
 		Settings:   *cfg,
 		Warnings:   []string{},
@@ -161,7 +161,7 @@ func applySystemTime(res *sntpResult) error {
 	ts := target.Format(`2006-01-02 15:04:05`)
 	epoch := strconv.FormatInt(target.Unix(), 10)
 
-	if sysLookPath(`timedatectl`) != `` {
+	if strings.Compare(sysLookPath(`timedatectl`), ``) != 0 {
 		if _, err := sysRun(`timedatectl`, `set-time`, ts); err == nil {
 			syncRTC()
 			return nil
@@ -183,14 +183,14 @@ func applySystemTime(res *sntpResult) error {
 
 // syncRTC 尽力把系统时钟写入 RTC（无 hwclock 或写入失败时忽略）。
 func syncRTC() {
-	if sysLookPath(`hwclock`) != `` {
+	if strings.Compare(sysLookPath(`hwclock`), ``) != 0 {
 		_, _ = sysRun(`hwclock`, `-w`)
 	}
 }
 
 // ntpServiceName 系统 NTP 服务名（timedatectl show 的 NTPService 属性，无则空）。
 func ntpServiceName() string {
-	if sysLookPath(`timedatectl`) == `` {
+	if strings.Compare(sysLookPath(`timedatectl`), ``) == 0 {
 		return ``
 	}
 	out, err := sysRun(`timedatectl`, `show`, `-p`, `NTPService`, `--value`)
@@ -209,5 +209,5 @@ func ntpActive(hasTimedatectl bool) bool {
 	if err != nil {
 		return false
 	}
-	return strings.TrimSpace(out) == `yes`
+	return strings.Compare(strings.TrimSpace(out), `yes`) == 0
 }

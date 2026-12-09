@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"strings"
 )
 
 // tlsParams 一组 MySQL TLS 证书配置。
@@ -33,14 +34,14 @@ func buildTLS(p tlsParams) (*tls.Config, error) {
 		MinVersion:         tls.VersionTLS12,
 		ServerName:         serverName,
 	}
-	if rootCert != `` {
+	if strings.Compare(rootCert, ``) != 0 {
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM([]byte(rootCert)) {
 			return nil, fmt.Errorf(`CA 证书解析失败`)
 		}
 		cfg.RootCAs = pool
 	}
-	if clientCert != `` && clientKey != `` {
+	if strings.Compare(clientCert, ``) != 0 && strings.Compare(clientKey, ``) != 0 {
 		cert, err := tls.X509KeyPair([]byte(clientCert), []byte(clientKey))
 		if err != nil {
 			return nil, fmt.Errorf(`客户端证书解析失败: %w`, err)

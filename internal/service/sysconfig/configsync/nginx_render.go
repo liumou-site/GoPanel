@@ -48,20 +48,20 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	}
 	sb.WriteString("}\n\n")
 
-	ssl := proxy.SslEnabled == `on` || proxy.Protocol == `https`
+	ssl := strings.Compare(proxy.SslEnabled, `on`) == 0 || strings.Compare(proxy.Protocol, `https`) == 0
 	sb.WriteString("server {\n")
 	if ssl {
 		fmt.Fprintf(&sb, "\tlisten %d ssl;\n", port)
 	} else {
 		fmt.Fprintf(&sb, "\tlisten %d;\n", port)
 	}
-	if d := strings.TrimSpace(proxy.Domain); d != `` {
+	if d := strings.TrimSpace(proxy.Domain); strings.Compare(d, ``) != 0 {
 		fmt.Fprintf(&sb, "\tserver_name %s;\n", d)
 	} else {
 		sb.WriteString("\tserver_name _;\n")
 	}
 	loc := strings.TrimSpace(proxy.Path)
-	if loc == `` {
+	if strings.Compare(loc, ``) == 0 {
 		loc = `/`
 	}
 	fmt.Fprintf(&sb, "\tlocation %s {\n", loc)
@@ -86,7 +86,7 @@ func renderNginxSSLLines(proxy *proxydata.ReverseProxy, ssl bool) string {
 	if !ssl {
 		return ``
 	}
-	if proxy.SslCertUuid != `` {
+	if strings.Compare(proxy.SslCertUuid, ``) != 0 {
 		certFile, keyFile, err := sslsvc.WriteSiteFiles(proxy.SslCertUuid)
 		if err != nil {
 			logger.Error(`引用证书不可用，输出注释占位`,
@@ -104,7 +104,7 @@ func renderNginxSSLLines(proxy *proxydata.ReverseProxy, ssl bool) string {
 
 // quoteNginxToken nginx 配置值转义（含空格或特殊字符时加引号）。
 func quoteNginxToken(v string) string {
-	if v == `` || strings.ContainsAny(v, " \t;#\"'") {
+	if strings.Compare(v, ``) == 0 || strings.ContainsAny(v, " \t;#\"'") {
 		return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v) + `"`
 	}
 	return v
@@ -119,28 +119,28 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 	if port <= 0 {
 		port = 80
 	}
-	ssl := proxy.SslEnabled == `on` || proxy.Protocol == `https`
+	ssl := strings.Compare(proxy.SslEnabled, `on`) == 0 || strings.Compare(proxy.Protocol, `https`) == 0
 	sb.WriteString("server {\n")
 	if ssl {
 		fmt.Fprintf(&sb, "\tlisten %d ssl;\n", port)
 	} else {
 		fmt.Fprintf(&sb, "\tlisten %d;\n", port)
 	}
-	if d := strings.TrimSpace(proxy.Domain); d != `` {
+	if d := strings.TrimSpace(proxy.Domain); strings.Compare(d, ``) != 0 {
 		fmt.Fprintf(&sb, "\tserver_name %s;\n", d)
 	} else {
 		sb.WriteString("\tserver_name _;\n")
 	}
 	root := strings.TrimSpace(proxy.SiteDir)
-	if root == `` {
+	if strings.Compare(root, ``) == 0 {
 		root = `/www/wwwroot/` + proxy.Name
 	}
 	fmt.Fprintf(&sb, "\troot %s;\n", root)
-	if idx := strings.TrimSpace(proxy.IndexFiles); idx != `` {
+	if idx := strings.TrimSpace(proxy.IndexFiles); strings.Compare(idx, ``) != 0 {
 		fields := strings.FieldsFunc(idx, func(r rune) bool { return r == ',' || r == ' ' })
 		ordered := make([]string, 0, len(fields))
 		for _, f := range fields {
-			if f != `` {
+			if strings.Compare(f, ``) != 0 {
 				ordered = append(ordered, f)
 			}
 		}
@@ -163,7 +163,7 @@ func (s *ConfigSyncService) renderNginxStream(proxy *proxydata.ReverseProxy) str
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 	sb.WriteString("# 四层代理：需 nginx 编译启用 --with-stream，且本文件需放入 stream 生效目录\n")
 	target := strings.TrimSpace(proxy.ProxyTarget)
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		target = `127.0.0.1:1`
 	}
 	sb.WriteString("stream {\n")
@@ -185,14 +185,14 @@ func (s *ConfigSyncService) renderNginxStream(proxy *proxydata.ReverseProxy) str
 // 由调用方保证插入位置为配置块内部（nginx server/stream 块、caddy 站点块）。
 func renderExtraConfig(extra, indent string) string {
 	extra = strings.ReplaceAll(strings.TrimSpace(extra), "\r\n", "\n")
-	if extra == `` {
+	if strings.Compare(extra, ``) == 0 {
 		return ``
 	}
 	var sb strings.Builder
 	sb.WriteString(indent + "# ---- 高级配置（面板下发） ----\n")
 	for _, line := range strings.Split(extra, "\n") {
 		line = strings.TrimRight(line, " \t")
-		if strings.TrimSpace(line) == `` {
+		if strings.Compare(strings.TrimSpace(line), ``) == 0 {
 			sb.WriteString("\n")
 			continue
 		}

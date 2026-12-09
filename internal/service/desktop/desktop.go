@@ -132,7 +132,7 @@ func currentOptions() Options {
 // 只有拼装 guacd 的 connect 参数用它；端口探测、x11vnc 拉起仍用 VNCAddr ——
 // 两者混用会让「面板能看到」被误当成「guacd 能看到」。
 func (o Options) guacdVNCAddr() string {
-	if v := strings.TrimSpace(o.VNCAddrForGuacd); v != `` {
+	if v := strings.TrimSpace(o.VNCAddrForGuacd); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	return o.VNCAddr
@@ -166,7 +166,7 @@ func (o Options) vncBindHost() string {
 // 于是每次连接都杀掉重建一遍。探测地址必须跟着绑定地址走。
 func (o Options) vncProbeAddr() string {
 	host := o.vncBindHost()
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		return o.VNCAddr
 	}
 	_, port, err := net.SplitHostPort(o.VNCAddr)
@@ -192,7 +192,7 @@ func isHostAddress(ip net.IP) bool {
 
 // normalize 空值回落默认值并去空白。
 func normalize(value, fallback string) string {
-	if v := strings.TrimSpace(value); v != `` {
+	if v := strings.TrimSpace(value); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	return fallback
@@ -221,9 +221,9 @@ func Status() desktopdata.StatusResult {
 
 	result.Available = true
 	for _, check := range result.Checks {
-		if check.Status == checkStatusFail {
+		if strings.Compare(check.Status, checkStatusFail) == 0 {
 			result.Available = false
-			if result.Reason == `` {
+			if strings.Compare(result.Reason, ``) == 0 {
 				result.Reason = check.Message
 			}
 		}

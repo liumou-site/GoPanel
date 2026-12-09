@@ -3,6 +3,7 @@ package container
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -44,7 +45,7 @@ func TestContainerStatsViaEngine(t *testing.T) {
 		t.Fatalf("应返回 2 条统计，实际 %d", len(rows))
 	}
 	got := rows[0]
-	if got.ID != `c11111111111` {
+	if strings.Compare(got.ID, `c11111111111`) != 0 {
 		t.Errorf("ID = %q", got.ID)
 	}
 	if got.CPU != 100 || got.Mem != 25 {
@@ -64,7 +65,7 @@ func TestContainerStatsViaEngine(t *testing.T) {
 	}
 	// 采样失败的容器按 0 处理且保留 ID
 	failed := rows[1]
-	if failed.ID != `c-no-such` {
+	if strings.Compare(failed.ID, `c-no-such`) != 0 {
 		t.Errorf("失败项应保留 ID，实际 %+v", failed)
 	}
 }
@@ -88,7 +89,7 @@ func TestContainerSizeViaEngine(t *testing.T) {
 	if size == nil {
 		t.Fatal("成功时不应返回 nil 数据")
 	}
-	if size.ID != `c11111111111` || size.SizeRW != 1234 || size.SizeRootFs != 5678 {
+	if strings.Compare(size.ID, `c11111111111`) != 0 || size.SizeRW != 1234 || size.SizeRootFs != 5678 {
 		t.Errorf("磁盘占用映射异常: %+v", size)
 	}
 

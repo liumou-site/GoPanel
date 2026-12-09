@@ -54,11 +54,11 @@ func validateStatistics(st *Statistics) error {
 		return fmt.Errorf("statistics.port 不能与 server.port 相同（两者都需要独立监听）")
 	}
 	st.RemoteURL = strings.TrimRight(strings.TrimSpace(st.RemoteURL), `/`)
-	if st.RemoteURL == `` {
+	if strings.Compare(st.RemoteURL, ``) == 0 {
 		return nil
 	}
 	parsed, err := url.Parse(st.RemoteURL)
-	if err != nil || parsed.Hostname() == `` || (parsed.Scheme != `http` && parsed.Scheme != `https`) {
+	if err != nil || strings.Compare(parsed.Hostname(), ``) == 0 || (!strings.EqualFold(parsed.Scheme, `http`) && !strings.EqualFold(parsed.Scheme, `https`)) {
 		return fmt.Errorf("statistics.remote_url 非法（应为 http(s):// 开头的统计端地址）: %q", st.RemoteURL)
 	}
 	return nil
@@ -70,7 +70,7 @@ func validateStatistics(st *Statistics) error {
 // 直接拒绝启动，避免面板起到一半才在连接时暴露「连不上」。
 func validateDesktop(d *Desktop) error {
 	d.Display = strings.TrimSpace(d.Display)
-	if d.Display == `` {
+	if strings.Compare(d.Display, ``) == 0 {
 		d.Display = `:0`
 	}
 	if !validDesktopDisplay(d.Display) {
@@ -86,7 +86,7 @@ func validateDesktop(d *Desktop) error {
 	// guacd 视角地址留空表示沿用 vnc_addr（老配置行为不变），因此只对
 	// 「显式填了值」的情形做格式校验；空值不能走 normalizeDesktopAddr，
 	// 那会把 fallback 写进配置，凭空多出第二份事实来源。
-	if d.VNCAddrForGuacd = strings.TrimSpace(d.VNCAddrForGuacd); d.VNCAddrForGuacd != `` {
+	if d.VNCAddrForGuacd = strings.TrimSpace(d.VNCAddrForGuacd); strings.Compare(d.VNCAddrForGuacd, ``) != 0 {
 		if d.VNCAddrForGuacd, err = normalizeDesktopAddr(d.VNCAddrForGuacd, d.VNCAddr, `desktop.vnc_addr_for_guacd`); err != nil {
 			return err
 		}
@@ -98,7 +98,7 @@ func validateDesktop(d *Desktop) error {
 // validDesktopDisplay 校验 X11 显示号写法（仅本机 :N 形式）。
 func validDesktopDisplay(display string) bool {
 	number := strings.TrimPrefix(display, `:`)
-	if number == display || number == `` {
+	if strings.Compare(number, display) == 0 || strings.Compare(number, ``) == 0 {
 		return false
 	}
 	value, err := strconv.Atoi(number)
@@ -108,11 +108,11 @@ func validDesktopDisplay(display string) bool {
 // normalizeDesktopAddr 补齐默认地址并校验 host:port（端口范围 1–65535）。
 func normalizeDesktopAddr(addr, fallback, key string) (string, error) {
 	addr = strings.TrimSpace(addr)
-	if addr == `` {
+	if strings.Compare(addr, ``) == 0 {
 		addr = fallback
 	}
 	host, port, err := net.SplitHostPort(addr)
-	if err != nil || strings.TrimSpace(host) == `` {
+	if err != nil || strings.Compare(strings.TrimSpace(host), ``) == 0 {
 		return ``, fmt.Errorf("%s 条目 %q 非法（需 host:port，如 %s）", key, addr, fallback)
 	}
 	value, err := strconv.Atoi(port)
@@ -130,14 +130,14 @@ func validatePathGuardDirs(pg *PathGuard) error {
 	seen := make(map[string]bool, len(pg.Dirs))
 	for _, item := range pg.Dirs {
 		entry := strings.TrimSpace(item)
-		if entry == "" {
+		if strings.Compare(entry, "") == 0 {
 			return fmt.Errorf("pathguard.dirs 存在空条目，请删除多余逗号或补全目录")
 		}
 		if !strings.HasPrefix(entry, "/") {
 			return fmt.Errorf("pathguard.dirs 条目 %q 不是绝对路径", item)
 		}
 		clean := path.Clean(entry)
-		if clean == "/" {
+		if strings.Compare(clean, "/") == 0 {
 			return fmt.Errorf("pathguard.dirs 不允许配置为 %q（等于放开整个文件系统）", clean)
 		}
 		if seen[clean] {
@@ -157,7 +157,7 @@ func validatePathGuardDirs(pg *PathGuard) error {
 func validateTerminalAllowIPs(entries []string) error {
 	for _, item := range entries {
 		entry := strings.TrimSpace(item)
-		if entry == "" {
+		if strings.Compare(entry, "") == 0 {
 			return fmt.Errorf("terminal.allow_ips 存在空条目，请删除多余逗号或补全 IP / 网段")
 		}
 		if strings.Contains(entry, "/") {

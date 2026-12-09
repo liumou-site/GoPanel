@@ -12,7 +12,7 @@ import (
 func TestParseJailList(t *testing.T) {
 	out := "Status\n|- Number of jail:\t3\n`- Jail list:\tsshd, nginx-badbot , recidive\n"
 	got := parseJailList(out)
-	if len(got) != 3 || got[0] != `sshd` || got[2] != `recidive` {
+	if len(got) != 3 || strings.Compare(got[0], `sshd`) != 0 || strings.Compare(got[2], `recidive`) != 0 {
 		t.Fatalf("解析 jail 清单不符: %v", got)
 	}
 	if got := parseJailList(``); got != nil {
@@ -35,7 +35,7 @@ func TestStatusFieldInt(t *testing.T) {
 
 func TestStatusFieldValueBannedIPs(t *testing.T) {
 	out := "Status for the jail: sshd\n`- Banned IP list:\t1.2.3.4 5.6.7.8\n"
-	if got := statusFieldValue(out, `Banned IP list`); got != `1.2.3.4 5.6.7.8` {
+	if got := statusFieldValue(out, `Banned IP list`); strings.Compare(got, `1.2.3.4 5.6.7.8`) != 0 {
 		t.Fatalf("IP 清单解析不符: %q", got)
 	}
 }
@@ -43,7 +43,7 @@ func TestStatusFieldValueBannedIPs(t *testing.T) {
 func TestStatusFieldValueEmptyBannedList(t *testing.T) {
 	// Banned IP list 行存在但值为空：命中字段返回空串，字段名出现在值尾部不误判
 	out := "`- Banned IP list:\t\n"
-	if got := statusFieldValue(out, `Banned IP list`); got != `` {
+	if got := statusFieldValue(out, `Banned IP list`); strings.Compare(got, ``) != 0 {
 		t.Fatalf("空 IP 清单应为空串: %q", got)
 	}
 }
@@ -96,7 +96,7 @@ func TestRunStreamedCapturesLines(t *testing.T) {
 		t.Fatalf("日志应包含命令输出，实际: %q", joined)
 	}
 	// 完整命令必须进任务中心记录（任务记录里能直接复制复现）
-	if len(sink.cmds) != 1 || sink.cmds[0] != `echo hello world` {
+	if len(sink.cmds) != 1 || strings.Compare(sink.cmds[0], `echo hello world`) != 0 {
 		t.Fatalf("应记录完整命令，实际: %v", sink.cmds)
 	}
 }

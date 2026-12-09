@@ -28,7 +28,7 @@ func TestStoreImageRepo(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			host, path, ok := storeImageRepo(tc.ref)
-			if ok != tc.ok || host != tc.host || path != tc.path {
+			if ok != tc.ok || strings.Compare(host, tc.host) != 0 || strings.Compare(path, tc.path) != 0 {
 				t.Fatalf("storeImageRepo(%q) = (%q, %q, %v)，期望 (%q, %q, %v)",
 					tc.ref, host, path, ok, tc.host, tc.path, tc.ok)
 			}
@@ -111,10 +111,10 @@ func TestStoreSpecRegistryImages(t *testing.T) {
 	if len(images) != 2 {
 		t.Fatalf("应收集渠道镜像与编排 image 行，实际 %v", images)
 	}
-	if images[0] != `docker.cnb.cool/owner/app:1.0.0` {
+	if strings.Compare(images[0], `docker.cnb.cool/owner/app:1.0.0`) != 0 {
 		t.Fatalf("渠道镜像应按描述版本渲染: %s", images[0])
 	}
-	if images[1] != `postgres:18` {
+	if strings.Compare(images[1], `postgres:18`) != 0 {
 		t.Fatalf("编排 image 行应去掉引号: %s", images[1])
 	}
 }

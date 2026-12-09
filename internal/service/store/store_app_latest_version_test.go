@@ -4,6 +4,7 @@ package service
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -23,10 +24,10 @@ func TestStoreAppLatestVersionPrefersSnapshot(t *testing.T) {
 	if snapshot == nil {
 		t.Fatal("快照应落库成功")
 	}
-	if got := storeAppLatestVersion(app, spec, snapshot); got != `0.2.2` {
+	if got := storeAppLatestVersion(app, spec, snapshot); strings.Compare(got, `0.2.2`) != 0 {
 		t.Fatalf("卡片版本应取平台最新 tag，实际 %q", got)
 	}
-	if got := storeAppLatestVersionFromMap(app, spec, storeAppTagSnapshotMap()); got != `0.2.2` {
+	if got := storeAppLatestVersionFromMap(app, spec, storeAppTagSnapshotMap()); strings.Compare(got, `0.2.2`) != 0 {
 		t.Fatalf("批量快照取最新版本失败，实际 %q", got)
 	}
 }
@@ -44,7 +45,7 @@ func TestStoreAppLatestVersionRejectsStaleSpec(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析变更后的描述失败: %v", err)
 	}
-	if got := storeAppLatestVersion(&changed, changedSpec, snapshot); got != `` {
+	if got := storeAppLatestVersion(&changed, changedSpec, snapshot); strings.Compare(got, ``) != 0 {
 		t.Fatalf("描述变更后不应复用旧快照版本，实际 %q", got)
 	}
 }
@@ -62,7 +63,7 @@ func TestStoreAppLatestVersionRejectsFailedSnapshot(t *testing.T) {
 	if snapshot == nil {
 		t.Fatal("失败也应写占位快照")
 	}
-	if got := storeAppLatestVersion(app, spec, snapshot); got != `` {
+	if got := storeAppLatestVersion(app, spec, snapshot); strings.Compare(got, ``) != 0 {
 		t.Fatalf("失败占位快照不应输出平台版本，实际 %q", got)
 	}
 }
@@ -70,7 +71,7 @@ func TestStoreAppLatestVersionRejectsFailedSnapshot(t *testing.T) {
 // TestStoreAppLatestVersionNilSnapshot 无快照（首次同步 / 新应用）时安全返回空。
 func TestStoreAppLatestVersionNilSnapshot(t *testing.T) {
 	app := &storedata.App{RepoKey: `repo`, Ident: `demo`}
-	if got := storeAppLatestVersion(app, nil, nil); got != `` {
+	if got := storeAppLatestVersion(app, nil, nil); strings.Compare(got, ``) != 0 {
 		t.Fatalf("空入参应返回空串，实际 %q", got)
 	}
 }
@@ -88,7 +89,7 @@ func TestAppDetailExposesLatestVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("查询应用详情失败: %v", err)
 	}
-	if view.LatestVersion != `0.2.2` {
+	if strings.Compare(view.LatestVersion, `0.2.2`) != 0 {
 		t.Fatalf("详情应透出平台最新版本，实际 %q", view.LatestVersion)
 	}
 }

@@ -91,7 +91,7 @@ func GithubSiteList(ctx context.Context) ([]AccelSiteView, error) {
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Source != out[j].Source {
+		if strings.Compare(out[i].Source, out[j].Source) != 0 {
 			return githubSiteSourceOrder(out[i].Source) < githubSiteSourceOrder(out[j].Source)
 		}
 		return out[i].Name < out[j].Name
@@ -116,7 +116,7 @@ var githubSiteAsyncProbeFn = CheckSiteAsync
 
 // githubDynamicMirrorPrefixes 读取动态节点列表（API 失败返回空，不阻塞视图）。
 func githubDynamicMirrorPrefixes(ctx context.Context, cfg settingsstore.GithubAccelSettings) []string {
-	if strings.TrimSpace(cfg.MirrorAPIURL) == `` {
+	if strings.Compare(strings.TrimSpace(cfg.MirrorAPIURL), ``) == 0 {
 		return nil
 	}
 	items, err := fetchGithubMirrorAPI(ctx, cfg.MirrorAPIURL)
@@ -169,7 +169,7 @@ func GithubSiteUpdate(uuid string, in *githubsitedata.SiteInput) error {
 		Online: old.Online, FailCount: old.FailCount, LastCheckAt: old.LastCheckAt,
 		CooldownUntil: old.CooldownUntil, Created: old.Created,
 	}
-	if prefix != old.Prefix {
+	if strings.Compare(prefix, old.Prefix) != 0 {
 		m.Online = githubsitedata.OnlineUnknown
 		m.FailCount = 0
 		m.CooldownUntil = 0
@@ -178,7 +178,7 @@ func GithubSiteUpdate(uuid string, in *githubsitedata.SiteInput) error {
 	if err = siteRepo.Update(m); err != nil {
 		return err
 	}
-	if prefix != old.Prefix {
+	if strings.Compare(prefix, old.Prefix) != 0 {
 		CheckSiteAsync(uuid, `编辑站点`)
 	}
 	return nil
@@ -211,7 +211,7 @@ func GithubSiteCheckNow(ctx context.Context, uuid string) error {
 // normalizeSiteInput 校验入参并归一化前缀（空 Enabled 视为启用）。
 func normalizeSiteInput(in *githubsitedata.SiteInput) (string, error) {
 	name := strings.TrimSpace(in.Name)
-	if name == `` || len(name) > 100 {
+	if strings.Compare(name, ``) == 0 || len(name) > 100 {
 		return ``, fmt.Errorf(`站点名称必填且不超过 100 字符`)
 	}
 	prefix, ok := settingsstore.NormalizeMirrorPrefix(in.Prefix)
@@ -223,7 +223,7 @@ func normalizeSiteInput(in *githubsitedata.SiteInput) (string, error) {
 
 // checkSiteUnique 名称与前缀的唯一性校验（编辑时排除自身）。
 func checkSiteUnique(name, prefix, excludeUUID string) error {
-	if existing, err := siteRepo.GetByPrefix(prefix); err == nil && existing.Uuid != excludeUUID {
+	if existing, err := siteRepo.GetByPrefix(prefix); err == nil && strings.Compare(existing.Uuid, excludeUUID) != 0 {
 		return fmt.Errorf(`加速前缀已存在：%s`, prefix)
 	} else if err != nil && !errors.Is(err, berrors.ErrNotFound) {
 		return err
@@ -233,7 +233,7 @@ func checkSiteUnique(name, prefix, excludeUUID string) error {
 		return err
 	}
 	for _, row := range rows {
-		if row.Name == name && row.Uuid != excludeUUID {
+		if strings.Compare(row.Name, name) == 0 && strings.Compare(row.Uuid, excludeUUID) != 0 {
 			return fmt.Errorf(`站点名称已存在：%s`, name)
 		}
 	}

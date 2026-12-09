@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"go.uber.org/zap"
@@ -35,7 +36,7 @@ type startupReport struct {
 // 「缺产物」不是致命错误（接口照常可用），但必须在启动日志里点名，否则页面 404
 // 会被误判成服务没起来。
 func assetsSource(embedded fs.FS, dir string) string {
-	if dir != `` {
+	if strings.Compare(dir, ``) != 0 {
 		// #nosec G304 -- 目录来自编译期常量（frontend/statistics/dist），非外部输入
 		if info, err := os.Stat(filepath.Join(dir, `index.html`)); err == nil && !info.IsDir() {
 			return `disk:` + dir

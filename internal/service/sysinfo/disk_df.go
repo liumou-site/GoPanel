@@ -15,7 +15,7 @@ func dfDisks() []Disk {
 		return nil
 	}
 	raw := output(`df`, `-P`, `-k`)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return nil
 	}
 	all := parseDF(raw)
@@ -30,7 +30,7 @@ func parseDF(raw string) []Disk {
 	lines := strings.Split(raw, "\n")
 	result := make([]Disk, 0, len(lines))
 	for i, line := range lines {
-		if i == 0 || strings.TrimSpace(line) == `` {
+		if i == 0 || strings.Compare(strings.TrimSpace(line), ``) == 0 {
 			continue // 表头 / 空行
 		}
 		fields := splitFields(line)
@@ -141,7 +141,7 @@ func realMountPoints() map[string]bool {
 // 单文件如 /etc/hosts 不在其中，会被过滤）；未知路径回退到文件系统探测，
 // 目录视为挂载点、文件与不存在的路径排除（后者多为单文件 bind 挂载）。
 func isMountPoint(mount string, roots map[string]bool) bool {
-	if mount == `` || !strings.HasPrefix(mount, `/`) {
+	if strings.Compare(mount, ``) == 0 || !strings.HasPrefix(mount, `/`) {
 		return false
 	}
 	if roots[mount] {

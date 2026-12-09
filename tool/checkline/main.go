@@ -67,7 +67,7 @@ func main() {
 			if d.IsDir() {
 				// 跳过隐藏目录与常见产物目录，避免把 vendor / node_modules 算进来
 				name := d.Name()
-				if path != root && (strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor") {
+				if strings.Compare(path, root) != 0 && (strings.HasPrefix(name, ".") || strings.Compare(name, "node_modules") == 0 || strings.Compare(name, "vendor") == 0) {
 					return fs.SkipDir
 				}
 				return nil

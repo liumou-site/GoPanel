@@ -3,6 +3,7 @@ package dnsaccount
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -17,7 +18,7 @@ func TestResolveTestCredentialsFromForm(t *testing.T) {
 	if err != nil {
 		t.Fatalf("表单凭据应可直接解析: %v", err)
 	}
-	if cred.Provider != "cloudflare" || cred.APIToken != "tok-1" {
+	if strings.Compare(cred.Provider, "cloudflare") != 0 || strings.Compare(cred.APIToken, "tok-1") != 0 {
 		t.Fatalf("凭据归并错误: %+v", cred)
 	}
 }
@@ -35,7 +36,7 @@ func TestResolveTestCredentialsMissing(t *testing.T) {
 func TestServiceTestWithStubVerifier(t *testing.T) {
 	s := NewService()
 	RegisterCredentialVerifier(func(ctx context.Context, cred *Credentials) error {
-		if cred.Provider != "cloudflare" {
+		if strings.Compare(cred.Provider, "cloudflare") != 0 {
 			t.Fatalf("应收到归并后的凭据: %+v", cred)
 		}
 		return nil
@@ -44,7 +45,7 @@ func TestServiceTestWithStubVerifier(t *testing.T) {
 	if err != nil {
 		t.Fatalf("测试连接不应报错: %v", err)
 	}
-	if !res.OK || res.Provider != "cloudflare" {
+	if !res.OK || strings.Compare(res.Provider, "cloudflare") != 0 {
 		t.Fatalf("结果错误: %+v", res)
 	}
 
@@ -55,7 +56,7 @@ func TestServiceTestWithStubVerifier(t *testing.T) {
 	if err != nil {
 		t.Fatalf("校验失败应随 200 返回而非错误: %v", err)
 	}
-	if res.OK || res.Message == "" {
+	if res.OK || strings.Compare(res.Message, "") == 0 {
 		t.Fatalf("失败结果错误: %+v", res)
 	}
 }

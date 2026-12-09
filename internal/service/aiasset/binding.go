@@ -29,12 +29,12 @@ func (s *Service) GetBinding() (string, error) {
 // SetBinding 绑定/解绑运维助手使用的账户；仅允许已验证且启用的账户。
 func (s *Service) SetBinding(uuid string) error {
 	uuid = strings.TrimSpace(uuid)
-	if uuid != `` {
+	if strings.Compare(uuid, ``) != 0 {
 		account, err := s.repo.GetAccount(uuid)
 		if err != nil {
 			return ErrNotFound
 		}
-		if account.Enabled != aiassetdata.EnabledOn {
+		if strings.Compare(account.Enabled, aiassetdata.EnabledOn) != 0 {
 			return errors.New(`该账户已停用，无法绑定`)
 		}
 		if !account.Verified {
@@ -50,7 +50,7 @@ func (s *Service) ResolveBinding() (*Resolved, error) {
 	if err != nil {
 		return nil, err
 	}
-	if uuid == `` {
+	if strings.Compare(uuid, ``) == 0 {
 		return nil, ErrNoBinding
 	}
 	resolved, err := s.Resolve(uuid)
@@ -67,7 +67,7 @@ func (s *Service) BindingView() (*aiassetdata.BindingView, error) {
 		return nil, err
 	}
 	view := &aiassetdata.BindingView{AccountUuid: uuid}
-	if uuid == `` {
+	if strings.Compare(uuid, ``) == 0 {
 		return view, nil
 	}
 	account, err := s.repo.GetAccount(uuid)

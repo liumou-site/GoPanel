@@ -59,7 +59,7 @@ var emptyFingerprint = func() string {
 
 // isUsableFingerprint 指纹可用性判定：非空且不是「空标识常量」。
 func isUsableFingerprint(id string) bool {
-	return id != `` && id != emptyFingerprint
+	return strings.Compare(id, ``) != 0 && strings.Compare(id, emptyFingerprint) != 0
 }
 
 // InstallID 读取本机设备 ID；无有效文件时按硬件指纹生成并落盘。
@@ -70,21 +70,21 @@ func isUsableFingerprint(id string) bool {
 func InstallID(dir string) string {
 	installMu.Lock()
 	defer installMu.Unlock()
-	if installVal != `` {
+	if strings.Compare(installVal, ``) != 0 {
 		return installVal
 	}
-	if dir == `` {
+	if strings.Compare(dir, ``) == 0 {
 		return ``
 	}
 	path := filepath.Join(dir, InstallIDFile)
 	if data, err := os.ReadFile(path); err == nil { // #nosec G304 -- 路径由面板数据目录拼出
-		if id := normalizeInstallID(string(data)); id != `` {
+		if id := normalizeInstallID(string(data)); strings.Compare(id, ``) != 0 {
 			installVal = id
 			return installVal
 		}
 	}
 	id := collectFingerprint()
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return ``
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- data/ 目录需被面板服务账号读取；目录内 install-id 文件本身 0600

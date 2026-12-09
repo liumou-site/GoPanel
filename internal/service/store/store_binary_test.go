@@ -38,16 +38,16 @@ Restart=on-failure
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
-	if spec.Type != StoreTypeBinary {
+	if strings.Compare(spec.Type, StoreTypeBinary) != 0 {
 		t.Fatalf("Type 应为 binary，得到 %q", spec.Type)
 	}
 	if spec.Binary == nil {
 		t.Fatal("Binary 段应为非空")
 	}
-	if spec.Binary.URL != `https://example.com/demo.tar.gz` {
+	if strings.Compare(spec.Binary.URL, `https://example.com/demo.tar.gz`) != 0 {
 		t.Errorf("URL 解析错误: %q", spec.Binary.URL)
 	}
-	if spec.Binary.BinaryPath != `bin/demo` {
+	if strings.Compare(spec.Binary.BinaryPath, `bin/demo`) != 0 {
 		t.Errorf("BinaryPath 解析错误: %q", spec.Binary.BinaryPath)
 	}
 	if !spec.Binary.Symlink {
@@ -69,7 +69,7 @@ compose = "services: {}"
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
-	if spec.Type != StoreTypeDocker {
+	if strings.Compare(spec.Type, StoreTypeDocker) != 0 {
 		t.Fatalf("缺省 Type 应为 docker，得到 %q", spec.Type)
 	}
 	if spec.Binary != nil {
@@ -175,7 +175,7 @@ func TestSafeStoreUnitName(t *testing.T) {
 		{`  `, `gopanel-app.service`},
 	}
 	for _, tc := range cases {
-		if got := safeStoreUnitName(tc.in); got != tc.want {
+		if got := safeStoreUnitName(tc.in); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("safeStoreUnitName(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}
@@ -265,10 +265,10 @@ ExecStart=${BINARY}
 	if err != nil {
 		t.Fatalf("含 ${ARCH} 占位符的描述应解析通过: %v", err)
 	}
-	if spec.Binary.URL != `https://example.com/demo-linux-${ARCH}.tar.gz` {
+	if strings.Compare(spec.Binary.URL, `https://example.com/demo-linux-${ARCH}.tar.gz`) != 0 {
 		t.Errorf("描述原文应保持模板不变: %q", spec.Binary.URL)
 	}
-	if spec.Binary.BinaryPath != `demo-linux-${ARCH}` {
+	if strings.Compare(spec.Binary.BinaryPath, `demo-linux-${ARCH}`) != 0 {
 		t.Errorf("描述原文应保持模板不变: %q", spec.Binary.BinaryPath)
 	}
 	// 安装计划按主机架构解析（dry-run 与任务执行共用同一份计划）
@@ -283,7 +283,7 @@ ExecStart=${BINARY}
 	if !strings.Contains(plan.Binary.URL, `demo-linux-`+runtime.GOARCH+`.tar.gz`) || strings.Contains(plan.Binary.URL, `${ARCH}`) {
 		t.Errorf("计划 URL 应按主机架构解析（GOARCH=%s）: %q", runtime.GOARCH, plan.Binary.URL)
 	}
-	if plan.Binary.BinaryPath != `demo-linux-`+runtime.GOARCH {
+	if strings.Compare(plan.Binary.BinaryPath, `demo-linux-`+runtime.GOARCH) != 0 {
 		t.Errorf("计划 BinaryPath 应按主机架构解析（GOARCH=%s）: %q", runtime.GOARCH, plan.Binary.BinaryPath)
 	}
 	// 预览步骤与计划同口径：展示解析后的地址
@@ -363,7 +363,7 @@ unit = "[Service]\nExecStart=${BINARY}"
 	if err != nil {
 		t.Fatalf("多类型共存解析失败: %v", err)
 	}
-	if spec.Type != StoreTypeDocker || len(spec.Types) != 2 {
+	if strings.Compare(spec.Type, StoreTypeDocker) != 0 || len(spec.Types) != 2 {
 		t.Fatalf("主类型/类型列表错误: type=%s types=%v", spec.Type, spec.Types)
 	}
 	if !spec.HasType(StoreTypeBinary) || !spec.HasType(StoreTypeDocker) {
@@ -382,7 +382,7 @@ unit = "[Service]\nExecStart=${BINARY}"
 	if err != nil {
 		t.Fatalf("单值 binary 解析失败: %v", err)
 	}
-	if spec.Type != StoreTypeBinary || !spec.HasType(StoreTypeBinary) || spec.HasType(StoreTypeDocker) {
+	if strings.Compare(spec.Type, StoreTypeBinary) != 0 || !spec.HasType(StoreTypeBinary) || spec.HasType(StoreTypeDocker) {
 		t.Fatalf("单值 binary 类型错误: type=%s types=%v", spec.Type, spec.Types)
 	}
 	// 非法数组元素报错
@@ -396,7 +396,7 @@ url = "https://example.com/demo.tar.gz"
 binary_path = "bin/demo"
 unit = "[Service]\nExecStart=${BINARY}"
 `))
-	if err != nil || len(spec.Types) != 1 || spec.Types[0] != StoreTypeBinary {
+	if err != nil || len(spec.Types) != 1 || strings.Compare(spec.Types[0], StoreTypeBinary) != 0 {
 		t.Fatalf("类型数组去重失败: types=%v err=%v", spec.Types, err)
 	}
 }
@@ -439,7 +439,7 @@ func TestStoreBinaryResolveVersion(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := storeBinaryResolveVersion(tc.value, tc.spec, tc.tag)
-			if got != tc.want {
+			if strings.Compare(got, tc.want) != 0 {
 				t.Fatalf("版本解析不符: got=%s want=%s", got, tc.want)
 			}
 		})
@@ -483,10 +483,10 @@ unit = "[Service]\nExecStart=${BINARY}"
 		t.Fatalf("生成二进制安装计划失败: %v", err)
 	}
 	wantURL := `https://cnb.cool/liuyi178/sshfs-go/-/releases/download/v0.4.0/sshfs-go-linux-` + runtime.GOARCH + `.tar.gz`
-	if plan.Binary.URL != wantURL {
+	if strings.Compare(plan.Binary.URL, wantURL) != 0 {
 		t.Fatalf("下载链接未按所选 tag 改写: got=%s want=%s", plan.Binary.URL, wantURL)
 	}
-	if plan.Version != `v0.4.0` {
+	if strings.Compare(plan.Version, `v0.4.0`) != 0 {
 		t.Fatalf("安装记录版本应取所选 tag，实际 %s", plan.Version)
 	}
 }

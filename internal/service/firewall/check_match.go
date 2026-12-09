@@ -4,14 +4,17 @@
 // 与体检编排（check.go）分开，便于单独覆盖边界用例。
 package firewall
 
-import "net"
+import (
+	"net"
+	"strings"
+)
 
 // coversAddress 地址的包含判断：空表示任意地址（覆盖一切）。
 func coversAddress(a, b string) bool {
-	if a == `` {
+	if strings.Compare(a, ``) == 0 {
 		return true
 	}
-	if a == b {
+	if strings.Compare(a, b) == 0 {
 		return true
 	}
 	aNet := toCIDR(a)
@@ -30,7 +33,7 @@ func coversAddress(a, b string) bool {
 
 // toCIDR 把 IP 或 CIDR 统一成网段（IP 视为 /32 或 /128）。
 func toCIDR(addr string) *net.IPNet {
-	if addr == `` {
+	if strings.Compare(addr, ``) == 0 {
 		return nil
 	}
 	if _, ipNet, err := net.ParseCIDR(addr); err == nil {

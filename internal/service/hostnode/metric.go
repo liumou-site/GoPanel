@@ -8,6 +8,7 @@ package hostnode
 
 import (
 	"sort"
+	"strings"
 	"time"
 
 	"go.uber.org/zap"
@@ -65,7 +66,7 @@ func (s *Service) SampleAll() {
 	rows := make([]*hostnodedata.NodeMetric, 0, len(nodes))
 	failed := make([]string, 0)
 	for _, node := range nodes {
-		if node.Status != hostnodedata.StatusOnline {
+		if strings.Compare(node.Status, hostnodedata.StatusOnline) != 0 {
 			continue
 		}
 		metrics, err := s.fetchMetrics(node)

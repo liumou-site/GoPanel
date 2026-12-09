@@ -30,11 +30,11 @@ getty@.service disabled disabled
 		t.Fatalf("失败单元解析错误: %+v", nginx)
 	}
 	cron := units[byName[`cron.service`]]
-	if !cron.Running || cron.UnitFileState != `static` {
+	if !cron.Running || strings.Compare(cron.UnitFileState, `static`) != 0 {
 		t.Fatalf("运行单元解析错误: %+v", cron)
 	}
 	redis := units[byName[`redis-server.service`]]
-	if redis.LoadState != `not-loaded` || redis.Description != `redis-server.service` {
+	if strings.Compare(redis.LoadState, `not-loaded`) != 0 || strings.Compare(redis.Description, `redis-server.service`) != 0 {
 		t.Fatalf("未加载 unit file 解析错误: %+v", redis)
 	}
 	if getty := units[byName[`getty@.service`]]; getty.Actionable {
@@ -73,7 +73,7 @@ func TestSystemdDetailIncludesStatusAndLogs(t *testing.T) {
 	if detail.Unit == nil || !detail.Unit.Failed {
 		t.Fatalf("详情状态错误: %+v", detail.Unit)
 	}
-	if detail.Result != `exit-code` || detail.ExecMainStatus != 1 {
+	if strings.Compare(detail.Result, `exit-code`) != 0 || detail.ExecMainStatus != 1 {
 		t.Fatalf("退出原因错误: %+v", detail)
 	}
 	if !strings.Contains(detail.StatusText, `Active: failed`) || !strings.Contains(detail.Logs, `invalid configuration`) {
@@ -102,7 +102,7 @@ func TestSystemdActionRunsAndReturnsLatestState(t *testing.T) {
 	if res.Status == nil || !res.Status.Running || !res.Status.Enabled {
 		t.Fatalf("操作后状态错误: %+v", res.Status)
 	}
-	if len(rec.calls) != 3 || strings.Join(rec.calls[1], ` `) != `systemctl start nginx.service` {
+	if len(rec.calls) != 3 || strings.Compare(strings.Join(rec.calls[1], ` `), `systemctl start nginx.service`) != 0 {
 		t.Fatalf("systemctl 调用顺序错误: %+v", rec.calls)
 	}
 }

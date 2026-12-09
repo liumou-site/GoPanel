@@ -123,14 +123,14 @@ func validateSettings(in *wafdata.WafSettingsSave) error {
 	if in == nil {
 		return nil // 全部缺省
 	}
-	if in.Enabled != `` && in.Enabled != wafdata.FlagOn && in.Enabled != wafdata.FlagOff {
+	if strings.Compare(in.Enabled, ``) != 0 && strings.Compare(in.Enabled, wafdata.FlagOn) != 0 && strings.Compare(in.Enabled, wafdata.FlagOff) != 0 {
 		return errInvalid(`enabled 只接受 on / off`)
 	}
-	if in.Mode != `` && in.Mode != wafdata.ModeDetect && in.Mode != wafdata.ModeBlock {
+	if strings.Compare(in.Mode, ``) != 0 && strings.Compare(in.Mode, wafdata.ModeDetect) != 0 && strings.Compare(in.Mode, wafdata.ModeBlock) != 0 {
 		return errInvalid(`mode 只接受 detect / block`)
 	}
 	for _, f := range []string{in.CrsEnabled, in.AuditEnabled, in.RequestBodyAccess} {
-		if f != `` && f != wafdata.FlagOn && f != wafdata.FlagOff {
+		if strings.Compare(f, ``) != 0 && strings.Compare(f, wafdata.FlagOn) != 0 && strings.Compare(f, wafdata.FlagOff) != 0 {
 			return errInvalid(`on/off 开关取值非法`)
 		}
 	}
@@ -139,7 +139,7 @@ func validateSettings(in *wafdata.WafSettingsSave) error {
 
 // orOff 空值归一为 off。
 func orOff(v string) string {
-	if strings.TrimSpace(v) == `` {
+	if strings.Compare(strings.TrimSpace(v), ``) == 0 {
 		return wafdata.FlagOff
 	}
 	return strings.TrimSpace(v)
@@ -147,7 +147,7 @@ func orOff(v string) string {
 
 // orMode 空值归一为 detect。
 func orMode(v string) string {
-	if strings.TrimSpace(v) == `` {
+	if strings.Compare(strings.TrimSpace(v), ``) == 0 {
 		return wafdata.ModeDetect
 	}
 	return strings.TrimSpace(v)
@@ -176,7 +176,7 @@ func (s *Service) Apply() (string, error) {
 	if !installed {
 		return `规则文件已生成；coraza-nginx 引擎未安装，需先安装引擎并注入 load_module 后重载生效`, nil
 	}
-	if kind == `` || t == nil {
+	if strings.Compare(kind, ``) == 0 || t == nil {
 		return `规则文件已生成；未检测到运行的 nginx/openresty 服务`, nil
 	}
 	// 容器形态：规则目录未挂载进容器时无法生效，给出模板约定说明
@@ -205,7 +205,7 @@ func (s *Service) WriteGlobalConf(row *wafdata.WafSetting) error {
 // 原生返回空串（渲染沿用相对路径）；容器返回容器内逻辑根（约定 /waf）。
 func (s *Service) currentWafRoot() string {
 	t := resolveEngineTarget()
-	if t == nil || t.runMode != servicemgrdata.ModeDocker {
+	if t == nil || strings.Compare(t.runMode, servicemgrdata.ModeDocker) != 0 {
 		return ``
 	}
 	return t.logicalDataDir()

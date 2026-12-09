@@ -35,7 +35,7 @@ func (s *Service) CrsStatus() (installed bool, version string) {
 	if data, err := os.ReadFile(filepath.Join(crsDir(), `version`)); err == nil {
 		version = strings.TrimSpace(string(data))
 	}
-	if version == `` {
+	if strings.Compare(version, ``) == 0 {
 		version = crsRelease
 	}
 	return true, version
@@ -45,7 +45,7 @@ func (s *Service) CrsStatus() (installed bool, version string) {
 // 返回安装说明 / 跳过说明。
 func (s *Service) InstallCrs() (string, error) {
 	installed, version := s.CrsStatus()
-	if installed && version == crsRelease {
+	if installed && strings.Compare(version, crsRelease) == 0 {
 		return fmt.Sprintf(`OWASP CRS %s 已安装，无需重复下载`, version), nil
 	}
 	if err := ensureDirs(); err != nil {

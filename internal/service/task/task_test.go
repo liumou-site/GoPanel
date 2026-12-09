@@ -118,16 +118,16 @@ func TestTaskRunSuccess(t *testing.T) {
 		t.Fatalf("创建任务: %v", err)
 	}
 	m := waitDone(t, 3*time.Second, svc, id)
-	if m.Status != taskdata.StatusSuccess || m.Progress != 100 {
+	if strings.Compare(m.Status, taskdata.StatusSuccess) != 0 || m.Progress != 100 {
 		t.Fatalf("终态错误: %s %d%%", m.Status, m.Progress)
 	}
 	if step2Seen {
 		t.Fatal("步骤二开始时进度应已 ≥50%")
 	}
-	if m.Logs == "" || !strings.Contains(m.Logs, `步骤一`) || !strings.Contains(m.Logs, `步骤二`) {
+	if strings.Compare(m.Logs, "") == 0 || !strings.Contains(m.Logs, `步骤一`) || !strings.Contains(m.Logs, `步骤二`) {
 		t.Fatalf("日志应包含步骤名: %q", m.Logs)
 	}
-	if m.CurrentStep != `全部完成` {
+	if strings.Compare(m.CurrentStep, `全部完成`) != 0 {
 		t.Fatalf("当前步骤应为全部完成: %q", m.CurrentStep)
 	}
 }
@@ -147,7 +147,7 @@ func TestTaskRunFailed(t *testing.T) {
 		t.Fatalf("创建任务: %v", err)
 	}
 	m := waitDone(t, 3*time.Second, svc, id)
-	if m.Status != taskdata.StatusFailed || !strings.Contains(m.ErrorMsg, `boom`) {
+	if strings.Compare(m.Status, taskdata.StatusFailed) != 0 || !strings.Contains(m.ErrorMsg, `boom`) {
 		t.Fatalf("终态错误: %s %q", m.Status, m.ErrorMsg)
 	}
 }
@@ -171,13 +171,13 @@ func TestTaskStepPanicRecovered(t *testing.T) {
 		t.Fatalf("创建任务: %v", err)
 	}
 	m := waitDone(t, 3*time.Second, svc, id)
-	if m.Status != taskdata.StatusFailed || !strings.Contains(m.ErrorMsg, `panic`) {
+	if strings.Compare(m.Status, taskdata.StatusFailed) != 0 || !strings.Contains(m.ErrorMsg, `panic`) {
 		t.Fatalf("panic 应兜底为任务失败: %s %q", m.Status, m.ErrorMsg)
 	}
 }
 
 func TestTaskRecover(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("Windows 文件锁/权限位语义不同（目标环境 Linux），Windows 下跳过")
 	}
 	svc := newTestService(t)
@@ -199,7 +199,7 @@ func TestTaskRecover(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取任务失败: %v", err)
 	}
-	if m.Status != taskdata.StatusFailed {
+	if strings.Compare(m.Status, taskdata.StatusFailed) != 0 {
 		t.Fatalf("恢复后状态错误: %s", m.Status)
 	}
 	// 恢复只改任务行，被打断的步骤仍在跑（这里睡 2s）：必须等它自己退净，
@@ -226,7 +226,7 @@ func TestTaskCancelMidStep(t *testing.T) {
 		t.Fatalf("取消任务: %v", err)
 	}
 	m := waitDone(t, 3*time.Second, svc, id)
-	if m.Status != taskdata.StatusCanceled {
+	if strings.Compare(m.Status, taskdata.StatusCanceled) != 0 {
 		t.Fatalf("步骤中途取消应记为 canceled: %s %s", m.Status, m.ErrorMsg)
 	}
 }

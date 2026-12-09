@@ -78,17 +78,17 @@ func TestSplitEmbeddedBlocks(t *testing.T) {
 
 func TestSiteInfoFromBlock(t *testing.T) {
 	blocks := parseTestBlocks(t, testCaddyfile)
-	if blocks[0].Keys[0].Text != `example.com` {
+	if strings.Compare(blocks[0].Keys[0].Text, `example.com`) != 0 {
 		t.Fatalf(`站点块顺序异常`)
 	}
 	site, ok := siteInfoFromBlock(&blocks[0], `/etc/caddy/example.com.caddyfile`)
 	if !ok {
 		t.Fatal(`站点块应可提取`)
 	}
-	if len(site.Domains) != 1 || site.Domains[0] != `example.com` {
+	if len(site.Domains) != 1 || strings.Compare(site.Domains[0], `example.com`) != 0 {
 		t.Fatalf(`域名提取异常: %v`, site.Domains)
 	}
-	if len(site.Roots) != 1 || site.Roots[0] != `/var/www/example` {
+	if len(site.Roots) != 1 || strings.Compare(site.Roots[0], `/var/www/example`) != 0 {
 		t.Fatalf(`根目录提取异常: %v`, site.Roots)
 	}
 	if len(site.Upstreams) != 0 {
@@ -96,7 +96,7 @@ func TestSiteInfoFromBlock(t *testing.T) {
 	}
 	// 反代站点：带路径匹配器的 reverse_proxy 取首个非匹配器参数
 	site2, ok := siteInfoFromBlock(&blocks[2], `/etc/caddy/api.caddyfile`)
-	if !ok || len(site2.Upstreams) != 1 || site2.Upstreams[0] != `127.0.0.1:9000` {
+	if !ok || len(site2.Upstreams) != 1 || strings.Compare(site2.Upstreams[0], `127.0.0.1:9000`) != 0 {
 		t.Fatalf(`反代后端提取异常: %v`, site2.Upstreams)
 	}
 }
@@ -116,17 +116,17 @@ func TestParseCaddyKey(t *testing.T) {
 	}
 	for _, c := range cases {
 		host, port := parseCaddyKey(c.key)
-		if host != c.host || port != c.port {
+		if strings.Compare(host, c.host) != 0 || strings.Compare(port, c.port) != 0 {
 			t.Fatalf(`parseCaddyKey(%q) = (%q, %q), 期望 (%q, %q)`, c.key, host, port, c.host, c.port)
 		}
 	}
 }
 
 func TestSiteFileName(t *testing.T) {
-	if got := siteFileName(`/etc/caddy/example.com.caddyfile`); got != `example.com` {
+	if got := siteFileName(`/etc/caddy/example.com.caddyfile`); strings.Compare(got, `example.com`) != 0 {
 		t.Fatalf(`siteFileName = %q`, got)
 	}
-	if got := siteFileName(`/etc/nginx/conf.d/web.conf.disabled`); got != `web` {
+	if got := siteFileName(`/etc/nginx/conf.d/web.conf.disabled`); strings.Compare(got, `web`) != 0 {
 		t.Fatalf(`siteFileName(停用改名) = %q`, got)
 	}
 }

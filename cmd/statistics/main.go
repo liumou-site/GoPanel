@@ -85,7 +85,7 @@ func normalizeArgs(args []string) []string {
 	out := make([]string, 0, len(args))
 	for _, raw := range args {
 		token := strings.TrimSpace(raw)
-		if strings.HasPrefix(token, "-") && !strings.HasPrefix(token, "--") && token != "-" {
+		if strings.HasPrefix(token, "-") && !strings.HasPrefix(token, "--") && strings.Compare(token, "-") != 0 {
 			name, _, _ := strings.Cut(strings.TrimPrefix(token, "-"), "=")
 			switch name {
 			case "config", "version", "help":

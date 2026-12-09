@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
@@ -59,7 +60,7 @@ func (s *Service) scanCaddyTarget(target *websvcsrv.Target,
 	byFile := map[string]*servicemgrdata.SiteInfo{}
 	for i := range blocks {
 		file := blockSourceFile(&blocks[i])
-		if file == `` || file == mainFile {
+		if strings.Compare(file, ``) == 0 || strings.Compare(file, mainFile) == 0 {
 			// 迁移失败残留的内嵌块（或无法定位来源），无法按站点粒度纳管
 			if len(blocks[i].Keys) > 0 {
 				result.Skipped++
@@ -94,7 +95,7 @@ func (s *Service) migrateEmbeddedCaddyBlocks(target *websvcsrv.Target,
 	}
 	var embedded []caddyfile.ServerBlock
 	for i := range blocks {
-		if blockSourceFile(&blocks[i]) == mainFile && len(blocks[i].Keys) > 0 {
+		if strings.Compare(blockSourceFile(&blocks[i]), mainFile) == 0 && len(blocks[i].Keys) > 0 {
 			embedded = append(embedded, blocks[i])
 		}
 	}

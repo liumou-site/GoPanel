@@ -93,7 +93,7 @@ func zipBundle(certPEM, keyPEM string) ([]byte, string, error) {
 
 // pfxBundle 编码 PKCS#12（证书链 + 私钥，密码保护）
 func pfxBundle(certPEM, keyPEM, password string) ([]byte, string, error) {
-	if strings.TrimSpace(password) == `` {
+	if strings.Compare(strings.TrimSpace(password), ``) == 0 {
 		return nil, ``, fmt.Errorf(`%w: 导出 PFX 需要设置打开密码`, ErrInvalidInput)
 	}
 	leaf, chain, err := parseCertChain(certPEM)
@@ -122,7 +122,7 @@ func parseCertChain(certPEM string) (*x509.Certificate, []*x509.Certificate, err
 			break
 		}
 		rest = restNext
-		if block.Type != `CERTIFICATE` {
+		if strings.Compare(block.Type, `CERTIFICATE`) != 0 {
 			continue
 		}
 		cert, err := x509.ParseCertificate(block.Bytes)

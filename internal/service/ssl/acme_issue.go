@@ -120,10 +120,10 @@ func (s *Service) prepareACMEIssue(in *ACMEInput) (*certificatedata.Certificate,
 	in.Name = strings.TrimSpace(in.Name)
 	in.CAEndpoint = strings.TrimSpace(in.CAEndpoint)
 	in.Email = strings.TrimSpace(in.Email)
-	if in.Name == `` || len(in.Domains) == 0 {
+	if strings.Compare(in.Name, ``) == 0 || len(in.Domains) == 0 {
 		return nil, ErrInvalidInput
 	}
-	if in.DNSAccountUuid == `` {
+	if strings.Compare(in.DNSAccountUuid, ``) == 0 {
 		return nil, ErrDNSAccountRequired
 	}
 	if err := rejectNonDomainInputs(in.Domains); err != nil {
@@ -166,7 +166,7 @@ func (s *Service) prepareACMEIssue(in *ACMEInput) (*certificatedata.Certificate,
 
 // validCAChoice 校验 CA 选择：内置 CA（含云厂商专属通道）或自定义目录地址二选一
 func validCAChoice(ca, endpoint string) bool {
-	return certificatedata.ValidCA(ca) || strings.TrimSpace(endpoint) != ``
+	return certificatedata.ValidCA(ca) || strings.Compare(strings.TrimSpace(endpoint), ``) != 0
 }
 
 // RenewACME 续期云平台证书（沿用原实体，域名变更时同步更新；同步实现）。
@@ -202,7 +202,7 @@ func (s *Service) prepareACMERenew(uuid string, domains []string) (*certificated
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	if m.Source != certificatedata.CertSourceACME {
+	if strings.Compare(m.Source, certificatedata.CertSourceACME) != 0 {
 		return nil, fmt.Errorf(`%w: 仅云平台签发的证书支持该续期方式`, ErrInvalidInput)
 	}
 	if len(domains) > 0 {

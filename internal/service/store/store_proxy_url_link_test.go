@@ -6,6 +6,7 @@ package service
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -126,7 +127,7 @@ func TestFillInstalledProxyURLsByNodeAppIdent(t *testing.T) {
 
 	views := []*storedata.InstalledView{{Ident: `openresty-manual`}}
 	fillInstalledProxyURLs(views)
-	if len(views[0].ProxyURLs) != 1 || views[0].ProxyURLs[0] != `https://manual.example.com` {
+	if len(views[0].ProxyURLs) != 1 || strings.Compare(views[0].ProxyURLs[0], `https://manual.example.com`) != 0 {
 		t.Fatalf("节点来源应产出域名地址: %v", views[0].ProxyURLs)
 	}
 }
@@ -141,7 +142,7 @@ func TestFillInstalledProxyURLsByUpstreamAppIdent(t *testing.T) {
 	hit := &storedata.InstalledView{Ident: `redis-owned`}
 	miss := &storedata.InstalledView{Ident: `other-app`}
 	fillInstalledProxyURLs([]*storedata.InstalledView{hit, miss})
-	if len(hit.ProxyURLs) != 1 || hit.ProxyURLs[0] != `http://redis.example.com:8080` {
+	if len(hit.ProxyURLs) != 1 || strings.Compare(hit.ProxyURLs[0], `http://redis.example.com:8080`) != 0 {
 		t.Fatalf("上游来源应产出带端口的域名地址: %v", hit.ProxyURLs)
 	}
 	if len(miss.ProxyURLs) != 0 {

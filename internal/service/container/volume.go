@@ -45,7 +45,7 @@ func volumeCreateOptions(in *VolumeCreateInput) (string, string, map[string]stri
 		return ``, ``, nil, fmt.Errorf(`请求参数不能为空`)
 	}
 	name := strings.TrimSpace(in.Name)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return ``, ``, nil, fmt.Errorf(`卷名不能为空`)
 	}
 	if !volumeNamePattern.MatchString(name) {
@@ -53,7 +53,7 @@ func volumeCreateOptions(in *VolumeCreateInput) (string, string, map[string]stri
 			`卷名只能包含字母、数字、下划线、点与短横线，并以字母或数字开头（最长 255 字符）`)
 	}
 	driver := strings.TrimSpace(in.Driver)
-	if driver == `` {
+	if strings.Compare(driver, ``) == 0 {
 		driver = defaultVolumeDriver
 	}
 	return name, driver, kvToMap(in.Options), nil
@@ -119,7 +119,7 @@ func (s *Service) RemoveVolume(name string, force bool) error {
 // RemoveVolumeAt 删除指定引擎端点上的卷；聚合列表按行 endpoint 路由。
 func (s *Service) RemoveVolumeAt(endpoint, name string, force bool) error {
 	name = strings.TrimSpace(name)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return berrors.New(berrors.CodeInvalidInput, `卷名不能为空`)
 	}
 	ctx, cancel := withTimeout(actionTimeout)

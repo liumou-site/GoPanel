@@ -89,7 +89,7 @@ func scanUserEngineCandidates() []settingsdata.EngineCandidate {
 		}
 		seen[endpoint] = true
 		owner = strings.TrimSpace(owner)
-		if owner == `` {
+		if strings.Compare(owner, ``) == 0 {
 			owner = `root`
 		}
 		out = append(out, settingsdata.EngineCandidate{
@@ -110,7 +110,7 @@ func scanUserEngineCandidates() []settingsdata.EngineCandidate {
 				continue
 			}
 			uid := strings.TrimSpace(entry.Name())
-			if uid == `0` {
+			if strings.Compare(uid, `0`) == 0 {
 				continue // root 的默认端点已由引擎目录覆盖
 			}
 			base := filepath.Join(userEngineRoots.runUser, uid)
@@ -123,7 +123,7 @@ func scanUserEngineCandidates() []settingsdata.EngineCandidate {
 	// /home/<user>/.kiri/run/docker.sock：用户直接执行 `kiri daemon` 的默认位置。
 	if entries, err := os.ReadDir(userEngineRoots.home); err == nil {
 		for _, entry := range entries {
-			if !entry.IsDir() || entry.Name() == `` {
+			if !entry.IsDir() || strings.Compare(entry.Name(), ``) == 0 {
 				continue
 			}
 			add(filepath.Join(userEngineRoots.home, entry.Name(), `.kiri`, `run`, `docker.sock`),
@@ -137,7 +137,7 @@ func scanUserEngineCandidates() []settingsdata.EngineCandidate {
 // CandidateLabel 引擎展示名：系统级引擎用类型名，用户级端点带所属用户。
 func CandidateLabel(kind, owner string) string {
 	base := KindLabel(kind)
-	if strings.TrimSpace(owner) == `` || owner == `root` {
+	if strings.Compare(strings.TrimSpace(owner), ``) == 0 || strings.Compare(owner, `root`) == 0 {
 		return base
 	}
 	return base + `（` + owner + `）`
@@ -147,7 +147,7 @@ func CandidateLabel(kind, owner string) string {
 // tcp 端点无法离线判定，返回空串。
 func OwnerOfEndpoint(endpoint string) string {
 	parsed, err := url.Parse(strings.TrimSpace(endpoint))
-	if err != nil || parsed.Scheme != `unix` {
+	if err != nil || !strings.EqualFold(parsed.Scheme, `unix`) {
 		return ``
 	}
 	return ownerOfSocketPath(parsed.Path)
@@ -160,18 +160,18 @@ func ownerOfSocketPath(path string) string {
 	if strings.HasPrefix(clean, `/run/user/`) {
 		rest := strings.TrimPrefix(clean, `/run/user/`)
 		uid := strings.SplitN(rest, `/`, 2)[0]
-		if uid != `` {
+		if strings.Compare(uid, ``) != 0 {
 			return usernameOfUID(uid)
 		}
 	}
 	if strings.HasPrefix(clean, `/home/`) {
 		rest := strings.TrimPrefix(clean, `/home/`)
 		name := strings.SplitN(rest, `/`, 2)[0]
-		if name != `` {
+		if strings.Compare(name, ``) != 0 {
 			return name
 		}
 	}
-	if clean == `/root` || strings.HasPrefix(clean, `/root/`) {
+	if strings.Compare(clean, `/root`) == 0 || strings.HasPrefix(clean, `/root/`) {
 		return `root`
 	}
 	return `root`
@@ -179,7 +179,7 @@ func ownerOfSocketPath(path string) string {
 
 // usernameOfUID 将 uid 转成用户名；查不到时退回 uid 字符串。
 func usernameOfUID(uid string) string {
-	if u, err := user.LookupId(uid); err == nil && strings.TrimSpace(u.Username) != `` {
+	if u, err := user.LookupId(uid); err == nil && strings.Compare(strings.TrimSpace(u.Username), ``) != 0 {
 		return u.Username
 	}
 	return uid
@@ -196,7 +196,7 @@ func isUnixSocket(path string) bool {
 
 // isNumeric 判断目录名是否全为数字（/run/user 下按 uid 命名）。
 func isNumeric(text string) bool {
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return false
 	}
 	_, err := strconv.ParseUint(text, 10, 64)
@@ -212,7 +212,7 @@ func endpointAccessible(endpoint string) bool {
 	if err != nil {
 		return false
 	}
-	if parsed.Scheme != `unix` {
+	if !strings.EqualFold(parsed.Scheme, `unix`) {
 		return true // tcp 端点的可达性交给 Probe
 	}
 	// root 身份不受 socket 权限限制：存在即可用（生产常态，零额外开销）。
@@ -289,7 +289,7 @@ func ResetEndpointAccessibilityCache() {
 // 选中后每一个创建 / 启动操作都失败。Kiri 的正确多用户方式是
 // `sudo kiri host-access <用户>` 加入 kiri 组，共用 /run/kiri/docker.sock。
 func userEngineRestriction(kind, path string) string {
-	if runtime.GOOS != `linux` || kind != settingsdata.KindKiri {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 || !strings.EqualFold(kind, settingsdata.KindKiri) {
 		return ``
 	}
 	if strings.Contains(filepath.ToSlash(path), `/.kiri/`) ||

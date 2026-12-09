@@ -24,7 +24,7 @@ func TestPortSpecProtocol(t *testing.T) {
 		{p80, network.PortBinding{}, "80"},
 	}
 	for _, tc := range cases {
-		if got := portSpec(tc.port, tc.bind); got != tc.want {
+		if got := portSpec(tc.port, tc.bind); strings.Compare(got, tc.want) != 0 {
 			t.Fatalf(`portSpec 期望 %s 实际 %s`, tc.want, got)
 		}
 	}
@@ -72,7 +72,7 @@ func TestBuildComposeUnmappedExpose(t *testing.T) {
 	if len(svc.Ports) != 0 {
 		t.Fatalf(`无映射时 ports 应为空: %v`, svc.Ports)
 	}
-	if len(svc.Expose) != 2 || svc.Expose[0] != "80" {
+	if len(svc.Expose) != 2 || strings.Compare(svc.Expose[0], "80") != 0 {
 		t.Fatalf(`expose 错误: %v`, svc.Expose)
 	}
 }
@@ -86,7 +86,7 @@ func TestSanitizeServiceKey(t *testing.T) {
 		"a b":      "a-b",
 	}
 	for in, want := range cases {
-		if got := sanitizeServiceKey(in); got != want {
+		if got := sanitizeServiceKey(in); strings.Compare(got, want) != 0 {
 			t.Fatalf(`sanitizeServiceKey(%q)=%q 期望 %q`, in, got, want)
 		}
 	}
@@ -102,7 +102,7 @@ func TestByteSize(t *testing.T) {
 		1536:      "1.5KiB",
 	}
 	for in, want := range cases {
-		if got := byteSize(in); got != want {
+		if got := byteSize(in); strings.Compare(got, want) != 0 {
 			t.Fatalf(`byteSize(%d)=%s 期望 %s`, in, got, want)
 		}
 	}

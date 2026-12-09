@@ -2,6 +2,8 @@
 package bastioncommand
 
 import (
+	"strings"
+
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
@@ -26,13 +28,13 @@ func (r *Repo) ListHits(q *bastiondata.CommandQuery) ([]*bastiondata.CommandHit,
 		return nil, 0, err
 	}
 	tx := dbx.Model(&bastiondata.CommandHit{})
-	if q.SessionId != `` {
+	if strings.Compare(q.SessionId, ``) != 0 {
 		tx = tx.Where(`session_id = ?`, q.SessionId)
 	}
-	if q.Username != `` {
+	if strings.Compare(q.Username, ``) != 0 {
 		tx = tx.Where(`username = ?`, q.Username)
 	}
-	if q.HostUuid != `` {
+	if strings.Compare(q.HostUuid, ``) != 0 {
 		tx = tx.Where(`host_uuid = ?`, q.HostUuid)
 	}
 	if q.Blocked != nil {
@@ -44,7 +46,7 @@ func (r *Repo) ListHits(q *bastiondata.CommandQuery) ([]*bastiondata.CommandHit,
 	if q.To > 0 {
 		tx = tx.Where(`created <= ?`, q.To)
 	}
-	if q.Keyword != `` {
+	if strings.Compare(q.Keyword, ``) != 0 {
 		tx = tx.Where(`command LIKE ?`, `%`+q.Keyword+`%`)
 	}
 	var total int64

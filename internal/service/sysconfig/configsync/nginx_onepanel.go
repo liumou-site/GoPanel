@@ -41,14 +41,14 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 		sb.WriteString("}\n\n")
 	}
 
-	ssl := proxy.SslEnabled == `on` || proxy.Protocol == `https`
+	ssl := strings.Compare(proxy.SslEnabled, `on`) == 0 || strings.Compare(proxy.Protocol, `https`) == 0
 	sb.WriteString("server {\n")
 	if ssl {
 		fmt.Fprintf(&sb, "\tlisten %d ssl;\n", port)
 	} else {
 		fmt.Fprintf(&sb, "\tlisten %d;\n", port)
 	}
-	if d := strings.TrimSpace(proxy.Domain); d != `` {
+	if d := strings.TrimSpace(proxy.Domain); strings.Compare(d, ``) != 0 {
 		fmt.Fprintf(&sb, "\tserver_name %s;\n", d)
 	} else {
 		sb.WriteString("\tserver_name _;\n")

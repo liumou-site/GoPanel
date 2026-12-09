@@ -79,13 +79,13 @@ func TestRenderNginxStream(t *testing.T) {
 
 func TestConfigFileNameByType(t *testing.T) {
 	p := &proxydata.ReverseProxy{Name: "my-site"}
-	if got := ConfigFileName(p, "nginx"); got != "my-site.conf" {
+	if got := ConfigFileName(p, "nginx"); strings.Compare(got, "my-site.conf") != 0 {
 		t.Errorf("nginx 文件名应为 my-site.conf，得到 %q", got)
 	}
-	if got := ConfigFileName(p, "caddy"); got != "my-site.caddyfile" {
+	if got := ConfigFileName(p, "caddy"); strings.Compare(got, "my-site.caddyfile") != 0 {
 		t.Errorf("caddy 文件名应为 my-site.caddyfile，得到 %q", got)
 	}
-	if got := ConfigFileName(p, ""); got != "my-site.caddyfile" {
+	if got := ConfigFileName(p, ""); strings.Compare(got, "my-site.caddyfile") != 0 {
 		t.Errorf("空类型应回退 caddy 文件名，得到 %q", got)
 	}
 }

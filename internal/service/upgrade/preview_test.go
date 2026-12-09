@@ -33,11 +33,11 @@ func TestProbePackageSizeByHead(t *testing.T) {
 func TestProbePackageSizeByRange(t *testing.T) {
 	const size int64 = 12345678
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodHead {
+		if strings.Compare(r.Method, http.MethodHead) == 0 {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
-		if r.Header.Get(`Range`) != `bytes=0-0` {
+		if strings.Compare(r.Header.Get(`Range`), `bytes=0-0`) != 0 {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -72,7 +72,7 @@ func TestPreviewDisk(t *testing.T) {
 
 	freeDiskSpaceFn = func(string) (int64, error) { return 200 << 20, nil }
 	enough := previewDisk(binaryPath, 10<<20)
-	if enough.Dir != filepath.Dir(binaryPath) {
+	if strings.Compare(enough.Dir, filepath.Dir(binaryPath)) != 0 {
 		t.Fatalf("落盘目录应为程序所在目录，实际 %q", enough.Dir)
 	}
 	if enough.Required != 10<<20+diskSpaceReserve {
@@ -165,23 +165,23 @@ func TestPreviewAssemblesSides(t *testing.T) {
 	if !preview.Info.HasUpdate {
 		t.Fatalf("5.4.0 应对 v5.5.0 判定有新版本，实际 %+v", preview.Info)
 	}
-	if preview.Info.LatestTag != `v5.5.0` || preview.Target.Tag != `v5.5.0` {
+	if strings.Compare(preview.Info.LatestTag, `v5.5.0`) != 0 || strings.Compare(preview.Target.Tag, `v5.5.0`) != 0 {
 		t.Fatalf("目标 tag 应为 v5.5.0，实际 info=%q target=%q",
 			preview.Info.LatestTag, preview.Target.Tag)
 	}
 	if preview.Info.LatestPublishedAt == 0 {
 		t.Fatal("稳定通道应带回发布标签的发布时间")
 	}
-	if preview.Current.Version != `5.4.0` || preview.Current.Tag != `v5.4.0` {
+	if strings.Compare(preview.Current.Version, `5.4.0`) != 0 || strings.Compare(preview.Current.Tag, `v5.4.0`) != 0 {
 		t.Fatalf("当前侧应反映运行版本，实际 %+v", preview.Current)
 	}
 	if preview.Current.BuildAt == 0 {
 		t.Fatal("当前侧应带回构建时间")
 	}
 
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		// 非 linux：manual 形态没有附件，不能在线升级，也不该估算空间需求
-		if preview.CanUpgrade || preview.Info.Method != MethodManual {
+		if preview.CanUpgrade || strings.Compare(preview.Info.Method, MethodManual) != 0 {
 			t.Fatalf("非 linux 应走手动更新，实际 method=%q can_upgrade=%v",
 				preview.Info.Method, preview.CanUpgrade)
 		}
@@ -197,7 +197,7 @@ func TestPreviewAssemblesSides(t *testing.T) {
 	if preview.Target.PackageSize != packageSize {
 		t.Fatalf("升级包体积应为 %d，实际 %d", packageSize, preview.Target.PackageSize)
 	}
-	if preview.Disk.Dir != filepath.Dir(ExecutablePath()) {
+	if strings.Compare(preview.Disk.Dir, filepath.Dir(ExecutablePath())) != 0 {
 		t.Fatalf("落盘目录应为程序所在目录，实际 %q", preview.Disk.Dir)
 	}
 	if preview.Disk.Required != packageSize+diskSpaceReserve || !preview.Disk.Enough {
@@ -214,7 +214,7 @@ func TestParseReleaseCarriesTagAndTime(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析发布列表失败: %v", err)
 	}
-	if releases.Tag != `v5.4.1` {
+	if strings.Compare(releases.Tag, `v5.4.1`) != 0 {
 		t.Fatalf("tag 原文应为 v5.4.1，实际 %q", releases.Tag)
 	}
 	wantAt, err := time.Parse(time.RFC3339, `2026-11-16T01:02:03Z`)

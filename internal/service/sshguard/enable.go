@@ -96,7 +96,7 @@ func applyParams(p EnableParams) error {
 	}); err != nil {
 		return fmt.Errorf(`初始化 SSH 守护失败: %w`, err)
 	}
-	if custom.SourceDir != `` {
+	if strings.Compare(custom.SourceDir, ``) != 0 {
 		if err := verifySourceApplied(custom.SourceDir); err != nil {
 			return err
 		}
@@ -116,7 +116,7 @@ func rebuildConfig(source string, port, interval int) {
 	}
 	cfg := loadConfigSafe()
 	if cfg != nil &&
-		cleanPath(cfg.Paths.Source) == cleanPath(source) &&
+		strings.Compare(cleanPath(cfg.Paths.Source), cleanPath(source)) == 0 &&
 		cfg.Service.ListenPort == port &&
 		cfg.Service.Interval == interval {
 		return
@@ -137,7 +137,7 @@ func verifySourceApplied(want string) error {
 		return fmt.Errorf(`%w: 读取守护配置失败，无法确认源目录是否生效: %v`, ErrInvalidConfig, err)
 	}
 	got := strings.TrimSpace(cfg.Paths.Source)
-	if cleanPath(got) != cleanPath(want) {
+	if strings.Compare(cleanPath(got), cleanPath(want)) != 0 {
 		return fmt.Errorf(`%w: 自定义源目录未生效 —— 库将源目录判定为 %s（当前环境被识别为系统包安装）。`+
 			`请改用 /etc/ssh，或确认 sshd 确实从 %s 目录运行`, ErrInvalidConfig, got, want)
 	}
@@ -155,10 +155,10 @@ func Logs(lines int) (string, error) {
 // resolveSSHSource 解析 SSH 配置源目录：自定义优先（已校验），否则取
 // sshd_config 实际所在目录（库可能改写为 /etc/ssh，由 verifySourceApplied 兜底）。
 func resolveSSHSource(custom *CustomConfig) string {
-	if custom != nil && custom.SourceDir != `` {
+	if custom != nil && strings.Compare(custom.SourceDir, ``) != 0 {
 		return cleanPath(custom.SourceDir)
 	}
-	if cfg := strings.TrimSpace(sshs.SSHManagerSvc.ConfigPath()); cfg != `` {
+	if cfg := strings.TrimSpace(sshs.SSHManagerSvc.ConfigPath()); strings.Compare(cfg, ``) != 0 {
 		return dirOf(cfg)
 	}
 	return `/etc/ssh`
@@ -168,7 +168,7 @@ func resolveSSHSource(custom *CustomConfig) string {
 // sshd_config 读取（避免与面板自动探测的路径不一致），否则用面板探测结果，
 // 最后回退 22。
 func resolveSSHPort(custom *CustomConfig) int {
-	if custom != nil && custom.SourceDir != `` {
+	if custom != nil && strings.Compare(custom.SourceDir, ``) != 0 {
 		if port := portFromSourceDir(custom.SourceDir); port > 0 {
 			return port
 		}
@@ -205,7 +205,7 @@ func firstPortFromFile(path string) int {
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		fields := strings.Fields(line)

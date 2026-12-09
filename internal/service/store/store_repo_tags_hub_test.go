@@ -98,7 +98,7 @@ func TestStoreRepoTagsKeepLatestForRegistry(t *testing.T) {
 			if !strings.EqualFold(last.Name, `latest`) {
 				t.Fatalf("末位应为 latest，实际 %q", last.Name)
 			}
-			if tc.wantSHA != `` && last.SHA != tc.wantSHA {
+			if strings.Compare(tc.wantSHA, ``) != 0 && strings.Compare(last.SHA, tc.wantSHA) != 0 {
 				t.Fatalf("latest 应保留原 sha %q，实际 %q", tc.wantSHA, last.SHA)
 			}
 		})
@@ -114,7 +114,7 @@ func TestStoreDockerHubHostNormalization(t *testing.T) {
 		if !storeIsDockerHubHost(host) {
 			t.Errorf("%q 应识别为 Docker Hub", host)
 		}
-		if got := storeImageV2BaseURL(host); got != `https://registry-1.docker.io` {
+		if got := storeImageV2BaseURL(host); strings.Compare(got, `https://registry-1.docker.io`) != 0 {
 			t.Errorf("storeImageV2BaseURL(%q) = %q, want registry-1.docker.io", host, got)
 		}
 	}
@@ -122,7 +122,7 @@ func TestStoreDockerHubHostNormalization(t *testing.T) {
 		if storeIsDockerHubHost(host) {
 			t.Errorf("%q 不应识别为 Docker Hub", host)
 		}
-		if got := storeImageV2BaseURL(host); got != `https://`+host {
+		if got := storeImageV2BaseURL(host); strings.Compare(got, `https://`+host) != 0 {
 			t.Errorf("非 Hub 仓库基址应保持原样: %q → %q", host, got)
 		}
 	}
@@ -137,13 +137,13 @@ func TestStoreImageHubMirrorBaseURLNormalized(t *testing.T) {
 		return []string{`  https://docker.1ms.run/  `}, true
 	}
 
-	if got := hubMirrorBase(`docker.io`); got != `https://docker.1ms.run` {
+	if got := hubMirrorBase(`docker.io`); strings.Compare(got, `https://docker.1ms.run`) != 0 {
 		t.Fatalf("镜像站基址 = %q, want https://docker.1ms.run", got)
 	}
-	if got := hubMirrorBase(`docker.io:443`); got != `https://docker.1ms.run` {
+	if got := hubMirrorBase(`docker.io:443`); strings.Compare(got, `https://docker.1ms.run`) != 0 {
 		t.Fatalf("带端口的 Hub 也应走镜像站: %q", got)
 	}
-	if got := hubMirrorBase(`ghcr.io`); got != `` {
+	if got := hubMirrorBase(`ghcr.io`); strings.Compare(got, ``) != 0 {
 		t.Fatalf("非 Hub 仓库不应走面板镜像站: %q", got)
 	}
 }
@@ -178,10 +178,10 @@ func TestStoreAppImageTagsDockerHubLibraryPath(t *testing.T) {
 	if _, err := storeAppImageTags(spec, ``); err != nil {
 		t.Fatalf("Docker Hub 镜像 tag 查询失败: %v", err)
 	}
-	if gotHost != `docker.io` || gotPath != `library/nginx` {
+	if strings.Compare(gotHost, `docker.io`) != 0 || strings.Compare(gotPath, `library/nginx`) != 0 {
 		t.Fatalf("Docker Hub 路径应补 library: host=%q path=%q", gotHost, gotPath)
 	}
-	if base := hubMirrorBase(gotHost); base != `https://docker.1ms.run` {
+	if base := hubMirrorBase(gotHost); strings.Compare(base, `https://docker.1ms.run`) != 0 {
 		t.Fatalf("应使用面板镜像站查询 tag: %q", base)
 	}
 }

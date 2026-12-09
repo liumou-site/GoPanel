@@ -7,6 +7,7 @@ package systemcheck
 
 import (
 	"fmt"
+	"strings"
 )
 
 // checkDisk 生成磁盘容量与 inode 体检项。
@@ -59,7 +60,7 @@ func capacityItem(m mountEntry, stat *fsStat) *Item {
 		advice = `容量偏紧，建议清理无用日志与临时文件，或规划扩容`
 	}
 	title := fmt.Sprintf(`%s 容量使用 %.1f%%`, m.Path, pct)
-	if level == LevelOK {
+	if strings.Compare(level, LevelOK) == 0 {
 		title = fmt.Sprintf(`%s 容量正常（%.1f%%）`, m.Path, pct)
 	}
 	return &Item{
@@ -91,7 +92,7 @@ func inodeItem(m mountEntry, stat *fsStat) *Item {
 		advice = `inode 使用偏高，检查是否有大量小文件（邮件队列 / 会话目录 / 缓存碎片）`
 	}
 	title := fmt.Sprintf(`%s inode 使用 %.1f%%`, m.Path, pct)
-	if level == LevelOK {
+	if strings.Compare(level, LevelOK) == 0 {
 		title = fmt.Sprintf(`%s inode 正常（%.1f%%）`, m.Path, pct)
 	}
 	return &Item{

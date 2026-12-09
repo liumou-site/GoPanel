@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
@@ -28,7 +29,7 @@ func TestParseStoreBinaryVersionOutput(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := parseStoreBinaryVersionOutput(c.output); got != c.want {
+			if got := parseStoreBinaryVersionOutput(c.output); strings.Compare(got, c.want) != 0 {
 				t.Fatalf(`解析不符：got %q want %q`, got, c.want)
 			}
 		})
@@ -65,11 +66,11 @@ func TestStoreBinaryProbeVersion(t *testing.T) {
 	writeFakeBinary(t, workDir, `pkg/sshfs-go`)
 	calls := stubBinaryVersionRunner(t, gcsexec.Result{Output: `sshfs-go v0.4.2`})
 
-	if v, ok := storeBinaryProbeVersion(workDir, `pkg/sshfs-go`, `-v`); !ok || v != `v0.4.2` {
+	if v, ok := storeBinaryProbeVersion(workDir, `pkg/sshfs-go`, `-v`); !ok || strings.Compare(v, `v0.4.2`) != 0 {
 		t.Fatalf(`首次探测应取到版本: v=%q ok=%v`, v, ok)
 	}
 	// 第二次命中缓存，不再执行命令
-	if v, ok := storeBinaryProbeVersion(workDir, `pkg/sshfs-go`, `-v`); !ok || v != `v0.4.2` {
+	if v, ok := storeBinaryProbeVersion(workDir, `pkg/sshfs-go`, `-v`); !ok || strings.Compare(v, `v0.4.2`) != 0 {
 		t.Fatalf(`缓存命中应返回同一版本: v=%q ok=%v`, v, ok)
 	}
 	if *calls != 1 {
@@ -90,11 +91,11 @@ func TestClearStoreBinaryVersionCache(t *testing.T) {
 	}
 	t.Cleanup(func() { storeBinaryVersionRunner = old })
 
-	if v, ok := storeBinaryProbeVersion(workDir, `pkg/app`, `-v`); !ok || v != `v0.1.0` {
+	if v, ok := storeBinaryProbeVersion(workDir, `pkg/app`, `-v`); !ok || strings.Compare(v, `v0.1.0`) != 0 {
 		t.Fatalf(`首次探测结果异常: v=%q ok=%v`, v, ok)
 	}
 	clearStoreBinaryVersionCache(workDir, `pkg/app`)
-	if v, ok := storeBinaryProbeVersion(workDir, `pkg/app`, `-v`); !ok || v != `v0.2.0` {
+	if v, ok := storeBinaryProbeVersion(workDir, `pkg/app`, `-v`); !ok || strings.Compare(v, `v0.2.0`) != 0 {
 		t.Fatalf(`清缓存后应重新探测: v=%q ok=%v`, v, ok)
 	}
 	if calls != 2 {
@@ -122,7 +123,7 @@ func TestStoreBinaryProbeVersionFallback(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			stubBinaryVersionRunner(t, c.result)
-			if v, ok := storeBinaryProbeVersion(c.workDir, c.binaryPath, c.versionArg); ok || v != `` {
+			if v, ok := storeBinaryProbeVersion(c.workDir, c.binaryPath, c.versionArg); ok || strings.Compare(v, ``) != 0 {
 				t.Fatalf(`应降级为未探测: v=%q ok=%v`, v, ok)
 			}
 		})

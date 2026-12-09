@@ -35,7 +35,7 @@ func TestValidateStorePasswordConstraints(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := validateStorePasswordConstraints(opt, tc.value)
-			if tc.wantErr == `` {
+			if strings.Compare(tc.wantErr, ``) == 0 {
 				if err != nil {
 					t.Fatalf(`应通过，实际: %v`, err)
 				}
@@ -97,7 +97,7 @@ charset = "alphanumeric"
 		t.Fatalf(`参数数量不符: %d`, len(spec.Options))
 	}
 	opt := spec.Options[0]
-	if opt.MinLength == nil || *opt.MinLength != 32 || opt.MaxLength == nil || *opt.MaxLength != 64 || opt.Charset != `alphanumeric` {
+	if opt.MinLength == nil || *opt.MinLength != 32 || opt.MaxLength == nil || *opt.MaxLength != 64 || strings.Compare(opt.Charset, `alphanumeric`) != 0 {
 		t.Fatalf(`新字段未保留: %+v`, opt)
 	}
 }

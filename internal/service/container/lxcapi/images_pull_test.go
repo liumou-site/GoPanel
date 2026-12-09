@@ -12,7 +12,7 @@ func TestNormalizePullImageOptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`合法参数被拒: %v`, err)
 	}
-	if opt.Variant != `default` {
+	if strings.Compare(opt.Variant, `default`) != 0 {
 		t.Fatalf(`variant 未补默认值: %q`, opt.Variant)
 	}
 	if _, err := NormalizePullImageOptions(PullImageOptions{
@@ -55,7 +55,7 @@ func TestHumanBytes(t *testing.T) {
 		{3 << 20, `3.0 MiB`},
 		{5 << 30, `5.00 GiB`},
 	} {
-		if got := humanBytes(tc.n); got != tc.want {
+		if got := humanBytes(tc.n); strings.Compare(got, tc.want) != 0 {
 			t.Fatalf(`humanBytes(%d)=%q，期望 %q`, tc.n, got, tc.want)
 		}
 	}

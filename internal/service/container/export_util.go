@@ -35,7 +35,7 @@ func containerDisplayName(c *container.InspectResponse) string {
 	if c == nil {
 		return ``
 	}
-	if c.Name != `` {
+	if strings.Compare(c.Name, ``) != 0 {
 		return strings.TrimPrefix(c.Name, `/`)
 	}
 	return shortID(c.ID)
@@ -56,7 +56,7 @@ func entriesUnder(files []string, prefix string) []string {
 // composeExportResult 把 inspect 结果转为导出结果（含文件名与告警）。
 func composeExportResult(c *container.InspectResponse) (*ExportResult, error) {
 	name := containerDisplayName(c)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = shortID(c.ID)
 	}
 	file, warnings := buildCompose(c, sanitizeServiceKey(name))
@@ -106,7 +106,7 @@ func uniqueName(seen map[string]int, name string) string {
 
 // stripYAMLName 去掉建议文件名中的扩展名（zip 内统一使用 .yml）。
 func stripYAMLName(name string) string {
-	if ext := filepath.Ext(name); ext != `` {
+	if ext := filepath.Ext(name); strings.Compare(ext, ``) != 0 {
 		return strings.TrimSuffix(name, ext)
 	}
 	return name

@@ -25,7 +25,7 @@ func TestStoreImageV2BaseURL(t *testing.T) {
 		{`reg.example.com:5000`, `https://reg.example.com:5000`},
 	}
 	for _, tc := range cases {
-		if got := storeImageV2BaseURL(tc.host); got != tc.want {
+		if got := storeImageV2BaseURL(tc.host); strings.Compare(got, tc.want) != 0 {
 			t.Fatalf("storeImageV2BaseURL(%q) = %q，期望 %q", tc.host, got, tc.want)
 		}
 	}
@@ -36,17 +36,17 @@ func TestStoreImageV2BaseURL(t *testing.T) {
 func TestParseStoreImageV2Challenge(t *testing.T) {
 	header := `Bearer realm="https://docker.cnb.cool/service/token",service="cnb-registry",scope="repository:liumou_site/gofix/gofix:pull"`
 	challenge := parseStoreImageV2Challenge(header)
-	if challenge.Realm != `https://docker.cnb.cool/service/token` {
+	if strings.Compare(challenge.Realm, `https://docker.cnb.cool/service/token`) != 0 {
 		t.Fatalf("realm 解析不符: %q", challenge.Realm)
 	}
-	if challenge.Service != `cnb-registry` {
+	if strings.Compare(challenge.Service, `cnb-registry`) != 0 {
 		t.Fatalf("service 解析不符: %q", challenge.Service)
 	}
-	if challenge.Scope != `repository:liumou_site/gofix/gofix:pull` {
+	if strings.Compare(challenge.Scope, `repository:liumou_site/gofix/gofix:pull`) != 0 {
 		t.Fatalf("scope 解析不符: %q", challenge.Scope)
 	}
 	// 缺 realm 的挑战不可识别
-	if challenge := parseStoreImageV2Challenge(`Bearer service="cnb-registry"`); challenge.Realm != `` {
+	if challenge := parseStoreImageV2Challenge(`Bearer service="cnb-registry"`); strings.Compare(challenge.Realm, ``) != 0 {
 		t.Fatalf("缺 realm 不应解析出 realm: %q", challenge.Realm)
 	}
 }
@@ -76,11 +76,11 @@ func TestParseStoreImageV2Tags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
-	if result.Platform != `cnb` || result.Source != storeTagSourceRegistry {
+	if strings.Compare(result.Platform, `cnb`) != 0 || strings.Compare(result.Source, storeTagSourceRegistry) != 0 {
 		t.Fatalf("来源标注不符: %+v", result)
 	}
 	// 版本形 tag 排前、滚动标签靠后，空 tag 被过滤
-	if len(result.Tags) != 2 || result.Tags[0].Name != `0.1.12` || result.Tags[1].Name != `latest` {
+	if len(result.Tags) != 2 || strings.Compare(result.Tags[0].Name, `0.1.12`) != 0 || strings.Compare(result.Tags[1].Name, `latest`) != 0 {
 		t.Fatalf("tag 排序不符: %+v", result.Tags)
 	}
 	// 非 CNB 镜像源标 registry
@@ -88,7 +88,7 @@ func TestParseStoreImageV2Tags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
-	if result.Platform != `registry` {
+	if strings.Compare(result.Platform, `registry`) != 0 {
 		t.Fatalf("Docker Hub 来源应标 registry: %q", result.Platform)
 	}
 	// 非法 JSON 报错
@@ -121,21 +121,21 @@ func TestStoreImageHubMirrorBaseURL(t *testing.T) {
 	// 兜底站点置空：本用例只校验面板镜像池的整形与适用范围
 	storeImageAutoMirrorHosts = func() []string { return nil }
 	storeImagePanelPool = func() ([]string, bool) { return []string{`docker.1ms.run`}, true }
-	if got := hubMirrorBase(`docker.io`); got != `https://docker.1ms.run` {
+	if got := hubMirrorBase(`docker.io`); strings.Compare(got, `https://docker.1ms.run`) != 0 {
 		t.Fatalf("Docker Hub 应返回镜像站基址: %q", got)
 	}
-	if got := hubMirrorBase(`docker.cnb.cool`); got != `` {
+	if got := hubMirrorBase(`docker.cnb.cool`); strings.Compare(got, ``) != 0 {
 		t.Fatalf("CNB 制品库应直连（不走镜像站）: %q", got)
 	}
-	if got := hubMirrorBase(`ghcr.io`); got != `` {
+	if got := hubMirrorBase(`ghcr.io`); strings.Compare(got, ``) != 0 {
 		t.Fatalf("GHCR 不在镜像站代理范围: %q", got)
 	}
 	storeImagePanelPool = func() ([]string, bool) { return []string{` docker.1ms.run:8443 `}, true }
-	if got := hubMirrorBase(`registry-1.docker.io`); got != `https://docker.1ms.run:8443` {
+	if got := hubMirrorBase(`registry-1.docker.io`); strings.Compare(got, `https://docker.1ms.run:8443`) != 0 {
 		t.Fatalf("镜像池值应裁剪空白并保留端口: %q", got)
 	}
 	storeImagePanelPool = func() ([]string, bool) { return nil, false }
-	if got := hubMirrorBase(`docker.io`); got != `` {
+	if got := hubMirrorBase(`docker.io`); strings.Compare(got, ``) != 0 {
 		t.Fatalf("未配置镜像站应返回空: %q", got)
 	}
 }
@@ -159,7 +159,7 @@ func TestFetchStoreImageV2TagsMirrorFirst(t *testing.T) {
 	var bases []string
 	storeImageV2From = func(base, _, _ string) (*StoreRepoTagsResult, error) {
 		bases = append(bases, base)
-		if base == `https://docker.1ms.run` {
+		if strings.Compare(base, `https://docker.1ms.run`) == 0 {
 			return &StoreRepoTagsResult{Tags: []StoreRepoTag{{Name: `1.27`}}}, nil
 		}
 		return nil, errors.New(`unreachable`)
@@ -168,14 +168,14 @@ func TestFetchStoreImageV2TagsMirrorFirst(t *testing.T) {
 	if err != nil || result == nil || len(result.Tags) != 1 {
 		t.Fatalf("应取镜像站结果: result=%+v err=%v", result, err)
 	}
-	if len(bases) != 1 || bases[0] != `https://docker.1ms.run` {
+	if len(bases) != 1 || strings.Compare(bases[0], `https://docker.1ms.run`) != 0 {
 		t.Fatalf("镜像站命中时不应直连，实际请求基址: %v", bases)
 	}
 
 	// 镜像站失败回落直连：先镜像站后 registry-1.docker.io
 	storeImageV2From = func(base, _, _ string) (*StoreRepoTagsResult, error) {
 		bases = append(bases, base)
-		if base == `https://docker.1ms.run` {
+		if strings.Compare(base, `https://docker.1ms.run`) == 0 {
 			return nil, errors.New(`镜像仓库接口返回 HTTP 500`)
 		}
 		return &StoreRepoTagsResult{Tags: []StoreRepoTag{{Name: `1.27`}}}, nil
@@ -185,7 +185,7 @@ func TestFetchStoreImageV2TagsMirrorFirst(t *testing.T) {
 	if err != nil || result == nil || len(result.Tags) != 1 {
 		t.Fatalf("镜像站失败应回落直连: result=%+v err=%v", result, err)
 	}
-	if len(bases) != 2 || bases[0] != `https://docker.1ms.run` || bases[1] != `https://registry-1.docker.io` {
+	if len(bases) != 2 || strings.Compare(bases[0], `https://docker.1ms.run`) != 0 || strings.Compare(bases[1], `https://registry-1.docker.io`) != 0 {
 		t.Fatalf("应先镜像站后直连: %v", bases)
 	}
 
@@ -216,7 +216,7 @@ func TestFetchStoreImageV2TagsMirrorFirst(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), `HTTP 401`) {
 		t.Fatalf("CNB 失败应原样报错: %v", err)
 	}
-	if len(bases) != 1 || bases[0] != `https://docker.cnb.cool` {
+	if len(bases) != 1 || strings.Compare(bases[0], `https://docker.cnb.cool`) != 0 {
 		t.Fatalf("CNB 应只直连自身域名: %v", bases)
 	}
 
@@ -227,7 +227,7 @@ func TestFetchStoreImageV2TagsMirrorFirst(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), `HTTP 401`) {
 		t.Fatalf("GHCR 失败应原样报错: %v", err)
 	}
-	if len(bases) != 1 || bases[0] != `https://ghcr.io` {
+	if len(bases) != 1 || strings.Compare(bases[0], `https://ghcr.io`) != 0 {
 		t.Fatalf("GHCR 应只直连自身域名: %v", bases)
 	}
 }
@@ -243,7 +243,7 @@ func TestFetchStoreImageV2TagsFrom(t *testing.T) {
 			w.Header().Set(`Content-Type`, `application/json`)
 			_, _ = w.Write([]byte(`{"token":"tok-1"}`))
 		case `/v2/library/nginx/tags/list`:
-			if r.Header.Get(`Authorization`) != `Bearer tok-1` {
+			if strings.Compare(r.Header.Get(`Authorization`), `Bearer tok-1`) != 0 {
 				// 镜像站常见的匿名首访形态：401 + 指回自身的令牌挑战
 				w.Header().Set(`WWW-Authenticate`, `Bearer realm="`+server.URL+`/token",service="registry.docker.io",scope="repository:library/nginx:pull"`)
 				w.WriteHeader(http.StatusUnauthorized)
@@ -260,7 +260,7 @@ func TestFetchStoreImageV2TagsFrom(t *testing.T) {
 
 	// 匿名 200：镜像站对公开镜像免挑战放行（docker.1ms.run 实测形态）
 	anon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != `/v2/library/nginx/tags/list` || r.URL.RawQuery != fmt.Sprintf(`n=%d`, storeImageV2PageSize) {
+		if strings.Compare(r.URL.Path, `/v2/library/nginx/tags/list`) != 0 || strings.Compare(r.URL.RawQuery, fmt.Sprintf(`n=%d`, storeImageV2PageSize)) != 0 {
 			t.Errorf("请求形态不符: %s?%s", r.URL.Path, r.URL.RawQuery)
 			w.WriteHeader(http.StatusNotFound)
 			return
@@ -273,7 +273,7 @@ func TestFetchStoreImageV2TagsFrom(t *testing.T) {
 	if err != nil {
 		t.Fatalf("匿名 200 应直接解析: %v", err)
 	}
-	if result.Platform != `registry` || result.RepoURL != `https://docker.io/library/nginx` || len(result.Tags) != 1 {
+	if strings.Compare(result.Platform, `registry`) != 0 || strings.Compare(result.RepoURL, `https://docker.io/library/nginx`) != 0 || len(result.Tags) != 1 {
 		t.Fatalf("结果应按归属仓库 docker.io 标注: %+v", result)
 	}
 
@@ -288,7 +288,7 @@ func TestFetchStoreImageV2TagsFrom(t *testing.T) {
 
 	// 404（仓库不存在）：非认证问题原样报错，不发起换令牌请求
 	notFound := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == `/token` {
+		if strings.Compare(r.URL.Path, `/token`) == 0 {
 			t.Error("404 不应发起换令牌请求")
 		}
 		w.WriteHeader(http.StatusNotFound)
@@ -326,7 +326,7 @@ func TestStoreAppImageTagsPrefersOpenAPI(t *testing.T) {
 	}
 	spec := &StoreAppSpec{Channels: []StoreChannel{{Image: `docker.cnb.cool/liumou_site/gofix/gofix:0.1.12`}}}
 	got, err := storeAppImageTags(spec, `liumou_site/GoFix`)
-	if err != nil || len(got.Tags) != 1 || got.Tags[0].Name != `0.1.12` {
+	if err != nil || len(got.Tags) != 1 || strings.Compare(got.Tags[0].Name, `0.1.12`) != 0 {
 		t.Fatalf("应取 OpenAPI 结果: got=%+v err=%v", got, err)
 	}
 }
@@ -376,7 +376,7 @@ func TestStoreAppImageTagsHubImageRouting(t *testing.T) {
 	if err != nil || gotResult == nil || len(gotResult.Tags) != 1 {
 		t.Fatalf("Hub 镜像应取到 tag: got=%+v err=%v", gotResult, err)
 	}
-	if len(got) != 1 || got[0] != `docker.io/library/nginx` {
+	if len(got) != 1 || strings.Compare(got[0], `docker.io/library/nginx`) != 0 {
 		t.Fatalf("首个镜像（官方镜像补 library）应路由到 docker.io，实际: %v", got)
 	}
 

@@ -108,7 +108,7 @@ func RunScriptCtx(ctx context.Context, timeout int, spec ScriptSpec) Result {
 // 只有 busybox sh，不装 bash）。解析结果只做一次并缓存。
 func scriptShell() string {
 	scriptShellOnce.Do(func() {
-		if p := LookPath(`bash`); p != `` {
+		if p := LookPath(`bash`); strings.Compare(p, ``) != 0 {
 			scriptShellPath = p
 			return
 		}
@@ -126,7 +126,7 @@ func scriptShell() string {
 // 临时文件名不含空格：gcs 按空格拆分命令参数，含空格的路径会被拆坏。
 func writeScript(spec ScriptSpec) (string, error) {
 	var sb strings.Builder
-	if spec.Dir != `` {
+	if strings.Compare(spec.Dir, ``) != 0 {
 		sb.WriteString(`cd ` + shellSingleQuote(spec.Dir) + ` || exit 1` + "\n")
 	}
 	for _, key := range sortedKeys(spec.Env) {
@@ -174,7 +174,7 @@ func IsNotFound(res Result) bool {
 // LookPath 在 PATH 中查找可执行文件（等价 shell 的 command -v）。
 // 未找到返回空字符串。
 func LookPath(name string) string {
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return ``
 	}
 	if filepath.IsAbs(name) {
@@ -185,7 +185,7 @@ func LookPath(name string) string {
 	}
 	dirs := filepath.SplitList(os.Getenv(`PATH`))
 	for _, dir := range dirs {
-		if dir == `` {
+		if strings.Compare(dir, ``) == 0 {
 			dir = `.`
 		}
 		probe := filepath.Join(dir, name)
@@ -205,7 +205,7 @@ func executableFile(path string) bool {
 	if err != nil || info.IsDir() {
 		return false
 	}
-	if runtime.GOOS == `windows` {
+	if strings.Compare(runtime.GOOS, `windows`) == 0 {
 		return true
 	}
 	return info.Mode().Perm()&0111 != 0

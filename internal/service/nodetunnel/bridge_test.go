@@ -77,10 +77,10 @@ func TestTunnelWebSocketBridge(t *testing.T) {
 
 	select {
 	case open := <-opened:
-		if open.Path != `/api/agent/system/metrics_stream` {
+		if strings.Compare(open.Path, `/api/agent/system/metrics_stream`) != 0 {
 			t.Fatalf("ws_open 路径应为目标 agent WS，实际 %s", open.Path)
 		}
-		if open.Query != `ticket=t-1` {
+		if strings.Compare(open.Query, `ticket=t-1`) != 0 {
 			t.Fatalf("查询串应随桥传递（票据由节点核销），实际 %s", open.Query)
 		}
 	case <-time.After(3 * time.Second):
@@ -97,7 +97,7 @@ func TestTunnelWebSocketBridge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("浏览器读帧失败: %v", err)
 	}
-	if mt != websocket.TextMessage || string(data) != string(payload) {
+	if mt != websocket.TextMessage || strings.Compare(string(data), string(payload)) != 0 {
 		t.Fatalf("桥透传内容不符: mt=%d data=%s", mt, data)
 	}
 

@@ -4,13 +4,14 @@ package upgrade
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 // TestConfigDirDefaultEtc 配置目录固定 /etc/gopanel（与缺省配置文件同目录），
 // 目录不存在就地创建；不读环境变量、不回退相对路径。
 func TestConfigDirDefaultEtc(t *testing.T) {
-	if dir := ConfigDir(); dir != `/etc/gopanel` {
+	if dir := ConfigDir(); strings.Compare(dir, `/etc/gopanel`) != 0 {
 		t.Fatalf("配置目录应固定为 /etc/gopanel，实际 %s", dir)
 	}
 }
@@ -27,7 +28,7 @@ func TestConfigDirNoFallback(t *testing.T) {
 	defaultConfigDir = filepath.Join(blocker, `gopanel`)
 	t.Cleanup(func() { defaultConfigDir = origin })
 
-	if dir := ConfigDir(); dir != defaultConfigDir {
+	if dir := ConfigDir(); strings.Compare(dir, defaultConfigDir) != 0 {
 		t.Fatalf("目录不可创建时应仍返回默认目录（不回退），实际 %s", dir)
 	}
 }

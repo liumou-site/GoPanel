@@ -21,10 +21,10 @@ func TestResolveRemoveContainers(t *testing.T) {
 	if len(items) != 2 {
 		t.Fatalf("应归集 2 条，实际 %+v", items)
 	}
-	if items[0].ID != `c11111111111` || items[0].Name != `web-alpha` {
+	if strings.Compare(items[0].ID, `c11111111111`) != 0 || strings.Compare(items[0].Name, `web-alpha`) != 0 {
 		t.Errorf("命中候选应带名称: %+v", items[0])
 	}
-	if items[1].ID != `no-such-id` || items[1].Name != `no-such-id` {
+	if strings.Compare(items[1].ID, `no-such-id`) != 0 || strings.Compare(items[1].Name, `no-such-id`) != 0 {
 		t.Errorf("未知 ID 的名称应回退为 ID 本身: %+v", items[1])
 	}
 	_ = f
@@ -45,7 +45,7 @@ func TestRemoveContainerForce(t *testing.T) {
 		t.Fatalf("RemoveContainerForce 不应报错: %v", err)
 	}
 	last := f.lastRequest()
-	if last.Path != `/containers/c1` || last.Method != http.MethodDelete {
+	if strings.Compare(last.Path, `/containers/c1`) != 0 || strings.Compare(last.Method, http.MethodDelete) != 0 {
 		t.Errorf("请求 = %s %s", last.Method, last.Path)
 	}
 	if !strings.Contains(last.RawQuery, `force`) {
@@ -58,15 +58,15 @@ func TestRemoveContainerForce(t *testing.T) {
 
 // TestContainerRemoveHelpers 任务命令与结果文案纯函数。
 func TestContainerRemoveHelpers(t *testing.T) {
-	if cmd := containerRemoveCommand(`c1`); cmd != `DELETE /containers/c1?force=1（删除容器）` {
+	if cmd := containerRemoveCommand(`c1`); strings.Compare(cmd, `DELETE /containers/c1?force=1（删除容器）`) != 0 {
 		t.Errorf("命令文案 = %q", cmd)
 	}
 	got := containerRemoveSummary(ContainerRemoveResult{Deleted: 2, Failed: 1})
 	want := `删除完成：成功 2 个，失败 1 个（失败明细见任务日志）`
-	if got != want {
+	if strings.Compare(got, want) != 0 {
 		t.Errorf("汇总文案 = %q，期望 %q", got, want)
 	}
-	if got = containerRemoveSummary(ContainerRemoveResult{Deleted: 1}); got != `删除完成：成功 1 个` {
+	if got = containerRemoveSummary(ContainerRemoveResult{Deleted: 1}); strings.Compare(got, `删除完成：成功 1 个`) != 0 {
 		t.Errorf("全成功汇总 = %q", got)
 	}
 }

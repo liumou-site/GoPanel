@@ -31,7 +31,7 @@ type storePortCheck struct {
 // storeHostPortBusy 宿主机端口是否已被监听（包级变量便于单测替换）。
 var storeHostPortBusy = func(port int, protocol string) bool {
 	address := fmt.Sprintf(`0.0.0.0:%d`, port)
-	if protocol == `udp` {
+	if strings.Compare(protocol, `udp`) == 0 {
 		conn, err := net.ListenPacket(`udp`, address)
 		if err == nil {
 			_ = conn.Close()
@@ -100,7 +100,7 @@ func resolveStorePortChecks(spec *StoreAppSpec, req *StoreApplyRequest, vars map
 			continue
 		}
 		protocol := strings.ToLower(strings.TrimSpace(item.Protocol))
-		if protocol != `udp` {
+		if strings.Compare(protocol, `udp`) != 0 {
 			protocol = `tcp`
 		}
 		key := fmt.Sprintf(`%d/%s`, port, protocol)
@@ -131,7 +131,7 @@ func storePortConflicts(appIdent string, checks []storePortCheck) []string {
 		if found && owner.Self {
 			continue
 		}
-		if found && owner.Name != `` {
+		if found && strings.Compare(owner.Name, ``) != 0 {
 			out = append(out, fmt.Sprintf(`端口 %d/%s 已被容器 %s 占用`, check.Port, check.Protocol, owner.Name))
 			continue
 		}
@@ -173,10 +173,10 @@ func parseStorePortMapping(raw string) (int, string, bool) {
 func storeContainerBelongsToApp(name, appIdent string) bool {
 	name = strings.TrimPrefix(strings.TrimSpace(name), `/`)
 	appIdent = strings.TrimSpace(appIdent)
-	if name == `` || appIdent == `` {
+	if strings.Compare(name, ``) == 0 || strings.Compare(appIdent, ``) == 0 {
 		return false
 	}
-	return name == appIdent ||
+	return strings.Compare(name, appIdent) == 0 ||
 		strings.HasPrefix(name, appIdent+`-`) ||
 		strings.HasPrefix(name, appIdent+`_`)
 }

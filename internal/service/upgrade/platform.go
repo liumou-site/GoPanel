@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // 发布附件命名（与 scripts/cnb/build-binaries.sh、scripts/install.sh 保持一致）：
@@ -39,7 +40,7 @@ func AssetName(goos, goarch string) string {
 // binariesReleased 该平台/架构是否有二进制发布（仅 Linux 三个架构；
 // darwin/windows 没有发布附件，只能走手动更新）
 func binariesReleased(goos, goarch string) bool {
-	if goos != `linux` {
+	if strings.Compare(goos, `linux`) != 0 {
 		return false
 	}
 	switch goarch {

@@ -22,7 +22,7 @@ func installedViewIndex(views []*storedata.InstalledView) (
 	byIdent := make(map[string][]*storedata.InstalledView, len(views))
 	for _, v := range views {
 		ident := strings.TrimSpace(v.Ident)
-		if ident == `` {
+		if strings.Compare(ident, ``) == 0 {
 			continue
 		}
 		idents = append(idents, ident)
@@ -58,11 +58,11 @@ func upstreamProxySourcesAt(idents []string) (map[string][]string, []string) {
 // addProxySource 记录「上游 → 应用标识」（同键去重，空值跳过）。
 func addProxySource(sources map[string][]string, upUUID, ident string) {
 	ident = strings.TrimSpace(ident)
-	if upUUID == `` || ident == `` {
+	if strings.Compare(upUUID, ``) == 0 || strings.Compare(ident, ``) == 0 {
 		return
 	}
 	for _, existing := range sources[upUUID] {
-		if existing == ident {
+		if strings.Compare(existing, ident) == 0 {
 			return
 		}
 	}

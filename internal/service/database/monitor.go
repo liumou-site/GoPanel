@@ -94,7 +94,7 @@ func monitorOne(item *database.Database) *database.DatabaseMonitorView {
 	}
 	view.Online = true
 	view.Groups = groups
-	if v := metricValue(groups, `version`); v != `` {
+	if v := metricValue(groups, `version`); strings.Compare(v, ``) != 0 {
 		view.Version = v
 	}
 	return view
@@ -102,7 +102,7 @@ func monitorOne(item *database.Database) *database.DatabaseMonitorView {
 
 // monitorTarget 生成监控卡片上的连接目标（容器名为地址时原样展示）。
 func monitorTarget(item *database.Database) string {
-	if item.Address == `` {
+	if strings.Compare(item.Address, ``) == 0 {
 		return ``
 	}
 	if strings.HasPrefix(item.Address, `/`) || item.Port == 0 {
@@ -118,7 +118,7 @@ func group(title string, metrics ...database.MonitorMetric) database.MonitorGrou
 
 // metric 构造单条指标；空值统一显示 "-"，避免前端出现空白格。
 func metric(key, label, value, unit string) database.MonitorMetric {
-	if strings.TrimSpace(value) == `` {
+	if strings.Compare(strings.TrimSpace(value), ``) == 0 {
 		value = `-`
 	}
 	return database.MonitorMetric{Key: key, Label: label, Value: value, Unit: unit}
@@ -128,7 +128,7 @@ func metric(key, label, value, unit string) database.MonitorMetric {
 func metricValue(groups []database.MonitorGroup, key string) string {
 	for _, g := range groups {
 		for _, m := range g.Metrics {
-			if m.Key == key && m.Value != `-` {
+			if strings.EqualFold(m.Key, key) && strings.Compare(m.Value, `-`) != 0 {
 				return m.Value
 			}
 		}
@@ -162,7 +162,7 @@ func formatFloat(v float64, prec int) string {
 // humanCount 给整数加千分位；非整数原样返回。
 func humanCount(v string) string {
 	trimmed := strings.TrimSpace(v)
-	if trimmed == `` {
+	if strings.Compare(trimmed, ``) == 0 {
 		return ``
 	}
 	n, err := strconv.ParseInt(trimmed, 10, 64)
@@ -196,7 +196,7 @@ func withThousands(n int64) string {
 // humanBytes 把字节数格式化为 B/KB/MB/GB/TB。
 func humanBytes(v string) string {
 	trimmed := strings.TrimSpace(v)
-	if trimmed == `` {
+	if strings.Compare(trimmed, ``) == 0 {
 		return ``
 	}
 	n, err := strconv.ParseFloat(trimmed, 64)
@@ -218,7 +218,7 @@ func humanBytes(v string) string {
 // humanDuration 把秒数格式化为「x 天 y 小时」这类紧凑文本。
 func humanDuration(v string) string {
 	trimmed := strings.TrimSpace(v)
-	if trimmed == `` {
+	if strings.Compare(trimmed, ``) == 0 {
 		return ``
 	}
 	seconds, err := strconv.ParseFloat(trimmed, 64)
@@ -261,7 +261,7 @@ func monitorErrorText(err error) string {
 	if err != nil {
 		msg = strings.Join(strings.Fields(strings.TrimSpace(err.Error())), ` `)
 	}
-	if msg == `` {
+	if strings.Compare(msg, ``) == 0 {
 		msg = `采集失败`
 	}
 	runes := []rune(msg)

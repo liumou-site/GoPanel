@@ -1,6 +1,7 @@
 package container
 
 import (
+	"strings"
 	"sync"
 
 	"github.com/moby/moby/client"
@@ -9,7 +10,7 @@ import (
 var containerEndpointIndex sync.Map
 
 func rememberContainerEndpoint(endpoint, id string) {
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return
 	}
 	containerEndpointIndex.Store(id, endpoint)
@@ -45,9 +46,9 @@ func (s *Service) clientForRef(ref string) (*client.Client, error) {
 	if len(targets) == 1 {
 		return newClientAt(targets[0].Endpoint)
 	}
-	if endpoint := endpointForContainer(ref); endpoint != `` {
+	if endpoint := endpointForContainer(ref); strings.Compare(endpoint, ``) != 0 {
 		for _, target := range targets {
-			if target.Endpoint == endpoint {
+			if strings.Compare(target.Endpoint, endpoint) == 0 {
 				return newClientAt(target.Endpoint)
 			}
 		}

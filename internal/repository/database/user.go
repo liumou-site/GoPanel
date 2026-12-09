@@ -3,6 +3,7 @@ package database
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	dbmodel "cnb.cool/liumou178/GoPanel/internal/model/database"
@@ -93,7 +94,7 @@ func (r *UserRepo) List(dbType, instanceUuid, keyword string) ([]*dbmodel.Databa
 		return nil, err
 	}
 	db := dbx.Model(&dbmodel.DatabaseUser{}).Where(`type = ? AND instance_uuid = ?`, dbType, instanceUuid)
-	if keyword != `` {
+	if strings.Compare(keyword, ``) != 0 {
 		db = db.Where(`username LIKE ? OR host LIKE ?`, `%`+keyword+`%`, `%`+keyword+`%`)
 	}
 	rows := []*dbmodel.DatabaseUser{}
@@ -110,7 +111,7 @@ func (r *UserRepo) UpdatePassword(uuid, password, description string) error {
 		return err
 	}
 	up := map[string]interface{}{`password`: password, `updated`: util.ToUint(time.Now().Unix())}
-	if description != `` {
+	if strings.Compare(description, ``) != 0 {
 		up[`description`] = description
 	}
 	return dbx.Model(&dbmodel.DatabaseUser{}).Where(`uuid = ?`, uuid).Updates(up).Error
@@ -137,7 +138,7 @@ func (r *UserRepo) DeleteByInstance(dbType, instanceUuid string) error {
 
 // dbTypeOf 返回实体类型（未赋值时回退 mysql）。
 func dbTypeOf(m *dbmodel.DatabaseUser) string {
-	if m.Type == `` {
+	if strings.Compare(m.Type, ``) == 0 {
 		return dbmodel.TypeMySQL
 	}
 	return m.Type
@@ -184,7 +185,7 @@ func (r *GrantRepo) List(dbType, instanceUuid, dbName string) ([]*dbmodel.Databa
 		return nil, err
 	}
 	db := dbx.Model(&dbmodel.DatabaseGrant{}).Where(`type = ? AND instance_uuid = ?`, dbType, instanceUuid)
-	if dbName != `` {
+	if strings.Compare(dbName, ``) != 0 {
 		db = db.Where(`db_name = ?`, dbName)
 	}
 	rows := []*dbmodel.DatabaseGrant{}

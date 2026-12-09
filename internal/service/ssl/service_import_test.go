@@ -23,7 +23,7 @@ func makeSelfSignedPEM(t *testing.T, cn string) (certPEM, keyPEM string) {
 		pub  interface{}
 		priv interface{}
 	)
-	if cn == "ec.example.com" {
+	if strings.Compare(cn, "ec.example.com") == 0 {
 		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		if err != nil {
 			t.Fatalf("生成 EC 私钥失败: %v", err)
@@ -65,13 +65,13 @@ func TestSplitKeyPairPEMSeparate(t *testing.T) {
 	if !strings.Contains(outCert, "BEGIN CERTIFICATE") || !strings.Contains(outKey, "PRIVATE KEY") {
 		t.Fatal("应拆出证书链与私钥 PEM")
 	}
-	if leaf.DNSNames[0] != "a.example.com" {
+	if strings.Compare(leaf.DNSNames[0], "a.example.com") != 0 {
 		t.Fatalf("叶子证书域名错误: %v", leaf.DNSNames)
 	}
-	if got := domainsOfCert(leaf); len(got) != 1 || got[0] != "a.example.com" {
+	if got := domainsOfCert(leaf); len(got) != 1 || strings.Compare(got[0], "a.example.com") != 0 {
 		t.Fatalf("域名提取错误: %v", got)
 	}
-	if got := keyTypeOfCert(leaf); got != "2048" {
+	if got := keyTypeOfCert(leaf); strings.Compare(got, "2048") != 0 {
 		t.Fatalf("RSA 密钥类型应为位数: %q", got)
 	}
 }
@@ -127,7 +127,7 @@ func TestKeyTypeOfCertEC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析证书失败: %v", err)
 	}
-	if got := keyTypeOfCert(leaf); got != "P-256" {
+	if got := keyTypeOfCert(leaf); strings.Compare(got, "P-256") != 0 {
 		t.Fatalf("EC 密钥类型应为曲线名: %q", got)
 	}
 }

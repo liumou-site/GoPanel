@@ -84,7 +84,7 @@ func accumulateComposeProjects(items []container.Summary) []ComposeItem {
 	groups := map[string]*accum{}
 	for _, c := range items {
 		project, ok := c.Labels[composeLabelProject]
-		if !ok || project == `` {
+		if !ok || strings.Compare(project, ``) == 0 {
 			continue
 		}
 		g, exists := groups[project]
@@ -96,18 +96,18 @@ func accumulateComposeProjects(items []container.Summary) []ComposeItem {
 		if c.Created > g.item.CreatedAt {
 			g.item.CreatedAt = c.Created
 		}
-		if c.State == `running` {
+		if strings.EqualFold(string(c.State), `running`) {
 			g.item.RunningCount++
 		}
-		if cfg := c.Labels[composeLabelConfigFiles]; cfg != `` {
+		if cfg := c.Labels[composeLabelConfigFiles]; strings.Compare(cfg, ``) != 0 {
 			for _, f := range strings.Split(cfg, `,`) {
 				f = strings.TrimSpace(f)
-				if f != `` {
+				if strings.Compare(f, ``) != 0 {
 					g.configs[f] = struct{}{}
 				}
 			}
 		}
-		if svc := c.Labels[composeLabelService]; svc != `` {
+		if svc := c.Labels[composeLabelService]; strings.Compare(svc, ``) != 0 {
 			if _, dup := g.services[svc]; !dup {
 				g.services[svc] = struct{}{}
 				g.item.Services = append(g.item.Services, svc)
@@ -178,7 +178,7 @@ func (s *Service) GetComposeContainers(project string) ([]ComposeProjectContaine
 	}
 	out := make([]ComposeProjectContainers, 0)
 	for _, c := range containers.Items {
-		if c.Labels[composeLabelProject] != project {
+		if strings.Compare(c.Labels[composeLabelProject], project) != 0 {
 			continue
 		}
 		out = append(out, ComposeProjectContainers{
@@ -214,14 +214,14 @@ func (s *Service) GetComposeFile(project string) (*ComposeFileView, error) {
 	}
 	var configPath string
 	for _, c := range containers.Items {
-		if c.Labels[composeLabelProject] == project {
-			if cfg := c.Labels[`com.docker.compose.project.config_files`]; cfg != `` {
+		if strings.Compare(c.Labels[composeLabelProject], project) == 0 {
+			if cfg := c.Labels[`com.docker.compose.project.config_files`]; strings.Compare(cfg, ``) != 0 {
 				configPath = strings.TrimSpace(strings.Split(cfg, `,`)[0])
 				break
 			}
 		}
 	}
-	if configPath == `` {
+	if strings.Compare(configPath, ``) == 0 {
 		return &ComposeFileView{Name: project, Content: ``}, nil
 	}
 	// 二进制宿主机安装：label 中的路径即宿主机路径，直接读取

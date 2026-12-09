@@ -71,7 +71,7 @@ func (m *Host) IsRememberCredential() bool {
 
 // HasCredential 是否已配置可用的托管凭据
 func (m *Host) HasCredential() bool {
-	return m.Password != `` || m.PrivateKey != ``
+	return strings.Compare(m.Password, ``) != 0 || strings.Compare(m.PrivateKey, ``) != 0
 }
 
 // TableName 表名
@@ -87,7 +87,7 @@ const (
 
 // ValidAuthType 校验认证方式取值
 func ValidAuthType(v string) bool {
-	return v == AuthPassword || v == AuthKey
+	return strings.EqualFold(v, AuthPassword) || strings.EqualFold(v, AuthKey)
 }
 
 // ApplyDefaults 新建主机时的默认值规范化
@@ -99,10 +99,10 @@ func (m *Host) ApplyDefaults() {
 	if m.Port <= 0 || m.Port > 65535 {
 		m.Port = 22
 	}
-	if m.AuthType == `` {
+	if strings.Compare(m.AuthType, ``) == 0 {
 		m.AuthType = AuthPassword
 	}
-	if m.Status == `` {
+	if strings.Compare(m.Status, ``) == 0 {
 		m.Status = `unknown`
 	}
 }

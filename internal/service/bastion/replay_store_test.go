@@ -15,7 +15,7 @@ func TestLocalReplayStoreRoundtrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建录制文件失败: %v", err)
 	}
-	if rel != "2026-09-22/abc123.cast" {
+	if strings.Compare(rel, "2026-09-22/abc123.cast") != 0 {
 		t.Fatalf("相对路径应按日期分层: %q", rel)
 	}
 	if _, err := w.Write([]byte("payload")); err != nil {
@@ -27,7 +27,7 @@ func TestLocalReplayStoreRoundtrip(t *testing.T) {
 
 	// 读取内容后必须关闭句柄（Windows 上未关闭的文件无法删除）
 	body, err := readReplay(store, rel)
-	if err != nil || string(body) != "payload" {
+	if err != nil || strings.Compare(string(body), "payload") != 0 {
 		t.Fatalf("读取内容不正确: %q err=%v", body, err)
 	}
 
@@ -40,7 +40,7 @@ func TestLocalReplayStoreRoundtrip(t *testing.T) {
 	if err := store.Delete(rel); err != nil {
 		t.Fatalf("重复删除应成功: %v", err)
 	}
-	if store.Root() == `` {
+	if strings.Compare(store.Root(), ``) == 0 {
 		t.Fatal("根目录不应为空")
 	}
 }
@@ -94,7 +94,7 @@ func TestReplayStoreInstanceSwitch(t *testing.T) {
 
 func TestSafeSessionFileName(t *testing.T) {
 	name, err := safeSessionFileName("AbC-123_x")
-	if err != nil || name != "AbC-123_x.cast" {
+	if err != nil || strings.Compare(name, "AbC-123_x.cast") != 0 {
 		t.Fatalf("合法会话号应生成 .cast 文件名: %q err=%v", name, err)
 	}
 	if _, err := safeSessionFileName(`  `); err == nil {

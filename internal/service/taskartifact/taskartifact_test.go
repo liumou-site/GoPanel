@@ -12,7 +12,7 @@ import (
 // 任务产物：命名 / 创建 / 存在性 / 删除 / 过期回收。
 
 func TestPathStaysInDir(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("断言 POSIX 路径输出形态（目标环境 Linux），Windows 下跳过")
 	}
 	// 恶意输入必须被压平成产物目录下的单层文件名
@@ -23,10 +23,10 @@ func TestPathStaysInDir(t *testing.T) {
 		{`id`, `data`, `zip`},
 	} {
 		p := Path(tc.id, tc.typ, tc.ext)
-		if filepath.Dir(p) != DirName {
+		if strings.Compare(filepath.Dir(p), DirName) != 0 {
 			t.Fatalf("Path(%q,%q,%q)=%q 不在 %q 下", tc.id, tc.typ, tc.ext, p, DirName)
 		}
-		if filepath.Base(p) != filepath.Base(filepath.Clean(p)) {
+		if strings.Compare(filepath.Base(p), filepath.Base(filepath.Clean(p))) != 0 {
 			t.Fatalf("Path(%q,%q,%q)=%q 不是单层文件名", tc.id, tc.typ, tc.ext, p)
 		}
 	}
@@ -51,7 +51,7 @@ func TestCreateExistsRemove(t *testing.T) {
 		t.Fatal("产物应存在")
 	}
 	body, err := os.ReadFile(Path(id, typ, ext))
-	if err != nil || string(body) != `payload` {
+	if err != nil || strings.Compare(string(body), `payload`) != 0 {
 		t.Fatalf("产物内容不符: %q %v", string(body), err)
 	}
 	if err := Remove(id, typ, ext); err != nil {
@@ -106,7 +106,7 @@ func TestCleanupRemovesOnlyExpired(t *testing.T) {
 
 func TestSanitizeNeverEmpty(t *testing.T) {
 	for _, s := range []string{``, `..`, `///`, `   `, `\x00`} {
-		if got := sanitize(s); got == `` {
+		if got := sanitize(s); strings.Compare(got, ``) == 0 {
 			t.Fatalf("sanitize(%q) 不应为空串", s)
 		}
 	}

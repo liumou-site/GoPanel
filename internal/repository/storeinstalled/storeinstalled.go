@@ -59,7 +59,7 @@ func (r *Repo) UpdateStatus(id uint, status, logs string) error {
 func (r *Repo) UpdateAppMeta(id uint, fields map[string]string) error {
 	updates := make(map[string]interface{}, len(fields)+1)
 	for column, value := range fields {
-		if value == `` {
+		if strings.Compare(value, ``) == 0 {
 			continue
 		}
 		updates[column] = value
@@ -188,10 +188,10 @@ func buildStoreInstalledQuery(db *gorm.DB, query *storedata.InstalledQueryReques
 	if query.ID != nil {
 		tx = tx.Where(`id = ?`, *query.ID)
 	}
-	if query.Ident != nil && *query.Ident != `` {
+	if query.Ident != nil && strings.Compare(*query.Ident, ``) != 0 {
 		tx = tx.Where(`ident = ?`, *query.Ident)
 	}
-	if query.RepoKey != nil && *query.RepoKey != `` {
+	if query.RepoKey != nil && strings.Compare(*query.RepoKey, ``) != 0 {
 		tx = tx.Where(`repo_key = ?`, *query.RepoKey)
 	}
 	if query.Category != nil {
@@ -204,7 +204,7 @@ func buildStoreInstalledQuery(db *gorm.DB, query *storedata.InstalledQueryReques
 		tx = tx.Where(`author = ?`, *query.Author)
 	}
 	// 关键字口径对齐应用市场：标识 / 名称 / 简介 / 作者 / 分类 任一命中即保留
-	if kw := strings.TrimSpace(query.Keyword); kw != `` {
+	if kw := strings.TrimSpace(query.Keyword); strings.Compare(kw, ``) != 0 {
 		like := `%` + kw + `%`
 		tx = tx.Where(`ident LIKE ? OR app_name LIKE ? OR summary LIKE ? OR author LIKE ? OR category LIKE ?`,
 			like, like, like, like, like)
@@ -215,7 +215,7 @@ func buildStoreInstalledQuery(db *gorm.DB, query *storedata.InstalledQueryReques
 // UpdateRepoKey 把某仓库键下的安装记录迁移到新仓库键（唯一 KEY 上线后的历史数据迁移；
 // 新旧键一致或无匹配行时为幂等空操作）。
 func (r *Repo) UpdateRepoKey(oldKey, newKey string) error {
-	if oldKey == `` || oldKey == newKey {
+	if strings.Compare(oldKey, ``) == 0 || strings.Compare(oldKey, newKey) == 0 {
 		return nil
 	}
 	dbx, err := store.GetDB()

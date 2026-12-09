@@ -3,6 +3,7 @@ package container
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -102,7 +103,7 @@ func TestIPv6AvailabilityError(t *testing.T) {
 // contains 小型包含判定（避免为一行断言引入 strings 依赖到用例头部）。
 func contains(text, sub string) bool {
 	for i := 0; i+len(sub) <= len(text); i++ {
-		if text[i:i+len(sub)] == sub {
+		if strings.Compare(text[i:i+len(sub)], sub) == 0 {
 			return true
 		}
 	}

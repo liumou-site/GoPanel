@@ -21,7 +21,7 @@ func TestFoldCoverLines(t *testing.T) {
 		"tail"
 	got := foldCoverLines(raw)
 	want := "head\nlayer1 100%\nmiddle\nlayer2 99%\ntail"
-	if got != want {
+	if strings.Compare(got, want) != 0 {
 		t.Fatalf("折叠结果不符:\n got %q\nwant %q", got, want)
 	}
 }
@@ -29,12 +29,12 @@ func TestFoldCoverLines(t *testing.T) {
 // TestFoldCoverLinesPassThrough 无覆盖行时原样返回；带前缀但缺分隔符的行不吞内容
 func TestFoldCoverLinesPassThrough(t *testing.T) {
 	plain := "a\nb\nc"
-	if got := foldCoverLines(plain); got != plain {
+	if got := foldCoverLines(plain); strings.Compare(got, plain) != 0 {
 		t.Fatalf(`普通文本应原样返回: %q`, got)
 	}
 	// 前缀在但无分隔符 → 当作普通行保留（容错，不丢内容）
 	weird := "a\n" + replaceMarkerPrefix + "lonely"
-	if got := foldCoverLines(weird); got != weird {
+	if got := foldCoverLines(weird); strings.Compare(got, weird) != 0 {
 		t.Fatalf(`非法覆盖行应原样保留: %q`, got)
 	}
 }
@@ -49,7 +49,7 @@ func TestReadRendered(t *testing.T) {
 		}
 	}
 	got := ReadRendered(id, `docker`, 0)
-	if got != `layer1 done` {
+	if strings.Compare(got, `layer1 done`) != 0 {
 		t.Fatalf(`渲染结果不符: %q`, got)
 	}
 	// 原始读取仍能看到全部覆盖行（排障用）
@@ -61,7 +61,7 @@ func TestReadRendered(t *testing.T) {
 
 // TestRemoveAndConcurrentWrite 删除幂等 / 并发追加不丢行
 func TestRemoveAndConcurrentWrite(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("Windows 文件锁/权限位语义不同（目标环境 Linux），Windows 下跳过")
 	}
 	newTestDir(t)
@@ -140,11 +140,13 @@ func TestLargeLogReadBounded(t *testing.T) {
 	}
 }
 
-func contains(s, sub string) bool { return len(s) >= len(sub) && (s == sub || indexOf(s, sub) >= 0) }
+func contains(s, sub string) bool {
+	return len(s) >= len(sub) && (strings.Compare(s, sub) == 0 || indexOf(s, sub) >= 0)
+}
 
 func indexOf(s, sub string) int {
 	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
+		if strings.Compare(s[i:i+len(sub)], sub) == 0 {
 			return i
 		}
 	}
@@ -156,7 +158,7 @@ func splitNonEmpty(s string) []string {
 	cur := ``
 	for _, r := range s {
 		if r == '\n' {
-			if cur != `` {
+			if strings.Compare(cur, ``) != 0 {
 				out = append(out, cur)
 			}
 			cur = ``
@@ -164,7 +166,7 @@ func splitNonEmpty(s string) []string {
 		}
 		cur += string(r)
 	}
-	if cur != `` {
+	if strings.Compare(cur, ``) != 0 {
 		out = append(out, cur)
 	}
 	return out

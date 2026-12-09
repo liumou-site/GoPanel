@@ -46,7 +46,7 @@ func (s *ConfigSyncService) ExportToLocal() (*configsyncdata.Result, error) {
 	}
 	for _, proxy := range proxies {
 		item := s.exportProxy(dir, proxy)
-		if item.Error != `` {
+		if strings.Compare(item.Error, ``) != 0 {
 			result.Errors = append(result.Errors, item.FileName+`: `+item.Error)
 			continue
 		}
@@ -78,10 +78,10 @@ func (s *ConfigSyncService) exportProxy(dir string, proxy *proxydata.ReverseProx
 	// #nosec G304 -- 路径为导出目标文件（由本包拼接的固定文件名）
 	existing, err := os.ReadFile(path)
 	if err == nil {
-		if string(existing) == content {
+		if strings.Compare(string(existing), content) == 0 {
 			return &exportResult{FileName: fileName, Status: `unchanged`}
 		}
-		if referenceContent(string(existing)) == referenceContent(content) {
+		if strings.Compare(referenceContent(string(existing)), referenceContent(content)) == 0 {
 			// 忽略 status 指纹行后内容一致：仅状态变更，刷新文件保持与库一致
 			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 				return &exportResult{FileName: fileName, Status: `error`, Error: err.Error()}

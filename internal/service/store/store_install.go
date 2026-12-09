@@ -28,17 +28,17 @@ func (s *StoreService) BuildInstallPlan(app *storedata.App, req *StoreApplyReque
 	}
 	req.Type = typ
 	// Docker 应用必须有兼容的容器引擎；LXC 的系统容器语义无法跑 compose。
-	if typ == StoreTypeDocker {
+	if strings.Compare(typ, StoreTypeDocker) == 0 {
 		if err := checkStoreDockerEngine(); err != nil {
 			return nil, err
 		}
 	}
 	// 二进制应用：不走 compose / 数据库 / 挂载链路
-	if typ == StoreTypeBinary {
+	if strings.Compare(typ, StoreTypeBinary) == 0 {
 		return s.buildBinaryInstallPlan(app, spec, req)
 	}
 	// 原生包应用：由系统包管理器安装，包自带 systemd 单元
-	if typ == StoreTypePackage {
+	if strings.Compare(typ, StoreTypePackage) == 0 {
 		return s.buildPackageInstallPlan(app, spec, req)
 	}
 	// 数据库关联：只读解析与校验（dry-run 不创建任何资源）；
@@ -77,14 +77,18 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	// 见 store_variables.go 的 StoreComposeTemplate 说明。
 	compose := spec.Compose
 	// 安装向导第二步允许手工编辑编排文件：一旦用户改过，以用户内容为准（不再套用模板渲染）
-	edited := strings.TrimSpace(req.ComposeOverride) != ``
+	edited := strings.Compare(strings.TrimSpace(req.ComposeOverride), ``) != 0
 	if edited {
 		compose = req.ComposeOverride
 	}
 	// 健康检查声明注入：渲染后按服务写入 healthcheck 段（模板自带的服务跳过）
 	compose, warnings = applyHealthChecks(composeInject{compose: compose, spec: spec, vars: vars, edited: edited}, warnings)
+	// 安装向导的网络选择：默认走引擎默认网络（剥离面板补写的 official 声明），
+	// 选 gopanel-net 保持现状，选其它网络时以 external 声明接入全部服务
+	networkSpec := *spec
+	networkSpec.Networks = applyStoreNetworkChoice(spec.Networks, req.Network)
 	// 自定义网络声明注入：渲染后写顶层 networks 段，并把固定 IP 落到对应服务
-	compose, warnings = applyNetworkDecls(composeInject{compose: compose, spec: spec, vars: vars, edited: edited}, warnings)
+	compose, warnings = applyNetworkDecls(composeInject{compose: compose, spec: &networkSpec, vars: vars, edited: edited}, warnings)
 	// 仓库键是完整 URL（含 ://），落盘前换算为安全目录段（冒号会破坏 Docker 卷规格）
 	workDir := storeAppWorkDirOf(s.storeWorkRoot(), app)
 	// 挂载配置：优先采用用户在安装向导中的确认结果（宿主机路径可改、可新增、可设属主/属组），
@@ -149,7 +153,7 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		Warnings:      warnings,
 		Mounts:        mounts,
 		Syncs:         syncs,
-		Edited:        !req.Upgrade && strings.TrimSpace(req.ComposeOverride) != ``,
+		Edited:        !req.Upgrade && strings.Compare(strings.TrimSpace(req.ComposeOverride), ``) != 0,
 		EnvContent:    envContent,
 		ExampleFile:   filepath.Join(workDir, envfile.ExampleFileName),
 		EnvWritten:    written,
@@ -207,7 +211,7 @@ func buildInstallVars(spec *StoreAppSpec, req *StoreApplyRequest, dbRes []*store
 	vars, _ := BuildStoreVars(spec, req.Values, nil)
 	// 选定 tag 覆盖安装版本：compose 模板引用 ${STORE_APP_VERSION}、渠道镜像
 	// 渲染（可引用 ${STORE_APP_VERSION}）都随之解析为该 tag
-	if version != `` {
+	if strings.Compare(version, ``) != 0 {
 		vars[builtinStoreVarPrefix+`APP_VERSION`] = version
 	}
 	// 安装版本 == 镜像标签：历史描述里的独立标签参数被覆盖，不允许与所选版本分叉
@@ -221,7 +225,7 @@ func buildInstallVars(spec *StoreAppSpec, req *StoreApplyRequest, dbRes []*store
 	}
 	// 自定义环境变量并入变量表：随 .env 落盘，compose 模板亦可用 ${VAR} 引用
 	for _, item := range req.ExtraEnv {
-		if strings.TrimSpace(item.Name) == `` {
+		if strings.Compare(strings.TrimSpace(item.Name), ``) == 0 {
 			continue
 		}
 		vars[item.Name] = item.Value

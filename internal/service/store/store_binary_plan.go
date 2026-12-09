@@ -21,7 +21,7 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	if err != nil {
 		return nil, err
 	}
-	if typ != StoreTypeBinary {
+	if strings.Compare(typ, StoreTypeBinary) != 0 {
 		return nil, fmt.Errorf(`应用 %s 本次安装类型 %s 不是二进制，无法生成二进制安装计划`, app.Ident, typ)
 	}
 	if spec.Binary == nil {
@@ -72,13 +72,13 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	// 运行时（重装）端口由自身持有，沿用即可，不做阻断。
 	var portConflicts []string
 	if checks := resolveStorePortChecks(spec, req, vars); !req.Upgrade && len(checks) > 0 &&
-		storeSystemdActive(safeStoreUnitName(app.Ident)) != `running` {
+		strings.Compare(storeSystemdActive(safeStoreUnitName(app.Ident)), `running`) != 0 {
 		portConflicts = storePortConflicts(app.Ident, checks)
 		warnings = append(warnings, storePortConflictWarnings(portConflicts)...)
 	}
 	// 商店描述 version 落后于上游发布时，下载地址里写死的版本已按选定 tag 改写；
 	// 提示作者更新描述，避免下次安装又落回旧版本或产生告警噪音。
-	if version != `` && spec.Version != `` && spec.Version != version &&
+	if strings.Compare(version, ``) != 0 && strings.Compare(spec.Version, ``) != 0 && strings.Compare(spec.Version, version) != 0 &&
 		strings.Contains(spec.Binary.URL+spec.Binary.BinaryPath, strings.TrimPrefix(spec.Version, `v`)) {
 		warnings = append(warnings, `商店描述的下载地址仍指向 `+spec.Version+`（本次已按选定 tag `+version+
 			` 对齐）：`+binaryURL+`；建议上游更新应用描述后同步商店`)

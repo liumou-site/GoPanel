@@ -11,11 +11,11 @@ import (
 
 func TestGenerateSalt(t *testing.T) {
 	a, err := GenerateSalt()
-	if err != nil || a == `` {
+	if err != nil || strings.Compare(a, ``) == 0 {
 		t.Fatalf("生成盐失败: %q %v", a, err)
 	}
 	b, _ := GenerateSalt()
-	if a == b {
+	if strings.Compare(a, b) == 0 {
 		t.Fatal("两次生成的盐不应相同")
 	}
 }
@@ -30,11 +30,11 @@ func TestHashAndVerifySecurityCode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("计算摘要失败: %v", err)
 	}
-	if hash == `` || hash == "code123" {
+	if strings.Compare(hash, ``) == 0 || strings.Compare(hash, "code123") == 0 {
 		t.Fatal("哈希不应为空或等于明文")
 	}
 	// 同盐同码 → 结果稳定（本地门禁依赖该确定性）
-	if again, _ := HashSecurityCode("code123", salt); again != hash {
+	if again, _ := HashSecurityCode("code123", salt); strings.Compare(again, hash) != 0 {
 		t.Fatal("相同输入应得到相同摘要")
 	}
 	if !VerifySecurityCode("code123", salt, hash) {
@@ -44,7 +44,7 @@ func TestHashAndVerifySecurityCode(t *testing.T) {
 		t.Fatal("错误安全码不应通过")
 	}
 	other, _ := HashSecurityCode("code123", salt+`x`)
-	if other == hash {
+	if strings.Compare(other, hash) == 0 {
 		t.Fatal("不同盐应得到不同摘要")
 	}
 }

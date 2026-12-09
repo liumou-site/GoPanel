@@ -49,7 +49,7 @@ func readRootLogin(cfg *sshdConfig) (value sshdata.RootLogin, explicit bool) {
 		explicit = true
 	}
 	// 兼容 without-password（旧版 OpenSSH 对 prohibit-password 的写法）
-	if value == `without-password` || value == `forced-commands-only` {
+	if strings.Compare(string(value), `without-password`) == 0 || strings.Compare(string(value), `forced-commands-only`) == 0 {
 		value = sshdata.RootLoginProhibitPassword
 	}
 	if !value.Valid() {
@@ -162,12 +162,12 @@ func (s *Service) SetGlobalLogin(mode sshdata.LoginMode) (backup string, rootAdj
 		return ``, false, ``, fmt.Errorf(`%w: 备份 %s 失败: %v`, ErrPermission, path, err)
 	}
 	passwordValue := `yes`
-	if mode == sshdata.LoginModeKeyOnly {
+	if strings.Compare(string(mode), string(sshdata.LoginModeKeyOnly)) == 0 {
 		passwordValue = `no`
 	}
 	cfg.set(`PasswordAuthentication`, passwordValue)
 	rootValue, _ = readRootLogin(cfg)
-	if mode == sshdata.LoginModeKeyOnly && rootValue == sshdata.RootLoginYes {
+	if strings.Compare(string(mode), string(sshdata.LoginModeKeyOnly)) == 0 && strings.Compare(string(rootValue), string(sshdata.RootLoginYes)) == 0 {
 		cfg.set(`PermitRootLogin`, string(sshdata.RootLoginProhibitPassword))
 		rootValue = sshdata.RootLoginProhibitPassword
 		rootAdjusted = true

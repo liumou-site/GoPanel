@@ -2,6 +2,7 @@ package storeinstalled
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -53,7 +54,7 @@ func TestStoreInstalledLifecycle(t *testing.T) {
 		t.Fatalf("更新状态失败: %v", err)
 	}
 	got, err := repo.GetBy(&storedata.InstalledQueryRequest{ID: &inst.Id})
-	if err != nil || got.Status != "installed" {
+	if err != nil || strings.Compare(got.Status, "installed") != 0 {
 		t.Fatalf("状态未更新: %+v %v", got, err)
 	}
 
@@ -89,7 +90,7 @@ func TestStoreInstalledKeywordFilter(t *testing.T) {
 
 	kw := "cadd"
 	got, total, err := repo.List(&storedata.InstalledQueryRequest{Page: 1, Size: 10, Keyword: kw})
-	if err != nil || total != 1 || len(got) != 1 || got[0].Ident != "caddy" {
+	if err != nil || total != 1 || len(got) != 1 || strings.Compare(got[0].Ident, "caddy") != 0 {
 		t.Fatalf("按标识模糊筛选异常: total=%d rows=%+v err=%v", total, got, err)
 	}
 
@@ -140,7 +141,7 @@ func TestStoreInstalledFilterQuery(t *testing.T) {
 			Page: 1, Size: 10, Category: c.query.Category, Type: c.query.Type,
 			Author: c.query.Author, Keyword: c.query.Keyword,
 		})
-		if err != nil || total != 1 || len(got) != 1 || got[0].Ident != c.want {
+		if err != nil || total != 1 || len(got) != 1 || strings.Compare(got[0].Ident, c.want) != 0 {
 			t.Fatalf("%s 筛选异常: total=%d rows=%+v err=%v", c.name, total, got, err)
 		}
 	}
@@ -179,7 +180,7 @@ func TestUpdateAppMetaSkipsEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取失败: %v", err)
 	}
-	if got.Summary != "关系型数据库" || got.Author != "官方" {
+	if strings.Compare(got.Summary, "关系型数据库") != 0 || strings.Compare(got.Author, "官方") != 0 {
 		t.Fatalf("空值不该覆盖已有副本: summary=%q author=%q", got.Summary, got.Author)
 	}
 
@@ -188,7 +189,7 @@ func TestUpdateAppMetaSkipsEmpty(t *testing.T) {
 		t.Fatalf("全空回填应幂等无操作: %v", err)
 	}
 	got, err = repo.GetBy(&storedata.InstalledQueryRequest{ID: &inst.Id})
-	if err != nil || got.Category != "数据库" {
+	if err != nil || strings.Compare(got.Category, "数据库") != 0 {
 		t.Fatalf("全空回填不应改动数据: category=%q err=%v", got.Category, err)
 	}
 }

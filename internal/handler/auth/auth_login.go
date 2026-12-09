@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
@@ -147,13 +148,13 @@ func (h *Handler) Login(c *gin.Context) {
 	})
 	h.session.SetUser(c.Request, u.Username, u)
 	token := h.tokens.Issue(u.Username)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		response.ServerError(c, "登录令牌生成失败")
 		return
 	}
 	// 登录成功回写安全入口 Cookie（1Panel 同款），后续请求可免头校验
 	if safeentry.SafeEntry.Enabled() {
-		if entry := safeentry.SafeEntry.Path(); entry != `` {
+		if entry := safeentry.SafeEntry.Path(); strings.Compare(entry, ``) != 0 {
 			setEntranceCookie(c, entry, h.cfg.Server.CookieSecure)
 		}
 	}

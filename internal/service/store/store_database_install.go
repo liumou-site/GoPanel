@@ -60,7 +60,7 @@ func (s *StoreService) resolveStoreDatabases(spec *StoreAppSpec, forms []StoreAp
 	for i, group := range spec.Databases {
 		var form *StoreApplyDatabase
 		for j := range forms {
-			if forms[j].Index == i && forms[j].InstanceUuid != `` {
+			if forms[j].Index == i && strings.Compare(forms[j].InstanceUuid, ``) != 0 {
 				form = &forms[j]
 				break
 			}
@@ -81,7 +81,7 @@ func (s *StoreService) resolveStoreDatabases(spec *StoreAppSpec, forms []StoreAp
 
 // resolveOneStoreDatabase 解析单组关联：未选实例时按 required 语义处理。
 func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, group *StoreDatabase, form *StoreApplyDatabase) (*storeDatabaseResolve, error) {
-	if form == nil || form.InstanceUuid == `` {
+	if form == nil || strings.Compare(form.InstanceUuid, ``) == 0 {
 		if group.Required {
 			return nil, fmt.Errorf(`该应用需要关联数据库（%s），请选择「数据库管理」中的已有实例`,
 				strings.Join(group.Types, ` / `))
@@ -102,7 +102,7 @@ func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, group *StoreD
 	// Redis/valkey 实例没有库与账号概念（逻辑库 0-15 不需要创建、ACL 不在面板
 	// 管理范围）：不建库不建号，应用直接用实例的访问密码（requirepass）连接，
 	// 因此仅注入 host / port / password 三个槽位
-	if databasemodel.NormalizeType(instance.Type) == databasemodel.TypeRedis {
+	if strings.Compare(databasemodel.NormalizeType(instance.Type), databasemodel.TypeRedis) == 0 {
 		password, err := dbservice.Svc.DecryptInstancePassword(instance)
 		if err != nil {
 			return nil, err
@@ -127,18 +127,18 @@ func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, group *StoreD
 		}, nil
 	}
 	name := strings.TrimSpace(form.Name)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = StoreDatabaseDefaultName(spec, group)
 	}
 	if !storeDBNamePattern.MatchString(name) {
 		return nil, fmt.Errorf(`数据库名 %q 不合法（仅允许字母、数字、下划线，最长 64 字符）`, name)
 	}
 	username := strings.TrimSpace(form.Username)
-	if username == `` {
+	if strings.Compare(username, ``) == 0 {
 		// 应用在 [database] 声明了默认用户名时优先采用（如 ipam-go 固定 ipam），
 		// 未声明才随机生成；前端安装表单会按同一规则预填该默认值
 		username = StoreDatabaseDefaultUser(group)
-		if username == `` {
+		if strings.Compare(username, ``) == 0 {
 			if username, err = randomStoreDBUser(spec.Ident); err != nil {
 				return nil, err
 			}
@@ -159,7 +159,7 @@ func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, group *StoreD
 		}
 	}
 	password := strings.TrimSpace(form.Password)
-	if password == `` {
+	if strings.Compare(password, ``) == 0 {
 		if password, err = randomStoreSecret(16); err != nil {
 			return nil, fmt.Errorf(`生成随机密码失败: %w`, err)
 		}
@@ -198,7 +198,7 @@ func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, group *StoreD
 // extra_hosts 的 host-gateway 映射，应用容器经宿主机网关访问实例映射端口；
 // 要求实例端口映射到 0.0.0.0 或网关地址，宿主机实例需监听非回环地址）
 func storeInstanceHost(instance *databasemodel.Database) string {
-	if instance.From == databasemodel.FromRemote {
+	if strings.Compare(instance.From, databasemodel.FromRemote) == 0 {
 		return instance.Address
 	}
 	return `host.docker.internal`
@@ -234,7 +234,7 @@ func randomStoreDBUser(ident string) (string, error) {
 	if len(prefix) > 8 {
 		prefix = prefix[:8]
 	}
-	if prefix == `` {
+	if strings.Compare(prefix, ``) == 0 {
 		prefix = `app`
 	}
 	suffix, err := randomStoreSecret(6)

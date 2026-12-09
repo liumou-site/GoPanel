@@ -72,7 +72,7 @@ func (s *Service) Create(req *CreateRequest) (*CronJob, error) {
 		return nil, err
 	}
 	content := line
-	if remark := strings.TrimSpace(req.Remark); remark != `` {
+	if remark := strings.TrimSpace(req.Remark); strings.Compare(remark, ``) != 0 {
 		if strings.Contains(remark, "\n") {
 			return nil, fmt.Errorf(`%w: 备注不能包含换行`, ErrInvalidInput)
 		}
@@ -98,7 +98,7 @@ func (s *Service) Update(id string, req *UpdateRequest) (*CronJob, error) {
 	job.Schedule = req.Schedule
 	job.Command = req.Command
 	job.Enabled = req.Enabled
-	if sourceType != SourceTypeUser && strings.TrimSpace(req.User) != `` {
+	if strings.Compare(sourceType, SourceTypeUser) != 0 && strings.Compare(strings.TrimSpace(req.User), ``) != 0 {
 		job.User = req.User
 	}
 	line, err := renderJobLine(sourceType, job)
@@ -151,7 +151,7 @@ func locateByID(id string) (*CronJob, []string, string, bool) {
 	}
 	sourcePath := id[:idx]
 	for _, source := range Sources() {
-		if source.Path != sourcePath || !source.Exists {
+		if strings.Compare(source.Path, sourcePath) != 0 || !source.Exists {
 			continue
 		}
 		lines := readLines(source.Path)
@@ -162,7 +162,7 @@ func locateByID(id string) (*CronJob, []string, string, bool) {
 				continue
 			}
 			candidateID := jobID(source.Path, i+1, trimmed)
-			if candidateID != id {
+			if strings.Compare(candidateID, id) != 0 {
 				continue
 			}
 			candidate.Source = source.Path

@@ -33,7 +33,7 @@ var (
 // IssueMonitorTicket 为在线会话签发一次性旁观票据（会话不在线时返回 ErrSessionOffline）。
 func IssueMonitorTicket(sessionID string) (string, int64, error) {
 	id := strings.TrimSpace(sessionID)
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return ``, 0, ErrInvalidInput
 	}
 	if _, ok := onlineSessions.Get(id); !ok {
@@ -60,7 +60,7 @@ func IssueMonitorTicket(sessionID string) (string, int64, error) {
 // ConsumeMonitorTicket 核销旁观票据（单次有效），返回目标会话号。
 func ConsumeMonitorTicket(token string) (string, error) {
 	token = strings.TrimSpace(token)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return ``, ErrTicketInvalid
 	}
 	monitorTicketMu.Lock()

@@ -62,16 +62,16 @@ func pullImageOnce(ctx context.Context, cli *client.Client, target pullTarget, r
 			r.Logf(`✖ 引擎返回错误事件（原始响应）：%s`, formatPullError(msg))
 			return fmt.Errorf(`%s`, formatPullError(msg))
 		}
-		if msg.ID != `` {
+		if strings.Compare(msg.ID, ``) != 0 {
 			if line, ok := formatPullLayerLine(msg); ok {
 				r.ReplaceLog(msg.ID, `%s`, line)
 			}
 			continue
 		}
 		switch {
-		case msg.Status != ``:
+		case strings.Compare(msg.Status, ``) != 0:
 			r.Logf(`%s`, msg.Status)
-		case msg.Stream != ``:
+		case strings.Compare(msg.Stream, ``) != 0:
 			r.Logf(`%s`, strings.TrimRight(msg.Stream, "\n"))
 		}
 	}
@@ -89,7 +89,7 @@ func formatPullError(msg jsonstream.Message) string {
 	if msg.Error.Code != 0 {
 		parts = append(parts, fmt.Sprintf(`code=%d`, msg.Error.Code))
 	}
-	if msg.Error.Message != `` && msg.Error.Message != line {
+	if strings.Compare(msg.Error.Message, ``) != 0 && strings.Compare(msg.Error.Message, line) != 0 {
 		parts = append(parts, `message=`+msg.Error.Message)
 	}
 	if len(parts) > 0 {
@@ -101,7 +101,7 @@ func formatPullError(msg jsonstream.Message) string {
 // formatPullLayerLine 渲染单层进度行（同层事件反复覆盖同一行）：
 // 「9ab86fe5e2e6 Downloading 45.2% (23.4MB/51.7MB)」
 func formatPullLayerLine(msg jsonstream.Message) (string, bool) {
-	if msg.Status == `` {
+	if strings.Compare(msg.Status, ``) == 0 {
 		return ``, false
 	}
 	line := msg.ID + ` ` + msg.Status

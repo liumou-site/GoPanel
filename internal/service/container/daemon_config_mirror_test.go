@@ -7,6 +7,7 @@ package container
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -23,7 +24,7 @@ func TestNormalizeMirrorURL(t *testing.T) {
 		{`   `, ``},
 	}
 	for _, tc := range cases {
-		if got := normalizeMirrorURL(tc.in); got != tc.want {
+		if got := normalizeMirrorURL(tc.in); strings.Compare(got, tc.want) != 0 {
 			t.Fatalf("normalizeMirrorURL(%q)=%q，期望 %q", tc.in, got, tc.want)
 		}
 	}
@@ -39,7 +40,7 @@ func TestNormalizeMirrorList(t *testing.T) {
 		t.Fatalf("normalizeMirrorList=%v，期望 %v", got, want)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if strings.Compare(got[i], want[i]) != 0 {
 			t.Fatalf("normalizeMirrorList=%v，期望 %v", got, want)
 		}
 	}
@@ -65,10 +66,10 @@ func TestRegistryMirrorsItemIgnoresTrailingSlash(t *testing.T) {
 		registryMirror: []string{`https://mirror.example`},
 	}
 	it := registryMirrorsItem(&DaemonConfig{RegistryMirrors: []string{`https://mirror.example/`}}, facts)
-	if it.Status != StatusActive {
+	if strings.Compare(it.Status, StatusActive) != 0 {
 		t.Fatalf("仅结尾斜杠不同应视为已生效: %+v", it)
 	}
-	if it.Configured != `https://mirror.example` {
+	if strings.Compare(it.Configured, `https://mirror.example`) != 0 {
 		t.Fatalf("配置值应归一化展示: %+v", it)
 	}
 }
@@ -77,7 +78,7 @@ func TestRegistryMirrorsItemIgnoresTrailingSlash(t *testing.T) {
 func TestValidateRegistryMirrors(t *testing.T) {
 	t.Run(`合法并归一化`, func(t *testing.T) {
 		got, err := validateRegistryMirrors([]string{`https://a.example/`})
-		if err != nil || len(got) != 1 || got[0] != `https://a.example` {
+		if err != nil || len(got) != 1 || strings.Compare(got[0], `https://a.example`) != 0 {
 			t.Fatalf("got=%v err=%v", got, err)
 		}
 	})
@@ -96,7 +97,7 @@ func TestValidateRegistryMirrors(t *testing.T) {
 		if err == nil {
 			t.Fatal("同源异写应被拦下")
 		}
-		if berrors.CodeOf(err) != berrors.CodeDockerDaemonConfigInvalid {
+		if strings.Compare(string(berrors.CodeOf(err)), string(berrors.CodeDockerDaemonConfigInvalid)) != 0 {
 			t.Fatalf("应为 INVALID 错误码，实际 %v", berrors.CodeOf(err))
 		}
 	})
@@ -121,7 +122,7 @@ func TestValidateDaemonInputConflictCoded(t *testing.T) {
 	if err == nil {
 		t.Fatal("地址池与 bip 同时配置应被拦下")
 	}
-	if berrors.CodeOf(err) != berrors.CodeDockerDaemonConfigConflict {
+	if strings.Compare(string(berrors.CodeOf(err)), string(berrors.CodeDockerDaemonConfigConflict)) != 0 {
 		t.Fatalf("应为 CONFLICT 错误码，实际 %v", berrors.CodeOf(err))
 	}
 }

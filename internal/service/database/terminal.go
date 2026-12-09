@@ -94,7 +94,7 @@ func ConsumeTerminalTicket(token string) (*terminalParams, error) {
 // 票据里带着明文密码，因此无论校验成败都会从表里摘掉，不留二次可用窗口。
 func ConsumeTerminalTicketFull(token string) (*terminalParams, string, error) {
 	token = strings.TrimSpace(token)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return nil, ``, ErrTerminalTicketInvalid
 	}
 	terminalTicketMu.Lock()
@@ -140,7 +140,7 @@ var shellCandidates = []string{`/bin/bash`, `/bin/sh`, `/usr/bin/bash`, `/usr/bi
 // terminalShell 返回宿主机侧可用的实例 Shell。
 func terminalShell() string {
 	for _, p := range shellCandidates {
-		if gcsexec.LookPath(p) != `` {
+		if strings.Compare(gcsexec.LookPath(p), ``) != 0 {
 			return p
 		}
 	}
@@ -150,7 +150,7 @@ func terminalShell() string {
 // shell 容器内可用的实例 Shell（镜像未必有 bash，sh 最稳）。
 func (p *terminalParams) shell() string {
 	for _, name := range []string{`bash`, `sh`} {
-		if gcsexec.LookPath(name) != `` {
+		if strings.Compare(gcsexec.LookPath(name), ``) != 0 {
 			return name
 		}
 	}
@@ -172,7 +172,7 @@ func (s *Service) BuildTerminalParams(item *database.Database) (*terminalParams,
 		From:      item.From,
 		ShellPath: terminalShell(),
 	}
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		// 容器内客户端随镜像自带（版本与实例一致），凭据走 exec 环境变量
 		p.Container = item.Address
 		p.CliPath = containerCliName(dbType)

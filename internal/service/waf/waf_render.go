@@ -26,7 +26,7 @@ func (e errInvalid) Error() string { return string(e) }
 func (s *Service) RenderGlobalConf(p wafdata.RenderGlobalConfParams, wafRoot string) string {
 	// wafRoot 为容器内逻辑根（docker 形态，约定 /waf）；空 = 原生形态沿用相对路径
 	auditPath, crsPath, customPath := auditDir(), crsDir(), customConfPath()
-	if wafRoot != `` {
+	if strings.Compare(wafRoot, ``) != 0 {
 		auditPath = wafRoot + `/audit`
 		crsPath = wafRoot + `/crs`
 		customPath = wafRoot + `/custom.conf`
@@ -34,20 +34,20 @@ func (s *Service) RenderGlobalConf(p wafdata.RenderGlobalConfParams, wafRoot str
 	var sb strings.Builder
 	sb.WriteString("# GoPanel WAF 全局规则（coraza-nginx，由面板生成，请勿手改）\n")
 	sb.WriteString("# 生效：规则文件 → nginx -t → reload；站点级开关见面板「WAF - 站点」\n")
-	if p.Enabled == wafdata.FlagOff {
+	if strings.Compare(p.Enabled, wafdata.FlagOff) == 0 {
 		sb.WriteString("# 全局 WAF 已关闭（引擎不注入，所有站点放行）\n")
 		return sb.String()
 	}
-	if p.Mode == wafdata.ModeBlock {
+	if strings.Compare(p.Mode, wafdata.ModeBlock) == 0 {
 		sb.WriteString("SecRuleEngine On\n")
 	} else {
 		sb.WriteString("SecRuleEngine DetectionOnly\n")
 	}
-	if p.RequestBody == wafdata.FlagOn {
+	if strings.Compare(p.RequestBody, wafdata.FlagOn) == 0 {
 		sb.WriteString("SecRequestBodyAccess On\n")
 		sb.WriteString("SecRequestBodyLimit 131072\n")
 	}
-	if p.AuditEnabled == wafdata.FlagOn {
+	if strings.Compare(p.AuditEnabled, wafdata.FlagOn) == 0 {
 		sb.WriteString("SecAuditEngine RelevantOnly\n")
 		sb.WriteString("SecAuditLogType Concurrent\n")
 		fmt.Fprintf(&sb, "SecAuditLogStorageDir %s\n", auditPath)
@@ -56,7 +56,7 @@ func (s *Service) RenderGlobalConf(p wafdata.RenderGlobalConfParams, wafRoot str
 	// 默认处置：检测模式下命中只记日志不拦截
 	sb.WriteString("SecDefaultAction \"phase:2,log,auditlog,pass\"\n")
 	// OWASP CRS（Include 支持文件与通配模式）
-	if p.CrsEnabled == wafdata.FlagOn {
+	if strings.Compare(p.CrsEnabled, wafdata.FlagOn) == 0 {
 		crs := crsPath
 		sb.WriteString("\n# ---- OWASP Core Rule Set ----\n")
 		fmt.Fprintf(&sb, "Include %s/crs-setup.conf\n", crs)
@@ -80,10 +80,10 @@ func RenderCustomConf(rules []wafdata.WafCustomRule) string {
 	}
 	for _, r := range rules {
 		rule := strings.TrimSpace(r.Rule)
-		if rule == `` {
+		if strings.Compare(rule, ``) == 0 {
 			continue
 		}
-		if r.Enabled == wafdata.FlagOn {
+		if strings.Compare(r.Enabled, wafdata.FlagOn) == 0 {
 			fmt.Fprintf(&sb, "# %s\n%s\n", commentOf(r.Name), rule)
 		} else {
 			fmt.Fprintf(&sb, "# %s（已禁用）\n# %s\n", commentOf(r.Name), strings.ReplaceAll(rule, "\n", "\n# "))
@@ -104,11 +104,11 @@ func commentOf(name string) string {
 // nginxBinary 探测 nginx 系服务二进制（nginx / openresty）。
 func nginxBinary() string {
 	for _, name := range []string{`nginx`, `openresty`} {
-		if p := gcsexec.LookPath(name); p != `` {
+		if p := gcsexec.LookPath(name); strings.Compare(p, ``) != 0 {
 			return p
 		}
 		for _, dir := range []string{`/usr/sbin`, `/usr/local/bin`, `/usr/local/sbin`, `/usr/sbin`} {
-			if gcsexec.LookPath(dir+`/`+name) != `` {
+			if strings.Compare(gcsexec.LookPath(dir+`/`+name), ``) != 0 {
 				return dir + `/` + name
 			}
 		}
@@ -121,7 +121,7 @@ func nginxBinary() string {
 func (s *Service) Reload(kind string) error {
 	// 容器形态：容器内检查 + 重载（openresty 命令缺失回退 nginx，与
 	// webserver 的容器分派同口径）。原生形态走下方本机链路。
-	if nginxBinary() == `` {
+	if strings.Compare(nginxBinary(), ``) == 0 {
 		t := resolveEngineTarget()
 		if t == nil {
 			return errInvalid(`未检测到运行的 nginx/openresty 服务（原生或容器）`)
@@ -135,7 +135,7 @@ func (s *Service) Reload(kind string) error {
 		return containerReload(t.container, t.kind)
 	}
 	bin := nginxBinary()
-	if bin == `` {
+	if strings.Compare(bin, ``) == 0 {
 		return errInvalid(`未检测到 nginx/openresty 二进制`)
 	}
 	if res := gcsexec.Run(10, bin, `-t`); res.Err != nil {

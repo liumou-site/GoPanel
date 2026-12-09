@@ -120,7 +120,7 @@ func (m *Database) ApplyDefaults() {
 	case FromHost:
 		// 宿主机安装：默认经本机回环地址连接；若该地址 TCP 免密失败，
 		// 纳管流程会自动改为探测到的本机 unix socket 路径（以 / 开头）。
-		if m.Address == `` {
+		if strings.Compare(m.Address, ``) == 0 {
 			m.Address = `127.0.0.1`
 		}
 	case ``:
@@ -129,7 +129,7 @@ func (m *Database) ApplyDefaults() {
 	if m.Timeout == 0 {
 		m.Timeout = 30
 	}
-	if m.InitialDB == `` {
+	if strings.Compare(m.InitialDB, ``) == 0 {
 		switch m.Type {
 		case TypePostgresql:
 			m.InitialDB = `postgres`

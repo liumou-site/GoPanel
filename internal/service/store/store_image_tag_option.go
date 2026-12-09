@@ -23,7 +23,7 @@ func storeImageTagOptionKeys(spec *StoreAppSpec) []string {
 	}
 	declared := make(map[string]bool, len(spec.Options))
 	for _, opt := range spec.Options {
-		if key := strings.TrimSpace(opt.Key); key != `` {
+		if key := strings.TrimSpace(opt.Key); strings.Compare(key, ``) != 0 {
 			declared[key] = true
 		}
 	}
@@ -58,7 +58,7 @@ func storeImageTagVarName(image string) (string, bool) {
 		return ``, false
 	}
 	name := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(tag, `${`), `}`))
-	if name == `` || strings.ContainsAny(name, `${}`) {
+	if strings.Compare(name, ``) == 0 || strings.ContainsAny(name, `${}`) {
 		return ``, false
 	}
 	return name, true
@@ -75,13 +75,13 @@ func applyStoreImageTagVars(spec *StoreAppSpec, vars map[string]string, channel,
 		return
 	}
 	tag := storeChannelRollingTag(spec, channel) // 开发版等滚动标签优先
-	if tag == `` {
+	if strings.Compare(tag, ``) == 0 {
 		tag = strings.TrimSpace(version)
 	}
-	if tag == `` {
+	if strings.Compare(tag, ``) == 0 {
 		tag = vars[builtinStoreVarPrefix+`APP_VERSION`] // 回退应用注册版本
 	}
-	if tag == `` {
+	if strings.Compare(tag, ``) == 0 {
 		return
 	}
 	for _, key := range keys {

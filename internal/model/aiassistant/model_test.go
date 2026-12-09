@@ -1,6 +1,9 @@
 package aiassistant
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func boolPtr(v bool) *bool { return &v }
 
@@ -43,11 +46,11 @@ func TestConfigStoreCloneIsDeep(t *testing.T) {
 	second := &AiConfig{ID: "b"}
 	store := &ConfigStore{ActiveID: "b", Items: []*AiConfig{first, nil, second}}
 	clone := store.Clone()
-	if clone == store || clone.ActiveID != "b" || len(clone.Items) != 2 {
+	if clone == store || strings.Compare(clone.ActiveID, "b") != 0 || len(clone.Items) != 2 {
 		t.Fatalf("Clone() = %+v", clone)
 	}
 	clone.Items[0].ID = "changed"
-	if first.ID != "a" {
+	if strings.Compare(first.ID, "a") != 0 {
 		t.Fatal("Clone 必须是深拷贝：修改副本影响了源")
 	}
 	clone.Items = append(clone.Items, &AiConfig{ID: "c"})

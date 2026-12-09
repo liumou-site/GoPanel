@@ -62,13 +62,13 @@ func CommandRuleSave(in *bastiondata.CommandRule) (*bastiondata.CommandRule, err
 		return nil, berrors.ErrInvalidInput
 	}
 	in.Normalize()
-	if in.Cmd == `` {
+	if strings.Compare(in.Cmd, ``) == 0 {
 		return nil, berrors.ErrInvalidInput
 	}
 	if !bastiondata.ValidMatch(in.Match) {
 		return nil, berrors.ErrInvalidInput
 	}
-	if in.Match == bastiondata.MatchRegex {
+	if strings.Compare(in.Match, bastiondata.MatchRegex) == 0 {
 		if _, err := regexp.Compile(in.Cmd); err != nil {
 			return nil, errors.New(`正则表达式无效：` + err.Error())
 		}
@@ -142,7 +142,7 @@ func CommandHitList(q *bastiondata.CommandQuery) ([]*bastiondata.CommandHit, int
 
 // CommandHitBySession 某会话的命令流水（会话详情回看）。
 func CommandHitBySession(sessionID string) ([]*bastiondata.CommandHit, error) {
-	if strings.TrimSpace(sessionID) == `` {
+	if strings.Compare(strings.TrimSpace(sessionID), ``) == 0 {
 		return nil, berrors.ErrInvalidInput
 	}
 	return cmdrepo.New().SessionHits(sessionID, 0)

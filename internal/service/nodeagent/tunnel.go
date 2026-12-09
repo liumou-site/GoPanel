@@ -108,20 +108,20 @@ func (s *Service) tunnelLoop(stop <-chan struct{}) {
 		delay = tunnelRetryBase
 
 		apiKey, nodeUuid, err := s.currentAPIKey()
-		if err != nil || apiKey == `` || nodeUuid == `` {
+		if err != nil || strings.Compare(apiKey, ``) == 0 || strings.Compare(nodeUuid, ``) == 0 {
 			if err != nil {
 				logger.Warn(`节点隧道读取接入凭据失败`,
 					zap.String(`node_uuid`, nodeUuid), zap.Error(err))
 			} else {
 				logger.Debug(`节点隧道等待接入凭据`,
-					zap.String(`node_uuid`, nodeUuid), zap.Bool(`api_key`, apiKey != ``))
+					zap.String(`node_uuid`, nodeUuid), zap.Bool(`api_key`, strings.Compare(apiKey, ``) != 0))
 			}
 			s.closeTunnel()
 			delay = tunnelScanInterval
 			continue
 		}
 		master, err := s.Master()
-		if err != nil || master == `` {
+		if err != nil || strings.Compare(master, ``) == 0 {
 			if err != nil {
 				logger.Warn(`节点隧道读取主节点地址失败`, zap.Error(err))
 			} else {
@@ -195,20 +195,20 @@ func (s *Service) tunnelLoop(stop <-chan struct{}) {
 // 连接顶掉真实子节点，必须跳过。
 func (s *Service) isSelfMaster(master string) bool {
 	u, err := url.Parse(strings.TrimSpace(master))
-	if err != nil || u.Host == `` {
+	if err != nil || strings.Compare(u.Host, ``) == 0 {
 		return false
 	}
 	port := u.Port()
-	if port == `` {
+	if strings.Compare(port, ``) == 0 {
 		return false
 	}
 	s.tunnelMu.Lock()
 	localPort := s.port
 	s.tunnelMu.Unlock()
-	if port != itoa(localPort) {
+	if strings.Compare(port, itoa(localPort)) != 0 {
 		return false
 	}
-	if host := u.Hostname(); host == `localhost` {
+	if host := u.Hostname(); strings.EqualFold(host, `localhost`) {
 		return true
 	} else if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
 		return true
@@ -228,7 +228,7 @@ func nextBackoff(current time.Duration) time.Duration {
 // tunnelWSURL 把主节点 http(s) 地址规整为隧道 WS 地址。
 func tunnelWSURL(master string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(master))
-	if err != nil || u.Host == `` {
+	if err != nil || strings.Compare(u.Host, ``) == 0 {
 		return ``, berrors.ErrInvalidInput
 	}
 	switch strings.ToLower(u.Scheme) {

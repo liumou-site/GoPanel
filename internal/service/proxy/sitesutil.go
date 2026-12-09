@@ -20,7 +20,7 @@ import (
 
 // servicemgrConfig 取目标服务的配置总览（native / docker 两形态）。
 func servicemgrConfig(target *websvcsrv.Target) *servicemgrdata.ConfigInfo {
-	if target.RunMode == `docker` {
+	if strings.Compare(target.RunMode, `docker`) == 0 {
 		if st := servicemgr.Svc.StatusWithSelection(target.Kind, target.ContainerID); st != nil {
 			return st.Config
 		}
@@ -36,7 +36,7 @@ func servicemgrConfig(target *websvcsrv.Target) *servicemgrdata.ConfigInfo {
 func hostSiteDirs(cfg *servicemgrdata.ConfigInfo) []string {
 	out := []string{}
 	for _, d := range cfg.SiteDirs {
-		if d.HostPath != `` {
+		if strings.Compare(d.HostPath, ``) != 0 {
 			out = append(out, d.HostPath)
 		}
 	}
@@ -46,11 +46,11 @@ func hostSiteDirs(cfg *servicemgrdata.ConfigInfo) []string {
 // resolveHostPath 把站点来源路径（容器内逻辑路径 / 宿主机路径）映射为宿主机路径。
 func resolveHostPath(cfg *servicemgrdata.ConfigInfo, source string) string {
 	source = strings.TrimSpace(source)
-	if source == `` {
+	if strings.Compare(source, ``) == 0 {
 		return ``
 	}
 	for _, d := range cfg.SiteDirs {
-		if d.Path != `` && strings.HasPrefix(source, d.Path+`/`) {
+		if strings.Compare(d.Path, ``) != 0 && strings.HasPrefix(source, d.Path+`/`) {
 			return filepath.Join(d.HostPath, strings.TrimPrefix(source, d.Path+`/`))
 		}
 	}
@@ -78,16 +78,16 @@ func refreshScannedFields(m *proxydata.ReverseProxy, site *servicemgrdata.SiteIn
 	siteDir := firstNonEmptyItem(site.Roots)
 	siteType := siteTypeOf(site)
 	changed := false
-	if m.Domain != domain {
+	if strings.Compare(m.Domain, domain) != 0 {
 		m.Domain, changed = domain, true
 	}
 	if m.ListenPort != port {
 		m.ListenPort, changed = port, true
 	}
-	if m.SiteDir != siteDir {
+	if strings.Compare(m.SiteDir, siteDir) != 0 {
 		m.SiteDir, changed = siteDir, true
 	}
-	if m.Type != siteType {
+	if strings.Compare(m.Type, siteType) != 0 {
 		m.Type, changed = siteType, true
 	}
 	return changed
@@ -128,7 +128,7 @@ func siteFileName(hostPath string) string {
 // uniqueSiteName 生成不与既有站点重名的名称（重名追加序号，避免渲染文件互相覆盖）。
 func uniqueSiteName(s *Service, base string) string {
 	base = strings.TrimSpace(base)
-	if base == `` {
+	if strings.Compare(base, ``) == 0 {
 		base = `site`
 	}
 	name := base
@@ -154,7 +154,7 @@ func firstPort(listens []string) int {
 // firstNonEmptyItem 取首个非空项。
 func firstNonEmptyItem(items []string) string {
 	for _, item := range items {
-		if strings.TrimSpace(item) != `` {
+		if strings.Compare(strings.TrimSpace(item), ``) != 0 {
 			return item
 		}
 	}

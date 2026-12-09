@@ -208,7 +208,7 @@ func splitIdents(raw string) []string {
 	seen := make(map[string]struct{}, 16)
 	for _, item := range strings.Split(raw, `,`) {
 		item = strings.TrimSpace(item)
-		if item == `` || len(item) > 160 {
+		if strings.Compare(item, ``) == 0 || len(item) > 160 {
 			continue
 		}
 		if _, dup := seen[item]; dup {

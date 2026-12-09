@@ -3,6 +3,7 @@ package container
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -13,7 +14,7 @@ import (
 
 func TestNormalizeSyncImages(t *testing.T) {
 	got, err := normalizeSyncImages([]string{` app:1 `, `app:1`, `nginx:1.27`})
-	if err != nil || len(got) != 2 || got[0] != `app:1` {
+	if err != nil || len(got) != 2 || strings.Compare(got[0], `app:1`) != 0 {
 		t.Fatalf(`归一化失败: got=%v err=%v`, got, err)
 	}
 	for _, bad := range [][]string{nil, {`https://h/app:1`}} {
@@ -21,8 +22,31 @@ func TestNormalizeSyncImages(t *testing.T) {
 			t.Fatalf(`应拒绝非法镜像列表 %v`, bad)
 		}
 	}
-	if a := imageSyncResource(`a`, `b`, []string{`x`}); a == imageSyncResource(`a`, `c`, []string{`x`}) {
+	if a := imageSyncResource(`a`, `b`, []string{`x`}); strings.Compare(a, imageSyncResource(`a`, `c`, []string{`x`})) == 0 {
 		t.Fatal(`不同目标的防重入键不应相同`)
+	}
+}
+
+// TestSyncImagesOptionsJSONBinding 前端提交 snake_case 请求体，字段必须绑定到
+// 对应端点（历史上无 json tag 导致双端点皆空、回落同一默认引擎而误报
+// 「源引擎与目标引擎不能相同」）。
+func TestSyncImagesOptionsJSONBinding(t *testing.T) {
+	body := `{"images":["postgres:19.0"],"from_endpoint":"unix:///run/kiri/docker.sock","to_endpoint":"unix:///var/run/docker.sock"}`
+	var opts SyncImagesOptions
+	if err := json.Unmarshal([]byte(body), &opts); err != nil {
+		t.Fatalf(`请求体解析失败: %v`, err)
+	}
+	if strings.Compare(opts.FromEndpoint, `unix:///run/kiri/docker.sock`) != 0 {
+		t.Fatalf(`源端点绑定错误: %q`, opts.FromEndpoint)
+	}
+	if strings.Compare(opts.ToEndpoint, `unix:///var/run/docker.sock`) != 0 {
+		t.Fatalf(`目标端点绑定错误: %q`, opts.ToEndpoint)
+	}
+	if strings.Compare(opts.FromEndpoint, opts.ToEndpoint) == 0 {
+		t.Fatal(`源与目标端点应不同`)
+	}
+	if len(opts.Images) != 1 || strings.Compare(opts.Images[0], `postgres:19.0`) != 0 {
+		t.Fatalf(`镜像列表绑定错误: %v`, opts.Images)
 	}
 }
 
@@ -36,7 +60,7 @@ func TestSyncImageArchiveRoutes(t *testing.T) {
 	})
 	dst.handle(`POST`, `/images/load`, func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
-		if err != nil || string(body) != archive {
+		if err != nil || strings.Compare(string(body), archive) != 0 {
 			t.Errorf(`目标端收到的归档不符: %q err=%v`, string(body), err)
 		}
 		_, _ = w.Write([]byte(`{"stream":"Loaded image: app:1\n"}`))
@@ -58,12 +82,12 @@ func TestSyncImageArchiveRoutes(t *testing.T) {
 	}
 	foundGet, foundLoad := false, false
 	for _, req := range src.recorded() {
-		if req.Method == http.MethodGet && strings.HasPrefix(req.Path, `/images/get`) {
+		if strings.Compare(req.Method, http.MethodGet) == 0 && strings.HasPrefix(req.Path, `/images/get`) {
 			foundGet = true
 		}
 	}
 	for _, req := range dst.recorded() {
-		if req.Method == http.MethodPost && strings.HasPrefix(req.Path, `/images/load`) {
+		if strings.Compare(req.Method, http.MethodPost) == 0 && strings.HasPrefix(req.Path, `/images/load`) {
 			foundLoad = true
 		}
 	}

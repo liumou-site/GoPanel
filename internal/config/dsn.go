@@ -11,11 +11,11 @@ import (
 // （用于日志展示）；端口优先级：host 中已携带的端口 > DB.Port（GOPANEL_DB_PORT / DB_PORT）。
 func (d DB) Endpoint() string {
 	host := strings.TrimSpace(d.Host)
-	if addrHost, addrPort, ok := splitHostPort(host); ok && addrPort != "" {
+	if addrHost, addrPort, ok := splitHostPort(host); ok && strings.Compare(addrPort, "") != 0 {
 		return addrHost + ":" + addrPort
 	}
 	if d.Port > 0 {
-		if host == "" {
+		if strings.Compare(host, "") == 0 {
 			host = "127.0.0.1"
 		}
 		return host + ":" + strconv.Itoa(d.Port)
@@ -27,14 +27,14 @@ func (d DB) Endpoint() string {
 // （构建 DSN 时使用）：host 自带端口 > GOPANEL_DB_PORT > 类型默认端口。
 func (d DB) EndpointWithDefault() string {
 	addr := d.Endpoint()
-	if _, port, ok := splitHostPort(addr); ok && port != "" {
+	if _, port, ok := splitHostPort(addr); ok && strings.Compare(port, "") != 0 {
 		return addr
 	}
 	fallback := d.DefaultPort()
 	if fallback == 0 {
 		return addr
 	}
-	if addr == "" {
+	if strings.Compare(addr, "") == 0 {
 		addr = "127.0.0.1"
 	}
 	return addr + ":" + strconv.Itoa(fallback)
@@ -55,7 +55,7 @@ func (d DB) DefaultPort() int {
 // splitHostPort 拆分「主机:端口」，兼容 IPv6 的 [::1]:5432 写法。
 func splitHostPort(addr string) (string, string, bool) {
 	addr = strings.TrimSpace(addr)
-	if addr == "" {
+	if strings.Compare(addr, "") == 0 {
 		return "", "", false
 	}
 	if strings.HasPrefix(addr, "[") {

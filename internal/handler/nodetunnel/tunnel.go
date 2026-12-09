@@ -44,7 +44,7 @@ type Handler struct {
 
 // New 创建隧道受理处理器。
 func New(hosts *hostnodesvc.Service, tunnels *nodetunnelsvc.Registry) *Handler {
-	strict := strings.TrimSpace(os.Getenv(EnvStrictIP)) == `1`
+	strict := strings.Compare(strings.TrimSpace(os.Getenv(EnvStrictIP)), `1`) == 0
 	return &Handler{hosts: hosts, tunnels: tunnels, strictIP: strict}
 }
 

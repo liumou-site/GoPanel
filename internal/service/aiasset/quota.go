@@ -27,7 +27,7 @@ type quotaResult struct {
 func (s *Service) queryQuota(r *Resolved) quotaResult {
 	result := quotaResult{}
 	url := quotaURL(r)
-	if url == `` || !strings.HasPrefix(url, `http`) {
+	if strings.Compare(url, ``) == 0 || !strings.HasPrefix(url, `http`) {
 		result.Message = `未配置余额查询接口`
 		return result
 	}
@@ -62,13 +62,13 @@ func (s *Service) queryQuota(r *Resolved) quotaResult {
 
 func quotaURL(r *Resolved) string {
 	base := strings.TrimRight(r.BaseURL, `/`)
-	if raw := strings.TrimSpace(r.QuotaURL); raw != `` {
+	if raw := strings.TrimSpace(r.QuotaURL); strings.Compare(raw, ``) != 0 {
 		if strings.HasPrefix(raw, `http://`) || strings.HasPrefix(raw, `https://`) {
 			return raw
 		}
 		return base + `/` + strings.TrimLeft(raw, `/`)
 	}
-	if base == `` {
+	if strings.Compare(base, ``) == 0 {
 		return ``
 	}
 	return base + `/v1/dashboard/billing/credit_summary`
@@ -100,7 +100,7 @@ func parseQuota(body []byte, result *quotaResult) {
 			result.TotalAvailable = floatOr(raw[`available`], floatOr(raw[`remaining`], 0))
 		}
 	}
-	if result.TotalAvailable == 0 && raw[`object`] == `account` {
+	if obj, _ := raw[`object`].(string); result.TotalAvailable == 0 && strings.EqualFold(obj, `account`) {
 		result.TotalAvailable = floatOr(raw[`balance`], 0)
 		result.TotalGranted = floatOr(raw[`total_voucher_balance`], result.TotalGranted)
 		if typ, ok := raw[`type`].(string); ok {

@@ -18,7 +18,7 @@ import (
 // SaveComposeEnv 把编辑后的文本写回编排项目的 .env 文件（项目级）。
 // .env 不存在时自动创建；空文本即清空 .env。
 func (s *Service) SaveComposeEnv(project, content string) (*ComposeEnvView, error) {
-	if strings.TrimSpace(project) == `` {
+	if strings.Compare(strings.TrimSpace(project), ``) == 0 {
 		return nil, fmt.Errorf(`项目名不能为空`)
 	}
 	if err := envfile.Validate(content); err != nil {
@@ -28,7 +28,7 @@ func (s *Service) SaveComposeEnv(project, content string) (*ComposeEnvView, erro
 	if err != nil {
 		return nil, err
 	}
-	if dir == `` {
+	if strings.Compare(dir, ``) == 0 {
 		return nil, fmt.Errorf(`未找到编排项目 %s 的配置文件`, project)
 	}
 	// 统一规范：首次保存时补上说明头（已有说明则原样保留），旧格式无引号值也会被规范化

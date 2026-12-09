@@ -1,6 +1,9 @@
 package registry
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidProtocol(t *testing.T) {
 	for _, v := range []string{ProtocolHTTPS, ProtocolHTTP} {
@@ -16,7 +19,7 @@ func TestValidProtocol(t *testing.T) {
 }
 
 func TestRegistryTableName(t *testing.T) {
-	if got := (Registry{}).TableName(); got != "docker_registry" {
+	if got := (Registry{}).TableName(); strings.Compare(got, "docker_registry") != 0 {
 		t.Fatalf("TableName = %q", got)
 	}
 }

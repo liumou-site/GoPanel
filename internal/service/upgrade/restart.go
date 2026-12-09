@@ -15,6 +15,7 @@ package upgrade
 import (
 	"errors"
 	"os"
+	"strings"
 	"syscall"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -31,7 +32,7 @@ var execSelfHook func(exe string) error
 // Restartable 是否支持进程内自重启（仅 Linux 二进制形态）
 func (s *Service) Restartable() bool {
 	s.init()
-	return s.cfg.GOOS == `linux`
+	return strings.Compare(s.cfg.GOOS, `linux`) == 0
 }
 
 // RestartProcess 原地重启当前进程，返回后函数不再返回调用方。
@@ -61,7 +62,7 @@ func execBinary(exe string) error {
 	if execSelfHook != nil {
 		return execSelfHook(exe)
 	}
-	if exe == `` {
+	if strings.Compare(exe, ``) == 0 {
 		return errors.New(`无法确定程序路径，重启失败`)
 	}
 	logger.UpgradeInfo(`面板即将重启`, zap.String(`exe`, exe), zap.Strings(`argv`, os.Args))

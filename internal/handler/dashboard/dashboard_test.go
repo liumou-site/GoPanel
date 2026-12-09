@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"strings"
 	"testing"
 
 	systemchecksvc "cnb.cool/liumou178/GoPanel/internal/service/systemcheck"
@@ -18,8 +19,8 @@ func TestCheckSummaryOf(t *testing.T) {
 		},
 	}
 	got := checkSummaryOf(overview)
-	if got.Nodes != 3 || got.Failed != 1 || got.MinScore != 60 || got.MinName != "node-b" ||
-		got.Score != 80 || got.Grade != "good" {
+	if got.Nodes != 3 || got.Failed != 1 || got.MinScore != 60 || strings.Compare(got.MinName, "node-b") != 0 ||
+		got.Score != 80 || strings.Compare(got.Grade, "good") != 0 {
 		t.Fatalf("字段映射有误: %+v", got)
 	}
 	if !got.Available {
@@ -37,7 +38,7 @@ func TestCheckSummaryOfNoAvailableNode(t *testing.T) {
 	if got.Available {
 		t.Error("无可用节点时 Available 应保持 false")
 	}
-	if got.Grade != systemchecksvc.GradeUnknown {
+	if strings.Compare(got.Grade, systemchecksvc.GradeUnknown) != 0 {
 		t.Fatalf("Grade = %q，期望 %q", got.Grade, systemchecksvc.GradeUnknown)
 	}
 }

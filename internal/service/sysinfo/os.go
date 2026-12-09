@@ -28,10 +28,10 @@ func osRelease() (name, family string) {
 		family = values[`ID`]
 		// PRETTY_NAME 最完整，缺失时用 NAME + VERSION 拼装
 		name = values[`PRETTY_NAME`]
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			name = trimLabel(values[`NAME`] + ` ` + values[`VERSION`])
 		}
-		if name != `` {
+		if strings.Compare(name, ``) != 0 {
 			return name, family
 		}
 	}
@@ -48,7 +48,7 @@ var cpuModelKeys = []string{`model name`, `Model`, `Hardware`, `cpu model`, `Pro
 func cpuModel() string {
 	for _, line := range readLines(`/proc/cpuinfo`) {
 		key, value, ok := cutKV(line)
-		if !ok || value == `` || isNumeric(value) {
+		if !ok || strings.Compare(value, ``) == 0 || isNumeric(value) {
 			continue
 		}
 		for _, want := range cpuModelKeys {

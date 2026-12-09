@@ -23,7 +23,7 @@ func TestLoginBgImageContentType(t *testing.T) {
 		{"", ""},
 	}
 	for _, tc := range cases {
-		if got := LoginBgImageContentType(tc.name); got != tc.want {
+		if got := LoginBgImageContentType(tc.name); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("LoginBgImageContentType(%q) = %q，期望 %q", tc.name, got, tc.want)
 		}
 	}
@@ -41,7 +41,7 @@ func TestNormalizeLoginBgSource(t *testing.T) {
 		{"javascript:alert(1)", LoginBgSourceURL},
 	}
 	for _, tc := range cases {
-		if got := NormalizeLoginBgSource(tc.in); got != tc.want {
+		if got := NormalizeLoginBgSource(tc.in); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("NormalizeLoginBgSource(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}
@@ -74,7 +74,7 @@ func TestValidateLoginBgURL(t *testing.T) {
 			t.Errorf("ValidateLoginBgURL(%q) 应通过，实际报错: %v", in, err)
 			continue
 		}
-		if got != strings.TrimSpace(in) {
+		if strings.Compare(got, strings.TrimSpace(in)) != 0 {
 			t.Errorf("ValidateLoginBgURL(%q) = %q，期望去空白后原值", in, got)
 		}
 	}
@@ -97,7 +97,7 @@ func TestValidateLoginBgURL(t *testing.T) {
 }
 
 func TestLoginBgImageURL(t *testing.T) {
-	if got := LoginBgImageURL(1700000000); got != "/api/auth/login-bg/image?v=1700000000" {
+	if got := LoginBgImageURL(1700000000); strings.Compare(got, "/api/auth/login-bg/image?v=1700000000") != 0 {
 		t.Fatalf("LoginBgImageURL = %q，期望带缓存戳的匿名地址", got)
 	}
 }

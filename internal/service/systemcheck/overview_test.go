@@ -2,6 +2,7 @@ package systemcheck
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -37,10 +38,10 @@ func resetOverviewCache() {
 func TestAggregateOverviewLocalOnly(t *testing.T) {
 	resetOverviewCache()
 	summary := AggregateOverview(nil)
-	if summary.Total != 1 || summary.Items[0].Kind != NodeKindLocal {
+	if summary.Total != 1 || strings.Compare(summary.Items[0].Kind, NodeKindLocal) != 0 {
 		t.Fatalf(`未注入节点时应只有本机一行: %+v`, summary)
 	}
-	if summary.Grade != GradeUnknown && !summary.Items[0].Status {
+	if strings.Compare(summary.Grade, GradeUnknown) != 0 && !summary.Items[0].Status {
 		t.Fatalf(`本机采集应成功: %+v`, summary.Items[0])
 	}
 }

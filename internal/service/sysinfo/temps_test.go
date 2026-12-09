@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -33,7 +34,7 @@ func writeSensor(t *testing.T, root string, spec hwmonSpec) {
 			t.Fatal(err)
 		}
 	}
-	if spec.device != `` {
+	if strings.Compare(spec.device, ``) != 0 {
 		// device 链接的 basename 即设备名（真实内核里指向 /sys/devices/.../<device>）
 		target := filepath.Join(root, `..`, `devices`, spec.device)
 		if err := os.MkdirAll(target, 0o755); err != nil {
@@ -47,7 +48,7 @@ func writeSensor(t *testing.T, root string, spec hwmonSpec) {
 
 func TestCollectHwmonTemps(t *testing.T) {
 	// 用例需创建 device 符号链接，Windows 普通权限不允许
-	if runtime.GOOS == `windows` {
+	if strings.Compare(runtime.GOOS, `windows`) == 0 {
 		t.Skip("创建符号链接需要特权，Windows 跳过")
 	}
 	root := t.TempDir()
@@ -82,10 +83,10 @@ func TestCollectHwmonTemps(t *testing.T) {
 	if len(temps.Disks) != 2 {
 		t.Fatalf("磁盘温度应 2 块: %+v", temps.Disks)
 	}
-	if temps.Disks[0].Device != `nvme0` || temps.Disks[0].Celsius != 41 || temps.Disks[0].Source != `hwmon` {
+	if strings.Compare(temps.Disks[0].Device, `nvme0`) != 0 || temps.Disks[0].Celsius != 41 || strings.Compare(temps.Disks[0].Source, `hwmon`) != 0 {
 		t.Fatalf("nvme 温度异常: %+v", temps.Disks[0])
 	}
-	if temps.Disks[1].Device != `sda` || temps.Disks[1].Celsius != 38 {
+	if strings.Compare(temps.Disks[1].Device, `sda`) != 0 || temps.Disks[1].Celsius != 38 {
 		t.Fatalf("sda 温度异常: %+v", temps.Disks[1])
 	}
 }

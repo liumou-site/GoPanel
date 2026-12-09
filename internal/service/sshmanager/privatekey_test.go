@@ -50,7 +50,7 @@ func TestGenerateKeyPairUsesOpenSSHFormat(t *testing.T) {
 			t.Fatalf("%s 生成失败: %v", c.kind, err)
 		}
 		block, _ := pem.Decode([]byte(gen.PrivateKey))
-		if block == nil || block.Type != `OPENSSH PRIVATE KEY` {
+		if block == nil || strings.Compare(block.Type, `OPENSSH PRIVATE KEY`) != 0 {
 			t.Fatalf("%s 未加密私钥应为 OpenSSH 格式，实际块类型 %v", c.kind, block)
 		}
 		if _, err := ssh.ParsePrivateKey([]byte(gen.PrivateKey)); err != nil {
@@ -61,7 +61,7 @@ func TestGenerateKeyPairUsesOpenSSHFormat(t *testing.T) {
 
 func TestPrivateKeyRoundTrip(t *testing.T) {
 	// 用户名校验依赖系统用户表（/etc/passwd），仅 Linux 有意义
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
 	}
 
@@ -72,7 +72,7 @@ func TestPrivateKeyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建私钥失败: %v", err)
 	}
-	if item.Name != `id_ed25519` {
+	if strings.Compare(item.Name, `id_ed25519`) != 0 {
 		t.Fatalf("自动命名 = %q, 期望 id_ed25519", item.Name)
 	}
 	if !strings.Contains(gen.PrivateKey, `PRIVATE KEY`) {
@@ -101,11 +101,11 @@ func TestPrivateKeyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("authorized_keys 中的公钥无法解析: %v", err)
 	}
-	if got := ssh.FingerprintSHA256(authPub); got != gen.Fingerprint {
+	if got := ssh.FingerprintSHA256(authPub); strings.Compare(got, gen.Fingerprint) != 0 {
 		t.Fatalf("authorized_keys 指纹 = %s, 期望 %s", got, gen.Fingerprint)
 	}
 	pubOnDisk, err := os.ReadFile(pubPath)
-	if err != nil || strings.TrimSpace(string(pubOnDisk)) != gen.PublicKey {
+	if err != nil || strings.Compare(strings.TrimSpace(string(pubOnDisk)), gen.PublicKey) != 0 {
 		t.Fatalf(".pub 公钥文件未随私钥生成或内容不一致: %v", err)
 	}
 
@@ -114,10 +114,10 @@ func TestPrivateKeyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("列表失败: %v", err)
 	}
-	if home != `/root` {
+	if strings.Compare(home, `/root`) != 0 {
 		t.Fatalf("home = %q, 期望 /root", home)
 	}
-	if len(list) != 1 || list[0].Fingerprint != gen.Fingerprint || list[0].Type != `ssh-ed25519` {
+	if len(list) != 1 || strings.Compare(list[0].Fingerprint, gen.Fingerprint) != 0 || strings.Compare(list[0].Type, `ssh-ed25519`) != 0 {
 		t.Fatalf("列表结果异常: %+v", list)
 	}
 	if !list[0].HasPub {
@@ -129,10 +129,10 @@ func TestPrivateKeyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("详情失败: %v", err)
 	}
-	if detail.Path != filepath.Join(`/root`, `.ssh`, item.Name) {
+	if strings.Compare(detail.Path, filepath.Join(`/root`, `.ssh`, item.Name)) != 0 {
 		t.Fatalf("详情路径 = %q", detail.Path)
 	}
-	if priv != gen.PrivateKey || !strings.Contains(pub, `panel-test`) {
+	if strings.Compare(priv, gen.PrivateKey) != 0 || !strings.Contains(pub, `panel-test`) {
 		t.Fatal("详情内容与创建结果不一致")
 	}
 
@@ -158,7 +158,7 @@ func TestPrivateKeyRoundTrip(t *testing.T) {
 
 func TestPrivateKeyAutoNameConflict(t *testing.T) {
 	// 用户名校验依赖系统用户表（/etc/passwd），仅 Linux 有意义
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
 	}
 
@@ -171,7 +171,7 @@ func TestPrivateKeyAutoNameConflict(t *testing.T) {
 	if err != nil {
 		t.Fatalf("自动避开重名失败: %v", err)
 	}
-	if second.Name == first.Name {
+	if strings.Compare(second.Name, first.Name) == 0 {
 		t.Fatalf("自动命名未避开已有名称: %q", second.Name)
 	}
 }
@@ -202,7 +202,7 @@ func TestPrivateKeyRejectsNonKeyAndUnsafeNames(t *testing.T) {
 
 func TestPrivateKeyListSkipsForeignFiles(t *testing.T) {
 	// 用户名校验依赖系统用户表（/etc/passwd），仅 Linux 有意义
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
 	}
 
@@ -237,7 +237,7 @@ func TestPubKeyComment(t *testing.T) {
 		{``, ``},
 	}
 	for _, c := range cases {
-		if got := pubKeyComment(c.pub); got != c.want {
+		if got := pubKeyComment(c.pub); strings.Compare(got, c.want) != 0 {
 			t.Errorf(`pubKeyComment(%q) = %q, want %q`, c.pub, got, c.want)
 		}
 	}
@@ -245,7 +245,7 @@ func TestPubKeyComment(t *testing.T) {
 
 // TestCreatePrivateKeyWithPassphrase 口令生成：私钥为 OpenSSH 加密格式，可用口令解出
 func TestCreatePrivateKeyWithPassphrase(t *testing.T) {
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
 	}
 	s := newTestService(t)
@@ -273,7 +273,7 @@ func TestCreatePrivateKeyWithPassphrase(t *testing.T) {
 
 // TestImportPrivateKeyDerivesPub 导入未加密私钥：自动派生公钥并写入 .pub
 func TestImportPrivateKeyDerivesPub(t *testing.T) {
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
 	}
 	s := newTestService(t)
@@ -287,7 +287,7 @@ func TestImportPrivateKeyDerivesPub(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`导入失败: %v`, err)
 	}
-	if item.Name != `imported-key` || imported.PublicKey == `` || imported.Fingerprint == `` {
+	if strings.Compare(item.Name, `imported-key`) != 0 || strings.Compare(imported.PublicKey, ``) == 0 || strings.Compare(imported.Fingerprint, ``) == 0 {
 		t.Fatalf(`导入结果不完整: item=%+v key=%+v`, item, imported)
 	}
 	if !strings.Contains(imported.PublicKey, `from-panel`) {
@@ -301,7 +301,7 @@ func TestImportPrivateKeyDerivesPub(t *testing.T) {
 
 // TestImportPrivateKeyEncrypted 带口令私钥导入：无法离线解析，原样保存（可附公钥）
 func TestImportPrivateKeyEncrypted(t *testing.T) {
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
 	}
 	s := newTestService(t)

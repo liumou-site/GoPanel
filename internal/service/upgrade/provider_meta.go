@@ -72,7 +72,7 @@ type BuildStamp struct {
 // 此时用 DateOnly 标记，比较时按「同一天即同一构建」处理。
 func buildDateAt(raw string) (BuildStamp, bool) {
 	raw = strings.TrimSpace(raw)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return BuildStamp{}, false
 	}
 	for _, layout := range []string{time.RFC3339, `2006-01-02T15:04:05Z0700`, `2006-01-02 15:04:05`} {
@@ -153,7 +153,7 @@ func (s *Service) checkDev(info upgradedata.Info) upgradedata.Info {
 		logger.UpgradeWarn(`开发通道检查更新失败`, zap.Error(err))
 		return info
 	}
-	if meta.Tag == `` {
+	if strings.Compare(meta.Tag, ``) == 0 {
 		info.Message = `开发通道暂无发布构建（未找到 dev 发布）`
 		return info
 	}
@@ -205,7 +205,7 @@ func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, curr
 		s.setDevDownloadURL(&info, assetName)
 		return info
 	}
-	if !devPublishIsNewer(meta.Time, current, meta.TimeSource == timeSourceBuildInfo) {
+	if !devPublishIsNewer(meta.Time, current, strings.Compare(meta.TimeSource, timeSourceBuildInfo) == 0) {
 		info.Message = `当前已是最新构建（` + ChannelLabel(ChannelDev) + `通道，构建于 ` +
 			current.At.Local().Format(devTimeLayout) + `）`
 		return info
@@ -221,7 +221,7 @@ func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, curr
 	// 文案区分时间口径：build_info 是发布方构建时间（与本机同口径，可直接比）；
 	// 回退路径的 asset / release 是上传完成时间（晚于构建时间属正常流水线偏差）
 	party := `发布方上传于`
-	if meta.TimeSource == timeSourceBuildInfo {
+	if strings.Compare(meta.TimeSource, timeSourceBuildInfo) == 0 {
 		party = `发布方构建于`
 	}
 	info.Message = `开发通道发现新构建（` + party + ` ` + stamp +
@@ -236,7 +236,7 @@ func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, curr
 
 // setDevDownloadURL 二进制部署时补全开发通道的附件下载地址（标签固定为 dev）
 func (s *Service) setDevDownloadURL(info *upgradedata.Info, assetName string) {
-	if info.Method != MethodBinary {
+	if strings.Compare(info.Method, MethodBinary) != 0 {
 		return
 	}
 	info.DownloadURL = s.devDownloadURL(assetName)

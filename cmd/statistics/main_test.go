@@ -2,6 +2,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -26,7 +27,7 @@ func TestNormalizeArgs(t *testing.T) {
 			t.Fatalf("%s: normalizeArgs(%v) = %v, want %v", c.name, c.in, got, c.want)
 		}
 		for i := range got {
-			if got[i] != c.want[i] {
+			if strings.Compare(got[i], c.want[i]) != 0 {
 				t.Fatalf("%s: normalizeArgs(%v) = %v, want %v", c.name, c.in, got, c.want)
 			}
 		}
@@ -37,20 +38,20 @@ func TestNormalizeArgs(t *testing.T) {
 func TestParseArgsStatistics(t *testing.T) {
 	fs := newFlagSet()
 	opts := parseArgs(fs, []string{"-c=config/a.toml", "--foo=bar"})
-	if opts.ConfigPath != "config/a.toml" {
+	if strings.Compare(opts.ConfigPath, "config/a.toml") != 0 {
 		t.Fatalf("ConfigPath = %q, want config/a.toml", opts.ConfigPath)
 	}
 
 	fs = newFlagSet()
 	opts = parseArgs(fs, []string{"-config=/etc/gopanel/b.toml"})
-	if opts.ConfigPath != "/etc/gopanel/b.toml" {
+	if strings.Compare(opts.ConfigPath, "/etc/gopanel/b.toml") != 0 {
 		t.Fatalf("单横线长名应归一生效: %q", opts.ConfigPath)
 	}
 
 	// 未知 flag 容忍：不报错、不影响已解析参数
 	fs = newFlagSet()
 	opts = parseArgs(fs, []string{"-c=a.toml", "--unknown=1"})
-	if opts.ConfigPath != "a.toml" {
+	if strings.Compare(opts.ConfigPath, "a.toml") != 0 {
 		t.Fatalf("未知参数不应影响解析: %q", opts.ConfigPath)
 	}
 }

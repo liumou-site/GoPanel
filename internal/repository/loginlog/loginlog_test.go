@@ -2,6 +2,7 @@ package loginlog
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,7 +65,7 @@ func TestLoginLogCRUD(t *testing.T) {
 		t.Fatalf("按成功过滤异常: %d %v", len(ok), err)
 	}
 	fail, _, err := repo.List(&loginlog.ListParams{OwnerType: "", Username: "", Success: "N", Page: 1, Size: 10})
-	if err != nil || len(fail) != 1 || fail[0].Failmsg != "密码错误" {
+	if err != nil || len(fail) != 1 || strings.Compare(fail[0].Failmsg, "密码错误") != 0 {
 		t.Fatalf("按失败过滤异常: %d %v", len(fail), err)
 	}
 

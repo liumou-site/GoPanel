@@ -14,13 +14,13 @@ import (
 
 // rootlessCreateWarnings 返回目标引擎为普通用户 rootless Podman 时的预检提示。
 func rootlessCreateWarnings(target EngineTarget, in *ContainerCreateInput) []string {
-	if target.Kind != `podman` || target.Owner == `` || target.Owner == `root` {
+	if strings.Compare(target.Kind, `podman`) != 0 || strings.Compare(target.Owner, ``) == 0 || strings.Compare(target.Owner, `root`) == 0 {
 		return nil
 	}
 	out := make([]string, 0, 4)
 	for _, port := range in.Ports {
 		host := strings.TrimSpace(port.HostPort)
-		if host == `` {
+		if strings.Compare(host, ``) == 0 {
 			continue
 		}
 		n, err := strconv.Atoi(host)

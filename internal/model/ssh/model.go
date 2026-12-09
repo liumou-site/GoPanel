@@ -4,6 +4,8 @@
 // 登录日志解析结果、登录白名单。
 package ssh
 
+import "strings"
+
 // Environment 当前执行环境（供前端展示与引导）。
 type Environment struct {
 	ConfigPath  string `json:"config_path"`  // 实际使用的 sshd_config 路径
@@ -114,7 +116,7 @@ func (m LoginMode) Label() string {
 
 // PasswordEnabled 是否允许密码认证
 func (m LoginMode) PasswordEnabled() bool {
-	return m != LoginModeKeyOnly
+	return !strings.EqualFold(string(m), string(LoginModeKeyOnly))
 }
 
 // AllowsRoot 判断 root 登录档位是否落在全局登录方式允许的子集内。
@@ -123,8 +125,8 @@ func (m LoginMode) AllowsRoot(r RootLogin) bool {
 	if !r.Valid() {
 		return false
 	}
-	if m == LoginModeKeyOnly {
-		return r == RootLoginNo || r == RootLoginProhibitPassword
+	if strings.EqualFold(string(m), string(LoginModeKeyOnly)) {
+		return strings.EqualFold(string(r), string(RootLoginNo)) || strings.EqualFold(string(r), string(RootLoginProhibitPassword))
 	}
 	return true
 }

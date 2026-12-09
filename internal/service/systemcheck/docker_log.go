@@ -38,10 +38,10 @@ func dockerLogItem(p *probe, root string) *Item {
 // 一个话痨容器几天就能写满分区——这是仅次于数据目录的第二大原因。
 // 非 json-file / local 驱动自带轮转机制，不配置也不必然失控，故跳过。
 func dockerLogOptItem(cfg daemonConfig, broken bool) *Item {
-	if broken || strings.TrimSpace(cfg.LogOpts.MaxSize) != `` {
+	if broken || strings.Compare(strings.TrimSpace(cfg.LogOpts.MaxSize), ``) != 0 {
 		return nil
 	}
-	if driver := strings.TrimSpace(cfg.LogDriver); driver != `` && driver != `json-file` && driver != `local` {
+	if driver := strings.TrimSpace(cfg.LogDriver); strings.Compare(driver, ``) != 0 && strings.Compare(driver, `json-file`) != 0 && strings.Compare(driver, `local`) != 0 {
 		return nil
 	}
 	return &Item{

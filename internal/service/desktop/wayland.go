@@ -65,19 +65,19 @@ func sessionType(display string) string {
 func waylandHint() string {
 	const tail = `；随后把 [desktop] vnc_addr 指向该监听地址，并设置 auto_start_vnc = false`
 	compositor := waylandCompositor()
-	if compositor == compositorGnome {
+	if strings.Compare(compositor, compositorGnome) == 0 {
 		return `GNOME Wayland 不提供 VNC 采集通道：请在登录界面选择「GNOME on Xorg」会话，` +
 			`或改用支持 VNC 的桌面/采集端` + tail
 	}
 	binary, command := captureWayvnc, `wayvnc 127.0.0.1 5900`
-	if compositor == compositorKDE {
+	if strings.Compare(compositor, compositorKDE) == 0 {
 		binary, command = captureKrfb, `krfb`
 	}
 	if _, err := exec.LookPath(binary); err != nil {
 		return `未检测到 Wayland 采集端 ` + binary + `：先安装（dnf/apt install ` + binary + `），` +
 			`再在图形会话内执行 ` + command + tail
 	}
-	if env := waylandSessionEnv(); env != `` {
+	if env := waylandSessionEnv(); strings.Compare(env, ``) != 0 {
 		return `在图形会话内执行 ` + command + `（` + env + `）` + tail
 	}
 	return `在图形会话内执行 ` + command + tail
@@ -124,7 +124,7 @@ func waylandSocket() string {
 // waylandSessionEnv 拼装采集端所需的会话环境变量（找不到会话 socket 时返回空串）。
 func waylandSessionEnv() string {
 	socket := waylandSocket()
-	if socket == `` {
+	if strings.Compare(socket, ``) == 0 {
 		return ``
 	}
 	uid := filepath.Base(filepath.Dir(socket))

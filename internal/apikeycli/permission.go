@@ -17,7 +17,7 @@ func parsePermissions(specs []string) ([]apikeysvc.Permission, error) {
 	for _, spec := range specs {
 		spec = strings.TrimSpace(spec)
 		parts := strings.SplitN(spec, `:`, 2)
-		if len(parts) != 2 || strings.TrimSpace(parts[0]) == `` || strings.TrimSpace(parts[1]) == `` {
+		if len(parts) != 2 || strings.Compare(strings.TrimSpace(parts[0]), ``) == 0 || strings.Compare(strings.TrimSpace(parts[1]), ``) == 0 {
 			return nil, fmt.Errorf(`权限格式应为 resource:action: %s`, spec)
 		}
 		resource := strings.TrimSpace(parts[0])

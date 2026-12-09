@@ -83,7 +83,7 @@ func (s *Service) exportFromComposeSource(c *container.InspectResponse) (*compos
 		warnings = append(warnings, fmt.Sprintf(
 			`编排依赖变量文件 %s，恢复时需一并提供（全量导出已包含）`, strings.Join(envs, `, `)))
 	}
-	if src.WorkingDir != `` {
+	if strings.Compare(src.WorkingDir, ``) != 0 {
 		warnings = append(warnings, fmt.Sprintf(
 			`原始工作目录 %s，编排文件内的相对路径均相对于该目录`, src.WorkingDir))
 	}
@@ -129,7 +129,7 @@ func mergeComposeFiles(files []string, warnings *[]string) ([]byte, bool) {
 // indexOfPart 计算原始文件列表下标（读取失败的文件已被跳过，需重新对齐）。
 func indexOfPart(files []string, path string, fallback int) int {
 	for i, f := range files {
-		if f == path {
+		if strings.Compare(f, path) == 0 {
 			return i
 		}
 	}
@@ -140,10 +140,10 @@ func indexOfPart(files []string, path string, fallback int) int {
 func sourceHeader(src *composeSource) string {
 	var sb strings.Builder
 	sb.WriteString("# 由 GoPanel 容器管理导出（原始编排文件，未做任何改写）\n")
-	if src.Project != `` {
+	if strings.Compare(src.Project, ``) != 0 {
 		sb.WriteString(`# compose 项目: ` + src.Project + "\n")
 	}
-	if src.WorkingDir != `` {
+	if strings.Compare(src.WorkingDir, ``) != 0 {
 		sb.WriteString(`# 项目工作目录: ` + src.WorkingDir + "\n")
 	}
 	if len(src.Files) > 0 {
@@ -156,11 +156,11 @@ func sourceHeader(src *composeSource) string {
 // sourceArchiveBase 生成归档/文件基础名（项目名优先，非法字符做安全化）。
 func sourceArchiveBase(src *composeSource) string {
 	base := src.Project
-	if base == `` {
+	if strings.Compare(base, ``) == 0 {
 		base = `gopanel-compose`
 	}
 	if len(src.Files) > 0 {
-		if fileBase := stripYAMLName(filepath.Base(src.Files[0])); fileBase != `` {
+		if fileBase := stripYAMLName(filepath.Base(src.Files[0])); strings.Compare(fileBase, ``) != 0 {
 			base = src.Project + `-` + fileBase
 		}
 	}
@@ -231,7 +231,7 @@ func writeComposeProjectEntry(
 
 // projectDirName 项目目录名（项目名缺失时用首个编排文件名）。
 func projectDirName(src *composeSource) string {
-	if src.Project != `` {
+	if strings.Compare(src.Project, ``) != 0 {
 		return src.Project
 	}
 	if len(src.Files) > 0 {

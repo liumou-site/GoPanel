@@ -132,11 +132,11 @@ func rfbAuthenticate(conn net.Conn, minor int, password string) (vncDiagKind, st
 	)
 	selected := byte(0)
 	for _, t := range types {
-		if t == typeVNC && password != `` {
+		if t == typeVNC && strings.Compare(password, ``) != 0 {
 			selected = t
 			break
 		}
-		if t == typeNone && password == `` {
+		if t == typeNone && strings.Compare(password, ``) == 0 {
 			selected = t
 			break
 		}

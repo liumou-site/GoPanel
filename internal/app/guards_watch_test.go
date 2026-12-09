@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
@@ -32,7 +33,7 @@ func TestReloadWhitelistGuards(t *testing.T) {
 	writeConfig(t, path, "[terminal]\nallow_ips = [\"10.0.0.0/8\"]\n")
 	reloadWhitelistGuards(path)
 	entries := currentAllowIPs(t)
-	if len(entries) != 1 || entries[0] != `10.0.0.0/8` {
+	if len(entries) != 1 || strings.Compare(entries[0], `10.0.0.0/8`) != 0 {
 		t.Fatalf("首次加载应生效，实际 %v", entries)
 	}
 
@@ -40,7 +41,7 @@ func TestReloadWhitelistGuards(t *testing.T) {
 	writeConfig(t, path, "[terminal]\nallow_ips = [\"192.168.1.0/24\"]\n")
 	reloadWhitelistGuards(path)
 	entries = currentAllowIPs(t)
-	if len(entries) != 1 || entries[0] != `192.168.1.0/24` {
+	if len(entries) != 1 || strings.Compare(entries[0], `192.168.1.0/24`) != 0 {
 		t.Fatalf("改配置后应替换为最新值，实际 %v", entries)
 	}
 
@@ -48,7 +49,7 @@ func TestReloadWhitelistGuards(t *testing.T) {
 	writeConfig(t, path, "[terminal]\nallow_ips = [\"not-an-ip\"]\n")
 	reloadWhitelistGuards(path)
 	entries = currentAllowIPs(t)
-	if len(entries) != 1 || entries[0] != `192.168.1.0/24` {
+	if len(entries) != 1 || strings.Compare(entries[0], `192.168.1.0/24`) != 0 {
 		t.Fatalf("非法配置应保留旧值，实际 %v", entries)
 	}
 }

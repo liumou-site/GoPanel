@@ -2,6 +2,7 @@ package cors
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -30,7 +31,7 @@ func TestCleanOrigins(t *testing.T) {
 func TestCleanOriginsDoesNotMutateInput(t *testing.T) {
 	in := []string{"  https://a  ", " "}
 	cleanOrigins(in)
-	if in[0] != "  https://a  " || in[1] != " " {
+	if strings.Compare(in[0], "  https://a  ") != 0 || strings.Compare(in[1], " ") != 0 {
 		t.Fatalf("cleanOrigins 修改了入参：%v", in)
 	}
 }

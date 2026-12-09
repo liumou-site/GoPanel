@@ -67,7 +67,7 @@ func parseLeaf(chainPEM string) (*x509.Certificate, error) {
 		if block == nil {
 			return nil, fmt.Errorf(`证书链中不含有效证书`)
 		}
-		if block.Type != `CERTIFICATE` {
+		if strings.Compare(block.Type, `CERTIFICATE`) != 0 {
 			continue
 		}
 		return x509.ParseCertificate(block.Bytes)

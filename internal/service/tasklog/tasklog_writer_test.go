@@ -33,7 +33,7 @@ func TestWriterAppendAndClose(t *testing.T) {
 
 	got := Read(`writer-task`, `docker`, 0)
 	lines := strings.Split(strings.TrimRight(got, "\n"), "\n")
-	if len(lines) != 3 || lines[0] != "first" || lines[1] != "second" || lines[2] != "third" {
+	if len(lines) != 3 || strings.Compare(lines[0], "first") != 0 || strings.Compare(lines[1], "second") != 0 || strings.Compare(lines[2], "third") != 0 {
 		t.Fatalf(`追加与换行补齐不符: %q`, got)
 	}
 }

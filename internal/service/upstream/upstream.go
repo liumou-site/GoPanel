@@ -126,7 +126,7 @@ func (s *Service) Get(uuid string) (*WithNodes, error) {
 	}
 	dials := make([]string, 0, len(nodes))
 	for i := range nodes {
-		if dial := nodes[i].Dial(); dial != `` {
+		if dial := nodes[i].Dial(); strings.Compare(dial, ``) != 0 {
 			dials = append(dials, dial)
 		}
 	}
@@ -174,7 +174,7 @@ func (s *Service) Update(uuid string, in *upstreamdata.SaveInput) error {
 	if err != nil {
 		return err
 	}
-	if dup > 0 && old.Name != in.Name {
+	if dup > 0 && strings.Compare(old.Name, in.Name) != 0 {
 		return errors.ErrConflict
 	}
 	m := in.ToUpstream()
@@ -198,7 +198,7 @@ func (s *Service) resolveBindings(in []upstreamdata.NodeBindInput) ([]upstreamda
 	seen := map[string]bool{}
 	uuids := make([]string, 0, len(in))
 	for _, item := range in {
-		if item.NodeUuid == `` || seen[item.NodeUuid] {
+		if strings.Compare(item.NodeUuid, ``) == 0 || seen[item.NodeUuid] {
 			logger.Warn(`上游节点绑定校验失败`, zap.String(`node_uuid`, item.NodeUuid), zap.String(`reason`, `绑定无效或重复`))
 			return nil, errors.ErrInvalidInput
 		}

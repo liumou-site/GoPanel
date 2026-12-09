@@ -24,14 +24,14 @@ func TestDesktopSetupScriptArgv(t *testing.T) {
 	if len(argv) != 2+len(setupScriptFlags) {
 		t.Fatalf("argv 应为 bash + 脚本路径 + %d 个参数，实际: %v", len(setupScriptFlags), argv)
 	}
-	if argv[0] != `bash` {
+	if strings.Compare(argv[0], `bash`) != 0 {
 		t.Fatalf("应显式以 bash 执行（脚本用到数组等 bash 特性）: %v", argv)
 	}
-	if argv[1] != scriptPath {
+	if strings.Compare(argv[1], scriptPath) != 0 {
 		t.Fatalf("argv[1] 应为落盘路径 %q，实际 %q", scriptPath, argv[1])
 	}
 	for i, flag := range setupScriptFlags {
-		if got := argv[2+i]; got != flag {
+		if got := argv[2+i]; strings.Compare(got, flag) != 0 {
 			t.Errorf("argv[%d] = %q，期望 %q", 2+i, got, flag)
 		}
 	}
@@ -64,7 +64,7 @@ func TestMaterializeSetupScript(t *testing.T) {
 		t.Fatalf("落盘失败: %v", err)
 	}
 	t.Cleanup(cleanup)
-	if filepath.Base(path) != scripts.FileX11 {
+	if strings.Compare(filepath.Base(path), scripts.FileX11) != 0 {
 		t.Fatalf("落盘文件名应保持原名 %s，实际 %s", scripts.FileX11, filepath.Base(path))
 	}
 	_, want, err := scripts.SetupScript(setupScriptKind)
@@ -78,7 +78,7 @@ func TestMaterializeSetupScript(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取落盘脚本失败: %v", err)
 	}
-	if string(got) != want {
+	if strings.Compare(string(got), want) != 0 {
 		t.Fatal("落盘内容应与内嵌脚本逐字节一致")
 	}
 	info, err := os.Stat(path)

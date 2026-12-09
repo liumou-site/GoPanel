@@ -25,7 +25,7 @@ const replaceMarkerSep = "\x1f"
 // 文件不存在返回空串。
 func ReadRendered(id, typ string, limit int) string {
 	raw := Read(id, typ, limit)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return ``
 	}
 	// 截断发生在行首时可能切出半个多字节字符，先丢掉残片再折叠
@@ -40,7 +40,7 @@ func ReadFull(id, typ string) string {
 
 // foldCoverLines 折叠覆盖行：同一 marker 只保留最后一次，位置取首次出现处。
 func foldCoverLines(raw string) string {
-	if raw == `` || !strings.Contains(raw, replaceMarkerPrefix) {
+	if strings.Compare(raw, ``) == 0 || !strings.Contains(raw, replaceMarkerPrefix) {
 		return raw
 	}
 	lines := strings.Split(raw, "\n")

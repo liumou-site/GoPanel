@@ -82,16 +82,16 @@ func TestReverseProxyRewritesRequest(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("代理应 200，实际 %d: %s", resp.StatusCode, string(body))
 	}
-	if got.path != `/api/agent/port/list` {
+	if strings.Compare(got.path, `/api/agent/port/list`) != 0 {
 		t.Fatalf("目标路径应为 /api/agent/port/list，实际 %q", got.path)
 	}
-	if got.query != `a=1` {
+	if strings.Compare(got.query, `a=1`) != 0 {
 		t.Fatalf("查询串应保留，实际 %q", got.query)
 	}
-	if got.token != `gnk_node-uuid_tok-1` {
+	if strings.Compare(got.token, `gnk_node-uuid_tok-1`) != 0 {
 		t.Fatalf("应带上该节点专属的 X-Node-API-Key，实际 %q", got.token)
 	}
-	if got.auth != `` || got.cookie != `` || got.entrance != `` {
+	if strings.Compare(got.auth, ``) != 0 || strings.Compare(got.cookie, ``) != 0 || strings.Compare(got.entrance, ``) != 0 {
 		t.Fatalf("主节点凭据不应外泄到节点: auth=%q cookie=%q entrance=%q", got.auth, got.cookie, got.entrance)
 	}
 	if !strings.Contains(got.forwarded, `127.0.0.1`) {
@@ -148,14 +148,14 @@ func TestReverseProxyWebSocketTunnel(t *testing.T) {
 		t.Fatalf("经主节点建立 WS 隧道失败: %v", err)
 	}
 	defer func() { _ = conn.Close() }()
-	if gotToken != `gnk_node-uuid_tok-ws` {
+	if strings.Compare(gotToken, `gnk_node-uuid_tok-ws`) != 0 {
 		t.Fatalf("子节点应收到 X-Node-API-Key，实际 %q", gotToken)
 	}
 	_, msg, err := conn.ReadMessage()
 	if err != nil {
 		t.Fatalf("读取子节点帧失败: %v", err)
 	}
-	if string(msg) != `hello-from-node` {
+	if strings.Compare(string(msg), `hello-from-node`) != 0 {
 		t.Fatalf("应原样中继子节点帧，实际 %q", string(msg))
 	}
 }
@@ -189,7 +189,7 @@ func TestFailoverTransportDirectFirst(t *testing.T) {
 	if err != nil || resp.StatusCode != http.StatusOK {
 		t.Fatalf("直连失败应经隧道兜底，实际 %v / %v", resp, err)
 	}
-	if gotBody != `{"a":1}` {
+	if strings.Compare(gotBody, `{"a":1}`) != 0 {
 		t.Fatalf("隧道重放应携带完整请求体，实际 %q", gotBody)
 	}
 	if fallbackErr == nil {

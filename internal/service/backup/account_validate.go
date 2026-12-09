@@ -2,6 +2,8 @@
 package backup
 
 import (
+	"strings"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 
@@ -10,7 +12,7 @@ import (
 
 // validateS3 校验 S3 账号必填项。
 func validateS3(endpoint, bucket, accessKey, secretKey string) error {
-	if endpoint == `` || bucket == `` || accessKey == `` || secretKey == `` {
+	if strings.Compare(endpoint, ``) == 0 || strings.Compare(bucket, ``) == 0 || strings.Compare(accessKey, ``) == 0 || strings.Compare(secretKey, ``) == 0 {
 		return backupdata.ErrS3FieldsMissing
 	}
 	return nil

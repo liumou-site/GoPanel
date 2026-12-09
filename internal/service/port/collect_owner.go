@@ -112,7 +112,7 @@ func (c *Collector) inodeOwners() map[string]*inodeOwner {
 		owner := c.processInfo(entry.Name(), pid, users)
 		for _, fd := range fds {
 			inode := socketInode(c.procPath(`proc`, entry.Name(), `fd`, fd.Name()))
-			if inode == `` {
+			if strings.Compare(inode, ``) == 0 {
 				continue
 			}
 			if _, exists := result[inode]; !exists {
@@ -146,7 +146,7 @@ func (c *Collector) processInfo(pidName string, pid int, users map[string]string
 	if target, err := os.Readlink(c.procPath(`proc`, pidName, `exe`)); err == nil {
 		owner.Path = target
 	}
-	if owner.Path == `` {
+	if strings.Compare(owner.Path, ``) == 0 {
 		// 回退：/proc/<pid>/maps 的首个可执行映射（进程为僵死或权限不足时）
 		owner.Path = firstExecFromMaps(c.procPath(`proc`, pidName, `maps`))
 	}
@@ -158,10 +158,10 @@ func (c *Collector) processInfo(pidName string, pid int, users map[string]string
 	if data, err := os.ReadFile(c.procPath(`proc`, pidName, `status`)); err == nil {
 		owner.User = userOfStatus(string(data), users)
 	}
-	if owner.Process == `` {
+	if strings.Compare(owner.Process, ``) == 0 {
 		owner.Process = filepath.Base(owner.Path)
 	}
-	if owner.Path == `` {
+	if strings.Compare(owner.Path, ``) == 0 {
 		owner.Path = `-`
 	}
 	return owner

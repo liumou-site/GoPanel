@@ -37,7 +37,7 @@ func TestFailoverTransportLargeBodySpoolsToFileAndReplays(t *testing.T) {
 	if err != nil || resp.StatusCode != http.StatusOK {
 		t.Fatalf("落盘重放应成功，实际 %v / %v", resp, err)
 	}
-	if gotBody != payload || gotLen != payloadSize {
+	if strings.Compare(gotBody, payload) != 0 || gotLen != payloadSize {
 		t.Fatalf("隧道重放应携带完整请求体：len=%d（期望 %d）", gotLen, payloadSize)
 	}
 	if before != after {
@@ -76,7 +76,7 @@ func TestFailoverTransportOversizeBodyStreamsDirectWithoutFallback(t *testing.T)
 	if tunnelTouched {
 		t.Fatal("超过兜底上限的请求不应经隧道重放")
 	}
-	if directBody != payload {
+	if strings.Compare(directBody, payload) != 0 {
 		t.Fatalf("直连应收到完整流式请求体（不缓冲），实际 %d/%d 字节", len(directBody), len(payload))
 	}
 	if before != after {
@@ -113,7 +113,7 @@ func TestFailoverTransportUnknownLengthOverflowNoFallback(t *testing.T) {
 	if tunnelTouched {
 		t.Fatal("体量超出兜底上限不应经隧道重放")
 	}
-	if directBody != payload {
+	if strings.Compare(directBody, payload) != 0 {
 		t.Fatalf("直连重放应携带完整请求体，实际 %d/%d 字节", len(directBody), len(payload))
 	}
 }

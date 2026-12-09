@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -74,10 +75,10 @@ func (r *composeRunner) runInTask(ctx context.Context, timeout time.Duration, ar
 // nerdctl 引擎必须使用 `nerdctl compose`，不能回退到 docker compose：
 // 否则编排容器会落到 Docker daemon，而不是当前纳管的 containerd。
 func (r *composeRunner) resolveBinary() (string, []string, error) {
-	if _, kind, err := ResolveEndpoint(); err == nil && kind == settingsdata.KindLXC {
+	if _, kind, err := ResolveEndpoint(); err == nil && strings.EqualFold(kind, settingsdata.KindLXC) {
 		return ``, nil, fmt.Errorf(`当前为 LXC 引擎，LXC 没有 docker compose 等价语义`)
 	}
-	if _, kind, err := ResolveEndpoint(); err == nil && kind == settingsdata.KindNerdctl {
+	if _, kind, err := ResolveEndpoint(); err == nil && strings.EqualFold(kind, settingsdata.KindNerdctl) {
 		if _, err := r.run(composeProbeTimeout, `nerdctl`, `compose`, `version`); err == nil {
 			return `nerdctl`, []string{`compose`}, nil
 		}

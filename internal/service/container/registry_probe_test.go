@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
@@ -32,7 +33,7 @@ func TestProbeRegistryNetwork(t *testing.T) {
 				t.Fatalf(`解析测试地址失败: %v`, err)
 			}
 			status, message := probeRegistryNetwork(u.Scheme, u.Host)
-			if status != tc.want || message == `` {
+			if strings.Compare(status, tc.want) != 0 || strings.Compare(message, ``) == 0 {
 				t.Fatalf(`probeRegistryNetwork() = (%q,%q)，期望状态 %q`, status, message, tc.want)
 			}
 		})
@@ -55,7 +56,7 @@ func TestTestRegistryAnonymous(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`匿名仓库连接测试失败: %v`, err)
 	}
-	if result.NetworkStatus != registrydata.StatusSuccess || result.AuthStatus != registrydata.StatusNotRequired {
+	if strings.Compare(result.NetworkStatus, registrydata.StatusSuccess) != 0 || strings.Compare(result.AuthStatus, registrydata.StatusNotRequired) != 0 {
 		t.Fatalf(`匿名仓库测试结果异常: %+v`, result)
 	}
 }
@@ -89,7 +90,7 @@ func TestTestRegistryAuthenticated(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`认证仓库连接测试失败: %v`, err)
 	}
-	if result.NetworkStatus != registrydata.StatusSuccess || result.AuthStatus != registrydata.StatusSuccess {
+	if strings.Compare(result.NetworkStatus, registrydata.StatusSuccess) != 0 || strings.Compare(result.AuthStatus, registrydata.StatusSuccess) != 0 {
 		t.Fatalf(`认证仓库测试结果异常: %+v`, result)
 	}
 }
@@ -98,24 +99,24 @@ func TestNewRegistryItemStatusFallback(t *testing.T) {
 	legacySuccess := newRegistryItem(&registrydata.Registry{
 		URL: `registry.example.com`, Auth: true, Status: registrydata.StatusSuccess, Message: `检测通过`,
 	})
-	if legacySuccess.NetworkStatus != registrydata.StatusSuccess ||
-		legacySuccess.AuthStatus != registrydata.StatusSuccess {
+	if strings.Compare(legacySuccess.NetworkStatus, registrydata.StatusSuccess) != 0 ||
+		strings.Compare(legacySuccess.AuthStatus, registrydata.StatusSuccess) != 0 {
 		t.Fatalf(`旧数据整体成功应回填到两路状态: %+v`, legacySuccess)
 	}
 
 	legacyFail := newRegistryItem(&registrydata.Registry{
 		URL: `registry.example.com`, Auth: true, Status: registrydata.StatusFail, Message: `登录失败`,
 	})
-	if legacyFail.NetworkStatus != registrydata.StatusUnknown ||
-		legacyFail.AuthStatus != registrydata.StatusFail {
+	if strings.Compare(legacyFail.NetworkStatus, registrydata.StatusUnknown) != 0 ||
+		strings.Compare(legacyFail.AuthStatus, registrydata.StatusFail) != 0 {
 		t.Fatalf(`旧认证仓库失败不应误判网络不可达: %+v`, legacyFail)
 	}
 
 	anonymous := newRegistryItem(&registrydata.Registry{
 		URL: `registry.example.com`, Auth: false, Status: registrydata.StatusFail, Message: `探测失败`,
 	})
-	if anonymous.NetworkStatus != registrydata.StatusFail ||
-		anonymous.AuthStatus != registrydata.StatusNotRequired {
+	if strings.Compare(anonymous.NetworkStatus, registrydata.StatusFail) != 0 ||
+		strings.Compare(anonymous.AuthStatus, registrydata.StatusNotRequired) != 0 {
 		t.Fatalf(`匿名仓库旧数据回填异常: %+v`, anonymous)
 	}
 }

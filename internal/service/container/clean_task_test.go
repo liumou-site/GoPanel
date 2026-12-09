@@ -104,7 +104,7 @@ func TestCleanKindLabel(t *testing.T) {
 		`unknown`:          `资源`,
 	}
 	for in, want := range cases {
-		if got := cleanKindLabel(in); got != want {
+		if got := cleanKindLabel(in); strings.Compare(got, want) != 0 {
 			t.Errorf(`cleanKindLabel(%q) = %q, want %q`, in, got, want)
 		}
 	}
@@ -112,20 +112,20 @@ func TestCleanKindLabel(t *testing.T) {
 
 // TestCleanModeLabel 清理模式中文名
 func TestCleanModeLabel(t *testing.T) {
-	if got := cleanModeLabel(ImageCleanUntagged); got != `未标签` {
+	if got := cleanModeLabel(ImageCleanUntagged); strings.Compare(got, `未标签`) != 0 {
 		t.Fatalf(`untagged = %q`, got)
 	}
-	if got := cleanModeLabel(ImageCleanUnused); got != `未使用` {
+	if got := cleanModeLabel(ImageCleanUnused); strings.Compare(got, `未使用`) != 0 {
 		t.Fatalf(`unused = %q`, got)
 	}
 }
 
 // TestTagSummary 无标签兜底为 <none>
 func TestTagSummary(t *testing.T) {
-	if got := tagSummary(nil); got != `<none>` {
+	if got := tagSummary(nil); strings.Compare(got, `<none>`) != 0 {
 		t.Fatalf(`无标签应为 <none>: %q`, got)
 	}
-	if got := tagSummary([]string{`nginx:1.27`, `nginx:latest`}); got != `nginx:1.27` {
+	if got := tagSummary([]string{`nginx:1.27`, `nginx:latest`}); strings.Compare(got, `nginx:1.27`) != 0 {
 		t.Fatalf(`应取首个标签: %q`, got)
 	}
 }

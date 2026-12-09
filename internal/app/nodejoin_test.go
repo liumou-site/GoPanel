@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -77,7 +78,7 @@ func TestAnchorKeyFilePath(t *testing.T) {
 		if err := anchorKeyFilePath(); err != nil {
 			t.Fatalf("安装目录下存在密钥文件时应重锚成功，实际 %v", err)
 		}
-		if got := secret.KeyFilePath(); got != anchored {
+		if got := secret.KeyFilePath(); strings.Compare(got, anchored) != 0 {
 			t.Fatalf("密钥文件路径应重锚为 %q，实际 %q", anchored, got)
 		}
 	})
@@ -112,14 +113,14 @@ func TestRunNodeJoin(t *testing.T) {
 	defer openTestDB(t, cfg)()
 	svc := nodeagentsvc.New()
 	masterURL, err := svc.Master()
-	if err != nil || masterURL != masterSrv.URL {
+	if err != nil || strings.Compare(masterURL, masterSrv.URL) != 0 {
 		t.Fatalf("应记住规范化后的主节点地址，实际 %q (err=%v)", masterURL, err)
 	}
 	view, err := svc.Self()
 	if err != nil {
 		t.Fatalf("读取接入状态失败: %v", err)
 	}
-	if view.ApplyUuid != `apply-1` || view.ApplyStatus != `pending` {
+	if strings.Compare(view.ApplyUuid, `apply-1`) != 0 || strings.Compare(view.ApplyStatus, `pending`) != 0 {
 		t.Fatalf("应记录申请 ID 与待审批状态: %+v", view)
 	}
 	if view.Configured {

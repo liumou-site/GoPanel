@@ -20,6 +20,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -47,6 +48,7 @@ func TestUpstreamNodeTransferAPI(t *testing.T) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -85,7 +87,7 @@ func TestUpstreamNodeTransferAPI(t *testing.T) {
 	if len(records) != 3 {
 		t.Fatalf("导出应含表头 + 2 行，实际 %d 行: %v", len(records), records)
 	}
-	if records[0][0] != "节点名称" || len(records[0]) != 6 {
+	if strings.Compare(records[0][0], "节点名称") != 0 || len(records[0]) != 6 {
 		t.Fatalf("导出表头异常: %v", records[0])
 	}
 	// 表头不得出现自动检测/派生列（在线状态、绑定上游数、最近检测时间等）
@@ -157,7 +159,7 @@ type nodeTransferRequestParams struct {
 func nodeTransferRequest(p *nodeTransferRequestParams) *httptest.ResponseRecorder {
 	p.t.Helper()
 	req := httptest.NewRequest(p.method, p.path, bytes.NewReader(p.body))
-	if p.contentType != `` {
+	if strings.Compare(p.contentType, ``) != 0 {
 		req.Header.Set("Content-Type", p.contentType)
 	}
 	req.Header.Set("Cookie", p.cookie)

@@ -4,6 +4,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -29,7 +30,7 @@ func TestStoreVersionSourceType(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := storeVersionSourceType(nil, tc.spec, tc.installed); got != tc.want {
+			if got := storeVersionSourceType(nil, tc.spec, tc.installed); strings.Compare(got, tc.want) != 0 {
 				t.Fatalf("storeVersionSourceType() = %q, want %q", got, tc.want)
 			}
 		})

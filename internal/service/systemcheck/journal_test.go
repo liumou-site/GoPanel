@@ -27,7 +27,7 @@ func (f journalFake) probe(t *testing.T) *probe {
 		return nil, errors.New(`not found`)
 	}
 	p.ReadFile = func(path string) (string, error) {
-		if path == journaldConfPath && f.conf != `` {
+		if strings.Compare(path, journaldConfPath) == 0 && strings.Compare(f.conf, ``) != 0 {
 			return f.conf, nil
 		}
 		return ``, errors.New(`not found`)
@@ -39,7 +39,7 @@ func (f journalFake) probe(t *testing.T) *probe {
 		return f.statf, nil
 	}
 	p.Run = func(name string, args ...string) string {
-		if name == `du` && f.noDu {
+		if strings.Compare(name, `du`) == 0 && f.noDu {
 			return ``
 		}
 		if len(args) == 0 {
@@ -96,7 +96,7 @@ func TestJournaldSizeThresholds(t *testing.T) {
 			if item == nil {
 				t.Fatalf(`未产出 journald 体积项`)
 			}
-			if item.Level != c.level || item.Category != CategoryLog || item.Target != journalPersistDir {
+			if strings.Compare(item.Level, c.level) != 0 || strings.Compare(item.Category, CategoryLog) != 0 || strings.Compare(item.Target, journalPersistDir) != 0 {
 				t.Fatalf(`体积 %d 期望 %s，实际 %+v`, c.size, c.level, item)
 			}
 		})
@@ -107,7 +107,7 @@ func TestJournalSizeUnmeasurableDegrades(t *testing.T) {
 	f := journalFake{dirs: map[string]bool{journalPersistDir: true}, noDu: true, conf: "[Journal]\nSystemMaxUse=1G\n"}
 	items := checkJournal(f.probe(t))
 	for _, item := range items {
-		if item.Level != LevelInfo {
+		if strings.Compare(item.Level, LevelInfo) != 0 {
 			t.Fatalf(`du 不可用时不得给出确定性结论: %+v`, item)
 		}
 		if strings.Contains(item.Title, `0 B`) {
@@ -124,7 +124,7 @@ func TestJournalVolatileDirIsInfo(t *testing.T) {
 	f := journalFake{dirs: map[string]bool{journalVolatileDir: true}, sizes: map[string]uint64{journalVolatileDir: 6 << 30}}
 	items := checkJournal(f.probe(t))
 	item := findItem(items, `易失目录`)
-	if item == nil || item.Level != LevelInfo {
+	if item == nil || strings.Compare(item.Level, LevelInfo) != 0 {
 		t.Fatalf(`期望 info 易失目录提示，实际 %+v`, items)
 	}
 	if !strings.Contains(item.Advice, `Storage=persistent`) || !strings.Contains(item.Detail, `重启即丢`) {
@@ -139,7 +139,7 @@ func TestJournalNoJournald(t *testing.T) {
 	// 有持久目录但没有 journald.conf：按「未检测到 systemd-journald」处理
 	f := journalFake{dirs: map[string]bool{journalPersistDir: true}, sizes: map[string]uint64{journalPersistDir: 100 << 20}}
 	item := findItem(checkJournal(f.probe(t)), `未检测到 systemd-journald`)
-	if item == nil || item.Level != LevelInfo || item.Target != journaldConfPath {
+	if item == nil || strings.Compare(item.Level, LevelInfo) != 0 || strings.Compare(item.Target, journaldConfPath) != 0 {
 		t.Fatalf(`期望 info「未检测到 systemd-journald」，实际 %+v`, item)
 	}
 }
@@ -171,8 +171,8 @@ func TestJournalConfSystemMaxUse(t *testing.T) {
 			}
 			items := checkJournal(f.probe(t))
 			okItem := findItem(items, `已配置日志上限`)
-			if c.wantVal != `` {
-				if okItem == nil || okItem.Level != LevelOK || !strings.Contains(okItem.Detail, c.wantVal) {
+			if strings.Compare(c.wantVal, ``) != 0 {
+				if okItem == nil || strings.Compare(okItem.Level, LevelOK) != 0 || !strings.Contains(okItem.Detail, c.wantVal) {
 					t.Fatalf(`期望 ok 项并在 Detail 报出 %s，实际 %+v`, c.wantVal, okItem)
 				}
 				return
@@ -181,7 +181,7 @@ func TestJournalConfSystemMaxUse(t *testing.T) {
 				t.Fatalf(`不应判定为已配置上限: %+v`, okItem)
 			}
 			item := findItem(items, `未配置 SystemMaxUse`)
-			if item == nil || item.Level != LevelWarning || !strings.Contains(item.Advice, `SystemMaxUse=1G`) {
+			if item == nil || strings.Compare(item.Level, LevelWarning) != 0 || !strings.Contains(item.Advice, `SystemMaxUse=1G`) {
 				t.Fatalf(`日志 3 GiB 未配上限应 warning 并给出可复制配置，实际 %+v`, item)
 			}
 		})
@@ -218,7 +218,7 @@ func TestJournalMountUsageCorrelation(t *testing.T) {
 				statf: mountStat(90),
 			}
 			item := findItem(checkJournal(f.probe(t)), `使用率 90.0%`)
-			if c.warn != (item != nil && item.Level == LevelWarning) {
+			if c.warn != (item != nil && strings.Compare(item.Level, LevelWarning) == 0) {
 				t.Fatalf(`期望 warn=%v，实际 %+v`, c.warn, item)
 			}
 		})
@@ -240,7 +240,7 @@ func TestLogFileSizeThresholds(t *testing.T) {
 		switch {
 		case !c.warn && item != nil:
 			t.Fatalf(`体积 %d 不应提醒，实际 %+v`, c.size, item)
-		case c.warn && (item == nil || item.Level != LevelWarning || item.Target != `/var/log/syslog`):
+		case c.warn && (item == nil || strings.Compare(item.Level, LevelWarning) != 0 || strings.Compare(item.Target, `/var/log/syslog`) != 0):
 			t.Fatalf(`体积 %d 应提醒并指向该文件，实际 %+v`, c.size, item)
 		}
 	}
@@ -258,7 +258,7 @@ func TestLogrotateMissing(t *testing.T) {
 	// /etc/logrotate.d 不可读：只有存在超过 1 GiB 的日志才提醒
 	f := journalFake{sizes: map[string]uint64{`/var/log/syslog`: LogFileWarnBytes + 1}}
 	item := findItem(checkJournal(f.probe(t)), `未配置日志轮转`)
-	if item == nil || item.Level != LevelWarning || item.Target != logrotateConfDir {
+	if item == nil || strings.Compare(item.Level, LevelWarning) != 0 || strings.Compare(item.Target, logrotateConfDir) != 0 {
 		t.Fatalf(`期望 warning「未配置日志轮转」: %+v`, item)
 	}
 	small := journalFake{sizes: map[string]uint64{`/var/log/syslog`: LogrotateMissingMinBytes - 1}}

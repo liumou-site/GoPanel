@@ -28,10 +28,10 @@ func TestKiriConfigRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取失败: %v", err)
 	}
-	if strings.Join(got.RegistryMirrors, `,`) != strings.Join(mirrors, `,`) {
+	if strings.Compare(strings.Join(got.RegistryMirrors, `,`), strings.Join(mirrors, `,`)) != 0 {
 		t.Errorf("镜像源回读不一致: %v", got.RegistryMirrors)
 	}
-	if strings.Join(got.InsecureRegistries, `,`) != strings.Join(insecure, `,`) {
+	if strings.Compare(strings.Join(got.InsecureRegistries, `,`), strings.Join(insecure, `,`)) != 0 {
 		t.Errorf("不安全仓库回读不一致: %v", got.InsecureRegistries)
 	}
 	data, err := os.ReadFile(path)
@@ -42,7 +42,7 @@ func TestKiriConfigRoundTrip(t *testing.T) {
 	if err = json.Unmarshal(data, &raw); err != nil {
 		t.Fatalf("写入不是合法 JSON: %v", err)
 	}
-	if string(raw[`log-level`]) != `"debug"` {
+	if strings.Compare(string(raw[`log-level`]), `"debug"`) != 0 {
 		t.Errorf("未知字段应原样保留，实际 %s", raw[`log-level`])
 	}
 	if _, err = os.Stat(path + kiriConfigBackupSuffix); err != nil {

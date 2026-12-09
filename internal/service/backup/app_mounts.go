@@ -32,7 +32,7 @@ func appExternalMounts(workDirAbs string) []string {
 	for _, svc := range doc.Services {
 		for _, raw := range svc.Volumes {
 			src := bindMountSource(raw)
-			if src == `` || seen[src] {
+			if strings.Compare(src, ``) == 0 || seen[src] {
 				continue
 			}
 			seen[src] = true
@@ -54,11 +54,11 @@ func bindMountSource(raw interface{}) string {
 		}
 		return strings.TrimSpace(parts[0])
 	case map[string]interface{}:
-		if typ, _ := v["type"].(string); typ == `volume` || typ == `tmpfs` {
+		if typ, _ := v["type"].(string); strings.Compare(typ, `volume`) == 0 || strings.Compare(typ, `tmpfs`) == 0 {
 			return ``
 		}
 		src, _ := v["source"].(string)
-		if src == `` {
+		if strings.Compare(src, ``) == 0 {
 			src, _ = v["src"].(string)
 		}
 		return strings.TrimSpace(src)
@@ -80,7 +80,7 @@ func isExternalMountSource(src, workDirAbs string) bool {
 	if err != nil {
 		return false
 	}
-	if resolved == workDirAbs || strings.HasPrefix(resolved, workDirAbs+string(filepath.Separator)) {
+	if strings.Compare(resolved, workDirAbs) == 0 || strings.HasPrefix(resolved, workDirAbs+string(filepath.Separator)) {
 		return false
 	}
 	info, err := os.Stat(resolved)

@@ -2,6 +2,7 @@
 package hostallowlist
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -29,7 +30,7 @@ func TestNormalizeHost(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got, ok := NormalizeHost(tc.in)
-		if ok != tc.ok || got != tc.want {
+		if ok != tc.ok || strings.Compare(got, tc.want) != 0 {
 			t.Errorf("NormalizeHost(%q) = (%q, %v), want (%q, %v)", tc.in, got, ok, tc.want, tc.ok)
 		}
 	}
@@ -113,7 +114,7 @@ func TestNormalizeEntries(t *testing.T) {
 		t.Fatalf("normalizeEntries = %v, want %v", entries, want)
 	}
 	for i := range want {
-		if entries[i] != want[i] {
+		if strings.Compare(entries[i], want[i]) != 0 {
 			t.Errorf("normalizeEntries[%d] = %q, want %q", i, entries[i], want[i])
 		}
 	}

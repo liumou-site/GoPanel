@@ -46,7 +46,7 @@ func listEgressRules(pid int, bin, chain string) ([]egressRuleEntry, error) {
 		}
 		ordinal++
 		tag := extractEgressTag(line)
-		if tag != `` {
+		if strings.Compare(tag, ``) != 0 {
 			entries = append(entries, egressRuleEntry{num: ordinal, tag: tag})
 		}
 	}

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -19,7 +20,7 @@ func TestParseStoreComposeImages(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`解析失败: %v`, err)
 	}
-	if len(images) != 1 || images[0] != `nginx:1.27` {
+	if len(images) != 1 || strings.Compare(images[0], `nginx:1.27`) != 0 {
 		t.Fatalf(`镜像清单不符: %v`, images)
 	}
 }

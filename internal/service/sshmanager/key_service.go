@@ -21,7 +21,7 @@ const defaultKeyUser = `root`
 // targetUser 解析目标用户信息（返回用户名、家目录、uid、gid）
 func (s *Service) targetUser(name string) (string, int, int, error) {
 	name = strings.TrimSpace(name)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = defaultKeyUser
 	}
 	if !validUserName(name) {
@@ -38,9 +38,9 @@ func (s *Service) targetUser(name string) (string, int, int, error) {
 		gid, _ = strconv.Atoi(u.Gid)
 		home = u.HomeDir
 	}
-	if home == `` {
+	if strings.Compare(home, ``) == 0 {
 		home = `/root`
-		if name != `root` {
+		if strings.Compare(name, `root`) != 0 {
 			home = filepath.Join(`/home`, name)
 		}
 	}
@@ -49,7 +49,7 @@ func (s *Service) targetUser(name string) (string, int, int, error) {
 
 // validUserName 校验用户名（字母数字与 _ - . 组成，限制长度）
 func validUserName(name string) bool {
-	if name == `` || len(name) > 32 {
+	if strings.Compare(name, ``) == 0 || len(name) > 32 {
 		return false
 	}
 	for _, r := range name {
@@ -59,7 +59,7 @@ func validUserName(name string) bool {
 			return false
 		}
 	}
-	return name != `.` && name != `..`
+	return strings.Compare(name, `.`) != 0 && strings.Compare(name, `..`) != 0
 }
 
 // lookupHostUser 从目标环境的 /etc/passwd 读取用户信息
@@ -74,7 +74,7 @@ func (s *Service) lookupHostUser(name string) (home string, uid, gid int, ok boo
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		fields := strings.Split(scanner.Text(), `:`)
-		if len(fields) < 6 || fields[0] != name {
+		if len(fields) < 6 || strings.Compare(fields[0], name) != 0 {
 			continue
 		}
 		u, err1 := strconv.Atoi(fields[2])

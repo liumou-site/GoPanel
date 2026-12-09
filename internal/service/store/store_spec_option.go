@@ -58,30 +58,30 @@ func normalizeOption(raw optionRaw) (StoreOption, bool) {
 		Charset:     strings.ToLower(strings.TrimSpace(raw.Charset)),
 		VisibleWhen: strings.TrimSpace(raw.VisibleWhen),
 	}
-	if opt.Key == `` {
+	if strings.Compare(opt.Key, ``) == 0 {
 		opt.Key = opt.Name
 	}
-	if opt.Name == `` || opt.Key == `` {
+	if strings.Compare(opt.Name, ``) == 0 || strings.Compare(opt.Key, ``) == 0 {
 		return StoreOption{}, false
 	}
 	if !storeOptionTypes[opt.Type] {
 		opt.Type = StoreOptionTypeString
 	}
-	if opt.Label == `` {
+	if strings.Compare(opt.Label, ``) == 0 {
 		opt.Label = opt.Name
 	}
-	if opt.Type == StoreOptionTypeSelect && len(raw.Options) == 0 {
+	if strings.Compare(opt.Type, StoreOptionTypeSelect) == 0 && len(raw.Options) == 0 {
 		opt.Type = StoreOptionTypeString
 	}
 	opt.Default = stringifyOptionValue(raw.Default)
 	opt.Recommended = stringifyOptionValue(raw.Recommended)
 	for _, c := range raw.Options {
 		value := strings.TrimSpace(c.Value)
-		if value == `` {
+		if strings.Compare(value, ``) == 0 {
 			continue
 		}
 		label := strings.TrimSpace(c.Label)
-		if label == `` {
+		if strings.Compare(label, ``) == 0 {
 			label = value
 		}
 		opt.Options = append(opt.Options, StoreOptionChoice{Value: value, Label: label})

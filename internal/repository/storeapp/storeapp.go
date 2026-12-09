@@ -197,26 +197,26 @@ func buildStoreAppQuery(db *gorm.DB, query *storedata.AppQueryRequest) *gorm.DB 
 	if query.ID != nil {
 		tx = tx.Where(`id = ?`, *query.ID)
 	}
-	if query.Ident != nil && *query.Ident != `` {
+	if query.Ident != nil && strings.Compare(*query.Ident, ``) != 0 {
 		tx = tx.Where(`ident = ?`, *query.Ident)
 	}
-	if query.RepoKey != nil && *query.RepoKey != `` {
+	if query.RepoKey != nil && strings.Compare(*query.RepoKey, ``) != 0 {
 		tx = tx.Where(`repo_key = ?`, *query.RepoKey)
 	}
-	if query.Category != nil && *query.Category != `` {
+	if query.Category != nil && strings.Compare(*query.Category, ``) != 0 {
 		tx = tx.Where(`category = ?`, *query.Category)
 	}
-	if query.Author != nil && *query.Author != `` {
+	if query.Author != nil && strings.Compare(*query.Author, ``) != 0 {
 		tx = tx.Where(`author = ?`, *query.Author)
 	}
 	// 渠道与架构列以「,a,b,」形式存储，用带逗号的 LIKE 精确匹配单项
-	if query.Channel != nil && *query.Channel != `` {
+	if query.Channel != nil && strings.Compare(*query.Channel, ``) != 0 {
 		tx = tx.Where(`channels LIKE ?`, `%,`+*query.Channel+`,%`)
 	}
-	if query.Arch != nil && *query.Arch != `` {
+	if query.Arch != nil && strings.Compare(*query.Arch, ``) != 0 {
 		tx = tx.Where(`(arch = ? OR arch LIKE ?)`, ``, `%,`+*query.Arch+`,%`)
 	}
-	if keyword := strings.TrimSpace(query.Keyword); keyword != `` {
+	if keyword := strings.TrimSpace(query.Keyword); strings.Compare(keyword, ``) != 0 {
 		like := `%` + keyword + `%`
 		// 与 service 层 MatchesKeyword 的字段保持一致：应用名 / 标识 / 简介 /
 		// 标签 / 分类 / 作者 / 发布者都必须参与 SQL 预筛，否则作者、发布者
@@ -230,7 +230,7 @@ func buildStoreAppQuery(db *gorm.DB, query *storedata.AppQueryRequest) *gorm.DB 
 // UpdateRepoKey 把某仓库键下的应用记录迁移到新仓库键（唯一 KEY 上线后的历史数据迁移；
 // 新旧键一致或无匹配行时为幂等空操作）。
 func (r *Repo) UpdateRepoKey(oldKey, newKey string) error {
-	if oldKey == `` || oldKey == newKey {
+	if strings.Compare(oldKey, ``) == 0 || strings.Compare(oldKey, newKey) == 0 {
 		return nil
 	}
 	dbx, err := store.GetDB()

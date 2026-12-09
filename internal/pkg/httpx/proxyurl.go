@@ -23,7 +23,7 @@ var allowedProxySchemes = map[string]bool{
 // ——Go 的代理请求（CONNECT / 绝对 URI）本就由代理端解析目标主机名。
 func ParseProxyURL(raw string) (*url.URL, error) {
 	addr := strings.TrimSpace(raw)
-	if addr == `` {
+	if strings.Compare(addr, ``) == 0 {
 		return nil, errors.New(`代理地址为空`)
 	}
 	if len(addr) > MaxProxyAddressLen {
@@ -33,13 +33,13 @@ func ParseProxyURL(raw string) (*url.URL, error) {
 		return nil, errors.New(`代理地址不能包含空白或控制字符`)
 	}
 	u, err := url.Parse(normalizeProxyScheme(addr))
-	if err != nil || u.Host == `` {
+	if err != nil || strings.Compare(u.Host, ``) == 0 {
 		return nil, errors.New(`代理地址无效（如 http://127.0.0.1:7890 或 socks5://127.0.0.1:7890）`)
 	}
 	if !allowedProxySchemes[u.Scheme] {
 		return nil, fmt.Errorf(`不支持的代理协议 %q（仅支持 http / https / socks5）`, u.Scheme)
 	}
-	if u.Path != `` && u.Path != `/` {
+	if strings.Compare(u.Path, ``) != 0 && strings.Compare(u.Path, `/`) != 0 {
 		return nil, errors.New(`代理地址不要携带路径`)
 	}
 	return u, nil

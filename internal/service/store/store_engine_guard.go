@@ -7,6 +7,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
@@ -40,7 +41,7 @@ func checkStoreDockerEngine() error {
 // “界面显示 Kiri，应用却装到 Docker”的分裂状态。
 func storeDockerArgs(args ...string) []string {
 	endpoint, _, err := containersvc.ResolveEndpoint()
-	if err != nil || endpoint == `` {
+	if err != nil || strings.Compare(endpoint, ``) == 0 {
 		return args
 	}
 	return append([]string{`--host`, endpoint}, args...)

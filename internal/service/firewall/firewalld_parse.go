@@ -47,15 +47,15 @@ func (b *firewalldBackend) parseRichRule(zone, line string) *firewalldata.Rule {
 // buildRichRule 组装 firewalld rich rule 文本
 func buildRichRule(opt *CreateRuleOption, action string) string {
 	parts := []string{`rule`, `family="ipv4"`}
-	if opt.Source != `` {
+	if strings.Compare(opt.Source, ``) != 0 {
 		parts = append(parts, `source address="`+opt.Source+`"`)
 	}
-	if opt.Dest != `` {
+	if strings.Compare(opt.Dest, ``) != 0 {
 		parts = append(parts, `destination address="`+opt.Dest+`"`)
 	}
-	if opt.Port != `` {
+	if strings.Compare(opt.Port, ``) != 0 {
 		proto := opt.Protocol
-		if proto == `` {
+		if strings.Compare(proto, ``) == 0 {
 			proto = string(ProtocolTCP)
 		}
 		for _, p := range splitPorts(opt.Port) {
@@ -69,7 +69,7 @@ func buildRichRule(opt *CreateRuleOption, action string) string {
 // splitPorts 拆分端口或端口范围（8000-8100 原样保留）
 func splitPorts(port string) []string {
 	port = strings.TrimSpace(port)
-	if port == `` {
+	if strings.Compare(port, ``) == 0 {
 		return nil
 	}
 	return []string{port}
@@ -87,7 +87,7 @@ func splitPortProto(item string) (string, string) {
 // portProto 组装 "80/tcp" 形式
 func portProto(rule *firewalldata.Rule) string {
 	proto := rule.Protocol
-	if proto == `` {
+	if strings.Compare(proto, ``) == 0 {
 		proto = string(ProtocolTCP)
 	}
 	return rule.Port + `/` + proto
@@ -115,22 +115,22 @@ func filterRules(rules []*firewalldata.Rule, q *RuleQuery) []*firewalldata.Rule 
 	}
 	out := make([]*firewalldata.Rule, 0, len(rules))
 	for _, r := range rules {
-		if q.Direction != `` && r.Direction != q.Direction {
+		if strings.Compare(q.Direction, ``) != 0 && strings.Compare(r.Direction, q.Direction) != 0 {
 			continue
 		}
-		if q.Action != `` && !equalFold(r.Action, q.Action) {
+		if strings.Compare(q.Action, ``) != 0 && !equalFold(r.Action, q.Action) {
 			continue
 		}
-		if q.Protocol != `` && !equalFold(r.Protocol, q.Protocol) {
+		if strings.Compare(q.Protocol, ``) != 0 && !equalFold(r.Protocol, q.Protocol) {
 			continue
 		}
 		if !matchPort(r.Port, q.Port) {
 			continue
 		}
-		if q.Source != `` && !containsFold(r.Source, q.Source) {
+		if strings.Compare(q.Source, ``) != 0 && !containsFold(r.Source, q.Source) {
 			continue
 		}
-		if q.Keyword != `` && !matchKeyword(r, q.Keyword) {
+		if strings.Compare(q.Keyword, ``) != 0 && !matchKeyword(r, q.Keyword) {
 			continue
 		}
 		out = append(out, r)
@@ -146,7 +146,7 @@ func equalFold(value, query string) bool {
 // containsFold 忽略大小写的包含判断（查询值为空视为命中）
 func containsFold(value, query string) bool {
 	query = strings.TrimSpace(query)
-	if query == `` {
+	if strings.Compare(query, ``) == 0 {
 		return true
 	}
 	return strings.Contains(strings.ToLower(value), strings.ToLower(query))
@@ -157,7 +157,7 @@ func containsFold(value, query string) bool {
 // 查询值为纯数字时按「等于单端口或落在范围内」判断，否则退化为片段匹配。
 func matchPort(port, query string) bool {
 	query = strings.TrimSpace(query)
-	if query == `` {
+	if strings.Compare(query, ``) == 0 {
 		return true
 	}
 	want, err := strconv.Atoi(query)
@@ -168,7 +168,7 @@ func matchPort(port, query string) bool {
 		return r == ',' || r == '/' || r == ' '
 	}) {
 		part = strings.TrimSpace(part)
-		if part == `` {
+		if strings.Compare(part, ``) == 0 {
 			continue
 		}
 		if lo, hi, ok := splitPortRange(part); ok {
@@ -203,7 +203,7 @@ func splitPortRange(part string) (int, int, bool) {
 // matchKeyword 关键字匹配（端口 / 来源 / 目标 / 原始文本）
 func matchKeyword(r *firewalldata.Rule, keyword string) bool {
 	keyword = strings.ToLower(strings.TrimSpace(keyword))
-	if keyword == `` {
+	if strings.Compare(keyword, ``) == 0 {
 		return true
 	}
 	for _, field := range []string{r.Port, r.Source, r.Dest, r.Raw, r.Remark} {

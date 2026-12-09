@@ -60,11 +60,11 @@ func EnsureMainCaddyfile() {
 // 不含 .caddyfile 扩展名，不会被自身递归引入）。
 func mainCaddyfileContent() string {
 	addr := strings.TrimSpace(os.Getenv(envSiteAddress))
-	if addr == `` {
+	if strings.Compare(addr, ``) == 0 {
 		addr = `localhost`
 	}
 	upstream := strings.TrimSpace(os.Getenv(envUpstream))
-	if upstream == `` {
+	if strings.Compare(upstream, ``) == 0 {
 		upstream = defaultUpstream
 	}
 	var sb strings.Builder
@@ -84,7 +84,7 @@ func mainCaddyfileContent() string {
 
 // envDefault 读取环境变量，空值时回退默认值
 func envDefault(key, fallback string) string {
-	if v := strings.TrimSpace(os.Getenv(key)); v != `` {
+	if v := strings.TrimSpace(os.Getenv(key)); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	return fallback

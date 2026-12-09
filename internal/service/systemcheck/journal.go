@@ -70,7 +70,7 @@ func probeJournal(p *probe) journalState {
 			continue
 		}
 		size, ok := measureBytes(p, dir)
-		return journalState{Size: size, Dir: dir, Volatile: dir == journalVolatileDir, Known: ok}
+		return journalState{Size: size, Dir: dir, Volatile: strings.Compare(dir, journalVolatileDir) == 0, Known: ok}
 	}
 	return journalState{}
 }
@@ -100,7 +100,7 @@ func firstUint(fields []string) (uint64, bool) {
 // journaldItems journald 相关的全部体检项（体积 + 配置上限）。
 func journaldItems(p *probe, st journalState) []*Item {
 	switch {
-	case st.Dir == ``:
+	case strings.Compare(st.Dir, ``) == 0:
 		// 两个目录都没有：不是 systemd-journald 宿主（容器 / Devuan / Alpine）。
 		// 刻意不出项：这类机器日志本就不落分区，而一条 info 也会扣分（见 score.go），
 		// 会把「确实没问题」的机器从满分拉下来；真正该管的文件日志交给 logFileItems。
@@ -120,7 +120,7 @@ func journaldItems(p *probe, st journalState) []*Item {
 
 // journalSizeItem journald 日志体积判定（含易失目录提示与分区使用率交叉判断）。
 func journalSizeItem(p *probe, st journalState) *Item {
-	if item := journalLevelItem(st); item.Level != LevelOK {
+	if item := journalLevelItem(st); strings.Compare(item.Level, LevelOK) != 0 {
 		return item
 	} else if crowded := journalMountItem(p, st); crowded != nil {
 		return crowded
@@ -230,7 +230,7 @@ func journalConfItems(p *probe, st journalState) []*Item {
 			Target: journaldConfPath,
 		})}
 	}
-	if value := journalSystemMaxUse(text); value != `` {
+	if value := journalSystemMaxUse(text); strings.Compare(value, ``) != 0 {
 		return []*Item{logItem(logItemParams{
 			Level: LevelOK,
 			Title: `journald 已配置日志上限`,
@@ -262,11 +262,11 @@ func journalConfItems(p *probe, st journalState) []*Item {
 func journalSystemMaxUse(text string) string {
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
-		if line == `` || strings.HasPrefix(line, `#`) || strings.HasPrefix(line, `;`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) || strings.HasPrefix(line, `;`) {
 			continue
 		}
 		if key, value, found := strings.Cut(line, `=`); found &&
-			strings.TrimSpace(key) == `SystemMaxUse` && strings.TrimSpace(value) != `` {
+			strings.Compare(strings.TrimSpace(key), `SystemMaxUse`) == 0 && strings.Compare(strings.TrimSpace(value), ``) != 0 {
 			return strings.TrimSpace(value)
 		}
 	}

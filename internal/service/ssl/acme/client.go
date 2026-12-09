@@ -98,7 +98,7 @@ type Client struct {
 // NewClient 构建指定目录地址的 ACME 客户端
 func NewClient(directory string) (*Client, error) {
 	directory = strings.TrimSpace(directory)
-	if directory == `` {
+	if strings.Compare(directory, ``) == 0 {
 		return nil, ErrMissingEndpoint
 	}
 	return &Client{
@@ -188,7 +188,7 @@ func (c *Client) Issue(ctx context.Context, req *IssueRequest) (*IssueResult, er
 
 // keyTypeLabel 密钥位数展示（空值按默认 2048 处理）
 func keyTypeLabel(keyType string) string {
-	if strings.TrimSpace(keyType) == `` {
+	if strings.Compare(strings.TrimSpace(keyType), ``) == 0 {
 		return `2048`
 	}
 	return strings.TrimSpace(keyType)
@@ -197,7 +197,7 @@ func keyTypeLabel(keyType string) string {
 // loadOrRegisterAccount 读取本地账号密钥，缺失时向 CA 注册新账号
 func (c *Client) loadOrRegisterAccount(ctx context.Context, req *IssueRequest) (acme.Account, error) {
 	dir := req.CacheDir
-	if dir == `` {
+	if strings.Compare(dir, ``) == 0 {
 		dir = accountDir
 	}
 	path := accountKeyPath(dir, req.Directory)
@@ -216,7 +216,7 @@ func (c *Client) loadOrRegisterAccount(ctx context.Context, req *IssueRequest) (
 	}
 
 	account := acme.Account{PrivateKey: key}
-	if req.Email != `` {
+	if strings.Compare(req.Email, ``) != 0 {
 		account.Contact = []string{`mailto:` + strings.TrimSpace(req.Email)}
 	}
 	account.TermsOfServiceAgreed = true
@@ -237,7 +237,7 @@ func validateRequest(req *IssueRequest) error {
 	if req == nil {
 		return ErrMissingEndpoint
 	}
-	if strings.TrimSpace(req.Directory) == `` {
+	if strings.Compare(strings.TrimSpace(req.Directory), ``) == 0 {
 		return ErrMissingEndpoint
 	}
 	if len(req.Domains) == 0 {
@@ -256,7 +256,7 @@ func normalizeSans(domains []string) []string {
 	for _, domain := range domains {
 		d := strings.ToLower(strings.TrimSpace(domain))
 		d = strings.TrimPrefix(d, `*.`)
-		if d == `` || seen[d] {
+		if strings.Compare(d, ``) == 0 || seen[d] {
 			continue
 		}
 		seen[d] = true
@@ -270,10 +270,10 @@ func ACMECAFromModel(m *certificatedata.Certificate) (string, error) {
 	if m == nil {
 		return ``, ErrMissingEndpoint
 	}
-	if endpoint := strings.TrimSpace(m.CAEndpoint); endpoint != `` {
+	if endpoint := strings.TrimSpace(m.CAEndpoint); strings.Compare(endpoint, ``) != 0 {
 		return endpoint, nil
 	}
-	if endpoint := certificatedata.CAEndpoint(m.CA); endpoint != `` {
+	if endpoint := certificatedata.CAEndpoint(m.CA); strings.Compare(endpoint, ``) != 0 {
 		return endpoint, nil
 	}
 	return ``, fmt.Errorf(`%w: 请为证书选择 CA 或填写 ACME 目录地址`, ErrMissingEndpoint)

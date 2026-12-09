@@ -51,7 +51,7 @@ func (s *ForwardService) systemdPresent() bool {
 func systemdUnitContent(binPath string, m *firewalldata.PortForwardRecord) string {
 	remark := strings.NewReplacer("\n", ` `, "\r", ` `).Replace(strings.TrimSpace(m.Remark))
 	desc := fmt.Sprintf(`GoPanel port forward %s/%s -> %s`, m.Protocol, m.SrcPort, dstHostPort(specOfRecord(m)))
-	if remark != `` {
+	if strings.Compare(remark, ``) != 0 {
 		desc += ` (` + remark + `)`
 	}
 	execStart := socatCommandLine(binPath, specOfRecord(m))
@@ -133,5 +133,5 @@ func systemdStopError(err error) {
 // systemdActive unit 是否处于活动状态。
 func (s *ForwardService) systemdActive(m *firewalldata.PortForwardRecord) bool {
 	out, err := s.runnerLocked().Output(`systemctl`, `is-active`, systemdUnitName(m.Uuid))
-	return err == nil && strings.TrimSpace(out) == `active`
+	return err == nil && strings.Compare(strings.TrimSpace(out), `active`) == 0
 }

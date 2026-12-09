@@ -30,7 +30,7 @@ func TestDBInitLoggerSharesWriterWithMainLog(t *testing.T) {
 	if first != second {
 		t.Fatal("同一路径必须复用同一个写入器")
 	}
-	if first.logPath != filepath.Join(dir, "db-init.log") {
+	if strings.Compare(first.logPath, filepath.Join(dir, "db-init.log")) != 0 {
 		t.Fatalf("目标路径错误: %s", first.logPath)
 	}
 	// 主日志与 db-init 是两个不同文件，目标也必须相互独立
@@ -149,7 +149,7 @@ func TestFileWriterTargetFollowsPathChange(t *testing.T) {
 	if a == b {
 		t.Fatal("日志目录变化后应重新打开文件目标")
 	}
-	if b.logPath != filepath.Join(second, "gopanel.log") {
+	if strings.Compare(b.logPath, filepath.Join(second, "gopanel.log")) != 0 {
 		t.Fatalf("新目标路径错误: %s", b.logPath)
 	}
 }

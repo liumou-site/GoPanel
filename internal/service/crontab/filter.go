@@ -20,7 +20,7 @@ func filterJobs(jobs []*CronJob, q *CronQuery) []*CronJob {
 	jobType := strings.ToLower(strings.TrimSpace(q.Type))
 	user := strings.TrimSpace(q.User)
 	enabled := strings.ToLower(strings.TrimSpace(q.Enabled))
-	if keyword == `` && jobType == `` && user == `` && enabled == `` {
+	if strings.Compare(keyword, ``) == 0 && strings.Compare(jobType, ``) == 0 && strings.Compare(user, ``) == 0 && strings.Compare(enabled, ``) == 0 {
 		return jobs
 	}
 	out := make([]*CronJob, 0, len(jobs))
@@ -28,16 +28,16 @@ func filterJobs(jobs []*CronJob, q *CronQuery) []*CronJob {
 		if job == nil {
 			continue
 		}
-		if jobType != `` && strings.ToLower(job.Type) != jobType {
+		if strings.Compare(jobType, ``) != 0 && strings.Compare(strings.ToLower(job.Type), jobType) != 0 {
 			continue
 		}
-		if user != `` && !strings.EqualFold(job.User, user) {
+		if strings.Compare(user, ``) != 0 && !strings.EqualFold(job.User, user) {
 			continue
 		}
 		if !matchEnabled(job.Enabled, enabled) {
 			continue
 		}
-		if keyword != `` && !matchCronKeyword(job, keyword) {
+		if strings.Compare(keyword, ``) != 0 && !matchCronKeyword(job, keyword) {
 			continue
 		}
 		out = append(out, job)

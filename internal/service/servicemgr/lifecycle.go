@@ -36,7 +36,7 @@ func (s *Service) ActionByUnit(unit, action string) error {
 	unit = strings.TrimSpace(unit)
 	for _, entry := range catalog {
 		for _, u := range entry.Units {
-			if u == unit {
+			if strings.Compare(u, unit) == 0 {
 				return s.actionOf(entry, action)
 			}
 		}
@@ -55,11 +55,11 @@ func (s *Service) actionOf(entry *servicemgrdata.Entry, action string) error {
 		return ErrNotAvailable
 	}
 	unit := s.resolveUnit(entry.Units)
-	if unit == `` {
+	if strings.Compare(unit, ``) == 0 {
 		unit = entry.Units[0]
 	}
 	actions := []string{action}
-	if action == `reload` {
+	if strings.Compare(action, `reload`) == 0 {
 		actions = append(actions, `restart`) // 部分服务不支持热重载，失败时回退 restart
 	}
 	var lastErr error
@@ -81,7 +81,7 @@ func (s *Service) actionOf(entry *servicemgrdata.Entry, action string) error {
 // firstNonEmpty 返回首个非空字符串
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
-		if strings.TrimSpace(v) != `` {
+		if strings.Compare(strings.TrimSpace(v), ``) != 0 {
 			return strings.TrimSpace(v)
 		}
 	}

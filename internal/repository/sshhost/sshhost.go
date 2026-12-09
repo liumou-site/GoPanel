@@ -6,6 +6,7 @@ package sshhost
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -230,22 +231,22 @@ func buildSshHostQuery(db *gorm.DB, query *bastiondata.QueryRequest) *gorm.DB {
 	if query == nil {
 		return tx
 	}
-	if query.Uuid != `` {
+	if strings.Compare(query.Uuid, ``) != 0 {
 		tx = tx.Where(`uuid = ?`, query.Uuid)
 	}
-	if query.Name != nil && *query.Name != `` {
+	if query.Name != nil && strings.Compare(*query.Name, ``) != 0 {
 		tx = tx.Where(`name = ?`, *query.Name)
 	}
-	if query.GroupUuid != `` {
+	if strings.Compare(query.GroupUuid, ``) != 0 {
 		tx = tx.Where(`group_uuid = ?`, query.GroupUuid)
 	}
-	if query.Status != nil && *query.Status != `` {
+	if query.Status != nil && strings.Compare(*query.Status, ``) != 0 {
 		tx = tx.Where(`status = ?`, *query.Status)
 	}
-	if query.LikeName != `` {
+	if strings.Compare(query.LikeName, ``) != 0 {
 		tx = tx.Where(`name LIKE ?`, `%`+query.LikeName+`%`)
 	}
-	if query.Keyword != `` {
+	if strings.Compare(query.Keyword, ``) != 0 {
 		like := `%` + query.Keyword + `%`
 		tx = tx.Where(`name LIKE ? OR host LIKE ? OR username LIKE ?`, like, like, like)
 	}

@@ -5,6 +5,8 @@
 // 供下载链路做「探测离线跳过 + 失败冷却 + 半开恢复」。
 package githubsite
 
+import "strings"
+
 // 在线状态取值（与 upstream.Node 的 on/off/unknown 口径一致）。
 const (
 	OnlineOn      = `on`
@@ -46,7 +48,7 @@ func (Site) TableName() string { return `github_accel_site` }
 
 // ApplyDefaults 新建站点时的业务默认值规范化
 func (m *Site) ApplyDefaults() {
-	if m.Online == `` {
+	if strings.Compare(m.Online, ``) == 0 {
 		m.Online = OnlineUnknown
 	}
 }

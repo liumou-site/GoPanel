@@ -67,20 +67,20 @@ func normalizeStorePackage(raw *packageRaw) (*StorePackage, error) {
 	for _, format := range types {
 		target := pkg.DebURL
 		suffix := `.deb`
-		if format == PackageFormatRpm {
+		if strings.Compare(format, PackageFormatRpm) == 0 {
 			target, suffix = pkg.RPMURL, `.rpm`
 		}
-		if target == `` {
+		if strings.Compare(target, ``) == 0 {
 			return nil, fmt.Errorf(`[package] types 声明了 %s，但缺少对应的 %s_url`, format, format)
 		}
 		if err := validateStorePackageURL(target, suffix); err != nil {
 			return nil, fmt.Errorf(`[package] %s_url: %w`, format, err)
 		}
 	}
-	if pkg.RPMURL != `` && !packageHasFormat(types, PackageFormatRpm) {
+	if strings.Compare(pkg.RPMURL, ``) != 0 && !packageHasFormat(types, PackageFormatRpm) {
 		return nil, fmt.Errorf(`[package] 声明了 rpm_url 但 types 不含 rpm（types 必须显式声明全部支持的格式）`)
 	}
-	if pkg.DebURL != `` && !packageHasFormat(types, PackageFormatDeb) {
+	if strings.Compare(pkg.DebURL, ``) != 0 && !packageHasFormat(types, PackageFormatDeb) {
 		return nil, fmt.Errorf(`[package] 声明了 deb_url 但 types 不含 deb（types 必须显式声明全部支持的格式）`)
 	}
 	return pkg, nil
@@ -92,7 +92,7 @@ func normalizePackageFormats(raw []string) ([]string, error) {
 	seen := map[string]bool{}
 	for _, item := range raw {
 		format := strings.ToLower(strings.TrimSpace(item))
-		if format != PackageFormatDeb && format != PackageFormatRpm {
+		if strings.Compare(format, PackageFormatDeb) != 0 && strings.Compare(format, PackageFormatRpm) != 0 {
 			return nil, fmt.Errorf(`[package] types 只接受 "rpm" / "deb"，当前：%q`, item)
 		}
 		if seen[format] {
@@ -110,7 +110,7 @@ func normalizePackageFormats(raw []string) ([]string, error) {
 // packageHasFormat 报告声明的类型是否包含指定格式。
 func packageHasFormat(types []string, format string) bool {
 	for _, item := range types {
-		if item == format {
+		if strings.Compare(item, format) == 0 {
 			return true
 		}
 	}
@@ -126,7 +126,7 @@ func validateStorePackageURL(raw, suffix string) error {
 		return fmt.Errorf(`下载地址必须以 %s 结尾（当前：%s）`, suffix, raw)
 	}
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Host == `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 {
 		return fmt.Errorf(`下载地址不是合法 URL（当前：%s）`, raw)
 	}
 	for _, match := range storePackageURLPlaceholderRe.FindAllStringSubmatch(raw, -1) {

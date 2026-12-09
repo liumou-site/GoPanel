@@ -115,7 +115,7 @@ func busiestDisk(disks []sysinfosvc.Disk) (sysinfosvc.Disk, bool) {
 	var top sysinfosvc.Disk
 	found := false
 	for _, disk := range disks {
-		if !disk.Available || disk.Mount == `` {
+		if !disk.Available || strings.Compare(disk.Mount, ``) == 0 {
 			continue
 		}
 		if !found || disk.Percent > top.Percent {

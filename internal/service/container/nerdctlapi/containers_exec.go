@@ -14,11 +14,11 @@ import (
 
 func handleArchive(w http.ResponseWriter, r *http.Request, ref string) {
 	p := r.URL.Query().Get(`path`)
-	if p == `` {
+	if strings.Compare(p, ``) == 0 {
 		p = `/`
 	}
 	dir, base := path.Split(p)
-	if base == `` || base == `.` {
+	if strings.Compare(base, ``) == 0 || strings.Compare(base, `.`) == 0 {
 		dir, base = `/`, `.`
 	}
 	out, err := run(r.Context(), `exec`, ref, `tar`, `-cf`, `-`, `-C`, dir, base)
@@ -82,13 +82,13 @@ func handleExecSub(w http.ResponseWriter, r *http.Request, rest string) {
 		return
 	}
 	switch {
-	case sub == `start` && r.Method == http.MethodPost:
+	case strings.Compare(sub, `start`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		handleExecStart(w, r, rec)
-	case sub == `json` && r.Method == http.MethodGet:
+	case strings.Compare(sub, `json`) == 0 && strings.Compare(r.Method, http.MethodGet) == 0:
 		writeJSON(w, http.StatusOK, map[string]any{
 			`ID`: id, `Running`: rec.Running, `ExitCode`: rec.ExitCode, `ProcessConfig`: map[string]any{},
 		})
-	case sub == `resize`:
+	case strings.Compare(sub, `resize`) == 0:
 		w.WriteHeader(http.StatusOK)
 	default:
 		writeDockerError(w, http.StatusNotImplemented, `nerdctl 适配桥不支持 exec `+sub)
@@ -160,7 +160,7 @@ func handleContainerCreate(w http.ResponseWriter, r *http.Request) {
 		writeDockerError(w, http.StatusBadRequest, `解析创建参数失败: `+err.Error())
 		return
 	}
-	if body.Config == nil || body.Config.Image == `` {
+	if body.Config == nil || strings.Compare(body.Image, ``) == 0 {
 		writeDockerError(w, http.StatusBadRequest, `缺少镜像`)
 		return
 	}
@@ -171,7 +171,7 @@ func handleContainerCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimSpace(string(out))
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		id = newID()
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{`Id`: id, `Warnings`: []string{}})

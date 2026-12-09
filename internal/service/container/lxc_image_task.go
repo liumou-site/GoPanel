@@ -19,7 +19,7 @@ import (
 // LXCPullImageTask 创建「拉取 LXC 镜像」后台任务并返回任务 ID。
 // 镜像站留空时跟随系统设置；参数非法在任务外拦掉，用户立刻知道原因。
 func (s *Service) LXCPullImageTask(opt lxcapi.PullImageOptions) (string, error) {
-	if strings.TrimSpace(opt.Mirror) == `` {
+	if strings.Compare(strings.TrimSpace(opt.Mirror), ``) == 0 {
 		opt.Mirror = containersettings.LXCMirrorGet().Mirror
 	}
 	opt, err := lxcapi.NormalizePullImageOptions(opt)

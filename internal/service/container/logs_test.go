@@ -87,7 +87,7 @@ func TestScanLogLinesDemux(t *testing.T) {
 		t.Fatalf("行数 = %d (%v), want %d", len(lines), lines, len(want))
 	}
 	for i := range want {
-		if lines[i] != want[i] {
+		if strings.Compare(lines[i], want[i]) != 0 {
 			t.Errorf("第 %d 行 = %q, want %q", i, lines[i], want[i])
 		}
 		if strings.Contains(lines[i], "\x01") || strings.Contains(lines[i], "\x00") {
@@ -102,7 +102,7 @@ func TestScanLogLinesTTYAndPrefix(t *testing.T) {
 	lines := []string{}
 	err := scanLogLines(context.Background(), raw, scanParams{container: `db`, prefix: true, sink: func(l containerdata.LogLine) {
 		lines = append(lines, l.Data)
-		if l.Container != `db` {
+		if strings.Compare(l.Container, `db`) != 0 {
 			t.Errorf("来源容器 = %q, want db", l.Container)
 		}
 	}})
@@ -111,7 +111,7 @@ func TestScanLogLinesTTYAndPrefix(t *testing.T) {
 	}
 	want := []string{"[db] tty-line-1", "[db] tty-line-2"}
 	for i := range want {
-		if lines[i] != want[i] {
+		if strings.Compare(lines[i], want[i]) != 0 {
 			t.Errorf("第 %d 行 = %q, want %q", i, lines[i], want[i])
 		}
 	}

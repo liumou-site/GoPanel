@@ -141,7 +141,7 @@ func ValidStatus(v string) bool {
 
 // IsTerminal 任务是否已结束
 func (m *Task) IsTerminal() bool {
-	return m.Status != StatusRunning
+	return !strings.EqualFold(m.Status, StatusRunning)
 }
 
 // NormalizeLogs 清洗日志文本

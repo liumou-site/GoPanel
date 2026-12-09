@@ -31,7 +31,7 @@ func validateForwardOption(opt *firewalldata.PortForwardOption) error {
 		return ErrInvalidInput
 	}
 	// 目标地址：空（本机）或单个 IP（不接受 CIDR）
-	if ip := strings.TrimSpace(opt.DstIP); ip != `` && net.ParseIP(ip) == nil {
+	if ip := strings.TrimSpace(opt.DstIP); strings.Compare(ip, ``) != 0 && net.ParseIP(ip) == nil {
 		return ErrInvalidInput
 	}
 	// 入口网卡仅允许常见接口名字符
@@ -43,7 +43,7 @@ func validateForwardOption(opt *firewalldata.PortForwardOption) error {
 
 // precheckForward 落库前的安全预检（重复规则 / 自环 / 源端口占用）。
 func (s *ForwardService) precheckForward(m *firewalldata.PortForwardRecord) error {
-	if dstIsLocal(m.DstIP) && strings.TrimSpace(m.SrcPort) == strings.TrimSpace(m.DstPort) {
+	if dstIsLocal(m.DstIP) && strings.Compare(strings.TrimSpace(m.SrcPort), strings.TrimSpace(m.DstPort)) == 0 {
 		return fmt.Errorf(`%w: 目标就是本机且源端口与目标端口相同，socat 会形成自环`, ErrInvalidInput)
 	}
 	existing, err := s.repoLocked().GetBySrcPort(m.Protocol, m.SrcPort)
@@ -53,7 +53,7 @@ func (s *ForwardService) precheckForward(m *firewalldata.PortForwardRecord) erro
 	if existing != nil {
 		return fmt.Errorf(`%w: 源端口 %s/%s 已有一条转发规则`, ErrPortInUse, m.Protocol, m.SrcPort)
 	}
-	if occupant := srcPortOccupant(m.Protocol, m.SrcPort); occupant != `` {
+	if occupant := srcPortOccupant(m.Protocol, m.SrcPort); strings.Compare(occupant, ``) != 0 {
 		return fmt.Errorf(`%w: %s/%s 正被 %s 监听，请先释放该端口或更换源端口`,
 			ErrPortInUse, m.Protocol, m.SrcPort, occupant)
 	}
@@ -66,7 +66,7 @@ func (s *ForwardService) precheckForward(m *firewalldata.PortForwardRecord) erro
 // 本机），按「其他服务器」展示不影响功能，且省掉一次 hostname -I 探测。
 func dstIsLocal(dstIP string) bool {
 	ip := strings.TrimSpace(dstIP)
-	if ip == `` || ip == `127.0.0.1` || ip == `::1` || ip == `localhost` {
+	if strings.Compare(ip, ``) == 0 || strings.Compare(ip, `127.0.0.1`) == 0 || strings.Compare(ip, `::1`) == 0 || strings.Compare(ip, `localhost`) == 0 {
 		return true
 	}
 	if parsed := net.ParseIP(ip); parsed != nil {
@@ -84,7 +84,7 @@ func isSinglePort(port string) bool {
 // validIface 校验网卡名（空合法，允许字母数字与 . _ - : @）。
 func validIface(iface string) bool {
 	iface = strings.TrimSpace(iface)
-	if iface == `` {
+	if strings.Compare(iface, ``) == 0 {
 		return true
 	}
 	for _, r := range iface {

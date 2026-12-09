@@ -18,6 +18,7 @@ package proxy
 
 import (
 	"fmt"
+	"strings"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
@@ -36,7 +37,7 @@ import (
 //     「跑没跑」，先说最要紧的那件事。
 func checkSiteTarget(targetKey string) error {
 	key := trimSpace(targetKey)
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		// 建站时未指定目标：由调用方用 defaultTargetKey() 兜底后才走到这里，
 		// 走到空串说明本机确实一个可用的 Web 服务都没有。
 		return berrors.New(berrors.CodeSiteTargetMissing,
@@ -78,7 +79,7 @@ func targetReadinessError(target *websvcsrv.Target) error {
 
 // confDirHint 把目录拼成提示里的一段（目录为空时不提，避免出现「目录不可写: 」）。
 func confDirHint(dir string) string {
-	if dir == `` {
+	if strings.Compare(dir, ``) == 0 {
 		return ``
 	}
 	return `（` + dir + `）`
@@ -87,7 +88,7 @@ func confDirHint(dir string) string {
 // findTarget 在探测结果里按 key 找目标（找不到返回 nil）。
 func findTarget(key string) *websvcsrv.Target {
 	for _, t := range websvcsrv.Targets() {
-		if t.Key == key {
+		if strings.EqualFold(t.Key, key) {
 			return t
 		}
 	}

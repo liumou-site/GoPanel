@@ -45,7 +45,7 @@ var logDirMu sync.Mutex
 func logDir() string {
 	logDirMu.Lock()
 	defer logDirMu.Unlock()
-	if resolvedLogDir == `` {
+	if strings.Compare(resolvedLogDir, ``) == 0 {
 		resolvedLogDir = resolveLogDir()
 	}
 	return resolvedLogDir
@@ -60,10 +60,10 @@ func invalidateLogDir() {
 
 func resolveLogDir() string {
 	candidates := []string{}
-	if explicitLogDir != `` {
+	if strings.Compare(explicitLogDir, ``) != 0 {
 		candidates = append(candidates, explicitLogDir)
 	}
-	if dir := os.Getenv(EnvLogDir); dir != `` {
+	if dir := os.Getenv(EnvLogDir); strings.Compare(dir, ``) != 0 {
 		candidates = append(candidates, dir)
 	}
 	candidates = append(candidates, defaultLogDir)

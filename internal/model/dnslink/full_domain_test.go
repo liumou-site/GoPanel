@@ -1,6 +1,9 @@
 package dnslink
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestFullDomainOf(t *testing.T) {
 	cases := []struct {
@@ -21,7 +24,7 @@ func TestFullDomainOf(t *testing.T) {
 		{"重复尾点", `www..`, `example.com..`, `www.example.com`},
 	}
 	for _, c := range cases {
-		if got := FullDomainOf(c.host, c.domain); got != c.want {
+		if got := FullDomainOf(c.host, c.domain); strings.Compare(got, c.want) != 0 {
 			t.Fatalf("%s: FullDomainOf(%q, %q) = %q, want %q", c.name, c.host, c.domain, got, c.want)
 		}
 	}
@@ -40,7 +43,7 @@ func TestDomainOf(t *testing.T) {
 		{"空值", ``, ``},
 	}
 	for _, c := range cases {
-		if got := DomainOf(c.fullDomain); got != c.want {
+		if got := DomainOf(c.fullDomain); strings.Compare(got, c.want) != 0 {
 			t.Fatalf("%s: DomainOf(%q) = %q, want %q", c.name, c.fullDomain, got, c.want)
 		}
 	}

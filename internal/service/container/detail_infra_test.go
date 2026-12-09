@@ -2,6 +2,7 @@ package container
 
 import (
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -56,44 +57,44 @@ func sampleNetworkInspect() *network.Inspect {
 
 func TestBuildNetworkDetail(t *testing.T) {
 	d := buildNetworkDetail(sampleNetworkInspect())
-	if d.ID != "netid1234567890" || d.Name != "gopanel-net" || d.Driver != "bridge" || d.Scope != "local" {
+	if strings.Compare(d.ID, "netid1234567890") != 0 || strings.Compare(d.Name, "gopanel-net") != 0 || strings.Compare(d.Driver, "bridge") != 0 || strings.Compare(d.Scope, "local") != 0 {
 		t.Fatalf(`网络标识字段错误: %+v`, d)
 	}
-	if d.Created != "2026-10-03T08:00:00Z" {
+	if strings.Compare(d.Created, "2026-10-03T08:00:00Z") != 0 {
 		t.Fatalf(`创建时间错误: %s`, d.Created)
 	}
 	if !d.IPv4 || d.IPv6 || !d.Internal || !d.Attachable {
 		t.Fatalf(`布尔开关错误: %+v`, d)
 	}
-	if d.IPAMDriver != "default" || len(d.Subnets) != 1 {
+	if strings.Compare(d.IPAMDriver, "default") != 0 || len(d.Subnets) != 1 {
 		t.Fatalf(`IPAM 字段错误: %+v`, d)
 	}
-	if d.Subnets[0].Subnet != "172.20.0.0/16" || d.Subnets[0].IPRange != "172.20.1.0/24" ||
-		d.Subnets[0].Gateway != "172.20.0.1" {
+	if strings.Compare(d.Subnets[0].Subnet, "172.20.0.0/16") != 0 || strings.Compare(d.Subnets[0].IPRange, "172.20.1.0/24") != 0 ||
+		strings.Compare(d.Subnets[0].Gateway, "172.20.0.1") != 0 {
 		t.Fatalf(`子网字段错误: %+v`, d.Subnets[0])
 	}
-	if len(d.Labels) != 2 || d.Labels[0] != "app=web" || d.Labels[1] != "env=prod" {
+	if len(d.Labels) != 2 || strings.Compare(d.Labels[0], "app=web") != 0 || strings.Compare(d.Labels[1], "env=prod") != 0 {
 		t.Fatalf(`标签未排序输出: %v`, d.Labels)
 	}
-	if len(d.Options) != 1 || d.Options[0] != "com.docker.network.bridge.name=br-gp" {
+	if len(d.Options) != 1 || strings.Compare(d.Options[0], "com.docker.network.bridge.name=br-gp") != 0 {
 		t.Fatalf(`驱动选项错误: %v`, d.Options)
 	}
-	if len(d.IPAMOptions) != 1 || d.IPAMOptions[0] != "foo=bar" {
+	if len(d.IPAMOptions) != 1 || strings.Compare(d.IPAMOptions[0], "foo=bar") != 0 {
 		t.Fatalf(`IPAM 选项错误: %v`, d.IPAMOptions)
 	}
 	// 容器端点按容器 ID 排序，map 键回填为 ID，MAC 归一为冒号分隔文本
 	if len(d.Containers) != 2 {
 		t.Fatalf(`容器端点数量错误: %+v`, d.Containers)
 	}
-	if d.Containers[0].ID != "cid-aaa" || d.Containers[0].Name != "web-1" ||
-		d.Containers[0].IPv4Address != "172.20.0.2/16" ||
-		d.Containers[0].MacAddress != "02:42:ac:14:00:02" {
+	if strings.Compare(d.Containers[0].ID, "cid-aaa") != 0 || strings.Compare(d.Containers[0].Name, "web-1") != 0 ||
+		strings.Compare(d.Containers[0].IPv4Address, "172.20.0.2/16") != 0 ||
+		strings.Compare(d.Containers[0].MacAddress, "02:42:ac:14:00:02") != 0 {
 		t.Fatalf(`容器端点字段错误: %+v`, d.Containers[0])
 	}
-	if d.Containers[1].Name != "web-2" || d.Containers[1].IPv6Address != `` {
+	if strings.Compare(d.Containers[1].Name, "web-2") != 0 || strings.Compare(d.Containers[1].IPv6Address, ``) != 0 {
 		t.Fatalf(`未分配 IPv6 应为空串: %+v`, d.Containers[1])
 	}
-	if len(d.SubnetStats) != 1 || d.SubnetStats[0].Subnet != "172.20.0.0/16" ||
+	if len(d.SubnetStats) != 1 || strings.Compare(d.SubnetStats[0].Subnet, "172.20.0.0/16") != 0 ||
 		d.SubnetStats[0].IPsInUse != 2 || d.SubnetStats[0].DynamicIPsAvailable != 65532 {
 		t.Fatalf(`子网状态错误: %+v`, d.SubnetStats)
 	}
@@ -101,7 +102,7 @@ func TestBuildNetworkDetail(t *testing.T) {
 
 func TestBuildNetworkDetailNil(t *testing.T) {
 	d := buildNetworkDetail(nil)
-	if d == nil || d.ID != `` {
+	if d == nil || strings.Compare(d.ID, ``) != 0 {
 		t.Fatalf(`nil 输入应返回空详情: %+v`, d)
 	}
 	if d.Subnets == nil || d.Containers == nil || d.SubnetStats == nil {
@@ -126,17 +127,17 @@ func TestBuildVolumeDetail(t *testing.T) {
 		Options:    map[string]string{"type": "tmpfs", "o": "size=100m"},
 		Status:     map[string]any{"state": "ready", "copies": 2},
 	})
-	if d.Name != "web-data" || d.Driver != "local" || d.Scope != "local" {
+	if strings.Compare(d.Name, "web-data") != 0 || strings.Compare(d.Driver, "local") != 0 || strings.Compare(d.Scope, "local") != 0 {
 		t.Fatalf(`卷标识字段错误: %+v`, d)
 	}
-	if d.Mountpoint != "/var/lib/docker/volumes/web-data/_data" || d.CreatedAt != "2026-10-03T09:15:00Z" {
+	if strings.Compare(d.Mountpoint, "/var/lib/docker/volumes/web-data/_data") != 0 || strings.Compare(d.CreatedAt, "2026-10-03T09:15:00Z") != 0 {
 		t.Fatalf(`挂载点/创建时间错误: %+v`, d)
 	}
-	if len(d.Options) != 2 || d.Options[0] != "o=size=100m" || d.Options[1] != "type=tmpfs" {
+	if len(d.Options) != 2 || strings.Compare(d.Options[0], "o=size=100m") != 0 || strings.Compare(d.Options[1], "type=tmpfs") != 0 {
 		t.Fatalf(`驱动选项未排序输出: %v`, d.Options)
 	}
 	// Status 的值是 any，非字符串走 fmt.Sprint，键仍排序
-	if len(d.Status) != 2 || d.Status[0] != "copies=2" || d.Status[1] != "state=ready" {
+	if len(d.Status) != 2 || strings.Compare(d.Status[0], "copies=2") != 0 || strings.Compare(d.Status[1], "state=ready") != 0 {
 		t.Fatalf(`驱动状态错误: %v`, d.Status)
 	}
 	// inspect 不带用量，初始为「未知」
@@ -147,7 +148,7 @@ func TestBuildVolumeDetail(t *testing.T) {
 
 func TestBuildVolumeDetailNil(t *testing.T) {
 	d := buildVolumeDetail(nil)
-	if d == nil || d.Name != `` || d.RefCount != -1 {
+	if d == nil || strings.Compare(d.Name, ``) != 0 || d.RefCount != -1 {
 		t.Fatalf(`nil 输入应返回空详情（用量未知）: %+v`, d)
 	}
 }

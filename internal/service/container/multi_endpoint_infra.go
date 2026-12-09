@@ -32,7 +32,7 @@ type infraAggregateParams[T any] struct {
 }
 
 func aggregateInfraTargets[T any](in infraAggregateParams[T]) ([]T, []DegradedTarget, error) {
-	if strings.TrimSpace(in.endpoint) != `` {
+	if strings.Compare(strings.TrimSpace(in.endpoint), ``) != 0 {
 		target, err := resolveEngineTarget(in.endpoint)
 		if err != nil {
 			return nil, nil, err
@@ -54,7 +54,7 @@ func aggregateInfraTargets[T any](in infraAggregateParams[T]) ([]T, []DegradedTa
 		return nil, nil, err
 	}
 	engine := strings.ToLower(strings.TrimSpace(in.engine))
-	if engine == `` {
+	if strings.Compare(engine, ``) == 0 {
 		targets = filterRuntimeTargetsForDisplay(targets, ``)
 	}
 	results := make([]infraTargetResult[T], len(targets))
@@ -64,7 +64,7 @@ func aggregateInfraTargets[T any](in infraAggregateParams[T]) ([]T, []DegradedTa
 		if !IsDockerCompatibleKind(targets[i].Kind) {
 			continue
 		}
-		if engine != `` && targets[i].Kind != engine {
+		if strings.Compare(engine, ``) != 0 && !strings.EqualFold(targets[i].Kind, engine) {
 			continue
 		}
 		active++
@@ -85,7 +85,7 @@ func aggregateInfraTargets[T any](in infraAggregateParams[T]) ([]T, []DegradedTa
 	degraded := make([]DegradedTarget, 0)
 	var firstErr error
 	for _, result := range results {
-		if result.target.Endpoint == `` {
+		if strings.Compare(result.target.Endpoint, ``) == 0 {
 			continue
 		}
 		if result.err != nil {

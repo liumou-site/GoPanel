@@ -57,14 +57,14 @@ func TestUserEngineCandidatesScan(t *testing.T) {
 		byKind[c.Kind] = c
 	}
 	kiri := byKind[settingsdata.KindKiri]
-	if kiri.Endpoint != `unix://`+kiriSock || kiri.Owner != `alice` || kiri.Label != `Kiri（alice）` {
+	if strings.Compare(kiri.Endpoint, `unix://`+kiriSock) != 0 || strings.Compare(kiri.Owner, `alice`) != 0 || strings.Compare(kiri.Label, `Kiri（alice）`) != 0 {
 		t.Errorf("用户态 Kiri 候选异常: %+v", kiri)
 	}
-	if runtime.GOOS == `linux` && kiri.RestrictedReason == `` {
+	if strings.Compare(runtime.GOOS, `linux`) == 0 && strings.Compare(kiri.RestrictedReason, ``) == 0 {
 		t.Errorf("Linux 用户态 Kiri 应标记受限: %+v", kiri)
 	}
 	podman := byKind[settingsdata.KindPodman]
-	if podman.Endpoint != `unix://`+podmanSock || podman.Owner != `999999` ||
+	if strings.Compare(podman.Endpoint, `unix://`+podmanSock) != 0 || strings.Compare(podman.Owner, `999999`) != 0 ||
 		!strings.HasPrefix(podman.Label, `Podman（`) {
 		t.Errorf("rootless Podman 候选异常: %+v", podman)
 	}
@@ -73,10 +73,10 @@ func TestUserEngineCandidatesScan(t *testing.T) {
 	avail := AvailableEngines(``)
 	foundPodman := false
 	for _, c := range avail {
-		if c.Endpoint == `unix://`+kiriSock && runtime.GOOS == `linux` {
+		if strings.Compare(c.Endpoint, `unix://`+kiriSock) == 0 && strings.Compare(runtime.GOOS, `linux`) == 0 {
 			t.Fatalf("受限的用户态 Kiri 不应进入可用引擎列表: %+v", c)
 		}
-		if c.Endpoint == `unix://`+podmanSock {
+		if strings.Compare(c.Endpoint, `unix://`+podmanSock) == 0 {
 			foundPodman = true
 		}
 	}
@@ -95,7 +95,7 @@ func TestOwnerOfEndpoint(t *testing.T) {
 		{`tcp://127.0.0.1:2375`, ``},
 	}
 	for _, c := range cases {
-		if got := OwnerOfEndpoint(c.endpoint); got != c.want {
+		if got := OwnerOfEndpoint(c.endpoint); strings.Compare(got, c.want) != 0 {
 			t.Errorf("OwnerOfEndpoint(%q) = %q，期望 %q", c.endpoint, got, c.want)
 		}
 	}
@@ -103,13 +103,13 @@ func TestOwnerOfEndpoint(t *testing.T) {
 
 // TestCandidateLabel 展示名：系统级不带用户，用户级带所属用户。
 func TestCandidateLabel(t *testing.T) {
-	if got := CandidateLabel(settingsdata.KindPodman, ``); got != `Podman` {
+	if got := CandidateLabel(settingsdata.KindPodman, ``); strings.Compare(got, `Podman`) != 0 {
 		t.Errorf("空归属展示名 = %q", got)
 	}
-	if got := CandidateLabel(settingsdata.KindKiri, `root`); got != `Kiri` {
+	if got := CandidateLabel(settingsdata.KindKiri, `root`); strings.Compare(got, `Kiri`) != 0 {
 		t.Errorf("root 归属不应加后缀: %q", got)
 	}
-	if got := CandidateLabel(settingsdata.KindPodman, `alice`); got != `Podman（alice）` {
+	if got := CandidateLabel(settingsdata.KindPodman, `alice`); strings.Compare(got, `Podman（alice）`) != 0 {
 		t.Errorf("用户归属展示名 = %q", got)
 	}
 }

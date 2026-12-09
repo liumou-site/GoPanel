@@ -11,6 +11,7 @@ package app
 
 import (
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -52,7 +53,7 @@ func WatchAccessGuards(cfg *config.Config) {
 		return
 	}
 	path := effectiveConfigFile(cfg)
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return
 	}
 	watchOnce.Do(func() {

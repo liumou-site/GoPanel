@@ -16,7 +16,7 @@ import (
 // 返回任务（type 决定是否含 user 字段）；非任务行返回 nil。
 func parseJobLine(sourceType, raw string) *CronJob {
 	trimmed := strings.TrimSpace(raw)
-	if trimmed == `` {
+	if strings.Compare(trimmed, ``) == 0 {
 		return nil
 	}
 	enabled := true
@@ -69,7 +69,7 @@ func parseJobLine(sourceType, raw string) *CronJob {
 			job.Command = strings.Join(fields[6:], ` `)
 		}
 	}
-	if job.Command == `` {
+	if strings.Compare(job.Command, ``) == 0 {
 		return nil
 	}
 	// 注释里的说明文字也满足「段数」条件，必须再校验调度与执行用户，
@@ -77,7 +77,7 @@ func parseJobLine(sourceType, raw string) *CronJob {
 	if !validCronSchedule(job.Schedule) {
 		return nil
 	}
-	if sourceType != SourceTypeUser && !validCronUserName(job.User) {
+	if strings.Compare(sourceType, SourceTypeUser) != 0 && !validCronUserName(job.User) {
 		return nil
 	}
 	job.Enabled = enabled
@@ -105,7 +105,7 @@ func renderJobLine(sourceType string, job *CronJob) (string, error) {
 	}
 	schedule := strings.TrimSpace(job.Schedule)
 	command := strings.TrimSpace(job.Command)
-	if schedule == `` || command == `` {
+	if strings.Compare(schedule, ``) == 0 || strings.Compare(command, ``) == 0 {
 		return ``, fmt.Errorf(`调度表达式与命令不能为空`)
 	}
 	if strings.ContainsAny(command, "\n\r") {
@@ -117,7 +117,7 @@ func renderJobLine(sourceType string, job *CronJob) (string, error) {
 		line = schedule + ` ` + command
 	default:
 		user := strings.TrimSpace(job.User)
-		if user == `` {
+		if strings.Compare(user, ``) == 0 {
 			return ``, fmt.Errorf(`系统级定时任务必须指定执行用户`)
 		}
 		line = schedule + ` ` + user + ` ` + command

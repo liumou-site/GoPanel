@@ -7,6 +7,7 @@ package auth
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -25,7 +26,7 @@ import (
 // @Router /auth/login-bg [get]
 func (h *Handler) LoginBg(c *gin.Context) {
 	url := settingssvc.LoginBgEffectiveURL()
-	if url == `` {
+	if strings.Compare(url, ``) == 0 {
 		response.OK(c, authdata.LoginBgResponse{On: false})
 		return
 	}
@@ -58,7 +59,7 @@ func (h *Handler) LoginBgImage(c *gin.Context) {
 		return
 	}
 	etag := `"` + strconv.FormatInt(modTime.UnixNano(), 36) + `-` + strconv.Itoa(len(data)) + `"`
-	if c.GetHeader(`If-None-Match`) == etag {
+	if strings.Compare(c.GetHeader(`If-None-Match`), etag) == 0 {
 		c.Status(http.StatusNotModified)
 		return
 	}

@@ -26,7 +26,7 @@ import (
 // 认不出形态时返回空串，由调用方退回原地址（宁可给出文件地址，也不猜错站点）。
 func storeRepoHomeFromURL(raw string) string {
 	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Host == `` {
+	if err != nil || strings.Compare(u.Host, ``) == 0 {
 		return ``
 	}
 	path := strings.TrimRight(u.Path, `/`)
@@ -39,7 +39,7 @@ func storeRepoHomeFromURL(raw string) string {
 	// 缺少仓库内路径（如 .../-/git/raw/main）时认不出形态，返回空串
 	rest := path[idx+len(marker):]
 	branch, file, ok := strings.Cut(rest, `/`)
-	if !ok || branch == `` || file == `` {
+	if !ok || strings.Compare(branch, ``) == 0 || strings.Compare(file, ``) == 0 {
 		return ``
 	}
 	u.Path = path[:idx]
@@ -60,11 +60,11 @@ func storeRepoRawURL(repo *storedata.Repo, file string) string {
 		return ``
 	}
 	base := strings.TrimRight(storeRepoBaseURL(repo), `/`)
-	if base == `` {
+	if strings.Compare(base, ``) == 0 {
 		return ``
 	}
 	branch := strings.Trim(strings.TrimSpace(repo.Branch), `/`)
-	if branch == `` {
+	if strings.Compare(branch, ``) == 0 {
 		branch = `main`
 	}
 	return base + `/-/git/raw/` + branch + `/` + strings.TrimPrefix(file, `./`)
@@ -76,16 +76,16 @@ func storeRepoRawURL(repo *storedata.Repo, file string) string {
 // 需要退到所在目录；其余情况原样返回。
 func storeRepoBaseURL(repo *storedata.Repo) string {
 	raw := strings.TrimSpace(repo.IndexURLRaw())
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return ``
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == `` {
+	if err != nil || strings.Compare(u.Host, ``) == 0 {
 		return raw
 	}
 	if strings.HasSuffix(strings.ToLower(u.Path), `.toml`) {
 		u.Path = strings.TrimSuffix(u.Path, `/index.toml`)
-		if u.Path == `` {
+		if strings.Compare(u.Path, ``) == 0 {
 			return ``
 		}
 	}
@@ -106,7 +106,7 @@ func (s *StoreService) repoFileURL(app *storedata.App) string {
 		return url
 	}
 	file := strings.TrimSpace(app.File)
-	if file == `` {
+	if strings.Compare(file, ``) == 0 {
 		return ``
 	}
 	if isStoreRemoteURL(file) {
@@ -121,7 +121,7 @@ func storeRepoBranchLabel(repo *storedata.Repo) string {
 		return defaultStoreBranch
 	}
 	branch := strings.TrimSpace(repo.Branch)
-	if branch == `` {
+	if strings.Compare(branch, ``) == 0 {
 		return defaultStoreBranch
 	}
 	return branch
@@ -143,7 +143,7 @@ func storeRepoFileLabel(repo *storedata.Repo, rel string) string {
 	if err != nil {
 		return repo.URL
 	}
-	if rel == `` {
+	if strings.Compare(rel, ``) == 0 {
 		return filepath.Join(dir, storeIndexFile)
 	}
 	return filepath.Join(dir, filepath.FromSlash(rel))
@@ -152,7 +152,7 @@ func storeRepoFileLabel(repo *storedata.Repo, rel string) string {
 // storeEntryLabel 返回索引条目的日志名称（优先 ident，其次展示名，最后描述文件名）。
 func storeEntryLabel(entry StoreEntry) string {
 	for _, value := range []string{entry.Ident, entry.Name, entry.File} {
-		if label := strings.TrimSpace(value); label != `` {
+		if label := strings.TrimSpace(value); strings.Compare(label, ``) != 0 {
 			return label
 		}
 	}

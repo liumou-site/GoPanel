@@ -88,7 +88,7 @@ func (s *Service) RemoveNetwork(ref string) error {
 
 // RemoveNetworkAt 删除指定引擎端点上的网络；聚合列表按行 endpoint 路由。
 func (s *Service) RemoveNetworkAt(endpoint, ref string) error {
-	if strings.TrimSpace(ref) == `` {
+	if strings.Compare(strings.TrimSpace(ref), ``) == 0 {
 		return fmt.Errorf(`网络不能为空`)
 	}
 	ctx, cancel := withTimeout(actionTimeout)
@@ -126,10 +126,10 @@ func (s *Service) ConnectNetwork(ref string, in *NetworkConnectInput) error {
 
 // ConnectNetworkAt 在指定引擎端点上把容器接入网络。
 func (s *Service) ConnectNetworkAt(endpoint, ref string, in *NetworkConnectInput) error {
-	if strings.TrimSpace(ref) == `` {
+	if strings.Compare(strings.TrimSpace(ref), ``) == 0 {
 		return fmt.Errorf(`网络不能为空`)
 	}
-	if in == nil || strings.TrimSpace(in.Container) == `` {
+	if in == nil || strings.Compare(strings.TrimSpace(in.Container), ``) == 0 {
 		return fmt.Errorf(`容器不能为空`)
 	}
 	ep, err := buildEndpointSettings(in)
@@ -165,10 +165,10 @@ func (s *Service) DisconnectNetwork(ref, container string, force bool) error {
 
 // DisconnectNetworkAt 在指定引擎端点上断开容器与网络的连接。
 func (s *Service) DisconnectNetworkAt(endpoint, ref, container string, force bool) error {
-	if strings.TrimSpace(ref) == `` {
+	if strings.Compare(strings.TrimSpace(ref), ``) == 0 {
 		return fmt.Errorf(`网络不能为空`)
 	}
-	if strings.TrimSpace(container) == `` {
+	if strings.Compare(strings.TrimSpace(container), ``) == 0 {
 		return fmt.Errorf(`容器不能为空`)
 	}
 	ctx, cancel := withTimeout(actionTimeout)

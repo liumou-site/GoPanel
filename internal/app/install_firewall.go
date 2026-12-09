@@ -21,6 +21,7 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"strings"
 
 	"go.uber.org/zap"
 
@@ -67,7 +68,7 @@ type firewallPortManager interface {
 // 时返回错误，由调用方把原因讲给用户。
 func detectBackend(runner *firewallsvc.Runner) (firewallPortManager, error) {
 	status := firewallsvc.NewDetector(runner).Detect()
-	if !status.Available || status.Backend == `` || status.Backend == string(firewallsvc.BackendNone) {
+	if !status.Available || strings.Compare(status.Backend, ``) == 0 || strings.Compare(status.Backend, string(firewallsvc.BackendNone)) == 0 {
 		return nil, fmt.Errorf(`%s`, status.Message)
 	}
 	if !status.Enabled {

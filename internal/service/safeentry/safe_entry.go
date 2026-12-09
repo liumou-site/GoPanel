@@ -65,11 +65,11 @@ func Installed() bool {
 
 // isPendingInstallPath 未完成初始化时需要放行的入口路径（根路径与安装向导）
 func isPendingInstallPath(requestPath string) bool {
-	if requestPath == `/` || requestPath == `/index.html` {
+	if strings.Compare(requestPath, `/`) == 0 || strings.Compare(requestPath, `/index.html`) == 0 {
 		return true
 	}
 	cleaned := path.Clean(requestPath)
-	if cleaned == `/index` || cleaned == safeEntryRouteSetup {
+	if strings.Compare(cleaned, `/index`) == 0 || strings.Compare(cleaned, safeEntryRouteSetup) == 0 {
 		return true
 	}
 	return false
@@ -109,7 +109,7 @@ func GenerateSafeEntryPath() string {
 // （去掉首尾斜杠与空白，转小写），并做合法性校验。
 func NormalizeSafeEntryPath(input string) (string, error) {
 	value := strings.ToLower(strings.Trim(strings.TrimSpace(input), `/\`))
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return ``, errors.New(`路径不能为空`)
 	}
 	if !safeEntryPattern.MatchString(value) {

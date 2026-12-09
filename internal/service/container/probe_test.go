@@ -56,17 +56,17 @@ func TestProbeKinds(t *testing.T) {
 			if !out.Reachable {
 				t.Fatalf("探测应成功，实际 %+v", out)
 			}
-			if out.Message != `` {
+			if strings.Compare(out.Message, ``) != 0 {
 				t.Errorf("探测成功时不应有 Message，实际 %q", out.Message)
 			}
-			if out.Kind != tc.wantKind {
+			if strings.Compare(out.Kind, tc.wantKind) != 0 {
 				t.Errorf("Kind = %q，期望 %q", out.Kind, tc.wantKind)
 			}
-			if out.Version != tc.ver.Version || out.APIVersion != tc.ver.APIVersion {
+			if strings.Compare(out.Version, tc.ver.Version) != 0 || strings.Compare(out.APIVersion, tc.ver.APIVersion) != 0 {
 				t.Errorf("版本信息 = %s/%s，期望 %s/%s",
 					out.Version, out.APIVersion, tc.ver.Version, tc.ver.APIVersion)
 			}
-			if out.Endpoint != `unix://`+f.sock {
+			if strings.Compare(out.Endpoint, `unix://`+f.sock) != 0 {
 				t.Errorf("Endpoint = %q，期望 unix://%s", out.Endpoint, f.sock)
 			}
 		})
@@ -79,7 +79,7 @@ func TestProbeInvalidEndpoint(t *testing.T) {
 	if out.Reachable {
 		t.Fatal("非法端点不应可达")
 	}
-	if out.Message == `` {
+	if strings.Compare(out.Message, ``) == 0 {
 		t.Error("非法端点应给出原因")
 	}
 }
@@ -93,7 +93,7 @@ func TestProbeUnreachable(t *testing.T) {
 	if !strings.Contains(out.Message, `无法连接引擎`) {
 		t.Errorf("Message 应说明连接失败，实际 %q", out.Message)
 	}
-	if out.Endpoint != `unix:///nonexistent/gopanel-test/docker.sock` {
+	if strings.Compare(out.Endpoint, `unix:///nonexistent/gopanel-test/docker.sock`) != 0 {
 		t.Errorf("Endpoint 应原样返回，实际 %q", out.Endpoint)
 	}
 }
@@ -108,7 +108,7 @@ func TestProbeEmptyEndpoint(t *testing.T) {
 	if !out.Reachable {
 		t.Fatalf("空端点应走 DOCKER_HOST 解析并探测成功，实际 %+v", out)
 	}
-	if out.Endpoint != `unix://`+f.sock {
+	if strings.Compare(out.Endpoint, `unix://`+f.sock) != 0 {
 		t.Errorf("Endpoint = %q，期望 unix://%s", out.Endpoint, f.sock)
 	}
 }

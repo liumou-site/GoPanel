@@ -30,6 +30,8 @@ interface UseInstallApplyOptions {
   installType: string;
   channel: string;
   version: string;
+  /** 安装向导选择的容器网络（空 = 引擎默认网络；仅 Docker 应用携带） */
+  network: string;
   autoStart: boolean;
   permissionsConfirmed: boolean;
   customKeys: string[];
@@ -55,6 +57,7 @@ export function useInstallApply(opts: UseInstallApplyOptions) {
     installType,
     channel,
     version,
+    network,
     autoStart,
     permissionsConfirmed,
     customKeys,
@@ -92,6 +95,7 @@ export function useInstallApply(opts: UseInstallApplyOptions) {
         version,
         installType,
         permissionsConfirmed,
+        network,
       });
       // 第二步提交前二次比对：表单参数若在预览后发生变化（或预览失败后
       // 签名被清空），必须回到第一步重新生成计划，不能提交旧 compose。
@@ -127,6 +131,7 @@ export function useInstallApply(opts: UseInstallApplyOptions) {
         mounts,
         ports,
         permissions_confirmed: permissionsConfirmed,
+        network,
       });
       // 后台任务模式：创建即返回 task_id，安装过程不再阻塞 HTTP 请求。
       // 这里顺手刷一次已安装列表：安装记录已落「安装中」，用户切过去能看到它。

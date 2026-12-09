@@ -54,7 +54,7 @@ func parseLegacyTagOptionSpec(t *testing.T) *StoreAppSpec {
 func TestStoreImageTagOptionKeys(t *testing.T) {
 	spec := parseLegacyTagOptionSpec(t)
 	keys := storeImageTagOptionKeys(spec)
-	if len(keys) != 1 || keys[0] != `DNSGO_TAG` {
+	if len(keys) != 1 || strings.Compare(keys[0], `DNSGO_TAG`) != 0 {
 		t.Fatalf("应识别出 DNSGO_TAG，实际 %v", keys)
 	}
 	// 无独立标签参数的应用（现代描述用内置 STORE_IMAGE_TAG）不产生隐藏项
@@ -81,7 +81,7 @@ func TestStoreImageTagVarName(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got, ok := storeImageTagVarName(tc.image)
-		if got != tc.want || ok != tc.ok {
+		if strings.Compare(got, tc.want) != 0 || ok != tc.ok {
 			t.Fatalf("%q → (%q,%v)，期望 (%q,%v)", tc.image, got, ok, tc.want, tc.ok)
 		}
 	}
@@ -92,7 +92,7 @@ func TestApplyStoreImageTagVars(t *testing.T) {
 	spec := parseLegacyTagOptionSpec(t)
 	vars := map[string]string{`DNSGO_TAG`: `latest`, `STORE_APP_VERSION`: `3.5.0`}
 	applyStoreImageTagVars(spec, vars, StoreChannelStable, `v1.9.1`)
-	if vars[`DNSGO_TAG`] != `v1.9.1` {
+	if strings.Compare(vars[`DNSGO_TAG`], `v1.9.1`) != 0 {
 		t.Fatalf("稳定版应跟随安装版本，实际 %q", vars[`DNSGO_TAG`])
 	}
 	dev := &StoreAppSpec{
@@ -103,7 +103,7 @@ func TestApplyStoreImageTagVars(t *testing.T) {
 		},
 	}
 	applyStoreImageTagVars(dev, vars, StoreChannelDev, `v1.9.1`)
-	if vars[`DNSGO_TAG`] != `dev` {
+	if strings.Compare(vars[`DNSGO_TAG`], `dev`) != 0 {
 		t.Fatalf("滚动标签渠道应固定 dev，实际 %q", vars[`DNSGO_TAG`])
 	}
 }
@@ -121,9 +121,9 @@ func TestPreviewUsesSelectedVersionAsImageTag(t *testing.T) {
 	}
 	found := false
 	for _, item := range view.Values {
-		if item.Key == `DNSGO_TAG` {
+		if strings.Compare(item.Key, `DNSGO_TAG`) == 0 {
 			found = true
-			if item.Value != `v1.9.1` {
+			if strings.Compare(item.Value, `v1.9.1`) != 0 {
 				t.Fatalf("回显的镜像标签参数应被覆盖为 v1.9.1，实际 %q", item.Value)
 			}
 		}
@@ -146,7 +146,7 @@ func TestInstallPlanUsesSelectedVersionAsImageTag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("生成安装计划失败: %v", err)
 	}
-	if plan.Vars[`DNSGO_TAG`] != `v1.9.1` {
+	if strings.Compare(plan.Vars[`DNSGO_TAG`], `v1.9.1`) != 0 {
 		t.Fatalf("安装变量应被安装版本覆盖，实际 %q", plan.Vars[`DNSGO_TAG`])
 	}
 	if image := plan.Vars[storeVarChannelImage]; !strings.HasSuffix(image, `:v1.9.1`) {
@@ -163,7 +163,7 @@ func TestStoreAppViewImageTagKeys(t *testing.T) {
 	app := legacyTagOptionApp()
 	spec := parseLegacyTagOptionSpec(t)
 	view := (&StoreService{}).toViewWithRepo(app, spec, nil)
-	if len(view.ImageTagKeys) != 1 || view.ImageTagKeys[0] != `DNSGO_TAG` {
+	if len(view.ImageTagKeys) != 1 || strings.Compare(view.ImageTagKeys[0], `DNSGO_TAG`) != 0 {
 		t.Fatalf("应用详情应下发 image_tag_keys，实际 %v", view.ImageTagKeys)
 	}
 }

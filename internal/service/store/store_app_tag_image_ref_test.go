@@ -3,6 +3,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"go.uber.org/goleak"
@@ -35,13 +36,13 @@ func TestAppRepoTagsWithImageUsesSelectedMirror(t *testing.T) {
 	if err != nil {
 		t.Fatalf("按所选镜像取 tag 失败: %v", err)
 	}
-	if gotHost != `docker.1ms.run` || gotPath != `dbxio/dbx` {
+	if strings.Compare(gotHost, `docker.1ms.run`) != 0 || strings.Compare(gotPath, `dbxio/dbx`) != 0 {
 		t.Fatalf("应查询所选镜像源: host=%q path=%q", gotHost, gotPath)
 	}
-	if len(result.Tags) == 0 || result.Tags[0].Name != `0.6.73-beta.20261120.1` {
+	if len(result.Tags) == 0 || strings.Compare(result.Tags[0].Name, `0.6.73-beta.20261120.1`) != 0 {
 		t.Fatalf("tag 列表不符: %+v", result.Tags)
 	}
-	if last := result.Tags[len(result.Tags)-1]; last.Name != `latest` {
+	if last := result.Tags[len(result.Tags)-1]; strings.Compare(last.Name, `latest`) != 0 {
 		t.Fatalf("容器镜像应保留 latest: %+v", result.Tags)
 	}
 }

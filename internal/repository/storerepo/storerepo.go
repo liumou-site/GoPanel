@@ -57,7 +57,7 @@ func (r *Repo) UpdateSyncState(id uint, count int, syncErr string) error {
 		`last_sync_error`: syncErr,
 		`updated`:         util.ToUint(time.Now().Unix()),
 	}
-	if syncErr == `` {
+	if strings.Compare(syncErr, ``) == 0 {
 		updates[`app_count`] = count
 	}
 	return dbx.Model(&storedata.Repo{}).Where(`id = ?`, id).Updates(updates).Error
@@ -140,17 +140,17 @@ func buildStoreRepoQuery(db *gorm.DB, query *storedata.RepoQueryRequest) *gorm.D
 	if query.ID != nil {
 		tx = tx.Where(`id = ?`, *query.ID)
 	}
-	if query.Name != nil && *query.Name != `` {
+	if query.Name != nil && strings.Compare(*query.Name, ``) != 0 {
 		tx = tx.Where(`name = ?`, *query.Name)
 	}
-	if query.Key != nil && *query.Key != `` {
+	if query.Key != nil && strings.Compare(*query.Key, ``) != 0 {
 		// key 为 MySQL 保留字，用 map 条件让 gorm 负责列名转义
 		tx = tx.Where(map[string]interface{}{`key`: *query.Key})
 	}
-	if query.Enabled != nil && *query.Enabled != `` {
+	if query.Enabled != nil && strings.Compare(*query.Enabled, ``) != 0 {
 		tx = tx.Where(`enabled = ?`, *query.Enabled)
 	}
-	if keyword := strings.TrimSpace(query.LikeName); keyword != `` {
+	if keyword := strings.TrimSpace(query.LikeName); strings.Compare(keyword, ``) != 0 {
 		like := `%` + keyword + `%`
 		tx = tx.Where(`name LIKE ? OR url LIKE ? OR description LIKE ?`, like, like, like)
 	}

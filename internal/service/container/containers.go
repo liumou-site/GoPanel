@@ -124,7 +124,7 @@ func (s *Service) ContainerAction(id, action string) error {
 
 // filterContainerName 在聚合结果上按名称关键字过滤（大小写不敏感）。
 func filterContainerName(items []ContainerItem, keyword string) []ContainerItem {
-	if keyword == `` {
+	if strings.Compare(keyword, ``) == 0 {
 		return items
 	}
 	lower := strings.ToLower(keyword)

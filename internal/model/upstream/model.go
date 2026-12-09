@@ -133,7 +133,7 @@ func (m *Node) Dial() string {
 // formatDial 拼装 host:port（host 已带端口时原样返回；IPv6 自动加方括号）
 func formatDial(address string, port int) string {
 	address = strings.TrimSpace(address)
-	if address == `` {
+	if strings.Compare(address, ``) == 0 {
 		return ``
 	}
 	if _, _, err := net.SplitHostPort(address); err == nil {

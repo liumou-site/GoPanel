@@ -16,7 +16,7 @@ const registryMaxEngines = 16
 // validateRegistryInput 校验入参并原地归一化（地址剥离协议、名称去空白）。
 func validateRegistryInput(in *RegistryInput) error {
 	in.Name = strings.TrimSpace(in.Name)
-	if in.Name == `` || len(in.Name) > 100 {
+	if strings.Compare(in.Name, ``) == 0 || len(in.Name) > 100 {
 		return fmt.Errorf(`%w: 名称不能为空且不超过 100 字符`, ErrRegistryInvalidInput)
 	}
 	engines, err := normalizeRegistryEngines(in.Engines)
@@ -35,7 +35,7 @@ func normalizeRegistryEngines(items []string) ([]string, error) {
 	seen := make(map[string]bool, len(items))
 	for _, raw := range items {
 		item, err := containersettings.ValidateRuntimeEndpoint(raw)
-		if err != nil || item == `` {
+		if err != nil || strings.Compare(item, ``) == 0 {
 			return nil, fmt.Errorf(`%w: 绑定引擎地址不合法: %s`, ErrRegistryInvalidInput, strings.TrimSpace(raw))
 		}
 		kind := containersettings.DetectRuntimeKind(item)
@@ -57,7 +57,7 @@ func normalizeRegistryEngines(items []string) ([]string, error) {
 // 连接测试在未填写名称时也可复用。
 func normalizeRegistryEndpoint(in *RegistryInput) error {
 	url, scheme := normalizeRegistryURL(in.URL)
-	if url == `` {
+	if strings.Compare(url, ``) == 0 {
 		return fmt.Errorf(`%w: 仓库地址不能为空`, ErrRegistryInvalidInput)
 	}
 	if strings.ContainsAny(url, ` @#?&=`) || strings.Contains(url, `/`) {
@@ -68,8 +68,8 @@ func normalizeRegistryEndpoint(in *RegistryInput) error {
 	}
 	in.URL = url
 	switch {
-	case in.Protocol == ``:
-		if scheme == registrydata.ProtocolHTTP {
+	case strings.Compare(in.Protocol, ``) == 0:
+		if strings.Compare(scheme, registrydata.ProtocolHTTP) == 0 {
 			in.Protocol = registrydata.ProtocolHTTP
 		} else {
 			in.Protocol = registrydata.ProtocolHTTPS
@@ -78,7 +78,7 @@ func normalizeRegistryEndpoint(in *RegistryInput) error {
 		return fmt.Errorf(`%w: 协议仅支持 https / http`, ErrRegistryInvalidInput)
 	}
 	in.Username = strings.TrimSpace(in.Username)
-	if in.Auth && in.Username == `` {
+	if in.Auth && strings.Compare(in.Username, ``) == 0 {
 		return fmt.Errorf(`%w: 启用认证时用户名不能为空`, ErrRegistryInvalidInput)
 	}
 	if !in.Auth {
@@ -109,7 +109,7 @@ func validRegistryHost(url string) error {
 			return fmt.Errorf(`%w: 仓库地址 %q 缺少 IPv6 收尾括号`, ErrRegistryInvalidInput, url)
 		}
 		host = url[1:end]
-		if rest := url[end+1:]; rest != `` && !strings.HasPrefix(rest, `:`) {
+		if rest := url[end+1:]; strings.Compare(rest, ``) != 0 && !strings.HasPrefix(rest, `:`) {
 			return fmt.Errorf(`%w: 仓库地址 %q 不是合法的 host[:port]`, ErrRegistryInvalidInput, url)
 		}
 	} else if n := strings.Count(url, `:`); n > 1 {
@@ -117,7 +117,7 @@ func validRegistryHost(url string) error {
 	} else if n == 1 {
 		host, _, _ = net.SplitHostPort(url)
 	}
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		return fmt.Errorf(`%w: 仓库地址 %q 缺少主机名`, ErrRegistryInvalidInput, url)
 	}
 	if net.ParseIP(host) == nil && !validRegistryHostname(host) {

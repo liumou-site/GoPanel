@@ -25,10 +25,10 @@ func TestPackageNameMatchesAssetName(t *testing.T) {
 	}
 	for arch, want := range cases {
 		// 附件名 = 裸二进制名 + .tar.gz，保证「包内同名」约定
-		if got := AssetName("linux", arch); got != want {
+		if got := AssetName("linux", arch); strings.Compare(got, want) != 0 {
 			t.Errorf("AssetName(linux, %s) = %q, 期望 %q", arch, got, want)
 		}
-		if got := BinaryName("linux", arch) + packageSuffix; got != AssetName("linux", arch) {
+		if got := BinaryName("linux", arch) + packageSuffix; strings.Compare(got, AssetName("linux", arch)) != 0 {
 			t.Errorf("AssetName 应与裸二进制名同源: %q", got)
 		}
 	}
@@ -102,7 +102,7 @@ func TestDownloadUnpacksArchive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("下载失败: %v", err)
 	}
-	if result.Version != "1.2.3" {
+	if strings.Compare(result.Version, "1.2.3") != 0 {
 		t.Fatalf("版本解析错误: %q", result.Version)
 	}
 	content, err := os.ReadFile(target)

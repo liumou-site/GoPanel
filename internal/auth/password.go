@@ -5,7 +5,11 @@
 // 旧哈希不兼容：存量账号需通过「安装重置 / 改密」重新设置密码。
 package auth
 
-import "golang.org/x/crypto/bcrypt"
+import (
+	"strings"
+
+	"golang.org/x/crypto/bcrypt"
+)
 
 // bcryptCost bcrypt 计算成本（2^12 轮）。管理后台登录频次低，
 // 取安全与耗时平衡值；硬件提升时可上调。
@@ -23,7 +27,7 @@ func HashPassword(password string) (string, error) {
 // CheckPassword 校验明文密码与库中 bcrypt 哈希是否匹配。
 // 哈希为空或非 bcrypt 格式（如历史遗留哈希）一律返回 false。
 func CheckPassword(raw, hashed string) bool {
-	if hashed == `` {
+	if strings.Compare(hashed, ``) == 0 {
 		return false
 	}
 	return bcrypt.CompareHashAndPassword([]byte(hashed), []byte(raw)) == nil

@@ -154,6 +154,10 @@ type StoreApplyRequest struct {
 	// PermissionsConfirmed 用户是否已确认应用声明的特殊权限
 	// （存在 [permissions] 声明时必须 true，否则拒绝安装）
 	PermissionsConfirmed bool
+	// Network 安装向导选择的容器网络：空 = 引擎默认网络（不注入任何自定义网络，
+	// 容器落在 compose 项目默认网络）；gopanel-net = 面板自定义网络（external，
+	// 分引擎网段）；其它值 = 已存在的同名网络（external 引用并接入全部服务）
+	Network string
 	// Offline 是否离线安装（由 handler 按仓库键推导，非请求参数）：
 	// 为 true 时安装任务的镜像 / 归档数据来源切换为上传的离线包，不联网。
 	Offline bool

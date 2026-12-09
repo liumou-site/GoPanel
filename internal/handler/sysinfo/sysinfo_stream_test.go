@@ -48,7 +48,7 @@ func TestMetricsStreamRoutesRegistered(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf(`票据响应解析失败: %v`, err)
 	}
-	if body.Code != 200 || body.Data.Ticket == `` {
+	if body.Code != 200 || strings.Compare(body.Data.Ticket, ``) == 0 {
 		t.Fatalf(`票据响应异常: %s`, rec.Body.String())
 	}
 	if body.Data.IntervalMs <= 0 {
@@ -111,10 +111,10 @@ func TestPanelStreamRouteRegisteredAndPushes(t *testing.T) {
 	if err := json.Unmarshal(msg, &frame); err != nil {
 		t.Fatalf(`首帧解析失败: %v（%s）`, err, msg)
 	}
-	if frame.Event != `panel` || frame.Data == nil {
+	if strings.Compare(frame.Event, `panel`) != 0 || frame.Data == nil {
 		t.Fatalf(`首帧应为 panel 事件，实际 %s（%s）`, frame.Event, msg)
 	}
-	if frame.Data.Version == `` || frame.Data.PID <= 0 || frame.Data.UptimeSec < 0 {
+	if strings.Compare(frame.Data.Version, ``) == 0 || frame.Data.PID <= 0 || frame.Data.UptimeSec < 0 {
 		t.Fatalf(`运行信息字段异常: %s`, msg)
 	}
 }

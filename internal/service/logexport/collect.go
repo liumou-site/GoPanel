@@ -156,7 +156,7 @@ func scan() (*Status, []FileInfo, []string) {
 // sortCandidates 主日志排最前，其余按修改时间倒序（同刻按名字倒序，结果稳定）。
 func sortCandidates(list []FileInfo) {
 	sort.SliceStable(list, func(i, j int) bool {
-		li, lj := list[i].Name == mainLogName, list[j].Name == mainLogName
+		li, lj := strings.Compare(list[i].Name, mainLogName) == 0, strings.Compare(list[j].Name, mainLogName) == 0
 		if li != lj {
 			return li
 		}
@@ -182,7 +182,7 @@ func readmeContent(st *Status) string {
 	b.WriteString("收录文件:\n")
 	for _, f := range st.Files {
 		b.WriteString("  - " + f.Name + "（" + humanSize(f.Size) + "）\n")
-		if f.Description != "" {
+		if strings.Compare(f.Description, "") != 0 {
 			b.WriteString("      " + f.Description + "\n")
 		}
 	}

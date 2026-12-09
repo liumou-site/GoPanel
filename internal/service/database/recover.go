@@ -30,7 +30,7 @@ func (b *BackupService) Recover(req *database.BackupRecover) error {
 		return ErrInvalidInput
 	}
 	// req.Name 为目标库名：空 / `*` 由各类型分支按业务规则拒绝或处理
-	if req.Name != `` && req.Name != `*` && !safeName(req.Name) {
+	if strings.Compare(req.Name, ``) != 0 && strings.Compare(req.Name, `*`) != 0 && !safeName(req.Name) {
 		return ErrInvalidInput
 	}
 	backupFile := filepath.Join(instanceDir(typ, item.Name), req.FileName)
@@ -59,13 +59,13 @@ func (b *BackupService) recoverMysql(item *database.Database, dbName, file strin
 	}
 	// 整库备份需要落到具体库
 	target := dbName
-	if target == `` || target == `*` {
+	if strings.Compare(target, ``) == 0 || strings.Compare(target, `*`) == 0 {
 		return fmt.Errorf(`MySQL 恢复需要指定目标库名`)
 	}
 	if err := b.ensureDB(item, target); err != nil {
 		return err
 	}
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		stdin, err := openGzipFile(file)
 		if err != nil {
 			return err
@@ -83,7 +83,7 @@ func (b *BackupService) recoverMysql(item *database.Database, dbName, file strin
 	}
 	// 密码经 MYSQL_PWD 环境变量传递（不进 argv）；备份文件在进程内解压后喂 stdin
 	args := mysqlConnArgs(item.Address, item.Port, item.Username)
-	if target != `` {
+	if strings.Compare(target, ``) != 0 {
 		args = append(args, target)
 	}
 	return gunzipCommandInput(file, `mysql`, args, []string{`MYSQL_PWD=` + pass})
@@ -108,10 +108,10 @@ func (b *BackupService) recoverPg(item *database.Database, dbName, file string) 
 		return err
 	}
 	target := dbName
-	if target == `` || target == `*` {
+	if strings.Compare(target, ``) == 0 || strings.Compare(target, `*`) == 0 {
 		return fmt.Errorf(`PostgreSQL 恢复需要指定目标库名`)
 	}
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		stdin, err := openGzipFile(file)
 		if err != nil {
 			return err
@@ -134,7 +134,7 @@ func (b *BackupService) recoverPg(item *database.Database, dbName, file string) 
 
 // recoverRedis Redis 恢复（覆盖 RDB 文件，需容器内重启 Redis 生效）。
 func (b *BackupService) recoverRedis(item *database.Database, file string) error {
-	if item.From != database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) != 0 {
 		return fmt.Errorf(`远程 Redis 恢复暂不支持，请在本机容器实例上操作`)
 	}
 	// #nosec G304 -- 路径为面板数据库备份目录内的备份文件
@@ -165,14 +165,14 @@ func (b *BackupService) recoverMongo(item *database.Database, dbName, file strin
 		return err
 	}
 	host := item.Address
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		host = `127.0.0.1`
 	}
 	args := []string{`mongorestore`, `--archive`, `--gzip`}
-	if dbName != `` && dbName != `*` {
+	if strings.Compare(dbName, ``) != 0 && strings.Compare(dbName, `*`) != 0 {
 		args = append(args, `--db`, dbName, `--drop`)
 	}
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		// 配置文件随 tar 复制进容器（0600），用完即删
 		const cfgPath = `/tmp/gopanel_mongo_cfg.json`
 		if err := copyToContainer(item.Address, cfgPath, mongoConfigData(item.Username, pass, host, item.Port)); err != nil {

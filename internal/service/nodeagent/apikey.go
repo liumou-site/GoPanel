@@ -23,10 +23,10 @@ import (
 func (s *Service) saveAPIKey(nodeUuid, apiKey string) error {
 	nodeUuid = strings.TrimSpace(nodeUuid)
 	apiKey = strings.TrimSpace(apiKey)
-	if nodeUuid == `` || apiKey == `` {
+	if strings.Compare(nodeUuid, ``) == 0 || strings.Compare(apiKey, ``) == 0 {
 		return berrors.ErrInvalidInput
 	}
-	if bound := hostnodedata.ParseAPIKeyNode(apiKey); bound != nodeUuid {
+	if bound := hostnodedata.ParseAPIKeyNode(apiKey); strings.Compare(bound, nodeUuid) != 0 {
 		// Key 与节点 ID 不匹配：拒绝落库，避免存下一枚「用不了」的凭据
 		return berrors.ErrInvalidInput
 	}
@@ -62,14 +62,14 @@ func (s *Service) dropCredentials() error {
 // VerifyReason 校验主节点请求携带的 API Key，并给出失败原因。
 func (s *Service) VerifyReason(apiKey string) nodeagentdata.VerifyReason {
 	apiKey = strings.TrimSpace(apiKey)
-	if apiKey == `` {
+	if strings.Compare(apiKey, ``) == 0 {
 		return nodeagentdata.VerifyNoToken
 	}
 	want, nodeUuid, err := s.currentAPIKey()
-	if err != nil || want == `` || nodeUuid == `` {
+	if err != nil || strings.Compare(want, ``) == 0 || strings.Compare(nodeUuid, ``) == 0 {
 		return nodeagentdata.VerifyNotJoined
 	}
-	if hostnodedata.ParseAPIKeyNode(apiKey) != nodeUuid {
+	if strings.Compare(hostnodedata.ParseAPIKeyNode(apiKey), nodeUuid) != 0 {
 		return nodeagentdata.VerifyMismatch
 	}
 	if subtle.ConstantTimeCompare([]byte(want), []byte(apiKey)) != 1 {

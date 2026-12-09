@@ -3,6 +3,7 @@ package datashare
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	sharedata "cnb.cool/liumou178/GoPanel/internal/model/datashare"
@@ -39,7 +40,7 @@ func TestSettingsDefaultShareEnabled(t *testing.T) {
 	if !cfg.Share {
 		t.Fatal("默认应参与数据共享")
 	}
-	if cfg.RemoteURL != config.DefaultStatisticsURL {
+	if strings.Compare(cfg.RemoteURL, config.DefaultStatisticsURL) != 0 {
 		t.Fatalf("默认上报地址应为 %s，实际 %s", config.DefaultStatisticsURL, cfg.RemoteURL)
 	}
 }
@@ -51,7 +52,7 @@ func TestSettingsSave(t *testing.T) {
 	if err != nil {
 		t.Fatalf("保存失败: %v", err)
 	}
-	if saved.Share || saved.RemoteURL != `https://stat.example.com` {
+	if saved.Share || strings.Compare(saved.RemoteURL, `https://stat.example.com`) != 0 {
 		t.Fatalf("保存结果不符合预期: %+v", saved)
 	}
 	if got := SettingsGet(); got.Share {

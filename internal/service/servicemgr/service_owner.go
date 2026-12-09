@@ -34,19 +34,19 @@ func (s *Service) OwnerEntry(name string, st *servicemgrdata.Status) string {
 		return ``
 	}
 	// 容器形态：镜像决定归属
-	if st.RunMode == servicemgrdata.ModeDocker {
+	if strings.Compare(st.RunMode, servicemgrdata.ModeDocker) == 0 {
 		if st.Container == nil {
 			return entry.Name
 		}
 		return ownerByImage(st.Container.Image, entry)
 	}
 	// 原生形态：unit 文件解析软链后的名字决定归属
-	if real := realUnitFile(st.Unit); real != `` {
+	if real := realUnitFile(st.Unit); strings.Compare(real, ``) != 0 {
 		return ownerByPrimaryUnit(filepath.Base(real), entry)
 	}
 	// 无 unit（裸二进制运行）时退回二进制：同样解析软链
 	// （Debian 下 /usr/sbin/mysqld 就是 mariadbd 的软链）
-	if bin := s.binPath(entry.Binaries); bin != `` {
+	if bin := s.binPath(entry.Binaries); strings.Compare(bin, ``) != 0 {
 		return ownerByPrimaryBinary(filepath.Base(realPathOf(bin)), entry)
 	}
 	return entry.Name
@@ -59,7 +59,7 @@ func ownerByPrimaryUnit(unitFile string, current *servicemgrdata.Entry) string {
 		if len(other.Units) == 0 {
 			continue
 		}
-		if filepath.Base(other.Units[0]) == unitFile {
+		if strings.Compare(filepath.Base(other.Units[0]), unitFile) == 0 {
 			return other.Name
 		}
 	}
@@ -73,7 +73,7 @@ func ownerByPrimaryBinary(binary string, current *servicemgrdata.Entry) string {
 		if len(other.Binaries) == 0 {
 			continue
 		}
-		if filepath.Base(other.Binaries[0]) == binary {
+		if strings.Compare(filepath.Base(other.Binaries[0]), binary) == 0 {
 			return other.Name
 		}
 	}
@@ -96,7 +96,7 @@ func ownerByImage(image string, current *servicemgrdata.Entry) string {
 
 // realUnitFile 返回 unit 文件解析软链后的真实路径；找不到返回空串。
 func realUnitFile(unit string) string {
-	if unit == `` {
+	if strings.Compare(unit, ``) == 0 {
 		return ``
 	}
 	for _, p := range unitCandidates([]string{unit}) {

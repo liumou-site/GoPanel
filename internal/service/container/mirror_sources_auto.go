@@ -77,7 +77,7 @@ func autoMirrorSitesFrom(items []MirrorSource, max int) []string {
 			continue
 		}
 		host := mirrorRefHost(it.URL)
-		if host == `` {
+		if strings.Compare(host, ``) == 0 {
 			continue
 		}
 		out = append(out, host)
@@ -114,7 +114,7 @@ func refreshMirrorSourcesCache() ([]MirrorSource, bool) {
 // Service 共用同一份读取口径；带 FetchedAt，供页面侧判断缓存是否过期）。
 func loadMirrorSourcesCacheEntry() (*mirrorSourcesCache, bool) {
 	raw, ok, err := kvrepo.New().GetValue(`system`, mirrorSourcesKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return nil, false
 	}
 	cached := &mirrorSourcesCache{}

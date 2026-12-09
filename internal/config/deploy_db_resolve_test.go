@@ -22,7 +22,7 @@ func TestEnvDrivenDBWithoutPortFallsBackToTypeDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载配置失败: %v", err)
 	}
-	if cfg.DB.Host != "127.0.0.1:5432" {
+	if strings.Compare(cfg.DB.Host, "127.0.0.1:5432") != 0 {
 		t.Fatalf("未补 PostgreSQL 默认端口: %q", cfg.DB.Host)
 	}
 }

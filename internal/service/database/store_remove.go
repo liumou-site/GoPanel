@@ -8,6 +8,7 @@ package database
 
 import (
 	"errors"
+	"strings"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 
@@ -41,13 +42,13 @@ func (s *Service) storeRemoveMySQL(instance *database.Database, dbUuid, dbName, 
 	if err := executor.DropDatabase(dbName); err != nil {
 		return err
 	}
-	if dbUuid != `` {
+	if strings.Compare(dbUuid, ``) != 0 {
 		if err := s.mysql.Delete(dbUuid); err != nil {
 			return err
 		}
 	}
 	// 账号可能已被手工删除（GetByUuid NotFound）：容忍并跳过
-	if userUuid != `` {
+	if strings.Compare(userUuid, ``) != 0 {
 		if _, uerr := s.user.GetByUuid(userUuid); uerr == nil {
 			if err := s.DeleteMysqlUser(&database.MysqlUserDelete{UserUuid: userUuid}); err != nil {
 				return err
@@ -68,12 +69,12 @@ func (s *Service) storeRemovePostgresql(instance *database.Database, dbUuid, dbN
 	if err := executor.DropDatabase(dbName); err != nil {
 		return err
 	}
-	if dbUuid != `` {
+	if strings.Compare(dbUuid, ``) != 0 {
 		if err := s.pg.Delete(dbUuid); err != nil {
 			return err
 		}
 	}
-	if userUuid != `` {
+	if strings.Compare(userUuid, ``) != 0 {
 		if _, uerr := s.user.GetByUuid(userUuid); uerr == nil {
 			if err := s.DeletePgUser(&database.PostgresqlUserDelete{UserUuid: userUuid}); err != nil {
 				return err

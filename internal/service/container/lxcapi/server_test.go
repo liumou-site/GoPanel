@@ -98,7 +98,7 @@ esac
 func doRequest(t *testing.T, method, target string, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
-	if body != `` {
+	if strings.Compare(body, ``) != 0 {
 		req.Header.Set(`Content-Type`, `application/json`)
 	}
 	rr := httptest.NewRecorder()
@@ -119,14 +119,14 @@ func TestLXCContainerListAndInspect(t *testing.T) {
 	if len(items) != 2 {
 		t.Fatalf(`应列出 2 个 LXC 容器，实际 %+v`, items)
 	}
-	if items[0].Names[0] != `/alpha` || items[0].State != container.StateRunning {
+	if strings.Compare(items[0].Names[0], `/alpha`) != 0 || strings.Compare(string(items[0].State), string(container.StateRunning)) != 0 {
 		t.Fatalf(`alpha 列表项不正确: %+v`, items[0])
 	}
-	if items[1].State != container.StateExited {
+	if strings.Compare(string(items[1].State), string(container.StateExited)) != 0 {
 		t.Fatalf(`beta 应为 exited: %+v`, items[1])
 	}
-	if len(items[0].Mounts) != 1 || items[0].Mounts[0].Destination != `data` ||
-		items[0].Mounts[0].Source != `/host/data` {
+	if len(items[0].Mounts) != 1 || strings.Compare(items[0].Mounts[0].Destination, `data`) != 0 ||
+		strings.Compare(items[0].Mounts[0].Source, `/host/data`) != 0 {
 		t.Fatalf(`bind mount 未解析: %+v`, items[0].Mounts)
 	}
 }
@@ -144,7 +144,7 @@ func TestLXCContainerInspectAndStats(t *testing.T) {
 	if inspect.State == nil || inspect.State.Pid != 1234 || !inspect.State.Running {
 		t.Fatalf(`inspect state 不正确: %+v`, inspect.State)
 	}
-	if inspect.Config == nil || inspect.Config.Image != `alpine` {
+	if inspect.Config == nil || strings.Compare(inspect.Config.Image, `alpine`) != 0 {
 		t.Fatalf(`inspect image 不正确: %+v`, inspect.Config)
 	}
 	if inspect.NetworkSettings == nil || inspect.NetworkSettings.Networks[`lxcbr0`] == nil {
@@ -201,13 +201,13 @@ func TestLXCExecCreateAndUnsupported(t *testing.T) {
 		t.Fatalf(`exec create 状态码 = %d, body=%s`, rr.Code, rr.Body.String())
 	}
 	var created map[string]string
-	if err := json.Unmarshal(rr.Body.Bytes(), &created); err != nil || created[`Id`] == `` {
+	if err := json.Unmarshal(rr.Body.Bytes(), &created); err != nil || strings.Compare(created[`Id`], ``) == 0 {
 		t.Fatalf(`exec create 响应不正确: %s`, rr.Body.String())
 	}
 	execMu.Lock()
 	spec, ok := execIDs[created[`Id`]]
 	execMu.Unlock()
-	if !ok || len(spec.cmd) != 2 || spec.cmd[0] != `echo` {
+	if !ok || len(spec.cmd) != 2 || strings.Compare(spec.cmd[0], `echo`) != 0 {
 		t.Fatalf(`exec 命令未保存: %+v`, spec)
 	}
 	rr = doRequest(t, http.MethodPost, `/containers/create`, `{}`)
@@ -215,7 +215,7 @@ func TestLXCExecCreateAndUnsupported(t *testing.T) {
 		t.Fatalf(`LXC 创建容器应返回 501，实际 %d`, rr.Code)
 	}
 	rr = doRequest(t, http.MethodGet, `/images/json`, ``)
-	if rr.Code != http.StatusOK || strings.TrimSpace(rr.Body.String()) != `[]` {
+	if rr.Code != http.StatusOK || strings.Compare(strings.TrimSpace(rr.Body.String()), `[]`) != 0 {
 		t.Fatalf(`LXC 镜像列表应为空数组，实际 %d %s`, rr.Code, rr.Body.String())
 	}
 }

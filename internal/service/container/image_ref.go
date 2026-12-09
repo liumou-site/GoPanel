@@ -33,21 +33,21 @@ type imageRef struct {
 func mirrorImageRef(mirror, image string) (string, bool) {
 	image = strings.TrimSpace(image)
 	mirror = strings.TrimSpace(mirror)
-	if image == `` || mirror == `` {
+	if strings.Compare(image, ``) == 0 || strings.Compare(mirror, ``) == 0 {
 		return ``, false
 	}
 	// 镜像站以完整 URL 形态存储（https://docker.1panel.live）时，协议头不能
 	// 拼进镜像引用 —— `https://host/library/alpine:3.20` 不是合法引用，引擎只会
 	// 回一句 invalid reference format。引用里只保留 host[:port]。
 	mirror = mirrorRefHost(mirror)
-	if mirror == `` {
+	if strings.Compare(mirror, ``) == 0 {
 		return ``, false
 	}
 	ref, ok := parseImageRef(image)
 	if !ok {
 		return ``, false
 	}
-	if ref.host != `` && !isDockerHubHost(ref.host) {
+	if strings.Compare(ref.host, ``) != 0 && !isDockerHubHost(ref.host) {
 		// 私有仓库 / 其它公共仓库：镜像站不为其代理，直连
 		return ``, false
 	}
@@ -73,7 +73,7 @@ func mirrorRefHost(mirror string) string {
 	if cut := strings.Index(host, `@`); cut >= 0 { // 去掉可能存在的 user[:pass]@
 		host = host[cut+1:]
 	}
-	if host == `` || strings.ContainsAny(host, " \t") || strings.Contains(host, `/`) {
+	if strings.Compare(host, ``) == 0 || strings.ContainsAny(host, " \t") || strings.Contains(host, `/`) {
 		return ``
 	}
 	return host
@@ -89,7 +89,7 @@ func parseImageRef(image string) (imageRef, bool) {
 	head, tagDigest := splitImageTagDigest(image)
 	segments := strings.Split(head, `/`)
 	for _, seg := range segments {
-		if seg == `` {
+		if strings.Compare(seg, ``) == 0 {
 			return imageRef{}, false
 		}
 	}

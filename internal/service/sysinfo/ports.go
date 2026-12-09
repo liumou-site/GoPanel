@@ -67,7 +67,7 @@ func collectPorts() *PortOverview {
 // procDirPath 返回采集所用的 /proc 目录：
 // 二进制宿主机安装下固定为本机 /proc（测试时经 procDirEnvForTest 指定临时目录）。
 func procDirPath() string {
-	if dir := strings.TrimSpace(os.Getenv(procDirEnvForTest)); dir != `` {
+	if dir := strings.TrimSpace(os.Getenv(procDirEnvForTest)); strings.Compare(dir, ``) != 0 {
 		return dir
 	}
 	return `/proc`

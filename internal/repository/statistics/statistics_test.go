@@ -2,6 +2,7 @@ package statistics
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
@@ -45,7 +46,7 @@ func TestInstallationRepo(t *testing.T) {
 
 	// GetInstallation：命中与未命中
 	got, err := repo.GetInstallation("inst-1")
-	if err != nil || got == nil || got.Arch != "amd64" {
+	if err != nil || got == nil || strings.Compare(got.Arch, "amd64") != 0 {
 		t.Fatalf("GetInstallation 异常: %v %+v", err, got)
 	}
 	if missing, err := repo.GetInstallation("none"); err != nil || missing != nil {
@@ -60,7 +61,7 @@ func TestInstallationRepo(t *testing.T) {
 		t.Fatalf("UpdateInstallation 失败: %v", err)
 	}
 	got, _ = repo.GetInstallation("inst-1")
-	if got.Version != "1.1.0" || got.UpgradeCount != 1 || got.LastSeen != 3000 {
+	if strings.Compare(got.Version, "1.1.0") != 0 || got.UpgradeCount != 1 || got.LastSeen != 3000 {
 		t.Fatalf("UpdateInstallation 未生效: %+v", got)
 	}
 
@@ -153,12 +154,12 @@ func TestRankQueries(t *testing.T) {
 	if err != nil || len(versions) != 2 || totalV != 2 {
 		t.Fatalf("PageVersions 异常: %d %d %v", len(versions), totalV, err)
 	}
-	if versions[0].Version != "1.1.0" || versions[0].Instances != 1 {
+	if strings.Compare(versions[0].Version, "1.1.0") != 0 || versions[0].Instances != 1 {
 		t.Fatalf("PageVersions 排序异常: %+v", versions[0])
 	}
 
 	archs, totalA, err := repo.PageArchs(1, 10)
-	if err != nil || len(archs) != 2 || totalA != 2 || archs[0].Arch != "amd64" {
+	if err != nil || len(archs) != 2 || totalA != 2 || strings.Compare(archs[0].Arch, "amd64") != 0 {
 		t.Fatalf("PageArchs 异常: %+v %d %v", archs, totalA, err)
 	}
 
@@ -166,7 +167,7 @@ func TestRankQueries(t *testing.T) {
 	if err != nil || len(topApps) != 2 || totalApps != 2 {
 		t.Fatalf("PageApps 异常: %d %d %v", len(topApps), totalApps, err)
 	}
-	if topApps[0].Ident != "nginx" || topApps[0].Installs != 2 || topApps[0].LatestVersion != "1.27" {
+	if strings.Compare(topApps[0].Ident, "nginx") != 0 || topApps[0].Installs != 2 || strings.Compare(topApps[0].LatestVersion, "1.27") != 0 {
 		t.Fatalf("PageApps 排行异常: %+v", topApps[0])
 	}
 }

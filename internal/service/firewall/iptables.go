@@ -94,7 +94,7 @@ func isBlockingPolicy(policy string) bool {
 func isBlockingRule(line string) bool {
 	fields := strings.Fields(line)
 	for i := 0; i+1 < len(fields); i++ {
-		if fields[i] != `-j` && fields[i] != `--jump` {
+		if strings.Compare(fields[i], `-j`) != 0 && strings.Compare(fields[i], `--jump`) != 0 {
 			continue
 		}
 		switch strings.ToUpper(fields[i+1]) {

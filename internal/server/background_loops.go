@@ -1,6 +1,8 @@
 package server
 
 import (
+	"strings"
+
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	"cnb.cool/liumou178/GoPanel/internal/service/imageexport"
@@ -11,7 +13,7 @@ import (
 // 测试环境跳过：这些循环会起常驻 goroutine，既干扰单测隔离，也会让
 // goleak 在测试收尾时报残留。
 func bootBackgroundLoops(cfg *config.Config) {
-	if cfg.Sys.Env == `test` {
+	if strings.EqualFold(cfg.Sys.Env, `test`) {
 		return
 	}
 	bootBackupCenter()

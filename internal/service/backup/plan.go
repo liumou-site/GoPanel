@@ -48,7 +48,7 @@ func planView(m *backupdata.BackupPlan) *backupdata.PlanView {
 
 // CreatePlan 新建计划。
 func (s *Service) CreatePlan(req *backupdata.PlanCreate) (*backupdata.PlanView, error) {
-	if strings.TrimSpace(req.Name) == `` || len(req.Name) > 120 {
+	if strings.Compare(strings.TrimSpace(req.Name), ``) == 0 || len(req.Name) > 120 {
 		return nil, berrors.ErrInvalidInput
 	}
 	if !backupdata.ValidTarget(req.TargetType) {
@@ -90,7 +90,7 @@ func (s *Service) UpdatePlan(req *backupdata.PlanUpdate) error {
 		return err
 	}
 	if req.Name != nil {
-		if name := strings.TrimSpace(*req.Name); name != `` && len(name) <= 120 {
+		if name := strings.TrimSpace(*req.Name); strings.Compare(name, ``) != 0 && len(name) <= 120 {
 			m.Name = name
 		}
 	}
@@ -160,7 +160,7 @@ func normalizeIdCsv(raw string) string {
 	fields := strings.Split(strings.TrimSpace(raw), `,`)
 	kept := make([]string, 0, len(fields))
 	for _, f := range fields {
-		if f = strings.TrimSpace(f); f != `` {
+		if f = strings.TrimSpace(f); strings.Compare(f, ``) != 0 {
 			kept = append(kept, f)
 		}
 	}

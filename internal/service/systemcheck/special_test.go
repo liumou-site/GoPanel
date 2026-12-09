@@ -2,6 +2,7 @@ package systemcheck
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -45,13 +46,13 @@ func TestClassifySpecial(t *testing.T) {
 	}
 	for _, c := range cases {
 		part, ok := classifySpecial(mountEntry{Path: c.mount, FSType: c.fsType})
-		if c.kind == `` {
+		if strings.Compare(c.kind, ``) == 0 {
 			if ok {
 				t.Fatalf(`%s（%s）不应被判为特殊分区，实际 %+v`, c.mount, c.fsType, part)
 			}
 			continue
 		}
-		if !ok || part.Kind != c.kind {
+		if !ok || strings.Compare(part.Kind, c.kind) != 0 {
 			t.Fatalf(`%s（%s）期望 %s，实际 ok=%v part=%+v`, c.mount, c.fsType, c.kind, ok, part)
 		}
 	}
@@ -60,12 +61,12 @@ func TestClassifySpecial(t *testing.T) {
 func TestClassifySpecialArchLayout(t *testing.T) {
 	// arch 式布局：ESP（vfat）直接挂在 /boot，按 ESP 处理（清理动作是固件残留）
 	part, ok := classifySpecial(mountEntry{Path: `/boot`, FSType: `vfat`})
-	if !ok || part.Kind != `efi` {
+	if !ok || strings.Compare(part.Kind, `efi`) != 0 {
 		t.Fatalf(`/boot 上的 vfat 应按 ESP 判定，实际 ok=%v part=%+v`, ok, part)
 	}
 	// 同一路径若是 ext4，则按 /boot 处理
 	part, ok = classifySpecial(mountEntry{Path: `/boot`, FSType: `ext4`})
-	if !ok || part.Kind != `boot` {
+	if !ok || strings.Compare(part.Kind, `boot`) != 0 {
 		t.Fatalf(`/boot 上的 ext4 应按 /boot 判定，实际 ok=%v part=%+v`, ok, part)
 	}
 	// /boot 下的非 vfat 子挂载不是特殊分区
@@ -79,10 +80,10 @@ func TestSpecialCapacityUsesOwnThreshold(t *testing.T) {
 	stat := smallStat(512<<20, 78)
 	part := specialPartition{Mount: `/boot/efi`, FSType: `vfat`, Kind: `efi`}
 	item := specialCapacityItem(mountEntry{Device: `/dev/vda2`, Path: `/boot/efi`, FSType: `vfat`}, part, specFor(part), stat)
-	if item.Level != LevelWarning {
+	if strings.Compare(item.Level, LevelWarning) != 0 {
 		t.Fatalf(`ESP 78%% 应判 warning，实际 %s（%s）`, item.Level, item.Title)
 	}
-	if item.Category != CategoryBoot {
+	if strings.Compare(item.Category, CategoryBoot) != 0 {
 		t.Fatalf(`ESP 容量项类别应为 %s，实际 %s`, CategoryBoot, item.Category)
 	}
 }
@@ -94,10 +95,10 @@ func TestSpecialCapacityErrorWhenNearlyFull(t *testing.T) {
 		{Mount: `/boot`, FSType: `ext4`, Kind: `boot`},
 	} {
 		item := specialCapacityItem(mountEntry{Device: `/dev/vda1`, Path: part.Mount, FSType: part.FSType}, part, specFor(part), stat)
-		if item.Level != LevelError {
+		if strings.Compare(item.Level, LevelError) != 0 {
 			t.Fatalf(`%s 93%% 应判 error，实际 %s`, part.Mount, item.Level)
 		}
-		if item.Advice == `` {
+		if strings.Compare(item.Advice, ``) == 0 {
 			t.Fatalf(`%s 判 error 时必须给出处理建议`, part.Mount)
 		}
 	}
@@ -110,7 +111,7 @@ func TestSpecialCapacitySmallFreeBytes(t *testing.T) {
 	stat := &fsStat{BlockSize: blockSize, Blocks: blocks, BlocksFree: blocks / 2, BlocksAvail: (3 << 20) / blockSize}
 	part := specialPartition{Mount: `/boot`, FSType: `ext4`, Kind: `boot`}
 	item := specialCapacityItem(mountEntry{Device: `/dev/vda1`, Path: `/boot`, FSType: `ext4`}, part, specFor(part), stat)
-	if item.Level != LevelWarning && item.Level != LevelError {
+	if strings.Compare(item.Level, LevelWarning) != 0 && strings.Compare(item.Level, LevelError) != 0 {
 		t.Fatalf(`/boot 剩余 3MiB 应提醒，实际 %s`, item.Level)
 	}
 }
@@ -122,7 +123,7 @@ func TestSpecialCapacityBootKernelRoomInfo(t *testing.T) {
 	stat := &fsStat{BlockSize: blockSize, Blocks: blocks, BlocksFree: blocks * 8 / 10, BlocksAvail: (64 << 20) / blockSize}
 	part := specialPartition{Mount: `/boot`, FSType: `ext4`, Kind: `boot`}
 	item := specialCapacityItem(mountEntry{Device: `/dev/vda1`, Path: `/boot`, FSType: `ext4`}, part, specFor(part), stat)
-	if item.Level != LevelInfo {
+	if strings.Compare(item.Level, LevelInfo) != 0 {
 		t.Fatalf(`/boot 余量装不下内核应给 info，实际 %s（%s）`, item.Level, item.Detail)
 	}
 }
@@ -132,7 +133,7 @@ func TestESPUmaskWarning(t *testing.T) {
 	entries := parseFstab(`UUID=A1B2-3C4D	/boot/efi	vfat	defaults	0	1
 `)
 	items := specialOptionItems(mountEntry{Device: `/dev/vda2`, Path: `/boot/efi`, FSType: `vfat`}, part, entries)
-	if len(items) != 1 || items[0].Level != LevelWarning {
+	if len(items) != 1 || strings.Compare(items[0].Level, LevelWarning) != 0 {
 		t.Fatalf(`ESP 缺 umask 应报 warning，实际 %+v`, items)
 	}
 	// 已有 umask 不报警
@@ -148,7 +149,7 @@ func TestBootNoexecWarning(t *testing.T) {
 	entries := parseFstab(`UUID=BOOT /boot ext4 defaults,noexec 0 2
 `)
 	items := specialOptionItems(mountEntry{Device: `/dev/vda1`, Path: `/boot`, FSType: `ext4`}, part, entries)
-	if len(items) != 1 || items[0].Level != LevelWarning {
+	if len(items) != 1 || strings.Compare(items[0].Level, LevelWarning) != 0 {
 		t.Fatalf(`/boot 挂 noexec 应报 warning，实际 %+v`, items)
 	}
 }
@@ -166,13 +167,13 @@ func TestESPKeyItems(t *testing.T) {
 	mounts := []mountEntry{{Device: `/dev/vda2`, Source: `/dev/vda2`, Path: `/boot/efi`, FSType: `vfat`}}
 	p := specialProbe(mounts, ``, map[string][]string{`/boot/efi/EFI`: {`BOOT`, `ubuntu`}}, smallStat(512<<20, 10))
 	items := espKeyItems(p, mounts)
-	if len(items) != 1 || items[0].Level != LevelOK {
+	if len(items) != 1 || strings.Compare(items[0].Level, LevelOK) != 0 {
 		t.Fatalf(`ESP 有引导目录应判 ok，实际 %+v`, items)
 	}
 
 	p = specialProbe(mounts, ``, map[string][]string{}, smallStat(512<<20, 10))
 	items = espKeyItems(p, mounts)
-	if len(items) != 1 || items[0].Level != LevelInfo {
+	if len(items) != 1 || strings.Compare(items[0].Level, LevelInfo) != 0 {
 		t.Fatalf(`ESP 无 EFI 目录应给 info 提示，实际 %+v`, items)
 	}
 }
@@ -185,7 +186,7 @@ func TestCheckDiskSkipsSpecialPartitions(t *testing.T) {
 		{Device: `/dev/vda2`, Source: `/dev/vda2`, Path: `/boot/efi`, FSType: `vfat`},
 	}
 	for _, item := range checkDisk(p, mounts) {
-		if item.Category == CategoryDisk || item.Category == CategoryInode {
+		if strings.Compare(item.Category, CategoryDisk) == 0 || strings.Compare(item.Category, CategoryInode) == 0 {
 			t.Fatalf(`特殊分区不应进入通用容量判定，实际 %+v`, item)
 		}
 	}
@@ -212,10 +213,10 @@ UUID=data /data xfs defaults 0 2
 	}
 	titles := map[string]bool{}
 	for _, item := range items {
-		if item.Target != `/boot/efi` {
+		if strings.Compare(item.Target, `/boot/efi`) != 0 {
 			t.Fatalf(`不应把普通分区当特殊分区，实际 %+v`, item)
 		}
-		if item.Category != CategoryBoot {
+		if strings.Compare(item.Category, CategoryBoot) != 0 {
 			t.Fatalf(`ESP 体检项类别应为 %s，实际 %s`, CategoryBoot, item.Category)
 		}
 		titles[item.Title] = true

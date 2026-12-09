@@ -125,7 +125,7 @@ func parseRedisInfo(info string) map[string]string {
 	res := map[string]string{}
 	for _, line := range strings.Split(info, "\n") {
 		line = strings.TrimSpace(line)
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		idx := strings.Index(line, `:`)
@@ -150,7 +150,7 @@ func (e *redisExec) execCli(args []string) (string, int, error) {
 	ctx, cancel := e.ctx()
 	defer cancel()
 	env := []string{}
-	if e.password != `` {
+	if strings.Compare(e.password, ``) != 0 {
 		env = append(env, `REDISCLI_AUTH=`+e.password)
 	}
 	return execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: env})

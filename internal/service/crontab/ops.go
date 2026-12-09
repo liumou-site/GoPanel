@@ -82,7 +82,7 @@ func parseSourceFile(source *CronSource) []*CronJob {
 	for i, raw := range strings.Split(string(data), "\n") {
 		trimmed := strings.TrimSpace(raw)
 		switch {
-		case trimmed == ``:
+		case strings.Compare(trimmed, ``) == 0:
 			remark = remark[:0]
 			continue
 		case strings.HasPrefix(trimmed, `#`):
@@ -138,7 +138,7 @@ func looksLikeCronTemplate(lines []string) bool {
 // firstNonEmptyStr 取首个非空字符串
 func firstNonEmptyStr(values ...string) string {
 	for _, v := range values {
-		if strings.TrimSpace(v) != `` {
+		if strings.Compare(strings.TrimSpace(v), ``) != 0 {
 			return v
 		}
 	}

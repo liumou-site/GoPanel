@@ -10,11 +10,11 @@ import (
 // routeEntry 静态路由在配置文件中的单行形态（networkd 的 [Route] 段字段）。
 func routeEntry(req *routedata.CreateRequest) string {
 	parts := []string{`Destination=` + req.Destination}
-	if req.Gateway != `` {
+	if strings.Compare(req.Gateway, ``) != 0 {
 		parts = append(parts, `Gateway=`+req.Gateway)
 	}
-	if req.Device != `` {
-		parts = append(parts, `GatewayOnLink=`+boolYesNo(req.Gateway != `` && req.OnLink))
+	if strings.Compare(req.Device, ``) != 0 {
+		parts = append(parts, `GatewayOnLink=`+boolYesNo(strings.Compare(req.Gateway, ``) != 0 && req.OnLink))
 	}
 	if req.Metric > 0 {
 		parts = append(parts, `Metric=`+itoa(req.Metric))
@@ -25,7 +25,7 @@ func routeEntry(req *routedata.CreateRequest) string {
 // deleteRouteEntry 删除时的匹配行（与写入行同构，保证精确命中）。
 func deleteRouteEntry(req *routedata.DeleteRequest) string {
 	parts := []string{`Destination=` + req.Destination}
-	if req.Gateway != `` {
+	if strings.Compare(req.Gateway, ``) != 0 {
 		parts = append(parts, `Gateway=`+req.Gateway)
 	}
 	return strings.Join(parts, ` `)
@@ -34,13 +34,13 @@ func deleteRouteEntry(req *routedata.DeleteRequest) string {
 // policyEntry 策略路由在配置文件中的单行形态。
 func policyEntry(req *routedata.PolicyCreateRequest) string {
 	parts := []string{`Rule=` + itoa(req.Priority)}
-	if req.From != `` && req.From != `all` {
+	if strings.Compare(req.From, ``) != 0 && strings.Compare(req.From, `all`) != 0 {
 		parts = append(parts, `from `+req.From)
 	}
-	if req.To != `` && req.To != `all` {
+	if strings.Compare(req.To, ``) != 0 && strings.Compare(req.To, `all`) != 0 {
 		parts = append(parts, `to `+req.To)
 	}
-	if req.FwMark != `` {
+	if strings.Compare(req.FwMark, ``) != 0 {
 		parts = append(parts, `fwmark `+req.FwMark)
 	}
 	parts = append(parts, `lookup `+req.Table)
@@ -50,16 +50,16 @@ func policyEntry(req *routedata.PolicyCreateRequest) string {
 // deletePolicyEntry 删除时的匹配行。
 func deletePolicyEntry(req *routedata.PolicyDeleteRequest) string {
 	parts := []string{`Rule=` + itoa(req.Priority)}
-	if req.From != `` && req.From != `all` {
+	if strings.Compare(req.From, ``) != 0 && strings.Compare(req.From, `all`) != 0 {
 		parts = append(parts, `from `+req.From)
 	}
-	if req.To != `` && req.To != `all` {
+	if strings.Compare(req.To, ``) != 0 && strings.Compare(req.To, `all`) != 0 {
 		parts = append(parts, `to `+req.To)
 	}
-	if req.FwMark != `` {
+	if strings.Compare(req.FwMark, ``) != 0 {
 		parts = append(parts, `fwmark `+req.FwMark)
 	}
-	if req.Table != `` {
+	if strings.Compare(req.Table, ``) != 0 {
 		parts = append(parts, `lookup `+req.Table)
 	}
 	return strings.Join(parts, ` `)

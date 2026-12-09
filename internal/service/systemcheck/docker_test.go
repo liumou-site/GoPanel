@@ -23,7 +23,7 @@ func dockerFake(dirExists, hasBin bool, files, du map[string]string) *probe {
 		if !dirExists {
 			return nil, errors.New(`no such dir`)
 		}
-		if path == dockerDefaultRoot {
+		if strings.Compare(path, dockerDefaultRoot) == 0 {
 			return []string{`containers`}, nil
 		}
 		if _, ok := du[path]; ok {
@@ -31,9 +31,9 @@ func dockerFake(dirExists, hasBin bool, files, du map[string]string) *probe {
 		}
 		return nil, errors.New(`no such dir`)
 	}
-	p.LookPath = func(name string) bool { return hasBin && name == `docker` }
+	p.LookPath = func(name string) bool { return hasBin && strings.Compare(name, `docker`) == 0 }
 	p.Run = func(name string, args ...string) string {
-		if name != `du` || len(args) < 2 {
+		if strings.Compare(name, `du`) != 0 || len(args) < 2 {
 			return ``
 		}
 		if size, ok := du[args[len(args)-1]]; ok {
@@ -70,7 +70,7 @@ func TestCheckDockerInstalledByCommandOnly(t *testing.T) {
 		t.Fatalf(`docker 命令存在却没有任何体检项`)
 	}
 	for _, item := range items {
-		if item.Category != CategoryDocker {
+		if strings.Compare(item.Category, CategoryDocker) != 0 {
 			t.Fatalf(`类别必须是 docker: %+v`, item)
 		}
 	}
@@ -133,7 +133,7 @@ func TestCheckDockerRootLocation(t *testing.T) {
 			if item == nil {
 				t.Fatalf(`期望出现「%s」，实际: %+v`, c.wantKey, items)
 			}
-			if item.Level != c.wantLvl {
+			if strings.Compare(item.Level, c.wantLvl) != 0 {
 				t.Fatalf(`%s 级别应为 %s，实际 %s`, c.wantKey, c.wantLvl, item.Level)
 			}
 		})
@@ -144,12 +144,12 @@ func TestCheckDockerRootDirPrefersLiveInfo(t *testing.T) {
 	// 配置改了没重载：docker info 报的才是实际生效目录，按根分区告警
 	p := dockerFake(false, true, nil, nil)
 	p.Run = func(name string, args ...string) string {
-		if name == `docker` {
+		if strings.Compare(name, `docker`) == 0 {
 			return `/var/lib/docker`
 		}
 		return ``
 	}
-	if got := dockerRootDir(p, daemonConfig{DataRoot: `/data/docker`}); got != `/var/lib/docker` {
+	if got := dockerRootDir(p, daemonConfig{DataRoot: `/data/docker`}); strings.Compare(got, `/var/lib/docker`) != 0 {
 		t.Fatalf(`应采信运行中 daemon 报告的目录，实际 %s`, got)
 	}
 	if item := findItem(checkDocker(p, rootAndData()), `落在系统盘`); item == nil {
@@ -157,7 +157,7 @@ func TestCheckDockerRootDirPrefersLiveInfo(t *testing.T) {
 	}
 	// info 拿不到时回落配置值
 	p.Run = func(string, ...string) string { return `` }
-	if got := dockerRootDir(p, daemonConfig{DataRoot: `/data/docker`}); got != `/data/docker` {
+	if got := dockerRootDir(p, daemonConfig{DataRoot: `/data/docker`}); strings.Compare(got, `/data/docker`) != 0 {
 		t.Fatalf(`info 不可用时应回落 data-root，实际 %s`, got)
 	}
 }
@@ -167,7 +167,7 @@ func TestCheckDockerDaemonJSONInvalid(t *testing.T) {
 		dockerDaemonFile: `{"data-root": "/data/docker",}`,
 	}, nil), rootAndData())
 	item := findItem(items, `daemon.json 无法解析`)
-	if item == nil || item.Level != LevelWarning || item.Target != dockerDaemonFile {
+	if item == nil || strings.Compare(item.Level, LevelWarning) != 0 || strings.Compare(item.Target, dockerDaemonFile) != 0 {
 		t.Fatalf(`daemon.json 语法错误应报 warning: %+v`, item)
 	}
 	// 解析失败时不该再判字段：不知道实际生效的是哪份配置
@@ -191,14 +191,14 @@ func TestCheckDockerLogOptsMissing(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			files := map[string]string{}
-			if c.file != `` {
+			if strings.Compare(c.file, ``) != 0 {
 				files[dockerDaemonFile] = c.file
 			}
 			item := findItem(checkDocker(dockerFake(true, true, files, nil), rootAndData()), `日志未限制大小`)
 			if (item != nil) != c.want {
 				t.Fatalf(`期望出现=%v，实际 %+v`, c.want, item)
 			}
-			if item != nil && item.Level != LevelInfo {
+			if item != nil && strings.Compare(item.Level, LevelInfo) != 0 {
 				t.Fatalf(`日志上限缺失应为 info，实际 %s`, item.Level)
 			}
 		})
@@ -232,14 +232,14 @@ func TestCheckDockerUsageAndLogSize(t *testing.T) {
 			if usage == nil {
 				t.Fatalf(`缺少用量项，实际: %+v`, items)
 			}
-			if usage.Level != c.wantLvl {
+			if strings.Compare(usage.Level, c.wantLvl) != 0 {
 				t.Fatalf(`用量项应为 %s，实际 %s（%s）`, c.wantLvl, usage.Level, usage.Detail)
 			}
 			logItem := findItem(items, `容器日志占用`)
 			if (logItem != nil) != c.wantLog {
 				t.Fatalf(`容器日志告警期望=%v，实际 %+v`, c.wantLog, logItem)
 			}
-			if logItem != nil && logItem.Level != LevelWarning {
+			if logItem != nil && strings.Compare(logItem.Level, LevelWarning) != 0 {
 				t.Fatalf(`容器日志超 1 GiB 应为 warning，实际 %s`, logItem.Level)
 			}
 		})
@@ -253,7 +253,7 @@ func TestCheckDockerUsagePartitionPressure(t *testing.T) {
 		return &fsStat{BlockSize: 4096, Blocks: 1000, BlocksFree: 150, BlocksAvail: 150}, nil
 	}
 	item := findItem(checkDocker(p, rootAndData()), `数据目录占用`)
-	if item == nil || item.Level != LevelWarning {
+	if item == nil || strings.Compare(item.Level, LevelWarning) != 0 {
 		t.Fatalf(`分区使用率偏高应报 warning: %+v`, item)
 	}
 	if !strings.Contains(item.Detail, `85.0%`) {
@@ -277,7 +277,7 @@ func TestMountOfPath(t *testing.T) {
 	}
 	for _, c := range cases {
 		got, ok := mountOfPath(c.path, mounts)
-		if !ok || normalizeMount(got.Path) != c.want {
+		if !ok || strings.Compare(normalizeMount(got.Path), c.want) != 0 {
 			t.Fatalf(`mountOfPath(%q) = %q/%v，期望 %q`, c.path, got.Path, ok, c.want)
 		}
 	}
@@ -307,7 +307,7 @@ func TestCountDataPartitions(t *testing.T) {
 // findUsageItem 找出 Docker 数据目录体积项（正常态与降级态两种标题）。
 func findUsageItem(items []*Item) *Item {
 	for _, item := range items {
-		if item == nil || item.Category != CategoryDocker {
+		if item == nil || strings.Compare(item.Category, CategoryDocker) != 0 {
 			continue
 		}
 		if strings.Contains(item.Title, `数据目录占用`) ||

@@ -43,7 +43,7 @@ func (h *Handler) registerLXCRoutes(g *gin.RouterGroup) {
 // requireLXC 仅允许当前引擎为 LXC 时调用会改变运行状态的 LXC 接口。
 func requireLXC(c *gin.Context) bool {
 	_, kind, err := containersvc.ResolveEndpoint()
-	if err == nil && kind == settingsdata.KindLXC {
+	if err == nil && strings.EqualFold(kind, settingsdata.KindLXC) {
 		return true
 	}
 	response.BadRequest(c, `当前容器引擎不是 LXC，LXC 容器接口不可用`)
@@ -201,7 +201,7 @@ func (h *Handler) LxcImageImport(c *gin.Context) {
 		return
 	}
 	name := strings.TrimSpace(c.PostForm(`name`))
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = strings.TrimSuffix(file.Filename, filepath.Ext(file.Filename))
 	}
 	src, err := file.Open()
@@ -248,7 +248,7 @@ func (h *Handler) LxcImageRemove(c *gin.Context) {
 		return
 	}
 	var req lxcRemoveImageRequest
-	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.ID) == `` {
+	if err := c.ShouldBindJSON(&req); err != nil || strings.Compare(strings.TrimSpace(req.ID), ``) == 0 {
 		response.BadRequest(c, `镜像 ID 不能为空`)
 		return
 	}

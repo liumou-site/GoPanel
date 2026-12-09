@@ -3,6 +3,7 @@ package firewall
 
 import (
 	"fmt"
+	"strings"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 
@@ -38,22 +39,22 @@ func ufwAddArgs(opt *CreateRuleOption) ([]string, error) {
 		return nil, err
 	}
 	args := []string{verb}
-	if opt.Port == `` && opt.Source == `` && opt.Dest == `` {
+	if strings.Compare(opt.Port, ``) == 0 && strings.Compare(opt.Source, ``) == 0 && strings.Compare(opt.Dest, ``) == 0 {
 		return nil, fmt.Errorf(`端口、来源或目标地址至少填写一项`)
 	}
-	if opt.Protocol != `` && opt.Protocol != `any` {
+	if strings.Compare(opt.Protocol, ``) != 0 && strings.Compare(opt.Protocol, `any`) != 0 {
 		args = append(args, `proto`, opt.Protocol)
 	}
-	if opt.Source != `` {
+	if strings.Compare(opt.Source, ``) != 0 {
 		args = append(args, `from`, opt.Source)
 	}
-	if opt.Dest != `` {
+	if strings.Compare(opt.Dest, ``) != 0 {
 		args = append(args, `to`, opt.Dest)
 	}
-	if opt.Port != `` {
+	if strings.Compare(opt.Port, ``) != 0 {
 		args = append(args, `port`, opt.Port)
 	}
-	if opt.Remark != `` {
+	if strings.Compare(opt.Remark, ``) != 0 {
 		args = append(args, `comment`, opt.Remark)
 	}
 	return args, nil
@@ -63,7 +64,7 @@ func ufwAddArgs(opt *CreateRuleOption) ([]string, error) {
 func ufwVerb(action, direction string) (string, error) {
 	switch Action(action) {
 	case ActionAllow:
-		if Direction(direction) == DirectionOut {
+		if strings.Compare(string(Direction(direction)), string(DirectionOut)) == 0 {
 			return `allow`, nil
 		}
 		return `allow`, nil
@@ -78,7 +79,7 @@ func ufwVerb(action, direction string) (string, error) {
 
 // Remove 按编号删除规则
 func (b *ufwBackend) Remove(rule *firewalldata.Rule) error {
-	if rule.ID == `` {
+	if strings.Compare(rule.ID, ``) == 0 {
 		return ErrInvalidRuleID
 	}
 	_, err := b.runner.Output(`ufw`, `--force`, `delete`, rule.ID)

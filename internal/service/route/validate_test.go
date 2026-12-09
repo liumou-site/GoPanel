@@ -52,10 +52,10 @@ func TestValidateCreateNormalizes(t *testing.T) {
 	if err := validateCreate(&req); err != nil {
 		t.Fatalf("校验失败: %v", err)
 	}
-	if req.Family != `ipv4` || req.Table != routedata.TableMain {
+	if strings.Compare(req.Family, `ipv4`) != 0 || strings.Compare(req.Table, routedata.TableMain) != 0 {
 		t.Errorf("地址族/表应归一化: %+v", req)
 	}
-	if req.Destination != `10.0.0.0/8` || req.Gateway != `192.168.1.1` || req.Device != `eth0` {
+	if strings.Compare(req.Destination, `10.0.0.0/8`) != 0 || strings.Compare(req.Gateway, `192.168.1.1`) != 0 || strings.Compare(req.Device, `eth0`) != 0 {
 		t.Errorf("字段应去空白: %+v", req)
 	}
 }
@@ -114,7 +114,7 @@ func TestResolvePermission(t *testing.T) {
 			t.Errorf("%s：can_read=%v can_write=%v，期望 %v/%v",
 				tc.name, perm.CanRead, perm.CanWrite, tc.canRead, tc.canWri)
 		}
-		if perm.Reason == `` || perm.Hint == `` {
+		if strings.Compare(perm.Reason, ``) == 0 || strings.Compare(perm.Hint, ``) == 0 {
 			t.Errorf("%s：应给出结论与补齐方式", tc.name)
 		}
 	}
@@ -166,10 +166,10 @@ func TestRemoveLine(t *testing.T) {
 func TestInsertBeforePolicySection(t *testing.T) {
 	lines := []string{`# header`, `# --- policy rules ---`, `Rule=100 lookup custom`}
 	next := insertBeforePolicySection(lines, `Destination=10.0.0.0/8 Gateway=192.168.1.1`)
-	if next[1] != `Destination=10.0.0.0/8 Gateway=192.168.1.1` {
+	if strings.Compare(next[1], `Destination=10.0.0.0/8 Gateway=192.168.1.1`) != 0 {
 		t.Errorf("静态路由应插在策略段之前: %v", next)
 	}
-	if next[2] != `# --- policy rules ---` {
+	if strings.Compare(next[2], `# --- policy rules ---`) != 0 {
 		t.Errorf("策略段标记应保留: %v", next)
 	}
 }

@@ -77,20 +77,20 @@ func TestCleanSitePath(t *testing.T) {
 		{"..", ""},
 	}
 	for _, tc := range cases {
-		if got := cleanSitePath(tc.in); got != tc.want {
+		if got := cleanSitePath(tc.in); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("cleanSitePath(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}
 }
 
 func TestSiteCachePolicy(t *testing.T) {
-	if got := siteCachePolicy("assets/a.hash.js"); got != siteCacheHashed {
+	if got := siteCachePolicy("assets/a.hash.js"); strings.Compare(got, siteCacheHashed) != 0 {
 		t.Errorf("assets 路径应为 hashed 策略，实际 %q", got)
 	}
-	if got := siteCachePolicy("index.html"); got != siteCacheEntry {
+	if got := siteCachePolicy("index.html"); strings.Compare(got, siteCacheEntry) != 0 {
 		t.Errorf("index.html 应为 entry 策略，实际 %q", got)
 	}
-	if got := siteCachePolicy("logo.svg"); got != siteCacheStatic {
+	if got := siteCachePolicy("logo.svg"); strings.Compare(got, siteCacheStatic) != 0 {
 		t.Errorf("其它静态资源应为 static 策略，实际 %q", got)
 	}
 }
@@ -112,7 +112,7 @@ func TestSiteContentType(t *testing.T) {
 	if got := siteContentType("a.js"); !strings.Contains(got, "javascript") {
 		t.Errorf("a.js 的 Content-Type = %q", got)
 	}
-	if got := siteContentType("unknown.zzzz"); got != "application/octet-stream" {
+	if got := siteContentType("unknown.zzzz"); strings.Compare(got, "application/octet-stream") != 0 {
 		t.Errorf("未知扩展名应兜底 octet-stream，实际 %q", got)
 	}
 }

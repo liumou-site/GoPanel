@@ -50,7 +50,7 @@ func (s *Service) resolveCleanInfra(ids []string) []CleanInfraItem {
 	items := make([]CleanInfraItem, 0, len(ids))
 	for _, id := range ids {
 		id = strings.TrimSpace(id)
-		if id == `` {
+		if strings.Compare(id, ``) == 0 {
 			continue
 		}
 		endpoint := ``
@@ -58,7 +58,7 @@ func (s *Service) resolveCleanInfra(ids []string) []CleanInfraItem {
 		if idx := strings.LastIndex(id, `::`); idx > 0 {
 			endpoint, id = id[:idx], strings.TrimSpace(id[idx+2:])
 		}
-		if id == `` {
+		if strings.Compare(id, ``) == 0 {
 			continue
 		}
 		key := endpoint + `::` + id

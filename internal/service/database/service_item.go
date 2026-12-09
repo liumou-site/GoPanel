@@ -14,7 +14,7 @@ import (
 // validateCreate 创建入参校验：必填字段由类型的字段定义决定（见 model.FieldsOf）。
 func validateCreate(req *database.DatabaseCreate) error {
 	fields := database.FieldsOf(req.Type)
-	if req.Name == `` || (fields.Username && strings.TrimSpace(req.Username) == ``) {
+	if strings.Compare(req.Name, ``) == 0 || (fields.Username && strings.Compare(strings.TrimSpace(req.Username), ``) == 0) {
 		return ErrInvalidInput
 	}
 	if !database.ValidType(req.Type) {
@@ -25,7 +25,7 @@ func validateCreate(req *database.DatabaseCreate) error {
 	}
 	// 远程 SQL/MongoDB 实例必须提供密码；缓存类（Redis/Valkey）常免密部署，
 	// 本机容器/宿主机安装的免密服务同样允许留空（由连接测试判定是否真的免密）
-	if req.Password == `` && req.From == database.FromRemote && fields.PasswordRequiredForRemote {
+	if strings.Compare(req.Password, ``) == 0 && strings.Compare(req.From, database.FromRemote) == 0 && fields.PasswordRequiredForRemote {
 		return ErrPasswordEmpty
 	}
 	return nil
@@ -45,7 +45,7 @@ func (s *Service) Create(req *database.DatabaseCreate) (*database.DatabaseView, 
 	// 本机容器实例：管理命令走容器内 exec，Address 是容器名，
 	// 不能按 TCP 连接测试 → 校验容器存在且运行中；
 	// 其余来源按给出的连接信息做真实连接测试
-	if req.From == database.FromLocal {
+	if strings.Compare(req.From, database.FromLocal) == 0 {
 		if err := verifyLocalContainer(req.Address); err != nil {
 			return nil, err
 		}
@@ -112,28 +112,28 @@ func (s *Service) Update(req *database.DatabaseUpdate) (*database.DatabaseView, 
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	if req.Type != `` {
+	if strings.Compare(req.Type, ``) != 0 {
 		item.Type = req.Type
 	}
-	if req.Version != `` {
+	if strings.Compare(req.Version, ``) != 0 {
 		item.Version = req.Version
 	}
-	if req.Address != `` {
+	if strings.Compare(req.Address, ``) != 0 {
 		item.Address = req.Address
 	}
 	if req.Port != 0 {
 		item.Port = req.Port
 	}
-	if req.InitialDB != `` {
+	if strings.Compare(req.InitialDB, ``) != 0 {
 		item.InitialDB = req.InitialDB
 	}
-	if req.Username != `` {
+	if strings.Compare(req.Username, ``) != 0 {
 		item.Username = req.Username
 	}
-	if req.ServiceUnit != `` {
+	if strings.Compare(req.ServiceUnit, ``) != 0 {
 		item.ServiceUnit = strings.TrimSpace(req.ServiceUnit)
 	}
-	if req.Password != `` {
+	if strings.Compare(req.Password, ``) != 0 {
 		enc, err := encryptValue(req.Password)
 		if err != nil {
 			return nil, err
@@ -145,16 +145,16 @@ func (s *Service) Update(req *database.DatabaseUpdate) (*database.DatabaseView, 
 	if req.Timeout != 0 {
 		item.Timeout = req.Timeout
 	}
-	if req.Description != `` {
+	if strings.Compare(req.Description, ``) != 0 {
 		item.Description = req.Description
 	}
-	if req.RootCert != `` {
+	if strings.Compare(req.RootCert, ``) != 0 {
 		item.RootCert, _ = encryptValue(req.RootCert)
 	}
-	if req.ClientKey != `` {
+	if strings.Compare(req.ClientKey, ``) != 0 {
 		item.ClientKey, _ = encryptValue(req.ClientKey)
 	}
-	if req.ClientCert != `` {
+	if strings.Compare(req.ClientCert, ``) != 0 {
 		item.ClientCert, _ = encryptValue(req.ClientCert)
 	}
 	// 连接校验（用最新凭据）

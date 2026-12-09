@@ -6,6 +6,7 @@ package kv
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	kvdata "cnb.cool/liumou178/GoPanel/internal/model/kv"
@@ -153,7 +154,7 @@ func (r *Repo) TypeList(excludeIDs ...uint) ([]*kvdata.KV, error) {
 }
 
 // IsRootType 判断是否为根类型（类型定义行）。
-func (r *Repo) IsRootType(typ string) bool { return typ == RootType }
+func (r *Repo) IsRootType(typ string) bool { return strings.Compare(typ, RootType) == 0 }
 
 // ListToMap 类型清单转 map（key → 行）。
 func (r *Repo) ListToMap(typeList []*kvdata.KV) map[string]*kvdata.KV {

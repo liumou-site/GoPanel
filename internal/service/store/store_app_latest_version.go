@@ -42,10 +42,10 @@ func storeAppLatestVersion(app *storedata.App, spec *StoreAppSpec, snapshot *sto
 	if app == nil || spec == nil || snapshot == nil {
 		return ``
 	}
-	if snapshot.SpecHash != storeAppTagSpecHash(app) {
+	if strings.Compare(snapshot.SpecHash, storeAppTagSpecHash(app)) != 0 {
 		return ``
 	}
-	if strings.TrimSpace(snapshot.Source) == `` {
+	if strings.Compare(strings.TrimSpace(snapshot.Source), ``) == 0 {
 		// Source 为空表示从未成功取到平台数据（失败占位快照），不能当最新版本。
 		return ``
 	}

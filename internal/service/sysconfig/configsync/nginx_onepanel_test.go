@@ -24,14 +24,14 @@ func TestPanelSiteName(t *testing.T) {
 		{"", "", `proxy`},
 	}
 	for _, c := range cases {
-		if got := panelSiteName(&proxydata.ReverseProxy{Domain: c.domain, Name: c.name}); got != c.want {
+		if got := panelSiteName(&proxydata.ReverseProxy{Domain: c.domain, Name: c.name}); strings.Compare(got, c.want) != 0 {
 			t.Errorf("panelSiteName(%q,%q) = %q, 期望 %q", c.domain, c.name, got, c.want)
 		}
 	}
 }
 
 func TestRenderNginxPanelReverseSite(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("断言 POSIX 路径输出形态（目标环境 Linux），Windows 下跳过")
 	}
 	target := RenderTarget{
@@ -68,7 +68,7 @@ func TestRenderNginxPanelReverseSite(t *testing.T) {
 	if snippet == nil {
 		t.Fatal("1Panel 布局反代站应产出片段文件")
 	}
-	if snippet.Path != `/vdb/1panel/www/sites/harness.dev.liumou.site/proxy/harness.conf` {
+	if strings.Compare(snippet.Path, `/vdb/1panel/www/sites/harness.dev.liumou.site/proxy/harness.conf`) != 0 {
 		t.Errorf("片段路径 = %q", snippet.Path)
 	}
 	for _, want := range []string{
@@ -153,16 +153,16 @@ func TestRenderNginxPanelStaticNoSnippet(t *testing.T) {
 }
 
 func TestPanelSnippetPath(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("断言 POSIX 路径输出形态（目标环境 Linux），Windows 下跳过")
 	}
 	target := RenderTarget{Kind: `nginx`, ConfDir: `/etc/nginx/conf.d`, SitesDir: `/etc/nginx/sites`}
 	path := PanelSnippetPath(target, &proxydata.ReverseProxy{Name: `my site`, Domain: `a.com,b.com`})
-	if path != `/etc/nginx/sites/a.com/proxy/my_site.conf` {
+	if strings.Compare(path, `/etc/nginx/sites/a.com/proxy/my_site.conf`) != 0 {
 		t.Errorf("PanelSnippetPath = %q", path)
 	}
 	// 非 1Panel 布局返回空
-	if got := PanelSnippetPath(RenderTarget{Kind: `nginx`}, &proxydata.ReverseProxy{Name: `x`}); got != `` {
+	if got := PanelSnippetPath(RenderTarget{Kind: `nginx`}, &proxydata.ReverseProxy{Name: `x`}); strings.Compare(got, ``) != 0 {
 		t.Errorf("非 1Panel 布局应返回空，得到 %q", got)
 	}
 }

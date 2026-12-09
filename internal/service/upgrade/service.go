@@ -78,7 +78,7 @@ func (s *Service) Progress() upgradedata.Progress {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	progress := s.progress
-	progress.Active = progress.Status == statusDownloading || progress.Status == statusReplacing
+	progress.Active = strings.Compare(progress.Status, statusDownloading) == 0 || strings.Compare(progress.Status, statusReplacing) == 0
 	return progress
 }
 
@@ -134,7 +134,7 @@ func (s *Service) Check() upgradedata.Info {
 		return info
 	}
 
-	if channel == ChannelDev {
+	if strings.Compare(channel, ChannelDev) == 0 {
 		return s.checkDev(info)
 	}
 
@@ -155,7 +155,7 @@ func (s *Service) Check() upgradedata.Info {
 	info.Prerelease = strings.Contains(latest, `-`)
 	// 发布附件自 v5.x 起为 .tar.gz 压缩包（ISSUE #238），附件名即压缩包名
 	info.AssetName = AssetName(cfg.GOOS, cfg.GOARCH)
-	if info.Method == MethodBinary {
+	if strings.Compare(info.Method, MethodBinary) == 0 {
 		info.DownloadURL = s.assetURL(latest, info.AssetName)
 	}
 	info.HasUpdate = IsNewerRelease(latest, cfg.Current)
@@ -211,7 +211,7 @@ func (s *Service) detectLatest(channel string) (ReleaseInfo, string, error) {
 		return release, SourceCNBAPI, nil
 	}
 	logger.UpgradeWarn(`公开 Releases 接口获取版本失败`, zap.Error(apiErr))
-	if s.cfg.Token != `` {
+	if strings.Compare(s.cfg.Token, ``) != 0 {
 		release, authedErr := fetchReleaseByAPI(endpoints, s.cfg.Token, channel)
 		if authedErr == nil {
 			return release, SourceCNBAPI, nil
@@ -230,7 +230,7 @@ func (s *Service) assetURL(latest, assetName string) string {
 
 // method 当前部署形态对应的更新方式
 func (s *Service) method() string {
-	if s.cfg.GOOS != `linux` {
+	if strings.Compare(s.cfg.GOOS, `linux`) != 0 {
 		return MethodManual
 	}
 	if _, err := os.Stat(ExecutablePath()); err != nil {

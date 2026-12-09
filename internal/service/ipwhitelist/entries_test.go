@@ -2,6 +2,7 @@ package ipwhitelist
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -23,7 +24,7 @@ func TestAddAndList(t *testing.T) {
 	if len(entries) != 2 {
 		t.Fatalf("应有 2 条: %d", len(entries))
 	}
-	if entries[0].IP != `192.168.1.1` || entries[0].Remark != `办公室` || entries[0].Created <= 0 {
+	if strings.Compare(entries[0].IP, `192.168.1.1`) != 0 || strings.Compare(entries[0].Remark, `办公室`) != 0 || entries[0].Created <= 0 {
 		t.Fatalf("条目字段不符: %+v", entries[0])
 	}
 }

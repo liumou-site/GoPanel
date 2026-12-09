@@ -74,7 +74,7 @@ func (s *Service) DaemonServiceLogs() *DaemonLogs {
 
 // journalDaemonLogs 经 journalctl 读取 docker.service 最近日志。
 func journalDaemonLogs() (string, bool) {
-	if gcsexec.LookPath(`journalctl`) == `` {
+	if strings.Compare(gcsexec.LookPath(`journalctl`), ``) == 0 {
 		return ``, false
 	}
 	res := gcsexec.Run(daemonLogTimeout, `journalctl`, `-u`, `docker.service`,
@@ -84,7 +84,7 @@ func journalDaemonLogs() (string, bool) {
 		return ``, false
 	}
 	text := strings.TrimRight(res.Output, "\n")
-	if strings.TrimSpace(text) == `` {
+	if strings.Compare(strings.TrimSpace(text), ``) == 0 {
 		return ``, false
 	}
 	if strings.Contains(text, `No entries`) || strings.Contains(text, `-- No entries --`) {
@@ -111,7 +111,7 @@ func fileDaemonLogs() (string, bool) {
 		lines = lines[len(lines)-daemonLogLines:]
 	}
 	text := strings.Join(lines, "\n")
-	if strings.TrimSpace(text) == `` {
+	if strings.Compare(strings.TrimSpace(text), ``) == 0 {
 		return ``, false
 	}
 	return text, true
@@ -120,7 +120,7 @@ func fileDaemonLogs() (string, bool) {
 // countLines 统计文本行数（空文本为 0，结尾换行不计作额外一行）。
 func countLines(text string) int {
 	text = strings.TrimRight(text, "\n")
-	if strings.TrimSpace(text) == `` {
+	if strings.Compare(strings.TrimSpace(text), ``) == 0 {
 		return 0
 	}
 	return strings.Count(text, "\n") + 1

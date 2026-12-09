@@ -48,7 +48,7 @@ func startAndVerify(ctx context.Context, name string) StartReport {
 	if _, err := runLXC(ctx, `start`, args...); err != nil {
 		return failureReport(name, err.Error(), begin)
 	}
-	if state, _, _, _ := containerState(name); state == `running` {
+	if state, _, _, _ := containerState(name); strings.Compare(state, `running`) == 0 {
 		return settleReport(ctx, name, begin)
 	}
 	// 前 60 秒内等待 RUNNING：download 模板的容器首次启动可能要拉起 init。
@@ -67,7 +67,7 @@ func startAndVerify(ctx context.Context, name string) StartReport {
 			}
 			return report
 		}
-		if state == `exited` {
+		if strings.Compare(state, `exited`) == 0 {
 			return failureReport(name, `容器启动后立即退出（state=exited）`, begin)
 		}
 	}

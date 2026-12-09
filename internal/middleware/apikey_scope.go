@@ -8,6 +8,7 @@ package middleware
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -21,22 +22,22 @@ import (
 func APIKeyGuard() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		keyID := c.GetString(CtxAPIKeyID)
-		if keyID == `` {
+		if strings.Compare(keyID, ``) == 0 {
 			c.Next()
 			return
 		}
 		path := c.FullPath()
-		if path == `` {
+		if strings.Compare(path, ``) == 0 {
 			path = c.Request.URL.Path
 		}
 		resource := rbacsvc.ResourceForPath(path)
 		action := rbacsvc.NormalizeAction(c.Request.Method)
 		// /api/mcp 的协议入口是 POST，但所有工具均为只读语义；
 		// 按 read 判定，避免要求 Key 勾选无意义的 mcp:write。
-		if resource == `mcp` {
+		if strings.EqualFold(resource, `mcp`) {
 			action = `read`
 		}
-		if resource == `` || !apikey.Authorize(keyID, resource, action) {
+		if strings.Compare(resource, ``) == 0 || !apikey.Authorize(keyID, resource, action) {
 			reason := fmt.Sprintf(`API Key 拒绝: key=%s resource=%s action=%s path=%s`, keyID, resource, action, path)
 			_ = c.Error(fmt.Errorf(`%s`, reason))
 			response.Error(c, http.StatusForbidden, `API Key 无权访问该资源（仅支持业务接口且不超过创建人权限）`)

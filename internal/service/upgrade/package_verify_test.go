@@ -140,13 +140,13 @@ func TestChecksumOf(t *testing.T) {
 	text := strings.Repeat("c", 64) + "  GoPanel-linux-amd64.tar.gz\n" +
 		sum + " *dist/GoPanel-linux-arm64.tar.gz\n" +
 		"not-a-checksum  GoPanel-linux-arm-softfloat.tar.gz\n"
-	if got := checksumOf(text, `GoPanel-linux-arm64.tar.gz`); got != sum {
+	if got := checksumOf(text, `GoPanel-linux-arm64.tar.gz`); strings.Compare(got, sum) != 0 {
 		t.Fatalf("二进制模式的 * 前缀应被剥离, got %q", got)
 	}
-	if got := checksumOf(text, `GoPanel-linux-arm-softfloat.tar.gz`); got != `` {
+	if got := checksumOf(text, `GoPanel-linux-arm-softfloat.tar.gz`); strings.Compare(got, ``) != 0 {
 		t.Fatalf("非法摘要不应命中, got %q", got)
 	}
-	if got := checksumOf(text, `GoPanel-linux-mips.tar.gz`); got != `` {
+	if got := checksumOf(text, `GoPanel-linux-mips.tar.gz`); strings.Compare(got, ``) != 0 {
 		t.Fatalf("无匹配条目应返回空串, got %q", got)
 	}
 }

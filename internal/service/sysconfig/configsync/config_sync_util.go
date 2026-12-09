@@ -14,7 +14,7 @@ import (
 // proxyDials 取代理绑定上游的 dial 汇总（统一出口，无兼容回退分支）。
 // 单上游模型：站点行自带 upstream_uuid，未绑定时返回空（渲染回退本机端口）。
 func (s *ConfigSyncService) proxyDials(proxy *proxydata.ReverseProxy) ([]string, error) {
-	if proxy.UpstreamUuid == `` {
+	if strings.Compare(proxy.UpstreamUuid, ``) == 0 {
 		return []string{}, nil
 	}
 	dialMap, err := upsvc.New().DialDetails([]string{proxy.UpstreamUuid})
@@ -44,7 +44,7 @@ func reverseDialsOrFallback(proxy *proxydata.ReverseProxy, dials []string) []str
 
 // proxyStatusOf 代理生效状态（渲染与导出指纹共用）
 func proxyStatusOf(proxy *proxydata.ReverseProxy) string {
-	if proxy.Status == `` {
+	if strings.Compare(proxy.Status, ``) == 0 {
 		return `enabled`
 	}
 	return proxy.Status
@@ -73,7 +73,7 @@ func caddyLoadBalancePolicy(loadBalance string) string {
 // listenPortOf 将解析出的 listen（如 ":8080" / "8080" / "127.0.0.1:8080"）归一化为端口号
 func listenPortOf(listen string) int {
 	listen = strings.TrimSpace(listen)
-	if listen == `` {
+	if strings.Compare(listen, ``) == 0 {
 		return 0
 	}
 	if i := strings.LastIndex(listen, `:`); i >= 0 {

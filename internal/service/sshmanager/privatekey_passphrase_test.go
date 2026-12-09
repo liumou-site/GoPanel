@@ -24,7 +24,7 @@ func withTestMasterKey(t *testing.T) {
 // TestPrivateKeyPassphraseVault 口令托管闭环：创建带口令私钥后，
 // 托管口令可在详情读回；删除私钥时侧车文件一并清理。
 func TestPrivateKeyPassphraseVault(t *testing.T) {
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
 	}
 	withTestMasterKey(t)
@@ -50,7 +50,7 @@ func TestPrivateKeyPassphraseVault(t *testing.T) {
 	if err != nil || !saved {
 		t.Fatalf(`托管口令应可读回: pass=%q saved=%v err=%v`, pass, saved, err)
 	}
-	if pass != `面板口令-pass123` {
+	if strings.Compare(pass, `面板口令-pass123`) != 0 {
 		t.Fatalf(`托管口令 = %q, 期望原口令`, pass)
 	}
 
@@ -65,7 +65,7 @@ func TestPrivateKeyPassphraseVault(t *testing.T) {
 
 // TestPrivateKeyPassphraseImport 导入私钥时记录口令；未提供口令时不托管。
 func TestPrivateKeyPassphraseImport(t *testing.T) {
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
 	}
 	withTestMasterKey(t)
@@ -93,7 +93,7 @@ func TestPrivateKeyPassphraseImport(t *testing.T) {
 		t.Fatalf(`导入带口令私钥失败: %v`, err)
 	}
 	pass, saved, err := s.GetPrivateKeyPassphrase(`root`, item.Name)
-	if err != nil || !saved || pass != `import-pass` {
+	if err != nil || !saved || strings.Compare(pass, `import-pass`) != 0 {
 		t.Fatalf(`导入口令应可读回: pass=%q saved=%v err=%v`, pass, saved, err)
 	}
 
@@ -104,14 +104,14 @@ func TestPrivateKeyPassphraseImport(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`导入未加密私钥失败: %v`, err)
 	}
-	if pass, saved, _ := s.GetPrivateKeyPassphrase(`root`, item2.Name); pass != `` || saved {
+	if pass, saved, _ := s.GetPrivateKeyPassphrase(`root`, item2.Name); strings.Compare(pass, ``) != 0 || saved {
 		t.Fatalf(`未加密私钥不应托管口令: pass=%q saved=%v`, pass, saved)
 	}
 }
 
 // TestPrivateKeyPassphraseListSkipsSidecar 侧车文件不进入私钥列表。
 func TestPrivateKeyPassphraseListSkipsSidecar(t *testing.T) {
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
 	}
 	withTestMasterKey(t)
@@ -126,7 +126,7 @@ func TestPrivateKeyPassphraseListSkipsSidecar(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`列表失败: %v`, err)
 	}
-	if len(list) != 1 || list[0].Name != `sidecar-key` {
+	if len(list) != 1 || strings.Compare(list[0].Name, `sidecar-key`) != 0 {
 		t.Fatalf(`列表应只含私钥本身: %d 项`, len(list))
 	}
 }

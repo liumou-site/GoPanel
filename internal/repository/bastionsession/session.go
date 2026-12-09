@@ -6,6 +6,7 @@ package bastionsession
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -45,7 +46,7 @@ func (r *Repo) Finish(m *bastiondata.Session) error {
 	if err != nil {
 		return err
 	}
-	if m == nil || m.SessionId == `` {
+	if m == nil || strings.Compare(m.SessionId, ``) == 0 {
 		return berrors.ErrNotFound
 	}
 	updates := map[string]interface{}{
@@ -142,16 +143,16 @@ func buildSessionQuery(db *gorm.DB, query *bastiondata.SessionQuery) *gorm.DB {
 	if query == nil {
 		return tx
 	}
-	if query.SessionId != `` {
+	if strings.Compare(query.SessionId, ``) != 0 {
 		tx = tx.Where(`session_id = ?`, query.SessionId)
 	}
-	if query.HostUuid != `` {
+	if strings.Compare(query.HostUuid, ``) != 0 {
 		tx = tx.Where(`host_uuid = ?`, query.HostUuid)
 	}
-	if query.Username != `` {
+	if strings.Compare(query.Username, ``) != 0 {
 		tx = tx.Where(`username = ?`, query.Username)
 	}
-	if query.Status != `` {
+	if strings.Compare(query.Status, ``) != 0 {
 		tx = tx.Where(`status = ?`, query.Status)
 	}
 	if query.From > 0 {
@@ -160,7 +161,7 @@ func buildSessionQuery(db *gorm.DB, query *bastiondata.SessionQuery) *gorm.DB {
 	if query.To > 0 {
 		tx = tx.Where(`start_at <= ?`, query.To)
 	}
-	if query.Keyword != `` {
+	if strings.Compare(query.Keyword, ``) != 0 {
 		like := `%` + query.Keyword + `%`
 		tx = tx.Where(`host_name LIKE ? OR host_addr LIKE ? OR account LIKE ? OR username LIKE ?`,
 			like, like, like, like)

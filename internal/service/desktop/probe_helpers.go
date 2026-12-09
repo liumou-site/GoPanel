@@ -33,20 +33,20 @@ func preflight(opt Options) error {
 	switch {
 	case !opt.Enabled:
 		return ErrDisabled
-	case runtime.GOOS != `linux`:
+	case strings.Compare(runtime.GOOS, `linux`) != 0:
 		return ErrUnsupportedOS
 	case os.Geteuid() != 0:
 		return ErrNotRoot
 	}
 	session := sessionType(opt.Display)
-	if session == sessionNone {
+	if strings.Compare(session, sessionNone) == 0 {
 		return ErrDisplayUnavailable
 	}
 	probeAddr := opt.vncProbeAddr()
 	if isLocalAddr(opt.VNCAddr) {
 		if !vncReachable(probeAddr) {
 			// Wayland 的采集端必须跑在图形会话内，面板无法代替拉起
-			if session == sessionWayland {
+			if strings.Compare(session, sessionWayland) == 0 {
 				return ErrWaylandCaptureMissing
 			}
 			if !opt.AutoStartVNC {
@@ -71,7 +71,7 @@ func preflight(opt Options) error {
 // displayAvailable 判断目标显示号的 X11 socket 是否存在。
 func displayAvailable(display string) bool {
 	path := displaySocketPath(display)
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return false
 	}
 	_, err := os.Stat(path)
@@ -82,7 +82,7 @@ func displayAvailable(display string) bool {
 func displaySocketPath(display string) string {
 	display = strings.TrimSpace(display)
 	number := strings.TrimPrefix(display, `:`)
-	if number == display || number == `` {
+	if strings.Compare(number, display) == 0 || strings.Compare(number, ``) == 0 {
 		return ``
 	}
 	if _, err := strconv.Atoi(number); err != nil {
@@ -98,10 +98,10 @@ func waylandDetected() bool {
 	if strings.EqualFold(strings.TrimSpace(os.Getenv(`XDG_SESSION_TYPE`)), `wayland`) {
 		return true
 	}
-	if strings.TrimSpace(os.Getenv(`WAYLAND_DISPLAY`)) != `` {
+	if strings.Compare(strings.TrimSpace(os.Getenv(`WAYLAND_DISPLAY`)), ``) != 0 {
 		return true
 	}
-	return waylandSocket() != ``
+	return strings.Compare(waylandSocket(), ``) != 0
 }
 
 // x11vncAvailable x11vnc 是否已安装。

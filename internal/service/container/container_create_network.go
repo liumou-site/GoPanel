@@ -31,7 +31,7 @@ var containerNetworkDriversWithStaticIP = map[string]bool{`bridge`: true, `overl
 func (s *Service) resolveContainerNetwork(cli *client.Client, networkName, staticIP string) (string, netip.Addr, error) {
 	name := strings.TrimSpace(networkName)
 	ip := strings.TrimSpace(staticIP)
-	if ip == `` || name == `` {
+	if strings.Compare(ip, ``) == 0 || strings.Compare(name, ``) == 0 {
 		return name, netip.Addr{}, nil
 	}
 	ctx, cancel := withTimeout(queryTimeout)
@@ -48,7 +48,7 @@ func inspectNetworkForStaticIP(
 		return ``, netip.Addr{}, fmt.Errorf(`网络 %s 不存在或不可用: %v`, networkName, err)
 	}
 	insp := &res.Network
-	if name := strings.TrimSpace(insp.Name); name != `` {
+	if name := strings.TrimSpace(insp.Name); strings.Compare(name, ``) != 0 {
 		networkName = name
 	}
 	addr, err := netip.ParseAddr(staticIP)

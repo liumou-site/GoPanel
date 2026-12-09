@@ -2,6 +2,7 @@ package database
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -13,26 +14,26 @@ import (
 func TestCredFromEnv(t *testing.T) {
 	// MySQL：root 密码变量
 	got := credFromEnv(`mysql`, map[string]string{`mysql_root_password`: `p@ss1`})
-	if got.Username != `root` || got.Password != `p@ss1` {
+	if strings.Compare(got.Username, `root`) != 0 || strings.Compare(got.Password, `p@ss1`) != 0 {
 		t.Fatalf("mysql env 解析不符: %+v", got)
 	}
 	// MariaDB：专用变量名
 	got = credFromEnv(`mariadb`, map[string]string{`mariadb_root_password`: `mp`})
-	if got.Username != `root` || got.Password != `mp` {
+	if strings.Compare(got.Username, `root`) != 0 || strings.Compare(got.Password, `mp`) != 0 {
 		t.Fatalf("mariadb env 解析不符: %+v", got)
 	}
 	// MySQL 普通用户（无 root 变量）
 	got = credFromEnv(`mysql`, map[string]string{
 		`mysql_user`: `app`, `mysql_password`: `app123`,
 	})
-	if got.Username != `app` || got.Password != `app123` {
+	if strings.Compare(got.Username, `app`) != 0 || strings.Compare(got.Password, `app123`) != 0 {
 		t.Fatalf("mysql 普通用户解析不符: %+v", got)
 	}
 	// PostgreSQL：用户缺省 postgres + 初始库
 	got = credFromEnv(`postgresql`, map[string]string{
 		`postgres_password`: `pgp`, `postgres_db`: `initdb`,
 	})
-	if got.Username != `postgres` || got.Password != `pgp` || got.InitialDB != `initdb` {
+	if strings.Compare(got.Username, `postgres`) != 0 || strings.Compare(got.Password, `pgp`) != 0 || strings.Compare(got.InitialDB, `initdb`) != 0 {
 		t.Fatalf("postgresql env 解析不符: %+v", got)
 	}
 	// MongoDB：初始库固定 admin
@@ -40,12 +41,12 @@ func TestCredFromEnv(t *testing.T) {
 		`mongo_initdb_root_username`: `mongoroot`,
 		`mongo_initdb_root_password`: `mongop`,
 	})
-	if got.Username != `mongoroot` || got.Password != `mongop` || got.InitialDB != `admin` {
+	if strings.Compare(got.Username, `mongoroot`) != 0 || strings.Compare(got.Password, `mongop`) != 0 || strings.Compare(got.InitialDB, `admin`) != 0 {
 		t.Fatalf("mongodb env 解析不符: %+v", got)
 	}
 	// Redis：REDIS_PASSWORD
 	got = credFromEnv(`redis`, map[string]string{`redis_password`: `redp`})
-	if got.Password != `redp` {
+	if strings.Compare(got.Password, `redp`) != 0 {
 		t.Fatalf("redis env 解析不符: %+v", got)
 	}
 }
@@ -53,16 +54,16 @@ func TestCredFromEnv(t *testing.T) {
 func TestCredFromArgsRedis(t *testing.T) {
 	// --requirepass <值> 形式
 	got := credFromArgs(`redis`, []string{`redis-server`, `--requirepass`, `abc`})
-	if got.Password != `abc` {
+	if strings.Compare(got.Password, `abc`) != 0 {
 		t.Fatalf("redis requirepass 参数解析不符: %+v", got)
 	}
 	// --requirepass=<值> 形式
 	got = credFromArgs(`redis`, []string{`redis-server`, `--requirepass=xyz`})
-	if got.Password != `xyz` {
+	if strings.Compare(got.Password, `xyz`) != 0 {
 		t.Fatalf("redis requirepass= 解析不符: %+v", got)
 	}
 	// 非 redis 类型不取
-	if got := credFromArgs(`mysql`, []string{`--requirepass`, `x`}); got.Password != `` {
+	if got := credFromArgs(`mysql`, []string{`--requirepass`, `x`}); strings.Compare(got.Password, ``) != 0 {
 		t.Fatalf("非 redis 不应解析: %+v", got)
 	}
 }
@@ -76,16 +77,16 @@ export exported_key=val1
 plain= plainv
 `
 	m := parseEnvFile(content)
-	if m[`root_password`] != `quoted@123` {
+	if strings.Compare(m[`root_password`], `quoted@123`) != 0 {
 		t.Fatalf("双引号未剥离: %q", m[`root_password`])
 	}
-	if m[`username`] != `single` {
+	if strings.Compare(m[`username`], `single`) != 0 {
 		t.Fatalf("单引号未剥离: %q", m[`username`])
 	}
-	if m[`exported_key`] != `val1` {
+	if strings.Compare(m[`exported_key`], `val1`) != 0 {
 		t.Fatalf("export 前缀未处理: %q", m[`exported_key`])
 	}
-	if m[`plain`] != `plainv` {
+	if strings.Compare(m[`plain`], `plainv`) != 0 {
 		t.Fatalf("值两侧空白未处理: %q", m[`plain`])
 	}
 }
@@ -93,22 +94,22 @@ plain= plainv
 func TestCredFromPanelEnvContent(t *testing.T) {
 	// 1Panel MySQL .env
 	got := credFromPanelEnvContent(`mysql`, `root_password=mysqlroot`)
-	if got.Username != `root` || got.Password != `mysqlroot` {
+	if strings.Compare(got.Username, `root`) != 0 || strings.Compare(got.Password, `mysqlroot`) != 0 {
 		t.Fatalf("1panel mysql .env 解析不符: %+v", got)
 	}
 	// 1Panel PostgreSQL .env
 	got = credFromPanelEnvContent(`postgresql`, "username=pguser\npassword=pgpass")
-	if got.Username != `pguser` || got.Password != `pgpass` {
+	if strings.Compare(got.Username, `pguser`) != 0 || strings.Compare(got.Password, `pgpass`) != 0 {
 		t.Fatalf("1panel postgresql .env 解析不符: %+v", got)
 	}
 	// 1Panel Redis .env
 	got = credFromPanelEnvContent(`redis`, `password=redispass`)
-	if got.Password != `redispass` {
+	if strings.Compare(got.Password, `redispass`) != 0 {
 		t.Fatalf("1panel redis .env 解析不符: %+v", got)
 	}
 	// 1Panel MongoDB .env：username 缺省 root
 	got = credFromPanelEnvContent(`mongodb`, `root_password=mongoroot`)
-	if got.Username != `root` || got.Password != `mongoroot` || got.InitialDB != `admin` {
+	if strings.Compare(got.Username, `root`) != 0 || strings.Compare(got.Password, `mongoroot`) != 0 || strings.Compare(got.InitialDB, `admin`) != 0 {
 		t.Fatalf("1panel mongodb .env 解析不符: %+v", got)
 	}
 }
@@ -125,7 +126,7 @@ func TestPanelEnvCandidatePaths(t *testing.T) {
 	want := filepath.Clean(`/opt/1panel/apps/mysql/mysql/.env`)
 	found := false
 	for _, p := range paths {
-		if p == want {
+		if strings.Compare(p, want) == 0 {
 			found = true
 		}
 	}
@@ -154,7 +155,7 @@ func TestCredentialsFromContainerPrecedence(t *testing.T) {
 		},
 	}
 	got := credentialsFromContainer(`mysql`, c)
-	if got.Username != `root` || got.Password != `envpass` {
+	if strings.Compare(got.Username, `root`) != 0 || strings.Compare(got.Password, `envpass`) != 0 {
 		t.Fatalf("环境变量密码应优先: %+v", got)
 	}
 }
@@ -170,7 +171,7 @@ func TestCredentialsFromContainerMerge(t *testing.T) {
 		},
 	}
 	got := credentialsFromContainer(`redis`, c)
-	if got.Password != `argpass` {
+	if strings.Compare(got.Password, `argpass`) != 0 {
 		t.Fatalf("启动参数应兜底密码: %+v", got)
 	}
 }

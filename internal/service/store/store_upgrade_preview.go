@@ -52,7 +52,7 @@ func (s *StoreService) UpgradePreview(id uint) (*storedata.UpgradePreview, error
 	out.IsLatest = info.IsLatest
 	out.Warning = info.Warning
 	// 只有二进制应用按 tag 比较，才补平台发布信息；Docker 镜像更新没有发布页与说明
-	if info.Mode == `tag` && info.TargetTag != `` {
+	if strings.Compare(info.Mode, `tag`) == 0 && strings.Compare(info.TargetTag, ``) != 0 {
 		fillStoreUpgradeTarget(out, app, spec, info.TargetTag)
 	}
 	return out, nil
@@ -65,18 +65,18 @@ func storeProbeInstalledVersion(installed *storedata.Installed, spec *StoreAppSp
 		return ``, false
 	}
 	typ := storeVersionSourceType(nil, spec, installed)
-	if typ == StoreTypePackage && spec.Package != nil {
+	if strings.Compare(typ, StoreTypePackage) == 0 && spec.Package != nil {
 		meta := storePackageReadMeta(installed.WorkDir)
-		if meta.Name == `` {
+		if strings.Compare(meta.Name, ``) == 0 {
 			meta.Name = spec.Package.Name
 		}
-		if meta.Format == `` {
+		if strings.Compare(meta.Format, ``) == 0 {
 			meta.Format, _ = storePackageSelectFormat(spec.Package.Types)
 		}
 		version := storePackageCurrentVersion(meta.Format, meta.Name)
-		return version, version != ``
+		return version, strings.Compare(version, ``) != 0
 	}
-	if spec.Binary == nil || strings.TrimSpace(spec.Binary.VersionArg) == `` || typ != StoreTypeBinary {
+	if spec.Binary == nil || strings.Compare(strings.TrimSpace(spec.Binary.VersionArg), ``) == 0 || strings.Compare(typ, StoreTypeBinary) != 0 {
 		return ``, false
 	}
 	return storeBinaryProbeVersion(installed.WorkDir, spec.Binary.BinaryPath, spec.Binary.VersionArg)

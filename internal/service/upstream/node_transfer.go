@@ -86,7 +86,7 @@ func (s *Service) NodeImport(r io.Reader) (*upstreamdata.ImportResult, error) {
 		}
 		result.Total++
 		node, reason := parseNodeRow(row)
-		if reason != `` {
+		if strings.Compare(reason, ``) != 0 {
 			result.Failed = append(result.Failed, upstreamdata.ImportFailedRow{Row: line, Reason: reason})
 			continue
 		}
@@ -100,7 +100,7 @@ func (s *Service) NodeImport(r io.Reader) (*upstreamdata.ImportResult, error) {
 			})
 			continue
 		}
-		if name, ok := uuidNames[node.Uuid]; ok && name != node.Name {
+		if name, ok := uuidNames[node.Uuid]; ok && strings.Compare(name, node.Name) != 0 {
 			result.Failed = append(result.Failed, upstreamdata.ImportFailedRow{
 				Row: line, Reason: fmt.Sprintf(`第 %d 行已导入过同一节点（原名称 %q）：文件内重复`, seen[name], name),
 			})
@@ -108,7 +108,7 @@ func (s *Service) NodeImport(r io.Reader) (*upstreamdata.ImportResult, error) {
 		}
 		seen[node.Name] = line
 		s.importOneNode(node, result, line)
-		if node.Uuid != `` {
+		if strings.Compare(node.Uuid, ``) != 0 {
 			uuidNames[node.Uuid] = node.Name
 		}
 	}
@@ -167,11 +167,11 @@ func nodeImportReason(err error) string {
 // parseNodeRow 解析并校验一行节点（返回入参与非法原因，原因非空即该行失败）。
 func parseNodeRow(row importRow) (*upstreamdata.NodeInput, string) {
 	name := row.at(0)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return nil, `节点名称为空`
 	}
 	address := row.at(1)
-	if address == `` {
+	if strings.Compare(address, ``) == 0 {
 		return nil, fmt.Sprintf(`节点 %q：节点地址为空`, name)
 	}
 	port := atoiDefault(row.at(2))

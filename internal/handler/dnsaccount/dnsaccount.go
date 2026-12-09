@@ -6,6 +6,7 @@ package dnsaccount
 
 import (
 	"errors"
+	"strings"
 
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 
@@ -59,10 +60,10 @@ func (h *Handler) Index(c *gin.Context) {
 		Page:    atoi(c, "page"),
 		Size:    atoi(c, "size"),
 	}
-	if provider := c.Query("provider"); provider != `` {
+	if provider := c.Query("provider"); strings.Compare(provider, ``) != 0 {
 		query.Provider = &provider
 	}
-	if enabled := c.Query("enabled"); enabled != `` {
+	if enabled := c.Query("enabled"); strings.Compare(enabled, ``) != 0 {
 		query.Enabled = &enabled
 	}
 	rows, total, err := h.svc.List(query)

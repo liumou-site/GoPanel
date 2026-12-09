@@ -43,7 +43,7 @@ func TestParseStoreRepoTarget(t *testing.T) {
 			if err != nil {
 				t.Fatalf("应解析成功: %v", err)
 			}
-			if target.Platform != tc.platform || target.Slug != tc.slug || target.APIURL != tc.apiURL {
+			if strings.Compare(target.Platform, tc.platform) != 0 || strings.Compare(target.Slug, tc.slug) != 0 || strings.Compare(target.APIURL, tc.apiURL) != 0 {
 				t.Fatalf("解析结果不符: platform=%s slug=%s api=%s", target.Platform, target.Slug, target.APIURL)
 			}
 		})
@@ -62,7 +62,7 @@ func TestParseStoreRepoTargetHost(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s 应解析成功: %v", tc.url, err)
 		}
-		if target.Host != tc.host {
+		if strings.Compare(target.Host, tc.host) != 0 {
 			t.Fatalf("%s 的平台基址应为 %s，实际 %s", tc.url, tc.host, target.Host)
 		}
 	}
@@ -80,7 +80,7 @@ func TestStoreTagHTTPGetAuthorization(t *testing.T) {
 	if _, err := storeTagHTTPGet(server.URL, `gh-token-123`); err != nil {
 		t.Fatalf("带令牌请求失败: %v", err)
 	}
-	if gotAuth != `Bearer gh-token-123` {
+	if strings.Compare(gotAuth, `Bearer gh-token-123`) != 0 {
 		t.Fatalf("应携带 Bearer 鉴权头，实际 %q", gotAuth)
 	}
 
@@ -88,7 +88,7 @@ func TestStoreTagHTTPGetAuthorization(t *testing.T) {
 	if _, err := storeTagHTTPGet(server.URL, `  `); err != nil {
 		t.Fatalf("空令牌请求失败: %v", err)
 	}
-	if gotAuth != `` {
+	if strings.Compare(gotAuth, ``) != 0 {
 		t.Fatalf("空令牌不应携带鉴权头，实际 %q", gotAuth)
 	}
 }
@@ -107,7 +107,7 @@ func TestSortStoreTags(t *testing.T) {
 	// 期望：版本形降序在前，非版本形（dev/latest）保持原相对顺序在后
 	want := []string{"v2.0.0-beta1", "v1.10.0", "v1.9.0", "1.2.3", "v1.2", "dev", "latest"}
 	for i, name := range want {
-		if tags[i].Name != name {
+		if strings.Compare(tags[i].Name, name) != 0 {
 			t.Fatalf("排序结果不符：位置 %d 应为 %s，实际 %s（全部: %v）", i, name, tags[i].Name, tags)
 		}
 	}
@@ -143,7 +143,7 @@ version = "1.0.0"
 	if err != nil {
 		t.Fatalf("合法开源应用应解析成功: %v", err)
 	}
-	if !spec.OpenSource || spec.Repository != "github.com/owner/repo" {
+	if !spec.OpenSource || strings.Compare(spec.Repository, "github.com/owner/repo") != 0 {
 		t.Fatalf("开源字段解析不符: %+v", spec)
 	}
 	// 非开源缺地址：放行（未声明开源时不强制）

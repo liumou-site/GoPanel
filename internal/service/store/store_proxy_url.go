@@ -38,11 +38,11 @@ func fillInstalledProxyURLs(views []*storedata.InstalledView) {
 	urlsByApp := map[string][]string{}
 	seenURL := map[string]bool{}
 	for _, site := range sites {
-		if site.Type != proxydata.SiteTypeReverse {
+		if strings.Compare(site.Type, proxydata.SiteTypeReverse) != 0 {
 			continue
 		}
 		url := proxyAccessURL(site)
-		if url == `` {
+		if strings.Compare(url, ``) == 0 {
 			continue
 		}
 		// 同一上游可能同时归属多个应用（上游来源与节点来源不同），逐个填充
@@ -73,7 +73,7 @@ func proxyAccessURL(site *proxydata.ReverseProxy) string {
 		domain = domain[:idx]
 	}
 	domain = strings.TrimSpace(domain)
-	if domain == `` || strings.HasPrefix(domain, `:`) {
+	if strings.Compare(domain, ``) == 0 || strings.HasPrefix(domain, `:`) {
 		return `` // 无域名（仅端口回退形态）不构成可点击的站点地址
 	}
 	if !strings.Contains(domain, `:`) {
@@ -82,7 +82,7 @@ func proxyAccessURL(site *proxydata.ReverseProxy) string {
 		}
 	}
 	scheme := `http`
-	if site.SslEnabled == `on` {
+	if strings.Compare(site.SslEnabled, `on`) == 0 {
 		scheme = `https`
 	}
 	return scheme + `://` + domain

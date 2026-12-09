@@ -36,7 +36,7 @@ var token = func() string {
 func Token() string { return token }
 
 // Enabled 自调用旁路是否可用（令牌生成成功）。
-func Enabled() bool { return token != `` }
+func Enabled() bool { return strings.Compare(token, ``) != 0 }
 
 // Mark 给进程内构造的请求打上自调用标记（令牌 + 用户身份）。
 func Mark(r *http.Request, uid string) {
@@ -45,19 +45,19 @@ func Mark(r *http.Request, uid string) {
 
 // MarkScoped 在自调用请求上同时携带 API Key 标识；Key 为空时等同 Mark。
 func MarkScoped(r *http.Request, uid, keyID string) {
-	if r == nil || token == `` {
+	if r == nil || strings.Compare(token, ``) == 0 {
 		return
 	}
 	r.Header.Set(TokenHeader, token)
 	r.Header.Set(UserHeader, uid)
-	if keyID != `` {
+	if strings.Compare(keyID, ``) != 0 {
 		r.Header.Set(KeyHeader, keyID)
 	}
 }
 
 // APIKeyID 返回自调用请求携带的 API Key 标识；非自调用或未携带返回空串。
 func APIKeyID(r *http.Request) string {
-	if UID(r) == `` {
+	if strings.Compare(UID(r), ``) == 0 {
 		return ``
 	}
 	return strings.TrimSpace(r.Header.Get(KeyHeader))
@@ -66,10 +66,10 @@ func APIKeyID(r *http.Request) string {
 // UID 校验请求是否为合法的进程内自调用；是则返回携带的用户 ID，否则返回空串。
 // 合法要求：令牌头与本进程令牌完全一致，且用户头非空。
 func UID(r *http.Request) string {
-	if r == nil || token == `` {
+	if r == nil || strings.Compare(token, ``) == 0 {
 		return ``
 	}
-	if strings.TrimSpace(r.Header.Get(TokenHeader)) != token {
+	if strings.Compare(strings.TrimSpace(r.Header.Get(TokenHeader)), token) != 0 {
 		return ``
 	}
 	return strings.TrimSpace(r.Header.Get(UserHeader))

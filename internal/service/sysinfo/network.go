@@ -33,7 +33,7 @@ func network() ([]IP, string, string) {
 		}
 	}
 	defaultIP, nic := defaultRouteIP()
-	if defaultIP == `` && len(list) > 0 {
+	if strings.Compare(defaultIP, ``) == 0 && len(list) > 0 {
 		defaultIP, nic = list[0].Address, list[0].NIC
 	}
 	return list, defaultIP, nic
@@ -99,7 +99,7 @@ func defaultRouteIP() (string, string) {
 				continue
 			}
 			for _, a := range addrs {
-				if cur, ok := ipv4(a); ok && cur == ip {
+				if cur, ok := ipv4(a); ok && strings.Compare(cur, ip) == 0 {
 					return ip, iface.Name
 				}
 			}

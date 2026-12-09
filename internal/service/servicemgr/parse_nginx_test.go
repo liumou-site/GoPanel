@@ -2,6 +2,7 @@ package servicemgr
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -45,7 +46,7 @@ func TestParseNginxSites(t *testing.T) {
 	if !reflect.DeepEqual(first.Roots, []string{`/var/www/example`}) {
 		t.Fatalf("根目录提取不符: %#v", first.Roots)
 	}
-	if first.Source != `/etc/nginx/nginx.conf` {
+	if strings.Compare(first.Source, `/etc/nginx/nginx.conf`) != 0 {
 		t.Fatalf("来源文件不符: %s", first.Source)
 	}
 }
@@ -76,7 +77,7 @@ func TestParseNginxFastcgiAndDirectProxy(t *testing.T) {
 func TestParseNginxDefaultSite(t *testing.T) {
 	// 无 server_name 的 server 块标记为默认站点
 	sites := parseNginxSites("server {\n listen 8080;\n root /srv;\n}", ``)
-	if len(sites) != 1 || sites[0].Domains[0] != `(默认站点)` {
+	if len(sites) != 1 || strings.Compare(sites[0].Domains[0], `(默认站点)`) != 0 {
 		t.Fatalf("默认站点标记不符: %#v", sites)
 	}
 }
@@ -108,7 +109,7 @@ func TestNginxListenPortVariants(t *testing.T) {
 		`unix:/x`:      ``,
 	}
 	for addr, want := range cases {
-		if got := nginxListenPort(addr); got != want {
+		if got := nginxListenPort(addr); strings.Compare(got, want) != 0 {
 			t.Errorf("nginxListenPort(%q) = %q, want %q", addr, got, want)
 		}
 	}

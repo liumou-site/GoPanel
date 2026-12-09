@@ -121,7 +121,7 @@ func (r *Runner) Exists(name string) bool {
 // commandError 把命令失败结果转换为携带原始输出的错误。
 func commandError(result *CommandResult) error {
 	msg := strings.TrimSpace(result.Stdout)
-	if msg == `` {
+	if strings.Compare(msg, ``) == 0 {
 		msg = `命令执行失败`
 	}
 	return errors.New(msg)

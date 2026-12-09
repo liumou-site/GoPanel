@@ -2,6 +2,7 @@ package configsync
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -25,7 +26,7 @@ func TestKind(t *testing.T) {
 	for _, tc := range cases {
 		c, _ := gin.CreateTestContext(httptest.NewRecorder())
 		c.Request = httptest.NewRequest("GET", "/x"+tc.query, nil)
-		if got := kind(c); got != tc.want {
+		if got := kind(c); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("kind(%q) = %q，期望 %q", tc.query, got, tc.want)
 		}
 	}
@@ -38,7 +39,7 @@ func TestScanDirs(t *testing.T) {
 		Caddy:     configpathdata.ServicePaths{ConfigDir: "/etc/caddy"},
 	}
 	all := scanDirs("", paths)
-	if len(all) != 3 || all[configpath.ServerKindNginx] != "/etc/nginx" {
+	if len(all) != 3 || strings.Compare(all[configpath.ServerKindNginx], "/etc/nginx") != 0 {
 		t.Fatalf("未指定 kind 应返回全部三类目录: %v", all)
 	}
 
@@ -52,7 +53,7 @@ func TestScanDirs(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got := scanDirs(tc.kind, paths)
-		if len(got) != 1 || got[tc.kind] != tc.wantOnly {
+		if len(got) != 1 || strings.Compare(got[tc.kind], tc.wantOnly) != 0 {
 			t.Errorf("scanDirs(%q) = %v，期望仅 %q=%q", tc.kind, got, tc.kind, tc.wantOnly)
 		}
 	}

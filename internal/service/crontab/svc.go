@@ -32,18 +32,18 @@ type UpdateRequest struct {
 func (r *CreateRequest) validate() error {
 	switch r.Type {
 	case SourceTypeUser:
-		if strings.TrimSpace(r.Target) == `` {
+		if strings.Compare(strings.TrimSpace(r.Target), ``) == 0 {
 			return wrapInvalid(`必须指定所属用户`)
 		}
 	case SourceTypeSystem:
-		if strings.TrimSpace(r.User) == `` {
+		if strings.Compare(strings.TrimSpace(r.User), ``) == 0 {
 			return wrapInvalid(`系统级定时任务必须指定执行用户`)
 		}
 	case SourceTypeCronD:
-		if strings.TrimSpace(r.Target) == `` {
+		if strings.Compare(strings.TrimSpace(r.Target), ``) == 0 {
 			return wrapInvalid(`必须指定 /etc/cron.d 下的文件名`)
 		}
-		if strings.TrimSpace(r.User) == `` {
+		if strings.Compare(strings.TrimSpace(r.User), ``) == 0 {
 			return wrapInvalid(`系统级定时任务必须指定执行用户`)
 		}
 	default:
@@ -52,7 +52,7 @@ func (r *CreateRequest) validate() error {
 	if !validCronSchedule(r.Schedule) {
 		return wrapInvalid(`调度表达式不合法（5 段 cron 或 @daily 等 @ 形式）`)
 	}
-	if strings.TrimSpace(r.Command) == `` {
+	if strings.Compare(strings.TrimSpace(r.Command), ``) == 0 {
 		return wrapInvalid(`执行命令不能为空`)
 	}
 	if strings.ContainsAny(r.Command, "\n\r") {
@@ -63,10 +63,10 @@ func (r *CreateRequest) validate() error {
 
 // validCronUserName 用户名校验（字母数字与 _ - .，与 /etc/passwd 约定一致）
 func validCronUserName(name string) bool {
-	if name == `` || len(name) > 32 {
+	if strings.Compare(name, ``) == 0 || len(name) > 32 {
 		return false
 	}
-	if strings.ContainsAny(name, `/.`) && (name == `.` || name == `..` || strings.HasPrefix(name, `.`)) {
+	if strings.ContainsAny(name, `/.`) && (strings.Compare(name, `.`) == 0 || strings.Compare(name, `..`) == 0 || strings.HasPrefix(name, `.`)) {
 		return false
 	}
 	for _, r := range name {
@@ -76,12 +76,12 @@ func validCronUserName(name string) bool {
 			return false
 		}
 	}
-	return name != `.` && name != `..`
+	return strings.Compare(name, `.`) != 0 && strings.Compare(name, `..`) != 0
 }
 
 // validCronFileName /etc/cron.d 文件名校验（cron 要求仅字母数字下划线连字符）
 func validCronFileName(name string) bool {
-	if name == `` || len(name) > 128 {
+	if strings.Compare(name, ``) == 0 || len(name) > 128 {
 		return false
 	}
 	if strings.HasPrefix(name, `.`) {

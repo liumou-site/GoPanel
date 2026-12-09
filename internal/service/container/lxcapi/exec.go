@@ -121,7 +121,7 @@ func handleExecStart(w http.ResponseWriter, r *http.Request, execID string) {
 	spec, ok := execIDs[execID]
 	delete(execIDs, execID)
 	execMu.Unlock()
-	if !ok || spec.name == `` {
+	if !ok || strings.Compare(spec.name, ``) == 0 {
 		writeDockerError(w, http.StatusNotFound, `exec 实例不存在或已过期`)
 		return
 	}

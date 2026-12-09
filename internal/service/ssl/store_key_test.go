@@ -3,6 +3,7 @@ package ssl
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
@@ -17,7 +18,7 @@ func TestSetCertificateKeyDefersUntilUUID(t *testing.T) {
 
 	m := &certificatedata.Certificate{}
 	setCertificateKey(m, `KEY-PEM`)
-	if m.KeyPEM != `KEY-PEM` {
+	if strings.Compare(m.KeyPEM, `KEY-PEM`) != 0 {
 		t.Fatalf(`私钥应保留在内存, got %q`, m.KeyPEM)
 	}
 	if _, err := os.Stat(filepath.Join(keyDir, `.key`)); !os.IsNotExist(err) {
@@ -30,7 +31,7 @@ func TestSetCertificateKeyDefersUntilUUID(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`读取私钥: %v`, err)
 	}
-	if string(data) != `KEY-PEM` {
+	if strings.Compare(string(data), `KEY-PEM`) != 0 {
 		t.Fatalf(`私钥内容不一致: %q`, data)
 	}
 }

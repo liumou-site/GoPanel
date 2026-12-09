@@ -2,6 +2,7 @@ package nodeagent
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -28,7 +29,7 @@ func TestSetJoinNormalizesMaster(t *testing.T) {
 			t.Fatalf("地址 %q 应被拒绝，实际 %v", master, err)
 		}
 	}
-	if master, err := svc.Master(); err != nil || master != `` {
+	if master, err := svc.Master(); err != nil || strings.Compare(master, ``) != 0 {
 		t.Fatalf("拒绝时不应写入任何接入信息，实际 %q (err=%v)", master, err)
 	}
 
@@ -42,11 +43,11 @@ func TestSetJoinNormalizesMaster(t *testing.T) {
 		if err != nil {
 			t.Fatalf("地址 %q 应被接受，实际 %v", item.input, err)
 		}
-		if got != item.want {
+		if strings.Compare(got, item.want) != 0 {
 			t.Fatalf("地址 %q 规范化应为 %q，实际 %q", item.input, item.want, got)
 		}
 		master, err := svc.Master()
-		if err != nil || master != item.want {
+		if err != nil || strings.Compare(master, item.want) != 0 {
 			t.Fatalf("地址 %q 应落库为 %q，实际 %q (err=%v)", item.input, item.want, master, err)
 		}
 	}
@@ -87,13 +88,13 @@ func TestLeaveClearsMaster(t *testing.T) {
 	if _, err := svc.SetJoin(testMaster); err != nil {
 		t.Fatalf("保存地址失败: %v", err)
 	}
-	if master, err := svc.Master(); err != nil || master != testMaster {
+	if master, err := svc.Master(); err != nil || strings.Compare(master, testMaster) != 0 {
 		t.Fatalf("接入后应记住主节点地址，实际 %q (err=%v)", master, err)
 	}
 	if err := svc.Leave(); err != nil {
 		t.Fatalf("解除接入失败: %v", err)
 	}
-	if master, err := svc.Master(); err != nil || master != `` {
+	if master, err := svc.Master(); err != nil || strings.Compare(master, ``) != 0 {
 		t.Fatalf("解除接入后地址应清空，实际 %q (err=%v)", master, err)
 	}
 	// 幂等：重复解除不报错

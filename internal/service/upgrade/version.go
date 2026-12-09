@@ -57,11 +57,11 @@ func CompareRelease(a, b string) int {
 	case 0:
 		pa, pb := prereleaseOf(a), prereleaseOf(b)
 		switch {
-		case pa == `` && pb == ``:
+		case strings.Compare(pa, ``) == 0 && strings.Compare(pb, ``) == 0:
 			return 0
-		case pa == ``:
+		case strings.Compare(pa, ``) == 0:
 			return 1 // 同数值版本：正式版新于预发布版
-		case pb == ``:
+		case strings.Compare(pb, ``) == 0:
 			return -1
 		}
 		return comparePrereleaseSuffix(pa, pb)
@@ -97,7 +97,7 @@ func parseVersion(version string) []int {
 	result := make([]int, 0, len(parts))
 	for _, part := range parts {
 		numStr := leadingDigits(part)
-		if numStr == `` {
+		if strings.Compare(numStr, ``) == 0 {
 			break
 		}
 		n, err := strconv.Atoi(numStr)
@@ -136,9 +136,9 @@ func preferVersion(candidate, current string, dev bool) bool {
 		}
 		candidatePre, currentPre := prereleaseOf(candidate), prereleaseOf(current)
 		switch {
-		case candidatePre != `` && currentPre == ``:
+		case strings.Compare(candidatePre, ``) != 0 && strings.Compare(currentPre, ``) == 0:
 			return true
-		case candidatePre != `` && currentPre != ``:
+		case strings.Compare(candidatePre, ``) != 0 && strings.Compare(currentPre, ``) != 0:
 			return comparePrereleaseSuffix(candidatePre, currentPre) > 0
 		}
 	}

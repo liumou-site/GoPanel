@@ -20,7 +20,7 @@ func TestDetectConfigFormat(t *testing.T) {
 		{"", FormatCaddy2},
 	}
 	for _, c := range cases {
-		if got := DetectConfigFormat(c.content); got != c.want {
+		if got := DetectConfigFormat(c.content); strings.Compare(string(got), string(c.want)) != 0 {
 			t.Errorf("DetectConfigFormat(%q) = %v, 期望 %v", c.content, got, c.want)
 		}
 	}
@@ -49,16 +49,16 @@ server {
 		t.Fatalf("应解析 2 个站点（多域名拆分），实际 %d", len(sites))
 	}
 	s := sites[0]
-	if s.Domain != "www.a.com" {
+	if strings.Compare(s.Domain, "www.a.com") != 0 {
 		t.Fatalf("域名错误: %q", s.Domain)
 	}
-	if s.Listen != "80" {
+	if strings.Compare(s.Listen, "80") != 0 {
 		t.Fatalf("监听端口错误: %q", s.Listen)
 	}
-	if len(s.Upstream) != 2 || s.Upstream[0] != "10.0.0.1:8080" {
+	if len(s.Upstream) != 2 || strings.Compare(s.Upstream[0], "10.0.0.1:8080") != 0 {
 		t.Fatalf("上游节点错误: %v", s.Upstream)
 	}
-	if sites[1].Domain != "a.com" {
+	if strings.Compare(sites[1].Domain, "a.com") != 0 {
 		t.Fatalf("第二域名站点错误: %q", sites[1].Domain)
 	}
 }
@@ -81,10 +81,10 @@ b.example.com {
 	if len(sites) != 2 {
 		t.Fatalf("应解析 2 个站点，实际 %d", len(sites))
 	}
-	if sites[0].Domain != "a.example.com" {
+	if strings.Compare(sites[0].Domain, "a.example.com") != 0 {
 		t.Fatalf("首个站点域名错误: %q", sites[0].Domain)
 	}
-	if sites[0].Listen != "443" {
+	if strings.Compare(sites[0].Listen, "443") != 0 {
 		t.Fatalf("caddy 默认监听应为 443，实际 %q", sites[0].Listen)
 	}
 }
@@ -99,7 +99,7 @@ http://a.example.com {
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
-	if len(sites) != 1 || sites[0].Domain != "a.example.com" {
+	if len(sites) != 1 || strings.Compare(sites[0].Domain, "a.example.com") != 0 {
 		t.Fatalf("Caddy v1 解析错误: %+v", sites)
 	}
 }
@@ -130,7 +130,7 @@ func TestCaddyLoadBalancePolicy(t *testing.T) {
 	if got := caddyLoadBalancePolicy("ip_hash"); !strings.Contains(got, "lb_policy ip_hash") {
 		t.Fatalf("ip_hash 策略应生成片段: %q", got)
 	}
-	if got := caddyLoadBalancePolicy("unknown"); got != "" {
+	if got := caddyLoadBalancePolicy("unknown"); strings.Compare(got, "") != 0 {
 		t.Fatalf("未知策略应返回空串: %q", got)
 	}
 }

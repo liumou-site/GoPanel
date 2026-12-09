@@ -93,7 +93,7 @@ func (s *StoreService) loadExportSource(id uint) (*storeExportSource, error) {
 			return nil, fmt.Errorf(`应用描述缺失（商店应用记录不存在），无法导出：请从应用市场重新同步或重新安装后再导出`)
 		}
 	}
-	if strings.TrimSpace(app.Spec) == `` {
+	if strings.Compare(strings.TrimSpace(app.Spec), ``) == 0 {
 		return nil, fmt.Errorf(`应用描述内容为空，无法导出`)
 	}
 	spec, err := ParseStoreApp([]byte(app.Spec))
@@ -101,11 +101,11 @@ func (s *StoreService) loadExportSource(id uint) (*storeExportSource, error) {
 		return nil, fmt.Errorf(`应用描述解析失败，无法导出：%v`, err)
 	}
 	typ := storeInstalledType(installed)
-	if typ != StoreTypeDocker && typ != StoreTypeBinary && typ != StoreTypePackage {
+	if strings.Compare(typ, StoreTypeDocker) != 0 && strings.Compare(typ, StoreTypeBinary) != 0 && strings.Compare(typ, StoreTypePackage) != 0 {
 		typ = spec.Type
 	}
 	version := strings.TrimSpace(installed.Version)
-	if version == `` {
+	if strings.Compare(version, ``) == 0 {
 		version = spec.Version
 	}
 	return &storeExportSource{
@@ -131,7 +131,7 @@ func storeExportBaseName(ident, version string) string {
 
 // storeExportArchiveEntryName 组合包内主应用包的条目名（与离线归档落盘规范一致）。
 func storeExportArchiveEntryName(typ string) string {
-	if typ == StoreTypeBinary {
+	if strings.Compare(typ, StoreTypeBinary) == 0 {
 		return storeOfflineBinaryArchiveName
 	}
 	return storeOfflineDockerArchiveGzName
@@ -140,7 +140,7 @@ func storeExportArchiveEntryName(typ string) string {
 // storeExportPackageEntryName 原生包导出时的包内条目名（按元数据里的格式）。
 func storeExportPackageEntryName(workDir string) string {
 	meta := storePackageReadMeta(workDir)
-	if meta.Format == PackageFormatRpm {
+	if strings.Compare(meta.Format, PackageFormatRpm) == 0 {
 		return storeOfflinePackageRpmName
 	}
 	return storeOfflinePackageDebName
@@ -171,12 +171,12 @@ func (s *StoreService) InstalledExportPreview(id uint) (*StoreExportPreview, err
 		Version:     src.version,
 		Type:        src.typ,
 		Arch:        HostArch(),
-		Offline:     src.app.RepoKey == StoreOfflineRepoKey,
+		Offline:     strings.Compare(src.app.RepoKey, StoreOfflineRepoKey) == 0,
 		PackageName: storeExportPackageName(base),
 		ConfigName:  storeOfflineConfigName,
 		ArchiveName: storeExportArchiveEntryName(src.typ),
 	}
-	if preview.Name == `` {
+	if strings.Compare(preview.Name, ``) == 0 {
 		preview.Name = src.spec.Name
 	}
 	switch src.typ {
@@ -218,7 +218,7 @@ func (s *StoreService) fillDockerExportPreview(src *storeExportSource, preview *
 func (s *StoreService) fillPackageExportPreview(src *storeExportSource, preview *StoreExportPreview) {
 	preview.ArchiveName = storeExportPackageEntryName(src.workDir)
 	meta := storePackageReadMeta(src.workDir)
-	if src.app.RepoKey == StoreOfflineRepoKey {
+	if strings.Compare(src.app.RepoKey, StoreOfflineRepoKey) == 0 {
 		if _, err := s.storeOfflinePackageArchive(src.spec.Ident, meta.Format); err == nil {
 			preview.Warnings = append(preview.Warnings, `该应用为离线导入：主应用包直接复用导入时的原始安装包`)
 			return
@@ -244,7 +244,7 @@ func (s *StoreService) fillBinaryExportPreview(src *storeExportSource, preview *
 			fmt.Sprintf(`工作目录中未找到声明的可执行文件 %s（可能已被清理），无法打包主应用包`, binaryPath))
 		return
 	}
-	if src.app.RepoKey == StoreOfflineRepoKey {
+	if strings.Compare(src.app.RepoKey, StoreOfflineRepoKey) == 0 {
 		if _, err := s.storeOfflineBinaryArchive(src.spec.Ident); err == nil {
 			preview.Warnings = append(preview.Warnings, `该应用为离线导入：主应用包直接复用导入时的原始安装包`)
 			return

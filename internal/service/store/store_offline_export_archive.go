@@ -79,7 +79,7 @@ func (s *StoreService) exportDockerArchive(src *storeExportSource) (string, erro
 		}
 	}
 	dockerBin := gcsexec.LookPath(`docker`)
-	if dockerBin == `` {
+	if strings.Compare(dockerBin, ``) == 0 {
 		return ``, fmt.Errorf(`宿主环境缺少 docker 命令，无法打包镜像`)
 	}
 	target, err := s.storeExportTempPath()
@@ -121,7 +121,7 @@ func storeExportDockerSave(dockerBin string, images []string, target string) err
 			return fmt.Errorf(`docker save 执行超时（%d 秒），可稍后重试或手工导出后上传`, storeExportDockerSaveTimeout)
 		}
 		detail := strings.TrimSpace(stderr.String())
-		if detail == `` {
+		if strings.Compare(detail, ``) == 0 {
 			detail = runErr.Error()
 		}
 		return fmt.Errorf(`打包镜像失败：%s（镜像可能已被清理，请重新拉取后导出）`, detail)
@@ -141,7 +141,7 @@ func storeExportDockerSave(dockerBin string, images []string, target string) err
 // 在线安装的应用直接导出工作目录中保存的 .deb / .rpm（临时副本，可删）。
 func (s *StoreService) exportPackageArchive(src *storeExportSource) (*StoreExportArchive, error) {
 	meta := storePackageReadMeta(src.workDir)
-	if src.app.RepoKey == StoreOfflineRepoKey {
+	if strings.Compare(src.app.RepoKey, StoreOfflineRepoKey) == 0 {
 		if archive, err := s.storeOfflinePackageArchive(src.spec.Ident, meta.Format); err == nil {
 			return &StoreExportArchive{Path: archive, Remove: false}, nil
 		}
@@ -176,7 +176,7 @@ func (s *StoreService) exportBinaryArchive(src *storeExportSource) (*StoreExport
 	if src.spec.Binary == nil {
 		return nil, fmt.Errorf(`%w: 应用描述缺少 [binary] 段，无法导出主应用包`, berrors.ErrInvalidInput)
 	}
-	if src.app.RepoKey == StoreOfflineRepoKey {
+	if strings.Compare(src.app.RepoKey, StoreOfflineRepoKey) == 0 {
 		if archive, err := s.storeOfflineBinaryArchive(src.spec.Ident); err == nil {
 			return &StoreExportArchive{Path: archive, Remove: false}, nil
 		}
@@ -226,7 +226,7 @@ func storeExportTarWorkDir(workDir, target string) error {
 		if relErr != nil {
 			return relErr
 		}
-		if rel == `.` {
+		if strings.Compare(rel, `.`) == 0 {
 			return nil
 		}
 		name := filepath.ToSlash(rel)

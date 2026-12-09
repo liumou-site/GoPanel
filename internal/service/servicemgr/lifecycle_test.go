@@ -89,7 +89,7 @@ func TestActionRunsSystemctlWithUnit(t *testing.T) {
 	}
 	// unit 文件不存在时回退主 unit 名
 	want := []string{`systemctl`, `start`, `nginx.service`}
-	if len(r.calls) != 1 || strings.Join(r.calls[0], ` `) != strings.Join(want, ` `) {
+	if len(r.calls) != 1 || strings.Compare(strings.Join(r.calls[0], ` `), strings.Join(want, ` `)) != 0 {
 		t.Fatalf("systemctl 调用参数不符: %v", r.calls)
 	}
 }
@@ -104,7 +104,7 @@ func TestActionReloadFallsBackToRestart(t *testing.T) {
 	if err := s.Action(`nginx`, `reload`); err != nil {
 		t.Fatalf("reload 失败应回退 restart 成功: %v", err)
 	}
-	if len(r.calls) != 2 || r.calls[0][1] != `reload` || r.calls[1][1] != `restart` {
+	if len(r.calls) != 2 || strings.Compare(r.calls[0][1], `reload`) != 0 || strings.Compare(r.calls[1][1], `restart`) != 0 {
 		t.Fatalf("调用序列应为 reload → restart: %v", r.calls)
 	}
 }
@@ -135,7 +135,7 @@ func TestActionByUnitDirect(t *testing.T) {
 	if err := s.ActionByUnit(`mysql.service`, `stop`); err != nil {
 		t.Fatalf("清单内 unit 应可直达: %v", err)
 	}
-	if len(r.calls) != 1 || r.calls[0][1] != `stop` {
+	if len(r.calls) != 1 || strings.Compare(r.calls[0][1], `stop`) != 0 {
 		t.Fatalf("stop 调用不符: %v", r.calls)
 	}
 }
@@ -150,7 +150,7 @@ func TestFirstNonEmpty(t *testing.T) {
 		{[]string{`a`, `b`}, `a`},
 	}
 	for _, tc := range cases {
-		if got := firstNonEmpty(tc.in...); got != tc.want {
+		if got := firstNonEmpty(tc.in...); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("firstNonEmpty(%v) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
@@ -206,7 +206,7 @@ func TestStatusContainerReportsRestartPolicy(t *testing.T) {
 			cinfo,
 		)
 		hookContainerRestartPolicy = nil
-		if got.Container.RestartPolicy != policy {
+		if strings.Compare(got.Container.RestartPolicy, policy) != 0 {
 			t.Errorf("policy=%s：RestartPolicy 应回填 %q，实际 %q", policy, policy, got.Container.RestartPolicy)
 		}
 		if got.Enabled != tc.enabled {

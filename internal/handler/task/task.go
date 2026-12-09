@@ -4,6 +4,7 @@ package task
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -45,7 +46,7 @@ func (h *Handler) RegisterPublic(g *gin.RouterGroup) {
 // taskParam 读取路径中的任务 ID
 func taskParam(c *gin.Context) (string, bool) {
 	id := c.Param("id")
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		response.BadRequest(c, "参数错误")
 		return ``, false
 	}
@@ -136,7 +137,7 @@ func (h *Handler) Logs(c *gin.Context) {
 		return
 	}
 	offset := int64(-1)
-	if raw := c.Query("offset"); raw != `` {
+	if raw := c.Query("offset"); strings.Compare(raw, ``) != 0 {
 		v, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil || v < 0 {
 			response.BadRequest(c, "offset 参数错误")

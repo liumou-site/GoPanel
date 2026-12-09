@@ -26,7 +26,7 @@ type cloudflareProvider struct {
 func newCloudflareProvider(cred *Credentials) (*cloudflareProvider, error) {
 	// 面板配置了「代理地址」时注入代理感知 client（api.cloudflare.com 境外可达性）
 	client := httpx.Client(httpTimeout)
-	if strings.TrimSpace(cred.AccessKey) != `` && strings.TrimSpace(cred.AccessSecret) != `` {
+	if strings.Compare(strings.TrimSpace(cred.AccessKey), ``) != 0 && strings.Compare(strings.TrimSpace(cred.AccessSecret), ``) != 0 {
 		api, err := cloudflare.New(strings.TrimSpace(cred.AccessSecret), strings.TrimSpace(cred.AccessKey),
 			cloudflare.HTTPClient(client))
 		if err != nil {
@@ -35,10 +35,10 @@ func newCloudflareProvider(cred *Credentials) (*cloudflareProvider, error) {
 		return &cloudflareProvider{api: api}, nil
 	}
 	token := strings.TrimSpace(cred.APIToken)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		token = strings.TrimSpace(cred.AccessSecret)
 	}
-	if token != `` {
+	if strings.Compare(token, ``) != 0 {
 		api, err := cloudflare.NewWithAPIToken(token, cloudflare.HTTPClient(client))
 		if err != nil {
 			return nil, fmt.Errorf(`初始化 Cloudflare SDK 失败: %w`, err)
@@ -61,7 +61,7 @@ func (p *cloudflareProvider) resolveZone(ctx context.Context, name string) (stri
 		if err != nil {
 			return ``, err
 		}
-		if len(r.Result) > 0 && r.Result[0].ID != `` {
+		if len(r.Result) > 0 && strings.Compare(r.Result[0].ID, ``) != 0 {
 			return r.Result[0].ID, nil
 		}
 	}
@@ -76,7 +76,7 @@ func (p *cloudflareProvider) findRecord(ctx context.Context, zoneID, name, value
 		return ``, err
 	}
 	for _, item := range records {
-		if normalizeTXTValue(item.Content) == normalizeTXTValue(value) {
+		if strings.Compare(normalizeTXTValue(item.Content), normalizeTXTValue(value)) == 0 {
 			return item.ID, nil
 		}
 	}
@@ -91,7 +91,7 @@ func (p *cloudflareProvider) CreateTXT(ctx context.Context, record Record) (stri
 	}
 	if id, err := p.findRecord(ctx, zoneID, record.Name, record.Value); err != nil {
 		return ``, err
-	} else if id != `` {
+	} else if strings.Compare(id, ``) != 0 {
 		return id, nil
 	}
 	resp, err := p.api.CreateDNSRecord(ctx, cloudflare.ZoneIdentifier(zoneID),
@@ -114,8 +114,8 @@ func (p *cloudflareProvider) DeleteTXT(ctx context.Context, record Record) error
 		return err
 	}
 	id := record.ID
-	if id == `` {
-		if id, err = p.findRecord(ctx, zoneID, record.Name, record.Value); err != nil || id == `` {
+	if strings.Compare(id, ``) == 0 {
+		if id, err = p.findRecord(ctx, zoneID, record.Name, record.Value); err != nil || strings.Compare(id, ``) == 0 {
 			return err
 		}
 	}
@@ -136,7 +136,7 @@ func (p *cloudflareProvider) ListDomains(ctx context.Context) ([]string, error) 
 			return nil, err
 		}
 		for _, zone := range r.Result {
-			if name := strings.TrimSuffix(strings.ToLower(zone.Name), `.`); name != `` {
+			if name := strings.TrimSuffix(strings.ToLower(zone.Name), `.`); strings.Compare(name, ``) != 0 {
 				out = append(out, name)
 			}
 		}

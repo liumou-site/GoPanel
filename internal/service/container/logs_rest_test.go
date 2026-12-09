@@ -43,7 +43,7 @@ func TestContainerLogsNonTTY(t *testing.T) {
 	if res == nil {
 		t.Fatal("ContainerLogs 成功时不应返回 nil 数据")
 	}
-	if res.Logs != "hello\nworld\n" {
+	if strings.Compare(res.Logs, "hello\nworld\n") != 0 {
 		t.Errorf("日志内容 = %q，期望 %q", res.Logs, "hello\nworld\n")
 	}
 	if res.Truncated {
@@ -78,7 +78,7 @@ func TestContainerLogsTTY(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ContainerLogs 不应报错: %v", err)
 	}
-	if res == nil || res.Logs != "raw-one\nraw-two\n" {
+	if res == nil || strings.Compare(res.Logs, "raw-one\nraw-two\n") != 0 {
 		t.Errorf("TTY 日志 = %+v，期望 raw-one\\nraw-two\\n", res)
 	}
 	// since=all 视为全部，不应透传 since 参数
@@ -179,7 +179,7 @@ func TestComposeLogsAggregated(t *testing.T) {
 		t.Fatalf("聚合日志 = %q，期望 %d 行", res.Logs, len(want))
 	}
 	for i := range want {
-		if lines[i] != want[i] {
+		if strings.Compare(lines[i], want[i]) != 0 {
 			t.Errorf("第 %d 行 = %q，期望 %q", i, lines[i], want[i])
 		}
 	}

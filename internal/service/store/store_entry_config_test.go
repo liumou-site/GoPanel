@@ -63,7 +63,7 @@ func TestStoreEntryConfigFile(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || got != tc.want {
+			if err != nil || strings.Compare(got, tc.want) != 0 {
 				t.Fatalf(`storeEntryConfigFile() = (%q, %v)，期望 %q`, got, err, tc.want)
 			}
 		})
@@ -119,7 +119,7 @@ func TestNormalizeStoreConfigURL(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := normalizeStoreConfigURL(tc.raw); got != tc.want {
+			if got := normalizeStoreConfigURL(tc.raw); strings.Compare(got, tc.want) != 0 {
 				t.Fatalf(`normalizeStoreConfigURL(%q) = %q，期望 %q`, tc.raw, got, tc.want)
 			}
 		})

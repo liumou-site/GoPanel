@@ -7,6 +7,7 @@
 package notify
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -237,7 +238,7 @@ func (s *Service) unreadLocked() int {
 
 // matchFilter 内存兜底过滤条件（级别 / 已读）
 func matchFilter(msg *notifydata.Message, query *notifydata.QueryRequest) bool {
-	if query.Level != `` && msg.Level != query.Level {
+	if strings.Compare(query.Level, ``) != 0 && strings.Compare(msg.Level, query.Level) != 0 {
 		return false
 	}
 	switch query.Read {

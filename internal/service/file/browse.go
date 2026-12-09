@@ -47,7 +47,7 @@ func (s *Service) List(p filedata.ListParams) (*filedata.DirView, error) {
 		if !p.ShowHidden && isHidden(item.Name()) {
 			continue
 		}
-		if keyword != `` && !strings.Contains(strings.ToLower(item.Name()), keyword) {
+		if strings.Compare(keyword, ``) != 0 && !strings.Contains(strings.ToLower(item.Name()), keyword) {
 			continue
 		}
 		childInfo, err := item.Info()
@@ -63,7 +63,7 @@ func (s *Service) List(p filedata.ListParams) (*filedata.DirView, error) {
 	}
 	sortEntries(view.Entries, p.SortBy, p.Desc)
 	for _, e := range view.Entries {
-		if e.Kind == filedata.KindDir {
+		if strings.Compare(e.Kind, filedata.KindDir) == 0 {
 			view.DirCount++
 			continue
 		}
@@ -75,15 +75,15 @@ func (s *Service) List(p filedata.ListParams) (*filedata.DirView, error) {
 
 // isHidden 是否隐藏文件（以 . 开头的 Unix 约定）。
 func isHidden(name string) bool {
-	return strings.HasPrefix(name, `.`) && name != `.` && name != `..`
+	return strings.HasPrefix(name, `.`) && strings.Compare(name, `.`) != 0 && strings.Compare(name, `..`) != 0
 }
 
 // sortEntries 按字段排序：目录恒在前，其后按 name / size / mod_time。
 func sortEntries(entries []filedata.Entry, sortBy string, desc bool) {
 	sort.SliceStable(entries, func(i, j int) bool {
 		left, right := entries[i], entries[j]
-		if (left.Kind == filedata.KindDir) != (right.Kind == filedata.KindDir) {
-			return left.Kind == filedata.KindDir // 目录恒在前，不随排序方向翻转
+		if (strings.Compare(left.Kind, filedata.KindDir) == 0) != (strings.Compare(right.Kind, filedata.KindDir) == 0) {
+			return strings.Compare(left.Kind, filedata.KindDir) == 0 // 目录恒在前，不随排序方向翻转
 		}
 		return lessEntry(left, right, sortBy, desc)
 	})
@@ -122,7 +122,7 @@ func compareEntry(left, right filedata.Entry, sortBy string) bool {
 // displayPath 展示用路径（主根显示 /；绝对形态原样显示）。
 func displayPath(rel string) string {
 	normalized := filedata.NormalizePath(rel)
-	if normalized == `` || normalized == `/` {
+	if strings.Compare(normalized, ``) == 0 || strings.Compare(normalized, `/`) == 0 {
 		return `/`
 	}
 	if filedata.IsAbsPath(normalized) {

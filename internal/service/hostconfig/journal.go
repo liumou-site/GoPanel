@@ -66,14 +66,14 @@ func JournalConfigGet() *JournalConfig {
 		if !ok {
 			continue
 		}
-		if maxUse != `` {
+		if strings.Compare(maxUse, ``) != 0 {
 			cfg.SystemMaxUse = maxUse
 			cfg.ConfFile = path // 展示口径跟 SystemMaxUse（配置的主角）走
 		}
-		if keepFree != `` {
+		if strings.Compare(keepFree, ``) != 0 {
 			cfg.SystemKeepFree = keepFree
 		}
-		if path == journaldDropInFile {
+		if strings.Compare(path, journaldDropInFile) == 0 {
 			cfg.Managed = true // 面板写过这份 drop-in 即视为托管
 		}
 	}
@@ -114,7 +114,7 @@ func readJournalConf(path string) (maxUse, keepFree string, ok bool) {
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
-		if line == `` || strings.HasPrefix(line, `#`) || strings.HasPrefix(line, `;`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) || strings.HasPrefix(line, `;`) {
 			continue
 		}
 		key, value, found := strings.Cut(line, `=`)
@@ -122,7 +122,7 @@ func readJournalConf(path string) (maxUse, keepFree string, ok bool) {
 			continue
 		}
 		key, value = strings.TrimSpace(key), strings.TrimSpace(value)
-		if value == `` {
+		if strings.Compare(value, ``) == 0 {
 			continue // 空赋值等同于未配
 		}
 		switch key {
@@ -142,7 +142,7 @@ func probeJournalUsage() (dir string, volatile bool, bytes uint64) {
 		if _, err := os.Stat(d); err != nil {
 			continue
 		}
-		return d, d == journalVolatileDir, duBytes(d)
+		return d, strings.Compare(d, journalVolatileDir) == 0, duBytes(d)
 	}
 	return ``, false, 0
 }

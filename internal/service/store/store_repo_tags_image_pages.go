@@ -36,10 +36,10 @@ func storeImageV2ListTags(ctx context.Context, base, host, path string) ([]strin
 	next := fmt.Sprintf(`%s/v2/%s/tags/list?n=%d`, strings.TrimSuffix(base, `/`), path, storeImageV2PageSize)
 	token := ``
 	all := make([]string, 0, storeImageV2PageSize)
-	for page := 0; page < storeImageV2MaxPages && next != ``; page++ {
+	for page := 0; page < storeImageV2MaxPages && strings.Compare(next, ``) != 0; page++ {
 		body, resp, err := storeImageV2Get(ctx, next, token)
 		if err != nil {
-			if token == `` && isStoreImageV2AuthChallenge(resp) {
+			if strings.Compare(token, ``) == 0 && isStoreImageV2AuthChallenge(resp) {
 				// 首次匿名被挑战：换令牌后重试同一页（镜像站把 realm 指回自身时同样走通）
 				token, err = storeImageV2ChallengeToken(ctx, host, resp, err)
 				if err != nil {
@@ -70,7 +70,7 @@ func storeImageV2ListTags(ctx context.Context, base, host, path string) ([]strin
 
 // isStoreImageV2AuthChallenge 是否可识别的 Bearer 认证挑战（其它错误不换令牌）。
 func isStoreImageV2AuthChallenge(resp *storeImageV2Response) bool {
-	return resp != nil && resp.StatusCode == http.StatusUnauthorized && resp.WWWAuthenticate != ``
+	return resp != nil && resp.StatusCode == http.StatusUnauthorized && strings.Compare(resp.WWWAuthenticate, ``) != 0
 }
 
 // storeImageV2ChallengeToken 按 401 挑战换 Bearer 令牌；realm 缺失或换取失败时
@@ -81,7 +81,7 @@ func storeImageV2ChallengeToken(ctx context.Context, host string, resp *storeIma
 		wwwAuthenticate = resp.WWWAuthenticate
 	}
 	challenge := parseStoreImageV2Challenge(wwwAuthenticate)
-	if challenge.Realm == `` {
+	if strings.Compare(challenge.Realm, ``) == 0 {
 		return ``, fmt.Errorf(`镜像仓库要求认证但未提供可识别的令牌挑战（%s）`, wwwAuthenticate)
 	}
 	token, err := storeImageV2Token(ctx, host, challenge)
@@ -101,7 +101,7 @@ func parseStoreImageV2Page(body []byte, link string) ([]string, string, error) {
 	}
 	names := make([]string, 0, len(payload.Tags))
 	for _, name := range payload.Tags {
-		if name = strings.TrimSpace(name); name != `` {
+		if name = strings.TrimSpace(name); strings.Compare(name, ``) != 0 {
 			names = append(names, name)
 		}
 	}
@@ -112,7 +112,7 @@ func parseStoreImageV2Page(body []byte, link string) ([]string, string, error) {
 // （registry 返回的是 `/v2/…?last=…&n=…` 相对路径）；没有下一页返回空串。
 func storeImageV2NextURL(base, link string) string {
 	target := storeImageV2NextLink(link)
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		return ``
 	}
 	parsed, err := url.Parse(target)

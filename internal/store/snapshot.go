@@ -131,7 +131,7 @@ func ConfigFilePath() string { return config.DefaultConfigFile }
 // sqliteFilePath 取当前 SQLite 库文件绝对路径；非 SQLite 或内存库报错。
 func sqliteFilePath(dbx *gorm.DB) (string, error) {
 	// 按驱动判断而不是读配置：配置可能被环境变量覆盖过，驱动名才是事实
-	if dbx.Dialector.Name() != `sqlite` {
+	if strings.Compare(dbx.Name(), `sqlite`) != 0 {
 		return ``, ErrUnsupportedSnapshot
 	}
 	rows, err := dbx.Raw(`PRAGMA database_list`).Rows()
@@ -146,14 +146,14 @@ func sqliteFilePath(dbx *gorm.DB) (string, error) {
 		if err := rows.Scan(&seq, &main, &file); err != nil {
 			return ``, fmt.Errorf(`读取 SQLite 库文件路径失败: %v`, err)
 		}
-		if main == `main` {
+		if strings.Compare(main, `main`) == 0 {
 			name = file
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return ``, fmt.Errorf(`读取 SQLite 库文件路径失败: %v`, err)
 	}
-	if name == `` || name == `:memory:` {
+	if strings.Compare(name, ``) == 0 || strings.Compare(name, `:memory:`) == 0 {
 		return ``, fmt.Errorf(`内存数据库不支持快照`)
 	}
 	abs, err := filepath.Abs(name)

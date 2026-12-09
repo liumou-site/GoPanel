@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -43,15 +44,15 @@ var installReportTimeout = 5 * time.Second
 //   - remote 解析后仍为空。
 func ReportInstall(remote string, info BuildInfo) {
 	installID := InstallID(DataDir)
-	if installID == `` {
+	if strings.Compare(installID, ``) == 0 {
 		logger.ServiceInfo(`安装状态上报跳过：设备 ID 不可用（硬件标识读取失败）`)
 		return
 	}
 	remote = normalizeRemoteURL(remote)
-	if remote == `` {
+	if strings.Compare(remote, ``) == 0 {
 		remote = DefaultRemote()
 	}
-	if remote == `` {
+	if strings.Compare(remote, ``) == 0 {
 		logger.ServiceInfo(`安装状态上报跳过：统计端地址为空`)
 		return
 	}

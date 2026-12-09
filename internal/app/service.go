@@ -29,6 +29,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"cnb.cool/liuyi178/library/glsm"
 	"go.uber.org/zap"
@@ -51,7 +52,7 @@ const serviceUnitPath = "/etc/systemd/system/" + serviceName + ".service"
 // action 用于错误提示：非 root 时提示里必须复述用户实际执行的子命令，
 // 否则照着提示执行 `-install` 会把误操作变成一次安装。
 func checkServiceEnv(action string) error {
-	if runtime.GOOS != "linux" {
+	if strings.Compare(runtime.GOOS, "linux") != 0 {
 		return fmt.Errorf("服务管理仅支持 Linux（当前 %s）；Windows / macOS 请直接前台运行", runtime.GOOS)
 	}
 	if os.Geteuid() != 0 {
@@ -83,7 +84,7 @@ func ensureCommandLink(realExe string) {
 			return
 		}
 		if target, err := os.Readlink(commandLink); err == nil {
-			if abs, err := filepath.Abs(target); err == nil && abs == realExe {
+			if abs, err := filepath.Abs(target); err == nil && strings.Compare(abs, realExe) == 0 {
 				return // 已指向当前二进制
 			}
 		}
@@ -103,7 +104,7 @@ func ensureCommandLink(realExe string) {
 func serviceExecPath(realExe string) string {
 	if info, err := os.Lstat(commandLink); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		if target, err := os.Readlink(commandLink); err == nil {
-			if abs, err := filepath.Abs(target); err == nil && abs == realExe {
+			if abs, err := filepath.Abs(target); err == nil && strings.Compare(abs, realExe) == 0 {
 				return commandLink
 			}
 		}
@@ -149,7 +150,7 @@ func runServiceCommand(opts Options) int {
 		return serviceInstall()
 	case opts.Uninstall:
 		return serviceUninstall()
-	case opts.ServiceAct != "":
+	case strings.Compare(opts.ServiceAct, "") != 0:
 		return serviceAction(opts.ServiceAct)
 	}
 	return 0

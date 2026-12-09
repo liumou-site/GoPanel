@@ -4,6 +4,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -26,10 +27,10 @@ func TestWriteDefaultConfigAndLoad(t *testing.T) {
 	if cfg.Server.Port != DefaultPort {
 		t.Fatalf("默认端口 = %d, want %d", cfg.Server.Port, DefaultPort)
 	}
-	if cfg.DB.Type != DriverSQLite {
+	if strings.Compare(cfg.DB.Type, DriverSQLite) != 0 {
 		t.Fatalf("默认数据库类型 = %q, want %q", cfg.DB.Type, DriverSQLite)
 	}
-	if cfg.DB.Database != dbFile {
+	if strings.Compare(cfg.DB.Database, dbFile) != 0 {
 		t.Fatalf("sqlite 数据文件 = %q, want %q", cfg.DB.Database, dbFile)
 	}
 	if !cfg.ConfigFound {
@@ -85,7 +86,7 @@ func TestWriteDefaultConfigIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != "# custom" {
+	if strings.Compare(string(data), "# custom") != 0 {
 		t.Fatalf("已存在的配置文件不应被覆盖，实际内容: %q", string(data))
 	}
 }

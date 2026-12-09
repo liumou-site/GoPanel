@@ -125,10 +125,10 @@ func localRecordPath(acc *backupdata.BackupAccount, rec *backupdata.BackupRecord
 // materializeRecord 把记录对应的备份包落到本地路径（远端先下载到缓存），
 // 返回本地文件路径。restoreXxx 各执行体共用。
 func (s *Service) materializeRecord(rec *backupdata.BackupRecord, tmpDir string) (string, error) {
-	if rec.Status != backupdata.StatusSuccess {
+	if strings.Compare(rec.Status, backupdata.StatusSuccess) != 0 {
 		return ``, ErrRecordNotSuccess
 	}
-	if rec.FileName == `` {
+	if strings.Compare(rec.FileName, ``) == 0 {
 		return ``, ErrManifestInvalid
 	}
 	acc, err := s.accounts.GetBy(rec.AccountId)
@@ -165,7 +165,7 @@ func sanitizeDownloadName(name string) string {
 		}
 		return r
 	}, name)
-	if cleaned == `` {
+	if strings.Compare(cleaned, ``) == 0 {
 		return `backup.tar.gz`
 	}
 	return cleaned

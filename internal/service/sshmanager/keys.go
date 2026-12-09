@@ -34,7 +34,7 @@ type keysFile struct {
 
 // loadKeysFile 读取用户的 authorized_keys（不存在时返回空集合，便于首次写入）
 func loadKeysFile(home string) (*keysFile, error) {
-	if strings.TrimSpace(home) == `` {
+	if strings.Compare(strings.TrimSpace(home), ``) == 0 {
 		return nil, fmt.Errorf(`%w: 用户家目录为空`, ErrInvalidInput)
 	}
 	path := filepath.Join(home, sshDirName, `authorized_keys`)
@@ -84,7 +84,7 @@ func parseAuthorizedKeyLine(line string, lineNo int) *sshdata.AuthorizedKey {
 		disabled = true
 		trimmed = strings.TrimSpace(strings.TrimPrefix(trimmed, `#`))
 	}
-	if trimmed == `` {
+	if strings.Compare(trimmed, ``) == 0 {
 		return nil
 	}
 	pub, comment, options, _, err := ssh.ParseAuthorizedKey([]byte(trimmed))
@@ -92,7 +92,7 @@ func parseAuthorizedKeyLine(line string, lineNo int) *sshdata.AuthorizedKey {
 		return nil // 非公钥行（注释、空行、损坏行）直接跳过
 	}
 	keyType := pub.Type()
-	if keyType == ssh.KeyAlgoRSA || keyType == ssh.KeyAlgoRSASHA256 || keyType == ssh.KeyAlgoRSASHA512 {
+	if strings.Compare(keyType, ssh.KeyAlgoRSA) == 0 || strings.Compare(keyType, ssh.KeyAlgoRSASHA256) == 0 || strings.Compare(keyType, ssh.KeyAlgoRSASHA512) == 0 {
 		// ssh-rsa 在部分环境下会被降级为 SHA-2 变体名，回读时统一展示为 ssh-rsa
 		keyType = ssh.KeyAlgoRSA
 	}
@@ -121,13 +121,13 @@ func shortHash(s string) string {
 // parsePublicKey 校验用户提交的公钥文本，返回规范化的单行公钥
 func parsePublicKey(text string) (string, error) {
 	text = strings.TrimSpace(text)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return ``, fmt.Errorf(`%w: 公钥内容为空`, ErrInvalidInput)
 	}
 	// 兼容粘贴多行（如 ssh-keygen 输出带注释块）时取第一条有效公钥行
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		pub, comment, _, _, err := ssh.ParseAuthorizedKey([]byte(line))
@@ -135,7 +135,7 @@ func parsePublicKey(text string) (string, error) {
 			continue
 		}
 		normalized := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pub)))
-		if comment != `` {
+		if strings.Compare(comment, ``) != 0 {
 			normalized += ` ` + comment
 		}
 		return normalized, nil

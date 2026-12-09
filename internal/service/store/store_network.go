@@ -41,7 +41,7 @@ func normalizeStoreNetworks(raw []networkRaw) ([]StoreNetwork, error) {
 	seen := make(map[string]struct{}, len(raw))
 	for _, item := range raw {
 		name := strings.TrimSpace(item.Name)
-		if name == `` || !storeNetworkNamePattern.MatchString(name) {
+		if strings.Compare(name, ``) == 0 || !storeNetworkNamePattern.MatchString(name) {
 			continue
 		}
 		if _, dup := seen[name]; dup {
@@ -49,7 +49,7 @@ func normalizeStoreNetworks(raw []networkRaw) ([]StoreNetwork, error) {
 		}
 		seen[name] = struct{}{}
 		driver := strings.TrimSpace(item.Driver)
-		if driver == `` {
+		if strings.Compare(driver, ``) == 0 {
 			driver = `bridge`
 		}
 		net := StoreNetwork{
@@ -76,7 +76,7 @@ func validateStoreNetwork(net *StoreNetwork) error {
 	if err != nil {
 		return fmt.Errorf(`网络 %s 的 subnet 不合法: %w`, net.Name, err)
 	}
-	if net.Gateway != `` {
+	if strings.Compare(net.Gateway, ``) != 0 {
 		gw, err := netip.ParseAddr(net.Gateway)
 		if err != nil || !gw.Is4() {
 			return fmt.Errorf(`网络 %s 的 gateway 不是合法 IPv4: %q`, net.Name, net.Gateway)
@@ -85,10 +85,10 @@ func validateStoreNetwork(net *StoreNetwork) error {
 			return fmt.Errorf(`网络 %s 的 gateway %s 不在子网 %s 内`, net.Name, gw, subnet)
 		}
 	}
-	if net.StaticIP == `` {
+	if strings.Compare(net.StaticIP, ``) == 0 {
 		return nil
 	}
-	if net.Service == `` {
+	if strings.Compare(net.Service, ``) == 0 {
 		return fmt.Errorf(`网络 %s 声明了 static_ip 但缺少 service（固定 IP 要落在哪个服务上）`, net.Name)
 	}
 	addr, err := netip.ParseAddr(net.StaticIP)
@@ -106,7 +106,7 @@ func validateStoreNetwork(net *StoreNetwork) error {
 
 // parseStoreNetworkPrefix 解析子网 CIDR；空串返回 hasSubnet=false。
 func parseStoreNetworkPrefix(subnet string) (netip.Prefix, bool, error) {
-	if subnet == `` {
+	if strings.Compare(subnet, ``) == 0 {
 		return netip.Prefix{}, false, nil
 	}
 	prefix, err := netip.ParsePrefix(subnet)

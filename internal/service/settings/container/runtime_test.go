@@ -24,7 +24,7 @@ func TestValidateRuntimeEndpoint(t *testing.T) {
 			t.Errorf("ValidateRuntimeEndpoint(%q) 不应报错: %v", in, err)
 			continue
 		}
-		if got != want {
+		if strings.Compare(got, want) != 0 {
 			t.Errorf("ValidateRuntimeEndpoint(%q) = %q，期望 %q", in, got, want)
 		}
 	}
@@ -58,7 +58,7 @@ func TestDetectRuntimeKind(t *testing.T) {
 		`tcp://127.0.0.1:2375`:                     settingsdata.KindDocker,
 	}
 	for endpoint, want := range cases {
-		if got := DetectRuntimeKind(endpoint); got != want {
+		if got := DetectRuntimeKind(endpoint); strings.Compare(got, want) != 0 {
 			t.Errorf("DetectRuntimeKind(%q) = %q，期望 %q", endpoint, got, want)
 		}
 	}

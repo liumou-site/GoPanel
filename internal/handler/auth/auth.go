@@ -153,11 +153,11 @@ func (h *Handler) OAuthProviders(c *gin.Context) {
 // @Router /logout [post]
 func (h *Handler) Logout(c *gin.Context) {
 	uid := ``
-	if token := bearerToken(c); token != `` {
+	if token := bearerToken(c); strings.Compare(token, ``) != 0 {
 		uid = h.tokens.Resolve(token)
 		h.tokens.Revoke(token)
 	}
-	if uid == `` {
+	if strings.Compare(uid, ``) == 0 {
 		// 仅持 Cookie 会话的客户端不带 Bearer：此时从登录态上下文取用户
 		if v, ok := c.Get(middleware.CtxUserID); ok {
 			uid, _ = v.(string)

@@ -72,7 +72,7 @@ func stopProcess(cmd *exec.Cmd, done chan error) {
 	case <-time.After(cancelGracePeriod):
 	}
 	_ = cmd.Process.Kill()
-	_ = <-done // 进程已收到 SIGKILL，此处错误无需处理
+	<-done // 进程已收到 SIGKILL，此处错误无需处理
 }
 
 // buildResult 组装执行结果：等待错误 → 超时 / 取消 / 退出码，输出取缓冲内容。

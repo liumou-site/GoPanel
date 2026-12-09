@@ -28,11 +28,11 @@ func (s *Service) SiteServerLines(siteUuid, indent string) string {
 	if err != nil {
 		return ``
 	}
-	if setting.Enabled != wafdata.FlagOn {
+	if strings.Compare(setting.Enabled, wafdata.FlagOn) != 0 {
 		return indent + `coraza off;` + "\n"
 	}
 	rule, err := wafrepo.New().GetSiteRule(siteUuid)
-	if err == nil && rule != nil && rule.Enabled == wafdata.FlagOff {
+	if err == nil && rule != nil && strings.Compare(rule.Enabled, wafdata.FlagOff) == 0 {
 		return indent + `coraza off;` + "\n"
 	}
 	abs, aerr := filepath.Abs(globalConfPath())
@@ -43,12 +43,12 @@ func (s *Service) SiteServerLines(siteUuid, indent string) string {
 	sb.WriteString(indent + `coraza on;` + "\n")
 	fmt.Fprintf(&sb, "%scoraza_rules_file %s;\n", indent, abs)
 	mode := setting.Mode
-	if rule != nil && strings.TrimSpace(rule.Mode) != `` {
+	if rule != nil && strings.Compare(strings.TrimSpace(rule.Mode), ``) != 0 {
 		mode = strings.TrimSpace(rule.Mode)
 	}
-	if mode != setting.Mode {
+	if strings.Compare(mode, setting.Mode) != 0 {
 		engine := `On`
-		if mode == wafdata.ModeDetect {
+		if strings.Compare(mode, wafdata.ModeDetect) == 0 {
 			engine = `DetectionOnly`
 		}
 		fmt.Fprintf(&sb, "%scoraza_rules 'SecRuleEngine %s';\n", indent, engine)

@@ -3,6 +3,7 @@ package container
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -34,7 +35,7 @@ func TestListNetworksViaEngine(t *testing.T) {
 	if len(rows) != 2 {
 		t.Fatalf("应返回 2 条网络，实际 %d", len(rows))
 	}
-	if rows[0].ID != `n1` || rows[0].Name != `bridge` || rows[0].Driver != `bridge` {
+	if strings.Compare(rows[0].ID, `n1`) != 0 || strings.Compare(rows[0].Name, `bridge`) != 0 || strings.Compare(rows[0].Driver, `bridge`) != 0 {
 		t.Errorf("字段映射异常: %+v", rows[0])
 	}
 	if !rows[0].Builtin {
@@ -88,8 +89,8 @@ func TestListVolumesViaEngine(t *testing.T) {
 		t.Fatalf("应返回 2 条卷，实际 %d", len(rows))
 	}
 	got := rows[0]
-	if got.Name != `data` || got.Driver != `local` ||
-		got.Mountpoint != `/var/lib/docker/volumes/data/_data` {
+	if strings.Compare(got.Name, `data`) != 0 || strings.Compare(got.Driver, `local`) != 0 ||
+		strings.Compare(got.Mountpoint, `/var/lib/docker/volumes/data/_data`) != 0 {
 		t.Errorf("字段映射异常: %+v", got)
 	}
 	if got.SizeBytes != 4096 || got.RefCount != 2 {
@@ -101,7 +102,7 @@ func TestListVolumesViaEngine(t *testing.T) {
 	if !got.InUseKnown {
 		t.Errorf("拿到容器挂载索引时使用状态应可判定: %+v", got)
 	}
-	if len(got.Labels) != 1 || got.Labels[0] != `app=web` {
+	if len(got.Labels) != 1 || strings.Compare(got.Labels[0], `app=web`) != 0 {
 		t.Errorf("标签映射异常: %+v", got)
 	}
 	// 未统计到用量的卷：占用空间置 -1（引用数维持 0）
@@ -148,11 +149,11 @@ func TestImageDetailViaEngine(t *testing.T) {
 	if detail == nil {
 		t.Fatal("成功时不应返回 nil 数据")
 	}
-	if detail.ID != `sha256:abc` || detail.SizeBytes != 1234 ||
-		detail.OS != `linux` || detail.Architecture != `amd64` || detail.Author != `someone` {
+	if strings.Compare(detail.ID, `sha256:abc`) != 0 || detail.SizeBytes != 1234 ||
+		strings.Compare(detail.OS, `linux`) != 0 || strings.Compare(detail.Architecture, `amd64`) != 0 || strings.Compare(detail.Author, `someone`) != 0 {
 		t.Errorf("字段映射异常: %+v", detail)
 	}
-	if len(detail.Tags) != 1 || detail.Tags[0] != `nginx:1.27` {
+	if len(detail.Tags) != 1 || strings.Compare(detail.Tags[0], `nginx:1.27`) != 0 {
 		t.Errorf("标签映射异常: %+v", detail.Tags)
 	}
 }
@@ -179,10 +180,10 @@ func TestResolveCleanImages(t *testing.T) {
 	if len(items) != 2 {
 		t.Fatalf("应归集 2 条，实际 %+v", items)
 	}
-	if items[0].ID != `sha256:bbbb` || items[0].SizeBytes != 200 {
+	if strings.Compare(items[0].ID, `sha256:bbbb`) != 0 || items[0].SizeBytes != 200 {
 		t.Errorf("命中候选应保留占用信息: %+v", items[0])
 	}
-	if items[1].ID != `sha256:zzzz` {
+	if strings.Compare(items[1].ID, `sha256:zzzz`) != 0 {
 		t.Errorf("未命中候选应补白条目: %+v", items[1])
 	}
 
@@ -225,7 +226,7 @@ func TestListImagesAtTargetsExplicitEngine(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`ListImagesAt 不应报错：%v`, err)
 	}
-	if len(rows) != 1 || len(rows[0].Tags) == 0 || rows[0].Tags[0] != `local/user-image:latest` {
+	if len(rows) != 1 || len(rows[0].Tags) == 0 || strings.Compare(rows[0].Tags[0], `local/user-image:latest`) != 0 {
 		t.Fatalf(`应读取目标引擎镜像，实际 %+v`, rows)
 	}
 }

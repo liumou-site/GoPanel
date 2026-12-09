@@ -55,7 +55,7 @@ func IsSupportedArchive(format string) bool {
 // NormalizeArchive 归一化压缩格式（tgz 统一按 tar.gz 处理）。
 func NormalizeArchive(format string) string {
 	normalized := strings.ToLower(strings.TrimSpace(format))
-	if normalized == ArchiveTgz {
+	if strings.EqualFold(normalized, ArchiveTgz) {
 		return ArchiveGz
 	}
 	return normalized
@@ -83,11 +83,11 @@ func KindOf(info os.FileInfo) string {
 func CleanRel(sub string) string {
 	sub = strings.TrimSpace(strings.ReplaceAll(sub, `\`, `/`))
 	sub = strings.TrimPrefix(sub, `/`)
-	if sub == `` || sub == `.` {
+	if strings.Compare(sub, ``) == 0 || strings.Compare(sub, `.`) == 0 {
 		return ``
 	}
 	cleaned := path.Clean(sub)
-	if cleaned == `.` || cleaned == `/` {
+	if strings.Compare(cleaned, `.`) == 0 || strings.Compare(cleaned, `/`) == 0 {
 		return ``
 	}
 	return strings.TrimPrefix(cleaned, `/`)
@@ -99,10 +99,10 @@ func JoinRel(parent, name string) string {
 	name = strings.TrimSpace(strings.ReplaceAll(name, `\`, `/`))
 	name = strings.TrimSuffix(path.Clean(`/`+name), `/`)
 	name = strings.TrimPrefix(name, `/`)
-	if parent == `` {
+	if strings.Compare(parent, ``) == 0 {
 		return name
 	}
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return parent
 	}
 	return parent + `/` + name
@@ -111,7 +111,7 @@ func JoinRel(parent, name string) string {
 // ParentRel 上级相对路径（根目录的上级仍为空）。
 func ParentRel(sub string) string {
 	sub = CleanRel(sub)
-	if sub == `` {
+	if strings.Compare(sub, ``) == 0 {
 		return ``
 	}
 	idx := strings.LastIndex(sub, `/`)
@@ -124,7 +124,7 @@ func ParentRel(sub string) string {
 // BaseName 取路径的最后一段（根目录返回根目录名；形态保持）。
 func BaseName(sub string) string {
 	sub = NormalizePath(sub)
-	if sub == `` || sub == `/` {
+	if strings.Compare(sub, ``) == 0 || strings.Compare(sub, `/`) == 0 {
 		return `/`
 	}
 	return path.Base(sub)
@@ -147,7 +147,7 @@ func NormalizePath(sub string) string {
 	sub = strings.TrimSpace(strings.ReplaceAll(sub, `\`, `/`))
 	if strings.HasPrefix(sub, `/`) {
 		cleaned := path.Clean(sub)
-		if cleaned == `/` {
+		if strings.Compare(cleaned, `/`) == 0 {
 			return `/`
 		}
 		return cleaned
@@ -160,7 +160,7 @@ func JoinPath(parent, name string) string {
 	name = strings.TrimSpace(strings.ReplaceAll(name, `\`, `/`))
 	name = strings.TrimSuffix(path.Clean(`/`+name), `/`)
 	name = strings.TrimPrefix(name, `/`)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return NormalizePath(parent)
 	}
 	if IsAbsPath(parent) {
@@ -175,11 +175,11 @@ func ParentPath(sub string) string {
 	if !IsAbsPath(sub) {
 		return ParentRel(sub)
 	}
-	if sub == `/` {
+	if strings.Compare(sub, `/`) == 0 {
 		return `/`
 	}
 	parent := path.Dir(sub)
-	if parent == `.` {
+	if strings.Compare(parent, `.`) == 0 {
 		return `/`
 	}
 	return parent
@@ -196,19 +196,19 @@ func ParentPath(sub string) string {
 // 开发机（可能为 Windows）行为一致。
 func SafeJoin(root, sub string) (string, error) {
 	root = NormalizeRoot(root)
-	if root == `` {
+	if strings.Compare(root, ``) == 0 {
 		return ``, fmt.Errorf(`文件管理根目录未配置`)
 	}
 	cleanSub := CleanRel(sub)
-	if cleanSub == `` {
+	if strings.Compare(cleanSub, ``) == 0 {
 		return filepath.FromSlash(root), nil
 	}
 	target := path.Clean(root + `/` + cleanSub)
 	prefix := root + `/`
-	if root == `/` {
+	if strings.Compare(root, `/`) == 0 {
 		prefix = `/`
 	}
-	if target != root && !strings.HasPrefix(target, prefix) {
+	if strings.Compare(target, root) != 0 && !strings.HasPrefix(target, prefix) {
 		return ``, fmt.Errorf(`非法路径: 不允许访问根目录之外`)
 	}
 	return filepath.FromSlash(target), nil
@@ -219,7 +219,7 @@ func SafeJoin(root, sub string) (string, error) {
 func NormalizeRoot(root string) string {
 	root = strings.ReplaceAll(root, `\`, `/`)
 	trimmed := strings.TrimRight(root, `/`)
-	if trimmed == `` {
+	if strings.Compare(trimmed, ``) == 0 {
 		return `/`
 	}
 	return trimmed

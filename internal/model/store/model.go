@@ -36,13 +36,13 @@ func (Repo) TableName() string { return `store_repo` }
 // ApplyDefaults 新建仓库源时的默认值规范化
 func (m *Repo) ApplyDefaults() {
 	m.URL = strings.TrimSpace(m.URL)
-	if m.Name == `` {
+	if strings.Compare(m.Name, ``) == 0 {
 		m.Name = m.URL
 	}
-	if m.Enabled == `` {
+	if strings.Compare(m.Enabled, ``) == 0 {
 		m.Enabled = `1`
 	}
-	if m.Branch == `` {
+	if strings.Compare(m.Branch, ``) == 0 {
 		m.Branch = `main`
 	}
 }
@@ -62,7 +62,7 @@ func (m *Repo) StreamKey() string {
 // 允许用户填写仓库根地址（自动补 /index.toml）或直接填写 toml 文件地址。
 func (m *Repo) IndexURL() string {
 	raw := strings.TrimSpace(m.IndexURLRaw())
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return ``
 	}
 	u, err := url.Parse(raw)

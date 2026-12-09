@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
@@ -76,7 +77,7 @@ func (s *StoreService) OfflineAppDelete(id uint) error {
 	if err != nil {
 		return err
 	}
-	if app.RepoKey != StoreOfflineRepoKey {
+	if strings.Compare(app.RepoKey, StoreOfflineRepoKey) != 0 {
 		return fmt.Errorf(`%w: 仅离线导入的应用可在此删除，商店应用请在仓库源中管理`, berrors.ErrInvalidInput)
 	}
 	installed, ierr := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{Ident: &app.Ident})

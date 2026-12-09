@@ -42,7 +42,7 @@ func parseUserDirective(cfg *sshdConfig, keyword string) []*sshdata.WhitelistEnt
 	for _, d := range cfg.findAll(keyword) {
 		for _, field := range splitFields(d.Value) {
 			user, host, raw := splitUserAt(field)
-			if user == `` || seen[raw] {
+			if strings.Compare(user, ``) == 0 || seen[raw] {
 				continue
 			}
 			seen[raw] = true
@@ -64,19 +64,19 @@ func (s *Service) SetWhitelist(mode sshdata.WhitelistMode, entries []*sshdata.Wh
 			continue
 		}
 		userName := strings.TrimSpace(e.User)
-		if userName == `` {
+		if strings.Compare(userName, ``) == 0 {
 			continue
 		}
 		if !validUserName(userName) {
 			return ``, fmt.Errorf(`%w: 非法的用户名 %q`, ErrInvalidInput, userName)
 		}
 		from := strings.TrimSpace(e.From)
-		if from != `` && !validFromPattern(from) {
+		if strings.Compare(from, ``) != 0 && !validFromPattern(from) {
 			return ``, fmt.Errorf(`%w: 非法的来源 %q（支持 IP、CIDR、主机名与 * 通配）`, ErrInvalidInput, from)
 		}
 		cleaned = append(cleaned, &sshdata.WhitelistEntry{User: userName, From: from})
 	}
-	if mode != sshdata.WhitelistModeOff && len(cleaned) == 0 {
+	if strings.Compare(string(mode), string(sshdata.WhitelistModeOff)) != 0 && len(cleaned) == 0 {
 		return ``, fmt.Errorf(`%w: 启用白名单时至少需要一条规则`, ErrInvalidInput)
 	}
 	path := s.ConfigPath()
@@ -109,7 +109,7 @@ func (s *Service) SetWhitelist(mode sshdata.WhitelistMode, entries []*sshdata.Wh
 func joinEntries(entries []*sshdata.WhitelistEntry) string {
 	parts := make([]string, 0, len(entries))
 	for _, e := range entries {
-		if e.From == `` {
+		if strings.Compare(e.From, ``) == 0 {
 			parts = append(parts, e.User)
 			continue
 		}
@@ -120,7 +120,7 @@ func joinEntries(entries []*sshdata.WhitelistEntry) string {
 
 // validFromPattern 校验 user@host 中的 host 部分
 func validFromPattern(from string) bool {
-	if from == `*` {
+	if strings.Compare(from, `*`) == 0 {
 		return true
 	}
 	if len(from) > 255 {

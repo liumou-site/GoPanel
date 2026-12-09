@@ -27,8 +27,8 @@ func parseSystemdUnits(listOut, filesOut string) []*servicemgrdata.SystemdUnit {
 			LoadState:   fields[1],
 			ActiveState: fields[2],
 			SubState:    fields[3],
-			Running:     fields[2] == `active` && fields[3] == `running`,
-			Failed:      fields[2] == `failed`,
+			Running:     strings.EqualFold(fields[2], `active`) && strings.EqualFold(fields[3], `running`),
+			Failed:      strings.EqualFold(fields[2], `failed`),
 			Actionable:  systemdActionable(name, fields[1]),
 		}
 	}
@@ -49,15 +49,15 @@ func parseSystemdUnits(listOut, filesOut string) []*servicemgrdata.SystemdUnit {
 			units[fields[0]] = state
 		}
 		state.UnitFileState = fields[1]
-		state.Enabled = fields[1] == `enabled` || fields[1] == `enabled-runtime`
-		if state.Description == `` {
+		state.Enabled = strings.EqualFold(fields[1], `enabled`) || strings.EqualFold(fields[1], `enabled-runtime`)
+		if strings.Compare(state.Description, ``) == 0 {
 			state.Description = fields[0]
 		}
 	}
 
 	out := make([]*servicemgrdata.SystemdUnit, 0, len(units))
 	for _, state := range units {
-		if state.Description == `` {
+		if strings.Compare(state.Description, ``) == 0 {
 			state.Description = state.Name
 		}
 		out = append(out, state)
@@ -77,7 +77,7 @@ func systemdFields(line string) []string {
 	line = strings.TrimSpace(line)
 	line = strings.TrimLeft(line, `●*○`)
 	line = strings.TrimSpace(line)
-	if line == `` {
+	if strings.Compare(line, ``) == 0 {
 		return nil
 	}
 	return strings.Fields(line)
@@ -101,7 +101,7 @@ func systemdStateRank(unit *servicemgrdata.SystemdUnit) int {
 
 // systemdActionable 模板 unit / not-found / 含转义字符的 unit 不可操作。
 func systemdActionable(name, loadState string) bool {
-	return loadState != `not-found` &&
+	return !strings.EqualFold(loadState, `not-found`) &&
 		!strings.HasSuffix(name, `@.service`) &&
 		systemdUnitPattern.MatchString(name)
 }

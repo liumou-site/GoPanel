@@ -31,7 +31,7 @@ func buildNetworkCreateOptions(in *NetworkCreateInput) (client.NetworkCreateOpti
 		return client.NetworkCreateOptions{}, fmt.Errorf(`参数不能为空`)
 	}
 	normalizeNetworkCreateInput(in)
-	if in.Name == `` {
+	if strings.Compare(in.Name, ``) == 0 {
 		return client.NetworkCreateOptions{}, fmt.Errorf(`网络名不能为空`)
 	}
 	if len(in.Name) > networkNameMaxLen || !networkNamePattern.MatchString(in.Name) {
@@ -72,7 +72,7 @@ func (in *NetworkCreateInput) ipv6Enabled() bool {
 func normalizeNetworkCreateInput(in *NetworkCreateInput) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Driver = strings.TrimSpace(in.Driver)
-	if in.Driver == `` {
+	if strings.Compare(in.Driver, ``) == 0 {
 		in.Driver = `bridge`
 	}
 	in.Driver = strings.ToLower(in.Driver)
@@ -83,10 +83,10 @@ func normalizeNetworkCreateInput(in *NetworkCreateInput) {
 	in.Options = dropEmptyKV(in.Options)
 	in.Labels = dropEmptyKV(in.Labels)
 	// 勾选了协议却只填网关没填子网：网关无处可依，直接清掉避免误导
-	if in.IPv4Subnet == `` {
+	if strings.Compare(in.IPv4Subnet, ``) == 0 {
 		in.IPv4Gateway = ``
 	}
-	if in.IPv6Subnet == `` {
+	if strings.Compare(in.IPv6Subnet, ``) == 0 {
 		in.IPv6Gateway = ``
 	}
 }
@@ -95,14 +95,14 @@ func normalizeNetworkCreateInput(in *NetworkCreateInput) {
 // 由 Docker 自动分配）。校验子网 / 网关的地址族必须与所属协议一致。
 func buildIPAM(in *NetworkCreateInput) (*network.IPAM, error) {
 	cfg := []network.IPAMConfig{}
-	if in.ipv4Enabled() && in.IPv4Subnet != `` {
+	if in.ipv4Enabled() && strings.Compare(in.IPv4Subnet, ``) != 0 {
 		sub, gw, err := parseSubnet(`IPv4`, in.IPv4Subnet, in.IPv4Gateway, false)
 		if err != nil {
 			return nil, err
 		}
 		cfg = append(cfg, network.IPAMConfig{Subnet: sub, Gateway: gw})
 	}
-	if in.ipv6Enabled() && in.IPv6Subnet != `` {
+	if in.ipv6Enabled() && strings.Compare(in.IPv6Subnet, ``) != 0 {
 		sub, gw, err := parseSubnet(`IPv6`, in.IPv6Subnet, in.IPv6Gateway, true)
 		if err != nil {
 			return nil, err
@@ -143,7 +143,7 @@ func parseSubnet(label, subnet, gateway string, wantV6 bool) (netip.Prefix, neti
 	if prefix.Addr().Is6() != wantV6 {
 		return netip.Prefix{}, netip.Addr{}, fmt.Errorf(`%s 子网地址族不匹配: %s`, label, subnet)
 	}
-	if gateway == `` {
+	if strings.Compare(gateway, ``) == 0 {
 		return prefix.Masked(), netip.Addr{}, nil
 	}
 	addr, err := netip.ParseAddr(gateway)
@@ -181,16 +181,16 @@ func parseSubnetPrefix(subnet string, wantV6 bool) (netip.Prefix, error) {
 func buildEndpointSettings(in *NetworkConnectInput) (*network.EndpointSettings, error) {
 	aliases := nonEmptyStrings(in.Aliases)
 	var ipam *network.EndpointIPAMConfig
-	if in.IPv4Address != `` || in.IPv6Address != `` {
+	if strings.Compare(in.IPv4Address, ``) != 0 || strings.Compare(in.IPv6Address, ``) != 0 {
 		ipam = &network.EndpointIPAMConfig{}
-		if in.IPv4Address != `` {
+		if strings.Compare(in.IPv4Address, ``) != 0 {
 			addr, err := netip.ParseAddr(strings.TrimSpace(in.IPv4Address))
 			if err != nil || addr.Is6() {
 				return nil, fmt.Errorf(`IPv4 地址不合法: %s`, in.IPv4Address)
 			}
 			ipam.IPv4Address = addr
 		}
-		if in.IPv6Address != `` {
+		if strings.Compare(in.IPv6Address, ``) != 0 {
 			addr, err := netip.ParseAddr(strings.TrimSpace(in.IPv6Address))
 			if err != nil || !addr.Is6() {
 				return nil, fmt.Errorf(`IPv6 地址不合法: %s`, in.IPv6Address)

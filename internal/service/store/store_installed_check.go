@@ -12,6 +12,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -123,10 +124,10 @@ func (s *StoreService) checkInstalledUpdate(inst *storedata.Installed) bool {
 			return false
 		}
 		meta := storePackageReadMeta(inst.WorkDir)
-		if meta.Name == `` {
+		if strings.Compare(meta.Name, ``) == 0 {
 			meta.Name = spec.Package.Name
 		}
-		if meta.Format == `` {
+		if strings.Compare(meta.Format, ``) == 0 {
 			meta.Format, _ = storePackageSelectFormat(spec.Package.Types)
 		}
 		storePackageCurrentVersion(meta.Format, meta.Name)

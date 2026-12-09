@@ -57,7 +57,7 @@ type Target struct {
 
 // TargetKey 目标唯一键（kind + 运行形态 + 容器名）。
 func (t *Target) TargetKey() string {
-	if t.RunMode == servicemgrdata.ModeDocker {
+	if strings.Compare(t.RunMode, servicemgrdata.ModeDocker) == 0 {
 		return t.Kind + `@docker:` + t.Container
 	}
 	return t.Kind + `@native`
@@ -97,7 +97,7 @@ func ResolveTarget(key string) *Target {
 		t = nativeTarget(kind)
 	case servicemgrdata.ModeDocker:
 		t = dockerTarget(kind)
-		if container != `` {
+		if strings.Compare(container, ``) != 0 {
 			t = dockerTargetWithSelection(kind, container)
 		}
 	}
@@ -128,7 +128,7 @@ func nativeTarget(kind string) *Target {
 	}
 	t.ConfDir = nativeConfDir(kind)
 	t.LogicalDir = t.ConfDir
-	if t.ConfDir != `` {
+	if strings.Compare(t.ConfDir, ``) != 0 {
 		t.Writable = dirWritable(t.ConfDir)
 		t.Warning = nginxIncludeWarning(kind, t.ConfDir)
 		t.PanelSitesDir = detectPanelSitesDir(t.ConfDir)
@@ -161,14 +161,14 @@ func dockerTargetWithSelection(kind, containerID string) *Target {
 		t.Mounts = st.Container.Mounts
 	}
 	t.Version = st.Version
-	if st.RunMode != servicemgrdata.ModeDocker || st.Config == nil || t.Container == `` {
+	if strings.Compare(st.RunMode, servicemgrdata.ModeDocker) != 0 || st.Config == nil || strings.Compare(t.Container, ``) == 0 {
 		// 服务以原生方式运行（无容器形态目标）
 		t.Installed = false
 		return t
 	}
 	// 站点配置目录：取首个有宿主机映射且存在的候选
 	for _, dir := range st.Config.SiteDirs {
-		if dir.HostPath == `` {
+		if strings.Compare(dir.HostPath, ``) == 0 {
 			continue
 		}
 		if info, err := os.Stat(dir.HostPath); err == nil && info.IsDir() {
@@ -177,14 +177,14 @@ func dockerTargetWithSelection(kind, containerID string) *Target {
 			break
 		}
 	}
-	if t.ConfDir == `` && len(st.Config.SiteDirs) > 0 {
+	if strings.Compare(t.ConfDir, ``) == 0 && len(st.Config.SiteDirs) > 0 {
 		t.Warning = `容器未挂载站点配置目录（` + strings.Join(siteDirPaths(st.Config.SiteDirs), `、`) +
 			`），请在编排中挂载后重试`
 	}
-	if t.ConfDir != `` {
+	if strings.Compare(t.ConfDir, ``) != 0 {
 		t.Writable = dirWritable(t.ConfDir)
 		t.PanelSitesDir = detectPanelSitesDir(t.ConfDir)
-		if t.PanelSitesDir != `` && st.Container != nil {
+		if strings.Compare(t.PanelSitesDir, ``) != 0 && st.Container != nil {
 			t.PanelSitesLogical = hostToLogical(st.Container.Mounts, t.PanelSitesDir)
 		}
 	}
@@ -194,7 +194,7 @@ func dockerTargetWithSelection(kind, containerID string) *Target {
 // nativeConfDir 原生安装的站点配置目录（清单候选中首个存在的，回退面板配置路径）。
 func nativeConfDir(kind string) string {
 	for _, entry := range servicemgr.Catalog() {
-		if entry.Name != kind {
+		if strings.Compare(entry.Name, kind) != 0 {
 			continue
 		}
 		for _, dir := range entry.SiteDirs {

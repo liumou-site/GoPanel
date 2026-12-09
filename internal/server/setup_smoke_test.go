@@ -6,11 +6,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -28,6 +30,7 @@ func TestSetupThenLogin(t *testing.T) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -80,7 +83,7 @@ func TestSetupThenLogin(t *testing.T) {
 	}
 
 	// 登录成功（新契约：SM2 密文）
-	if cookie, token := newLoginSession(t, s.Engine, "admin", "admin123"); cookie == "" || token == "" {
+	if cookie, token := newLoginSession(t, s.Engine, "admin", "admin123"); strings.Compare(cookie, "") == 0 || strings.Compare(token, "") == 0 {
 		t.Fatalf("安装后登录应返回 cookie 与 token")
 	}
 }

@@ -11,7 +11,7 @@ import (
 
 func handleContainerSub(w http.ResponseWriter, r *http.Request, rest string) {
 	parts := strings.SplitN(strings.Trim(rest, `/`), `/`, 2)
-	if len(parts) == 0 || parts[0] == `` {
+	if len(parts) == 0 || strings.Compare(parts[0], ``) == 0 {
 		writeDockerError(w, http.StatusNotFound, `容器名不能为空`)
 		return
 	}
@@ -33,7 +33,7 @@ func handleContainerSub(w http.ResponseWriter, r *http.Request, rest string) {
 	if len(parts) == 2 {
 		action = parts[1]
 	}
-	if r.Method == http.MethodDelete && action == `` {
+	if strings.Compare(r.Method, http.MethodDelete) == 0 && strings.Compare(action, ``) == 0 {
 		handleRemove(w, r, name)
 		return
 	}
@@ -81,7 +81,7 @@ func handleInspect(w http.ResponseWriter, name string) {
 
 func handleStart(w http.ResponseWriter, name string) {
 	status, _, _, _ := containerState(name)
-	if status == `running` {
+	if strings.EqualFold(status, `running`) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -94,7 +94,7 @@ func handleStart(w http.ResponseWriter, name string) {
 
 func stopArg(r *http.Request) (int, []string) {
 	timeout := 10
-	if v := r.URL.Query().Get(`t`); v != `` {
+	if v := r.URL.Query().Get(`t`); strings.Compare(v, ``) != 0 {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			timeout = n
 		}
@@ -104,7 +104,7 @@ func stopArg(r *http.Request) (int, []string) {
 
 func handleStop(w http.ResponseWriter, r *http.Request, name string) {
 	status, _, _, _ := containerState(name)
-	if status == `exited` {
+	if strings.EqualFold(status, `exited`) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -119,9 +119,8 @@ func handleStop(w http.ResponseWriter, r *http.Request, name string) {
 
 func handleRestart(w http.ResponseWriter, r *http.Request, name string) {
 	timeout, timeoutArgs := stopArg(r)
-	if _, err := runLXCTimeout(`stop`, time.Duration(timeout+15)*time.Second, append([]string{`-n`, name}, timeoutArgs...)...); err != nil {
-		// 容器可能已经停止，忽略 stop 的 “not running” 报错后继续启动。
-	}
+	// 容器可能已经停止，忽略 stop 的 “not running” 报错后继续启动。
+	_, _ = runLXCTimeout(`stop`, time.Duration(timeout+15)*time.Second, append([]string{`-n`, name}, timeoutArgs...)...)
 	if _, err := runLXCTimeout(`start`, 60*time.Second, `-n`, name, `-d`); err != nil {
 		writeDockerError(w, http.StatusInternalServerError, `重启 LXC 容器失败: `+err.Error())
 		return
@@ -162,7 +161,7 @@ func handleRename(w http.ResponseWriter, r *http.Request, name string) {
 		return
 	}
 	newName := strings.TrimSpace(body.Name)
-	if newName == `` {
+	if strings.Compare(newName, ``) == 0 {
 		writeDockerError(w, http.StatusBadRequest, `新容器名不能为空`)
 		return
 	}
@@ -186,7 +185,7 @@ func handleRename(w http.ResponseWriter, r *http.Request, name string) {
 
 func handleRemove(w http.ResponseWriter, r *http.Request, name string) {
 	args := []string{`-n`, name}
-	if r.URL.Query().Get(`force`) == `1` || r.URL.Query().Get(`force`) == `true` {
+	if strings.Compare(r.URL.Query().Get(`force`), `1`) == 0 || strings.Compare(r.URL.Query().Get(`force`), `true`) == 0 {
 		args = append(args, `-f`)
 	}
 	if _, err := runLXCTimeout(`destroy`, 120*time.Second, args...); err != nil {

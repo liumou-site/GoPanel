@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -27,20 +28,20 @@ func newTestDir(t *testing.T) string {
 func TestFileName(t *testing.T) {
 	got := FileName(`3f2b1a4c-1111-2222-3333-444455556666`, `docker`)
 	want := `3f2b1a4c-1111-2222-3333-444455556666_docker.task`
-	if got != want {
+	if strings.Compare(got, want) != 0 {
 		t.Fatalf(`命名不符: got %q want %q`, got, want)
 	}
 	// 恶意输入（路径分隔符 / 上跳）必须被压平为单层文件名
 	for _, id := range []string{`../../etc/passwd`, `a/b`, `..`, ``} {
 		name := FileName(id, `docker`)
-		if filepath.Base(name) != name {
+		if strings.Compare(filepath.Base(name), name) != 0 {
 			t.Fatalf(`ID %q 生成的 %q 不是单层文件名`, id, name)
 		}
-		if filepath.Ext(name) != FileSuffix {
+		if strings.Compare(filepath.Ext(name), FileSuffix) != 0 {
 			t.Fatalf(`ID %q 生成的文件缺后缀: %q`, id, name)
 		}
 	}
-	if name := FileName(`id`, `../upgrade`); filepath.Base(name) != name {
+	if name := FileName(`id`, `../upgrade`); strings.Compare(filepath.Base(name), name) != 0 {
 		t.Fatalf(`类型里的分隔符未被过滤: %q`, name)
 	}
 }
@@ -49,7 +50,7 @@ func TestFileName(t *testing.T) {
 func TestWriteRead(t *testing.T) {
 	newTestDir(t)
 	id, typ := `aaaabbbb-cccc-dddd-eeee-ffff00001111`, `docker`
-	if Read(id, typ, 0) != `` {
+	if strings.Compare(Read(id, typ, 0), ``) != 0 {
 		t.Fatal(`文件不存在时应返回空串而不是报错`)
 	}
 	for i := 0; i < 3; i++ {

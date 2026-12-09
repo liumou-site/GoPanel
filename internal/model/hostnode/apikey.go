@@ -22,7 +22,7 @@ func ParseAPIKeyNode(apiKey string) string {
 		return ``
 	}
 	parts := strings.Split(rest, `_`)
-	if len(parts) != apiKeySegments || parts[0] == `` || parts[1] == `` {
+	if len(parts) != apiKeySegments || strings.Compare(parts[0], ``) == 0 || strings.Compare(parts[1], ``) == 0 {
 		return ``
 	}
 	return parts[0]

@@ -96,7 +96,7 @@ func (s *Service) Resolve(uuid string) (*Target, error) {
 		return nil, err
 	}
 	parsed, err := url.Parse(strings.TrimSpace(access.Address))
-	if err != nil || parsed.Host == `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 {
 		return nil, errInvalidAddress
 	}
 	return &Target{Uuid: uuid, Scheme: parsed.Scheme, Host: parsed.Host, ApiKey: access.ApiKey}, nil
@@ -197,7 +197,7 @@ func NewTunnelProxy(conn *nodetunnelsvc.Conn, agentPath string, onError func(htt
 // AgentPath 归一化 agent 侧路径：空路径回退为根，且保证以 `/` 开头。
 func AgentPath(path string) string {
 	path = strings.TrimSpace(path)
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return `/`
 	}
 	if !strings.HasPrefix(path, `/`) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 )
@@ -18,7 +19,7 @@ type Resolved struct {
 // ResolveFile 解析「必须是普通文件」的相对路径（下载接口使用）。
 func (s *Service) ResolveFile(rel string) (string, error) {
 	clean := filedata.NormalizePath(rel)
-	if clean == `` {
+	if strings.Compare(clean, ``) == 0 {
 		return ``, fmt.Errorf(`请指定文件路径`)
 	}
 	abs, err := s.Resolve(clean)
@@ -48,7 +49,7 @@ func (s *Service) ResolveMany(paths []string) ([]Resolved, error) {
 			return nil, fmt.Errorf(`路径不存在: %s`, displayPath(clean))
 		}
 		name := clean
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			name = filepath.Base(abs)
 		}
 		out = append(out, Resolved{Rel: name, Abs: abs})

@@ -28,7 +28,7 @@ func parseFstab(text string) []*fstabEntry {
 	entries := make([]*fstabEntry, 0, 8)
 	for idx, raw := range strings.Split(text, "\n") {
 		line := strings.TrimSpace(raw)
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		fields := strings.Fields(line)
@@ -68,7 +68,7 @@ func mountPointSet(entries []*fstabEntry) map[string]*fstabEntry {
 // 并折叠重复斜杠，避免 /data 与 /data/ 被判成两个不同挂载点。
 func normalizeMount(path string) string {
 	p := strings.TrimSpace(path)
-	if p == `` {
+	if strings.Compare(p, ``) == 0 {
 		return p
 	}
 	for strings.Contains(p, `//`) {
@@ -76,7 +76,7 @@ func normalizeMount(path string) string {
 	}
 	if len(p) > 1 {
 		p = strings.TrimRight(p, `/`)
-		if p == `` {
+		if strings.Compare(p, ``) == 0 {
 			return `/`
 		}
 	}

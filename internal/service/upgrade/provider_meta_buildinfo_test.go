@@ -38,7 +38,7 @@ func TestCheckDevUsesBuildInfoTime(t *testing.T) {
 	if info.HasUpdate {
 		t.Fatalf("同一构建时间不应提示更新，message=%q", info.Message)
 	}
-	if info.TimeSource != timeSourceBuildInfo {
+	if strings.Compare(info.TimeSource, timeSourceBuildInfo) != 0 {
 		t.Fatalf("时间来源应为 build_info，实际 %q", info.TimeSource)
 	}
 
@@ -60,7 +60,7 @@ func TestCheckDevFallsBackToUploadTimeWithoutBuildInfo(t *testing.T) {
 	if !info.HasUpdate {
 		t.Fatalf("无构建时间附件时按上传时间判断，message=%q", info.Message)
 	}
-	if info.TimeSource != timeSourceAsset {
+	if strings.Compare(info.TimeSource, timeSourceAsset) != 0 {
 		t.Fatalf("时间来源应为 asset，实际 %q", info.TimeSource)
 	}
 }
@@ -91,10 +91,10 @@ func TestCheckDevUsesBuildBaseVersion(t *testing.T) {
 	srv := buildInfoVersionServer(t, releaseBody, buildAt, "v0.11.31\n")
 
 	info := devCheckService(t, srv.URL, buildAt).Check()
-	if info.LatestVersion != `0.11.31` {
+	if strings.Compare(info.LatestVersion, `0.11.31`) != 0 {
 		t.Fatalf("LatestVersion 应为实际版本 0.11.31，实际 %q", info.LatestVersion)
 	}
-	if info.LatestTag != devReleaseTag {
+	if strings.Compare(info.LatestTag, devReleaseTag) != 0 {
 		t.Fatalf("发布标签应保持 dev，实际 %q", info.LatestTag)
 	}
 }
@@ -120,7 +120,7 @@ func TestFetchDevBuildBaseVersion(t *testing.T) {
 
 	for _, c := range []string{`ok`, `prefixed`} {
 		got, ok := fetchDevBuildBaseVersion(srv.URL + `?case=` + c)
-		if !ok || got != `0.11.31` {
+		if !ok || strings.Compare(got, `0.11.31`) != 0 {
 			t.Fatalf("%s 场景应归一化为 0.11.31，实际 ok=%v version=%q", c, ok, got)
 		}
 	}

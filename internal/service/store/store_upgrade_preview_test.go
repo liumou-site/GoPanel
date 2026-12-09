@@ -21,15 +21,15 @@ func TestStoreAppUpgradeTarget(t *testing.T) {
 	}, nil)
 
 	tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `v0.4.1`, StoreTypeBinary)
-	if !ok || tag != `v0.4.2` {
+	if !ok || strings.Compare(tag, `v0.4.2`) != 0 {
 		t.Fatalf(`应返回平台最新 tag: tag=%q ok=%v`, tag, ok)
 	}
 	// 当前版本已是最新：没有目标 tag
-	if tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `v0.4.2`, StoreTypeBinary); ok || tag != `` {
+	if tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `v0.4.2`, StoreTypeBinary); ok || strings.Compare(tag, ``) != 0 {
 		t.Fatalf(`已是最新版本时不应给出目标: tag=%q ok=%v`, tag, ok)
 	}
 	// 滚动标签（dev）不参与版本比较
-	if tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `dev`, StoreTypeBinary); ok || tag != `` {
+	if tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `dev`, StoreTypeBinary); ok || strings.Compare(tag, ``) != 0 {
 		t.Fatalf(`滚动标签不应提示升级: tag=%q ok=%v`, tag, ok)
 	}
 }
@@ -50,7 +50,7 @@ func TestStoreTargetReleaseChannel(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			name, label := storeTargetReleaseChannel(spec, c.tag, c.prerelease)
-			if name != c.want || label != c.wantLabel {
+			if strings.Compare(name, c.want) != 0 || strings.Compare(label, c.wantLabel) != 0 {
 				t.Fatalf(`通道判定不符: %s/%s`, name, label)
 			}
 		})
@@ -69,10 +69,10 @@ func TestFillStoreUpgradeTarget(t *testing.T) {
 		}, nil)
 		out := &storedata.UpgradePreview{}
 		fillStoreUpgradeTarget(out, app, spec, `v0.4.3`)
-		if out.TargetChannel != StoreReleaseChannelPrerelease || out.TargetChannelLabel != `预发布` {
+		if strings.Compare(out.TargetChannel, StoreReleaseChannelPrerelease) != 0 || strings.Compare(out.TargetChannelLabel, `预发布`) != 0 {
 			t.Fatalf(`预发布通道未生效: %s/%s`, out.TargetChannel, out.TargetChannelLabel)
 		}
-		if out.ReleaseNotes != `### 变更\n- 修复` || out.TargetPublishedAt != 1763000000 || out.Warning != `` {
+		if strings.Compare(out.ReleaseNotes, `### 变更\n- 修复`) != 0 || out.TargetPublishedAt != 1763000000 || strings.Compare(out.Warning, ``) != 0 {
 			t.Fatalf(`发布信息填充异常: %+v`, out)
 		}
 	})
@@ -81,10 +81,10 @@ func TestFillStoreUpgradeTarget(t *testing.T) {
 		stubReleaseMeta(t, &storeReleaseMeta{Tag: `v0.4.4`, URL: `https://example.com/releases`}, nil)
 		out := &storedata.UpgradePreview{}
 		fillStoreUpgradeTarget(out, app, spec, `v0.4.4`)
-		if out.Warning != `该版本未提供发布说明` || out.ReleaseURL == `` {
+		if strings.Compare(out.Warning, `该版本未提供发布说明`) != 0 || strings.Compare(out.ReleaseURL, ``) == 0 {
 			t.Fatalf(`无发布说明时应降级提示: %+v`, out)
 		}
-		if out.TargetChannel != StoreReleaseChannelStable {
+		if strings.Compare(out.TargetChannel, StoreReleaseChannelStable) != 0 {
 			t.Fatalf(`无 Release 记录时应按正式版: %s`, out.TargetChannel)
 		}
 	})
@@ -149,7 +149,7 @@ ExecStart=${BINARY}
 	}
 	view := &storedata.InstalledView{Ident: `sshfs-go`, Version: `v0.4.0`, Type: `binary`, WorkDir: workDir}
 	task := (&StoreService{}).fillInstalledVersionInfo(view, app)
-	if view.CurrentVersion != `v0.4.2` || view.CurrentVersionSource != `probe` {
+	if strings.Compare(view.CurrentVersion, `v0.4.2`) != 0 || strings.Compare(view.CurrentVersionSource, `probe`) != 0 {
 		t.Fatalf(`应以探测版本为准: %+v`, view)
 	}
 	if view.Upgradable {
@@ -168,7 +168,7 @@ ExecStart=${BINARY}
 	stubBinaryVersionRunner(t, gcsexec.Result{Output: `sshfs-go v0.4.1`})
 	view2 := &storedata.InstalledView{Ident: `sshfs-go`, Version: `v0.3.0`, Type: `binary`, WorkDir: workDir2}
 	task2 := (&StoreService{}).fillInstalledVersionInfo(view2, app)
-	if !view2.Upgradable || view2.TargetTag != `v0.4.2` {
+	if !view2.Upgradable || strings.Compare(view2.TargetTag, `v0.4.2`) != 0 {
 		t.Fatalf(`探测版本落后应可升级: %+v`, view2)
 	}
 	if task2 == nil {

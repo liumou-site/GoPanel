@@ -31,6 +31,7 @@ import type {
 import { reportError } from "@/utils/error";
 import EngineCandidateList from "./EngineCandidateList";
 import EngineDisplaySelect from "./EngineDisplaySelect";
+import UserEngineSection from "./UserEngineSection";
 
 const ENDPOINTS: Record<ContainerEngineKind, string> = {
   docker: "unix:///var/run/docker.sock",
@@ -277,6 +278,10 @@ export default function EngineTab({
           </Space>
         </Form.Item>
       </Form>
+      <UserEngineSection
+        engines={overview?.user_engines ?? []}
+        onChanged={() => void load()}
+      />
       <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
         优先级：DOCKER_HOST 环境变量 &gt; 此处保存的设置 &gt; config.toml 的
         [container_engine] 默认值。 Kiri 的镜像源与不安全仓库可在「容器管理 →

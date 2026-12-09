@@ -36,7 +36,7 @@ func TestImageNotFoundKeepsCause(t *testing.T) {
 	err := berrors.Wrap(berrors.CodeDockerImageNotFound,
 		`镜像 x 本地不存在且拉取失败，请检查镜像名是否正确`, cause)
 
-	if got := berrors.CodeOf(err); got != berrors.CodeDockerImageNotFound {
+	if got := berrors.CodeOf(err); strings.Compare(string(got), string(berrors.CodeDockerImageNotFound)) != 0 {
 		t.Fatalf(`错误码 = %q`, got)
 	}
 	if !errors.Is(err, cause) {

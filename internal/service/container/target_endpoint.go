@@ -26,7 +26,7 @@ type EngineTarget struct {
 
 // Label 目标引擎展示名（系统级 Kiri 标注为共享 daemon，避免误解成某个用户）。
 func (t EngineTarget) Label() string {
-	if t.Kind == `kiri` && (t.Owner == `` || t.Owner == `root`) {
+	if strings.EqualFold(t.Kind, `kiri`) && (strings.Compare(t.Owner, ``) == 0 || strings.Compare(t.Owner, `root`) == 0) {
 		return `Kiri（系统共享）`
 	}
 	return containersettings.CandidateLabel(t.Kind, t.Owner)
@@ -36,7 +36,7 @@ func (t EngineTarget) Label() string {
 // 留空则沿用当前默认引擎。显式端点不允许绕过检测直接连任意 socket。
 func resolveEngineTarget(requested string) (EngineTarget, error) {
 	clean := strings.TrimSpace(requested)
-	if clean == `` {
+	if strings.Compare(clean, ``) == 0 {
 		endpoint, kind, err := ResolveEndpoint()
 		if err != nil {
 			return EngineTarget{}, err
@@ -51,10 +51,10 @@ func resolveEngineTarget(requested string) (EngineTarget, error) {
 	}
 	candidates := availableEnginesFn(containersettings.RuntimeGet().Endpoint)
 	for _, candidate := range candidates {
-		if candidate.Endpoint != normalized {
+		if strings.Compare(candidate.Endpoint, normalized) != 0 {
 			continue
 		}
-		if candidate.RestrictedReason != `` {
+		if strings.Compare(candidate.RestrictedReason, ``) != 0 {
 			return EngineTarget{}, fmt.Errorf(`目标容器引擎不可用：%s`, candidate.RestrictedReason)
 		}
 		if !candidate.Exists || !candidate.Accessible {
@@ -66,11 +66,11 @@ func resolveEngineTarget(requested string) (EngineTarget, error) {
 	}
 	// 给出比“未找到”更具体的原因：端点存在但受限 / 不存在 / 当前用户连不上。
 	for _, candidate := range containersettings.DetectEngines() {
-		if candidate.Endpoint != normalized {
+		if strings.Compare(candidate.Endpoint, normalized) != 0 {
 			continue
 		}
 		switch {
-		case candidate.RestrictedReason != ``:
+		case strings.Compare(candidate.RestrictedReason, ``) != 0:
 			return EngineTarget{}, fmt.Errorf(`目标容器引擎不可用：%s`, candidate.RestrictedReason)
 		case !candidate.Exists:
 			return EngineTarget{}, fmt.Errorf(`目标容器引擎不存在：%s`, normalized)

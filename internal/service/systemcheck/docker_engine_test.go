@@ -13,7 +13,7 @@ import (
 func versionFake(serverVersion string) *probe {
 	p := fakeProbe([]mountEntry{{Device: `/dev/vda1`, Source: `/dev/vda1`, Path: `/`, FSType: `ext4`}})
 	p.Run = func(name string, args ...string) string {
-		if name == `docker` && strings.Join(args, ` `) == `info --format {{.ServerVersion}}` {
+		if strings.Compare(name, `docker`) == 0 && strings.Compare(strings.Join(args, ` `), `info --format {{.ServerVersion}}`) == 0 {
 			return serverVersion
 		}
 		return ``
@@ -42,13 +42,13 @@ func TestDockerVersionItem(t *testing.T) {
 		if item == nil {
 			t.Fatalf("版本 %q 应产出体检项", c.raw)
 		}
-		if item.Category != CategoryDocker || item.Level != c.wantLevel {
+		if strings.Compare(item.Category, CategoryDocker) != 0 || strings.Compare(item.Level, c.wantLevel) != 0 {
 			t.Fatalf("版本 %q 应为 %s/%s，实际 %s/%s", c.raw, CategoryDocker, c.wantLevel, item.Category, item.Level)
 		}
-		if c.needIn != `` && !strings.Contains(item.Detail, c.needIn) {
+		if strings.Compare(c.needIn, ``) != 0 && !strings.Contains(item.Detail, c.needIn) {
 			t.Fatalf("版本 %q 的 Detail 应包含 %q，实际: %s", c.raw, c.needIn, item.Detail)
 		}
-		if c.wantLevel == LevelWarning && !strings.Contains(item.Advice, `26.0`) {
+		if strings.Compare(c.wantLevel, LevelWarning) == 0 && !strings.Contains(item.Advice, `26.0`) {
 			t.Fatalf("版本 %q 的 Advice 应包含升级建议，实际: %s", c.raw, item.Advice)
 		}
 	}

@@ -21,7 +21,7 @@ func (s *Service) Compress(p filedata.CompressParams) (*filedata.TargetResult, e
 		return nil, err
 	}
 	format := filedata.NormalizeArchive(p.Format)
-	if format == `` {
+	if strings.Compare(format, ``) == 0 {
 		format = filedata.ArchiveZip
 	}
 	if !filedata.IsSupportedArchive(format) {
@@ -39,7 +39,7 @@ func (s *Service) Compress(p filedata.CompressParams) (*filedata.TargetResult, e
 	sources := make([]archiveSource, 0, len(p.Paths))
 	for _, item := range p.Paths {
 		rel := filedata.NormalizePath(item)
-		if rel == `` {
+		if strings.Compare(rel, ``) == 0 {
 			return nil, fmt.Errorf(`不允许压缩根目录`)
 		}
 		abs, err := s.Resolve(rel)

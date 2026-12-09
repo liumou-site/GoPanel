@@ -56,7 +56,7 @@ func statsServer(t *testing.T, body string, code int) (string, *int) {
 // TestNormalizeStatIdents 规范化：小写、去空、去重、截断到 200。
 func TestNormalizeStatIdents(t *testing.T) {
 	got := normalizeStatIdents([]string{`Redis`, ` redis `, ``, `MYSQL`, strings.Repeat(`x`, 300)})
-	if len(got) != 3 || got[0] != `redis` || got[1] != `mysql` {
+	if len(got) != 3 || strings.Compare(got[0], `redis`) != 0 || strings.Compare(got[1], `mysql`) != 0 {
 		t.Fatalf("规范化结果不符: %+v", got)
 	}
 	// 标识集合超上限时截断到 200（与统计端接口同口径）
@@ -191,7 +191,7 @@ func TestSortAndFillViewsByInstalls(t *testing.T) {
 		view(`mysql`), // 5（与 redis 同次数，保持相对顺序）
 	}
 	sortViewsByInstalls(views2, map[string]int64{`redis`: 5, `mysql`: 5, `nginx`: 1})
-	if views2[0].Ident != `redis` || views2[1].Ident != `mysql` || views2[2].Ident != `nginx` {
+	if strings.Compare(views2[0].Ident, `redis`) != 0 || strings.Compare(views2[1].Ident, `mysql`) != 0 || strings.Compare(views2[2].Ident, `nginx`) != 0 {
 		t.Fatalf("排序结果不符: %s,%s,%s", views2[0].Ident, views2[1].Ident, views2[2].Ident)
 	}
 	fillViewInstalls(views2, map[string]int64{`redis`: 5, `mysql`: 5, `nginx`: 1})

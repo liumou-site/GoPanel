@@ -29,7 +29,7 @@ func AutoDetectCandidates(serverKind, pathKind string) []string {
 		return []string{`/var/www/html`, `/usr/share/caddy`, `/srv`, filepath.Join(`data`, `www`, `html`)}
 	}
 	// 容错：未识别的服务 + 路径组合按路径类型给出通用候选
-	if pathKind == PathKindConfig {
+	if strings.EqualFold(pathKind, PathKindConfig) {
 		lower := strings.ToLower(strings.TrimSpace(serverKind))
 		return []string{`/etc/` + lower, `/usr/local/etc/` + lower}
 	}

@@ -63,7 +63,7 @@ func HostsSave(lines []settingsdata.HostLine) (*settingsdata.HostsView, error) {
 			build = append(build, serializeHostLine(l))
 		case `raw`:
 			raw := strings.TrimRight(l.Raw, "\r\n")
-			if raw == "" {
+			if strings.Compare(raw, "") == 0 {
 				build = append(build, ``)
 				continue
 			}
@@ -92,7 +92,7 @@ func validateHostEntry(l settingsdata.HostLine) error {
 	}
 	for _, h := range l.Hostnames {
 		h = strings.TrimSpace(h)
-		if h == `` {
+		if strings.Compare(h, ``) == 0 {
 			return fmt.Errorf(`主机名不能为空白项`)
 		}
 		if len(h) > 253 || !hostsNamePattern.MatchString(h) {
@@ -118,7 +118,7 @@ func validHostnames(names []string) bool {
 // parseHostsLine 把一行 /etc/hosts 解析为 HostLine。
 func parseHostsLine(line string) settingsdata.HostLine {
 	trimmed := strings.TrimSpace(line)
-	if trimmed == "" {
+	if strings.Compare(trimmed, "") == 0 {
 		return settingsdata.HostLine{Kind: `raw`, Raw: line}
 	}
 	if strings.HasPrefix(trimmed, `#`) {
@@ -150,7 +150,7 @@ func parseHostsLine(line string) settingsdata.HostLine {
 // serializeHostLine 把解析记录还原为一行 /etc/hosts（禁用 = 行首注释）。
 func serializeHostLine(l settingsdata.HostLine) string {
 	line := strings.TrimSpace(l.IP) + ` ` + strings.Join(l.Hostnames, ` `)
-	if strings.TrimSpace(l.Comment) != `` {
+	if strings.Compare(strings.TrimSpace(l.Comment), ``) != 0 {
 		line += ` # ` + strings.TrimSpace(l.Comment)
 	}
 	if !l.Enabled {

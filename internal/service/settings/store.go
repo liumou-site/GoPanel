@@ -60,7 +60,7 @@ func StoreSettingsGet() *settingsdata.StoreSettings {
 // loadStoreSettings 从 KV 读取配置；无记录 / 解析失败回退默认值。
 func loadStoreSettings() *settingsdata.StoreSettings {
 	raw, ok, err := kvrepo.New().GetValue(storeSettingsKVType, storeSettingsKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return defaultStoreSettings()
 	}
 	cfg := defaultStoreSettings()

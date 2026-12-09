@@ -40,7 +40,7 @@ func parseAuthLog(source, content string) []*sshdata.LoginRecord {
 	var out []*sshdata.LoginRecord
 	for _, line := range strings.Split(content, "\n") {
 		line = strings.TrimRight(line, "\r")
-		if line == `` || !strings.Contains(line, `sshd[`) {
+		if strings.Compare(line, ``) == 0 || !strings.Contains(line, `sshd[`) {
 			continue
 		}
 		m := logPrefixRE.FindStringSubmatch(line)
@@ -122,7 +122,7 @@ func normalizeIP(ip string) string {
 // parseLogTime 解析日志时间前缀（兼容 syslog 与 ISO8601）
 func parseLogTime(prefix string) int64 {
 	prefix = strings.TrimSpace(prefix)
-	if prefix == `` {
+	if strings.Compare(prefix, ``) == 0 {
 		return 0
 	}
 	// syslog：Sep 12 10:00:00 / Sep  2 10:00:00（缺年份，按「不晚于当前时间」推断年份）
@@ -193,7 +193,7 @@ func parseWtmp(content []byte) []*sshdata.LoginRecord {
 		user := cString(rec[44:76])
 		host := cString(rec[76:332])
 		sec := util.ToInt32FromUint32(binary.LittleEndian.Uint32(rec[340:344]))
-		if user == `` {
+		if strings.Compare(user, ``) == 0 {
 			continue
 		}
 		ts := int64(sec)

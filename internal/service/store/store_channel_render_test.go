@@ -5,7 +5,10 @@
 // 展开干净 —— compose 不对 .env 的值做二次插值。
 package service
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestApplyStoreChannelVarsNested 渠道镜像嵌套引用：值里还含 ${} 的变量必须继续展开
 // （ISSUE #90：只展开一层会把 ${TAG} 当字面量写进 .env，compose 对 .env 的值
@@ -45,14 +48,14 @@ image   = "${TAG}"
 	}
 	vars, _ := BuildStoreVars(spec, nil, nil)
 	ApplyStoreChannelVars(spec, ``, vars)
-	if vars[storeVarChannelImage] != `reg.example.com/owner:1.0` {
+	if strings.Compare(vars[storeVarChannelImage], `reg.example.com/owner:1.0`) != 0 {
 		t.Fatalf("嵌套引用未完全展开: %q", vars[storeVarChannelImage])
 	}
 
 	// 用户改镜像源：展开结果跟随
 	vars2, _ := BuildStoreVars(spec, map[string]string{`BASE`: `docker.cnb.cool/owner/repo`}, nil)
 	ApplyStoreChannelVars(spec, ``, vars2)
-	if vars2[storeVarChannelImage] != `docker.cnb.cool/owner/repo:1.0` {
+	if strings.Compare(vars2[storeVarChannelImage], `docker.cnb.cool/owner/repo:1.0`) != 0 {
 		t.Fatalf("切换镜像源后未跟随: %q", vars2[storeVarChannelImage])
 	}
 }
@@ -94,7 +97,7 @@ image   = "${A}"
 	vars, _ := BuildStoreVars(spec, nil, nil)
 	ApplyStoreChannelVars(spec, ``, vars)
 	// 不校验具体结果，只要求调用能返回（无死循环）
-	if vars[storeVarChannelImage] == `` {
+	if strings.Compare(vars[storeVarChannelImage], ``) == 0 {
 		t.Fatal("循环引用不应渲染为空串")
 	}
 }

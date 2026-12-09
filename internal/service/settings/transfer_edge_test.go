@@ -32,20 +32,20 @@ func TestTransferPreviewSkipItems(t *testing.T) {
 	for _, item := range plan.Items {
 		byKey[item.Key] = item
 	}
-	if item := byKey[settingsdata.TransferKeyAccess]; item.Action != settingsdata.TransferActionSkip ||
+	if item := byKey[settingsdata.TransferKeyAccess]; strings.Compare(item.Action, settingsdata.TransferActionSkip) != 0 ||
 		!strings.Contains(item.Reason, `不含此项`) {
 		t.Fatalf("缺项应跳过并说明原因: %+v", item)
 	}
-	if item := byKey[settingsdata.TransferKeyImageMirror]; item.Action != settingsdata.TransferActionSkip ||
+	if item := byKey[settingsdata.TransferKeyImageMirror]; strings.Compare(item.Action, settingsdata.TransferActionSkip) != 0 ||
 		!strings.Contains(item.Reason, `不合法`) {
 		t.Fatalf("非法镜像站应跳过并说明原因: %+v", item)
 	}
-	if item := byKey[settingsdata.TransferKeyLoginBg]; item.Action != settingsdata.TransferActionSkip ||
+	if item := byKey[settingsdata.TransferKeyLoginBg]; strings.Compare(item.Action, settingsdata.TransferActionSkip) != 0 ||
 		!strings.Contains(item.Reason, `背景图`) {
 		t.Fatalf("本机缺少背景图应跳过并说明原因: %+v", item)
 	}
 	// DNS / NTP 仍可导入
-	if item := byKey[settingsdata.TransferKeyDNS]; item.Action != settingsdata.TransferActionUpdate {
+	if item := byKey[settingsdata.TransferKeyDNS]; strings.Compare(item.Action, settingsdata.TransferActionUpdate) != 0 {
 		t.Fatalf("DNS 应仍可导入: %+v", item)
 	}
 

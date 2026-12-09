@@ -44,7 +44,7 @@ func NormalizePullImageOptions(opt PullImageOptions) (PullImageOptions, error) {
 			return PullImageOptions{}, fmt.Errorf(`镜像参数非法（仅字母数字 . _ -）: %q`, part)
 		}
 	}
-	if opt.Variant == `` {
+	if strings.Compare(opt.Variant, ``) == 0 {
 		opt.Variant = `default`
 	}
 	if !validImagePart(opt.Variant) {
@@ -137,21 +137,21 @@ func PullImage(ctx context.Context, opt PullImageOptions) (ImageEntry, error) {
 
 func normalizePullMirror(raw string) (string, string, error) {
 	text := strings.TrimSpace(raw)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		text = `https://mirrors.sdu.edu.cn/lxc-images`
 	}
 	if !strings.Contains(text, `://`) {
 		text = `https://` + text
 	}
 	parsed, err := url.Parse(text)
-	if err != nil || parsed.Host == `` || parsed.User != nil || parsed.RawQuery != `` || parsed.Fragment != `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 || parsed.User != nil || strings.Compare(parsed.RawQuery, ``) != 0 || strings.Compare(parsed.Fragment, ``) != 0 {
 		return ``, ``, fmt.Errorf(`镜像站地址不合法: %s`, raw)
 	}
-	if parsed.Scheme != `https` {
+	if strings.Compare(parsed.Scheme, `https`) != 0 {
 		return ``, ``, fmt.Errorf(`LXC download 模板只支持 HTTPS 镜像站: %s`, raw)
 	}
 	path := strings.TrimRight(parsed.EscapedPath(), `/`)
-	if path == `` || path == `/` {
+	if strings.Compare(path, ``) == 0 || strings.Compare(path, `/`) == 0 {
 		return ``, ``, fmt.Errorf(`镜像站地址需包含路径（如 /lxc-images）: %s`, raw)
 	}
 	host := parsed.Host + path
@@ -194,7 +194,7 @@ func parseIndex(body string) []lxcIndexEntry {
 	out := []lxcIndexEntry{}
 	for _, line := range strings.Split(body, "\n") {
 		fields := strings.Split(strings.TrimSpace(line), `;`)
-		if len(fields) != 6 || fields[5] == `` {
+		if len(fields) != 6 || strings.Compare(fields[5], ``) == 0 {
 			continue
 		}
 		out = append(out, lxcIndexEntry{
@@ -207,8 +207,8 @@ func parseIndex(body string) []lxcIndexEntry {
 
 func findIndexEntry(items []lxcIndexEntry, opt PullImageOptions) (lxcIndexEntry, bool) {
 	for _, item := range items {
-		if item.Dist == opt.Dist && item.Release == opt.Release &&
-			item.Arch == opt.Arch && item.Variant == opt.Variant {
+		if strings.Compare(item.Dist, opt.Dist) == 0 && strings.Compare(item.Release, opt.Release) == 0 &&
+			strings.Compare(item.Arch, opt.Arch) == 0 && strings.Compare(item.Variant, opt.Variant) == 0 {
 			return item, true
 		}
 	}

@@ -40,7 +40,7 @@ func TestIsContainerMissing(t *testing.T) {
 func TestContainerPrecheckCodes(t *testing.T) {
 	missing := berrors.Wrap(berrors.CodeDatabaseContainerNotFound,
 		fmt.Sprintf(`本机容器 %s 不存在，请检查容器名`, `db`), errors.New(`no such container`))
-	if got := berrors.CodeOf(missing); got != berrors.CodeDatabaseContainerNotFound {
+	if got := berrors.CodeOf(missing); strings.Compare(string(got), string(berrors.CodeDatabaseContainerNotFound)) != 0 {
 		t.Fatalf(`不存在应有独立码，得到 %q`, got)
 	}
 	if !strings.Contains(missing.Error(), `容器名`) {
@@ -49,7 +49,7 @@ func TestContainerPrecheckCodes(t *testing.T) {
 
 	stopped := berrors.New(berrors.CodeDatabaseContainerNotRunning,
 		fmt.Sprintf(`本机容器 %s 未运行，请先在容器页启动它`, `db`))
-	if got := berrors.CodeOf(stopped); got != berrors.CodeDatabaseContainerNotRunning {
+	if got := berrors.CodeOf(stopped); strings.Compare(string(got), string(berrors.CodeDatabaseContainerNotRunning)) != 0 {
 		t.Fatalf(`未运行应有独立码，得到 %q`, got)
 	}
 	if !strings.Contains(stopped.Error(), `启动`) {

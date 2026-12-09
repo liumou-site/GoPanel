@@ -101,7 +101,7 @@ const DefaultMetricRange = MetricRange1h
 // 静默换一个区间会让前端图表的横轴与用户选择的标签对不上。
 func ParseMetricRange(value string) (string, time.Duration, bool) {
 	key := strings.ToLower(strings.TrimSpace(value))
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		key = DefaultMetricRange
 	}
 	duration, ok := metricRanges[key]

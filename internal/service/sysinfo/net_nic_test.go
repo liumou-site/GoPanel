@@ -4,6 +4,7 @@ package sysinfo
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -27,10 +28,10 @@ func TestParseNetCounters(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf(`应解析出 2 块非回环网卡，实际 %d: %+v`, len(got), got)
 	}
-	if got[0].name != `enp4s3` || got[0].received != 1000 || got[0].sent != 2000 {
+	if strings.Compare(got[0].name, `enp4s3`) != 0 || got[0].received != 1000 || got[0].sent != 2000 {
 		t.Fatalf(`第一块网卡解析错误: %+v`, got[0])
 	}
-	if got[1].name != `docker0` || got[1].received != 3000 || got[1].sent != 4000 {
+	if strings.Compare(got[1].name, `docker0`) != 0 || got[1].received != 3000 || got[1].sent != 4000 {
 		t.Fatalf(`第二块网卡解析错误: %+v`, got[1])
 	}
 }

@@ -16,7 +16,7 @@ func (nopWriteCloser) Close() error { return nil }
 func castLines(t *testing.T, raw string) []string {
 	t.Helper()
 	trimmed := strings.TrimRight(raw, "\n")
-	if trimmed == `` {
+	if strings.Compare(trimmed, ``) == 0 {
 		return nil
 	}
 	return strings.Split(trimmed, "\n")
@@ -28,7 +28,7 @@ func TestSessionRecorderWritesAsciinemaV2(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建录制器失败: %v", err)
 	}
-	if rec.Path() != "2026-09-22/abc.cast" {
+	if strings.Compare(rec.Path(), "2026-09-22/abc.cast") != 0 {
 		t.Fatalf("录制路径不正确: %q", rec.Path())
 	}
 	rec.WriteOutput([]byte("hello\n"))
@@ -46,10 +46,10 @@ func TestSessionRecorderWritesAsciinemaV2(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[0]), &header); err != nil {
 		t.Fatalf("文件头应可解析: %v", err)
 	}
-	if header.Version != 2 || header.Width != 120 || header.Height != 40 || header.Title != "root@web" {
+	if header.Version != 2 || header.Width != 120 || header.Height != 40 || strings.Compare(header.Title, "root@web") != 0 {
 		t.Fatalf("文件头内容不正确: %+v", header)
 	}
-	if header.Timestamp <= 0 || header.Env[`TERM`] != terminalType {
+	if header.Timestamp <= 0 || strings.Compare(header.Env[`TERM`], terminalType) != 0 {
 		t.Fatalf("文件头应含时间戳与终端类型: %+v", header)
 	}
 
@@ -125,7 +125,7 @@ func TestSessionRecorderNilAndDefaults(t *testing.T) {
 	if err := nilRec.Close(); err != nil {
 		t.Fatalf("nil 录制器关闭应返回 nil: %v", err)
 	}
-	if nilRec.Path() != `` || nilRec.Size() != 0 {
+	if strings.Compare(nilRec.Path(), ``) != 0 || nilRec.Size() != 0 {
 		t.Fatal("nil 录制器应返回零值")
 	}
 }

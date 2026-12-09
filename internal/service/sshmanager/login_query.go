@@ -37,7 +37,7 @@ func (s *Service) systemUsers() []string {
 			continue
 		}
 		shell := fields[6]
-		if strings.HasSuffix(shell, `nologin`) || strings.HasSuffix(shell, `false`) || shell == `` {
+		if strings.HasSuffix(shell, `nologin`) || strings.HasSuffix(shell, `false`) || strings.Compare(shell, ``) == 0 {
 			continue
 		}
 		names = append(names, fields[0])
@@ -72,10 +72,10 @@ func (s *Service) authLogFiles(q *sshdata.LoginQuery) []authLogPath {
 	}
 	out := make([]authLogPath, 0, len(authLogCandidates))
 	for _, c := range authLogCandidates {
-		if only != `` && only != `all` {
+		if strings.Compare(only, ``) != 0 && strings.Compare(only, `all`) != 0 {
 			switch only {
 			case `wtmp`:
-				if c.Source != `wtmp` {
+				if strings.Compare(c.Source, `wtmp`) != 0 {
 					continue
 				}
 			case `secure`:

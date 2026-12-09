@@ -15,7 +15,7 @@ import (
 // 文本增量逐段回传、工具调用分片按轮聚合、token 用量取流末统计。
 func TestStreamChatEino(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != `/chat/completions` {
+		if strings.Compare(r.URL.Path, `/chat/completions`) != 0 {
 			t.Errorf(`请求路径 = %s，期望 /chat/completions`, r.URL.Path)
 		}
 		w.Header().Set(`Content-Type`, `text/event-stream`)
@@ -34,7 +34,7 @@ func TestStreamChatEino(t *testing.T) {
 
 	var deltas []string
 	emit := func(event aidata.StreamEvent) error {
-		if event.Type == `delta` {
+		if strings.Compare(event.Type, `delta`) == 0 {
 			deltas = append(deltas, event.Text)
 		}
 		return nil
@@ -47,14 +47,14 @@ func TestStreamChatEino(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`streamChat 失败：%v`, err)
 	}
-	if answer != `你好` || strings.Join(deltas, ``) != `你好` {
+	if strings.Compare(answer, `你好`) != 0 || strings.Compare(strings.Join(deltas, ``), `你好`) != 0 {
 		t.Fatalf(`回答 = %q，增量 = %v`, answer, deltas)
 	}
 	if len(calls) != 1 {
 		t.Fatalf(`工具调用数 = %d，期望 1`, len(calls))
 	}
-	if calls[0].ID != `call_1` || calls[0].Function.Name != `db_query` ||
-		calls[0].Function.Arguments != `{"sql":"SELECT 1"}` {
+	if strings.Compare(calls[0].ID, `call_1`) != 0 || strings.Compare(calls[0].Function.Name, `db_query`) != 0 ||
+		strings.Compare(calls[0].Function.Arguments, `{"sql":"SELECT 1"}`) != 0 {
 		t.Fatalf(`工具调用 = %+v`, calls[0])
 	}
 	if usage == nil || usage.TotalTokens != 8 {

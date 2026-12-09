@@ -10,6 +10,7 @@ package store
 
 import (
 	"reflect"
+	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -54,7 +55,7 @@ func fillUUID(dest interface{}) {
 // fillOneUUID 给结构体的空 Uuid 字段填充 UUIDv7。
 func fillOneUUID(rv reflect.Value) {
 	field := rv.FieldByName(uuidFieldName)
-	if !field.IsValid() || field.Kind() != reflect.String || field.String() != `` {
+	if !field.IsValid() || field.Kind() != reflect.String || strings.Compare(field.String(), ``) != 0 {
 		return
 	}
 	value, err := uuid.NewV7()

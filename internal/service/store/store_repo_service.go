@@ -57,12 +57,12 @@ func (s *StoreService) fillRepoAppCounts(views []*storedata.RepoView) {
 
 // CreateRepo 新增仓库源并立即同步其内容
 func (s *StoreService) CreateRepo(in *storedata.RepoInput) error {
-	if strings.TrimSpace(in.URL) == `` {
+	if strings.Compare(strings.TrimSpace(in.URL), ``) == 0 {
 		return fmt.Errorf("%w: 仓库地址不能为空", berrors.ErrInvalidInput)
 	}
 	m := repoFromInput(in, nil)
 	m.ApplyDefaults()
-	if m.Official == `` {
+	if strings.Compare(m.Official, ``) == 0 {
 		m.Official = `0`
 	}
 	// 唯一 KEY：应用登记与安装目录的依据。索引（index.toml）声明的 key 优先
@@ -93,7 +93,7 @@ func (s *StoreService) UpdateRepo(id uint, in *storedata.RepoInput) error {
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(in.URL) == `` {
+	if strings.Compare(strings.TrimSpace(in.URL), ``) == 0 {
 		return berrors.ErrInvalidInput
 	}
 	m := repoFromInput(in, current)

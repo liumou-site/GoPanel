@@ -13,6 +13,7 @@ package middleware
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -34,7 +35,7 @@ func OperationLog() gin.HandlerFunc {
 		c.Next()
 		// 路由模板在 c.Next() 之后才有值（gin 先匹配再进 handler）
 		route := c.FullPath()
-		if route == `` {
+		if strings.Compare(route, ``) == 0 {
 			route = c.Request.URL.Path
 		}
 		if operationlog.SkipPath(route) {

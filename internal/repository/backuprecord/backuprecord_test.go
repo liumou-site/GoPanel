@@ -2,6 +2,7 @@ package backuprecord
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
@@ -48,7 +49,7 @@ func TestBackupRecordCRUD(t *testing.T) {
 
 	// GetBy / 不存在
 	got, err := repo.GetBy(rows[0].Id)
-	if err != nil || got.TargetName != "nginx" {
+	if err != nil || strings.Compare(got.TargetName, "nginx") != 0 {
 		t.Fatalf("GetBy 异常: %v %+v", err, got)
 	}
 	if _, err := repo.GetBy(9999); err != berrors.ErrNotFound {
@@ -62,7 +63,7 @@ func TestBackupRecordCRUD(t *testing.T) {
 		t.Fatalf("List 分页异常: rows=%d total=%d err=%v", len(found), total, err)
 	}
 	// 列表不返回 manifest 正文
-	if found[0].Manifest != "" {
+	if strings.Compare(found[0].Manifest, "") != 0 {
 		t.Fatalf("列表不应返回 manifest 正文")
 	}
 
@@ -113,7 +114,7 @@ func TestBackupRecordCRUD(t *testing.T) {
 		t.Fatalf("MarkRunningFailed 失败: %v", err)
 	}
 	marked, _ := repo.GetBy(waiting.Id)
-	if marked.Status != backupdata.StatusFailed || marked.Message != "面板重启" {
+	if strings.Compare(marked.Status, backupdata.StatusFailed) != 0 || strings.Compare(marked.Message, "面板重启") != 0 {
 		t.Fatalf("MarkRunningFailed 未生效: %+v", marked)
 	}
 	running, _ = repo.HasRunningByTarget(backupdata.TargetApp, "nginx")

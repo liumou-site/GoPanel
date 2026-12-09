@@ -23,7 +23,7 @@ func TestFormat(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := Format(c.ip, c.port); got != c.want {
+			if got := Format(c.ip, c.port); strings.Compare(got, c.want) != 0 {
 				t.Fatalf("Format(%q, %d) = %q, want %q", c.ip, c.port, got, c.want)
 			}
 		})
@@ -47,7 +47,7 @@ func TestHostBaseURL(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := HostBaseURL(c.host, c.port); got != c.want {
+			if got := HostBaseURL(c.host, c.port); strings.Compare(got, c.want) != 0 {
 				t.Fatalf("HostBaseURL(%q, %d) = %q, want %q", c.host, c.port, got, c.want)
 			}
 		})
@@ -70,7 +70,7 @@ func TestHostBaseURLProto(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := HostBaseURLProto(c.host, c.port, c.https); got != c.want {
+			if got := HostBaseURLProto(c.host, c.port, c.https); strings.Compare(got, c.want) != 0 {
 				t.Fatalf("HostBaseURLProto(%q, %d, %v) = %q, want %q", c.host, c.port, c.https, got, c.want)
 			}
 		})
@@ -82,7 +82,7 @@ func TestHostBaseURLProto(t *testing.T) {
 // 显式站点地址（域名 / 反代部署）直接返回，网卡 IP 一律不参与
 func TestURLsExplicitSite(t *testing.T) {
 	got := URLs("  https://panel.example.com/  ", 12395)
-	if len(got) != 1 || got[0] != "https://panel.example.com/" {
+	if len(got) != 1 || strings.Compare(got[0], "https://panel.example.com/") != 0 {
 		t.Fatalf("显式站点地址应原样单条返回: %v", got)
 	}
 }
@@ -128,12 +128,12 @@ func TestHostsLoopbackLast(t *testing.T) {
 	if len(hosts) == 0 {
 		t.Fatal("至少应返回回环地址")
 	}
-	if last := hosts[len(hosts)-1]; last != loopback {
+	if last := hosts[len(hosts)-1]; strings.Compare(last, loopback) != 0 {
 		t.Fatalf("回环地址应排在末位，实际末位 %q（全部: %v）", last, hosts)
 	}
 	seen := map[string]bool{}
 	for _, h := range hosts {
-		if h == "" || seen[h] {
+		if strings.Compare(h, "") == 0 || seen[h] {
 			t.Fatalf("地址为空或重复: %q（全部: %v）", h, hosts)
 		}
 		seen[h] = true
@@ -156,7 +156,7 @@ func TestIPv4(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := ipv4(c.addr); got != c.want {
+			if got := ipv4(c.addr); strings.Compare(got, c.want) != 0 {
 				t.Fatalf("ipv4(%v) = %q, want %q", c.addr, got, c.want)
 			}
 		})

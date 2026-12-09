@@ -27,7 +27,7 @@ func (s *StoreService) repoIndexByKey() (map[string]*storedata.Repo, error) {
 	}
 	index := make(map[string]*storedata.Repo, len(list))
 	for _, repo := range list {
-		if repo.Key != `` {
+		if strings.Compare(repo.Key, ``) != 0 {
 			index[repo.Key] = repo
 		}
 		index[repo.URL] = repo
@@ -43,7 +43,7 @@ func (s *StoreService) repoIndexByKey() (map[string]*storedata.Repo, error) {
 // 仓库源数量级很小（个位数），这里直接遍历已启用的仓库源，避免给仓储层多加查询条件。
 func (s *StoreService) repoByKey(key string) *storedata.Repo {
 	key = strings.TrimSpace(key)
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return nil
 	}
 	index, err := s.repoIndexByKey()

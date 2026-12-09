@@ -86,12 +86,12 @@ func NormalizeGithubAccelSettings(cfg *GithubAccelSettings) {
 // NormalizeMirrorAPIURL 只接受 https 且无凭据的节点列表接口；空串表示关闭动态节点。
 func NormalizeMirrorAPIURL(raw string) string {
 	text := strings.TrimSpace(raw)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return ``
 	}
 	parsed, err := url.Parse(text)
-	if err != nil || parsed.Scheme != `https` || parsed.User != nil || parsed.Host == `` ||
-		parsed.RawQuery != `` || parsed.Fragment != `` {
+	if err != nil || strings.Compare(parsed.Scheme, `https`) != 0 || parsed.User != nil || strings.Compare(parsed.Host, ``) == 0 ||
+		strings.Compare(parsed.RawQuery, ``) != 0 || strings.Compare(parsed.Fragment, ``) != 0 {
 		return DefaultMirrorAPIURL
 	}
 	return text
@@ -121,12 +121,12 @@ func NormalizeMirrorPrefixes(items []string) []string {
 // NormalizeMirrorPrefix 把镜像地址归一为 https://host/ 前缀形式。
 func NormalizeMirrorPrefix(raw string) (string, bool) {
 	text := strings.TrimSpace(raw)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return ``, false
 	}
 	parsed, err := url.Parse(text)
-	if err != nil || parsed.Scheme != `https` || parsed.User != nil || parsed.Host == `` ||
-		parsed.RawQuery != `` || parsed.Fragment != `` || parsed.Path != `` && parsed.Path != `/` {
+	if err != nil || strings.Compare(parsed.Scheme, `https`) != 0 || parsed.User != nil || strings.Compare(parsed.Host, ``) == 0 ||
+		strings.Compare(parsed.RawQuery, ``) != 0 || strings.Compare(parsed.Fragment, ``) != 0 || strings.Compare(parsed.Path, ``) != 0 && strings.Compare(parsed.Path, `/`) != 0 {
 		return ``, false
 	}
 	return `https://` + parsed.Host + `/`, true

@@ -106,10 +106,10 @@ func (s *Service) PortsOverview(protocol, keyword string) *PortOverview {
 	keyword = strings.ToLower(strings.TrimSpace(keyword))
 	list := make([]Port, 0, len(all.List))
 	for _, item := range all.List {
-		if protocol != `` && protocol != `all` && !matchProtocol(item, protocol) {
+		if strings.Compare(protocol, ``) != 0 && strings.Compare(protocol, `all`) != 0 && !matchProtocol(item, protocol) {
 			continue
 		}
-		if keyword != `` && !matchPortKeyword(item, keyword) {
+		if strings.Compare(keyword, ``) != 0 && !matchPortKeyword(item, keyword) {
 			continue
 		}
 		list = append(list, item)
@@ -153,7 +153,7 @@ func buildPortStats(list []Port, collectedAt int64) *PortStats {
 		case ProtocolUDP, ProtocolUDP6:
 			stats.UDP++
 		}
-		if item.Family == FamilyIPv6 {
+		if strings.Compare(item.Family, FamilyIPv6) == 0 {
 			stats.IPv6++
 		} else {
 			stats.IPv4++
@@ -169,12 +169,12 @@ func buildPortStats(list []Port, collectedAt int64) *PortStats {
 
 // matchProtocol 协议筛选：tcp / udp 同时匹配对应的 IPv4 与 IPv6 监听项
 func matchProtocol(item Port, protocol string) bool {
-	if item.Protocol == protocol {
+	if strings.Compare(item.Protocol, protocol) == 0 {
 		return true
 	}
 	switch protocol {
 	case ProtocolTCP, ProtocolUDP:
-		return strings.TrimSuffix(item.Protocol, `6`) == protocol
+		return strings.Compare(strings.TrimSuffix(item.Protocol, `6`), protocol) == 0
 	}
 	return false
 }

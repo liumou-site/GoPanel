@@ -33,7 +33,7 @@ func TestCheckSwap(t *testing.T) {
 	}
 	for _, c := range cases {
 		item := singleItem(t, checkSwap(filesProbe(c.files)))
-		if item.Level != c.want || item.Category != CategorySystem {
+		if strings.Compare(item.Level, c.want) != 0 || strings.Compare(item.Category, CategorySystem) != 0 {
 			t.Fatalf(`%s：期望 %s/%s，实际 %s/%s`, c.name, c.want, CategorySystem, item.Level, item.Category)
 		}
 	}
@@ -43,7 +43,7 @@ func TestCheckSwapWithDetailTotal(t *testing.T) {
 	// 2 GiB swap（单位 kB）：总量应出现在 Detail 里
 	p := filesProbe(map[string]string{`/proc/swaps`: "Filename Type Size Used Priority\n/swapfile file 2097152 0 -2\n"})
 	item := singleItem(t, checkSwap(p))
-	if item.Detail == `` || !strings.Contains(item.Detail, `2.0 GB`) {
+	if strings.Compare(item.Detail, ``) == 0 || !strings.Contains(item.Detail, `2.0 GB`) {
 		t.Fatalf(`Detail 应报出 swap 总量，实际 %q`, item.Detail)
 	}
 }
@@ -62,18 +62,18 @@ func TestCheckTimeSync(t *testing.T) {
 	}
 	for _, c := range cases {
 		outputs := map[string]string{}
-		if c.out != `` {
+		if strings.Compare(c.out, ``) != 0 {
 			outputs[`timedatectl show`] = c.out
 		}
 		items := checkTimeSync(withRun(filesProbe(nil), outputs))
-		if c.want == `` {
+		if strings.Compare(c.want, ``) == 0 {
 			if len(items) != 0 {
 				t.Fatalf(`%s：不应产出体检项，实际 %+v`, c.name, items[0])
 			}
 			continue
 		}
 		item := singleItem(t, items)
-		if item.Level != c.want {
+		if strings.Compare(item.Level, c.want) != 0 {
 			t.Fatalf(`%s：期望 %s，实际 %s`, c.name, c.want, item.Level)
 		}
 	}
@@ -92,7 +92,7 @@ func TestCheckCoreDump(t *testing.T) {
 	for _, c := range cases {
 		p := filesProbe(map[string]string{`/proc/sys/kernel/core_pattern`: c.pattern + "\n"})
 		item := singleItem(t, checkCoreDump(p))
-		if item.Level != c.want {
+		if strings.Compare(item.Level, c.want) != 0 {
 			t.Fatalf(`%s：期望 %s，实际 %s`, c.name, c.want, item.Level)
 		}
 	}
@@ -129,7 +129,7 @@ func TestCheckTempDirs(t *testing.T) {
 	for _, c := range cases {
 		p := fixedStatfs(filesProbe(nil), c.stat)
 		item := singleItem(t, checkTempDirs(p, c.mounts))
-		if item.Level != c.want {
+		if strings.Compare(item.Level, c.want) != 0 {
 			t.Fatalf(`%s：期望 %s，实际 %s`, c.name, c.want, item.Level)
 		}
 	}
@@ -137,10 +137,10 @@ func TestCheckTempDirs(t *testing.T) {
 
 func TestLongestMount(t *testing.T) {
 	mounts := []mountEntry{{Path: `/`}, {Path: `/var/`}, {Path: `/varia`}}
-	if m, ok := longestMount(mounts, `/var/tmp`); !ok || m.Path != `/var/` {
+	if m, ok := longestMount(mounts, `/var/tmp`); !ok || strings.Compare(m.Path, `/var/`) != 0 {
 		t.Fatalf(`/var/tmp 应归属 /var/，实际 %+v ok=%v`, m, ok)
 	}
-	if m, ok := longestMount(mounts, `/varia/tmp`); !ok || m.Path != `/varia` {
+	if m, ok := longestMount(mounts, `/varia/tmp`); !ok || strings.Compare(m.Path, `/varia`) != 0 {
 		t.Fatalf(`/varia/tmp 应归属 /varia，实际 %+v ok=%v`, m, ok)
 	}
 	if isIndependentMount(mounts, `/tmp`) {
@@ -172,7 +172,7 @@ func TestCheckResolv(t *testing.T) {
 		p := withRun(filesProbe(map[string]string{`/etc/resolv.conf`: c.content}), outputs)
 		items := checkResolv(p)
 		item := singleItem(t, items)
-		if item.Level != c.want {
+		if strings.Compare(item.Level, c.want) != 0 {
 			t.Fatalf(`%s：期望 %s，实际 %s（%+v）`, c.name, c.want, item.Level, item)
 		}
 	}
@@ -196,7 +196,7 @@ func TestCheckRaid(t *testing.T) {
 		if len(items) != c.wantN {
 			t.Fatalf(`%s：期望 %d 条，实际 %d 条`, c.name, c.wantN, len(items))
 		}
-		if c.wantN > 0 && items[0].Level != c.want {
+		if c.wantN > 0 && strings.Compare(items[0].Level, c.want) != 0 {
 			t.Fatalf(`%s：期望 %s，实际 %s`, c.name, c.want, items[0].Level)
 		}
 	}
@@ -205,7 +205,7 @@ func TestCheckRaid(t *testing.T) {
 func TestCheckOOMKill(t *testing.T) {
 	outputs := map[string]string{`journalctl -k`: "kernel: Out of memory: Killed process 1234 (java)"}
 	items := checkOOMKill(withRun(filesProbe(nil), outputs))
-	if item := singleItem(t, items); item.Level != LevelInfo {
+	if item := singleItem(t, items); strings.Compare(item.Level, LevelInfo) != 0 {
 		t.Fatalf(`有 OOM 记录应为 info，实际 %s`, item.Level)
 	}
 	if items := checkOOMKill(withRun(filesProbe(nil), map[string]string{})); len(items) != 0 {
@@ -229,14 +229,14 @@ func TestCheckCommonMergeOK(t *testing.T) {
 	items := checkCommon(p, []mountEntry{{Path: `/`}})
 	okCount := 0
 	for _, item := range items {
-		if item.Category != CategorySystem {
+		if strings.Compare(item.Category, CategorySystem) != 0 {
 			t.Fatalf(`全部体检项都应属 %s 类，实际 %+v`, CategorySystem, item)
 		}
-		if item.Level == LevelOK {
+		if strings.Compare(item.Level, LevelOK) == 0 {
 			okCount++
 			// 无论七项里多少项正常，ok 都必须合成一条：
 			// 逐条绿条会把「无问题应满分 100」的机器拉到 99。
-			if item.Title != commonOKMergedTitle {
+			if strings.Compare(item.Title, commonOKMergedTitle) != 0 {
 				t.Fatalf(`ok 项应合并为汇总项，实际 %q`, item.Title)
 			}
 		}
@@ -246,7 +246,7 @@ func TestCheckCommonMergeOK(t *testing.T) {
 	}
 	var info int
 	for _, item := range items {
-		if item.Level == LevelInfo {
+		if strings.Compare(item.Level, LevelInfo) == 0 {
 			info++
 		}
 	}

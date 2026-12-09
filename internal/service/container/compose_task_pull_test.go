@@ -21,7 +21,7 @@ func TestComposeJSONImagesWarningPolluted(t *testing.T) {
 		t.Fatalf("被告警污染的 JSON 应可解析: %v", err)
 	}
 	want := []string{"docker.cnb.cool/liumou_site/gospeedtest:v1.5.0"}
-	if len(images) != 1 || images[0] != want[0] {
+	if len(images) != 1 || strings.Compare(images[0], want[0]) != 0 {
 		t.Fatalf("镜像清单不符: got %v want %v", images, want)
 	}
 }
@@ -33,7 +33,7 @@ func TestComposeJSONImagesPure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("纯净 JSON 解析失败: %v", err)
 	}
-	if len(images) != 1 || images[0] != "reg/a:1" {
+	if len(images) != 1 || strings.Compare(images[0], "reg/a:1") != 0 {
 		t.Fatalf("去重与占位跳过不符: got %v", images)
 	}
 }
@@ -58,7 +58,7 @@ func TestLoadEnvFile(t *testing.T) {
 		"TAG":           "v2",
 	}
 	for key, want := range cases {
-		if got := env[key]; got != want {
+		if got := env[key]; strings.Compare(got, want) != 0 {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
 	}
@@ -100,13 +100,13 @@ func TestInterpolateComposeVars(t *testing.T) {
 	}
 	for _, c := range cases {
 		got, unresolved := interpolateComposeVars(c.in, env)
-		if got != c.want {
+		if strings.Compare(got, c.want) != 0 {
 			t.Errorf("interpolate(%q) = %q, want %q", c.in, got, c.want)
 		}
-		if c.unreslV == "" && len(unresolved) != 0 {
+		if strings.Compare(c.unreslV, "") == 0 && len(unresolved) != 0 {
 			t.Errorf("interpolate(%q) 未解析清单应为空: %v", c.in, unresolved)
 		}
-		if c.unreslV != "" && (len(unresolved) != 1 || unresolved[0] != c.unreslV) {
+		if strings.Compare(c.unreslV, "") != 0 && (len(unresolved) != 1 || strings.Compare(unresolved[0], c.unreslV) != 0) {
 			t.Errorf("interpolate(%q) 未解析清单不符: %v (want [%s])", c.in, unresolved, c.unreslV)
 		}
 	}
@@ -128,10 +128,10 @@ func TestComposeYAMLImagesWithEnvUnresolved(t *testing.T) {
 	if err != nil {
 		t.Fatalf("带插值的回退解析失败: %v", err)
 	}
-	if len(images) != 1 || images[0] != "docker.cnb.cool/liumou_site/gospeedtest:v1.5.0" {
+	if len(images) != 1 || strings.Compare(images[0], "docker.cnb.cool/liumou_site/gospeedtest:v1.5.0") != 0 {
 		t.Fatalf("镜像清单不符: %v", images)
 	}
-	if len(unresolved) != 1 || unresolved[0] != "UNSET_IMAGE" {
+	if len(unresolved) != 1 || strings.Compare(unresolved[0], "UNSET_IMAGE") != 0 {
 		t.Fatalf("未解析清单不符: %v", unresolved)
 	}
 }
@@ -143,7 +143,7 @@ func TestComposeYAMLImagesLiteral(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
-	if len(images) != 1 || images[0] != "reg/a:1" || len(unresolved) != 0 {
+	if len(images) != 1 || strings.Compare(images[0], "reg/a:1") != 0 || len(unresolved) != 0 {
 		t.Fatalf("结果不符: images=%v unresolved=%v", images, unresolved)
 	}
 }
@@ -174,7 +174,7 @@ func TestTaskStepResolveImagesFailOnAllUnresolved(t *testing.T) {
 	if len(images) != 0 {
 		t.Fatalf("全占位应得到空镜像清单: %v", images)
 	}
-	if len(unresolved) != 1 || unresolved[0] != "CHANNEL_IMAGE" {
+	if len(unresolved) != 1 || strings.Compare(unresolved[0], "CHANNEL_IMAGE") != 0 {
 		t.Fatalf("未解析清单不符: %v", unresolved)
 	}
 	// 步骤层语义：images 空 + unresolved 非空 → 判失败（此处断言判定条件的构成）

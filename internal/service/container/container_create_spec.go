@@ -22,13 +22,13 @@ var containerNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 // validateContainerCreateInput 创建容器的入参校验（先归一化再校验）。
 func validateContainerCreateInput(in *ContainerCreateInput) error {
 	normalizeContainerCreateInput(in)
-	if in.Name == `` {
+	if strings.Compare(in.Name, ``) == 0 {
 		return fmt.Errorf(`容器名不能为空`)
 	}
 	if len(in.Name) > containerNameMaxLen || !containerNamePattern.MatchString(in.Name) {
 		return fmt.Errorf(`容器名不合法（字母数字开头，仅含字母数字 _ . -，最长 %d 字符）`, containerNameMaxLen)
 	}
-	if strings.TrimSpace(in.Image) == `` {
+	if strings.Compare(strings.TrimSpace(in.Image), ``) == 0 {
 		return fmt.Errorf(`镜像不能为空`)
 	}
 	if !containerRestartPolicies[in.Restart] {
@@ -38,22 +38,22 @@ func validateContainerCreateInput(in *ContainerCreateInput) error {
 		if n, err := strconv.Atoi(p.ContainerPort); err != nil || n < 1 || n > 65535 {
 			return fmt.Errorf(`第 %d 条端口映射的容器端口不合法: %q`, i+1, p.ContainerPort)
 		}
-		if p.HostPort != `` {
+		if strings.Compare(p.HostPort, ``) != 0 {
 			if n, err := strconv.Atoi(p.HostPort); err != nil || n < 1 || n > 65535 {
 				return fmt.Errorf(`第 %d 条端口映射的宿主端口不合法: %q`, i+1, p.HostPort)
 			}
 		}
 	}
 	for i, m := range in.Mounts {
-		if m.HostPath == `` || m.ContainerPath == `` {
+		if strings.Compare(m.HostPath, ``) == 0 || strings.Compare(m.ContainerPath, ``) == 0 {
 			return fmt.Errorf(`第 %d 条挂载的宿主路径与容器路径均不能为空`, i+1)
 		}
-		if m.Mode != `` && m.Mode != `ro` && m.Mode != `rw` {
+		if strings.Compare(m.Mode, ``) != 0 && strings.Compare(m.Mode, `ro`) != 0 && strings.Compare(m.Mode, `rw`) != 0 {
 			return fmt.Errorf(`第 %d 条挂载的权限仅支持 ro / rw`, i+1)
 		}
 	}
 	for i, kv := range in.ExtraHosts {
-		if kv.Key != `` && kv.Value == `` {
+		if strings.Compare(kv.Key, ``) != 0 && strings.Compare(kv.Value, ``) == 0 {
 			return fmt.Errorf(`第 %d 条额外 hosts 缺少 IP`, i+1)
 		}
 	}
@@ -70,14 +70,14 @@ func normalizeContainerCreateInput(in *ContainerCreateInput) {
 	in.Hostname = strings.TrimSpace(in.Hostname)
 	in.User = strings.TrimSpace(in.User)
 	in.WorkingDir = strings.TrimSpace(in.WorkingDir)
-	if in.Restart == `` {
+	if strings.Compare(in.Restart, ``) == 0 {
 		in.Restart = `no`
 	}
 	for i := range in.Ports {
 		in.Ports[i].HostIP = strings.TrimSpace(in.Ports[i].HostIP)
 		in.Ports[i].HostPort = strings.TrimSpace(in.Ports[i].HostPort)
 		in.Ports[i].ContainerPort = strings.TrimSpace(in.Ports[i].ContainerPort)
-		if in.Ports[i].Protocol == `` {
+		if strings.Compare(in.Ports[i].Protocol, ``) == 0 {
 			in.Ports[i].Protocol = `tcp`
 		}
 		in.Ports[i].Protocol = strings.ToLower(in.Ports[i].Protocol)
@@ -91,7 +91,7 @@ func normalizeContainerCreateInput(in *ContainerCreateInput) {
 func dropEmptyKV(list []ContainerCreateKV) []ContainerCreateKV {
 	out := list[:0]
 	for _, kv := range list {
-		if strings.TrimSpace(kv.Key) != `` {
+		if strings.Compare(strings.TrimSpace(kv.Key), ``) != 0 {
 			kv.Key = strings.TrimSpace(kv.Key)
 			kv.Value = strings.TrimSpace(kv.Value)
 			out = append(out, kv)
@@ -135,7 +135,7 @@ func buildContainerSpec(in *ContainerCreateInput, netName string, staticIP netip
 	if in.MemoryMB > 0 {
 		hostConf.Memory = int64(in.MemoryMB * 1024 * 1024)
 	}
-	if in.Restart != `no` {
+	if strings.Compare(in.Restart, `no`) != 0 {
 		hostConf.RestartPolicy = container.RestartPolicy{Name: container.RestartPolicyMode(in.Restart)}
 	}
 	// 端口映射：显式映射写入 PortBindings 并声明 ExposedPorts（publish_all 时引擎自会暴露镜像声明的端口）
@@ -148,7 +148,7 @@ func buildContainerSpec(in *ContainerCreateInput, netName string, staticIP netip
 			return nil, nil, nil, fmt.Errorf(`端口 %s 不合法: %v`, p.ContainerPort, err)
 		}
 		binding := network.PortBinding{HostPort: p.HostPort}
-		if p.HostIP != `` {
+		if strings.Compare(p.HostIP, ``) != 0 {
 			ip, err := netip.ParseAddr(p.HostIP)
 			if err != nil {
 				return nil, nil, nil, fmt.Errorf(`宿主 IP %s 不合法: %v`, p.HostIP, err)
@@ -159,7 +159,7 @@ func buildContainerSpec(in *ContainerCreateInput, netName string, staticIP netip
 		config.ExposedPorts[port] = struct{}{}
 	}
 	netName = strings.TrimSpace(netName)
-	if netName == `` {
+	if strings.Compare(netName, ``) == 0 {
 		return config, hostConf, nil, nil
 	}
 	hostConf.NetworkMode = container.NetworkMode(netName)
@@ -202,7 +202,7 @@ func mountBinds(mounts []ContainerCreateMount) []string {
 	out := make([]string, 0, len(mounts))
 	for _, m := range mounts {
 		bind := m.HostPath + `:` + m.ContainerPath
-		if m.Mode != `` {
+		if strings.Compare(m.Mode, ``) != 0 {
 			bind += `:` + m.Mode
 		}
 		out = append(out, bind)
@@ -214,7 +214,7 @@ func mountBinds(mounts []ContainerCreateMount) []string {
 func nonEmptyStrings(list []string) []string {
 	out := make([]string, 0, len(list))
 	for _, s := range list {
-		if strings.TrimSpace(s) != `` {
+		if strings.Compare(strings.TrimSpace(s), ``) != 0 {
 			out = append(out, strings.TrimSpace(s))
 		}
 	}

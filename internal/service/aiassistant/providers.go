@@ -21,7 +21,7 @@ func Providers() []aidata.ProviderInfo {
 
 // IsOfficial 是否为模型清单必须由官方接口提供的服务商。
 func IsOfficial(p aidata.Provider) bool {
-	return p == aidata.ProviderDeepSeek || p == aidata.ProviderXiaomi
+	return strings.Compare(string(p), string(aidata.ProviderDeepSeek)) == 0 || strings.Compare(string(p), string(aidata.ProviderXiaomi)) == 0
 }
 
 // ModelMode 返回该服务商的模型选择模式（select / manual）。
@@ -47,10 +47,10 @@ func OfficialBaseURL(p aidata.Provider) string {
 // ResolveBaseURL 按服务商解析最终请求地址：
 // 官方预设忽略前端传值强制用固定地址；自定义地址必须做 scheme/host/userinfo 校验。
 func ResolveBaseURL(p aidata.Provider, custom string) (string, error) {
-	if official := OfficialBaseURL(p); official != `` {
+	if official := OfficialBaseURL(p); strings.Compare(official, ``) != 0 {
 		return official, nil
 	}
-	if p != aidata.ProviderCustom {
+	if strings.Compare(string(p), string(aidata.ProviderCustom)) != 0 {
 		return ``, fmt.Errorf(`未知的服务商类型：%s`, p)
 	}
 	return validateBaseURL(custom)
@@ -60,17 +60,17 @@ func ResolveBaseURL(p aidata.Provider, custom string) (string, error) {
 // 中转地址常带路径前缀（如 https://proxy.example.com/v1），保留 path。
 func validateBaseURL(raw string) (string, error) {
 	value := strings.TrimSpace(raw)
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return ``, fmt.Errorf(`自定义服务地址不能为空`)
 	}
 	parsed, err := url.Parse(value)
 	if err != nil {
 		return ``, fmt.Errorf(`自定义服务地址格式错误：%w`, err)
 	}
-	if parsed.Scheme != `http` && parsed.Scheme != `https` {
+	if strings.Compare(parsed.Scheme, `http`) != 0 && strings.Compare(parsed.Scheme, `https`) != 0 {
 		return ``, fmt.Errorf(`自定义服务地址仅支持 http(s)`)
 	}
-	if parsed.Host == `` || parsed.User != nil {
+	if strings.Compare(parsed.Host, ``) == 0 || parsed.User != nil {
 		return ``, fmt.Errorf(`自定义服务地址缺少主机或包含非法凭据信息`)
 	}
 	return strings.TrimRight(value, `/`), nil

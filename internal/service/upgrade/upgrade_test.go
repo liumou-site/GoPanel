@@ -84,14 +84,14 @@ func TestVersionFromURL(t *testing.T) {
 		"":                                                                    "",
 	}
 	for in, want := range cases {
-		if got := versionFromURL(in); got != want {
+		if got := versionFromURL(in); strings.Compare(got, want) != 0 {
 			t.Errorf("versionFromURL(%q) = %q, 期望 %q", in, got, want)
 		}
 	}
 }
 
 func TestFormatBytes(t *testing.T) {
-	if got := formatBytes(0); got != "0 B" {
+	if got := formatBytes(0); strings.Compare(got, "0 B") != 0 {
 		t.Fatalf("formatBytes(0) = %q", got)
 	}
 	if got := formatBytes(1536); !strings.Contains(got, "KB") {
@@ -109,10 +109,10 @@ func TestParseReleaseAPIResponse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
-	if info.Version != "1.9.9" {
+	if strings.Compare(info.Version, "1.9.9") != 0 {
 		t.Fatalf("Version 错误: %q", info.Version)
 	}
-	if info.Body != "Release 1.9.9" {
+	if strings.Compare(info.Body, "Release 1.9.9") != 0 {
 		t.Fatalf("Body 错误: %q", info.Body)
 	}
 }
@@ -123,7 +123,7 @@ func TestParseReleaseAPISkipsPrerelease(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
-	if info.Version != "1.9.9" {
+	if strings.Compare(info.Version, "1.9.9") != 0 {
 		t.Fatalf("应跳过预发布取正式版，实际 %q", info.Version)
 	}
 }
@@ -137,12 +137,12 @@ func TestAssetName(t *testing.T) {
 	}
 	for key, want := range cases {
 		parts := strings.Split(key, "/")
-		if got := AssetName(parts[0], parts[1]); got != want {
+		if got := AssetName(parts[0], parts[1]); strings.Compare(got, want) != 0 {
 			t.Fatalf("AssetName(%s) = %q, 期望 %q", key, got, want)
 		}
 	}
 	// 裸二进制名是附件名去掉后缀，两侧必须同构（解包时按它定位包内文件）
-	if BinaryName(`linux`, `arm64`)+`.tar.gz` != AssetName(`linux`, `arm64`) {
+	if strings.Compare(BinaryName(`linux`, `arm64`)+`.tar.gz`, AssetName(`linux`, `arm64`)) != 0 {
 		t.Fatal("BinaryName 与 AssetName 应满足「裸名 + .tar.gz」关系")
 	}
 	if binariesReleased("linux", "amd64") == false && binariesReleased("linux", "arm64") == false {
@@ -155,7 +155,7 @@ func TestAssetName(t *testing.T) {
 func TestRollbackSwap(t *testing.T) {
 	// 回滚前置依赖 syscall.Exec 原地重启（仅 Linux 支持，见 restart.go），
 	// 其余平台 Rollback 直接拒绝，本用例只能在 Linux 上执行
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("回滚依赖原地重启，%s 平台不支持", runtime.GOOS)
 	}
 	dir := t.TempDir()

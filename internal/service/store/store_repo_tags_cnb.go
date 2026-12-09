@@ -42,7 +42,7 @@ const sdkAccept = `application/vnd.cnb.api+json`
 
 // storeCNBToken 返回可用的 CNB 访问令牌（未配置时为空串）
 func storeCNBToken() string {
-	if token := strings.TrimSpace(os.Getenv(storeCNBTokenEnv)); token != `` {
+	if token := strings.TrimSpace(os.Getenv(storeCNBTokenEnv)); strings.Compare(token, ``) != 0 {
 		return token
 	}
 	return strings.TrimSpace(os.Getenv(storeCNBTokenFallbackEnv))
@@ -53,7 +53,7 @@ func storeCNBToken() string {
 type acceptJSON struct{}
 
 func (acceptJSON) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.Header.Get(`Accept`) == sdkAccept {
+	if strings.Compare(req.Header.Get(`Accept`), sdkAccept) == 0 {
 		req.Header.Set(`Accept`, `application/json`)
 	}
 	return httpx.Base().RoundTrip(req)
@@ -67,7 +67,7 @@ func storeCNBClient(base, token string) (*cnb.Client, error) {
 		return nil, fmt.Errorf(`CNB 基址无效 %q: %w`, base, err)
 	}
 	c.BaseURL = u
-	if strings.TrimSpace(token) != `` {
+	if strings.Compare(strings.TrimSpace(token), ``) != 0 {
 		c = c.WithAuthToken(token)
 	}
 	return c, nil
@@ -77,14 +77,14 @@ func storeCNBClient(base, token string) (*cnb.Client, error) {
 // 先匿名走站点侧（公开仓库的常态），失败且配置了令牌时再走 OpenAPI（私有仓库）。
 func fetchStoreCNBGitTags(target *storeRepoTarget) ([]StoreRepoTag, error) {
 	host := target.Host
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		host = storeCNBWebHost
 	}
 	tags, err := storeCNBGitTagsVia(host, target.Slug, ``)
 	if err == nil {
 		return tags, nil
 	}
-	if token := storeCNBToken(); token != `` {
+	if token := storeCNBToken(); strings.Compare(token, ``) != 0 {
 		if authed, authedErr := storeCNBGitTagsVia(storeCNBAPIHost, target.Slug, token); authedErr == nil {
 			return authed, nil
 		}
@@ -106,7 +106,7 @@ func storeCNBGitTagsVia(base, slug, token string) ([]StoreRepoTag, error) {
 	}
 	tags := make([]StoreRepoTag, 0, len(rows))
 	for _, row := range rows {
-		if row == nil || strings.TrimSpace(row.Name) == `` {
+		if row == nil || strings.Compare(strings.TrimSpace(row.Name), ``) == 0 {
 			continue
 		}
 		tag := StoreRepoTag{Name: row.Name}
@@ -124,7 +124,7 @@ func storeCNBGitTagsVia(base, slug, token string) ([]StoreRepoTag, error) {
 // fetchStoreCNBRegistryTags 拉取 CNB 制品库中镜像的 tag 列表（需访问令牌）。
 func fetchStoreCNBRegistryTags(pkg storeRegistryPackage) ([]StoreRepoTag, error) {
 	token := storeCNBToken()
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return nil, fmt.Errorf(`未配置 CNB 访问令牌（%s），无法读取制品库 tag`, storeCNBTokenEnv)
 	}
 	client, err := storeCNBClient(storeCNBAPIHost, token)
@@ -140,7 +140,7 @@ func fetchStoreCNBRegistryTags(pkg storeRegistryPackage) ([]StoreRepoTag, error)
 	}
 	tags := make([]StoreRepoTag, 0, len(detail.Docker))
 	for _, item := range detail.Docker {
-		if item == nil || strings.TrimSpace(item.Name) == `` {
+		if item == nil || strings.Compare(strings.TrimSpace(item.Name), ``) == 0 {
 			continue
 		}
 		tags = append(tags, StoreRepoTag{Name: item.Name})

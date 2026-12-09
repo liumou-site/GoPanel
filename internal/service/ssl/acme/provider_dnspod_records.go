@@ -54,7 +54,7 @@ func (t *tencentDnspod) ListDomains(ctx context.Context) ([]string, error) {
 			if item.Name == nil {
 				continue
 			}
-			if zone := strings.TrimSuffix(strings.ToLower(*item.Name), `.`); zone != `` {
+			if zone := strings.TrimSuffix(strings.ToLower(*item.Name), `.`); strings.Compare(zone, ``) != 0 {
 				out = append(out, zone)
 			}
 		}
@@ -129,11 +129,11 @@ func (p *dnspodProvider) legacyListDomains(ctx context.Context) ([]string, error
 		if err := json.Unmarshal(body, &raw); err != nil {
 			return nil, fmt.Errorf(`解析 DNSPod 域名列表失败: %w`, err)
 		}
-		if raw.Status.Code != `1` {
+		if strings.Compare(raw.Status.Code, `1`) != 0 {
 			return nil, fmt.Errorf(`DNSPod 查询域名失败: %s (%s)`, raw.Status.Message, raw.Status.Code)
 		}
 		for _, d := range raw.Domains {
-			if zone := strings.TrimSuffix(strings.ToLower(d.Name), `.`); zone != `` {
+			if zone := strings.TrimSuffix(strings.ToLower(d.Name), `.`); strings.Compare(zone, ``) != 0 {
 				out = append(out, zone)
 			}
 		}

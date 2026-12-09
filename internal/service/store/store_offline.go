@@ -95,7 +95,7 @@ type StoreOfflineUploadResult struct {
 // StoreIsOfflineApp 报告应用是否为离线导入（仓库键为 __offline__）。
 // 安装 / 计划请求据此切换数据来源（镜像加载 / 本地解压，而非拉取 / 下载）。
 func StoreIsOfflineApp(app *storedata.App) bool {
-	return app != nil && app.RepoKey == StoreOfflineRepoKey
+	return app != nil && strings.Compare(app.RepoKey, StoreOfflineRepoKey) == 0
 }
 
 // OfflineUpload 上传并校验离线安装包（两文件入口：配置内容 + 主应用包暂存路径），
@@ -166,13 +166,13 @@ func (s *StoreService) OfflineUpload(configData []byte, archivePath, archiveName
 // checkOfflineSpec 校验配置文件的基础字段：ident / version 必填、ident 是安全
 // 目录段、部署类型单一（多类型声明无法决定归档格式）、当前主机架构受支持。
 func (s *StoreService) checkOfflineSpec(spec *StoreAppSpec) error {
-	if strings.TrimSpace(spec.Ident) == `` {
+	if strings.Compare(strings.TrimSpace(spec.Ident), ``) == 0 {
 		return offlineInvalid(`配置文件中缺少应用标识（顶层 ident）`)
 	}
 	if !storeOfflineIdentRe.MatchString(spec.Ident) {
 		return offlineInvalid(`应用标识 %q 不合法：以字母或数字开头，仅允许字母数字 . _ -，长度不超过 120（不能包含 / 或空格）`, spec.Ident)
 	}
-	if strings.TrimSpace(spec.Version) == `` {
+	if strings.Compare(strings.TrimSpace(spec.Version), ``) == 0 {
 		return offlineInvalid(`配置文件中缺少版本号（顶层 version）`)
 	}
 	// 离线安装包只承载一种部署形态：单一类型；多类型声明无法决定归档格式
@@ -223,7 +223,7 @@ func (s *StoreService) checkOfflineIdentConflict(ident string) ([]string, error)
 	hasOffline := false
 	hasRepoApp := false
 	for _, app := range rows {
-		if app.RepoKey == StoreOfflineRepoKey {
+		if strings.Compare(app.RepoKey, StoreOfflineRepoKey) == 0 {
 			hasOffline = true
 			continue
 		}

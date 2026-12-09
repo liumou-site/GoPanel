@@ -206,7 +206,7 @@ func readEngineInfo(facts *daemonRuntimeFacts, ei *systypes.Info) {
 // 不敢断言关闭（老引擎没这个字段），按开启处理 —— 宁可不报差异，
 // 也不要因为读不到字段就吓用户一跳。
 func firewallBackendEnabled(ei *systypes.Info) bool {
-	if ei.FirewallBackend == nil || ei.FirewallBackend.Driver == `` {
+	if ei.FirewallBackend == nil || strings.Compare(ei.FirewallBackend.Driver, ``) == 0 {
 		return true
 	}
 	driver := strings.ToLower(ei.FirewallBackend.Driver)

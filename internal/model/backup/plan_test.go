@@ -2,6 +2,7 @@ package backup
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -38,7 +39,7 @@ func TestBackupPlanIdLists(t *testing.T) {
 }
 
 func TestBackupPlanTableName(t *testing.T) {
-	if got := (BackupPlan{}).TableName(); got != "backup_plan" {
+	if got := (BackupPlan{}).TableName(); strings.Compare(got, "backup_plan") != 0 {
 		t.Fatalf("TableName = %q", got)
 	}
 }

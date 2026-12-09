@@ -61,20 +61,20 @@ name = "IPAM_GO_DB_NAM"
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
 	names := storeDatabaseVarNames(spec.Databases[0])
-	if names[`name`] != `IPAM_GO_DB_NAM` || names[`host`] != `IPAM_GO_DB_HOST` {
+	if strings.Compare(names[`name`], `IPAM_GO_DB_NAM`) != 0 || strings.Compare(names[`host`], `IPAM_GO_DB_HOST`) != 0 {
 		t.Errorf("绑定的变量名应生效，实际 %v", names)
 	}
-	if names[`user`] != `DB_USER` || names[`password`] != `DB_PASSWORD` || names[`port`] != `DB_PORT` {
+	if strings.Compare(names[`user`], `DB_USER`) != 0 || strings.Compare(names[`password`], `DB_PASSWORD`) != 0 || strings.Compare(names[`port`], `DB_PORT`) != 0 {
 		t.Errorf("未绑定的槽位应回退默认名，实际 %v", names)
 	}
 	// 变量绑定生成：绑定名 → 值
 	vars := buildStoreDatabaseVars(spec.Databases[0], map[string]string{
 		`host`: `127.0.0.1`, `port`: `3306`, `name`: `ipam`, `user`: `u1`, `password`: `p1`,
 	})
-	if vars[`IPAM_GO_DB_NAM`] != `ipam` || vars[`IPAM_GO_DB_HOST`] != `127.0.0.1` {
+	if strings.Compare(vars[`IPAM_GO_DB_NAM`], `ipam`) != 0 || strings.Compare(vars[`IPAM_GO_DB_HOST`], `127.0.0.1`) != 0 {
 		t.Errorf("绑定变量名应绑定到对应值，实际 %v", vars)
 	}
-	if vars[`DB_NAME`] != `` || vars[`IPAM_GO_DB_USER`] != `` {
+	if strings.Compare(vars[`DB_NAME`], ``) != 0 || strings.Compare(vars[`IPAM_GO_DB_USER`], ``) != 0 {
 		t.Errorf("未绑定/未知变量不应出现，实际 %v", vars)
 	}
 }
@@ -180,7 +180,7 @@ func TestBuildInstallPlanOptionalDatabase(t *testing.T) {
 	if len(plan.Databases) != 0 {
 		t.Errorf("未关联时计划不应带出数据库概要: %+v", plan.Databases)
 	}
-	if plan.Vars[`DB_HOST`] != `` || plan.Vars[`DB_NAME`] != `` {
+	if strings.Compare(plan.Vars[`DB_HOST`], ``) != 0 || strings.Compare(plan.Vars[`DB_NAME`], ``) != 0 {
 		t.Errorf("未关联时不应注入 DB_* 变量: %v", plan.Vars)
 	}
 	// 模板中的 ${DB_HOST} 保留变量占位（不内联实际值）：未关联时 .env 无该键，

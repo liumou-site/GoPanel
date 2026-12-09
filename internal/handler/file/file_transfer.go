@@ -37,7 +37,7 @@ func (h *Handler) Upload(c *gin.Context) {
 		return
 	}
 	name := textValue(c, `name`)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = filepath.Base(header.Filename)
 	}
 	reader, err := header.Open()
@@ -82,7 +82,7 @@ func boolForm(c *gin.Context, key string) bool {
 // @Router /manager/file/download [get]
 func (h *Handler) Download(c *gin.Context) {
 	rel := c.Query(`path`)
-	if rel == `` {
+	if strings.Compare(rel, ``) == 0 {
 		response.BadRequest(c, "path 参数不能为空")
 		return
 	}
@@ -134,7 +134,7 @@ func splitPaths(raw string) []string {
 	seen := map[string]bool{}
 	for _, item := range strings.Split(raw, `,`) {
 		trimmed := strings.TrimSpace(item)
-		if trimmed == `` || seen[trimmed] {
+		if strings.Compare(trimmed, ``) == 0 || seen[trimmed] {
 			continue
 		}
 		seen[trimmed] = true

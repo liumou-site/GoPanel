@@ -82,7 +82,7 @@ func parseNetLine(line, protocol string) (listenerEntry, bool) {
 		return listenerEntry{}, false
 	}
 	// TCP 只认 LISTEN 态；UDP 无连接态，全部视为在听
-	if protocol == `tcp` && fields[3] != fwdTCPListenState {
+	if strings.Compare(protocol, `tcp`) == 0 && strings.Compare(fields[3], fwdTCPListenState) != 0 {
 		return listenerEntry{}, false
 	}
 	colon := strings.LastIndex(fields[1], `:`)
@@ -107,7 +107,7 @@ func srcPortOccupant(protocol, port string) string {
 	}
 	protocol = strings.ToLower(strings.TrimSpace(protocol))
 	for _, entry := range scanListeners() {
-		if entry.port != num || entry.protocol != protocol {
+		if entry.port != num || strings.Compare(entry.protocol, protocol) != 0 {
 			continue
 		}
 		return describeSocketOwner(entry.inode)
@@ -120,7 +120,7 @@ const unknownSocketOwner = `未知进程`
 
 // describeSocketOwner 由 socket inode 反查占用进程。
 func describeSocketOwner(inode string) string {
-	if strings.TrimSpace(inode) == `` || inode == `0` {
+	if strings.Compare(strings.TrimSpace(inode), ``) == 0 || strings.Compare(inode, `0`) == 0 {
 		return unknownSocketOwner
 	}
 	target := `socket:[` + inode + `]`
@@ -135,7 +135,7 @@ func describeSocketOwner(inode string) string {
 		}
 		for _, fd := range fds {
 			link, err := os.Readlink(fd)
-			if err != nil || link != target {
+			if err != nil || strings.Compare(link, target) != 0 {
 				continue
 			}
 			pid := filepath.Base(proc)

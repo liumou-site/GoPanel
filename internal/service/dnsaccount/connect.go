@@ -7,6 +7,7 @@ package dnsaccount
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -126,7 +127,7 @@ func (s *Service) checkAccount(ctx context.Context, m *dnsaccountdata.Account) *
 		Message:  `连接成功`,
 		Checked:  util.ToUint(time.Now().Unix()),
 	}
-	if m.Enabled != `on` {
+	if strings.Compare(m.Enabled, `on`) != 0 {
 		res.Message = `账号已停用，未发起检测`
 		return res
 	}

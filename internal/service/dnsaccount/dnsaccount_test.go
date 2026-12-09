@@ -17,10 +17,10 @@ func TestBuildModelForTestNew(t *testing.T) {
 	if err != nil {
 		t.Fatalf("构建失败: %v", err)
 	}
-	if m.Name != "阿里云" || m.Provider != "alidns" {
+	if strings.Compare(m.Name, "阿里云") != 0 || strings.Compare(m.Provider, "alidns") != 0 {
 		t.Fatalf("基础字段错误: %+v", m)
 	}
-	if m.AccessSecret == "secret-1" {
+	if strings.Compare(m.AccessSecret, "secret-1") == 0 {
 		t.Fatal("落库密钥不应为明文")
 	}
 }
@@ -32,10 +32,10 @@ func TestBuildModelForTestEditKeepsBlank(t *testing.T) {
 	if err != nil {
 		t.Fatalf("构建失败: %v", err)
 	}
-	if m.AccessSecret != "cipher-old" {
+	if strings.Compare(m.AccessSecret, "cipher-old") != 0 {
 		t.Fatal("编辑时密钥留空应沿用旧密文")
 	}
-	if m.Name != "新账号" {
+	if strings.Compare(m.Name, "新账号") != 0 {
 		t.Fatalf("名称应更新: %q", m.Name)
 	}
 }
@@ -47,7 +47,7 @@ func TestProviders(t *testing.T) {
 	}
 	found := false
 	for _, p := range providers {
-		if p.Value == "alidns" {
+		if strings.Compare(p.Value, "alidns") == 0 {
 			found = true
 		}
 	}
@@ -75,7 +75,7 @@ func TestBuildModelForTestUsesUnifiedCodec(t *testing.T) {
 		}
 	}
 	got, err := secret.Decrypt(m.APIToken, secret.ContextDNSAccountCredential)
-	if err != nil || got != "cf-token-1" {
+	if err != nil || strings.Compare(got, "cf-token-1") != 0 {
 		t.Fatalf("凭据应可解密回原文: %q %v", got, err)
 	}
 	// 域分离：DNS 凭据不能被堡垒机用途解开

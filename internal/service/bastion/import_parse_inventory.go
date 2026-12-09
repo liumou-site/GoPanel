@@ -17,7 +17,7 @@ func parseInventory(content string) []*ImportedHost {
 	rows := []*ImportedHost{}
 	for idx, raw := range strings.Split(content, "\n") {
 		line := strings.TrimSpace(stripInlineComment(raw))
-		if line == `` {
+		if strings.Compare(line, ``) == 0 {
 			continue
 		}
 		fields := splitInventoryFields(line)
@@ -36,14 +36,14 @@ func applyInventoryFields(row *ImportedHost, fields []string) {
 	host, port := splitHostPort(fields[0])
 	row.Host = host
 	row.Port = loadImportPort(port)
-	if row.Host == `` {
+	if strings.Compare(row.Host, ``) == 0 {
 		row.SkipReason = `缺少主机地址`
 		return
 	}
-	if len(fields) > 1 && strings.TrimSpace(fields[1]) != `` {
+	if len(fields) > 1 && strings.Compare(strings.TrimSpace(fields[1]), ``) != 0 {
 		row.Username = strings.TrimSpace(fields[1])
 	}
-	if len(fields) > 2 && strings.TrimSpace(fields[2]) != `` {
+	if len(fields) > 2 && strings.Compare(strings.TrimSpace(fields[2]), ``) != 0 {
 		row.Name = strings.TrimSpace(fields[2])
 	} else {
 		row.Name = row.Host

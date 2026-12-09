@@ -28,14 +28,14 @@ type ComposeDirView struct {
 
 // ListComposeDir 浏览编排项目目录（sub 为相对子路径，禁止逃逸到项目目录之外）。
 func (s *Service) ListComposeDir(project, sub string) (*ComposeDirView, error) {
-	if strings.TrimSpace(project) == `` {
+	if strings.Compare(strings.TrimSpace(project), ``) == 0 {
 		return nil, fmt.Errorf(`项目名不能为空`)
 	}
 	root, err := s.composeDirHost(project)
 	if err != nil {
 		return nil, err
 	}
-	if root == `` {
+	if strings.Compare(root, ``) == 0 {
 		return nil, fmt.Errorf(`未找到编排项目 %s 的配置文件`, project)
 	}
 	target, err := safeJoin(root, sub)
@@ -82,14 +82,14 @@ type ReadComposeFileView struct {
 
 // ReadComposeFile 读取编排项目目录下指定相对路径的文本文件（大小受限）。
 func (s *Service) ReadComposeFile(project, sub string) (*ReadComposeFileView, error) {
-	if strings.TrimSpace(project) == `` {
+	if strings.Compare(strings.TrimSpace(project), ``) == 0 {
 		return nil, fmt.Errorf(`项目名不能为空`)
 	}
 	root, err := s.composeDirHost(project)
 	if err != nil {
 		return nil, err
 	}
-	if root == `` {
+	if strings.Compare(root, ``) == 0 {
 		return nil, fmt.Errorf(`未找到编排项目 %s 的配置文件`, project)
 	}
 	target, err := safeJoin(root, sub)
@@ -119,11 +119,11 @@ func (s *Service) ReadComposeFile(project, sub string) (*ReadComposeFileView, er
 func safeJoin(root, sub string) (string, error) {
 	root = strings.TrimRight(root, `/`)
 	sub = strings.TrimSpace(strings.ReplaceAll(sub, `\`, `/`))
-	if sub == `` || sub == `.` {
+	if strings.Compare(sub, ``) == 0 || strings.Compare(sub, `.`) == 0 {
 		return root, nil
 	}
 	clean := path.Clean(path.Join(root, sub))
-	if clean != root && !strings.HasPrefix(clean, root+`/`) {
+	if strings.Compare(clean, root) != 0 && !strings.HasPrefix(clean, root+`/`) {
 		return ``, fmt.Errorf(`非法路径: 不允许访问项目目录之外`)
 	}
 	return clean, nil
@@ -132,11 +132,11 @@ func safeJoin(root, sub string) (string, error) {
 // cleanRel 规范化子路径显示（空或 "." 显示为空，统一正斜杠）。
 func cleanRel(sub string) string {
 	sub = strings.TrimSpace(strings.ReplaceAll(sub, `\`, `/`))
-	if sub == `` || sub == `.` {
+	if strings.Compare(sub, ``) == 0 || strings.Compare(sub, `.`) == 0 {
 		return ``
 	}
 	clean := path.Clean(sub)
-	if clean == `.` || clean == `/` {
+	if strings.Compare(clean, `.`) == 0 || strings.Compare(clean, `/`) == 0 {
 		return ``
 	}
 	return strings.TrimPrefix(clean, `/`)

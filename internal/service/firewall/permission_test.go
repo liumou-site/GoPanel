@@ -2,6 +2,7 @@ package firewall
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
@@ -60,10 +61,10 @@ func TestResolvePermission(t *testing.T) {
 				t.Fatalf("can_read=%v can_write=%v, want %v/%v",
 					perm.CanRead, perm.CanWrite, c.wantRead, c.wantWrite)
 			}
-			if perm.Reason != c.wantNote {
+			if strings.Compare(perm.Reason, c.wantNote) != 0 {
 				t.Fatalf("reason=%q, want %q", perm.Reason, c.wantNote)
 			}
-			if perm.Hint == `` {
+			if strings.Compare(perm.Hint, ``) == 0 {
 				t.Fatal("提示不应为空（要告诉用户怎么补权限）")
 			}
 		})

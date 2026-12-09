@@ -17,6 +17,7 @@ package response
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -90,13 +91,13 @@ func logError(c *gin.Context, code int, message string) {
 			fields = append(fields, zap.String(`path`, c.Request.URL.Path))
 		}
 		fields = append(fields, zap.String(`client_ip`, c.ClientIP()))
-		if ua := c.Request.UserAgent(); ua != "" {
+		if ua := c.Request.UserAgent(); strings.Compare(ua, "") != 0 {
 			if len(ua) > 200 {
 				ua = ua[:200]
 			}
 			fields = append(fields, zap.String(`user_agent`, ua))
 		}
-		if detail := ginErrorDetail(c); detail != "" {
+		if detail := ginErrorDetail(c); strings.Compare(detail, "") != 0 {
 			fields = append(fields, zap.String(`detail`, detail))
 		}
 	}

@@ -2,6 +2,7 @@
 package registry
 
 import (
+	"strings"
 	"testing"
 
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
@@ -34,7 +35,7 @@ func TestRegistryEngineBindings(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`复查绑定失败: %v`, err)
 	}
-	if len(got[m.Id]) != 1 || got[m.Id][0] != podman {
+	if len(got[m.Id]) != 1 || strings.Compare(got[m.Id][0], podman) != 0 {
 		t.Fatalf(`绑定未整体替换: %+v`, got[m.Id])
 	}
 	ids, err := binds.ListRegistryIDsByEngine(podman)

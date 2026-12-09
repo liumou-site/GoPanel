@@ -33,7 +33,7 @@ func CustomDefault() string {
 // SetDefault 设置默认服务（server 为空表示清除自定义，恢复自动检测）。
 func SetDefault(server string) error {
 	server = strings.ToLower(strings.TrimSpace(server))
-	if server != `` && !supportedServer(server) {
+	if strings.Compare(server, ``) != 0 && !supportedServer(server) {
 		return errors.New(`不支持的默认服务类型`)
 	}
 	if err := kvrepo.New().SetValue(defaultServerKVType, defaultServerKVKey, server, `plain`); err != nil {

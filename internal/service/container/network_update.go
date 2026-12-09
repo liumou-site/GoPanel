@@ -71,7 +71,7 @@ func (s *Service) UpdateNetwork(ref string, in *NetworkUpdateInput) (*NetworkUpd
 // UpdateNetworkAt 在指定引擎端点上更新网络；endpoint 为空时使用默认引擎。
 func (s *Service) UpdateNetworkAt(endpoint, ref string, in *NetworkUpdateInput) (*NetworkUpdateResult, error) {
 	ref = strings.TrimSpace(ref)
-	if ref == `` {
+	if strings.Compare(ref, ``) == 0 {
 		return nil, fmt.Errorf(`网络不能为空`)
 	}
 	ctx, cancel := withTimeout(queryTimeout)

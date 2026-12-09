@@ -87,7 +87,7 @@ func isAnySourceEntry(entry string) bool {
 // parseTerminalRule 解析白名单条目（单 IP 或 CIDR 网段）。
 func parseTerminalRule(item string) (terminalIPRule, error) {
 	entry := strings.TrimSpace(item)
-	if entry == `` {
+	if strings.Compare(entry, ``) == 0 {
 		return terminalIPRule{}, fmt.Errorf(`终端白名单存在空条目`)
 	}
 	if strings.Contains(entry, `/`) {
@@ -132,7 +132,7 @@ func TerminalDenyReason(clientIP string) string {
 	terminalAllow.mu.RLock()
 	defer terminalAllow.mu.RUnlock()
 	source := terminalAllow.configFile
-	if source == `` {
+	if strings.Compare(source, ``) == 0 {
 		source = `config.toml`
 	}
 	if len(terminalAllow.rules) == 0 {

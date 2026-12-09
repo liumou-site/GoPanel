@@ -96,7 +96,7 @@ var storePlatformTagLabels = map[string]string{
 // 并兼容带 /-/tree/<分支>、/-/git/raw/<分支>/... 等平台路径后缀的地址。
 func parseStoreRepoTarget(repoURL string) (*storeRepoTarget, error) {
 	raw := strings.TrimSpace(repoURL)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return nil, fmt.Errorf(`项目地址为空`)
 	}
 	if !strings.Contains(raw, `://`) {
@@ -116,12 +116,12 @@ func parseStoreRepoTarget(repoURL string) (*storeRepoTarget, error) {
 	segments := strings.Split(path, `/`)
 	owner, repo := ``, ``
 	for _, seg := range segments {
-		if seg == `` {
+		if strings.Compare(seg, ``) == 0 {
 			continue
 		}
-		if owner == `` {
+		if strings.Compare(owner, ``) == 0 {
 			owner = seg
-		} else if repo == `` {
+		} else if strings.Compare(repo, ``) == 0 {
 			repo = seg
 			break // GitHub/Gitee 只取 owner/repo 两级
 		}
@@ -135,7 +135,7 @@ func parseStoreRepoTarget(repoURL string) (*storeRepoTarget, error) {
 			`https://gitee.com/api/v5/repos/%s/%s/tags`)
 	case `cnb.cool`:
 		slug := strings.Join(nonEmptySegments(segments), `/`)
-		if slug == `` {
+		if strings.Compare(slug, ``) == 0 {
 			return nil, fmt.Errorf(`无法从项目地址识别 CNB 仓库（cnb.cool/<namespace>/<repo>）`)
 		}
 		return &storeRepoTarget{
@@ -152,7 +152,7 @@ func parseStoreRepoTarget(repoURL string) (*storeRepoTarget, error) {
 // storeRepoTargetOf 校验 owner/repo 并拼出 tags 接口地址（统一带 per_page，
 // 见 storeTagFetchPageSize）
 func storeRepoTargetOf(platform, owner, repo, apiPattern string) (*storeRepoTarget, error) {
-	if owner == `` || repo == `` {
+	if strings.Compare(owner, ``) == 0 || strings.Compare(repo, ``) == 0 {
 		return nil, fmt.Errorf(`无法从项目地址识别 %s 仓库（应为 %s.com/<owner>/<repo>）`,
 			storePlatformTagLabels[platform], platform)
 	}
@@ -164,7 +164,7 @@ func storeRepoTargetOf(platform, owner, repo, apiPattern string) (*storeRepoTarg
 		APIURL: fmt.Sprintf(apiPattern, owner, repo) +
 			`?per_page=` + strconv.Itoa(storeTagFetchPageSize),
 	}
-	if platform == `gitee` {
+	if strings.Compare(platform, `gitee`) == 0 {
 		target.Host = `https://gitee.com`
 	}
 	return target, nil
@@ -174,7 +174,7 @@ func storeRepoTargetOf(platform, owner, repo, apiPattern string) (*storeRepoTarg
 func nonEmptySegments(segments []string) []string {
 	out := make([]string, 0, len(segments))
 	for _, seg := range segments {
-		if seg != `` {
+		if strings.Compare(seg, ``) != 0 {
 			out = append(out, seg)
 		}
 	}
@@ -212,13 +212,13 @@ func newStoreRepoTagsResult(repoURL, platform, source string, tags []StoreRepoTa
 
 // fetchStoreGitTags 按平台请求 Git tag 列表并统一为 StoreRepoTag。
 func fetchStoreGitTags(target *storeRepoTarget) ([]StoreRepoTag, error) {
-	if target.Platform == `cnb` {
+	if strings.Compare(target.Platform, `cnb`) == 0 {
 		return fetchStoreCNBGitTags(target)
 	}
 	// GitHub 匿名访问限流 60 次/小时（商店同步按应用逐个请求，容易撞限），
 	// 配置了令牌时带上；Gitee 暂无此压力，保持匿名
 	token := ``
-	if target.Platform == `github` {
+	if strings.Compare(target.Platform, `github`) == 0 {
 		token = storeGitHubToken()
 	}
 	body, err := storeTagHTTPGet(target.APIURL, token)
@@ -253,7 +253,7 @@ func storeTagHTTPGet(target, token string) ([]byte, error) {
 	}
 	req.Header.Set(`User-Agent`, `GoPanel-Store/1.0`)
 	req.Header.Set(`accept`, `application/json`)
-	if token = strings.TrimSpace(token); token != `` {
+	if token = strings.TrimSpace(token); strings.Compare(token, ``) != 0 {
 		req.Header.Set(`Authorization`, `Bearer `+token)
 	}
 	resp, err := httpx.DefaultClient().Do(req)

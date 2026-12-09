@@ -138,7 +138,7 @@ func splitHosts(permission string) []string {
 	seen := map[string]bool{}
 	for _, p := range parts {
 		p = strings.TrimSpace(p)
-		if p == `` || seen[p] {
+		if strings.Compare(p, ``) == 0 || seen[p] {
 			continue
 		}
 		seen[p] = true
@@ -174,7 +174,7 @@ func userIdentities(username, permission string) []string {
 
 // dbScope 生成库作用域（* → *.*，否则 `db`.*；标识符经转义防注入）。
 func dbScope(database string) string {
-	if database == `*` {
+	if strings.Compare(database, `*`) == 0 {
 		return `*.*`
 	}
 	return mysqlIdent(database) + `.*`
@@ -186,11 +186,11 @@ func (e *mysqlExec) CreateDatabase(name, format, collation string) error {
 	if !validCharset(format) {
 		return errors.New(`非法的字符集`)
 	}
-	if collation != `` && !validCollation(collation) {
+	if strings.Compare(collation, ``) != 0 && !validCollation(collation) {
 		return errors.New(`非法的排序规则`)
 	}
 	sqlText := fmt.Sprintf("CREATE DATABASE %s DEFAULT CHARACTER SET %s", mysqlIdent(name), format)
-	if collation != `` {
+	if strings.Compare(collation, ``) != 0 {
 		sqlText += fmt.Sprintf(" COLLATE %s", collation)
 	}
 	err := e.ExecSQL(sqlText, e.timeout)

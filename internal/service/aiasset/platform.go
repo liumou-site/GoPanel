@@ -34,11 +34,11 @@ func (s *Service) ListPlatforms() ([]aiassetdata.PlatformView, error) {
 
 // SavePlatform 新增或编辑平台；Key 为唯一标识，内置平台允许编辑但不可改 Key。
 func (s *Service) SavePlatform(req *aiassetdata.SavePlatformRequest) (*aiassetdata.PlatformView, error) {
-	if req == nil || strings.TrimSpace(req.Key) == `` || strings.TrimSpace(req.Name) == `` {
+	if req == nil || strings.Compare(strings.TrimSpace(req.Key), ``) == 0 || strings.Compare(strings.TrimSpace(req.Name), ``) == 0 {
 		return nil, fmt.Errorf(`%w：平台标识与名称不能为空`, ErrInvalidInput)
 	}
 	item := &aiassetdata.Platform{}
-	if req.Uuid != `` {
+	if strings.Compare(req.Uuid, ``) != 0 {
 		loaded, err := s.repo.GetPlatform(req.Uuid)
 		if err != nil {
 			return nil, ErrNotFound
@@ -48,7 +48,7 @@ func (s *Service) SavePlatform(req *aiassetdata.SavePlatformRequest) (*aiassetda
 	if item.Builtin {
 		req.Key = item.Key
 	}
-	if existing, err := s.repo.GetPlatformByKey(req.Key); err == nil && existing.Uuid != item.Uuid {
+	if existing, err := s.repo.GetPlatformByKey(req.Key); err == nil && strings.Compare(existing.Uuid, item.Uuid) != 0 {
 		return nil, berrors.ErrConflict
 	} else if err != nil && !isNotFound(err) {
 		return nil, err
@@ -130,7 +130,7 @@ func (s *Service) platformViewPtr(row *aiassetdata.Platform) *aiassetdata.Platfo
 
 func parseModels(raw string) []string {
 	items := []string{}
-	if strings.TrimSpace(raw) == `` {
+	if strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return items
 	}
 	if err := json.Unmarshal([]byte(raw), &items); err != nil || items == nil {
@@ -144,7 +144,7 @@ func marshalModels(items []string) string {
 	result := make([]string, 0, len(items))
 	for _, item := range items {
 		item = strings.TrimSpace(item)
-		if item != `` && !seen[item] {
+		if strings.Compare(item, ``) != 0 && !seen[item] {
 			seen[item] = true
 			result = append(result, item)
 		}

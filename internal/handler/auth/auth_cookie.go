@@ -15,7 +15,7 @@ import (
 // 登录成功后写入，后续请求可凭 Cookie 通过中间件校验，无需重复携带请求头。
 // Secure 与会话 Cookie 共用配置，避免 HTTPS 部署下入口票据经明文通道回传。
 func setEntranceCookie(c *gin.Context, entrance string, secure bool) {
-	if entrance == `` {
+	if strings.Compare(entrance, ``) == 0 {
 		return
 	}
 	c.SetSameSite(http.SameSiteStrictMode)

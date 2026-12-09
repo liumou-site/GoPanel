@@ -46,11 +46,11 @@ type engineTarget struct {
 //     未按约定挂载时回退约定值——渲染出路径但容器内不存在，
 //     Apply/Detect 阶段的提示会说明原因）。
 func (t *engineTarget) logicalDataDir() string {
-	if t == nil || t.runMode != servicemgrdata.ModeDocker {
+	if t == nil || strings.Compare(t.runMode, servicemgrdata.ModeDocker) != 0 {
 		return filepath.ToSlash(filepath.Clean(dataDir()))
 	}
 	abs := absDataDir()
-	if logical := servicemgrdata.HostToLogical(t.mounts, abs); logical != `` {
+	if logical := servicemgrdata.HostToLogical(t.mounts, abs); strings.Compare(logical, ``) != 0 {
 		return logical
 	}
 	return wafMountPoint
@@ -58,10 +58,10 @@ func (t *engineTarget) logicalDataDir() string {
 
 // mounted 规则文件目录是否已挂载进容器（docker 形态专用判断）。
 func (t *engineTarget) mounted() bool {
-	if t == nil || t.runMode != servicemgrdata.ModeDocker {
+	if t == nil || strings.Compare(t.runMode, servicemgrdata.ModeDocker) != 0 {
 		return true
 	}
-	return servicemgrdata.HostToLogical(t.mounts, absDataDir()) != ``
+	return strings.Compare(servicemgrdata.HostToLogical(t.mounts, absDataDir()), ``) != 0
 }
 
 // absDataDir data/waf 的宿主机绝对路径（挂载映射与日志展示用）。
@@ -78,7 +78,7 @@ func absDataDir() string {
 // 都不存在时返回 nil（调用方按「未检测到 Web 服务」处理）。
 func resolveEngineTarget() *engineTarget {
 	// 1) 原生形态：本机存在 nginx / openresty 二进制即生效
-	if bin := nginxBinary(); bin != `` {
+	if bin := nginxBinary(); strings.Compare(bin, ``) != 0 {
 		kind := `nginx`
 		if strings.Contains(bin, `openresty`) {
 			kind = `openresty`
@@ -88,10 +88,10 @@ func resolveEngineTarget() *engineTarget {
 	// 2) 容器形态：按候选服务逐个取默认容器（host 网络 > 运行中 > 首个）
 	for _, kind := range wafServerKinds {
 		st := servicemgr.Svc.StatusWithSelection(kind, ``)
-		if st == nil || st.RunMode != servicemgrdata.ModeDocker || !st.Installed || !st.Running {
+		if st == nil || strings.Compare(st.RunMode, servicemgrdata.ModeDocker) != 0 || !st.Installed || !st.Running {
 			continue
 		}
-		if st.Container == nil || st.Container.Name == `` {
+		if st.Container == nil || strings.Compare(st.Container.Name, ``) == 0 {
 			continue
 		}
 		return &engineTarget{
@@ -122,11 +122,11 @@ func containerConfCandidates() []string {
 // 与 webserver 的容器检查同口径）。
 func containerCheck(container, kind string) error {
 	primary, fallback := `nginx`, ``
-	if kind == `openresty` {
+	if strings.Compare(kind, `openresty`) == 0 {
 		primary, fallback = `openresty`, `nginx`
 	}
 	out, code, err := servicemgr.Svc.ContainerExec(container, []string{primary, `-t`})
-	if fallback != `` && (code == 127 || (err != nil && code == -1)) {
+	if strings.Compare(fallback, ``) != 0 && (code == 127 || (err != nil && code == -1)) {
 		out, code, err = servicemgr.Svc.ContainerExec(container, []string{fallback, `-t`})
 	}
 	if err != nil {
@@ -141,11 +141,11 @@ func containerCheck(container, kind string) error {
 // containerReload 容器内重载（nginx -s reload / openresty -s reload）。
 func containerReload(container, kind string) error {
 	primary, fallback := `nginx`, ``
-	if kind == `openresty` {
+	if strings.Compare(kind, `openresty`) == 0 {
 		primary, fallback = `openresty`, `nginx`
 	}
 	out, code, err := servicemgr.Svc.ContainerExec(container, []string{primary, `-s`, `reload`})
-	if fallback != `` && (code == 127 || (err != nil && code == -1)) {
+	if strings.Compare(fallback, ``) != 0 && (code == 127 || (err != nil && code == -1)) {
 		out, code, err = servicemgr.Svc.ContainerExec(container, []string{fallback, `-s`, `reload`})
 	}
 	if err != nil {

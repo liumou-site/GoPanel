@@ -41,7 +41,7 @@ func getCustom() *CustomConfig {
 		logger.Warn(`读取 SSH 守护自定义服务名失败`, zap.Error(err))
 	}
 	if v, ok, err := kv.New().GetValue(kvType, kvKeySourceDir); err == nil && ok {
-		if dir := strings.TrimSpace(v); dir != `` {
+		if dir := strings.TrimSpace(v); strings.Compare(dir, ``) != 0 {
 			c.SourceDir = cleanPath(dir)
 		}
 	} else if err != nil {
@@ -59,7 +59,7 @@ func saveCustom(c *CustomConfig) error {
 		return err
 	}
 	dir := strings.TrimSpace(c.SourceDir)
-	if dir != `` {
+	if strings.Compare(dir, ``) != 0 {
 		dir = cleanPath(dir)
 	}
 	return setOrClearKV(kvKeySourceDir, dir)
@@ -67,7 +67,7 @@ func saveCustom(c *CustomConfig) error {
 
 // setOrClearKV 写入或清除单个 KV 键。
 func setOrClearKV(key, value string) error {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return kv.New().DeleteValue(kvType, key)
 	}
 	return kv.New().SetValue(kvType, key, value, `string`)
@@ -75,10 +75,10 @@ func setOrClearKV(key, value string) error {
 
 // effectiveService 守护实际使用的 SSH 服务名：自定义优先，否则按环境自动探测。
 func effectiveService(custom *CustomConfig) string {
-	if custom != nil && custom.Service != `` {
+	if custom != nil && strings.Compare(custom.Service, ``) != 0 {
 		return custom.Service
 	}
-	if name := NormalizeServiceName(sshs.SSHManagerSvc.ServiceName()); name != `` {
+	if name := NormalizeServiceName(sshs.SSHManagerSvc.ServiceName()); strings.Compare(name, ``) != 0 {
 		return name
 	}
 	return defaultServiceName

@@ -82,17 +82,17 @@ func validateCustomRule(in *wafdata.WafCustomRuleSave) error {
 	if in == nil {
 		return errInvalid(`参数不能为空`)
 	}
-	if strings.TrimSpace(in.Name) == `` {
+	if strings.Compare(strings.TrimSpace(in.Name), ``) == 0 {
 		return errInvalid(`规则名称不能为空`)
 	}
 	rule := strings.TrimSpace(in.Rule)
-	if rule == `` {
+	if strings.Compare(rule, ``) == 0 {
 		return errInvalid(`规则内容不能为空`)
 	}
 	if len(rule) > maxRuleLength {
 		return errInvalid(`规则内容过长（上限 4096 字符）`)
 	}
-	if in.Enabled != `` && in.Enabled != wafdata.FlagOn && in.Enabled != wafdata.FlagOff {
+	if strings.Compare(in.Enabled, ``) != 0 && strings.Compare(in.Enabled, wafdata.FlagOn) != 0 && strings.Compare(in.Enabled, wafdata.FlagOff) != 0 {
 		return errInvalid(`enabled 只接受 on / off`)
 	}
 	return nil

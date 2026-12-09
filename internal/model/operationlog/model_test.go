@@ -1,6 +1,9 @@
 package operationlog
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestListParamsNormalize(t *testing.T) {
 	cases := []struct {
@@ -44,7 +47,7 @@ func TestListParamsNormalize(t *testing.T) {
 			if got.Page != tc.want.Page || got.Size != tc.want.Size {
 				t.Fatalf("分页 = (%d,%d)，期望 (%d,%d)", got.Page, got.Size, tc.want.Page, tc.want.Size)
 			}
-			if got.Action != "login" {
+			if strings.Compare(got.Action, "login") != 0 {
 				t.Fatalf("Normalize 误改了非分页字段 Action = %q", got.Action)
 			}
 		})

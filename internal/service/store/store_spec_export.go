@@ -4,6 +4,8 @@
 package service
 
 import (
+	"strings"
+
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -77,7 +79,7 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 			VisibleWhen: opt.VisibleWhen,
 		}
 		for _, choice := range opt.Options {
-			item.Options = append(item.Options, exportOptionChoice{Value: choice.Value, Label: choice.Label})
+			item.Options = append(item.Options, exportOptionChoice(choice))
 		}
 		out.Options = append(out.Options, item)
 	}
@@ -87,17 +89,10 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 		})
 	}
 	for _, p := range s.Ports {
-		out.Ports = append(out.Ports, exportPort{
-			Host: p.Host, Container: p.Container, Protocol: p.Protocol, Type: p.Type,
-			Description: p.Description,
-		})
+		out.Ports = append(out.Ports, exportPort(p))
 	}
 	for _, hc := range s.HealthChecks {
-		out.HealthChecks = append(out.HealthChecks, exportHealthCheck{
-			Service: hc.Service, Type: hc.Type, Port: hc.Port, Path: hc.Path, Host: hc.Host,
-			Command: hc.Command, Interval: hc.Interval, Timeout: hc.Timeout,
-			Retries: hc.Retries, StartPeriod: hc.StartPeriod,
-		})
+		out.HealthChecks = append(out.HealthChecks, exportHealthCheck(hc))
 	}
 	for _, n := range s.Networks {
 		out.Networks = append(out.Networks, exportNetwork{
@@ -106,10 +101,7 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 		})
 	}
 	for _, ch := range s.Channels {
-		out.Channels = append(out.Channels, exportChannel{
-			Name: ch.Name, Label: ch.Label, Image: ch.Image, Tag: ch.Tag,
-			Description: ch.Description, Default: ch.Default,
-		})
+		out.Channels = append(out.Channels, exportChannel(ch))
 	}
 	for _, db := range s.Databases {
 		if db == nil {
@@ -118,7 +110,7 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 		item := exportDatabase{
 			Types: db.Types, Name: db.Name, User: db.User, Required: db.Required,
 		}
-		if db.Env.Host != `` || db.Env.Port != `` || db.Env.Name != `` || db.Env.User != `` || db.Env.Password != `` {
+		if strings.Compare(db.Env.Host, ``) != 0 || strings.Compare(db.Env.Port, ``) != 0 || strings.Compare(db.Env.Name, ``) != 0 || strings.Compare(db.Env.User, ``) != 0 || strings.Compare(db.Env.Password, ``) != 0 {
 			item.Env = &exportDatabaseEnv{
 				Host: db.Env.Host, Port: db.Env.Port, Name: db.Env.Name,
 				User: db.Env.User, Password: db.Env.Password,
@@ -128,7 +120,7 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 	}
 	if s.AI != nil {
 		item := &exportAI{Required: s.AI.Required}
-		if s.AI.Env.APIKey != `` || s.AI.Env.BaseURL != `` || s.AI.Env.Model != `` {
+		if strings.Compare(s.AI.Env.APIKey, ``) != 0 || strings.Compare(s.AI.Env.BaseURL, ``) != 0 || strings.Compare(s.AI.Env.Model, ``) != 0 {
 			item.Env = &exportAIEnv{
 				APIKey: s.AI.Env.APIKey, BaseURL: s.AI.Env.BaseURL, Model: s.AI.Env.Model,
 			}

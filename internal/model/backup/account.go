@@ -5,7 +5,10 @@
 // AccessKey / SecretKey 以密文入库（secret.ContextBackupCredential 域）。
 package backup
 
-import "errors"
+import (
+	"errors"
+	"strings"
+)
 
 // 账号领域错误
 var (
@@ -33,7 +36,7 @@ const (
 
 // ValidAccountType 校验账号类型取值
 func ValidAccountType(v string) bool {
-	return v == AccountTypeLocal || v == AccountTypeS3
+	return strings.EqualFold(v, AccountTypeLocal) || strings.EqualFold(v, AccountTypeS3)
 }
 
 // BackupAccount 备份账号。
@@ -60,4 +63,4 @@ type BackupAccount struct {
 func (BackupAccount) TableName() string { return `backup_account` }
 
 // IsLocal 是否本地账号
-func (m *BackupAccount) IsLocal() bool { return m.Type == AccountTypeLocal }
+func (m *BackupAccount) IsLocal() bool { return strings.EqualFold(m.Type, AccountTypeLocal) }

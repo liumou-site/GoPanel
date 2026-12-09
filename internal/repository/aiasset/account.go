@@ -19,11 +19,11 @@ func (r *Repo) ListAccounts(q *aiassetdata.AccountQuery) ([]*aiassetdata.Account
 	}
 	tx := dbx.Model(&aiassetdata.Account{})
 	if q != nil {
-		if keyword := strings.TrimSpace(q.Keyword); keyword != `` {
+		if keyword := strings.TrimSpace(q.Keyword); strings.Compare(keyword, ``) != 0 {
 			like := `%` + keyword + `%`
 			tx = tx.Where(`name LIKE ? OR model LIKE ? OR remark LIKE ?`, like, like, like)
 		}
-		if q.PlatformUuid != `` {
+		if strings.Compare(q.PlatformUuid, ``) != 0 {
 			tx = tx.Where(`platform_uuid = ?`, q.PlatformUuid)
 		}
 		if q.VerifiedOnly {

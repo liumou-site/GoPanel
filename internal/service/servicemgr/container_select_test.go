@@ -1,6 +1,7 @@
 package servicemgr
 
 import (
+	"strings"
 	"testing"
 
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
@@ -46,7 +47,7 @@ func TestMatchContainers(t *testing.T) {
 		makeSummary(`ccc`, `docker.io/library/nginx`, `exited`, false),
 	}
 	got := matchContainers(items, []string{`nginx`})
-	if len(got) != 2 || got[0].ID != `aaa` || got[1].ID != `ccc` {
+	if len(got) != 2 || strings.Compare(got[0].ID, `aaa`) != 0 || strings.Compare(got[1].ID, `ccc`) != 0 {
 		t.Fatalf("应命中 2 个 nginx 容器（含已停止）: %v", got)
 	}
 }
@@ -58,19 +59,19 @@ func TestDefaultContainerPriority(t *testing.T) {
 	hostExited := makeSummary(`hx`, `nginx`, `exited`, true)
 
 	// host 网络 + 运行中 最优先
-	if got := defaultContainer([]*container.Summary{&running, &hostExited, &hostRunning}); got.ID != `hr` {
+	if got := defaultContainer([]*container.Summary{&running, &hostExited, &hostRunning}); strings.Compare(got.ID, `hr`) != 0 {
 		t.Fatalf("host 网络运行中应最优先: %s", got.ID)
 	}
 	// 无运行中 → host 网络任意状态
-	if got := defaultContainer([]*container.Summary{&running, &hostExited}); got.ID != `hx` {
+	if got := defaultContainer([]*container.Summary{&running, &hostExited}); strings.Compare(got.ID, `hx`) != 0 {
 		t.Fatalf("无 host 运行中时选 host 任意状态: %s", got.ID)
 	}
 	// 无 host → 运行中
-	if got := defaultContainer([]*container.Summary{&exited, &running}); got.ID != `r` {
+	if got := defaultContainer([]*container.Summary{&exited, &running}); strings.Compare(got.ID, `r`) != 0 {
 		t.Fatalf("无 host 时选运行中: %s", got.ID)
 	}
 	// 全部退出 → 首个候选
-	if got := defaultContainer([]*container.Summary{&exited}); got.ID != `x` {
+	if got := defaultContainer([]*container.Summary{&exited}); strings.Compare(got.ID, `x`) != 0 {
 		t.Fatalf("全部退出时选首个: %s", got.ID)
 	}
 	// 无候选 → nil
@@ -84,15 +85,15 @@ func TestSelectContainerPreferred(t *testing.T) {
 	b := makeSummary(`bbb`, `nginx`, `running`, true)
 	cands := []*container.Summary{&a, &b}
 	// 命中候选 ID → 精确选中
-	if got := selectContainer(cands, `bbb`); got == nil || got.ID != `bbb` {
+	if got := selectContainer(cands, `bbb`); got == nil || strings.Compare(got.ID, `bbb`) != 0 {
 		t.Fatalf("应按 ID 精确选中: %v", got)
 	}
 	// 未命中 → 回退默认选择（host 网络优先）
-	if got := selectContainer(cands, `zzz`); got == nil || got.ID != `bbb` {
+	if got := selectContainer(cands, `zzz`); got == nil || strings.Compare(got.ID, `bbb`) != 0 {
 		t.Fatalf("未命中 ID 应回退默认选择: %v", got)
 	}
 	// 空 ID → 默认选择
-	if got := selectContainer(cands, ``); got == nil || got.ID != `bbb` {
+	if got := selectContainer(cands, ``); got == nil || strings.Compare(got.ID, `bbb`) != 0 {
 		t.Fatalf("空 ID 应回退默认选择: %v", got)
 	}
 }
@@ -103,8 +104,8 @@ func TestCandidateList(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("候选列表长度不符: %d", len(got))
 	}
-	if got[0].ID != `aaa` || got[0].Name != `aaa` || got[0].Image != `nginx:1.25` ||
-		got[0].State != `running` || !got[0].HostNetwork {
+	if strings.Compare(got[0].ID, `aaa`) != 0 || strings.Compare(got[0].Name, `aaa`) != 0 || strings.Compare(got[0].Image, `nginx:1.25`) != 0 ||
+		strings.Compare(got[0].State, `running`) != 0 || !got[0].HostNetwork {
 		t.Fatalf("候选字段组装不符: %+v", got[0])
 	}
 	// 空输入返回空切片（非 nil，保证 JSON 为 []）
@@ -128,11 +129,11 @@ func TestStatusSelectionFields(t *testing.T) {
 		t.Fatal("清单中应有 nginx")
 	}
 	st := s.statusOf(entry, s.listFn(), ``)
-	if st.RunMode != servicemgrdata.ModeDocker {
+	if strings.Compare(st.RunMode, servicemgrdata.ModeDocker) != 0 {
 		t.Fatalf("存在运行中容器时应判为 docker 模式: %s", st.RunMode)
 	}
 	// 默认选中 host 网络实例
-	if st.SelectedContainer != `nginx-host` {
+	if strings.Compare(st.SelectedContainer, `nginx-host`) != 0 {
 		t.Fatalf("默认应选中 host 网络实例: %s", st.SelectedContainer)
 	}
 	if len(st.Containers) != 2 {
@@ -140,7 +141,7 @@ func TestStatusSelectionFields(t *testing.T) {
 	}
 	// 指定 ID 选中非默认实例
 	st = s.statusOf(entry, s.listFn(), `nginx-run`)
-	if st.SelectedContainer != `nginx-run` {
+	if strings.Compare(st.SelectedContainer, `nginx-run`) != 0 {
 		t.Fatalf("指定 ID 应回退默认选择: %s", st.SelectedContainer)
 	}
 }

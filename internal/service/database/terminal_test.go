@@ -15,14 +15,14 @@ func TestTerminalTicketSingleUse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("签发票据失败: %v", err)
 	}
-	if token == `` || expires <= 0 {
+	if strings.Compare(token, ``) == 0 || expires <= 0 {
 		t.Fatalf("票据与过期时间都应有效，实际 %q %d", token, expires)
 	}
 	got, err := ConsumeTerminalTicket(token)
 	if err != nil {
 		t.Fatalf("首次核销应成功: %v", err)
 	}
-	if got.Uuid != `u1` {
+	if strings.Compare(got.Uuid, `u1`) != 0 {
 		t.Fatalf("核销结果应带回票据参数，实际 %+v", got)
 	}
 	if _, err := ConsumeTerminalTicket(token); err == nil {
@@ -42,7 +42,7 @@ func TestPgPassFileContent(t *testing.T) {
 		t.Fatal("有密码时应生成密钥文件")
 	}
 	want := `10.0.0.1:5432:shop:app:p\:a\\ss` + "\n"
-	if f.Content != want {
+	if strings.Compare(f.Content, want) != 0 {
 		t.Fatalf("pgpass 内容不符\nwant %q\ngot  %q", want, f.Content)
 	}
 	if !strings.Contains(f.Path, `pgpass`) {
@@ -60,15 +60,15 @@ func TestHostCliNoPasswordInArgv(t *testing.T) {
 	}
 	p := &terminalParams{Type: database.TypeMySQL}
 	applyHostCli(p, item, database.TypeMySQL, `secret`)
-	if p.CliPath == `` {
+	if strings.Compare(p.CliPath, ``) == 0 {
 		t.Skip("本机未安装 mysql 客户端，跳过参数组装断言")
 	}
 	for _, a := range p.CliArgs {
-		if a == `secret` {
+		if strings.Compare(a, `secret`) == 0 {
 			t.Fatal("密码不得出现在客户端 argv（ps 可见）")
 		}
 	}
-	if len(p.CliEnv) != 1 || p.CliEnv[0] != `MYSQL_PWD=secret` {
+	if len(p.CliEnv) != 1 || strings.Compare(p.CliEnv[0], `MYSQL_PWD=secret`) != 0 {
 		t.Fatalf("MySQL 密码应经 MYSQL_PWD 传递，实际 %v", p.CliEnv)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -54,7 +55,7 @@ func TestWriteArchiveRoundtrip(t *testing.T) {
 		names[f.Name] = sb.String()
 	}
 	// 单文件直接打包；目录递归含子文件；不存在条目跳过不中断
-	if names[`a.txt`] != `hello` || names[`sub/b.txt`] != `world` {
+	if strings.Compare(names[`a.txt`], `hello`) != 0 || strings.Compare(names[`sub/b.txt`], `world`) != 0 {
 		t.Fatalf("打包内容不符: %#v", names)
 	}
 }

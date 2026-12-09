@@ -84,7 +84,7 @@ func sanEntries() (out sanSet) {
 			out.ips = append(out.ips, ip)
 		}
 	}
-	if hn, err := os.Hostname(); err == nil && strings.TrimSpace(hn) != `` {
+	if hn, err := os.Hostname(); err == nil && strings.Compare(strings.TrimSpace(hn), ``) != 0 {
 		out.dns = []string{hn}
 	}
 	return out

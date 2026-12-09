@@ -17,10 +17,10 @@ import (
 // 命令行工具不应在未安装的机器上顺手写出 /etc/gopanel/config.toml。
 func resolveConfigFile(cliValue string) string {
 	path := strings.TrimSpace(cliValue)
-	if value := strings.TrimSpace(os.Getenv(config.EnvConfigFile)); value != "" {
+	if value := strings.TrimSpace(os.Getenv(config.EnvConfigFile)); strings.Compare(value, "") != 0 {
 		path = value
 	}
-	if path == "" {
+	if strings.Compare(path, "") == 0 {
 		if fileExists(config.EtcConfigFile) {
 			path = config.EtcConfigFile
 		} else if fileExists(config.DefaultConfigFile) {
@@ -29,7 +29,7 @@ func resolveConfigFile(cliValue string) string {
 			path = config.EtcConfigFile
 		}
 	}
-	if filepath.Ext(path) == "" {
+	if strings.Compare(filepath.Ext(path), "") == 0 {
 		// #nosec G703 -- 路径来自命令行 / GOPANEL_CONFIG，操作者已持有本机权限；
 		// 这里只判断「传的是不是目录」，不读取目录内容。
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
@@ -51,7 +51,7 @@ func anchorSQLitePath(cfg *config.Config) {
 		return
 	}
 	path := strings.TrimSpace(cfg.DB.Database)
-	if path == "" || filepath.IsAbs(path) {
+	if strings.Compare(path, "") == 0 || filepath.IsAbs(path) {
 		return
 	}
 	if fileExists(path) {

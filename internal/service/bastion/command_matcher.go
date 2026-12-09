@@ -37,7 +37,7 @@ func (m *CommandMatcher) Match(line string) *compiledRule {
 		return nil
 	}
 	line = strings.TrimSpace(line)
-	if line == `` {
+	if strings.Compare(line, ``) == 0 {
 		return nil
 	}
 	for i := range m.rules {
@@ -48,7 +48,7 @@ func (m *CommandMatcher) Match(line string) *compiledRule {
 			}
 			continue
 		}
-		if r.expr != `` && strings.Contains(line, r.expr) {
+		if strings.Compare(r.expr, ``) != 0 && strings.Contains(line, r.expr) {
 			return r
 		}
 	}
@@ -114,11 +114,11 @@ func CompileRules(rows []*bastiondata.CommandRule) *CommandMatcher {
 			continue
 		}
 		cmd := strings.TrimSpace(row.Cmd)
-		if cmd == `` {
+		if strings.Compare(cmd, ``) == 0 {
 			continue
 		}
 		item := compiledRule{id: row.Id, cmd: cmd}
-		if row.Match == bastiondata.MatchRegex {
+		if strings.Compare(row.Match, bastiondata.MatchRegex) == 0 {
 			re, err := regexp.Compile(cmd)
 			if err != nil {
 				logger.Warn(`敏感命令正则无效，已跳过该规则`,

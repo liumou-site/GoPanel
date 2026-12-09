@@ -23,12 +23,12 @@ var (
 // 其次 lxc-config，最后退回 Debian/Ubuntu 默认 /var/lib/lxc。
 func lxcPath() string {
 	pathOnce.Do(func() {
-		if v := strings.TrimSpace(os.Getenv(`LXC_PATH`)); v != `` {
+		if v := strings.TrimSpace(os.Getenv(`LXC_PATH`)); strings.Compare(v, ``) != 0 {
 			pathVal = v
 			return
 		}
 		if out, err := exec.Command(`lxc-config`, `lxc.lxcpath`).Output(); err == nil {
-			if v := strings.TrimSpace(string(out)); v != `` {
+			if v := strings.TrimSpace(string(out)); strings.Compare(v, ``) != 0 {
 				pathVal = v
 				return
 			}
@@ -41,7 +41,7 @@ func lxcPath() string {
 // lxcCacheBase 返回 LXC download 模板的缓存基目录。LXC_CACHE_PATH 是模板
 // 自带的环境变量（缓存会追加 /download/...），测试可用它隔离缓存。
 func lxcCacheBase() string {
-	if v := strings.TrimSpace(os.Getenv(`LXC_CACHE_PATH`)); v != `` {
+	if v := strings.TrimSpace(os.Getenv(`LXC_CACHE_PATH`)); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	return `/var/cache/lxc`
@@ -67,7 +67,7 @@ func runLXC(ctx context.Context, action string, args ...string) (string, error) 
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		detail := strings.TrimSpace(stderr.String())
-		if detail == `` {
+		if strings.Compare(detail, ``) == 0 {
 			detail = strings.TrimSpace(stdout.String())
 		}
 		return stdout.String(), fmt.Errorf(`%s %s: %w: %s`, bin, strings.Join(args, ` `), err, detail)
@@ -103,7 +103,7 @@ func splitNames(out string) []string {
 	var names []string
 	for _, line := range strings.Split(out, "\n") {
 		name := strings.TrimSpace(line)
-		if name != `` {
+		if strings.Compare(name, ``) != 0 {
 			names = append(names, name)
 		}
 	}
@@ -154,7 +154,7 @@ func containerState(name string) (string, bool, bool, int) {
 			}
 		}
 	}
-	return state, state == `running`, state == `paused`, pid
+	return state, strings.EqualFold(state, `running`), strings.EqualFold(state, `paused`), pid
 }
 
 func containerIPs(name string) []string {
@@ -169,7 +169,7 @@ func containerIPs(name string) []string {
 			continue
 		}
 		line = strings.TrimSpace(line[3:])
-		if line != `` && !strings.Contains(line, ` `) {
+		if strings.Compare(line, ``) != 0 && !strings.Contains(line, ` `) {
 			ips = append(ips, line)
 		}
 	}
@@ -194,7 +194,7 @@ func readContainerConfig(name string) containerConfig {
 	sc := bufio.NewScanner(strings.NewReader(string(b)))
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		kv := strings.SplitN(line, `=`, 2)
@@ -216,9 +216,9 @@ func readContainerConfig(name string) containerConfig {
 					cfg.nets[idx][strings.Join(parts[3:], `.`)] = strings.Trim(v, `"'`)
 				}
 			}
-		case k == `lxc.environment`:
+		case strings.Compare(k, `lxc.environment`) == 0:
 			cfg.env = append(cfg.env, v)
-		case k == `lxc.mount.entry`:
+		case strings.Compare(k, `lxc.mount.entry`) == 0:
 			cfg.mounts = append(cfg.mounts, v)
 		}
 	}
@@ -228,7 +228,7 @@ func readContainerConfig(name string) containerConfig {
 // memoryLimit 读取 cgroup 内存限制；LXC 的配置键随 cgroup 版本不同。
 func (c containerConfig) memoryLimit() int64 {
 	for _, key := range []string{`lxc.cgroup2.memory.max`, `lxc.cgroup.memory.limit_in_bytes`} {
-		if v := c.values[key]; v != `` {
+		if v := c.values[key]; strings.Compare(v, ``) != 0 {
 			if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
 				return n
 			}

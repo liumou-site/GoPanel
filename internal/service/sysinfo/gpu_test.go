@@ -1,7 +1,10 @@
 // gpu_test.go nvidia-smi CSV 解析测试。
 package sysinfo
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestParseNvidiaSMIOutput 两张卡：正常值 + N/A 字段都应按约定落表。
 func TestParseNvidiaSMIOutput(t *testing.T) {
@@ -15,7 +18,7 @@ func TestParseNvidiaSMIOutput(t *testing.T) {
 		t.Fatalf(`应解析出两张卡，实际 %d`, len(gpus))
 	}
 	first := gpus[0]
-	if first.Index != 0 || first.UUID != `GPU-1111` {
+	if first.Index != 0 || strings.Compare(first.UUID, `GPU-1111`) != 0 {
 		t.Fatalf(`索引 / UUID 解析错误: %+v`, first)
 	}
 	if first.MemoryTotal != 24564*1024*1024 {

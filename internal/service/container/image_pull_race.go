@@ -41,7 +41,7 @@ type pullSitesParams struct {
 // 与省略主机名的写法都算）。
 func isDockerHubImage(image string) bool {
 	ref, ok := parseImageRef(strings.TrimSpace(image))
-	return ok && (ref.host == `` || isDockerHubHost(ref.host))
+	return ok && (strings.Compare(ref.host, ``) == 0 || isDockerHubHost(ref.host))
 }
 
 // PanelPullMirrors 面板加速实际使用的镜像池（主机[:端口]，按尝试顺序）：
@@ -119,7 +119,7 @@ func pullViaMirrorRace(p *pullSitesParams) error {
 
 	losers := make([]string, 0, len(started)-1)
 	for _, mirror := range started {
-		if mirror != winner.mirror {
+		if strings.Compare(mirror, winner.mirror) != 0 {
 			losers = append(losers, mirror)
 		}
 	}

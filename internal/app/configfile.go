@@ -29,14 +29,14 @@ import (
 func resolveConfigFile(cliValue string) string {
 	path := strings.TrimSpace(cliValue)
 
-	if value := firstEnv(config.EnvConfigFile); value != "" {
+	if value := firstEnv(config.EnvConfigFile); strings.Compare(value, "") != 0 {
 		path = value
 	}
 
-	if path == "" {
+	if strings.Compare(path, "") == 0 {
 		path = pickDefaultConfigFile(configExistsProbe)
 	}
-	if filepath.Ext(path) == "" {
+	if strings.Compare(filepath.Ext(path), "") == 0 {
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
 			path = filepath.Join(path, filepath.Base(config.DefaultConfigFile))
 		}
@@ -84,7 +84,7 @@ func ensureMainConfig(path string) string {
 		_, _ = fmt.Fprintf(os.Stdout, "已生成默认配置文件：%s（HTTPS 默认开启；编辑后重启面板生效）\n", path)
 		return path
 	}
-	if path == config.EtcConfigFile {
+	if strings.Compare(path, config.EtcConfigFile) == 0 {
 		if err := writeDefaultConfigFor(config.DefaultConfigFile); err == nil {
 			_, _ = fmt.Fprintf(os.Stdout, "%s 不可写，已生成默认配置文件：%s\n",
 				config.EtcConfigFile, config.DefaultConfigFile)
@@ -99,7 +99,7 @@ func ensureMainConfig(path string) string {
 // 任意工作目录启动都读写同一个库；运行期数据目录一并就位（store 层建库依赖目录存在）。
 func writeDefaultConfigFor(path string) error {
 	sqliteFile := ""
-	if dir := executableDirProbe(); dir != "" {
+	if dir := executableDirProbe(); strings.Compare(dir, "") != 0 {
 		sqliteFile = filepath.Join(dir, `data`, `gopanel.db`)
 		if err := os.MkdirAll(filepath.Dir(sqliteFile), 0o755); err != nil { // #nosec G301 -- 数据目录沿用安装约定 0755，服务账号需可读写
 			// 数据目录创建失败不阻断配置生成：路径留空时按内置相对默认值写入
@@ -144,14 +144,14 @@ func anchorSQLitePath(cfg *config.Config) {
 		return
 	}
 	path := strings.TrimSpace(cfg.DB.Database)
-	if path == "" || filepath.IsAbs(path) {
+	if strings.Compare(path, "") == 0 || filepath.IsAbs(path) {
 		return
 	}
 	if _, err := os.Stat(path); err == nil {
 		return
 	}
 	dir := executableDirProbe()
-	if dir == "" {
+	if strings.Compare(dir, "") == 0 {
 		return
 	}
 	cfg.DB.Database = filepath.Join(dir, path)

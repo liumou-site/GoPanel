@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -52,10 +53,10 @@ func TestPreviewStoreChannelImageDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
-	if view.Channel != `stable` || view.ChannelName != `稳定版` {
+	if strings.Compare(view.Channel, `stable`) != 0 || strings.Compare(view.ChannelName, `稳定版`) != 0 {
 		t.Fatalf("应回退缺省渠道 stable，实际 %q/%q", view.Channel, view.ChannelName)
 	}
-	if view.Image != `reg.example.com/owner/demo:1.0` {
+	if strings.Compare(view.Image, `reg.example.com/owner/demo:1.0`) != 0 {
 		t.Fatalf("镜像地址不符: %q", view.Image)
 	}
 	if len(view.Unresolved) != 0 {
@@ -72,10 +73,10 @@ func TestPreviewStoreChannelImageSelectedChannel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
-	if view.Channel != `beta` || view.ChannelName != `测试版` {
+	if strings.Compare(view.Channel, `beta`) != 0 || strings.Compare(view.ChannelName, `测试版`) != 0 {
 		t.Fatalf("渠道不符: %q/%q", view.Channel, view.ChannelName)
 	}
-	if view.Image != `docker.cnb.cool/owner/demo:beta` {
+	if strings.Compare(view.Image, `docker.cnb.cool/owner/demo:beta`) != 0 {
 		t.Fatalf("镜像地址不符: %q", view.Image)
 	}
 }
@@ -102,7 +103,7 @@ image   = "${REG}/demo:latest"
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
-	if len(view.Unresolved) != 1 || view.Unresolved[0] != `REG` {
+	if len(view.Unresolved) != 1 || strings.Compare(view.Unresolved[0], `REG`) != 0 {
 		t.Fatalf("应残留未填占位 REG，实际 %v", view.Unresolved)
 	}
 }
@@ -160,7 +161,7 @@ default = true
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
-	if fallback.Image != `t8y2/dbx:0.6.33` {
+	if strings.Compare(fallback.Image, `t8y2/dbx:0.6.33`) != 0 {
 		t.Fatalf("未选镜像源应回退默认官方源，实际 %q", fallback.Image)
 	}
 
@@ -171,7 +172,7 @@ default = true
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
-	if view.Image != `docker.cnb.cool/dbxio.com/dbx:0.6.33` {
+	if strings.Compare(view.Image, `docker.cnb.cool/dbxio.com/dbx:0.6.33`) != 0 {
 		t.Fatalf("改选 CNB 加速源后地址未跟随，实际 %q", view.Image)
 	}
 	if len(view.Unresolved) != 0 {
@@ -227,7 +228,7 @@ default = true
 	for _, item := range view.Values {
 		got[item.Key] = item.Value
 	}
-	if got[`DBX_IMAGE`] != `docker.cnb.cool/dbxio.com/dbx` {
+	if strings.Compare(got[`DBX_IMAGE`], `docker.cnb.cool/dbxio.com/dbx`) != 0 {
 		t.Fatalf("回显取值应反映服务端实收参数，实际 %+v", view.Values)
 	}
 	if _, leaked := got[`DBX_PASSWORD`]; leaked {
@@ -246,7 +247,7 @@ default = true
 	for _, item := range fallback.Values {
 		fb[item.Key] = item.Value
 	}
-	if fb[`DBX_IMAGE`] != `t8y2/dbx` {
+	if strings.Compare(fb[`DBX_IMAGE`], `t8y2/dbx`) != 0 {
 		t.Fatalf("未传值时回显应为默认源，实际 %+v", fallback.Values)
 	}
 }
@@ -272,7 +273,7 @@ image   = "reg.example.com/owner/demo:${STORE_APP_VERSION}"
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
-	if registered.Image != `reg.example.com/owner/demo:1.0.0` {
+	if strings.Compare(registered.Image, `reg.example.com/owner/demo:1.0.0`) != 0 {
 		t.Fatalf("未选定 tag 时应按应用注册版本渲染: %s", registered.Image)
 	}
 
@@ -280,7 +281,7 @@ image   = "reg.example.com/owner/demo:${STORE_APP_VERSION}"
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
-	if tagged.Image != `reg.example.com/owner/demo:v1.9.1` {
+	if strings.Compare(tagged.Image, `reg.example.com/owner/demo:v1.9.1`) != 0 {
 		t.Fatalf("选定 tag 后预览地址应随 tag 渲染: %s", tagged.Image)
 	}
 }

@@ -6,6 +6,7 @@ package dnsaccount
 
 import (
 	"encoding/json"
+	"strings"
 	"sync"
 	"time"
 
@@ -64,7 +65,7 @@ func ConnCheckSettingsGet() *ConnCheckSettings {
 	}
 	settings := defaultConnCheckSettings()
 	raw, ok, err := kvrepo.New().GetValue(connCheckKVType, connCheckKVKey)
-	if err == nil && ok && raw != `` {
+	if err == nil && ok && strings.Compare(raw, ``) != 0 {
 		if jerr := json.Unmarshal([]byte(raw), settings); jerr != nil {
 			settings = defaultConnCheckSettings()
 		}

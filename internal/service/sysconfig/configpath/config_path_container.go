@@ -58,7 +58,7 @@ func containerDirCandidates(serverKind, pathKind string) []string {
 	if probe == nil {
 		return nil
 	}
-	if pathKind == PathKindHTML {
+	if strings.EqualFold(pathKind, PathKindHTML) {
 		return probe.htmlDirs
 	}
 	return probe.configDirs
@@ -88,22 +88,22 @@ func resetContainerProbeCache() { //nolint:unused // 仅供单元测试使用
 // 本机已装时已停止容器不算）。
 func probeContainerDirs(kind string) *containerProbe {
 	st := servicemgr.Svc.StatusWithSelection(kind, ``)
-	if st == nil || st.RunMode != servicemgrdata.ModeDocker || st.Config == nil || st.Container == nil {
+	if st == nil || !strings.EqualFold(st.RunMode, servicemgrdata.ModeDocker) || st.Config == nil || st.Container == nil {
 		return nil
 	}
 	probe := &containerProbe{}
 	for _, f := range st.Config.Files {
-		if host := strings.TrimSpace(f.HostPath); host != `` {
+		if host := strings.TrimSpace(f.HostPath); strings.Compare(host, ``) != 0 {
 			probe.configDirs = appendUniqueDir(probe.configDirs, filepath.Dir(host))
 		}
 	}
 	for _, d := range st.Config.SiteDirs {
-		if host := strings.TrimSpace(d.HostPath); host != `` {
+		if host := strings.TrimSpace(d.HostPath); strings.Compare(host, ``) != 0 {
 			probe.configDirs = appendUniqueDir(probe.configDirs, host)
 		}
 	}
 	for _, logical := range containerHTMLPaths[kind] {
-		if host := mountToHost(st.Container.Mounts, logical); host != `` {
+		if host := mountToHost(st.Container.Mounts, logical); strings.Compare(host, ``) != 0 {
 			probe.htmlDirs = appendUniqueDir(probe.htmlDirs, host)
 		}
 	}
@@ -119,7 +119,7 @@ func mountToHost(mounts []servicemgrdata.MountInfo, logicalPath string) string {
 	best := -1
 	for i := range mounts {
 		m := &mounts[i]
-		if (m.Type != `bind` && m.Type != `volume`) || m.Source == `` {
+		if (strings.Compare(m.Type, `bind`) != 0 && strings.Compare(m.Type, `volume`) != 0) || strings.Compare(m.Source, ``) == 0 {
 			continue
 		}
 		if servicemgrdata.PathWithinMount(logicalPath, m.Destination) &&
@@ -131,7 +131,7 @@ func mountToHost(mounts []servicemgrdata.MountInfo, logicalPath string) string {
 		return ``
 	}
 	rel := strings.TrimPrefix(strings.TrimPrefix(logicalPath, mounts[best].Destination), `/`)
-	if rel == `` {
+	if strings.Compare(rel, ``) == 0 {
 		return strings.TrimSuffix(mounts[best].Source, `/`)
 	}
 	return strings.TrimSuffix(mounts[best].Source, `/`) + `/` + rel
@@ -140,11 +140,11 @@ func mountToHost(mounts []servicemgrdata.MountInfo, logicalPath string) string {
 // appendUniqueDir 追加去重后的目录候选
 func appendUniqueDir(dirs []string, dir string) []string {
 	dir = filepath.Clean(strings.TrimSpace(dir))
-	if dir == `` || dir == `.` || dir == `/` {
+	if strings.Compare(dir, ``) == 0 || strings.Compare(dir, `.`) == 0 || strings.Compare(dir, `/`) == 0 {
 		return dirs
 	}
 	for _, existing := range dirs {
-		if existing == dir {
+		if strings.Compare(existing, dir) == 0 {
 			return dirs
 		}
 	}

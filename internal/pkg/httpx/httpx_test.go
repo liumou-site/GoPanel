@@ -29,10 +29,10 @@ func TestParseProxyURL(t *testing.T) {
 			t.Errorf("ParseProxyURL(%q) 不应报错: %v", in, err)
 			continue
 		}
-		if u.Scheme != want {
+		if strings.Compare(u.Scheme, want) != 0 {
 			t.Errorf("ParseProxyURL(%q) scheme = %q, want %q", in, u.Scheme, want)
 		}
-		if u.Host == `` {
+		if strings.Compare(u.Host, ``) == 0 {
 			t.Errorf("ParseProxyURL(%q) 缺主机", in)
 		}
 	}
@@ -78,7 +78,7 @@ func TestTransportProxySwitch(t *testing.T) {
 	_ = os.Setenv(ProxyEnvName, proxySrv.URL)
 	Invalidate()
 	hit = false
-	if body := getBody(t, client, targetSrv.URL); body != `via-proxy` {
+	if body := getBody(t, client, targetSrv.URL); strings.Compare(body, `via-proxy`) != 0 {
 		t.Fatalf("配置代理后期望经假代理返回 via-proxy, got %q", body)
 	}
 	if !hit {
@@ -89,7 +89,7 @@ func TestTransportProxySwitch(t *testing.T) {
 	_ = os.Setenv(ProxyEnvName, ``)
 	Invalidate()
 	hit = false
-	if body := getBody(t, client, targetSrv.URL); body != `direct` {
+	if body := getBody(t, client, targetSrv.URL); strings.Compare(body, `direct`) != 0 {
 		t.Fatalf("取消配置后期望直连返回 direct, got %q", body)
 	}
 	if hit {

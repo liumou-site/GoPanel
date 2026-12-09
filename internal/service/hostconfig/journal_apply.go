@@ -29,7 +29,7 @@ const sizeMinBytes = 1 << 20
 // 归一化后要能同时用于 journald.conf 的键值和 journalctl --vacuum-size。
 func validateSize(raw string, required bool) (string, error) {
 	value := strings.TrimSpace(raw)
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		if required {
 			return ``, fmt.Errorf(`容量值不能为空（如 1G / 512M / infinity）`)
 		}
@@ -53,7 +53,7 @@ func validateSize(raw string, required bool) (string, error) {
 // 单位，infinity 是 journald 特有的无上限字面量，原样保留。
 func systemdSizeLiteral(value string) string {
 	normalized := strings.ToLower(strings.Join(strings.Fields(value), ``))
-	if normalized == `infinity` {
+	if strings.Compare(normalized, `infinity`) == 0 {
 		return normalized
 	}
 	idx := strings.IndexAny(normalized, `kmgt`)
@@ -114,7 +114,7 @@ func JournalSave(in JournalSaveInput) error {
 	// infinity 是「不设上限」，没有可按之清理的目标体积，journalctl 也不
 	// 接受它作为 vacuum-size；跳过清理，配置与重启照常执行。
 	var vacuumErr error
-	if in.Vacuum && maxUse != `infinity` {
+	if in.Vacuum && strings.Compare(maxUse, `infinity`) != 0 {
 		if out, err := execOutput(`journalctl`, `--vacuum-size=`+maxUse); err != nil {
 			// 清理失败不阻断重启：上限已落盘，重启后 journald 会按新上限淘汰旧日志
 			vacuumErr = fmt.Errorf(`清理历史日志失败（journalctl 输出：%s）：%w`, strings.TrimSpace(out), err)
@@ -142,7 +142,7 @@ func writeJournalDropIn(path, maxUse, keepFree string) error {
 	b.WriteString(`# 删除本文件并执行 systemctl restart systemd-journald 可恢复发行版默认策略。\n`)
 	b.WriteString(`[Journal]\n`)
 	b.WriteString(`SystemMaxUse=` + maxUse + `\n`)
-	if keepFree != `` {
+	if strings.Compare(keepFree, ``) != 0 {
 		b.WriteString(`SystemKeepFree=` + keepFree + `\n`)
 	}
 	// #nosec G304 -- 路径为固定的 drop-in 常量路径（测试传入临时路径）

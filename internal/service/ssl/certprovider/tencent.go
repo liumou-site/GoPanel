@@ -74,7 +74,7 @@ func (t *tencentSSL) Apply(ctx context.Context, req *IssueRequest) (string, erro
 		return ``, tcSSLError(err)
 	}
 	if resp.Response == nil || resp.Response.CertificateId == nil ||
-		strings.TrimSpace(*resp.Response.CertificateId) == `` {
+		strings.Compare(strings.TrimSpace(*resp.Response.CertificateId), ``) == 0 {
 		return ``, fmt.Errorf(`腾讯云 SSL 未返回证书 ID`)
 	}
 	return strings.TrimSpace(*resp.Response.CertificateId), nil

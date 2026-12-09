@@ -51,7 +51,7 @@ func TestCompressExtractRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatalf("解压后文件缺失 %s: %v", format, err)
 		}
-		if string(content) != "aaa" {
+		if strings.Compare(string(content), "aaa") != 0 {
 			t.Fatalf("解压内容不符 %s: %q", format, content)
 		}
 	}
@@ -104,7 +104,7 @@ func TestUsageAndLocate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rel != "data" {
+	if strings.Compare(rel, "data") != 0 {
 		t.Fatalf("定位不符: %q", rel)
 	}
 	if _, err := Svc.Locate(filepath.Dir(root)); err == nil {
@@ -128,10 +128,10 @@ func TestLocateWithSystemRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("系统根下路径 %q 应可定位，实际报错 %v", abs, err)
 	}
-	if rel == `` {
+	if strings.Compare(rel, ``) == 0 {
 		t.Fatalf("Locate(%q) 应返回非空相对路径", abs)
 	}
-	if rel, err := Svc.Locate(sysRoot); err != nil || rel != `` {
+	if rel, err := Svc.Locate(sysRoot); err != nil || strings.Compare(rel, ``) != 0 {
 		t.Fatalf("Locate(根目录) = %q, %v; 期望空串", rel, err)
 	}
 }
@@ -145,7 +145,7 @@ func TestUploadAndLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rel != "up/a.txt" {
+	if strings.Compare(rel, "up/a.txt") != 0 {
 		t.Fatalf("上传路径不符: %q", rel)
 	}
 	if _, err := Svc.Upload(UploadParams{Dir: `up`, Name: `a.txt`, Reader: strings.NewReader("x")}); err == nil {
@@ -202,7 +202,7 @@ func TestUploadChunkedAppend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != "AAAABBBBBB" {
+	if strings.Compare(string(data), "AAAABBBBBB") != 0 {
 		t.Fatalf("分片拼接结果异常: %q", string(data))
 	}
 
@@ -215,7 +215,7 @@ func TestUploadChunkedAppend(t *testing.T) {
 		t.Fatalf("覆盖重传失败: %v", err)
 	}
 	data, _ = os.ReadFile(filepath.Join(root, `chunk`, `big.bin`))
-	if string(data) != "RETRY" {
+	if strings.Compare(string(data), "RETRY") != 0 {
 		t.Fatalf("覆盖重写结果异常: %q", string(data))
 	}
 }
@@ -224,7 +224,7 @@ func TestUploadChunkedAppend(t *testing.T) {
 func withRootDir(t *testing.T) string {
 	t.Helper()
 	root := os.Getenv(EnvRoot)
-	if root == `` {
+	if strings.Compare(root, ``) == 0 {
 		t.Fatal("测试根目录未设置")
 	}
 	return root

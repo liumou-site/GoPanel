@@ -10,6 +10,7 @@ package container
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
@@ -131,7 +132,7 @@ func (s *Service) CreateRegistry(in *RegistryInput) (*RegistryItem, error) {
 	if err := validateRegistryInput(in); err != nil {
 		return nil, err
 	}
-	if in.Auth && in.Password == `` {
+	if in.Auth && strings.Compare(in.Password, ``) == 0 {
 		return nil, fmt.Errorf(`%w: 启用认证时密码不能为空`, ErrRegistryInvalidInput)
 	}
 	repo := registryrepo.New()
@@ -182,7 +183,7 @@ func (s *Service) UpdateRegistry(id uint, in *RegistryInput) (*RegistryItem, err
 	switch {
 	case !in.Auth:
 		m.Password = ``
-	case in.Password != ``:
+	case strings.Compare(in.Password, ``) != 0:
 		enc, eerr := secret.Encrypt(in.Password, secret.ContextRegistryCredential)
 		if eerr != nil {
 			return nil, eerr

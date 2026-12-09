@@ -90,10 +90,10 @@ func listCleanInfraAtTarget(kind string) func(EngineTarget) ([]CleanInfraItem, e
 			return nil, err
 		}
 		defer func() { _ = cli.Close() }()
-		if kind == CleanKindVolume {
+		if strings.Compare(kind, CleanKindVolume) == 0 {
 			return listCleanVolumes(ctx, cli)
 		}
-		if kind == CleanKindContainer {
+		if strings.Compare(kind, CleanKindContainer) == 0 {
 			return listCleanContainers(ctx, cli)
 		}
 		return listCleanNetworks(ctx, cli)
@@ -126,7 +126,7 @@ func (s *Service) RemoveInfraAt(endpoint, kind, id string) error {
 		return err
 	}
 	defer func() { _ = cli.Close() }()
-	if kind == CleanKindVolume {
+	if strings.Compare(kind, CleanKindVolume) == 0 {
 		if _, err := cli.VolumeRemove(ctx, id, client.VolumeRemoveOptions{}); err != nil {
 			logger.Error(`删除卷失败`, zap.String(`name`, id), zap.Error(err))
 			return classifyVolumeError(err)
@@ -134,7 +134,7 @@ func (s *Service) RemoveInfraAt(endpoint, kind, id string) error {
 		logger.Info(`删除卷成功`, zap.String(`name`, id))
 		return nil
 	}
-	if kind == CleanKindContainer {
+	if strings.Compare(kind, CleanKindContainer) == 0 {
 		if _, err := cli.ContainerRemove(ctx, id, client.ContainerRemoveOptions{}); err != nil {
 			logger.Error(`删除容器失败`, zap.String(`id`, id), zap.Error(err))
 			return err
@@ -161,7 +161,7 @@ func listCleanContainers(ctx context.Context, cli *client.Client) ([]CleanInfraI
 	items := make([]CleanInfraItem, 0, len(result.Items))
 	for i := range result.Items {
 		c := &result.Items[i]
-		if c.State == `running` || c.State == `paused` || c.State == `restarting` {
+		if strings.Compare(string(c.State), `running`) == 0 || strings.Compare(string(c.State), `paused`) == 0 || strings.Compare(string(c.State), `restarting`) == 0 {
 			continue
 		}
 		items = append(items, CleanInfraItem{
@@ -258,7 +258,7 @@ func listCleanVolumes(ctx context.Context, cli *client.Client) ([]CleanInfraItem
 // isPredefineNetwork 判断网络是否为 Docker 自带（bridge/host/none、ingress、
 // swarm 范围）：这些网络属系统占用，不列入清理候选。
 func isPredefineNetwork(name string, ingress bool, scope string) bool {
-	if ingress || scope == "swarm" {
+	if ingress || strings.EqualFold(scope, "swarm") {
 		return true
 	}
 	for predefined := range predefineNetworks {

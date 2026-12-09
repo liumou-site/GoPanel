@@ -23,7 +23,7 @@ func parseCommands(answer string) []rawCommand {
 		body = body[:end]
 	}
 	body = strings.TrimSpace(body)
-	if body == `` || !strings.HasPrefix(body, `[`) {
+	if strings.Compare(body, ``) == 0 || !strings.HasPrefix(body, `[`) {
 		return nil
 	}
 	var parsed []rawCommand
@@ -33,7 +33,7 @@ func parseCommands(answer string) []rawCommand {
 	out := make([]rawCommand, 0, len(parsed))
 	for _, item := range parsed {
 		cmd := strings.TrimSpace(item.Cmd)
-		if cmd == `` || len(cmd) > maxCommandLen || len(out) >= maxSuggestions {
+		if strings.Compare(cmd, ``) == 0 || len(cmd) > maxCommandLen || len(out) >= maxSuggestions {
 			continue
 		}
 		if strings.ContainsAny(cmd, "\x00") {

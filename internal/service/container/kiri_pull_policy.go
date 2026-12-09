@@ -39,11 +39,11 @@ func pullImageWithKiriPolicy(ctx context.Context, cli *client.Client, target pul
 	}
 	// 按本次拉取实际连接的引擎判断，而不是默认引擎：聚合列表里对
 	// Kiri 端点拉取时，即使默认引擎是 Docker 也要走兼容策略。
-	if containersettings.DetectRuntimeKind(cli.DaemonHost()) != settingsdata.KindKiri {
+	if strings.Compare(containersettings.DetectRuntimeKind(cli.DaemonHost()), settingsdata.KindKiri) != 0 {
 		return err
 	}
 	policy := containersettings.KiriSecurityPolicyGet()
-	if policy != containersettings.KiriSecurityPolicyCompatible {
+	if strings.Compare(policy, containersettings.KiriSecurityPolicyCompatible) != 0 {
 		r.Logf(`提示：当前 Kiri 安全策略为「%s」，未自动放行跳转主机 %s；`+
 			`如确认该主机可信，可在「容器 → 配置 → Kiri 引擎配置」切换为「兼容」。`,
 			containersettings.KiriSecurityPolicyLabel(policy), host)
@@ -88,7 +88,7 @@ func kiriRedirectHost(err error) (string, bool) {
 		return ``, false
 	}
 	u, perr := url.Parse(match[1])
-	if perr != nil || u.Scheme != `http` || u.Host == `` || u.User != nil {
+	if perr != nil || strings.Compare(u.Scheme, `http`) != 0 || strings.Compare(u.Host, ``) == 0 || u.User != nil {
 		return ``, false
 	}
 	return u.Host, true

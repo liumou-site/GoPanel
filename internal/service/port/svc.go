@@ -97,7 +97,7 @@ func (s *PortService) PortDetail(protocol string, portNum int) (*ListeningPort, 
 		if item.Port != portNum {
 			continue
 		}
-		if protocol != `` && strings.ToLower(item.Protocol) != protocol {
+		if strings.Compare(protocol, ``) != 0 && !strings.EqualFold(item.Protocol, protocol) {
 			continue
 		}
 		fwStatus, _, _ := firewall.FirewallSvc.Status()

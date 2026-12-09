@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -35,8 +36,8 @@ func TestListBareLocalImageFromPanelDir(t *testing.T) {
 	if !ok {
 		t.Fatalf(`裸模板未出现在镜像列表: %+v`, items)
 	}
-	if entry.Source != `local` || entry.Storage != localManagedLabel ||
-		entry.File != filepath.Base(path) {
+	if strings.Compare(entry.Source, `local`) != 0 || strings.Compare(entry.Storage, localManagedLabel) != 0 ||
+		strings.Compare(entry.File, filepath.Base(path)) != 0 {
 		t.Fatalf(`裸模板元信息不正确: %+v`, entry)
 	}
 
@@ -44,7 +45,7 @@ func TestListBareLocalImageFromPanelDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`按 ID 查找裸模板失败: %v`, err)
 	}
-	if got.archive != path || got.Size != int64(len(`rootfs`)) {
+	if strings.Compare(got.archive, path) != 0 || got.Size != int64(len(`rootfs`)) {
 		t.Fatalf(`查找结果不正确: %+v`, got)
 	}
 
@@ -116,7 +117,7 @@ func TestManagedLocalImageStillWorks(t *testing.T) {
 	if !ok {
 		t.Fatalf(`上传镜像未出现在列表: %+v`, items)
 	}
-	if entry.File != `ubuntu-custom.tar.gz` || entry.Created != 1700000000 {
+	if strings.Compare(entry.File, `ubuntu-custom.tar.gz`) != 0 || entry.Created != 1700000000 {
 		t.Fatalf(`上传镜像元信息不正确: %+v`, entry)
 	}
 	if _, err := FindImage(entry.ID); err != nil {
@@ -139,7 +140,7 @@ func TestListBareLocalImageIgnoresNonArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, item := range items {
-		if item.Source == `local` {
+		if strings.Compare(item.Source, `local`) == 0 {
 			t.Fatalf(`不应列出非归档 / 非法名称: %+v`, item)
 		}
 	}
@@ -160,7 +161,7 @@ func TestFindBareLocalImageRejectsUnknownRoot(t *testing.T) {
 
 func findImageEntry(items []ImageEntry, id string) (ImageEntry, bool) {
 	for _, item := range items {
-		if item.ID == id {
+		if strings.Compare(item.ID, id) == 0 {
 			return item, true
 		}
 	}

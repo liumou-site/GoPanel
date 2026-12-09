@@ -37,7 +37,7 @@ func TestValidateSize(t *testing.T) {
 		{raw: `1024`, fails: true, biz: `required`}, // 裸字节数过小同样拒绝
 		{raw: ``, fails: true, biz: `required`},     // 必填：空拒绝
 	} {
-		required := tc.biz != `optional`
+		required := strings.Compare(tc.biz, `optional`) != 0
 		got, err := validateSize(tc.raw, required)
 		if tc.fails {
 			if err == nil {
@@ -49,7 +49,7 @@ func TestValidateSize(t *testing.T) {
 			t.Errorf("validateSize(%q) 不应报错: %v", tc.raw, err)
 			continue
 		}
-		if got != tc.want {
+		if strings.Compare(got, tc.want) != 0 {
 			t.Errorf("validateSize(%q) = %q，期望 %q", tc.raw, got, tc.want)
 		}
 	}
@@ -90,14 +90,14 @@ SystemKeepFree=1G
 
 	// 主配置
 	max, keep, ok := readJournalConf(main)
-	if !ok || max != `4G` || keep != `1G` {
+	if !ok || strings.Compare(max, `4G`) != 0 || strings.Compare(keep, `1G`) != 0 {
 		t.Fatalf("主配置解析不符: max=%q keep=%q ok=%v", max, keep, ok)
 	}
 	// drop-in 字典序：后者覆盖前者
-	if max, _, _ = readJournalConf(dropA); max != `2G` {
+	if max, _, _ = readJournalConf(dropA); strings.Compare(max, `2G`) != 0 {
 		t.Fatalf("dropA 解析不符: %q", max)
 	}
-	if max, _, _ = readJournalConf(dropB); max != `1G` {
+	if max, _, _ = readJournalConf(dropB); strings.Compare(max, `1G`) != 0 {
 		t.Fatalf("dropB 解析不符: %q", max)
 	}
 }
@@ -129,7 +129,7 @@ func TestWriteJournalDropIn(t *testing.T) {
 		t.Fatalf("stat 失败: %v", err)
 	}
 	// Windows 不保留 Unix 权限位，0600 断言只在类 Unix 上有效
-	if runtime.GOOS != `windows` && info.Mode().Perm() != 0o600 {
+	if strings.Compare(runtime.GOOS, `windows`) != 0 && info.Mode().Perm() != 0o600 {
 		t.Fatalf("drop-in 权限应为 0600，实际 %v", info.Mode().Perm())
 	}
 
@@ -145,13 +145,13 @@ func TestWriteJournalDropIn(t *testing.T) {
 
 // TestHumanSize 体积展示：B / KiB / GiB 阶梯。
 func TestHumanSize(t *testing.T) {
-	if got := humanSize(512); got != `512 B` {
+	if got := humanSize(512); strings.Compare(got, `512 B`) != 0 {
 		t.Errorf("humanSize(512) = %q", got)
 	}
-	if got := humanSize(1 << 20); got != `1.00 MiB` {
+	if got := humanSize(1 << 20); strings.Compare(got, `1.00 MiB`) != 0 {
 		t.Errorf("humanSize(1MiB) = %q", got)
 	}
-	if got := humanSize(3 << 30); got != `3.00 GiB` {
+	if got := humanSize(3 << 30); strings.Compare(got, `3.00 GiB`) != 0 {
 		t.Errorf("humanSize(3GiB) = %q", got)
 	}
 }

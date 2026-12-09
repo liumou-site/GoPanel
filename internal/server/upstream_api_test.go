@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -14,6 +15,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -32,6 +34,7 @@ func TestUpstreamAPI(t *testing.T) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -75,7 +78,7 @@ func TestUpstreamAPI(t *testing.T) {
 	// 创建两个后端节点资源
 	nodeA := uuidOf(do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-a","address":"127.0.0.1","port":8080}`)))
 	nodeB := uuidOf(do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-b","address":"127.0.0.1","port":8081}`)))
-	if nodeA == "" || nodeB == "" {
+	if strings.Compare(nodeA, "") == 0 || strings.Compare(nodeB, "") == 0 {
 		t.Fatalf("创建节点应返回 uuid")
 	}
 	// 重名节点应 400
@@ -90,7 +93,7 @@ func TestUpstreamAPI(t *testing.T) {
 		t.Fatalf("创建上游应 200，实际 %d: %s", rec.Code, rec.Body.String())
 	}
 	id := uuidOf(rec)
-	if id == "" {
+	if strings.Compare(id, "") == 0 {
 		t.Fatalf("未返回 uuid: %s", rec.Body.String())
 	}
 
@@ -115,7 +118,7 @@ func TestUpstreamAPI(t *testing.T) {
 	if list.Data.Total != 1 || len(list.Data.List) != 1 {
 		t.Fatalf("列表异常: %+v", list.Data)
 	}
-	if nc := list.Data.List[0]["node_count"]; fmt.Sprint(nc) != "2" {
+	if nc := list.Data.List[0]["node_count"]; strings.Compare(fmt.Sprint(nc), "2") != 0 {
 		t.Fatalf("node_count 应为 2，实际 %v", nc)
 	}
 

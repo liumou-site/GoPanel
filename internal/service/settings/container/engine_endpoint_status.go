@@ -17,8 +17,14 @@ import (
 // 会报 needs root；自定义端点（config.toml / 历史保存）也必须套同一条规则，
 // 不能因为路径不在扫描目录里就当成可用引擎。
 func EndpointRestriction(kind, endpoint string) string {
-	parsed, err := url.Parse(strings.TrimSpace(endpoint))
-	if err != nil || parsed.Scheme != `unix` {
+	clean := strings.TrimSpace(endpoint)
+	// 显式纳管的用户级引擎豁免受限规则：用户在引擎管理里添加时已知
+	// 「用户态 Kiri 需要 root 守护进程」并承诺自行保证其可用。
+	if IsManagedUserEngine(clean) {
+		return ``
+	}
+	parsed, err := url.Parse(clean)
+	if err != nil || !strings.EqualFold(parsed.Scheme, `unix`) {
 		return ``
 	}
 	return userEngineRestriction(strings.ToLower(strings.TrimSpace(kind)), parsed.Path)
@@ -30,13 +36,13 @@ func EndpointRestriction(kind, endpoint string) string {
 // 保存前 Probe 负责，避免解析默认端点的热路径上发起网络请求。
 func RuntimeEndpointIssue(endpoint, kind string) string {
 	clean := strings.TrimSpace(endpoint)
-	if clean == `` {
+	if strings.Compare(clean, ``) == 0 {
 		return `容器引擎端点为空`
 	}
-	if strings.TrimSpace(kind) == `` {
+	if strings.Compare(strings.TrimSpace(kind), ``) == 0 {
 		kind = DetectRuntimeKind(clean)
 	}
-	if reason := EndpointRestriction(kind, clean); reason != `` {
+	if reason := EndpointRestriction(kind, clean); strings.Compare(reason, ``) != 0 {
 		return reason
 	}
 	if !endpointExistsFn(clean) {

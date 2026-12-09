@@ -3,6 +3,7 @@ package route
 
 import (
 	"fmt"
+	"strings"
 
 	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
 
@@ -76,16 +77,16 @@ func (s *Service) RemovePolicy(req *routedata.PolicyDeleteRequest) error {
 // policyArgs 拼装 `ip rule add` 参数。
 func policyArgs(action string, req *routedata.PolicyCreateRequest) []string {
 	args := []string{familyFlag(req.Family), `rule`, action}
-	if action == `add` {
+	if strings.Compare(action, `add`) == 0 {
 		args = append(args, `pref`, itoa(req.Priority))
 	}
-	if req.From != `` && req.From != `all` {
+	if strings.Compare(req.From, ``) != 0 && strings.Compare(req.From, `all`) != 0 {
 		args = append(args, `from`, req.From)
 	}
-	if req.To != `` && req.To != `all` {
+	if strings.Compare(req.To, ``) != 0 && strings.Compare(req.To, `all`) != 0 {
 		args = append(args, `to`, req.To)
 	}
-	if req.FwMark != `` {
+	if strings.Compare(req.FwMark, ``) != 0 {
 		args = append(args, `fwmark`, req.FwMark)
 	}
 	args = append(args, `lookup`, req.Table)
@@ -95,16 +96,16 @@ func policyArgs(action string, req *routedata.PolicyCreateRequest) []string {
 // deletePolicyArgs 拼装 `ip rule del` 参数（优先级 + 条件，缺一不可精确匹配）。
 func deletePolicyArgs(req *routedata.PolicyDeleteRequest) []string {
 	args := []string{familyFlag(req.Family), `rule`, `del`, `pref`, itoa(req.Priority)}
-	if req.From != `` && req.From != `all` {
+	if strings.Compare(req.From, ``) != 0 && strings.Compare(req.From, `all`) != 0 {
 		args = append(args, `from`, req.From)
 	}
-	if req.To != `` && req.To != `all` {
+	if strings.Compare(req.To, ``) != 0 && strings.Compare(req.To, `all`) != 0 {
 		args = append(args, `to`, req.To)
 	}
-	if req.FwMark != `` {
+	if strings.Compare(req.FwMark, ``) != 0 {
 		args = append(args, `fwmark`, req.FwMark)
 	}
-	if req.Table != `` {
+	if strings.Compare(req.Table, ``) != 0 {
 		args = append(args, `lookup`, req.Table)
 	}
 	return args

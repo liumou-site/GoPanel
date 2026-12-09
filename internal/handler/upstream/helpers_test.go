@@ -2,6 +2,7 @@ package upstream
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -9,10 +10,10 @@ import (
 
 func TestStrPtr(t *testing.T) {
 	p := strPtr("nginx")
-	if p == nil || *p != "nginx" {
+	if p == nil || strings.Compare(*p, "nginx") != 0 {
 		t.Fatalf("strPtr() = %v", p)
 	}
-	if e := strPtr(""); e == nil || *e != "" {
+	if e := strPtr(""); e == nil || strings.Compare(*e, "") != 0 {
 		t.Fatal("空串也应返回非 nil 指针")
 	}
 }

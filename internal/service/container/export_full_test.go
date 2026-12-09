@@ -54,10 +54,10 @@ func TestExportComposeDerived(t *testing.T) {
 	if res == nil {
 		t.Fatal("导出成功时不应返回 nil 数据")
 	}
-	if res.Source != SourceDerived {
+	if strings.Compare(string(res.Source), string(SourceDerived)) != 0 {
 		t.Errorf("Source = %q，期望 %q", res.Source, SourceDerived)
 	}
-	if res.FileName != `web-demo-compose.yml` {
+	if strings.Compare(res.FileName, `web-demo-compose.yml`) != 0 {
 		t.Errorf("FileName = %q", res.FileName)
 	}
 	text := string(res.Content)
@@ -78,7 +78,7 @@ func TestExportComposeSource(t *testing.T) {
 	if err != nil || res == nil {
 		t.Fatalf("ExportCompose 异常: %v", err)
 	}
-	if res.Source != SourceCompose {
+	if strings.Compare(string(res.Source), string(SourceCompose)) != 0 {
 		t.Errorf("Source = %q，期望 %q", res.Source, SourceCompose)
 	}
 	if !strings.HasSuffix(res.FileName, `.yml`) {
@@ -170,7 +170,7 @@ func TestExportAllCompose(t *testing.T) {
 		if strings.HasPrefix(name, `compose/demo/`) {
 			sawProject = true
 		}
-		if name == `web-demo-compose.yml` {
+		if strings.Compare(name, `web-demo-compose.yml`) == 0 {
 			sawSolo = true
 		}
 	}

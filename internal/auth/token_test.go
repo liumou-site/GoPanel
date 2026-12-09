@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -9,18 +10,18 @@ import (
 func TestTokenIssueResolve(t *testing.T) {
 	m := NewTokenManager(time.Hour)
 	token := m.Issue(`admin`)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		t.Fatalf("issue returned empty token")
 	}
-	if got := m.Resolve(token); got != `admin` {
+	if got := m.Resolve(token); strings.Compare(got, `admin`) != 0 {
 		t.Fatalf("resolve = %q, want admin", got)
 	}
 	// 未知令牌
-	if got := m.Resolve(`deadbeef`); got != `` {
+	if got := m.Resolve(`deadbeef`); strings.Compare(got, ``) != 0 {
 		t.Fatalf("resolve unknown = %q, want empty", got)
 	}
 	// 空令牌
-	if got := m.Resolve(``); got != `` {
+	if got := m.Resolve(``); strings.Compare(got, ``) != 0 {
 		t.Fatalf("resolve empty = %q, want empty", got)
 	}
 }
@@ -29,7 +30,7 @@ func TestTokenRevoke(t *testing.T) {
 	m := NewTokenManager(time.Hour)
 	token := m.Issue(`admin`)
 	m.Revoke(token)
-	if got := m.Resolve(token); got != `` {
+	if got := m.Resolve(token); strings.Compare(got, ``) != 0 {
 		t.Fatalf("resolve after revoke = %q, want empty", got)
 	}
 	// 重复吊销不 panic
@@ -40,7 +41,7 @@ func TestTokenExpiry(t *testing.T) {
 	m := NewTokenManager(10 * time.Millisecond)
 	token := m.Issue(`admin`)
 	time.Sleep(30 * time.Millisecond)
-	if got := m.Resolve(token); got != `` {
+	if got := m.Resolve(token); strings.Compare(got, ``) != 0 {
 		t.Fatalf("resolve expired = %q, want empty", got)
 	}
 }

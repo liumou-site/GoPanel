@@ -1,7 +1,10 @@
 // mirror_test.go 镜像站地址归一化与校验的单测（纯函数，不依赖数据库）。
 package container
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestNormalizeImageMirror 归一化只做减法：协议 / 路径 / 结尾斜杠都去掉，
 // 留下能直接拼进镜像引用的「主机[:端口]」。
@@ -17,7 +20,7 @@ func TestNormalizeImageMirror(t *testing.T) {
 		`https://docker.1ms.run:5000/`: `docker.1ms.run:5000`,
 	}
 	for in, want := range cases {
-		if got := NormalizeImageMirror(in); got != want {
+		if got := NormalizeImageMirror(in); strings.Compare(got, want) != 0 {
 			t.Errorf("NormalizeImageMirror(%q) = %q，期望 %q", in, got, want)
 		}
 	}
@@ -38,7 +41,7 @@ func TestNormalizeImageMirrorPool(t *testing.T) {
 		t.Fatalf("镜像池 = %v，期望 %v", got, want)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if strings.Compare(got[i], want[i]) != 0 {
 			t.Fatalf("镜像池 = %v，期望 %v", got, want)
 		}
 	}
@@ -73,7 +76,7 @@ func TestValidateImageMirror(t *testing.T) {
 			t.Errorf("ValidateImageMirror(%q) 不应报错: %v", in, err)
 			continue
 		}
-		if got != want {
+		if strings.Compare(got, want) != 0 {
 			t.Errorf("ValidateImageMirror(%q) = %q，期望 %q", in, got, want)
 		}
 	}

@@ -36,10 +36,10 @@ type UploadChecksum struct {
 //	返回 error 表示准入校验或完整性校验失败（消息可直接展示给用户）。
 func (s *Service) SaveUpload(src io.Reader, filename string, checksum UploadChecksum) (*DownloadResult, error) {
 	s.init()
-	if s.method() != MethodBinary {
+	if strings.Compare(s.method(), MethodBinary) != 0 {
 		return nil, fmt.Errorf(`当前部署方式不支持上传升级（仅 Linux 二进制部署支持）`)
 	}
-	if s.progress.Status == statusDownloading || s.progress.Status == statusReplacing {
+	if strings.Compare(s.progress.Status, statusDownloading) == 0 || strings.Compare(s.progress.Status, statusReplacing) == 0 {
 		return nil, fmt.Errorf(`已有升级任务正在执行，请稍后再试`)
 	}
 	target := pendingFilePath()
@@ -99,7 +99,7 @@ func uploadMessage(size int64, verified bool) string {
 // resolveAssetName 上传文件名 → 发布附件名；缺失时按本机平台推断
 func resolveAssetName(filename, goos, goarch string) string {
 	name := strings.TrimSpace(filepath.Base(filename))
-	if name == `` || name == `.` {
+	if strings.Compare(name, ``) == 0 || strings.Compare(name, `.`) == 0 {
 		return AssetName(goos, goarch)
 	}
 	return name
@@ -110,11 +110,11 @@ func resolveAssetName(filename, goos, goarch string) string {
 // 返回的 bool 表示是否真正比对过：未提供摘要时返回 (false, nil)，由调用方回显
 // 实际摘要并在文案中提示未校验；提供了却对不上 / 解析不出条目则一律拒绝。
 func verifyUploadChecksum(checksum UploadChecksum, assetName, actual string) (bool, error) {
-	if strings.TrimSpace(checksum.Sums) == `` {
+	if strings.Compare(strings.TrimSpace(checksum.Sums), ``) == 0 {
 		return false, nil
 	}
 	name := strings.TrimSpace(checksum.AssetName)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = assetName
 	}
 	if err := verifyChecksumText(checksum.Sums, name, actual); err != nil {

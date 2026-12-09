@@ -18,7 +18,7 @@ func (k *keysFile) Add(pubText string) (*sshdata.AuthorizedKey, error) {
 	}
 	fp := fingerprintOf(normalized)
 	for _, exist := range k.List() {
-		if fp != `` && exist.Fingerprint == fp {
+		if strings.Compare(fp, ``) != 0 && strings.Compare(exist.Fingerprint, fp) == 0 {
 			return nil, fmt.Errorf(`%w: 该公钥已存在（%s）`, ErrInvalidInput, fp)
 		}
 	}
@@ -31,7 +31,7 @@ func (k *keysFile) Add(pubText string) (*sshdata.AuthorizedKey, error) {
 func (k *keysFile) SetDisabled(id string, disabled bool) error {
 	for i, line := range k.Lines {
 		key := parseAuthorizedKeyLine(line, i+1)
-		if key == nil || key.ID != id {
+		if key == nil || strings.Compare(key.ID, id) != 0 {
 			continue
 		}
 		trimmed := strings.TrimSpace(line)
@@ -51,7 +51,7 @@ func (k *keysFile) SetDisabled(id string, disabled bool) error {
 func (k *keysFile) Remove(id string) error {
 	for i, line := range k.Lines {
 		key := parseAuthorizedKeyLine(line, i+1)
-		if key == nil || key.ID != id {
+		if key == nil || strings.Compare(key.ID, id) != 0 {
 			continue
 		}
 		k.Lines = append(k.Lines[:i], k.Lines[i+1:]...)
@@ -71,7 +71,7 @@ func (k *keysFile) ensureTrailingNewline() {
 // render 渲染文件内容
 func (k *keysFile) render() string {
 	body := strings.Join(k.Lines, k.EOL)
-	if k.TrailNL && body != `` {
+	if k.TrailNL && strings.Compare(body, ``) != 0 {
 		body += k.EOL
 	}
 	return body

@@ -41,7 +41,7 @@ func (f *fakeApplyMaster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_, _ = w.Write([]byte(`{"code":200,"data":{"uuid":"apply-1","status":"pending"}}`))
 	case strings.Contains(r.URL.Path, `/apply/`):
-		if r.Header.Get(nodeagentdata.HeaderApplySecret) == `` {
+		if strings.Compare(r.Header.Get(nodeagentdata.HeaderApplySecret), ``) == 0 {
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte(`{"code":401,"message":"申请凭据无效"}`))
 			return
@@ -75,7 +75,7 @@ func TestApplyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("提交申请失败: %v", err)
 	}
-	if !joined.Applied || joined.ApplyUuid != `apply-1` || joined.Status != `pending` {
+	if !joined.Applied || strings.Compare(joined.ApplyUuid, `apply-1`) != 0 || strings.Compare(joined.Status, `pending`) != 0 {
 		t.Fatalf("申请结果不正确: %+v", joined)
 	}
 
@@ -93,14 +93,14 @@ func TestApplyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("轮询审批结果失败: %v", err)
 	}
-	if state.Status != `approved` || state.NodeUuid != nodeUuid {
+	if strings.Compare(state.Status, `approved`) != 0 || strings.Compare(state.NodeUuid, nodeUuid) != 0 {
 		t.Fatalf("应拿到已通过状态: %+v", state)
 	}
 	if got := svc.VerifyReason(apiKey); got != nodeagentdata.VerifyOK {
 		t.Fatalf("领取到的 Key 应能通过本机校验，实际 %v", got)
 	}
 	view, err := svc.Self()
-	if err != nil || !view.Configured || view.NodeUuid != nodeUuid {
+	if err != nil || !view.Configured || strings.Compare(view.NodeUuid, nodeUuid) != 0 {
 		t.Fatalf("接入状态应显示已配置与节点 UUID: %+v (err=%v)", view, err)
 	}
 }
@@ -130,7 +130,7 @@ func TestRequestJoinRequiresMaster(t *testing.T) {
 func TestSelfAddressPrefersSiteURL(t *testing.T) {
 	t.Setenv(`GOPANEL_BASE_URL`, `https://panel.example.com/admin/`)
 	svc := newTestService(t)
-	if got := svc.SelfAddress(`http://10.0.0.1:12395`); got != `https://panel.example.com/admin` {
+	if got := svc.SelfAddress(`http://10.0.0.1:12395`); strings.Compare(got, `https://panel.example.com/admin`) != 0 {
 		t.Fatalf("应优先取站点地址，实际 %q", got)
 	}
 }

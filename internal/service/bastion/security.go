@@ -117,7 +117,7 @@ func ValidateSecurityCode(code string) error {
 // SetSecurityCode 设置/重置安全码；reset 为 true 时可覆盖已有安全码而无需旧码
 func (s *Service) SetSecurityCode(code string, enabled bool) (*SecurityView, error) {
 	code = strings.TrimSpace(code)
-	if cur := currentSecurity(); cur.Hash != `` {
+	if cur := currentSecurity(); strings.Compare(cur.Hash, ``) != 0 {
 		// 已存在安全码：必须携带当前安全码方可变更（由 handler 在调用前校验）
 		if err := ValidateSecurityCode(code); err != nil {
 			return nil, err
@@ -150,7 +150,7 @@ func (s *Service) SetSecurityCode(code string, enabled bool) (*SecurityView, err
 // SetSecurityEnabled 开启/关闭安全码防护（关闭需携带正确安全码，由 handler 校验）
 func (s *Service) SetSecurityEnabled(enabled bool) (*SecurityView, error) {
 	cur := currentSecurity()
-	if cur.Hash == `` {
+	if strings.Compare(cur.Hash, ``) == 0 {
 		return nil, ErrSecurityCodeNotSet
 	}
 	data := &securityPersist{
@@ -168,11 +168,11 @@ func (s *Service) SetSecurityEnabled(enabled bool) (*SecurityView, error) {
 // SecurityEnabled 安全码防护是否开启
 func SecurityEnabled() bool {
 	cur := currentSecurity()
-	return cur.Enabled && cur.Hash != ``
+	return cur.Enabled && strings.Compare(cur.Hash, ``) != 0
 }
 
 // HasSecurityCode 是否已设置安全码
-func HasSecurityCode() bool { return currentSecurity().Hash != `` }
+func HasSecurityCode() bool { return strings.Compare(currentSecurity().Hash, ``) != 0 }
 
 // CheckSecurityCode 校验安全码是否正确
 func CheckSecurityCode(code string) bool {

@@ -2,6 +2,7 @@ package registry
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
@@ -44,10 +45,10 @@ func TestRegistryRepo(t *testing.T) {
 	}
 
 	got, err := repo.GetBy(&registrydata.QueryRequest{Name: "docker.io"})
-	if err != nil || got.URL != "docker.io" {
+	if err != nil || strings.Compare(got.URL, "docker.io") != 0 {
 		t.Fatalf("GetBy(name) 异常: %v %+v", err, got)
 	}
-	if got, err = repo.GetBy(&registrydata.QueryRequest{Id: mirror.Id}); err != nil || got.Name != "mirror" {
+	if got, err = repo.GetBy(&registrydata.QueryRequest{Id: mirror.Id}); err != nil || strings.Compare(got.Name, "mirror") != 0 {
 		t.Fatalf("GetBy(id) 异常: %v %+v", err, got)
 	}
 	if _, err := repo.GetBy(&registrydata.QueryRequest{Name: "none"}); err != berrors.ErrNotFound {
@@ -62,11 +63,11 @@ func TestRegistryRepo(t *testing.T) {
 	}
 
 	page1, p, err := repo.ListPage(nil, 1, 1)
-	if err != nil || len(page1) != 1 || p.Total != 2 || p.Pages != 2 || page1[0].Name != "docker.io" {
+	if err != nil || len(page1) != 1 || p.Total != 2 || p.Pages != 2 || strings.Compare(page1[0].Name, "docker.io") != 0 {
 		t.Fatalf("分页第一页异常: rows=%d page=%+v err=%v", len(page1), p, err)
 	}
 	page2, _, err := repo.ListPage(nil, 2, 1)
-	if err != nil || len(page2) != 1 || page2[0].Name != "mirror" {
+	if err != nil || len(page2) != 1 || strings.Compare(page2[0].Name, "mirror") != 0 {
 		t.Fatalf("分页第二页异常: rows=%d err=%v", len(page2), err)
 	}
 
@@ -80,13 +81,13 @@ func TestRegistryRepo(t *testing.T) {
 		t.Fatalf("UpdateCheckStatus 失败: %v", err)
 	}
 	got, _ = repo.GetBy(&registrydata.QueryRequest{Id: mirror.Id})
-	if got.NetworkStatus != registrydata.StatusFail || got.NetworkMessage != "connection refused" {
+	if strings.Compare(got.NetworkStatus, registrydata.StatusFail) != 0 || strings.Compare(got.NetworkMessage, "connection refused") != 0 {
 		t.Fatalf("UpdateCheckStatus 网络状态未生效: %+v", got)
 	}
-	if got.AuthStatus != registrydata.StatusNotRequired {
+	if strings.Compare(got.AuthStatus, registrydata.StatusNotRequired) != 0 {
 		t.Fatalf("UpdateCheckStatus 登录状态未生效: %+v", got)
 	}
-	if got.Status != registrydata.StatusFail {
+	if strings.Compare(got.Status, registrydata.StatusFail) != 0 {
 		t.Fatalf("旧版整体状态未同步: %+v", got)
 	}
 

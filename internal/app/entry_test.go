@@ -26,7 +26,7 @@ func TestEntryOptionsOf(t *testing.T) {
 	}
 	// 站点前缀：命令行优先于环境变量
 	opts = entryOptionsOf(Options{Entry: true, BaseURL: "cli.example.com"}, entryOptions{base: "env.example.com"})
-	if opts.base != "cli.example.com" {
+	if strings.Compare(opts.base, "cli.example.com") != 0 {
 		t.Fatalf("命令行站点前缀应优先: %q", opts.base)
 	}
 	// 都未命中时不触发
@@ -43,7 +43,7 @@ func TestEntryFromEnv(t *testing.T) {
 	if !got.show || got.reset {
 		t.Fatalf("GOPANEL_ENTRY=1 应只打开打印: %+v", got)
 	}
-	if got.base != "https://env.example.com/" {
+	if strings.Compare(got.base, "https://env.example.com/") != 0 {
 		t.Fatalf("站点前缀未按原文读取（去空白）: %q", got.base)
 	}
 	t.Setenv(envEntry, "0")
@@ -195,12 +195,12 @@ func TestRunEntryEnabledAndReset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("启用安全入口失败: %v", err)
 	}
-	if enabled.Path == "" {
+	if strings.Compare(enabled.Path, "") == 0 {
 		t.Fatal("启用后应生成随机路径")
 	}
 
 	// 打印出的入口 = 库中当前入口
-	if got := safesvc.SafeEntry.LoginEntryPath(); got != "/"+enabled.Path+"/login" {
+	if got := safesvc.SafeEntry.LoginEntryPath(); strings.Compare(got, "/"+enabled.Path+"/login") != 0 {
 		t.Fatalf("登录入口路径不符: %q", got)
 	}
 
@@ -210,10 +210,10 @@ func TestRunEntryEnabledAndReset(t *testing.T) {
 		t.Fatalf("重置退出码应为 0: %d", code)
 	}
 	after := safesvc.SafeEntry.Info()
-	if after.Path == "" || after.Path == enabled.Path {
+	if strings.Compare(after.Path, "") == 0 || strings.Compare(after.Path, enabled.Path) == 0 {
 		t.Fatalf("重置后路径应变更: 旧=%q 新=%q", enabled.Path, after.Path)
 	}
-	if after.LoginURL != "/"+after.Path+"/login" {
+	if strings.Compare(after.LoginURL, "/"+after.Path+"/login") != 0 {
 		t.Fatalf("重置后登录地址不符: %q", after.LoginURL)
 	}
 }

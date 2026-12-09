@@ -85,14 +85,14 @@ func (s *Service) SaveComposeFileTask(project, content string) (*ComposeFileView
 // 回退 data/compose/<name> 约定目录），故「已创建未启动」的自定义编排同样可重建。
 // 读取的现有内容只供解析镜像清单的 YAML 回退分支使用，任务内不含写文件步骤。
 func (s *Service) RecreateComposeTask(project string, pull bool) (string, error) {
-	if strings.TrimSpace(project) == `` {
+	if strings.Compare(strings.TrimSpace(project), ``) == 0 {
 		return ``, fmt.Errorf(`项目名不能为空`)
 	}
 	configPath, err := s.composeConfigPath(project)
 	if err != nil {
 		return ``, err
 	}
-	if configPath == `` {
+	if strings.Compare(configPath, ``) == 0 {
 		return ``, fmt.Errorf(`未找到编排项目 %s 的配置文件`, project)
 	}
 	// #nosec G304 -- 路径为容器 compose label 或面板约定目录内的编排文件

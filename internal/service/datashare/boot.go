@@ -6,6 +6,7 @@ package datashare
 
 import (
 	"context"
+	"strings"
 
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
 
@@ -25,7 +26,7 @@ func Bootstrap(remote string, apps AppSourceFunc) *Reporter {
 		logger.Info(`数据共享已关闭：不上报任何安装统计`)
 		return reporter
 	}
-	if status.InstallID == `` {
+	if strings.Compare(status.InstallID, ``) == 0 {
 		// 安装 ID 落盘失败：宁可不报，也不要每次启动都造一个新身份（排行会变噪声）
 		logger.Warn(`安装 ID 无法生成或写入，跳过安装统计上报`)
 		return reporter

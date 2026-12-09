@@ -1,6 +1,9 @@
 package systemcheck
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestScorePerfectWhenNoProblems(t *testing.T) {
 	report := collect(fixedStatfs(withFstab(fakeProbe([]mountEntry{
@@ -12,7 +15,7 @@ func TestScorePerfectWhenNoProblems(t *testing.T) {
 	if report.Score == nil || !report.Score.Available {
 		t.Fatalf(`正常采集应给出可用分值: %+v`, report.Score)
 	}
-	if report.Score.Score != 100 || report.Score.Grade != GradeExcellent {
+	if report.Score.Score != 100 || strings.Compare(report.Score.Grade, GradeExcellent) != 0 {
 		t.Fatalf(`无问题应满分优秀，实际 %d / %s`, report.Score.Score, report.Score.Grade)
 	}
 	if report.Score.Deduction != 0 {
@@ -32,7 +35,7 @@ func TestScoreDeductByLevel(t *testing.T) {
 		t.Fatalf(`扣分应为 %d，实际 score=%d deduction=%d`, want, s.Score, s.Deduction)
 	}
 	// 88 分落在良好区间（≥75 <90）：单条 error 只扣 12 分，不该直接判不及格
-	if s.Grade != GradeGood {
+	if strings.Compare(s.Grade, GradeGood) != 0 {
 		t.Fatalf(`88 分应为良好，实际 %s`, s.Grade)
 	}
 }
@@ -70,14 +73,14 @@ func TestScoreTotalClampedAtZero(t *testing.T) {
 	if s.Score != 0 {
 		t.Fatalf(`各类全部触顶时总分应为 0（扣分夹到 100），实际 %d`, s.Score)
 	}
-	if s.Grade != GradeFail {
+	if strings.Compare(s.Grade, GradeFail) != 0 {
 		t.Fatalf(`0 分应判不及格，实际 %s`, s.Grade)
 	}
 }
 
 func TestScoreUnsupportedNotAvailable(t *testing.T) {
 	s := scoreOf([]*Item{{Category: CategoryFstab, Level: LevelInfo}}, true)
-	if s.Available || s.Score != 0 || s.Grade != GradeUnknown {
+	if s.Available || s.Score != 0 || strings.Compare(s.Grade, GradeUnknown) != 0 {
 		t.Fatalf(`采集降级不应给出可用分值: %+v`, s)
 	}
 }
@@ -91,7 +94,7 @@ func TestScoreDimensionsSortedByPenalty(t *testing.T) {
 	if len(s.Dimensions) != 2 {
 		t.Fatalf(`期望 2 个维度，实际 %d`, len(s.Dimensions))
 	}
-	if s.Dimensions[0].Category != CategoryFirewall {
+	if strings.Compare(s.Dimensions[0].Category, CategoryFirewall) != 0 {
 		t.Fatalf(`扣分多的维度应排在前，实际 %+v`, s.Dimensions[0])
 	}
 }
@@ -102,7 +105,7 @@ func TestGradeThresholds(t *testing.T) {
 		75: GradeGood, 74: GradePass, 60: GradePass, 59: GradeFail,
 	}
 	for score, want := range cases {
-		if got := gradeOf(score); got != want {
+		if got := gradeOf(score); strings.Compare(got, want) != 0 {
 			t.Fatalf(`%d 分应为 %s，实际 %s`, score, want, got)
 		}
 	}

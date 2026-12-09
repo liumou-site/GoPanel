@@ -13,6 +13,7 @@ package container
 
 import (
 	"fmt"
+	"strings"
 
 	daemondata "cnb.cool/liumou178/GoPanel/internal/model/container"
 )
@@ -176,14 +177,14 @@ func boolItem(p daemondata.BoolItemParams) ItemStatus {
 // 空配置并不代表意图与运行时冲突（口径同 readDockerIPv6 对「没写」的处理）。
 func cgroupItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 	it := ItemStatus{Key: `cgroup-driver`, Label: labelCgroupDriver, Runtime: facts.cgroupDriver}
-	if cfg.CgroupDriver == `` {
+	if strings.Compare(cfg.CgroupDriver, ``) == 0 {
 		it.Configured = `（未配置）`
 		it.Status = StatusActive
 		it.Note = `daemon.json 未指定，当前使用 Docker 默认：` + facts.cgroupDriver
 		return it
 	}
 	it.Configured = cfg.CgroupDriver
-	if cfg.CgroupDriver == facts.cgroupDriver {
+	if strings.Compare(cfg.CgroupDriver, facts.cgroupDriver) == 0 {
 		it.Status = StatusActive
 		it.Note = `配置文件与运行时一致`
 		return it

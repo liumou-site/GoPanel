@@ -82,10 +82,10 @@ func AccessLog() gin.HandlerFunc {
 			zap.Duration(`latency`, time.Since(start)),
 			zap.String(`client_ip`, c.ClientIP()),
 		}
-		if query != `` {
+		if strings.Compare(query, ``) != 0 {
 			fields = append(fields, zap.String(`query`, sanitizeQuery(query)))
 		}
-		if ua := c.Request.UserAgent(); ua != `` {
+		if ua := c.Request.UserAgent(); strings.Compare(ua, ``) != 0 {
 			fields = append(fields, zap.String(`user_agent`, ua))
 		}
 		// gin 错误链首条：handler 通过 c.Error 挂载的根因，与响应信封 detail 同源

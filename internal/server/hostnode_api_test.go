@@ -15,6 +15,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -37,7 +38,7 @@ func (f *fakeAgent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	expected := f.token
 	f.mu.Unlock()
-	if expected == "" || r.Header.Get("X-Node-API-Key") != expected {
+	if strings.Compare(expected, "") == 0 || strings.Compare(r.Header.Get("X-Node-API-Key"), expected) != 0 {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
@@ -80,7 +81,7 @@ func issueAndRegisterNode(t *testing.T, p issueNodeParams) (string, string) {
 		} `json:"data"`
 	}
 	_ = json.Unmarshal([]byte(out), &applied)
-	if applied.Data.Uuid == `` || applied.Data.Status != `pending` {
+	if strings.Compare(applied.Data.Uuid, ``) == 0 || strings.Compare(applied.Data.Status, `pending`) != 0 {
 		t.Fatalf("申请应返回申请 ID 与待审批状态: %s", out)
 	}
 
@@ -98,7 +99,7 @@ func issueAndRegisterNode(t *testing.T, p issueNodeParams) (string, string) {
 		} `json:"data"`
 	}
 	_ = json.Unmarshal([]byte(out), &approved)
-	if approved.Data.Uuid == `` || approved.Data.Name != p.hostname {
+	if strings.Compare(approved.Data.Uuid, ``) == 0 || strings.Compare(approved.Data.Name, p.hostname) != 0 {
 		t.Fatalf("审批响应缺少 uuid 或名称不符: %s", out)
 	}
 
@@ -116,7 +117,7 @@ func issueAndRegisterNode(t *testing.T, p issueNodeParams) (string, string) {
 		} `json:"data"`
 	}
 	_ = json.Unmarshal([]byte(out), &state)
-	if state.Data.ApiKey == `` || state.Data.NodeUuid != approved.Data.Uuid {
+	if strings.Compare(state.Data.ApiKey, ``) == 0 || strings.Compare(state.Data.NodeUuid, approved.Data.Uuid) != 0 {
 		t.Fatalf("应下发与节点 UUID 绑定的 Key: %s", out)
 	}
 	return approved.Data.Uuid, state.Data.ApiKey
@@ -148,6 +149,7 @@ func TestHostNodeAPI(t *testing.T) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -194,7 +196,7 @@ func TestHostNodeAPI(t *testing.T) {
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
 		applyUUID = r.Data.Uuid
-		if applyUUID == `` || r.Data.Status != `pending` {
+		if strings.Compare(applyUUID, ``) == 0 || strings.Compare(r.Data.Status, `pending`) != 0 {
 			t.Fatalf("申请应返回 ID 与待审批状态: %s", rec.Body.String())
 		}
 	}
@@ -256,7 +258,7 @@ func TestHostNodeAPI(t *testing.T) {
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
 		nodeUUID = r.Data.Uuid
-		if nodeUUID == `` || r.Data.Name != `node1` {
+		if strings.Compare(nodeUUID, ``) == 0 || strings.Compare(r.Data.Name, `node1`) != 0 {
 			t.Fatalf("审批应创建名为 node1 的节点: %s", rec.Body.String())
 		}
 		if strings.Contains(rec.Body.String(), `gnk_`) {
@@ -280,7 +282,7 @@ func TestHostNodeAPI(t *testing.T) {
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
 		apiKey = r.Data.ApiKey
-		if !strings.HasPrefix(apiKey, `gnk_`+nodeUUID+`_`) || r.Data.NodeUuid != nodeUUID {
+		if !strings.HasPrefix(apiKey, `gnk_`+nodeUUID+`_`) || strings.Compare(r.Data.NodeUuid, nodeUUID) != 0 {
 			t.Fatalf("Key 应内嵌节点 UUID，实际 %q (node=%q)", apiKey, r.Data.NodeUuid)
 		}
 	}

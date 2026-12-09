@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -31,7 +32,7 @@ func newIgnoreStore(dir string) *ignoreStore {
 
 // path 忽略清单文件路径
 func (s *ignoreStore) path() string {
-	if s.dir == `` {
+	if strings.Compare(s.dir, ``) == 0 {
 		return ``
 	}
 	return filepath.Join(s.dir, ignoreFileName)
@@ -40,7 +41,7 @@ func (s *ignoreStore) path() string {
 // load 读取忽略清单（文件不存在或损坏时视为空清单，不影响升级检查）
 func (s *ignoreStore) load() {
 	file := s.path()
-	if file == `` {
+	if strings.Compare(file, ``) == 0 {
 		return
 	}
 	// #nosec G304 -- 忽略清单文件名固定，目录来自 upgrade.ConfigDir（面板配置目录）
@@ -62,7 +63,7 @@ func (s *ignoreStore) load() {
 // save 写回忽略清单（目录不可写时返回错误，由调用方决定是否提示）
 func (s *ignoreStore) save() error {
 	file := s.path()
-	if file == `` {
+	if strings.Compare(file, ``) == 0 {
 		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
@@ -105,7 +106,7 @@ func (s *ignoreStore) ignore(version string) error {
 // clear 取消忽略指定版本（版本为空表示清空全部）
 func (s *ignoreStore) clear(version string) error {
 	s.mu.Lock()
-	if Normalize(version) == `` {
+	if strings.Compare(Normalize(version), ``) == 0 {
 		s.list = make(map[string]bool)
 	} else {
 		delete(s.list, Normalize(version))

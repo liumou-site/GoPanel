@@ -11,6 +11,7 @@ package ssl
 
 import (
 	"fmt"
+	"strings"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
@@ -77,7 +78,7 @@ func loadDNSAccount(uuid string) (*dnsaccountdata.Account, error) {
 // 账号加载器未装配（单测 / 未初始化）时不判，让既有的渠道配对校验兜底 ——
 // 不因为「查不到」而误拦。
 func checkDNSAccount(uuid string) error {
-	if uuid == `` {
+	if strings.Compare(uuid, ``) == 0 {
 		return berrors.New(berrors.CodeCertDNSAccountRequired,
 			`未选择云平台 DNS 账号。自动签发要用它做 DNS-01 验证，`+
 				`请先在「DNS 账号」页添加账号，并在证书上选中它`)
@@ -94,7 +95,7 @@ func checkDNSAccount(uuid string) error {
 		return berrors.New(berrors.CodeCertDNSAccountNotFound,
 			`所选 DNS 账号不存在或已被删除，请刷新页面重新选择`)
 	}
-	if account.Enabled != `on` {
+	if strings.Compare(account.Enabled, `on`) != 0 {
 		return berrors.New(berrors.CodeCertDNSAccountDisabled,
 			fmt.Sprintf(`DNS 账号「%s」已停用，无法用于 DNS-01 验证。请到「DNS 账号」页启用后再签发`, account.Name))
 	}

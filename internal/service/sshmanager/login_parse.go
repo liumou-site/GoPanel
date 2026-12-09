@@ -63,7 +63,7 @@ func readAuthLogs(files []authLogPath) ([]*sshdata.LoginRecord, []string, error)
 			continue
 		}
 		used = append(used, f.Path)
-		if f.Source == `wtmp` {
+		if strings.Compare(f.Source, `wtmp`) == 0 {
 			records = append(records, parseWtmp(data)...)
 			continue
 		}
@@ -108,7 +108,7 @@ func filterAndPage(records []*sshdata.LoginRecord, q *sshdata.LoginQuery) *sshda
 				continue
 			}
 		}
-		if keyword != `` {
+		if strings.Compare(keyword, ``) != 0 {
 			hay := strings.ToLower(r.User + ` ` + r.IP + ` ` + r.Method + ` ` + r.TTY + ` ` + r.Hostname)
 			if !strings.Contains(hay, keyword) {
 				continue

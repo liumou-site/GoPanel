@@ -63,7 +63,7 @@ func TestSiteHandlerServesFiles(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `statistics`) {
 		t.Fatalf("入口页应 200 且返回 index 内容: %d %s", rec.Code, rec.Body.String())
 	}
-	if got := rec.Header().Get(`Cache-Control`); got != siteCacheEntry {
+	if got := rec.Header().Get(`Cache-Control`); strings.Compare(got, siteCacheEntry) != 0 {
 		t.Fatalf("入口页缓存策略应为 no-store，实际 %q", got)
 	}
 
@@ -71,7 +71,7 @@ func TestSiteHandlerServesFiles(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `console.log`) {
 		t.Fatalf("哈希资源应 200: %d %s", rec.Code, rec.Body.String())
 	}
-	if got := rec.Header().Get(`Cache-Control`); got != siteCacheHashed {
+	if got := rec.Header().Get(`Cache-Control`); strings.Compare(got, siteCacheHashed) != 0 {
 		t.Fatalf("哈希资源应强缓存，实际 %q", got)
 	}
 	if ct := rec.Header().Get(`Content-Type`); !strings.Contains(ct, `javascript`) {
@@ -79,7 +79,7 @@ func TestSiteHandlerServesFiles(t *testing.T) {
 	}
 
 	rec = getSite(e, `/favicon.ico`)
-	if got := rec.Header().Get(`Cache-Control`); got != siteCacheStatic {
+	if got := rec.Header().Get(`Cache-Control`); strings.Compare(got, siteCacheStatic) != 0 {
 		t.Fatalf("普通静态文件应 no-cache，实际 %q", got)
 	}
 }
@@ -94,7 +94,7 @@ func TestSiteHandlerSPAFallback(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), `statistics`) {
 		t.Fatalf("回退内容应是 index.html: %s", rec.Body.String())
 	}
-	if got := rec.Header().Get(`Cache-Control`); got != siteCacheEntry {
+	if got := rec.Header().Get(`Cache-Control`); strings.Compare(got, siteCacheEntry) != 0 {
 		t.Fatalf("回退的 index 应按入口页缓存策略，实际 %q", got)
 	}
 }

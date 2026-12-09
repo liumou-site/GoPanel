@@ -2,6 +2,7 @@ package container
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -41,7 +42,7 @@ func TestEgressRepoCRUD(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf(`查询策略失败: row=%+v err=%v`, got, err)
 	}
-	if got.ID != row.ID || got.ContainerID != `cid-1` {
+	if got.ID != row.ID || strings.Compare(got.ContainerID, `cid-1`) != 0 {
 		t.Fatalf(`新增策略字段异常: %+v`, got)
 	}
 
@@ -51,7 +52,7 @@ func TestEgressRepoCRUD(t *testing.T) {
 		t.Fatalf(`更新策略失败: %v`, err)
 	}
 	got, _ = repo.FindByContainerID(`cid-2`)
-	if got == nil || got.RuleTag != `gopanel-egress:tag2` {
+	if got == nil || strings.Compare(got.RuleTag, `gopanel-egress:tag2`) != 0 {
 		t.Fatalf(`按容器 ID 查询更新结果失败: %+v`, got)
 	}
 
@@ -65,7 +66,7 @@ func TestEgressRepoCRUD(t *testing.T) {
 		t.Fatalf(`旧策略应已迁移: %+v`, old)
 	}
 	renamed, _ := repo.Find(`docker`, `web-new`)
-	if renamed == nil || renamed.RuleTag != `gopanel-egress:tag3` || renamed.IPv4 != `172.17.0.3` {
+	if renamed == nil || strings.Compare(renamed.RuleTag, `gopanel-egress:tag3`) != 0 || strings.Compare(renamed.IPv4, `172.17.0.3`) != 0 {
 		t.Fatalf(`改名后策略字段异常: %+v`, renamed)
 	}
 

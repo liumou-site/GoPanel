@@ -2,6 +2,7 @@ package ssl
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,7 +43,7 @@ func TestRenewACMETaskRejectsRunning(t *testing.T) {
 		t.Fatalf(`同证书并发续期应被拒绝: %v`, err)
 	}
 	close(block)
-	if m := waitTask(t, first); m.Status != taskdata.StatusSuccess {
+	if m := waitTask(t, first); strings.Compare(m.Status, taskdata.StatusSuccess) != 0 {
 		t.Fatalf(`首个任务应成功: %s / %s`, m.Status, m.ErrorMsg)
 	}
 }

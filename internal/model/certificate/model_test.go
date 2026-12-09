@@ -2,6 +2,7 @@ package certificate
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -30,7 +31,7 @@ func TestNormalizeDomains(t *testing.T) {
 		{" , ; \n ", ""},
 	}
 	for _, tc := range cases {
-		if got := NormalizeDomains(tc.in); got != tc.want {
+		if got := NormalizeDomains(tc.in); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("NormalizeDomains(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}
@@ -77,28 +78,28 @@ func TestMatchesDomain(t *testing.T) {
 func TestCertificateApplyDefaults(t *testing.T) {
 	m := &Certificate{Name: "  my cert  ", Domains: "A.com;A.com B.com", Source: " ACME "}
 	m.ApplyDefaults()
-	if m.Name != "my cert" || m.Source != CertSourceACME {
+	if strings.Compare(m.Name, "my cert") != 0 || strings.Compare(m.Source, CertSourceACME) != 0 {
 		t.Fatalf("Name/Source = %q/%q", m.Name, m.Source)
 	}
-	if m.AutoRenew != "on" || m.KeyType != "2048" {
+	if strings.Compare(m.AutoRenew, "on") != 0 || strings.Compare(m.KeyType, "2048") != 0 {
 		t.Fatalf("AutoRenew/KeyType = %q/%q，期望 on/2048", m.AutoRenew, m.KeyType)
 	}
-	if m.CA != LetsEncrypt {
+	if strings.Compare(m.CA, LetsEncrypt) != 0 {
 		t.Fatalf("ACME 来源且 CA 为空应回落 LetsEncrypt，实际 %q", m.CA)
 	}
-	if m.Domains != "a.com,b.com" {
+	if strings.Compare(m.Domains, "a.com,b.com") != 0 {
 		t.Fatalf("Domains 归一化 = %q，期望 a.com,b.com", m.Domains)
 	}
 
 	internal := &Certificate{Source: ""}
 	internal.ApplyDefaults()
-	if internal.Source != CertSourceInternal || internal.CA != "" {
+	if strings.Compare(internal.Source, CertSourceInternal) != 0 || strings.Compare(internal.CA, "") != 0 {
 		t.Fatalf("internal 来源不应自动填 CA：%+v", internal)
 	}
 }
 
 func TestCertificateTableName(t *testing.T) {
-	if got := (Certificate{}).TableName(); got != "ssl_certificate" {
+	if got := (Certificate{}).TableName(); strings.Compare(got, "ssl_certificate") != 0 {
 		t.Fatalf("TableName = %q", got)
 	}
 }

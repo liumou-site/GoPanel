@@ -5,6 +5,7 @@ package sysinfo
 
 import (
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -15,10 +16,10 @@ func TestPanelRuntimeFields(t *testing.T) {
 	if info == nil {
 		t.Fatal("应返回运行信息")
 	}
-	if info.Version == `` || info.GoVersion == `` || info.PID <= 0 {
+	if strings.Compare(info.Version, ``) == 0 || strings.Compare(info.GoVersion, ``) == 0 || info.PID <= 0 {
 		t.Fatalf("基础字段缺失: %+v", info)
 	}
-	if info.OS != runtime.GOOS || info.Arch != runtime.GOARCH {
+	if strings.Compare(info.OS, runtime.GOOS) != 0 || strings.Compare(info.Arch, runtime.GOARCH) != 0 {
 		t.Fatalf("平台不符: %+v", info)
 	}
 	if info.UptimeSec < 0 || time.Now().Unix()-info.StartTime < 0 {

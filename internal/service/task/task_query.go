@@ -3,6 +3,7 @@ package task
 
 import (
 	"fmt"
+	"strings"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
@@ -32,7 +33,7 @@ func (s *Service) Get(id string) (*taskdata.Task, error) {
 	if err != nil {
 		return nil, err
 	}
-	if text := tasklog.ReadRendered(m.Id, m.Type, 0); text != `` {
+	if text := tasklog.ReadRendered(m.Id, m.Type, 0); strings.Compare(text, ``) != 0 {
 		m.Logs = text
 	}
 	fillArtifactExpiry(m)
@@ -46,7 +47,7 @@ func (s *Service) Logs(id string) (string, error) {
 	if err != nil {
 		return ``, err
 	}
-	if text := tasklog.ReadRendered(m.Id, m.Type, 0); text != `` {
+	if text := tasklog.ReadRendered(m.Id, m.Type, 0); strings.Compare(text, ``) != 0 {
 		return text, nil
 	}
 	return m.Logs, nil
@@ -62,14 +63,14 @@ func (s *Service) LogsPage(id string, offset int64) (tasklog.Chunk, error) {
 	}
 	if offset < 0 {
 		text := tasklog.ReadRendered(m.Id, m.Type, 0)
-		if text == `` {
+		if strings.Compare(text, ``) == 0 {
 			text = m.Logs
 		}
 		size := tasklog.Size(m.Id, m.Type)
 		return tasklog.Chunk{Content: text, Offset: size, Size: size}, nil
 	}
 	chunk := tasklog.ReadFrom(m.Id, m.Type, offset)
-	if chunk.Content == `` && chunk.Size == 0 && m.Logs != `` && !tasklog.Exists(m.Id, m.Type) {
+	if strings.Compare(chunk.Content, ``) == 0 && chunk.Size == 0 && strings.Compare(m.Logs, ``) != 0 && !tasklog.Exists(m.Id, m.Type) {
 		// 日志文件已被轮转/清理：退回任务行里的尾部片段，并标记 reset 让前端
 		// 整体替换而不是每轮追加同一段兜底文本。
 		chunk.Content = m.Logs

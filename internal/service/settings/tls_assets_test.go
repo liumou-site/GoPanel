@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -82,7 +83,7 @@ func TestTlsAssetsListed(t *testing.T) {
 	workDir := newTlsTestEnv(t)
 	seedManualAsset(t, workDir, `a`)
 	assets := TlsAssets()
-	if len(assets) != 1 || assets[0].Uuid != `tls-asset-a` || assets[0].Name != `a` {
+	if len(assets) != 1 || strings.Compare(assets[0].Uuid, `tls-asset-a`) != 0 || strings.Compare(assets[0].Name, `a`) != 0 {
 		t.Fatalf("资产摘要不符: %+v", assets)
 	}
 }
@@ -95,10 +96,10 @@ func TestExportAssetBindsAndSyncs(t *testing.T) {
 	if err := ExportAssetToTls(uuid); err != nil {
 		t.Fatalf("资产导出失败: %v", err)
 	}
-	if got := tlscert.ActiveSource(); got != tlscert.SourceCustom {
+	if got := tlscert.ActiveSource(); strings.Compare(got, tlscert.SourceCustom) != 0 {
 		t.Fatalf("导出后源应为 custom，实际 %s", got)
 	}
-	if got := tlscert.BoundAsset(); got != uuid {
+	if got := tlscert.BoundAsset(); strings.Compare(got, uuid) != 0 {
 		t.Fatalf("应记录资产绑定，实际 %q", got)
 	}
 	dir := filepath.Join(workDir, `tls`)
@@ -107,12 +108,12 @@ func TestExportAssetBindsAndSyncs(t *testing.T) {
 	}
 	// 未绑定资产不联动（不应报错、不改变绑定）
 	SyncTlsAssetIfBound(`other-uuid`)
-	if got := tlscert.BoundAsset(); got != uuid {
+	if got := tlscert.BoundAsset(); strings.Compare(got, uuid) != 0 {
 		t.Fatalf("未绑定资产的联动不应改变绑定，实际 %q", got)
 	}
 	// 绑定资产：联动重导（幂等成功，仍为 custom）
 	SyncTlsAssetIfBound(uuid)
-	if got := tlscert.ActiveSource(); got != tlscert.SourceCustom {
+	if got := tlscert.ActiveSource(); strings.Compare(got, tlscert.SourceCustom) != 0 {
 		t.Fatalf("联动后仍应为 custom，实际 %s", got)
 	}
 }
@@ -126,7 +127,7 @@ func TestPasteImportKeepsUnbound(t *testing.T) {
 	if err := tlscert.SaveCustom(dir, string(certPEM), string(keyPEM)); err != nil {
 		t.Fatal(err)
 	}
-	if got := tlscert.BoundAsset(); got != `` {
+	if got := tlscert.BoundAsset(); strings.Compare(got, ``) != 0 {
 		t.Fatalf("粘贴导入不应绑定资产，实际 %q", got)
 	}
 }

@@ -1,6 +1,7 @@
 package firewall
 
 import (
+	"strings"
 	"testing"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
@@ -30,7 +31,7 @@ func TestCheckRulesWideOpen(t *testing.T) {
 		{Action: "allow", Direction: "in", Protocol: "tcp", Port: "80"},
 	})
 	wide := issuesOf(onlyWide, IssueWideOpen)
-	if len(wide) != 1 || wide[0].Level != "warning" {
+	if len(wide) != 1 || strings.Compare(wide[0].Level, "warning") != 0 {
 		t.Fatalf("整表宽放行应为 warning，实际 %+v", wide)
 	}
 
@@ -39,7 +40,7 @@ func TestCheckRulesWideOpen(t *testing.T) {
 		{Action: "allow", Direction: "in", Protocol: "tcp", Port: "80"},
 	})
 	wide = issuesOf(mixed, IssueWideOpen)
-	if len(wide) != 1 || wide[0].Level != "info" {
+	if len(wide) != 1 || strings.Compare(wide[0].Level, "info") != 0 {
 		t.Fatalf("部分宽放行应为 info，实际 %+v", wide)
 	}
 	// 拒绝规则不算宽放行
@@ -61,7 +62,7 @@ func TestCheckRulesShadowed(t *testing.T) {
 	if len(shadowed) != 1 {
 		t.Fatalf("影子规则应为 1 条，实际 %d", len(shadowed))
 	}
-	if got := shadowed[0].Rules[1].Port; got != "80" {
+	if got := shadowed[0].Rules[1].Port; strings.Compare(got, "80") != 0 {
 		t.Fatalf("被覆盖规则应为 80，实际 %q", got)
 	}
 }
@@ -157,7 +158,7 @@ func TestCheckRulesOrder(t *testing.T) {
 	if len(issues) < 2 {
 		t.Fatalf("应同时有重复与宽放行问题，实际 %+v", issues)
 	}
-	if issues[0].Level != "warning" || issues[len(issues)-1].Level != "info" {
+	if strings.Compare(issues[0].Level, "warning") != 0 || strings.Compare(issues[len(issues)-1].Level, "info") != 0 {
 		t.Fatalf("warning 应排在 info 之前：%+v", issues[0])
 	}
 }
@@ -166,7 +167,7 @@ func TestCheckRulesOrder(t *testing.T) {
 func issuesOf(result *firewalldata.RuleCheckResult, code string) []*firewalldata.RuleIssue {
 	out := make([]*firewalldata.RuleIssue, 0, 1)
 	for _, issue := range result.Issues {
-		if issue.Code == code {
+		if strings.Compare(issue.Code, code) == 0 {
 			out = append(out, issue)
 		}
 	}

@@ -11,6 +11,7 @@ package nodetunnel
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"sync"
 	"time"
 
@@ -83,7 +84,7 @@ func (c *Conn) Send(msg *nd.Message) error {
 // ctx 取消 / 连接关闭 / 超时均返回错误；节点在子节点侧执行失败时返回
 // 非 2xx 的 Resp（与 HTTP 语义一致，由调用方按状态码处理）。
 func (c *Conn) RoundTrip(ctx context.Context, req *nd.Req) (*nd.Resp, error) {
-	if req.Id == `` {
+	if strings.Compare(req.Id, ``) == 0 {
 		req.Id = newConnID()
 	}
 	ch := make(chan *nd.Resp, 1)

@@ -31,7 +31,7 @@ type huaweiProvider struct {
 // newHuaweiProvider 由 AK/SK + 地域构建 SDK 客户端
 func newHuaweiProvider(cred *Credentials) (*huaweiProvider, error) {
 	regionID := strings.TrimSpace(cred.Region)
-	if regionID == `` {
+	if strings.Compare(regionID, ``) == 0 {
 		regionID = huaweiDefaultRegion
 	}
 	region, err := dnsregion.SafeValueOf(regionID)
@@ -69,11 +69,11 @@ func huaweiHttpConfig() *sdkconfig.HttpConfig {
 
 // huaweiProxyPort 代理端口（缺省按协议给常见默认值，避免 0 端口）。
 func huaweiProxyPort(u *url.URL) int {
-	if port := u.Port(); port != `` {
+	if port := u.Port(); strings.Compare(port, ``) != 0 {
 		portNum, _ := strconv.Atoi(port)
 		return portNum
 	}
-	if u.Scheme == `https` {
+	if strings.Compare(u.Scheme, `https`) == 0 {
 		return 443
 	}
 	return 80
@@ -100,17 +100,17 @@ func (p *huaweiProvider) resolveZone(name string) (string, error) {
 				continue
 			}
 			zoneName := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(*zone.Name)), `.`)
-			if zoneName == `` {
+			if strings.Compare(zoneName, ``) == 0 {
 				continue
 			}
-			if lower == zoneName || strings.HasSuffix(lower, `.`+zoneName) {
+			if strings.Compare(lower, zoneName) == 0 || strings.HasSuffix(lower, `.`+zoneName) {
 				if len(zoneName) > len(bestName) {
 					bestName, bestID = zoneName, *zone.Id
 				}
 			}
 		}
 	}
-	if bestID == `` {
+	if strings.Compare(bestID, ``) == 0 {
 		return ``, fmt.Errorf(`华为云账号下未找到 %s 对应的域名`, name)
 	}
 	return bestID, nil
@@ -133,13 +133,12 @@ func (p *huaweiProvider) findRecord(zoneID, name, value string) (string, error) 
 		if item.Id == nil || item.Name == nil {
 			continue
 		}
-		if strings.TrimSuffix(strings.ToLower(*item.Name), `.`) !=
-			strings.TrimSuffix(strings.ToLower(name), `.`) {
+		if strings.Compare(strings.TrimSuffix(strings.ToLower(*item.Name), `.`), strings.TrimSuffix(strings.ToLower(name), `.`)) != 0 {
 			continue
 		}
 		if item.Records != nil {
 			for _, v := range *item.Records {
-				if normalizeTXTValue(v) == normalizeTXTValue(value) {
+				if strings.Compare(normalizeTXTValue(v), normalizeTXTValue(value)) == 0 {
 					return *item.Id, nil
 				}
 			}
@@ -156,7 +155,7 @@ func (p *huaweiProvider) CreateTXT(ctx context.Context, record Record) (string, 
 	}
 	if id, err := p.findRecord(zoneID, record.Name, record.Value); err != nil {
 		return ``, err
-	} else if id != `` {
+	} else if strings.Compare(id, ``) != 0 {
 		return id, nil
 	}
 	fqdn := strings.TrimSuffix(record.Name, `.`) + `.`
@@ -185,8 +184,8 @@ func (p *huaweiProvider) DeleteTXT(ctx context.Context, record Record) error {
 		return err
 	}
 	id := record.ID
-	if id == `` {
-		if id, err = p.findRecord(zoneID, record.Name, record.Value); err != nil || id == `` {
+	if strings.Compare(id, ``) == 0 {
+		if id, err = p.findRecord(zoneID, record.Name, record.Value); err != nil || strings.Compare(id, ``) == 0 {
 			return err
 		}
 	}
@@ -229,7 +228,7 @@ func (p *huaweiProvider) ListDomains(ctx context.Context) ([]string, error) {
 		if zone.Name == nil {
 			continue
 		}
-		if name := strings.TrimSuffix(strings.ToLower(*zone.Name), `.`); name != `` {
+		if name := strings.TrimSuffix(strings.ToLower(*zone.Name), `.`); strings.Compare(name, ``) != 0 {
 			out = append(out, name)
 		}
 	}

@@ -49,7 +49,7 @@ type ExportOptions struct {
 
 // Normalize 规范化导出选项
 func (o *ExportOptions) Normalize() {
-	if o.Format == `` {
+	if strings.Compare(string(o.Format), ``) == 0 {
 		o.Format = ExportFormatSSHConfig
 	}
 	o.Keyword = strings.TrimSpace(o.Keyword)

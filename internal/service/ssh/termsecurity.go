@@ -59,7 +59,7 @@ func loadTerminalSecurity() (*terminalSecurityRecord, error) {
 		return nil, err
 	}
 	record := &terminalSecurityRecord{}
-	if !ok || strings.TrimSpace(value) == `` {
+	if !ok || strings.Compare(strings.TrimSpace(value), ``) == 0 {
 		return record, nil
 	}
 	if err := json.Unmarshal([]byte(value), record); err != nil {
@@ -81,14 +81,14 @@ func saveTerminalSecurity(record *terminalSecurityRecord) error {
 // 读库失败按「未设置」处理：安全码只是额外通道，读不到时不能把白名单路径也拖垮。
 func TerminalSecurityHasCode() bool {
 	record, err := loadTerminalSecurity()
-	return err == nil && record != nil && record.Hash != ``
+	return err == nil && record != nil && strings.Compare(record.Hash, ``) != 0
 }
 
 // TerminalSecurityState 当前安全码状态（会话维度的 verified/required 由 handler 补齐）。
 func TerminalSecurityState() *sshdata.TerminalSecurityStatus {
 	record, err := loadTerminalSecurity()
 	state := &sshdata.TerminalSecurityStatus{}
-	if err != nil || record.Hash == `` {
+	if err != nil || strings.Compare(record.Hash, ``) == 0 {
 		return state
 	}
 	state.HasCode = true
@@ -103,7 +103,7 @@ func VerifyTerminalSecurityCode(code string) error {
 	if err != nil {
 		return err
 	}
-	if record.Hash == `` {
+	if strings.Compare(record.Hash, ``) == 0 {
 		return ErrTerminalSecurityNotSet
 	}
 	if !secret.VerifySecurityCode(strings.TrimSpace(code), record.Salt, record.Hash) {
@@ -124,7 +124,7 @@ func SetTerminalSecurityCode(code, oldCode string) (*sshdata.TerminalSecuritySta
 	if err != nil {
 		return nil, err
 	}
-	if record.Hash != `` {
+	if strings.Compare(record.Hash, ``) != 0 {
 		if err := VerifyTerminalSecurityCode(oldCode); err != nil {
 			return nil, err
 		}

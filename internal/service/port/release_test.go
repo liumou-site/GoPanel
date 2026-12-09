@@ -5,6 +5,7 @@ package port
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
@@ -104,18 +105,18 @@ func TestReleaseAddsRule(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`放行应成功，实际 %v`, err)
 	}
-	if result.Existed || result.Backend != string(firewall.BackendFirewalld) || result.Protocol != `tcp` {
+	if result.Existed || strings.Compare(result.Backend, string(firewall.BackendFirewalld)) != 0 || strings.Compare(result.Protocol, `tcp`) != 0 {
 		t.Fatalf(`结果不符合预期：%+v`, result)
 	}
-	if fake.listQuer == nil || fake.listQuer.Port != `8080` || fake.listQuer.Action != string(firewall.ActionAllow) {
+	if fake.listQuer == nil || strings.Compare(fake.listQuer.Port, `8080`) != 0 || strings.Compare(fake.listQuer.Action, string(firewall.ActionAllow)) != 0 {
 		t.Fatalf(`查重条件不正确：%+v`, fake.listQuer)
 	}
 	if len(fake.added) != 1 {
 		t.Fatalf(`应下发 1 条规则，实际 %d`, len(fake.added))
 	}
 	opt := fake.added[0]
-	if opt.Action != string(firewall.ActionAllow) || opt.Direction != string(firewall.DirectionIn) ||
-		opt.Protocol != `tcp` || opt.Port != `8080` || opt.Remark == `` {
+	if strings.Compare(opt.Action, string(firewall.ActionAllow)) != 0 || strings.Compare(opt.Direction, string(firewall.DirectionIn)) != 0 ||
+		strings.Compare(opt.Protocol, `tcp`) != 0 || strings.Compare(opt.Port, `8080`) != 0 || strings.Compare(opt.Remark, ``) == 0 {
 		t.Fatalf(`下发规则不符合预期：%+v`, opt)
 	}
 	// 默认持久化：重启后规则仍在（面板的一贯行为）
@@ -190,7 +191,7 @@ func TestReleaseFirewallDisabled(t *testing.T) {
 	if len(fake.added) != 1 {
 		t.Fatalf(`应下发 1 条规则，实际 %d`, len(fake.added))
 	}
-	if result.Message == `` || !containsAll(result.Message, `未启用`) {
+	if strings.Compare(result.Message, ``) == 0 || !containsAll(result.Message, `未启用`) {
 		t.Fatalf(`提示应说明防火墙未启用：%s`, result.Message)
 	}
 }
@@ -199,7 +200,7 @@ func containsAll(s string, subs ...string) bool {
 	for _, sub := range subs {
 		found := false
 		for i := 0; i+len(sub) <= len(s); i++ {
-			if s[i:i+len(sub)] == sub {
+			if strings.Compare(s[i:i+len(sub)], sub) == 0 {
 				found = true
 				break
 			}

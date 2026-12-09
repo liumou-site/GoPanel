@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -21,14 +22,14 @@ func TestStoreImageV2ListTagsFollowsPagination(t *testing.T) {
 
 	var pages int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != `/v2/library/nginx/tags/list` {
+		if strings.Compare(r.URL.Path, `/v2/library/nginx/tags/list`) != 0 {
 			t.Errorf("意外请求路径: %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
 		pages++
 		w.Header().Set(`Content-Type`, `application/json`)
-		if r.URL.Query().Get(`last`) == `` {
+		if strings.Compare(r.URL.Query().Get(`last`), ``) == 0 {
 			// 首页：给出下一页（相对地址，客户端要补成绝对地址）
 			w.Header().Set(`Link`, fmt.Sprintf(`</v2/library/nginx/tags/list?last=1.30.1&n=%d>; rel="next"`, storeImageV2PageSize))
 			_, _ = w.Write([]byte(`{"name":"library/nginx","tags":["1.13","1.12","1.30.1"]}`))
@@ -50,7 +51,7 @@ func TestStoreImageV2ListTagsFollowsPagination(t *testing.T) {
 		t.Fatalf("应累积两页共 6 个 tag，实际 %d：%+v", len(result.Tags), result.Tags)
 	}
 	// 最新版本排首位（不再被首页字典序最前的 1.13 顶替）
-	if result.Tags[0].Name != `1.30.1` {
+	if strings.Compare(result.Tags[0].Name, `1.30.1`) != 0 {
 		t.Fatalf("最新 tag 应为 1.30.1，实际 %+v", result.Tags)
 	}
 }
@@ -59,13 +60,13 @@ func TestStoreImageV2ListTagsFollowsPagination(t *testing.T) {
 // 正确挑出下一页地址；没有分页信息时返回空串。
 func TestStoreImageV2NextLink(t *testing.T) {
 	link := `</v2/library/nginx/tags/list?last=1.30.1&n=1000>; rel="next", </v2/library/nginx/tags/list?last=1&n=1000>; rel="prev"`
-	if got := storeImageV2NextLink(link); got != `/v2/library/nginx/tags/list?last=1.30.1&n=1000` {
+	if got := storeImageV2NextLink(link); strings.Compare(got, `/v2/library/nginx/tags/list?last=1.30.1&n=1000`) != 0 {
 		t.Fatalf("应取 rel=next 的地址，实际 %q", got)
 	}
-	if got := storeImageV2NextURL(`https://docker.1ms.run`, link); got != `https://docker.1ms.run/v2/library/nginx/tags/list?last=1.30.1&n=1000` {
+	if got := storeImageV2NextURL(`https://docker.1ms.run`, link); strings.Compare(got, `https://docker.1ms.run/v2/library/nginx/tags/list?last=1.30.1&n=1000`) != 0 {
 		t.Fatalf("相对地址应补成绝对地址，实际 %q", got)
 	}
-	if got := storeImageV2NextLink(`</v2/x>; rel="prev"`); got != `` {
+	if got := storeImageV2NextLink(`</v2/x>; rel="prev"`); strings.Compare(got, ``) != 0 {
 		t.Fatalf("没有 next 应返回空串，实际 %q", got)
 	}
 }
@@ -83,7 +84,7 @@ func TestSortStoreTagsPrefersPlainVersion(t *testing.T) {
 	sortStoreTags(tags)
 	want := []string{`1.30.1`, `1.30.1-alpine`, `1.30.1-otel`, `1.29.9`, `latest`}
 	for i, name := range want {
-		if tags[i].Name != name {
+		if strings.Compare(tags[i].Name, name) != 0 {
 			t.Fatalf("位置 %d 应为 %s，实际 %s（全部: %v）", i, name, tags[i].Name, tags)
 		}
 	}

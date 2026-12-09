@@ -6,6 +6,7 @@ package server
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -33,7 +34,7 @@ func TestClientIPFallsBackToRemoteAddr(t *testing.T) {
 	req.Header.Set(`X-Real-IP`, `7.7.7.7`)
 	req.RemoteAddr = `203.0.113.10:52341`
 	e.ServeHTTP(w, req)
-	if w.Body.String() != `203.0.113.10` {
+	if strings.Compare(w.Body.String(), `203.0.113.10`) != 0 {
 		t.Fatalf("ClientIP 应取对端地址, got %q", w.Body.String())
 	}
 }
@@ -45,7 +46,7 @@ func TestClientIPTrustsConfiguredProxy(t *testing.T) {
 	req.Header.Set(`X-Forwarded-For`, `198.51.100.7`)
 	req.RemoteAddr = `127.0.0.1:52341`
 	e.ServeHTTP(w, req)
-	if w.Body.String() != `198.51.100.7` {
+	if strings.Compare(w.Body.String(), `198.51.100.7`) != 0 {
 		t.Fatalf("可信代理的 XFF 应被采信, got %q", w.Body.String())
 	}
 
@@ -55,7 +56,7 @@ func TestClientIPTrustsConfiguredProxy(t *testing.T) {
 	req2.Header.Set(`X-Forwarded-For`, `6.6.6.6`)
 	req2.RemoteAddr = `203.0.113.10:52341`
 	e2.ServeHTTP(w2, req2)
-	if w2.Body.String() != `203.0.113.10` {
+	if strings.Compare(w2.Body.String(), `203.0.113.10`) != 0 {
 		t.Fatalf("不可信来源的 XFF 不应生效, got %q", w2.Body.String())
 	}
 }

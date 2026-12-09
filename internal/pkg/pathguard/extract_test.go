@@ -4,6 +4,7 @@ package pathguard
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -34,7 +35,7 @@ func TestEntryPathAccept(t *testing.T) {
 		if err != nil {
 			t.Fatalf("EntryPath(%q) 失败: %v", entry, err)
 		}
-		if got != filepath.Join(root, filepath.FromSlash(want)) {
+		if strings.Compare(got, filepath.Join(root, filepath.FromSlash(want))) != 0 {
 			t.Errorf("EntryPath(%q) = %q, 期望 %q", entry, got, filepath.Join(root, want))
 		}
 	}

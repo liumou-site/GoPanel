@@ -43,7 +43,7 @@ type huaweiCCM struct {
 // newHuaweiCCM 由 AK/SK + 地域构建 SDK 客户端
 func newHuaweiCCM(cred *Credentials) (*huaweiCCM, error) {
 	regionID := strings.TrimSpace(cred.Region)
-	if regionID == `` {
+	if strings.Compare(regionID, ``) == 0 {
 		regionID = huaweiDefaultRegion
 	}
 	region, err := scmregion.SafeValueOf(regionID)
@@ -83,11 +83,11 @@ func huaweiHttpConfig() *sdkconfig.HttpConfig {
 
 // huaweiProxyPort 代理端口（缺省按协议给常见默认值，避免 0 端口）。
 func huaweiProxyPort(u *url.URL) int {
-	if port := u.Port(); port != `` {
+	if port := u.Port(); strings.Compare(port, ``) != 0 {
 		portNum, _ := strconv.Atoi(port)
 		return portNum
 	}
-	if u.Scheme == `https` {
+	if strings.EqualFold(u.Scheme, `https`) {
 		return 443
 	}
 	return 80
@@ -122,7 +122,7 @@ func (h *huaweiCCM) Apply(ctx context.Context, req *IssueRequest) (string, error
 	if err != nil {
 		return ``, hwCCMError(err)
 	}
-	if resp == nil || strings.TrimSpace(hStrValue(resp.RequestInfo)) == `` {
+	if resp == nil || strings.Compare(strings.TrimSpace(hStrValue(resp.RequestInfo)), ``) == 0 {
 		return ``, fmt.Errorf(`华为云证书服务未返回证书 ID`)
 	}
 	return strings.TrimSpace(hStrValue(resp.RequestInfo)), nil
@@ -155,11 +155,11 @@ func (h *huaweiCCM) poll(certID string) (*IssueResult, string, error) {
 	if err != nil {
 		return nil, ``, hwCCMError(err)
 	}
-	if resp == nil || strings.TrimSpace(hStrValue(resp.Id)) == `` {
+	if resp == nil || strings.Compare(strings.TrimSpace(hStrValue(resp.Id)), ``) == 0 {
 		return nil, ``, fmt.Errorf(`华为云证书 %s 不存在`, certID)
 	}
 	status := strings.ToUpper(strings.TrimSpace(hStrValue(resp.Status)))
-	if status != huaweiStateIssued {
+	if !strings.EqualFold(status, huaweiStateIssued) {
 		return nil, huaweiStateText(status), nil
 	}
 	exported, err := h.client.ExportCertificate(&model.ExportCertificateRequest{CertificateId: certID})

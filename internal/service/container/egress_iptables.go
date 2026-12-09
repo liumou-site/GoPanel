@@ -41,7 +41,7 @@ func ensureEgressPrerequisites(engine string, pid int, ips egressIPs) error {
 	if len(ips.v6) > 0 && !commandExists(`ip6tables`) {
 		return fmt.Errorf(`宿主机缺少 ip6tables，无法下发 IPv6 出站隔离规则`)
 	}
-	if defaultEgressEngine(engine) != egressEngineDocker && pid > 0 && !commandExists(`nsenter`) {
+	if strings.Compare(defaultEgressEngine(engine), egressEngineDocker) != 0 && pid > 0 && !commandExists(`nsenter`) {
 		return fmt.Errorf(`宿主机缺少 nsenter，无法进入容器网络命名空间`)
 	}
 	return nil
@@ -49,7 +49,7 @@ func ensureEgressPrerequisites(engine string, pid int, ips egressIPs) error {
 
 // addEgressRules 按引擎选择规则位置：Docker 走 DOCKER-USER，其余走容器 netns OUTPUT。
 func addEgressRules(engine string, pid int, tag string, ips egressIPs) error {
-	if defaultEgressEngine(engine) == egressEngineDocker {
+	if strings.Compare(defaultEgressEngine(engine), egressEngineDocker) == 0 {
 		return addHostEgressRules(tag, ips)
 	}
 	if pid <= 0 {
@@ -113,10 +113,10 @@ func removeEgressRules(engine string, pid int, tags ...string) error {
 	var errs []error
 	for _, tag := range tags {
 		tag = strings.TrimSpace(tag)
-		if tag == `` {
+		if strings.Compare(tag, ``) == 0 {
 			continue
 		}
-		if defaultEgressEngine(engine) == egressEngineDocker {
+		if strings.Compare(defaultEgressEngine(engine), egressEngineDocker) == 0 {
 			if err := removeHostEgressRules(tag); err != nil {
 				errs = append(errs, err)
 			}
@@ -214,7 +214,7 @@ func runFirewallOutput(pid int, bin string, args ...string) (string, error) {
 	out, err := cmd.Output()
 	if err != nil {
 		msg := strings.TrimSpace(stderr.String())
-		if msg == `` {
+		if strings.Compare(msg, ``) == 0 {
 			msg = strings.TrimSpace(string(out))
 		}
 		return ``, fmt.Errorf(`%s %s 执行失败: %w %s`, command, strings.Join(commandArgs, ` `), err, msg)

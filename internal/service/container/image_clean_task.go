@@ -20,6 +20,7 @@ package container
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
@@ -45,7 +46,7 @@ func (s *Service) CleanImagesTask(req ImageCleanRequest) (string, error) {
 	}
 	tc := &imageCleanScope{svc: s, items: items}
 	name := fmt.Sprintf(`清理镜像 [%d 个]`, len(items))
-	if req.Mode != `` {
+	if strings.Compare(req.Mode, ``) != 0 {
 		name = fmt.Sprintf(`清理%s镜像 [%d 个]`, cleanModeLabel(req.Mode), len(items))
 	}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
@@ -83,7 +84,7 @@ func (s *Service) resolveCleanImages(req ImageCleanRequest) ([]CleanImageItem, e
 		}
 		return items, nil
 	}
-	if req.Mode != ImageCleanUntagged && req.Mode != ImageCleanUnused {
+	if strings.Compare(req.Mode, ImageCleanUntagged) != 0 && strings.Compare(req.Mode, ImageCleanUnused) != 0 {
 		return nil, fmt.Errorf(`mode 参数不合法`)
 	}
 	return s.ListCleanImages(req.Mode)

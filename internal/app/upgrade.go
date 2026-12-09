@@ -94,9 +94,9 @@ func upgradeOptionsOf(value string) (upgradeOptions, error) {
 func upgradeFromEnv() (upgradeOptions, error) {
 	value := firstEnv(envUpgradeFlag)
 	switch {
-	case value != `` && !EnvBoolValue(value):
+	case strings.Compare(value, ``) != 0 && !EnvBoolValue(value):
 		return upgradeOptionsOf(value)
-	case value != `` || envBool(envUpgradeCheckFlag):
+	case strings.Compare(value, ``) != 0 || envBool(envUpgradeCheckFlag):
 		// GOPANEL_UPGRADE=1 / on 或仅 GOPANEL_UPGRADE_CHECK=on：默认动作
 		if envBool(envUpgradeCheckFlag) {
 			return upgradeOptions{action: upgradeActionCheck}, nil
@@ -206,7 +206,7 @@ func upgradeExitCode(info upgradedata.Info, enqueued bool) int {
 	case info.HasUpdate:
 		// 只检查 / 无可用附件 / 版本被忽略：有新版本但没下载
 		return exitUpgradeDeferred
-	case info.LatestVersion == ``:
+	case strings.Compare(info.LatestVersion, ``) == 0:
 		// 检查失败（接口不可达等）：如实报失败
 		return exitUpgradeFailed
 	}
@@ -232,11 +232,11 @@ func upgradeHeadline(info upgradedata.Info, enqueued bool, err error) string {
 			"重启面板即自动替换生效：gopanel -service restart"
 	case info.HasUpdate && info.Ignored:
 		return "[升级] 新版本 v" + info.LatestVersion + " 已被忽略，未下载。取消忽略并升级：gopanel -upgrade=unignore"
-	case info.HasUpdate && info.DownloadURL == ``:
+	case info.HasUpdate && strings.Compare(info.DownloadURL, ``) == 0:
 		return "[升级] 发现新版本 v" + info.LatestVersion + "，但当前部署方式没有可用的发布附件，请到发布页手动下载"
 	case info.HasUpdate:
 		return "[升级] 发现新版本 v" + info.LatestVersion + "（本次只检查，未下载）"
-	case info.LatestVersion == ``:
+	case strings.Compare(info.LatestVersion, ``) == 0:
 		return "[升级] 检查更新失败：" + info.Message
 	default:
 		return "[升级] 当前已是最新版本（v" + info.CurrentVersion + "）"
@@ -251,22 +251,22 @@ func printUpgradeKeyValues(info upgradedata.Info, cfg upgradesvc.Config) {
 	_, _ = fmt.Fprintf(os.Stdout, "已被忽略=%s\n", boolText(info.Ignored))
 	_, _ = fmt.Fprintf(os.Stdout, "更新通道=%s\n", info.Channel)
 	_, _ = fmt.Fprintf(os.Stdout, "更新方式=%s\n", info.Method)
-	if info.AssetName != `` {
+	if strings.Compare(info.AssetName, ``) != 0 {
 		_, _ = fmt.Fprintf(os.Stdout, "附件名称=%s\n", info.AssetName)
 	}
-	if info.DownloadURL != `` {
+	if strings.Compare(info.DownloadURL, ``) != 0 {
 		_, _ = fmt.Fprintf(os.Stdout, "下载地址=%s\n", info.DownloadURL)
 	}
-	if info.ReleaseURL != `` {
+	if strings.Compare(info.ReleaseURL, ``) != 0 {
 		_, _ = fmt.Fprintf(os.Stdout, "发布页面=%s\n", info.ReleaseURL)
 	}
 	if info.CheckedAt > 0 {
 		_, _ = fmt.Fprintf(os.Stdout, "检查时间=%s\n", formatUnixLocal(info.CheckedAt))
 	}
-	if cfg.BuildCommit != `` {
+	if strings.Compare(cfg.BuildCommit, ``) != 0 {
 		_, _ = fmt.Fprintf(os.Stdout, "当前提交=%s\n", cfg.BuildCommit)
 	}
-	if info.Method != upgradesvc.MethodBinary {
+	if strings.Compare(info.Method, upgradesvc.MethodBinary) != 0 {
 		_, _ = fmt.Fprintln(os.Stdout, "提示=当前平台 / 部署方式不支持在线升级，请到发布页手动下载")
 	}
 	_, _ = fmt.Fprintf(os.Stdout, "提示=%s\n", info.Message)

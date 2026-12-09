@@ -65,7 +65,7 @@ func accessPort() int {
 // accessSiteURL 显式配置的站点地址（域名 / 反代部署）：环境变量优先，其次配置文件。
 // 环境变量先取是为了不依赖配置文件是否可读——排障时经常只剩一个变量。
 func accessSiteURL() string {
-	if v := strings.TrimSpace(os.Getenv(envBaseURL)); v != "" {
+	if v := strings.TrimSpace(os.Getenv(envBaseURL)); strings.Compare(v, "") != 0 {
 		return v
 	}
 	if cfg := accessConfig(); cfg != nil {

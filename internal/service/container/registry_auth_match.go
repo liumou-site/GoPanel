@@ -29,14 +29,14 @@ func registryAuthFromRowsAt(in registryAuthRowsParams) (*registryAuthInfo, error
 
 // registryEngineBound 判断仓库绑定是否覆盖目标端点：空绑定仅命中默认引擎。
 func registryEngineBound(bound []string, endpoint, defaultEndpoint string) bool {
-	if strings.TrimSpace(endpoint) == `` {
+	if strings.Compare(strings.TrimSpace(endpoint), ``) == 0 {
 		return false
 	}
 	if len(bound) == 0 {
-		return defaultEndpoint != `` && endpoint == defaultEndpoint
+		return strings.Compare(defaultEndpoint, ``) != 0 && strings.Compare(endpoint, defaultEndpoint) == 0
 	}
 	for _, item := range bound {
-		if item == endpoint {
+		if strings.Compare(item, endpoint) == 0 {
 			return true
 		}
 	}
@@ -61,11 +61,11 @@ func registryAuthFromRowsFiltered(image string, rows []*registrydata.Registry,
 		if !registryHostMatches(m.URL, host) {
 			continue
 		}
-		if strings.TrimSpace(m.Username) == `` {
+		if strings.Compare(strings.TrimSpace(m.Username), ``) == 0 {
 			return nil, fmt.Errorf(`镜像仓库 %s 启用认证但用户名为空，请重新编辑保存`, m.URL)
 		}
 		password, derr := secret.Decrypt(m.Password, secret.ContextRegistryCredential)
-		if derr != nil || password == `` {
+		if derr != nil || strings.Compare(password, ``) == 0 {
 			return nil, fmt.Errorf(`镜像仓库 %s 的密码缺失或解密失败，请重新编辑保存`, m.URL)
 		}
 		encoded, eerr := authconfig.Encode(registrytypes.AuthConfig{

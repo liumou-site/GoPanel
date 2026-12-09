@@ -37,7 +37,7 @@ func (s *Service) PrepareAuthUsers(m *proxydata.ReverseProxy, prev *proxydata.Re
 	seen := make(map[string]struct{}, len(users))
 	for _, u := range users {
 		username := strings.TrimSpace(u.Username)
-		if username == `` {
+		if strings.Compare(username, ``) == 0 {
 			continue
 		}
 		if _, dup := seen[username]; dup {
@@ -46,7 +46,7 @@ func (s *Service) PrepareAuthUsers(m *proxydata.ReverseProxy, prev *proxydata.Re
 		seen[username] = struct{}{}
 		password := strings.TrimSpace(u.Password)
 		switch {
-		case password != ``:
+		case strings.Compare(password, ``) != 0:
 			enc, err := secret.Encrypt(password, secret.ContextProxyAuthUser)
 			if err != nil {
 				return fmt.Errorf(`加密授权用户 %s 的密码失败: %w`, username, err)
@@ -56,7 +56,7 @@ func (s *Service) PrepareAuthUsers(m *proxydata.ReverseProxy, prev *proxydata.Re
 			// 密码留空：沿用库中同名用户密文；旧记录没有则拒绝（避免静默生成无法登录的用户）
 			kept := false
 			for _, o := range old {
-				if o.Username == username && o.Password != `` {
+				if strings.Compare(o.Username, username) == 0 && strings.Compare(o.Password, ``) != 0 {
 					final = append(final, proxydata.SiteAuthUser{Username: username, Password: o.Password})
 					kept = true
 					break
@@ -95,7 +95,7 @@ func authUserNames(m *proxydata.ReverseProxy) []string {
 	users := m.ParseAuthUsers()
 	names := make([]string, 0, len(users))
 	for _, u := range users {
-		if name := strings.TrimSpace(u.Username); name != `` {
+		if name := strings.TrimSpace(u.Username); strings.Compare(name, ``) != 0 {
 			names = append(names, name)
 		}
 	}

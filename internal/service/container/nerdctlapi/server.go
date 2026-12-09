@@ -118,52 +118,52 @@ func Stop() {
 func handle(w http.ResponseWriter, r *http.Request) {
 	path := versionRe.ReplaceAllString(r.URL.Path, `/`)
 	switch {
-	case path == `/_ping`:
+	case strings.Compare(path, `/_ping`) == 0:
 		w.Header().Set(`API-Version`, `1.57`)
 		w.Header().Set(`OSType`, `linux`)
 		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w, `OK`)
-	case path == `/version`:
+	case strings.Compare(path, `/version`) == 0:
 		writeJSON(w, http.StatusOK, versionResponse())
-	case path == `/info`:
+	case strings.Compare(path, `/info`) == 0:
 		handleInfo(w, r)
-	case path == `/containers/json`:
+	case strings.Compare(path, `/containers/json`) == 0:
 		handleContainerList(w, r)
-	case path == `/containers/create`:
+	case strings.Compare(path, `/containers/create`) == 0:
 		handleContainerCreate(w, r)
 	case strings.HasPrefix(path, `/containers/`):
 		handleContainerSub(w, r, strings.TrimPrefix(path, `/containers/`))
 	case strings.HasPrefix(path, `/exec/`):
 		handleExecSub(w, r, strings.TrimPrefix(path, `/exec/`))
-	case path == `/images/json`:
+	case strings.Compare(path, `/images/json`) == 0:
 		handleImageList(w, r)
-	case path == `/images/create`:
+	case strings.Compare(path, `/images/create`) == 0:
 		handleImagePull(w, r)
-	case path == `/images/load`:
+	case strings.Compare(path, `/images/load`) == 0:
 		handleImageLoad(w, r)
-	case path == `/images/prune`:
+	case strings.Compare(path, `/images/prune`) == 0:
 		handleImagePrune(w, r)
 	case strings.HasPrefix(path, `/images/`):
 		handleImageSub(w, r, strings.TrimPrefix(path, `/images/`))
 	case strings.HasPrefix(path, `/distribution/`):
 		writeDockerError(w, http.StatusNotImplemented, `nerdctl 适配桥暂不支持 distribution inspect`)
-	case path == `/networks` || path == `/networks/`:
+	case strings.Compare(path, `/networks`) == 0 || strings.Compare(path, `/networks/`) == 0:
 		handleNetworkList(w, r)
-	case path == `/networks/create`:
+	case strings.Compare(path, `/networks/create`) == 0:
 		handleNetworkCreate(w, r)
 	case strings.HasPrefix(path, `/networks/`):
 		handleNetworkSub(w, r, strings.TrimPrefix(path, `/networks/`))
-	case path == `/volumes` || path == `/volumes/`:
+	case strings.Compare(path, `/volumes`) == 0 || strings.Compare(path, `/volumes/`) == 0:
 		handleVolumeList(w, r)
-	case path == `/volumes/create`:
+	case strings.Compare(path, `/volumes/create`) == 0:
 		handleVolumeCreate(w, r)
 	case strings.HasPrefix(path, `/volumes/`):
 		handleVolumeSub(w, r, strings.TrimPrefix(path, `/volumes/`))
-	case path == `/system/df`:
+	case strings.Compare(path, `/system/df`) == 0:
 		handleDiskUsage(w, r)
-	case path == `/auth`:
+	case strings.Compare(path, `/auth`) == 0:
 		handleAuth(w, r)
-	case path == `/build/prune`:
+	case strings.Compare(path, `/build/prune`) == 0:
 		handleBuildPrune(w, r)
 	default:
 		writeDockerError(w, http.StatusNotFound, `nerdctl 适配桥不支持该接口: `+r.Method+` `+path)
@@ -216,7 +216,7 @@ func handleInfo(w http.ResponseWriter, _ *http.Request) {
 	if err == nil {
 		info[`Containers`] = len(items)
 		for _, item := range items {
-			if item.State == `running` {
+			if strings.Compare(string(item.State), `running`) == 0 {
 				info[`ContainersRunning`] = info[`ContainersRunning`].(int) + 1
 			} else {
 				info[`ContainersStopped`] = info[`ContainersStopped`].(int) + 1

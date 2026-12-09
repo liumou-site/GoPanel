@@ -4,7 +4,10 @@
 // 一律在任务外拦掉，用户改了立刻知道原因。
 package container
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestNormalizePullImageRef 校验：合法引用原样返回（仅去首尾空白），非法引用报错。
 func TestNormalizePullImageRef(t *testing.T) {
@@ -21,7 +24,7 @@ func TestNormalizePullImageRef(t *testing.T) {
 	}
 	for _, tc := range ok {
 		got, err := normalizePullImageRef(tc.in)
-		if err != nil || got != tc.want {
+		if err != nil || strings.Compare(got, tc.want) != 0 {
 			t.Errorf("normalizePullImageRef(%q) = (%q, %v)，期望 (%q, nil)", tc.in, got, err, tc.want)
 		}
 	}
@@ -72,7 +75,7 @@ func TestNormalizePullMirror(t *testing.T) {
 		{`mirror.local/`, `mirror.local`},
 	} {
 		got, err := normalizePullMirror(ok.in)
-		if err != nil || got != ok.want {
+		if err != nil || strings.Compare(got, ok.want) != 0 {
 			t.Fatalf("%q 应放行为 %q，实际 %q (err=%v)", ok.in, ok.want, got, err)
 		}
 	}

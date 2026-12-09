@@ -68,19 +68,19 @@ func TestResolveGitHubAssetURL(t *testing.T) {
 
 	raw := `https://github.com/o/r/releases/download/v1.2.3/app_linux_amd64.tar.gz`
 	got := resolveGitHubAssetURL(context.Background(), githubAssetRequest{RawURL: raw, Token: `test-token`})
-	if !got.Resolved || got.URL != raw {
+	if !got.Resolved || strings.Compare(got.URL, raw) != 0 {
 		t.Fatalf("期望解析成功，实际 %+v", got)
 	}
-	if got.Digest != `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef` {
+	if strings.Compare(got.Digest, `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`) != 0 {
 		t.Errorf("摘要解析错误: %q", got.Digest)
 	}
-	if seenAuth != `Bearer test-token` {
+	if strings.Compare(seenAuth, `Bearer test-token`) != 0 {
 		t.Errorf("令牌应作为 Bearer 传递，实际 %q", seenAuth)
 	}
 	fallback := resolveGitHubAssetURL(context.Background(), githubAssetRequest{
 		RawURL: `https://github.com/o/r/releases/download/other/app_linux_amd64.tar.gz`,
 	})
-	if fallback.Resolved || fallback.URL != `https://github.com/o/r/releases/download/other/app_linux_amd64.tar.gz` {
+	if fallback.Resolved || strings.Compare(fallback.URL, `https://github.com/o/r/releases/download/other/app_linux_amd64.tar.gz`) != 0 {
 		t.Errorf("API 404 应回退原 URL，实际 %+v", fallback)
 	}
 }

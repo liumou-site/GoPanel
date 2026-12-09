@@ -56,7 +56,7 @@ func KiriSecurityPolicyGet() string {
 // loadKiriSecurityPolicy 从 KV 读取策略；无记录 / 解析失败回退严格模式。
 func loadKiriSecurityPolicy() string {
 	raw, ok, err := kvrepo.New().GetValue(kiriSecurityPolicyKVType, kiriSecurityPolicyKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return KiriSecurityPolicyStrict
 	}
 	var stored struct {
@@ -110,7 +110,7 @@ func ValidateKiriSecurityPolicy(raw string) (string, error) {
 
 // KiriSecurityPolicyLabel 返回策略的中文名称，用于日志。
 func KiriSecurityPolicyLabel(policy string) string {
-	if policy == KiriSecurityPolicyCompatible {
+	if strings.Compare(policy, KiriSecurityPolicyCompatible) == 0 {
 		return `兼容`
 	}
 	return `严格`

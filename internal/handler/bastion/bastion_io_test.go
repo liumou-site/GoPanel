@@ -2,6 +2,7 @@ package bastion
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -19,7 +20,7 @@ func TestZipName(t *testing.T) {
 		{".hidden", ".hidden.zip"}, // 点在最前（idx=0）不截断
 	}
 	for _, tc := range cases {
-		if got := zipName(tc.in); got != tc.want {
+		if got := zipName(tc.in); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("zipName(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}
@@ -36,7 +37,7 @@ func TestImportExtensionAndAllowlist(t *testing.T) {
 		{"", ""},
 	}
 	for _, tc := range cases {
-		if got := importExtension(tc.name); got != tc.want {
+		if got := importExtension(tc.name); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("importExtension(%q) = %q，期望 %q", tc.name, got, tc.want)
 		}
 	}
@@ -80,10 +81,10 @@ func TestFormValue(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest("GET", "/x?note=%20%20hello%20%20", nil)
-	if got := formValue(c, "note"); got != "hello" {
+	if got := formValue(c, "note"); strings.Compare(got, "hello") != 0 {
 		t.Errorf("formValue 应回退查询参数并去空白，实际 %q", got)
 	}
-	if got := formValue(c, "missing"); got != "" {
+	if got := formValue(c, "missing"); strings.Compare(got, "") != 0 {
 		t.Errorf("缺失参数应返回空串，实际 %q", got)
 	}
 }

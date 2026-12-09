@@ -224,7 +224,7 @@ func (h *Handler) RuleDelete(c *gin.Context) {
 // @Router /firewall/toggle [post]
 func (h *Handler) Toggle(c *gin.Context) {
 	action := strings.TrimSpace(c.Query("action"))
-	if action == `` {
+	if strings.Compare(action, ``) == 0 {
 		response.BadRequest(c, "action 参数不能为空")
 		return
 	}

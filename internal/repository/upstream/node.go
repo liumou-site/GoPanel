@@ -2,6 +2,7 @@ package upstream
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
@@ -156,7 +157,7 @@ func buildNodeQuery(db *gorm.DB, query *upstreamdata.NodeQueryRequest) *gorm.DB 
 		query = &upstreamdata.NodeQueryRequest{}
 	}
 	db = db.Model(&upstreamdata.Node{})
-	if query.Uuid != `` {
+	if strings.Compare(query.Uuid, ``) != 0 {
 		db = db.Where(`uuid = ?`, query.Uuid)
 	}
 	if len(query.Uuids) > 0 {
@@ -171,22 +172,22 @@ func buildNodeQuery(db *gorm.DB, query *upstreamdata.NodeQueryRequest) *gorm.DB 
 	if query.Port != nil {
 		db = db.Where(`port = ?`, *query.Port)
 	}
-	if query.Status != nil && *query.Status != `` {
+	if query.Status != nil && strings.Compare(*query.Status, ``) != 0 {
 		db = db.Where(`status = ?`, *query.Status)
 	}
-	if query.Online != nil && *query.Online != `` {
+	if query.Online != nil && strings.Compare(*query.Online, ``) != 0 {
 		db = db.Where(`online = ?`, *query.Online)
 	}
-	if query.Name != nil && *query.Name != `` {
+	if query.Name != nil && strings.Compare(*query.Name, ``) != 0 {
 		db = db.Where(`name = ?`, *query.Name)
 	}
-	if query.LikeName != `` {
+	if strings.Compare(query.LikeName, ``) != 0 {
 		db = db.Where(`name LIKE ?`, `%`+query.LikeName+`%`)
 	}
-	if query.LikeAddress != `` {
+	if strings.Compare(query.LikeAddress, ``) != 0 {
 		db = db.Where(`address LIKE ?`, `%`+query.LikeAddress+`%`)
 	}
-	if query.AppIdent != nil && *query.AppIdent != `` {
+	if query.AppIdent != nil && strings.Compare(*query.AppIdent, ``) != 0 {
 		db = db.Where(`app_ident = ?`, *query.AppIdent)
 	}
 	return db

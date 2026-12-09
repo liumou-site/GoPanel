@@ -139,7 +139,7 @@ func TestTerminalAllowListIgnoresAnySource(t *testing.T) {
 		t.Fatalf("生效条目 = %v, want %v", entries, wantEffective)
 	}
 	for i, want := range wantEffective {
-		if entries[i] != want {
+		if strings.Compare(entries[i], want) != 0 {
 			t.Errorf("生效条目[%d] = %q, want %q", i, entries[i], want)
 		}
 	}
@@ -162,7 +162,7 @@ func TestTerminalAllowListOnlyAnySourceDeniesAll(t *testing.T) {
 		}
 	}
 	_, ignored, _ := TerminalAllowSnapshot()
-	if len(ignored) != 1 || ignored[0] != `0.0.0.0/0` {
+	if len(ignored) != 1 || strings.Compare(ignored[0], `0.0.0.0/0`) != 0 {
 		t.Errorf("被忽略条目 = %v, want [0.0.0.0/0]", ignored)
 	}
 	reason := TerminalDenyReason(`8.8.8.8`)

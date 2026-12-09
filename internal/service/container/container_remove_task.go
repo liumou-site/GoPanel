@@ -12,6 +12,7 @@ package container
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
@@ -65,12 +66,12 @@ func (s *Service) resolveRemoveContainers(ids []string) []ContainerRemoveItem {
 	seen := make(map[string]bool, len(ids))
 	items := make([]ContainerRemoveItem, 0, len(ids))
 	for _, id := range ids {
-		if id == `` || seen[id] {
+		if strings.Compare(id, ``) == 0 || seen[id] {
 			continue // 空 ID 与重复项不入队：重复删除只会报「不存在」
 		}
 		seen[id] = true
 		name := names[id]
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			name = shortID(id)
 		}
 		items = append(items, ContainerRemoveItem{ID: id, Name: name})

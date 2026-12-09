@@ -44,7 +44,7 @@ func (s *Service) CheckRegistryAt(id uint, endpoint string) (*RegistryItem, erro
 	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(endpoint) != `` {
+	if strings.Compare(strings.TrimSpace(endpoint), ``) != 0 {
 		endpoints = []string{endpoint}
 	}
 	return s.checkRegistryAtTargets(m, endpoints, bound)
@@ -70,7 +70,7 @@ func registryBoundEndpoints(bound []string) []string {
 		return bound
 	}
 	defaultEndpoint, _, err := ResolveEndpoint()
-	if err != nil || defaultEndpoint == `` {
+	if err != nil || strings.Compare(defaultEndpoint, ``) == 0 {
 		return []string{}
 	}
 	return []string{defaultEndpoint}
@@ -119,7 +119,7 @@ func (s *Service) TestRegistryAt(id uint, in *RegistryInput, endpoint string) (*
 	}
 	networkStatus, networkMessage := probeRegistryNetwork(in.Protocol, in.URL)
 	endpoints := registryBoundEndpoints(engines)
-	if strings.TrimSpace(endpoint) != `` {
+	if strings.Compare(strings.TrimSpace(endpoint), ``) != 0 {
 		endpoints = []string{endpoint}
 	}
 	authStatus, authMessage := registryAuthResults(registryAuthResultsParams{
@@ -142,7 +142,7 @@ func (s *Service) registryProbePassword(id uint, in *RegistryInput) (string, err
 	if !in.Auth {
 		return ``, nil
 	}
-	if in.Password != `` {
+	if strings.Compare(in.Password, ``) != 0 {
 		return in.Password, nil
 	}
 	if id == 0 {
@@ -156,7 +156,7 @@ func (s *Service) registryProbePassword(id uint, in *RegistryInput) (string, err
 		return ``, fmt.Errorf(`%w: 原仓库未启用认证，请填写密码后测试`, ErrRegistryInvalidInput)
 	}
 	password, derr := secret.Decrypt(m.Password, secret.ContextRegistryCredential)
-	if derr != nil || password == `` {
+	if derr != nil || strings.Compare(password, ``) == 0 {
 		return ``, fmt.Errorf(`%w: 仓库密码缺失或解密失败，请重新填写密码`, ErrRegistryInvalidInput)
 	}
 	return password, nil
@@ -170,7 +170,7 @@ func (s *Service) checkRegistryAuth(m *registrydata.Registry, networkStatus stri
 		})
 	}
 	password, err := secret.Decrypt(m.Password, secret.ContextRegistryCredential)
-	if err != nil || password == `` {
+	if err != nil || strings.Compare(password, ``) == 0 {
 		return registrydata.StatusFail, `仓库密码缺失或解密失败，请重新编辑保存`
 	}
 	return registryAuthResults(registryAuthResultsParams{
@@ -195,10 +195,10 @@ func registryAuthResults(in registryAuthResultsParams) (string, string) {
 	if !in.auth {
 		return registrydata.StatusNotRequired, `匿名仓库，无需登录`
 	}
-	if strings.TrimSpace(in.username) == `` {
+	if strings.Compare(strings.TrimSpace(in.username), ``) == 0 {
 		return registrydata.StatusFail, `仓库用户名缺失，请重新编辑保存`
 	}
-	if in.networkStatus != registrydata.StatusSuccess {
+	if strings.Compare(in.networkStatus, registrydata.StatusSuccess) != 0 {
 		return registrydata.StatusFail, `网络访问失败，未执行登录认证`
 	}
 	if len(in.endpoints) == 0 {
@@ -206,7 +206,7 @@ func registryAuthResults(in registryAuthResultsParams) (string, string) {
 	}
 	failures := make([]string, 0, len(in.endpoints))
 	for _, endpoint := range in.endpoints {
-		if message := in.login(endpoint); message != `` {
+		if message := in.login(endpoint); strings.Compare(message, ``) != 0 {
 			failures = append(failures, registryEndpointLabel(endpoint)+`: `+message)
 		}
 	}
@@ -221,7 +221,7 @@ func registryAuthResults(in registryAuthResultsParams) (string, string) {
 func registryEndpointLabel(endpoint string) string {
 	kind := containersettings.DetectRuntimeKind(endpoint)
 	label := containersettings.KindLabel(kind)
-	if strings.TrimSpace(label) == `` {
+	if strings.Compare(strings.TrimSpace(label), ``) == 0 {
 		label = kind
 	}
 	return label + `(` + endpoint + `)`
@@ -240,8 +240,8 @@ func (s *Service) CheckAllRegistries() (int, int) {
 	for _, m := range rows {
 		item, err := s.CheckRegistry(m.Id)
 		if err != nil || item == nil ||
-			item.NetworkStatus != registrydata.StatusSuccess ||
-			(item.AuthStatus != registrydata.StatusSuccess && item.AuthStatus != registrydata.StatusNotRequired) {
+			strings.Compare(item.NetworkStatus, registrydata.StatusSuccess) != 0 ||
+			(strings.Compare(item.AuthStatus, registrydata.StatusSuccess) != 0 && strings.Compare(item.AuthStatus, registrydata.StatusNotRequired) != 0) {
 			fail++
 			continue
 		}

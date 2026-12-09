@@ -3,6 +3,7 @@ package container
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -45,25 +46,25 @@ func TestListInfraAggregated(t *testing.T) {
 	if err != nil || len(degraded) != 0 || len(nets) != 2 {
 		t.Fatalf(`网络聚合失败: nets=%d degraded=%d err=%v`, len(nets), len(degraded), err)
 	}
-	if nets[0].Engine != `docker` || nets[0].Endpoint != firstEndpoint ||
-		nets[1].Engine != `podman` || nets[1].Endpoint != secondEndpoint {
+	if strings.Compare(nets[0].Engine, `docker`) != 0 || strings.Compare(nets[0].Endpoint, firstEndpoint) != 0 ||
+		strings.Compare(nets[1].Engine, `podman`) != 0 || strings.Compare(nets[1].Endpoint, secondEndpoint) != 0 {
 		t.Fatalf(`网络归属错误: %+v`, nets)
 	}
 	vols, _, err := s.ListVolumesAggregated(``, ``)
 	if err != nil || len(vols) != 2 {
 		t.Fatalf(`卷聚合失败: vols=%d err=%v`, len(vols), err)
 	}
-	if vols[1].Engine != `podman` || vols[1].Owner != `tester` {
+	if strings.Compare(vols[1].Engine, `podman`) != 0 || strings.Compare(vols[1].Owner, `tester`) != 0 {
 		t.Fatalf(`卷归属错误: %+v`, vols[1])
 	}
 
 	nets, _, err = s.ListNetworksAggregated(``, `podman`)
-	if err != nil || len(nets) != 1 || nets[0].Endpoint != secondEndpoint {
+	if err != nil || len(nets) != 1 || strings.Compare(nets[0].Endpoint, secondEndpoint) != 0 {
 		t.Fatalf(`按引擎筛选网络失败: nets=%+v err=%v`, nets, err)
 	}
 	// 指定端点时只查该引擎，供创建容器弹窗按目标端点加载。
 	nets, _, err = s.ListNetworksAggregated(firstEndpoint, ``)
-	if err != nil || len(nets) != 1 || nets[0].Endpoint != firstEndpoint {
+	if err != nil || len(nets) != 1 || strings.Compare(nets[0].Endpoint, firstEndpoint) != 0 {
 		t.Fatalf(`按端点查询网络失败: nets=%+v err=%v`, nets, err)
 	}
 }
@@ -85,7 +86,7 @@ func TestListInfraAggregatedDegraded(t *testing.T) {
 	if err != nil || len(rows) != 1 || len(degraded) != 1 {
 		t.Fatalf(`降级失败: rows=%d degraded=%d err=%v`, len(rows), len(degraded), err)
 	}
-	if degraded[0].Kind != `kiri` || rows[0].Engine != `docker` {
+	if strings.Compare(degraded[0].Kind, `kiri`) != 0 || strings.Compare(rows[0].Engine, `docker`) != 0 {
 		t.Fatalf(`降级归属错误: degraded=%+v rows=%+v`, degraded, rows)
 	}
 }

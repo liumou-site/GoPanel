@@ -31,7 +31,7 @@ func (s *Service) AppLogs(taskID string, tail int) (any, error) {
 		return nil, fmt.Errorf(`AI 日志查看未开启，请在 AI 助手设置中打开权限`)
 	}
 	tail = normalizeTail(tail)
-	if id := strings.TrimSpace(taskID); id != `` {
+	if id := strings.TrimSpace(taskID); strings.Compare(id, ``) != 0 {
 		if _, err := tasksvc.Svc.Get(id); err != nil {
 			return nil, fmt.Errorf(`任务不存在：%s`, id)
 		}
@@ -39,7 +39,7 @@ func (s *Service) AppLogs(taskID string, tail int) (any, error) {
 		if err != nil {
 			return nil, fmt.Errorf(`读取任务日志失败：%v`, err)
 		}
-		if logs == `` {
+		if strings.Compare(logs, ``) == 0 {
 			logs = `（任务暂无日志输出）`
 		}
 		truncated := len(logs) > toolResultMaxChars
@@ -73,7 +73,7 @@ func (s *Service) ContainerLogs(container string, tail int, since string) (any, 
 		return nil, fmt.Errorf(`AI 日志查看未开启，请在 AI 助手设置中打开权限`)
 	}
 	container = strings.TrimSpace(container)
-	if container == `` {
+	if strings.Compare(container, ``) == 0 {
 		return nil, fmt.Errorf(`container 不能为空（容器 ID 或名称）`)
 	}
 	result, err := containersvc.Svc.ContainerLogs(containerdata.LogQuery{
@@ -84,7 +84,7 @@ func (s *Service) ContainerLogs(container string, tail int, since string) (any, 
 		return nil, fmt.Errorf(`读取容器日志失败：%v`, err)
 	}
 	logs := result.Logs
-	if logs == `` {
+	if strings.Compare(logs, ``) == 0 {
 		logs = `（该时间范围内没有日志输出）`
 	}
 	truncated := result.Truncated || len(logs) > toolResultMaxChars

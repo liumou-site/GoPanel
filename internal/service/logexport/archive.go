@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"io"
 	"os"
+	"strings"
 )
 
 const (
@@ -99,7 +100,7 @@ func copyRedacted(dst io.Writer, src io.Reader, truncated bool) error {
 	first := truncated
 	for {
 		line, err := br.ReadString('\n')
-		if line != `` {
+		if strings.Compare(line, ``) != 0 {
 			if first {
 				first = false // 尾部窗口的首行是半个 JSON，丢掉比留着误导强
 			} else if _, werr := bw.WriteString(redactLine(line)); werr != nil {

@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -220,10 +221,10 @@ func (r *Runner) finish(status, msg string) {
 	}
 	r.done = true
 	r.data.Status = status
-	if msg != `` {
+	if strings.Compare(msg, ``) != 0 {
 		r.data.ErrorMsg = msg
 	}
-	if status == taskdata.StatusSuccess {
+	if strings.Compare(status, taskdata.StatusSuccess) == 0 {
 		r.data.Progress = 100
 	}
 	r.flushLocked()
@@ -232,7 +233,7 @@ func (r *Runner) finish(status, msg string) {
 	// 终态落进日志文件尾部：只读日志文件也能看到任务结论
 	switch status {
 	case taskdata.StatusSuccess:
-		if r.data.Result != `` {
+		if strings.Compare(r.data.Result, ``) != 0 {
 			r.Logf(`✅ 任务完成：%s`, r.data.Result)
 		} else {
 			r.Logf(`✅ 任务完成`)

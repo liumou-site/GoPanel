@@ -10,6 +10,7 @@ package ssl
 
 import (
 	"encoding/json"
+	"strings"
 	"sync"
 	"time"
 
@@ -93,7 +94,7 @@ func loadRenewSettings() (*RenewSettings, error) {
 		return nil, err
 	}
 	settings := defaultRenewSettings()
-	if ok && raw != `` {
+	if ok && strings.Compare(raw, ``) != 0 {
 		if jerr := json.Unmarshal([]byte(raw), settings); jerr != nil {
 			return defaultRenewSettings(), nil
 		}

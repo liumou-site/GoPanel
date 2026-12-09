@@ -3,6 +3,7 @@ package task
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -150,16 +151,16 @@ func (r *Repo) buildQueryOf(dbx *gorm.DB, query *taskdata.QueryRequest) *gorm.DB
 	if query == nil {
 		return tx
 	}
-	if query.Id != `` {
+	if strings.Compare(query.Id, ``) != 0 {
 		tx = tx.Where(`id = ?`, query.Id)
 	}
-	if query.Type != `` {
+	if strings.Compare(query.Type, ``) != 0 {
 		tx = tx.Where(`type = ?`, query.Type)
 	}
 	if taskdata.ValidStatus(query.Status) {
 		tx = tx.Where(`status = ?`, query.Status)
 	}
-	if query.Keyword != `` {
+	if strings.Compare(query.Keyword, ``) != 0 {
 		tx = tx.Where(`name LIKE ?`, `%`+query.Keyword+`%`)
 	}
 	return tx

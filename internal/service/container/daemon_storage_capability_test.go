@@ -39,7 +39,7 @@ proc /proc proc rw 0 0
 func TestDataRootFilesystemMatchesLongestMount(t *testing.T) {
 	mounts := parseMounts(ext4Mounts)
 	fsType, mountPoint := dataRootFilesystemFrom(`/data/docker`, mounts)
-	if fsType != fsExt4 || mountPoint != `/data` {
+	if strings.Compare(fsType, fsExt4) != 0 || strings.Compare(mountPoint, `/data`) != 0 {
 		t.Fatalf("fsType=%q mountPoint=%q，期望 ext4 / /data", fsType, mountPoint)
 	}
 }
@@ -47,14 +47,14 @@ func TestDataRootFilesystemMatchesLongestMount(t *testing.T) {
 // TestDataRootFilesystemPathBoundary 按路径段比较，避免 /data 匹配上 /database。
 func TestDataRootFilesystemPathBoundary(t *testing.T) {
 	mounts := parseMounts("overlay / overlay rw 0 0\n/dev/vdb1 /data ext4 rw 0 0\n")
-	if _, mountPoint := dataRootFilesystemFrom(`/database`, mounts); mountPoint != `/` {
+	if _, mountPoint := dataRootFilesystemFrom(`/database`, mounts); strings.Compare(mountPoint, `/`) != 0 {
 		t.Fatalf("mountPoint=%q，期望回落到 /（/data 不该匹配 /database）", mountPoint)
 	}
 }
 
 // TestDataRootFilesystemUnknown 挂载表读不到时不下结论。
 func TestDataRootFilesystemUnknown(t *testing.T) {
-	if fsType, _ := dataRootFilesystemFrom(`/var/lib/docker`, nil); fsType != fsUnknown {
+	if fsType, _ := dataRootFilesystemFrom(`/var/lib/docker`, nil); strings.Compare(fsType, fsUnknown) != 0 {
 		t.Fatalf("无挂载表时应返回未知，实际 %q", fsType)
 	}
 }
@@ -67,7 +67,7 @@ func TestSupportedDriversOnExt4(t *testing.T) {
 		if contains(strings.Join(names, `,`), `btrfs`) || contains(strings.Join(names, `,`), `zfs`) {
 			t.Fatalf("%s 上不应出现 btrfs / zfs 候选: %v", fs, names)
 		}
-		if len(names) == 0 || names[0] != `fuse-overlayfs` && !contains(strings.Join(names, `,`), `overlay2`) {
+		if len(names) == 0 || strings.Compare(names[0], `fuse-overlayfs`) != 0 && !contains(strings.Join(names, `,`), `overlay2`) {
 			t.Fatalf("%s 上应保留 overlay2 候选: %v", fs, names)
 		}
 	}
@@ -83,7 +83,7 @@ func TestSupportedDriversOnBtrfs(t *testing.T) {
 	if contains(names, `zfs`) {
 		t.Fatalf("btrfs 上不该出现 zfs 候选: %s", names)
 	}
-	if !candidates[0].Recommended || candidates[0].Name != `overlay2` {
+	if !candidates[0].Recommended || strings.Compare(candidates[0].Name, `overlay2`) != 0 {
 		t.Fatalf("推荐项应为 overlay2，实际 %+v", candidates[0])
 	}
 }
@@ -133,14 +133,14 @@ func TestValidateStorageDriverOnExt4(t *testing.T) {
 // TestStorageCapabilityFromExt4 下发给界面的能力结论：候选里没有 btrfs / zfs。
 func TestStorageCapabilityFromExt4(t *testing.T) {
 	capability := storageCapabilityFrom(`/data/docker`, parseMounts(ext4Mounts))
-	if !capability.Detected || capability.Filesystem != fsExt4 || capability.MountPoint != `/data` {
+	if !capability.Detected || strings.Compare(capability.Filesystem, fsExt4) != 0 || strings.Compare(capability.MountPoint, `/data`) != 0 {
 		t.Fatalf("探测结论不对: %+v", capability)
 	}
 	names := strings.Join(sortedDriverNames(capability.Supported), `,`)
 	if contains(names, `btrfs`) || contains(names, `zfs`) {
 		t.Fatalf("ext4 上候选不应含 btrfs / zfs: %s", names)
 	}
-	if capability.Note == `` {
+	if strings.Compare(capability.Note, ``) == 0 {
 		t.Fatal("应给出探测说明（数据目录在哪个文件系统上）")
 	}
 }
@@ -151,20 +151,20 @@ func TestStorageCapabilityUnknownFilesystem(t *testing.T) {
 	if capability.Detected || len(capability.Supported) != 0 {
 		t.Fatalf("探测不到文件系统时不应给出候选: %+v", capability)
 	}
-	if capability.Note == `` {
+	if strings.Compare(capability.Note, ``) == 0 {
 		t.Fatal("应说明为何没有收窄候选")
 	}
 }
 
 // TestDataRootForProbe 探测目录的选择顺序：配置 → 运行时 → Docker 默认。
 func TestDataRootForProbe(t *testing.T) {
-	if got := dataRootForProbe(&DaemonConfig{DataRoot: `/data/docker`}, `/var/lib/docker`); got != `/data/docker` {
+	if got := dataRootForProbe(&DaemonConfig{DataRoot: `/data/docker`}, `/var/lib/docker`); strings.Compare(got, `/data/docker`) != 0 {
 		t.Fatalf("应优先用配置的 data-root，实际 %q", got)
 	}
-	if got := dataRootForProbe(&DaemonConfig{DataRoot: ` `}, `/data/docker`); got != `/data/docker` {
+	if got := dataRootForProbe(&DaemonConfig{DataRoot: ` `}, `/data/docker`); strings.Compare(got, `/data/docker`) != 0 {
 		t.Fatalf("配置为空时应回落到运行时目录，实际 %q", got)
 	}
-	if got := dataRootForProbe(nil, ``); got != defaultDataRoot {
+	if got := dataRootForProbe(nil, ``); strings.Compare(got, defaultDataRoot) != 0 {
 		t.Fatalf("都没有时应回落 Docker 默认目录，实际 %q", got)
 	}
 }

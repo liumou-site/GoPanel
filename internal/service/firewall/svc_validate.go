@@ -2,11 +2,13 @@
 package firewall
 
 import (
+	"strings"
+
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
 func (s *FirewallService) backend(kind string) (Manager, error) {
-	if kind == `` {
+	if strings.Compare(kind, ``) == 0 {
 		// 空值取当前探测结果（Status 自带短时缓存，重复调用不会重复探测）
 		status, _, err := s.Status()
 		if err != nil {
@@ -19,7 +21,7 @@ func (s *FirewallService) backend(kind string) (Manager, error) {
 
 // backendLocked 在已知实现标识的前提下构造后端（不触发探测，供已持锁的调用方使用）。
 func (s *FirewallService) backendLocked(kind string) (Manager, error) {
-	if kind == `` {
+	if strings.Compare(kind, ``) == 0 {
 		detected := s.detected
 		if detected == nil {
 			detected = NewDetector(s.runnerLocked()).Detect()
@@ -27,7 +29,7 @@ func (s *FirewallService) backendLocked(kind string) (Manager, error) {
 		}
 		kind = detected.Backend
 	}
-	if kind == `` || kind == string(BackendNone) {
+	if strings.Compare(kind, ``) == 0 || strings.Compare(kind, string(BackendNone)) == 0 {
 		return nil, ErrNotAvailable
 	}
 	if !IsSupported(kind) {
@@ -49,7 +51,7 @@ func FirewallBackends() []*firewalldata.BackendOption {
 		return list
 	}
 	for _, item := range list {
-		if item.Value == status.Backend {
+		if strings.Compare(item.Value, status.Backend) == 0 {
 			item.Label += `（当前）`
 		}
 	}
@@ -66,10 +68,10 @@ func validateCreateOption(opt *CreateRuleOption) error {
 	default:
 		return ErrInvalidInput
 	}
-	if opt.Port == `` && opt.Source == `` && opt.Dest == `` {
+	if strings.Compare(opt.Port, ``) == 0 && strings.Compare(opt.Source, ``) == 0 && strings.Compare(opt.Dest, ``) == 0 {
 		return ErrInvalidInput
 	}
-	if opt.Port != `` && !ValidPort(opt.Port) {
+	if strings.Compare(opt.Port, ``) != 0 && !ValidPort(opt.Port) {
 		return ErrInvalidInput
 	}
 	if !ValidAddress(opt.Source) || !ValidAddress(opt.Dest) {

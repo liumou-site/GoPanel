@@ -26,7 +26,7 @@ func resolveStoreAppVersion(app *storedata.App, spec *StoreAppSpec, req *StoreAp
 		return ``, nil, nil
 	}
 	result, err := storeVersionTagFetcher(app, spec, req.Type)
-	if tag := strings.TrimSpace(req.Version); tag != `` {
+	if tag := strings.TrimSpace(req.Version); strings.Compare(tag, ``) != 0 {
 		return resolveExplicitStoreVersion(tag, result, err)
 	}
 	if err != nil || result == nil || len(result.Tags) == 0 {
@@ -52,7 +52,7 @@ func resolveExplicitStoreVersion(tag string, result *StoreRepoTagsResult, fetchE
 		return tag, []string{fmt.Sprintf(`获取平台版本列表失败（%s），本次按自定义 tag %s 尝试安装`, reason, tag)}, nil
 	}
 	for _, item := range result.Tags {
-		if item.Name == tag {
+		if strings.Compare(item.Name, tag) == 0 {
 			return tag, nil, nil
 		}
 	}
@@ -61,11 +61,11 @@ func resolveExplicitStoreVersion(tag string, result *StoreRepoTagsResult, fetchE
 
 // storeVersionFallbackWarnings 平台不可用时给出「按注册版本安装」的提示
 func storeVersionFallbackWarnings(app *storedata.App, spec *StoreAppSpec, err error) []string {
-	if spec == nil || storeAppRepoURL(app) == `` {
+	if spec == nil || strings.Compare(storeAppRepoURL(app), ``) == 0 {
 		return nil // 应用本身没有项目地址：按注册版本安装是常态，不打扰用户
 	}
 	version := strings.TrimSpace(spec.Version)
-	if version == `` {
+	if strings.Compare(version, ``) == 0 {
 		version = `商店未声明版本`
 	}
 	reason := `平台暂无可用的版本 tag`
@@ -77,7 +77,7 @@ func storeVersionFallbackWarnings(app *storedata.App, spec *StoreAppSpec, err er
 
 // storeInstallVersion 安装记录版本：选定 tag 优先，否则应用描述版本
 func storeInstallVersion(appVersion, tagVersion string) string {
-	if tagVersion != `` {
+	if strings.Compare(tagVersion, ``) != 0 {
 		return tagVersion
 	}
 	return appVersion

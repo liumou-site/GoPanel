@@ -28,7 +28,7 @@ func testTunnelMaster(t *testing.T, nodeUuid, apiKey string) (*httptest.Server, 
 	t.Helper()
 	reg := nodetunnelsvc.NewRegistry()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != nodeagentdata.APIPrefix+nd.TunnelPath {
+		if strings.Compare(r.URL.Path, nodeagentdata.APIPrefix+nd.TunnelPath) != 0 {
 			http.NotFound(w, r)
 			return
 		}
@@ -82,7 +82,7 @@ func TestTunnelClientDialAndRetry(t *testing.T) {
 	// 本机 agent 链：进程内执行时按本机 Key 校验（对齐 NodeTokenAuth 语义）
 	engine := gin.New()
 	engine.GET(nodeagentdata.APIPrefix+`/status`, func(c *gin.Context) {
-		if c.GetHeader(nodeagentdata.HeaderAPIKey) != apiKey {
+		if strings.Compare(c.GetHeader(nodeagentdata.HeaderAPIKey), apiKey) != 0 {
 			c.JSON(http.StatusUnauthorized, gin.H{`message`: `unauthorized`})
 			return
 		}
@@ -127,7 +127,7 @@ func TestTunnelClientWSBridge(t *testing.T) {
 	up := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 	mux := http.NewServeMux()
 	mux.HandleFunc(nodeagentdata.APIPrefix+`/stream`, func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get(nodeagentdata.HeaderAPIKey) != apiKey {
+		if strings.Compare(r.Header.Get(nodeagentdata.HeaderAPIKey), apiKey) != 0 {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -198,7 +198,7 @@ func TestTunnelClientWSBridge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取回显帧失败: %v", err)
 	}
-	if string(echo) != `ping` {
+	if strings.Compare(string(echo), `ping`) != 0 {
 		t.Fatalf("回显内容不符: %s", echo)
 	}
 }
@@ -231,7 +231,7 @@ func TestTunnelWSURL(t *testing.T) {
 			t.Errorf("%s: 不应报错，实际 %v", tc.name, err)
 			continue
 		}
-		if got != tc.want {
+		if strings.Compare(got, tc.want) != 0 {
 			t.Errorf("%s: 期望 %s，实际 %s", tc.name, tc.want, got)
 		}
 	}
@@ -285,7 +285,7 @@ func TestTunnelRequestGuards(t *testing.T) {
 		t.Fatalf("nil 请求应 400，实际 %+v", resp)
 	}
 	resp := svc.tunnelRequest(context.Background(), &nd.Req{Id: `r1`, Method: http.MethodGet, Path: `/api/agent/status`})
-	if resp == nil || resp.Code != http.StatusServiceUnavailable || resp.Id != `r1` {
+	if resp == nil || resp.Code != http.StatusServiceUnavailable || strings.Compare(resp.Id, `r1`) != 0 {
 		t.Fatalf("引擎未注入应 503 且回填请求 ID，实际 %+v", resp)
 	}
 	if !strings.Contains(string(resp.Body), `本机路由未就绪`) {

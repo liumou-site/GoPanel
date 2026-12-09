@@ -105,7 +105,7 @@ func KeyMaterial(id string) (string, bool) {
 // 已存在的密文仍可解密，直到数据全部重新加密为止）。
 func RegisterKey(material string) string {
 	m := strings.TrimSpace(material)
-	if m == `` {
+	if strings.Compare(m, ``) == 0 {
 		return ``
 	}
 	resolveKeys()
@@ -127,7 +127,7 @@ func resolveKeys() {
 	keys = map[string]string{}
 	active = keyState{}
 
-	if m := strings.TrimSpace(os.Getenv(EnvKey)); m != `` {
+	if m := strings.TrimSpace(os.Getenv(EnvKey)); strings.Compare(m, ``) != 0 {
 		active = keyState{material: m, id: keyIDOf(m)}
 		keys[active.id] = m
 		return
@@ -150,13 +150,13 @@ func keyIDOf(material string) string {
 // loadOrCreateKeyFile 读取密钥文件；文件不存在时生成随机密钥并落盘（0600）。
 func loadOrCreateKeyFile(path string) (string, error) {
 	p := strings.TrimSpace(path)
-	if p == `` {
+	if strings.Compare(p, ``) == 0 {
 		return ``, fmt.Errorf(`凭据主密钥文件路径未配置`)
 	}
 	// #nosec G304 -- 路径为密钥文件（面板配置目录内固定文件名）
 	data, err := os.ReadFile(p)
 	if err == nil {
-		if m := strings.TrimSpace(string(data)); m != `` {
+		if m := strings.TrimSpace(string(data)); strings.Compare(m, ``) != 0 {
 			return m, nil
 		}
 		return ``, fmt.Errorf(`凭据主密钥文件 %s 内容为空`, p)
@@ -169,7 +169,7 @@ func loadOrCreateKeyFile(path string) (string, error) {
 		return ``, fmt.Errorf(`生成凭据主密钥失败: %w`, err)
 	}
 	material := hex.EncodeToString(buf)
-	if dir := filepath.Dir(p); dir != `` && dir != `.` {
+	if dir := filepath.Dir(p); strings.Compare(dir, ``) != 0 && strings.Compare(dir, `.`) != 0 {
 		if err := os.MkdirAll(dir, keyDirMode); err != nil {
 			return ``, fmt.Errorf(`创建凭据密钥目录 %s 失败: %w`, dir, err)
 		}

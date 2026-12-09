@@ -46,7 +46,7 @@ func storeAppVersionTagsCached(app *storedata.App, spec *StoreAppSpec, typ strin
 	// 缓存键必须用实际取数类型：请求传 binary 但应用只声明 docker 时，取数会
 	// 按 docker 走镜像 tag，若键仍写 binary 就会与清理方（同样归一化）错开
 	key := storeAppTagCacheKey(app, storeAppVersionType(app, spec, typ))
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return nil, fmt.Errorf(`应用记录为空，无法获取平台版本列表`)
 	}
 	if entry, ok := storeTagCache.Load(key); ok {
@@ -67,7 +67,7 @@ func clearStoreAppTagCache(app *storedata.App, typ string) {
 		return
 	}
 	spec, _ := ParseStoreApp([]byte(app.Spec))
-	if key := storeAppTagCacheKey(app, storeAppVersionType(app, spec, typ)); key != `` {
+	if key := storeAppTagCacheKey(app, storeAppVersionType(app, spec, typ)); strings.Compare(key, ``) != 0 {
 		storeTagCache.Delete(key)
 	}
 }
@@ -80,7 +80,7 @@ func storeAppTagCacheKey(app *storedata.App, typ string) string {
 	}
 	repoKey := strings.TrimSpace(app.RepoKey)
 	ident := strings.TrimSpace(app.Ident)
-	if repoKey == `` || ident == `` {
+	if strings.Compare(repoKey, ``) == 0 || strings.Compare(ident, ``) == 0 {
 		return ``
 	}
 	return repoKey + `#` + ident + `#` + strings.TrimSpace(typ)

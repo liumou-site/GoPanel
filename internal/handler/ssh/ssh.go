@@ -85,7 +85,7 @@ func (h *Handler) Status(c *gin.Context) {
 // @Router /ssh/restart [post]
 func (h *Handler) Restart(c *gin.Context) {
 	action := strings.TrimSpace(c.Query("action"))
-	if action == `` {
+	if strings.Compare(action, ``) == 0 {
 		action = `restart`
 	}
 	if err := sshs.SSHRestart(action); err != nil {
@@ -231,7 +231,7 @@ func (h *Handler) KeyGenerate(c *gin.Context) {
 
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
-		if strings.TrimSpace(v) != `` {
+		if strings.Compare(strings.TrimSpace(v), ``) != 0 {
 			return v
 		}
 	}

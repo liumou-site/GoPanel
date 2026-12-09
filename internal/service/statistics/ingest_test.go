@@ -3,6 +3,7 @@ package statistics
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
@@ -43,7 +44,7 @@ func TestIngestInstallUpgradeHeartbeat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("首次上报失败: %v", err)
 	}
-	if first.Event != statdata.EventInstall {
+	if strings.Compare(first.Event, statdata.EventInstall) != 0 {
 		t.Fatalf("首次上报应判定为安装事件，实际 %s", first.Event)
 	}
 	// 同版本重复上报 = 心跳（安装次数不能被刷高）
@@ -51,7 +52,7 @@ func TestIngestInstallUpgradeHeartbeat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("重复上报失败: %v", err)
 	}
-	if again.Event != statdata.EventHeartbeat {
+	if strings.Compare(again.Event, statdata.EventHeartbeat) != 0 {
 		t.Fatalf("同版本重复上报应为心跳，实际 %s", again.Event)
 	}
 	overview, err := svc.Overview()
@@ -68,7 +69,7 @@ func TestIngestInstallUpgradeHeartbeat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("升级上报失败: %v", err)
 	}
-	if upgraded.Event != statdata.EventUpgrade {
+	if strings.Compare(upgraded.Event, statdata.EventUpgrade) != 0 {
 		t.Fatalf("版本变化应判定为升级事件，实际 %s", upgraded.Event)
 	}
 	overview, _ = svc.Overview()
@@ -124,7 +125,7 @@ func TestIngestAppsReplacedOnUninstall(t *testing.T) {
 		t.Fatalf("第二次上报失败: %v", err)
 	}
 	ranks, _ = svc.PagedApps(1, 10)
-	if ranks.Total != 1 || ranks.List[0].Ident != "redis" {
+	if ranks.Total != 1 || strings.Compare(ranks.List[0].Ident, "redis") != 0 {
 		t.Fatalf("卸载后应只剩 redis，实际 %+v", ranks.List)
 	}
 	counts, err := svc.AppInstallCounts([]string{"REDIS", "mysql"})

@@ -40,7 +40,7 @@ func (s *Service) CreateAccount(req *backupdata.AccountCreate) (*backupdata.Acco
 		return nil, err
 	}
 	name := strings.TrimSpace(req.Name)
-	if name == `` || len(name) > 120 {
+	if strings.Compare(name, ``) == 0 || len(name) > 120 {
 		return nil, backupdata.ErrInvalidAccountName
 	}
 	if _, err := s.accounts.GetByName(name); err == nil {
@@ -82,7 +82,7 @@ func (s *Service) UpdateAccount(req *backupdata.AccountUpdate) error {
 	}
 	if req.Name != nil {
 		name := strings.TrimSpace(*req.Name)
-		if name == `` || len(name) > 120 {
+		if strings.Compare(name, ``) == 0 || len(name) > 120 {
 			return backupdata.ErrInvalidAccountName
 		}
 		m.Name = name
@@ -97,7 +97,7 @@ func (s *Service) UpdateAccount(req *backupdata.AccountUpdate) error {
 	if req.Remark != nil {
 		m.Remark = strings.TrimSpace(*req.Remark)
 	}
-	if req.AccessKey != nil && *req.AccessKey != `` {
+	if req.AccessKey != nil && strings.Compare(*req.AccessKey, ``) != 0 {
 		enc, encErr := secret.Encrypt(*req.AccessKey, secret.ContextBackupCredential)
 		if encErr != nil {
 			return encErr
@@ -105,7 +105,7 @@ func (s *Service) UpdateAccount(req *backupdata.AccountUpdate) error {
 		m.AccessKey = enc
 		m.Status = backupdata.StatusUnknown
 	}
-	if req.SecretKey != nil && *req.SecretKey != `` {
+	if req.SecretKey != nil && strings.Compare(*req.SecretKey, ``) != 0 {
 		enc, encErr := secret.Encrypt(*req.SecretKey, secret.ContextBackupCredential)
 		if encErr != nil {
 			return encErr
@@ -228,7 +228,7 @@ func accountView(m *backupdata.BackupAccount) *backupdata.AccountView {
 		Bucket:          m.Bucket,
 		RootPath:        m.RootPath,
 		AccessKeyMasked: backupdata.MaskKey(m.AccessKey),
-		HasCredential:   m.AccessKey != ``,
+		HasCredential:   strings.Compare(m.AccessKey, ``) != 0,
 		PathStyle:       m.PathStyle,
 		Enabled:         m.Enabled,
 		Status:          m.Status,

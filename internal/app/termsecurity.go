@@ -43,15 +43,15 @@ type terminalSecurityResetOptions struct {
 
 // terminalSecurityResetRequested 是否请求了安全码重置（命令行或环境变量任一命中）。
 func terminalSecurityResetRequested(cli Options) bool {
-	return cli.ResetCode || strings.TrimSpace(os.Getenv(envResetSecurityCode)) != ""
+	return cli.ResetCode || strings.Compare(strings.TrimSpace(os.Getenv(envResetSecurityCode)), "") != 0
 }
 
 // terminalSecurityResetOptionsOf 合并命令行与环境变量来源（命令行优先）。
 func terminalSecurityResetOptionsOf(cli Options) terminalSecurityResetOptions {
-	if cli.ResetCodeValue != `` {
+	if strings.Compare(cli.ResetCodeValue, ``) != 0 {
 		return terminalSecurityResetOptions{code: cli.ResetCodeValue}
 	}
-	if value := strings.TrimSpace(os.Getenv(envResetSecurityCode)); value != `` && !EnvBoolValue(value) {
+	if value := strings.TrimSpace(os.Getenv(envResetSecurityCode)); strings.Compare(value, ``) != 0 && !EnvBoolValue(value) {
 		return terminalSecurityResetOptions{code: value}
 	}
 	return terminalSecurityResetOptions{}
@@ -68,7 +68,7 @@ func runTerminalSecurityResetCommand(confFile string, opts terminalSecurityReset
 	// 与服务读同一份库：sqlite 相对路径按安装目录重锚（同 -rp）
 	anchorSQLitePath(cfg)
 	// 写入摘要需要与服务同一把主密钥：找不到就报错，绝不新建
-	if opts.code != `` {
+	if strings.Compare(opts.code, ``) != 0 {
 		if err := anchorKeyFilePath(); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "重置安全码失败：%v\n", err)
 			_, _ = fmt.Fprintln(os.Stderr, "提示: 服务用环境变量提供主密钥时，本命令也需带上同一个 GOPANEL_BASTION_KEY")
@@ -100,7 +100,7 @@ func runTerminalSecurityResetCommand(confFile string, opts terminalSecurityReset
 
 // runTerminalSecurityReset 执行重置并返回退出码。
 func runTerminalSecurityReset(opts terminalSecurityResetOptions) int {
-	if opts.code == `` {
+	if strings.Compare(opts.code, ``) == 0 {
 		if err := sshs.ResetTerminalSecurity(); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "清除宿主机终端安全码失败：%v\n", err)
 			_, _ = fmt.Fprintln(os.Stderr, "提示: 确认数据库已初始化（面板至少启动过一次）后重试")

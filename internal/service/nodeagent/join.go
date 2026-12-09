@@ -77,11 +77,11 @@ func (s *Service) Leave() error {
 // normalizeMaster 规范化并校验主节点地址：补 protocol 判断、去掉尾部斜杠。
 func normalizeMaster(master string) (string, error) {
 	value := strings.TrimSpace(master)
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return ``, berrors.ErrInvalidInput
 	}
 	parsed, err := url.Parse(value)
-	if err != nil || parsed.Host == `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 {
 		return ``, berrors.ErrInvalidInput
 	}
 	switch strings.ToLower(parsed.Scheme) {

@@ -93,7 +93,7 @@ func listConfigDir(kind, dir, mainName string) []*configsyncdata.ConfigFileInfo 
 			return nil // 单个不可读子项跳过，不中断列表
 		}
 		if entry.IsDir() {
-			if path != dir && strings.HasPrefix(entry.Name(), `.`) {
+			if strings.Compare(path, dir) != 0 && strings.HasPrefix(entry.Name(), `.`) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -109,7 +109,7 @@ func listConfigDir(kind, dir, mainName string) []*configsyncdata.ConfigFileInfo 
 		list = append(list, &configsyncdata.ConfigFileInfo{
 			Path:    path,
 			Name:    name,
-			IsMain:  name == mainName,
+			IsMain:  strings.Compare(name, mainName) == 0,
 			Size:    info.Size(),
 			Updated: info.ModTime().Unix(),
 			Kind:    kind,
@@ -184,7 +184,7 @@ func (s *ConfigSyncService) readFileIn(kind string, dirs []string, path string) 
 	return &configsyncdata.ConfigFileContent{
 		Path:    abs,
 		Content: string(data),
-		IsMain:  filepath.Base(abs) == mainConfigName(kind),
+		IsMain:  strings.Compare(filepath.Base(abs), mainConfigName(kind)) == 0,
 		Updated: info.ModTime().Unix(),
 		Kind:    kind,
 	}, nil

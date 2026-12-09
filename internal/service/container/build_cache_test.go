@@ -25,7 +25,7 @@ func TestPruneBuildCacheUnusedOnly(t *testing.T) {
 		t.Fatalf("清理结果映射异常: %+v", res)
 	}
 	req := f.lastRequest()
-	if req.Method != http.MethodPost || req.Path != `/build/prune` {
+	if strings.Compare(req.Method, http.MethodPost) != 0 || strings.Compare(req.Path, `/build/prune`) != 0 {
 		t.Errorf("清理请求应为 POST /build/prune，实际 %s %s", req.Method, req.Path)
 	}
 	if strings.Contains(req.RawQuery, `all=`) {

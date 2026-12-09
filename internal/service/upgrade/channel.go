@@ -73,10 +73,10 @@ type channelStore struct {
 // dir 为空时仅使用内存（不落盘）。
 func newChannelStore(dir, envDefault, buildDefault string) *channelStore {
 	store := &channelStore{dir: dir, value: DefaultChannel}
-	if channel := NormalizeChannel(buildDefault); channel != `` {
+	if channel := NormalizeChannel(buildDefault); strings.Compare(channel, ``) != 0 {
 		store.value = channel
 	}
-	if channel := NormalizeChannel(envDefault); channel != `` {
+	if channel := NormalizeChannel(envDefault); strings.Compare(channel, ``) != 0 {
 		store.value = channel
 	}
 	store.load()
@@ -85,7 +85,7 @@ func newChannelStore(dir, envDefault, buildDefault string) *channelStore {
 
 // path 通道选择文件路径
 func (s *channelStore) path() string {
-	if s.dir == `` {
+	if strings.Compare(s.dir, ``) == 0 {
 		return ``
 	}
 	return filepath.Join(s.dir, channelFileName)
@@ -94,7 +94,7 @@ func (s *channelStore) path() string {
 // load 读取已持久化的通道选择（文件不存在或内容非法时保留初值，不影响升级检查）
 func (s *channelStore) load() {
 	file := s.path()
-	if file == `` {
+	if strings.Compare(file, ``) == 0 {
 		return
 	}
 	// #nosec G304 -- 通道状态文件名固定，目录来自 upgrade.ConfigDir（面板配置目录）
@@ -106,7 +106,7 @@ func (s *channelStore) load() {
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return
 	}
-	if channel := NormalizeChannel(value); channel != `` {
+	if channel := NormalizeChannel(value); strings.Compare(channel, ``) != 0 {
 		s.mu.Lock()
 		s.value = channel
 		s.mu.Unlock()
@@ -123,7 +123,7 @@ func (s *channelStore) get() string {
 // set 切换并持久化通道（非法通道返回错误）
 func (s *channelStore) set(channel string) error {
 	normalized := NormalizeChannel(channel)
-	if normalized == `` {
+	if strings.Compare(normalized, ``) == 0 {
 		return errChannelInvalid
 	}
 	s.mu.Lock()
@@ -135,7 +135,7 @@ func (s *channelStore) set(channel string) error {
 // save 写回通道选择（目录不可写时返回错误，由调用方决定是否提示）
 func (s *channelStore) save() error {
 	file := s.path()
-	if file == `` {
+	if strings.Compare(file, ``) == 0 {
 		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
@@ -158,7 +158,7 @@ func (s *Service) Channel() string {
 func (s *Service) SetChannel(channel string) (string, error) {
 	s.init()
 	normalized := NormalizeChannel(channel)
-	if normalized == `` {
+	if strings.Compare(normalized, ``) == 0 {
 		return ``, errChannelInvalid
 	}
 	if err := s.channel.set(normalized); err != nil {

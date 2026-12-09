@@ -10,6 +10,8 @@
 package service
 
 import (
+	"strings"
+
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -30,7 +32,7 @@ func (s *StoreService) BackfillOfficialRepoNetwork() int {
 	updated := 0
 	for _, app := range rows {
 		patched := applyOfficialStoreNetwork([]byte(app.Spec), true)
-		if string(patched) == app.Spec {
+		if strings.Compare(string(patched), app.Spec) == 0 {
 			continue
 		}
 		spec, err := ParseStoreApp(patched)

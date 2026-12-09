@@ -19,10 +19,10 @@ func TestLoadMissingFileUsesEnv(t *testing.T) {
 	if cfg.Server.Port != 18080 {
 		t.Fatalf("GOPANEL_SERVER_PORT 未生效: %d", cfg.Server.Port)
 	}
-	if cfg.DB.Type != "sqlite" {
+	if strings.Compare(cfg.DB.Type, "sqlite") != 0 {
 		t.Fatalf("GOPANEL_DB_TYPE 未生效: %q", cfg.DB.Type)
 	}
-	if cfg.DB.Database == "" {
+	if strings.Compare(cfg.DB.Database, "") == 0 {
 		t.Fatalf("GOPANEL_DB_DATABASE 未生效: %q", cfg.DB.Database)
 	}
 }
@@ -46,7 +46,7 @@ func TestLoadFileThenEnvOverride(t *testing.T) {
 	if cfg.Server.Port != 19999 {
 		t.Fatalf("环境变量应覆盖文件端口: %d", cfg.Server.Port)
 	}
-	if cfg.DB.Database != "/data/override.db" {
+	if strings.Compare(cfg.DB.Database, "/data/override.db") != 0 {
 		t.Fatalf("GOPANEL_DB_DATABASE 应覆盖 db.database: %q", cfg.DB.Database)
 	}
 }
@@ -68,7 +68,7 @@ func TestLoadLegacyDBFileKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
-	if cfg.DB.Database != legacyFile {
+	if strings.Compare(cfg.DB.Database, legacyFile) != 0 {
 		t.Fatalf("[db].file 应映射为数据文件路径: got %q, want %q", cfg.DB.Database, legacyFile)
 	}
 }
@@ -87,7 +87,7 @@ func TestLoadDBFileIgnoredWhenDatabaseSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
-	if cfg.DB.Database != "/data/real.db" {
+	if strings.Compare(cfg.DB.Database, "/data/real.db") != 0 {
 		t.Fatalf("database 应优先于 file: got %q", cfg.DB.Database)
 	}
 }
@@ -117,7 +117,7 @@ func TestRedaction(t *testing.T) {
 	if s := pg.Summary(); strings.Contains(s, "sup3rsecret") {
 		t.Fatalf("连接摘要未脱敏: %s", s)
 	}
-	if MaskSecret("") != "(empty)" {
+	if strings.Compare(MaskSecret(""), "(empty)") != 0 {
 		t.Fatalf("空密码应标记 empty: %q", MaskSecret(""))
 	}
 }
@@ -132,7 +132,7 @@ func TestEnvSnapshotMasksSecrets(t *testing.T) {
 		switch item.Key {
 		case "GOPANEL_DB_TYPE":
 			found++
-			if item.Value != "postgres" || !item.Set {
+			if strings.Compare(item.Value, "postgres") != 0 || !item.Set {
 				t.Fatalf("GOPANEL_DB_TYPE 快照错误: %+v", item)
 			}
 		case "GOPANEL_DB_PASSWORD":
@@ -142,7 +142,7 @@ func TestEnvSnapshotMasksSecrets(t *testing.T) {
 			}
 		case "GOPANEL_DB_DATABASE":
 			found++
-			if item.Set || item.Value != "(unset)" {
+			if item.Set || strings.Compare(item.Value, "(unset)") != 0 {
 				t.Fatalf("未设置变量应标记 (unset): %+v", item)
 			}
 		}

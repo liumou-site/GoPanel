@@ -35,7 +35,7 @@ default = true
 func liveCNBToken(t *testing.T) string {
 	t.Helper()
 	token := strings.TrimSpace(os.Getenv(`GOPANEL_LIVE_CNB_TOKEN`))
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		t.Skip(`未配置 GOPANEL_LIVE_CNB_TOKEN，跳过真实制品库验证`)
 	}
 	// 真实请求会在进程内留下 HTTP/2 空闲连接（后台 read-loop goroutine），
@@ -56,7 +56,7 @@ func TestLiveGofixRegistryTagsOpenAPI(t *testing.T) {
 		t.Fatal("gofix 镜像应识别为 CNB 制品库托管")
 	}
 	pkg, ok := storeRegistryPackageOf(`liumou_site/gofix/gofix`, `liumou_site/GoFix`)
-	if !ok || pkg.Name != `gofix/gofix` {
+	if !ok || strings.Compare(pkg.Name, `gofix/gofix`) != 0 {
 		t.Fatalf("制品名拆分不符: %+v (ok=%v)", pkg, ok)
 	}
 	result, err := storeAppRegistryTags(spec, `liumou_site/GoFix`)
@@ -68,7 +68,7 @@ func TestLiveGofixRegistryTagsOpenAPI(t *testing.T) {
 		names = append(names, tag.Name)
 	}
 	t.Logf("OpenAPI 镜像 tag: %v (source=%s platform=%s)", names, result.Source, result.Platform)
-	if result.Source != storeTagSourceRegistry || result.Platform != `cnb` {
+	if strings.Compare(result.Source, storeTagSourceRegistry) != 0 || strings.Compare(result.Platform, `cnb`) != 0 {
 		t.Fatalf("来源标注不符: %+v", result)
 	}
 	if len(result.Tags) == 0 {
@@ -121,7 +121,7 @@ func TestLiveGofixAppVersionTags(t *testing.T) {
 		names = append(names, tag.Name)
 	}
 	t.Logf("gofix 安装版本列表: %v (source=%s)", names, result.Source)
-	if result.Source != storeTagSourceRegistry || len(result.Tags) == 0 {
+	if strings.Compare(result.Source, storeTagSourceRegistry) != 0 || len(result.Tags) == 0 {
 		t.Fatalf("应返回镜像标签列表: %+v", result)
 	}
 	// 全链路：安装向导版本列表接口
@@ -129,7 +129,7 @@ func TestLiveGofixAppVersionTags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AppRepoTags 失败: %v", err)
 	}
-	if list.Warning != `` {
+	if strings.Compare(list.Warning, ``) != 0 {
 		t.Fatalf("不应出现降级告警: %s", list.Warning)
 	}
 	if len(list.Tags) == 0 {

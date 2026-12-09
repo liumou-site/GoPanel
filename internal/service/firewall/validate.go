@@ -14,7 +14,7 @@ var ErrInvalidInput = errors.New(`入参不合法`)
 // 支持 80、8000-8100 两种形式，端口范围 1~65535。
 func ValidPort(port string) bool {
 	port = strings.TrimSpace(port)
-	if port == `` {
+	if strings.Compare(port, ``) == 0 {
 		return false
 	}
 	parts := strings.SplitN(port, `-`, 2)
@@ -51,7 +51,7 @@ func parsePort(s string) (int, bool) {
 // ValidAddress 校验 IP 或 CIDR（允许为空）
 func ValidAddress(addr string) bool {
 	addr = strings.TrimSpace(addr)
-	if addr == `` {
+	if strings.Compare(addr, ``) == 0 {
 		return true
 	}
 	if strings.Contains(addr, `/`) {

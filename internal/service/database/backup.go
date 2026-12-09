@@ -49,7 +49,7 @@ func validCollation(collation string) bool {
 // safeName 校验库名 / 实例名 / 备份文件名：仅限白名单字符、不含连续点（防 ..）、长度受限。
 // 空串不合法（调用方按业务语义单独处理「空 = 整实例」）。
 func safeName(name string) bool {
-	if name == `` || len(name) > 128 {
+	if strings.Compare(name, ``) == 0 || len(name) > 128 {
 		return false
 	}
 	if strings.Contains(name, `..`) {
@@ -85,7 +85,7 @@ func (b *BackupService) Create(req *database.BackupCreate) (string, error) {
 		return ``, ErrInvalidInput
 	}
 	// req.Name 为库名：空 = 整实例，`*` = 全库，其余必须过白名单（防路径穿越 / 注入）
-	if req.Name != `` && req.Name != `*` && !safeName(req.Name) {
+	if strings.Compare(req.Name, ``) != 0 && strings.Compare(req.Name, `*`) != 0 && !safeName(req.Name) {
 		return ``, ErrInvalidInput
 	}
 	if err := os.MkdirAll(instanceDir(typ, item.Name), 0o750); err != nil {

@@ -132,7 +132,7 @@ func readRouteFile(path string) ([]string, error) {
 		return nil, err
 	}
 	raw := strings.TrimSuffix(string(data), "\n")
-	if strings.TrimSpace(raw) == `` {
+	if strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return []string{routeHeader}, nil
 	}
 	return strings.Split(raw, "\n"), nil
@@ -145,7 +145,7 @@ func readRouteFile(path string) ([]string, error) {
 // 不高于 0600，这里就按 0600 落盘。
 func writeRouteFile(path string, lines []string) error {
 	content := strings.Join(lines, "\n")
-	if content != `` {
+	if strings.Compare(content, ``) != 0 {
 		content += "\n"
 	}
 	tmp := path + `.gopanel.tmp`
@@ -162,7 +162,7 @@ func writeRouteFile(path string, lines []string) error {
 // containsLine 判断配置中是否已有同一行（幂等写入）。
 func containsLine(lines []string, entry string) bool {
 	for _, line := range lines {
-		if trimComment(line) == entry {
+		if strings.Compare(trimComment(line), entry) == 0 {
 			return true
 		}
 	}
@@ -174,7 +174,7 @@ func removeLine(lines []string, entry string) ([]string, bool) {
 	out := make([]string, 0, len(lines))
 	removed := false
 	for _, line := range lines {
-		if !removed && trimComment(line) == entry {
+		if !removed && strings.Compare(trimComment(line), entry) == 0 {
 			removed = true
 			continue
 		}
@@ -207,7 +207,7 @@ func appendPolicyLine(lines []string, entry string) []string {
 // indexOfLine 查找行号（-1 表示不存在）。
 func indexOfLine(lines []string, target string) int {
 	for i, line := range lines {
-		if strings.TrimSpace(line) == target {
+		if strings.Compare(strings.TrimSpace(line), target) == 0 {
 			return i
 		}
 	}

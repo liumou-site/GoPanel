@@ -64,10 +64,10 @@ func waitStep(ctx context.Context, interval time.Duration) error {
 func parseResult(certPEM, keyPEM string) (*IssueResult, error) {
 	certPEM = strings.TrimSpace(certPEM)
 	keyPEM = strings.TrimSpace(keyPEM)
-	if certPEM == `` {
+	if strings.Compare(certPEM, ``) == 0 {
 		return nil, fmt.Errorf(`厂商未返回证书内容`)
 	}
-	if keyPEM == `` {
+	if strings.Compare(keyPEM, ``) == 0 {
 		return nil, fmt.Errorf(`厂商未返回证书私钥（该订单可能要求自行提交 CSR）`)
 	}
 	leaf, err := firstCertificate(certPEM)
@@ -92,7 +92,7 @@ func firstCertificate(chainPEM string) (*x509.Certificate, error) {
 		if block == nil {
 			return nil, fmt.Errorf(`厂商返回的证书链不含有效证书`)
 		}
-		if block.Type != `CERTIFICATE` {
+		if strings.Compare(block.Type, `CERTIFICATE`) != 0 {
 			continue
 		}
 		return x509.ParseCertificate(block.Bytes)

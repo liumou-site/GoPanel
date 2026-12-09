@@ -53,7 +53,7 @@ func (w *WatermarkSetting) Normalize() {
 	if w.FontSize < WatermarkFontSizeMin || w.FontSize > WatermarkFontSizeMax {
 		w.FontSize = WatermarkDefaultSize
 	}
-	if w.Style != WatermarkStyleTile && w.Style != WatermarkStyleDiagonal {
+	if !strings.EqualFold(w.Style, WatermarkStyleTile) && !strings.EqualFold(w.Style, WatermarkStyleDiagonal) {
 		w.Style = WatermarkStyleDiagonal
 	}
 }

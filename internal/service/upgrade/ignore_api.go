@@ -1,11 +1,13 @@
 // ignore_api.go 忽略版本的对外操作入口。
 package upgrade
 
+import "strings"
+
 // IgnoreVersion 忽略指定版本（不再提示该版本的更新）
 func (s *Service) IgnoreVersion(version string) error {
 	s.init()
 	version = Normalize(version)
-	if version == `` {
+	if strings.Compare(version, ``) == 0 {
 		return errVersionRequired
 	}
 	return s.ignore.ignore(version)
@@ -29,7 +31,7 @@ func (s *Service) HasPending() bool {
 	s.mu.RLock()
 	pending := s.pendingPath
 	s.mu.RUnlock()
-	if pending == `` {
+	if strings.Compare(pending, ``) == 0 {
 		pending = pendingFilePath()
 	}
 	return isUpgradePackage(pending)

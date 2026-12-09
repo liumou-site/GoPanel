@@ -5,6 +5,7 @@ package database
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -28,7 +29,7 @@ func (r *CommandRepo) List(dbType string) ([]*dbmodel.DBQuickCommand, error) {
 		return nil, err
 	}
 	tx := dbx.Model(&dbmodel.DBQuickCommand{})
-	if dbType != `` {
+	if strings.Compare(dbType, ``) != 0 {
 		tx = tx.Where(`db_type = ?`, dbType)
 	}
 	rows := make([]*dbmodel.DBQuickCommand, 0)

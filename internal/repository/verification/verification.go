@@ -5,6 +5,8 @@
 package verification
 
 import (
+	"strings"
+
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/model/pagination"
 	"cnb.cool/liumou178/GoPanel/internal/store"
@@ -50,7 +52,7 @@ func (r *Repo) List(f Filter, page, size int) ([]map[string]interface{}, *util.P
 		query = query.Where(`a.send_to = ?`, f.SendTo)
 	}
 	if len(f.UsedStatus) > 0 {
-		if f.UsedStatus == `1` {
+		if strings.Compare(f.UsedStatus, `1`) == 0 {
 			query = query.Where(`a.used > 0`)
 		} else {
 			query = query.Where(`a.used = 0`)

@@ -1,8 +1,9 @@
 /**
- * 应用安装向导（两步）：
- *  第 1 步 安装参数：按 app.toml 的 options 渲染表单，点「预览编排」生成 compose
- *  第 2 步 编排文件：展示按第一步参数生成的 compose，支持编辑模式手工修改
- * 两步之间可「上一步 / 下一步」往返；两步内容均保持挂载（仅切换可见性），
+ * 应用安装向导（Docker 应用四步；binary / package 无网络选择步骤）：
+ *  第 1 步 安装参数：按 app.toml 的 options 渲染表单，点「预览参数」生成计划
+ *  第 2 步 选择网络：默认引擎默认网络；可选 gopanel-net / 其它已存在网络
+ *  第 3 步 编排文件：展示按第一步参数生成的 compose，支持编辑模式手工修改
+ * 各步之间可「上一步 / 下一步」往返；内容均保持挂载（仅切换可见性），
  * 返回上一步时已填参数、渠道、自定义变量与编排内容全部保留。
  *
  * 第三步是**后台任务的进度窗口**：安装请求创建任务后立即返回，进度、步骤、
@@ -11,16 +12,23 @@
  *
  * 状态与请求逻辑在 @/hooks/useInstallDrawer；本文件只做步骤编排与渲染。
  */
-import { Alert, Button, Drawer, Space, Steps } from "antd";
+import { Alert, Drawer, Steps } from "antd";
 import { useState } from "react";
 import type { StoreAppItem } from "@/types/store/response";
 import { useInstallDrawer } from "@/hooks/useInstallDrawer";
-import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "@/hooks/installSteps";
+import {
+  STEP_COMPOSE,
+  STEP_NETWORK,
+  STEP_PARAMS,
+  STEP_PROGRESS,
+} from "@/hooks/installSteps";
 import TaskProgress from "@/components/TaskProgress";
 import InstallBinaryStep from "./InstallBinaryStep";
 import InstallPackageStep from "./InstallPackageStep";
 import InstallComposeStep from "./InstallComposeStep";
 import InstallParamsStep from "./InstallParamsStep";
+import InstallNetworkStep from "./InstallNetworkStep";
+import InstallDrawerActions from "./InstallDrawerActions";
 import { InstallTypeSelect } from "./InstallTypeSelect";
 import InstallEngineBar from "./InstallEngineBar";
 
@@ -42,6 +50,9 @@ export default function InstallDrawer({
     installType,
     setInstallType,
     step,
+    setStep,
+    network,
+    setNetwork,
     compose,
     setCompose,
     generated,
@@ -117,47 +128,19 @@ export default function InstallDrawer({
       // 仍可在任务中心查看）；关闭按钮始终可用
       mask={{ closable: step !== STEP_PROGRESS }}
       extra={
-        <Space>
-          {step === STEP_PROGRESS ? null : step === STEP_PARAMS ? (
-            <Button
-              loading={planning}
-              disabled={permissionsBlocked || engineBlocked}
-              title={
-                engineBlocked
-                  ? "当前容器引擎不兼容 Docker 应用，请先切换引擎"
-                  : permissionsBlocked
-                    ? "需先阅读并勾选确认下方特殊权限"
-                    : undefined
-              }
-              onClick={handlePreview}
-            >
-              {nonContainer ? "预览安装并下一步" : "预览编排并下一步"}
-            </Button>
-          ) : (
-            <>
-              <Button onClick={handleBackStep}>上一步</Button>
-              <Button
-                type="primary"
-                loading={executing}
-                disabled={
-                  permissionsBlocked || portConflictBlocked || engineBlocked
-                }
-                title={
-                  engineBlocked
-                    ? "当前容器引擎不兼容 Docker 应用，请先切换引擎"
-                    : portConflictBlocked
-                      ? "检测到端口占用冲突，请返回第一步修改宿主机端口或停止占用服务"
-                      : permissionsBlocked
-                        ? "需先阅读并勾选确认下方特殊权限"
-                        : undefined
-                }
-                onClick={handleApply}
-              >
-                开始安装
-              </Button>
-            </>
-          )}
-        </Space>
+        <InstallDrawerActions
+          step={step}
+          planning={planning}
+          executing={executing}
+          nonContainer={nonContainer}
+          engineBlocked={engineBlocked}
+          permissionsBlocked={permissionsBlocked}
+          portConflictBlocked={portConflictBlocked}
+          onPreview={handlePreview}
+          onBack={handleBackStep}
+          onApply={handleApply}
+          onNextStep={() => setStep(STEP_COMPOSE)}
+        />
       }
     >
       {detail ? (
@@ -197,7 +180,8 @@ export default function InstallDrawer({
                     { title: "安装进度", description: "后台执行，实时日志" },
                   ]
                 : [
-                    { title: "配置参数", description: "填写并预览编排" },
+                    { title: "配置参数", description: "填写安装参数" },
+                    { title: "选择网络", description: "默认 / 自定义" },
                     { title: "确认编排", description: "可编辑 yml 后安装" },
                     { title: "安装进度", description: "后台执行，实时日志" },
                   ]
@@ -242,6 +226,11 @@ export default function InstallDrawer({
               permissionsConfirmed={permissionsConfirmed}
               onPermissionsConfirmedChange={setPermissionsConfirmed}
             />
+          </div>
+          <div style={{ display: step === STEP_NETWORK ? undefined : "none" }}>
+            {!nonContainer && (
+              <InstallNetworkStep value={network} onChange={setNetwork} />
+            )}
           </div>
           <div style={{ display: step === STEP_PROGRESS ? undefined : "none" }}>
             {taskId && (

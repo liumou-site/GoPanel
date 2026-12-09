@@ -66,7 +66,7 @@ func safeComposeCustomDir(project string) (string, bool) {
 		return ``, false
 	}
 	rel, err := filepath.Rel(root, dir)
-	if err != nil || rel == `..` || strings.HasPrefix(rel, `..`+string(filepath.Separator)) {
+	if err != nil || strings.Compare(rel, `..`) == 0 || strings.HasPrefix(rel, `..`+string(filepath.Separator)) {
 		return ``, false
 	}
 	return dir, true
@@ -92,7 +92,7 @@ func normalizeComposeName(name string) string {
 // 合法性、内容大小与 YAML 语法。返回归一后的项目名。
 func validateComposeNameAndYAML(name, content string) (string, error) {
 	name = normalizeComposeName(name)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return ``, fmt.Errorf(`编排项目名不能为空`)
 	}
 	if !composeNamePattern.MatchString(name) {
@@ -101,7 +101,7 @@ func validateComposeNameAndYAML(name, content string) (string, error) {
 	if len(content) > composeSaveMaxBytes {
 		return ``, fmt.Errorf(`编排文件过大（上限 %d 字节）`, composeSaveMaxBytes)
 	}
-	if strings.TrimSpace(content) == `` {
+	if strings.Compare(strings.TrimSpace(content), ``) == 0 {
 		return ``, fmt.Errorf(`编排内容不能为空`)
 	}
 	var raw interface{}
@@ -123,7 +123,7 @@ func (s *Service) validateComposeCreate(name, content string) (string, error) {
 		return ``, fmt.Errorf(`查询编排项目失败: %v`, err)
 	}
 	for _, item := range existing {
-		if item.Name == name {
+		if strings.Compare(item.Name, name) == 0 {
 			return ``, fmt.Errorf(`编排项目 %s 已存在`, name)
 		}
 	}
@@ -207,7 +207,7 @@ func scanCustomComposeProjects(existing map[string]struct{}) []ComposeItem {
 			continue
 		}
 		file := composeCustomFile(filepath.Join(composeCustomRoot(), entry.Name()))
-		if file == `` {
+		if strings.Compare(file, ``) == 0 {
 			continue
 		}
 		createdAt := int64(0)

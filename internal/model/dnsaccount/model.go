@@ -118,7 +118,7 @@ var CertProviders = []*CertProviderItem{
 // CertProviderItemByValue 按取值取证书平台元信息（未命中返回 nil）
 func CertProviderItemByValue(v string) *CertProviderItem {
 	for _, item := range CertProviders {
-		if item.Value == v {
+		if strings.EqualFold(item.Value, v) {
 			return item
 		}
 	}
@@ -139,7 +139,7 @@ func ProviderCertChannels(provider string) []string {
 	case ProviderHuaweiCloud:
 		own = CertProviderHuawei
 	}
-	if own == `` {
+	if strings.Compare(own, ``) == 0 {
 		return []string{CertProviderACME, CertProviderCustom}
 	}
 	return []string{own, CertProviderACME, CertProviderCustom}
@@ -151,7 +151,7 @@ func ProviderCertChannels(provider string) []string {
 // 通用通道（ACME / 自定义网关）对所有厂商开放。
 func CertChannelAllowed(provider, channel string) bool {
 	for _, allowed := range ProviderCertChannels(provider) {
-		if allowed == channel {
+		if strings.EqualFold(allowed, channel) {
 			return true
 		}
 	}
@@ -175,7 +175,7 @@ func DefaultCertChannel(provider string) string {
 // ValidCertProvider 校验证书平台取值
 func ValidCertProvider(v string) bool {
 	for _, item := range CertProviders {
-		if item.Value == v {
+		if strings.EqualFold(item.Value, v) {
 			return true
 		}
 	}
@@ -185,7 +185,7 @@ func ValidCertProvider(v string) bool {
 // CertProviderName 证书平台展示名（未知值回退 ACME 标准协议）
 func CertProviderName(v string) string {
 	for _, item := range CertProviders {
-		if item.Value == v {
+		if strings.EqualFold(item.Value, v) {
 			return item.Label
 		}
 	}
@@ -245,13 +245,13 @@ func (m *Account) ApplyDefaults() {
 	m.AccessKey = strings.TrimSpace(m.AccessKey)
 	m.Region = strings.TrimSpace(m.Region)
 	m.Remark = strings.TrimSpace(m.Remark)
-	if m.Enabled == `` {
+	if strings.Compare(m.Enabled, ``) == 0 {
 		m.Enabled = `on`
 	}
-	if m.CertProvider == `` {
+	if strings.Compare(m.CertProvider, ``) == 0 {
 		m.CertProvider = CertProviderACME
 	}
-	if m.ConnStatus == `` {
+	if strings.Compare(m.ConnStatus, ``) == 0 {
 		m.ConnStatus = ConnStatusUnknown
 	}
 }

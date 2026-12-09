@@ -37,10 +37,10 @@ func TestTransferPreviewAndApply(t *testing.T) {
 		if !ok {
 			t.Fatalf("预览缺少配置项 %s", key)
 		}
-		if item.Action != settingsdata.TransferActionUpdate || !item.Selected {
+		if strings.Compare(item.Action, settingsdata.TransferActionUpdate) != 0 || !item.Selected {
 			t.Fatalf("%s 应可导入，实际 %s（%s）", key, item.Action, item.Reason)
 		}
-		if item.Current == item.Incoming {
+		if strings.Compare(item.Current, item.Incoming) == 0 {
 			t.Fatalf("%s 的当前值与包内值不应相同", key)
 		}
 	}
@@ -50,10 +50,10 @@ func TestTransferPreviewAndApply(t *testing.T) {
 	if err != nil {
 		t.Fatalf("应用失败: %v", err)
 	}
-	if len(result.Applied) != 1 || result.Applied[0] != settingsdata.TransferKeyAccess {
+	if len(result.Applied) != 1 || strings.Compare(result.Applied[0], settingsdata.TransferKeyAccess) != 0 {
 		t.Fatalf("应只应用访问地址，实际 %v（失败 %v）", result.Applied, result.Failed)
 	}
-	if got := AccessGet().Address; got != `https://panel.example.com` {
+	if got := AccessGet().Address; strings.Compare(got, `https://panel.example.com`) != 0 {
 		t.Fatalf("访问地址未生效: %q", got)
 	}
 
@@ -78,13 +78,13 @@ func TestTransferPreviewAndApply(t *testing.T) {
 	if !strings.Contains(string(content), "nameserver 1.1.1.1") {
 		t.Fatalf("自定义 DNS 应写入 resolv.conf: %s", content)
 	}
-	if mirrors := containersvc.ImageMirrorGet().Mirrors; len(mirrors) != 1 || mirrors[0] != `docker.1ms.run` {
+	if mirrors := containersvc.ImageMirrorGet().Mirrors; len(mirrors) != 1 || strings.Compare(mirrors[0], `docker.1ms.run`) != 0 {
 		t.Fatalf("镜像池应归一化为主机名，实际 %v", mirrors)
 	}
-	if ntp := loadTimeSyncSettings().Servers; len(ntp) != 1 || ntp[0] != `ntp.tencent.com` {
+	if ntp := loadTimeSyncSettings().Servers; len(ntp) != 1 || strings.Compare(ntp[0], `ntp.tencent.com`) != 0 {
 		t.Fatalf("NTP 服务器未生效: %v", ntp)
 	}
-	if bg := LoginBgSettingsGet(); !bg.Enabled || bg.URL != `https://cdn.example.com/bg.png` || bg.Mask != 40 {
+	if bg := LoginBgSettingsGet(); !bg.Enabled || strings.Compare(bg.URL, `https://cdn.example.com/bg.png`) != 0 || bg.Mask != 40 {
 		t.Fatalf("登录背景未生效: %+v", bg)
 	}
 
@@ -97,7 +97,7 @@ func TestTransferPreviewAndApply(t *testing.T) {
 		t.Fatal("已全部导入，二次预览不应还有可应用项")
 	}
 	for _, item := range plan.Items {
-		if item.Action != settingsdata.TransferActionSame || item.Selected {
+		if strings.Compare(item.Action, settingsdata.TransferActionSame) != 0 || item.Selected {
 			t.Fatalf("%s 应判定为一致，实际 %s（selected=%v）", item.Key, item.Action, item.Selected)
 		}
 	}

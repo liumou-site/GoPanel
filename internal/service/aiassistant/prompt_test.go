@@ -61,7 +61,7 @@ func TestBuildMessagesManualPanelDedup(t *testing.T) {
 	if !strings.Contains(fmt.Sprintf(`%v`, msgs[2].Content), `用户手动附加`) {
 		t.Fatalf(`第三条应为用户上下文，实际：%v`, msgs[2].Content)
 	}
-	if msgs[3].Role != `user` || msgs[3].Content != `站点为什么 502` {
+	if strings.Compare(msgs[3].Role, `user`) != 0 || msgs[3].Content != `站点为什么 502` {
 		t.Fatalf(`历史消息异常：%+v`, msgs[3])
 	}
 }
@@ -84,7 +84,7 @@ func TestBuildMessagesHistoryAndRoles(t *testing.T) {
 		t.Fatalf(`历史截断异常：%d`, len(msgs))
 	}
 	last := msgs[len(msgs)-1]
-	if last.Role != `user` {
+	if strings.Compare(last.Role, `user`) != 0 {
 		t.Fatalf(`非法角色应回退为 user，实际 %q`, last.Role)
 	}
 }
@@ -122,7 +122,7 @@ func TestPanelContextText(t *testing.T) {
 	if !strings.Contains(text, `已截断`) || len(text) > maxPanelContextChars+200 {
 		t.Fatalf(`概览未按预算截断：len=%d`, len(text))
 	}
-	if panelContextText(nil) != `` {
+	if strings.Compare(panelContextText(nil), ``) != 0 {
 		t.Fatal(`nil 概览应返回空串`)
 	}
 }
@@ -140,7 +140,7 @@ func TestCertExpiryText(t *testing.T) {
 		{uint(now + 5*86400), `5 天后到期`},
 	}
 	for _, tc := range cases {
-		if got := certExpiryText(tc.notAfter); got != tc.want {
+		if got := certExpiryText(tc.notAfter); strings.Compare(got, tc.want) != 0 {
 			t.Fatalf(`期望 %q，实际 %q`, tc.want, got)
 		}
 	}
@@ -157,7 +157,7 @@ func TestHumanDuration(t *testing.T) {
 		{2*86400 + 5*3600, `2 天 5 小时`},
 	}
 	for _, tc := range cases {
-		if got := humanDuration(tc.seconds); got != tc.want {
+		if got := humanDuration(tc.seconds); strings.Compare(got, tc.want) != 0 {
 			t.Fatalf(`%d 秒：期望 %q，实际 %q`, tc.seconds, tc.want, got)
 		}
 	}

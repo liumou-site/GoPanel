@@ -30,7 +30,7 @@ type ImportPrivateKeyParams struct {
 // ImportPrivateKey 导入已有私钥并落盘到目标用户 ~/.ssh/<name>。
 func (s *Service) ImportPrivateKey(p ImportPrivateKeyParams) (*sshdata.PrivateKey, *sshdata.GeneratedKey, error) {
 	priv := strings.TrimSpace(p.PrivateKey)
-	if priv == `` {
+	if strings.Compare(priv, ``) == 0 {
 		return nil, nil, fmt.Errorf(`%w: 私钥内容不能为空`, ErrInvalidInput)
 	}
 	home, uid, gid, err := s.targetUser(p.User)
@@ -51,7 +51,7 @@ func (s *Service) ImportPrivateKey(p ImportPrivateKeyParams) (*sshdata.PrivateKe
 	if err := s.savePrivateKeyPassphrase(passphraseSaveParams{Home: home, Name: name, Passphrase: p.Passphrase, UID: uid, GID: gid}); err != nil {
 		return nil, nil, fmt.Errorf(`托管私钥口令失败: %w`, err)
 	}
-	if p.InstallPub && gen.PublicKey != `` {
+	if p.InstallPub && strings.Compare(gen.PublicKey, ``) != 0 {
 		if err := s.appendAuthorizedKey(home, uid, gid, gen.PublicKey); err != nil {
 			return nil, nil, err
 		}
@@ -87,9 +87,9 @@ func buildImportedKey(priv, pub, comment string) (*sshdata.GeneratedKey, error) 
 	if err != nil {
 		return nil, fmt.Errorf(`%w: 导出公钥失败: %v`, ErrInvalidInput, err)
 	}
-	if pub == `` {
+	if strings.Compare(pub, ``) == 0 {
 		pub = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sshPub)))
-		if comment != `` {
+		if strings.Compare(comment, ``) != 0 {
 			pub += ` ` + comment
 		}
 	}
@@ -107,7 +107,7 @@ func (s *Service) persistKeyPair(p sshdata.PersistKeyPairParams) error {
 	if err := saveKeyFile(saveKeyFileParams{Path: filepath.Join(dir, p.Name), Data: []byte(p.Priv), Mode: keyFileMode, UID: p.UID, GID: p.GID}); err != nil {
 		return err
 	}
-	if p.Pub == `` {
+	if strings.Compare(p.Pub, ``) == 0 {
 		return nil
 	}
 	return saveKeyFile(saveKeyFileParams{Path: filepath.Join(dir, p.Name+`.pub`), Data: []byte(p.Pub + "\n"), Mode: os.FileMode(0o644), UID: p.UID, GID: p.GID})

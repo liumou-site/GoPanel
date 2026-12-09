@@ -27,7 +27,7 @@ func (s *Service) GetByUuid(uuid string) (*database.Database, error) {
 // Delete 删除实例（级联清理库记录/账号/授权）。
 func (s *Service) Delete(req *database.DatabaseDelete) error {
 	item, err := s.repo.GetBy(&database.QueryRequest{Uuid: req.Uuid})
-	if err != nil || item.Uuid == `` {
+	if err != nil || strings.Compare(item.Uuid, ``) == 0 {
 		return ErrNotFound
 	}
 	return s.deleteByInstance(item, req.ForceDelete)
@@ -92,7 +92,7 @@ func (s *Service) ContainerDetect(dbType string) ([]database.ContainerInfo, erro
 // Docker 引擎连不上（面板没权限 / socket 不通）另算：那不是容器的问题，
 // 保持公开错原文，交给上层按内部错误处理。
 func verifyLocalContainer(name string) error {
-	if strings.TrimSpace(name) == `` {
+	if strings.Compare(strings.TrimSpace(name), ``) == 0 {
 		return ErrInvalidInput
 	}
 	dcli, err := newDockerClient()
@@ -162,7 +162,7 @@ func toDatabaseView(m *database.Database) *database.DatabaseView {
 		Port:        m.Port,
 		InitialDB:   m.InitialDB,
 		Username:    m.Username,
-		HasPassword: m.Password != ``,
+		HasPassword: strings.Compare(m.Password, ``) != 0,
 		ServiceUnit: m.ServiceUnit,
 		SSL:         m.SSL,
 		SkipVerify:  m.SkipVerify,

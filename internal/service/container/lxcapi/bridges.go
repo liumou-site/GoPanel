@@ -59,7 +59,7 @@ func HostBridges() ([]HostBridge, error) {
 			IPv4:           ipv4[name],
 			ContainerCount: len(usage[name]),
 			Containers:     usage[name],
-			DefaultRoute:   defaultRoute == name,
+			DefaultRoute:   strings.Compare(defaultRoute, name) == 0,
 		}
 		if bridge.IPv4 == nil {
 			bridge.IPv4 = []string{}
@@ -109,7 +109,7 @@ func bridgeIPv4Map() map[string][]string {
 		// 形如：2: vmbr0    inet 192.168.1.1/24 brd ...
 		name := strings.TrimSuffix(fields[1], `:`)
 		for i := 2; i+1 < len(fields); i++ {
-			if fields[i] == `inet` {
+			if strings.Compare(fields[i], `inet`) == 0 {
 				out[name] = append(out[name], fields[i+1])
 				break
 			}
@@ -127,7 +127,7 @@ func hostDefaultRouteBridge() string {
 	}
 	fields := strings.Fields(string(data))
 	for i := 0; i+1 < len(fields); i++ {
-		if fields[i] == `dev` {
+		if strings.Compare(fields[i], `dev`) == 0 {
 			return fields[i+1]
 		}
 	}
@@ -148,7 +148,7 @@ func bridgeUsage() map[string][]string {
 			cfg := readContainerConfig(name)
 			for _, net := range cfg.nets {
 				link := strings.TrimSpace(net[`link`])
-				if link != `` {
+				if strings.Compare(link, ``) != 0 {
 					usage[link] = appendUnique(usage[link], name)
 				}
 			}
@@ -185,7 +185,7 @@ func vethPairMap() map[string]string {
 	for _, name := range names {
 		cfg := readContainerConfig(name)
 		for _, net := range cfg.nets {
-			if pair := strings.TrimSpace(net[`veth.pair`]); pair != `` {
+			if pair := strings.TrimSpace(net[`veth.pair`]); strings.Compare(pair, ``) != 0 {
 				out[pair] = name
 			}
 		}
@@ -196,7 +196,7 @@ func vethPairMap() map[string]string {
 // appendUnique 追加去重的容器名，保持稳定顺序。
 func appendUnique(list []string, name string) []string {
 	for _, item := range list {
-		if item == name {
+		if strings.Compare(item, name) == 0 {
 			return list
 		}
 	}
@@ -210,7 +210,7 @@ func dockerManagedBridge(name string, containers int) bool {
 	if containers > 0 {
 		return false
 	}
-	if name == `docker0` {
+	if strings.Compare(name, `docker0`) == 0 {
 		return true
 	}
 	if !strings.HasPrefix(name, `br-`) {

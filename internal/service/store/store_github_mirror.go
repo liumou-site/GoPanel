@@ -88,7 +88,7 @@ func cachedGithubMirrors(key string, ttl time.Duration) []settingsstore.MirrorPr
 // githubMirrorCandidates 合并内置与动态节点，去重并限制数量。
 func githubMirrorCandidates(ctx context.Context, cfg settingsstore.GithubAccelSettings) []string {
 	prefixes := append([]string(nil), cfg.Mirrors...)
-	if strings.TrimSpace(cfg.MirrorAPIURL) != `` {
+	if strings.Compare(strings.TrimSpace(cfg.MirrorAPIURL), ``) != 0 {
 		dynamic, err := fetchGithubMirrorAPI(ctx, cfg.MirrorAPIURL)
 		if err != nil {
 			logger.Warn(`获取 GitHub 动态加速节点失败，回退内置清单`,
@@ -169,7 +169,7 @@ func parseGithubMirrorList(body string) []string {
 	out := make([]string, 0, 8)
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
-		if line == `` || strings.HasPrefix(line, `#`) || strings.HasPrefix(line, `[`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) || strings.HasPrefix(line, `[`) {
 			continue
 		}
 		out = append(out, line)
@@ -200,7 +200,7 @@ func probeGithubMirror(ctx context.Context, prefix, target string) settingsstore
 	result := settingsstore.MirrorProbeResult{Name: githubMirrorName(prefix), Prefix: prefix}
 	probeURL := strings.TrimRight(prefix, `/`) + `/` + strings.TrimLeft(target, `/`)
 	parsed, err := url.Parse(probeURL)
-	if err != nil || parsed.Scheme != `https` || parsed.User != nil {
+	if err != nil || strings.Compare(parsed.Scheme, `https`) != 0 || parsed.User != nil {
 		result.Error = `镜像地址不合法`
 		return result
 	}
@@ -233,7 +233,7 @@ func probeGithubMirror(ctx context.Context, prefix, target string) settingsstore
 // githubMirrorName 从前缀取主机名作为展示名。
 func githubMirrorName(prefix string) string {
 	parsed, err := url.Parse(prefix)
-	if err != nil || parsed.Host == `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 {
 		return prefix
 	}
 	return parsed.Host

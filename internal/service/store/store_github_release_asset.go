@@ -53,7 +53,7 @@ func parseGitHubReleaseTarget(raw string) *githubReleaseTarget {
 		return nil
 	}
 	parts := strings.Split(strings.Trim(parsed.Path, `/`), `/`)
-	if len(parts) < 4 || parts[0] == `` || parts[1] == `` || parts[2] != `releases` {
+	if len(parts) < 4 || strings.Compare(parts[0], ``) == 0 || strings.Compare(parts[1], ``) == 0 || strings.Compare(parts[2], `releases`) != 0 {
 		return nil
 	}
 	target := &githubReleaseTarget{Slug: parts[0] + `/` + parts[1]}
@@ -66,13 +66,13 @@ func parseGitHubReleaseTarget(raw string) *githubReleaseTarget {
 		target.AssetName = parts[5]
 	case `latest`:
 		target.Tag = `latest`
-		if len(parts) >= 6 && parts[4] == `download` {
+		if len(parts) >= 6 && strings.Compare(parts[4], `download`) == 0 {
 			target.AssetName = path.Base(parsed.Path)
 		}
 	default:
 		return nil
 	}
-	if target.AssetName != `` && !storeGithubSupportedAsset(target.AssetName) {
+	if strings.Compare(target.AssetName, ``) != 0 && !storeGithubSupportedAsset(target.AssetName) {
 		return nil // 只接受面板支持的资产后缀（tar.gz / deb / rpm）
 	}
 	return target
@@ -99,7 +99,7 @@ func resolveGitHubAssetURL(ctx context.Context, req githubAssetRequest) githubAs
 		return fallback
 	}
 	apiURL := githubReleaseAPIURL(*target)
-	if apiURL == `` {
+	if strings.Compare(apiURL, ``) == 0 {
 		return fallback
 	}
 	data, status, err := storeReleaseHTTPGet(apiURL, req.Token)
@@ -113,12 +113,12 @@ func resolveGitHubAssetURL(ctx context.Context, req githubAssetRequest) githubAs
 		return fallback
 	}
 	asset := matchGithubAsset(release.Assets, *target)
-	if asset == nil || strings.TrimSpace(asset.BrowserDownloadURL) == `` {
+	if asset == nil || strings.Compare(strings.TrimSpace(asset.BrowserDownloadURL), ``) == 0 {
 		return fallback
 	}
 	// 只接受 GitHub 官方下载域，避免 API 响应把下载引到未知主机。
 	resolved := parseGitHubReleaseTarget(asset.BrowserDownloadURL)
-	if resolved == nil || resolved.Slug != target.Slug {
+	if resolved == nil || strings.Compare(resolved.Slug, target.Slug) != 0 {
 		return fallback
 	}
 	return githubAsset{
@@ -129,7 +129,7 @@ func resolveGitHubAssetURL(ctx context.Context, req githubAssetRequest) githubAs
 // githubReleaseAPIURL 生成 releases/latest 或 releases/tags/<tag> 接口地址。
 func githubReleaseAPIURL(target githubReleaseTarget) string {
 	base := strings.TrimRight(githubAPIBase, `/`)
-	if target.Tag == `` || target.Tag == `latest` {
+	if strings.Compare(target.Tag, ``) == 0 || strings.Compare(target.Tag, `latest`) == 0 {
 		return base + `/repos/` + target.Slug + `/releases/latest`
 	}
 	return base + `/repos/` + target.Slug + `/releases/tags/` + url.PathEscape(target.Tag)
@@ -138,11 +138,11 @@ func githubReleaseAPIURL(target githubReleaseTarget) string {
 // matchGithubAsset 先按原始资产名精确匹配；无名字时按当前架构/OS 猜测。
 func matchGithubAsset(assets []githubReleaseAPIAsset, target githubReleaseTarget) *githubReleaseAPIAsset {
 	for i := range assets {
-		if assets[i].Name != `` && assets[i].Name == target.AssetName && assets[i].State != `draft` {
+		if strings.Compare(assets[i].Name, ``) != 0 && strings.Compare(assets[i].Name, target.AssetName) == 0 && strings.Compare(assets[i].State, `draft`) != 0 {
 			return &assets[i]
 		}
 	}
-	if target.AssetName != `` {
+	if strings.Compare(target.AssetName, ``) != 0 {
 		return nil // 描述指定了资产名却匹配不到，交回原 URL，避免错装别的平台包
 	}
 	archTokens := map[string][]string{"amd64": {"x86_64", "amd64"}, "arm64": {"aarch64", "arm64"}}
@@ -162,7 +162,7 @@ func matchGithubAsset(assets []githubReleaseAPIAsset, target githubReleaseTarget
 // containsAny 报告文本是否包含任一片段。
 func containsAny(text string, tokens []string) bool {
 	for _, token := range tokens {
-		if token != `` && strings.Contains(text, token) {
+		if strings.Compare(token, ``) != 0 && strings.Contains(text, token) {
 			return true
 		}
 	}

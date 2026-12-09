@@ -11,18 +11,18 @@ import (
 // applyImportOptions 把统一凭据 / 分组策略 / 用户覆盖写入解析结果
 func applyImportOptions(rows []*ImportedHost, opts *ImportOptions) {
 	for _, row := range rows {
-		if opts.Username != `` {
+		if strings.Compare(opts.Username, ``) != 0 {
 			row.Username = opts.Username
 		}
-		if row.Username == `` {
+		if strings.Compare(row.Username, ``) == 0 {
 			row.Username = `root`
 		}
 		applyImportCredential(row, opts)
 		applyImportGroup(row, opts)
-		if opts.Remark != `` {
+		if strings.Compare(opts.Remark, ``) != 0 {
 			row.Remark = opts.Remark
 		}
-		if row.Name == `` {
+		if strings.Compare(row.Name, ``) == 0 {
 			row.Name = row.Host
 		}
 	}
@@ -37,17 +37,17 @@ func applyImportCredential(row *ImportedHost, opts *ImportOptions) {
 		row.HasCred = false
 	case bastiondata.AuthPassword:
 		row.AuthType = bastiondata.AuthPassword
-		row.HasCred = strings.TrimSpace(opts.Password) != ``
+		row.HasCred = strings.Compare(strings.TrimSpace(opts.Password), ``) != 0
 		row.Passphrase = ``
 	case bastiondata.AuthKey:
 		row.AuthType = bastiondata.AuthKey
-		row.HasCred = strings.TrimSpace(opts.PrivateKey) != ``
+		row.HasCred = strings.Compare(strings.TrimSpace(opts.PrivateKey), ``) != 0
 		row.Passphrase = opts.Passphrase
 	default:
 		row.AuthType = bastiondata.AuthPassword
 		row.SkipReason = fmt.Sprintf(`不支持的认证方式 %q`, opts.AuthType)
 	}
-	if !row.HasCred && row.SkipReason == `` {
+	if !row.HasCred && strings.Compare(row.SkipReason, ``) == 0 {
 		row.Remark = appendRemark(row.Remark, `导入时未提供凭据，需后续补充`)
 	}
 }
@@ -68,7 +68,7 @@ func appendRemark(remark, text string) string {
 	if strings.Contains(remark, text) {
 		return remark
 	}
-	if remark == `` {
+	if strings.Compare(remark, ``) == 0 {
 		return text
 	}
 	return remark + `; ` + text

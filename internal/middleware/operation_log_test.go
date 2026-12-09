@@ -64,14 +64,14 @@ func TestOperationLogRecordsWrite(t *testing.T) {
 	g.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, `/api/proxy/7`, nil))
 
 	m := w.capture(t)
-	if m.Username != `admin` || m.Method != `POST` || m.Status != http.StatusNoContent {
+	if strings.Compare(m.Username, `admin`) != 0 || strings.Compare(m.Method, `POST`) != 0 || m.Status != http.StatusNoContent {
 		t.Fatalf("字段不符: user=%q method=%q status=%d", m.Username, m.Method, m.Status)
 	}
 	// 记录路由模板而非带 ID 的真实路径，便于聚合统计
-	if m.Path != `/api/proxy/:id` {
+	if strings.Compare(m.Path, `/api/proxy/:id`) != 0 {
 		t.Errorf("应记录路由模板，实际 %q", m.Path)
 	}
-	if m.Category != ngingdata.OperationCategoryWrite || m.Success != `Y` {
+	if strings.Compare(m.Category, ngingdata.OperationCategoryWrite) != 0 || strings.Compare(m.Success, `Y`) != 0 {
 		t.Errorf("分类/成功标记不符: %q/%q", m.Category, m.Success)
 	}
 }
@@ -106,17 +106,17 @@ func TestRecordBlock(t *testing.T) {
 	var m *ngingdata.OperationLog
 	for i := 0; i < 2; i++ {
 		got := w.capture(t)
-		if got.Category == ngingdata.OperationCategoryBlock {
+		if strings.Compare(got.Category, ngingdata.OperationCategoryBlock) == 0 {
 			m = got
 		}
 	}
 	if m == nil {
 		t.Fatal("未记录拦截事件")
 	}
-	if m.Action != ngingdata.OperationActionBlockEntry {
+	if strings.Compare(m.Action, ngingdata.OperationActionBlockEntry) != 0 {
 		t.Fatalf("拦截记录分类/动作不符: %q/%q", m.Category, m.Action)
 	}
-	if m.Message != `安全入口路径无效` || m.Success != `N` {
+	if strings.Compare(m.Message, `安全入口路径无效`) != 0 || strings.Compare(m.Success, `N`) != 0 {
 		t.Errorf("拦截原因/成功标记不符: %q/%q", m.Message, m.Success)
 	}
 }
@@ -134,7 +134,7 @@ func TestResultMessage(t *testing.T) {
 	})
 	g.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, `/api/a`, nil))
 	g.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, `/api/b`, nil))
-	if plain != `无访问权限` {
+	if strings.Compare(plain, `无访问权限`) != 0 {
 		t.Errorf("403 无错误链应给通用结论，实际 %q", plain)
 	}
 	if !strings.Contains(withErr, `boom`) {

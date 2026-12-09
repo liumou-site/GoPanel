@@ -80,13 +80,13 @@ ExecStart=/usr/local/bin/demo
 		t.Fatalf(`导出预览失败: %v`, err)
 	}
 	wantBase := `gopanel-demo-bin-1.4.0-` + HostArch()
-	if preview.PackageName != wantBase+`-offline.tar.gz` {
+	if strings.Compare(preview.PackageName, wantBase+`-offline.tar.gz`) != 0 {
 		t.Fatalf(`组合包文件名不符预期：%s`, preview.PackageName)
 	}
-	if preview.ConfigName != `app.toml` || preview.ArchiveName != `app.tar.gz` {
+	if strings.Compare(preview.ConfigName, `app.toml`) != 0 || strings.Compare(preview.ArchiveName, `app.tar.gz`) != 0 {
 		t.Fatalf(`包内条目名不符预期：%s / %s`, preview.ConfigName, preview.ArchiveName)
 	}
-	if preview.Arch != HostArch() {
+	if strings.Compare(preview.Arch, HostArch()) != 0 {
 		t.Fatalf(`导出架构不符预期: %s`, preview.Arch)
 	}
 	if preview.Offline {
@@ -128,16 +128,16 @@ ExecStart=/usr/local/bin/demo
 	if err != nil {
 		t.Fatalf(`导出配置无法解析（%v）\n%s`, err, string(data))
 	}
-	if got := strings.Join(exported.Arch, `,`); got != HostArch() {
+	if got := strings.Join(exported.Arch, `,`); strings.Compare(got, HostArch()) != 0 {
 		t.Errorf(`导出配置架构应仅当前宿主机（%s），实际：%s`, HostArch(), got)
 	}
-	if exported.Type != `binary` || len(exported.Types) != 1 {
+	if strings.Compare(exported.Type, `binary`) != 0 || len(exported.Types) != 1 {
 		t.Errorf(`导出配置类型应单一化，实际：%v`, exported.Types)
 	}
-	if exported.Version != `1.4.0` {
+	if strings.Compare(exported.Version, `1.4.0`) != 0 {
 		t.Errorf(`导出配置版本应取实际安装版本 1.4.0，实际：%s`, exported.Version)
 	}
-	if exported.Binary == nil || exported.Binary.BinaryPath != `demo` {
+	if exported.Binary == nil || strings.Compare(exported.Binary.BinaryPath, `demo`) != 0 {
 		t.Errorf(`导出配置 [binary] 段不符预期: %+v`, exported.Binary)
 	}
 }

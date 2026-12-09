@@ -118,7 +118,7 @@ func retryable(err error) bool {
 // envInt 读取整型环境变量（支持多个候选名，前者优先），未设置或非法时返回默认值。
 func envInt(keys []string, fallback int) int {
 	value := firstEnvValue(keys)
-	if value == "" {
+	if strings.Compare(value, "") == 0 {
 		return fallback
 	}
 	n, err := strconv.Atoi(value)
@@ -131,7 +131,7 @@ func envInt(keys []string, fallback int) int {
 // envDuration 读取时长环境变量（time.ParseDuration，支持多个候选名），未设置或非法时返回默认值。
 func envDuration(keys []string, fallback time.Duration) time.Duration {
 	value := firstEnvValue(keys)
-	if value == "" {
+	if strings.Compare(value, "") == 0 {
 		return fallback
 	}
 	d, err := time.ParseDuration(value)
@@ -146,7 +146,7 @@ func envDuration(keys []string, fallback time.Duration) time.Duration {
 // GOPANEL_DB_* 与不带前缀的 DB_*（见 config.PoolEnvKeys）。
 func firstEnvValue(keys []string) string {
 	for _, key := range keys {
-		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		if value := strings.TrimSpace(os.Getenv(key)); strings.Compare(value, "") != 0 {
 			return value
 		}
 	}

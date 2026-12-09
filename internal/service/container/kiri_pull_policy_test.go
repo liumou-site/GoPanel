@@ -3,6 +3,7 @@ package container
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -10,7 +11,7 @@ import (
 func TestKiriRedirectHost(t *testing.T) {
 	err := errors.New(`network error: io: https://ccr.ccs.tencentyun.com/v2/ssh-go/backend/blobs/sha256:dbd22a7bbb5a788a76e9d0364a1b293c55461f4544048c793e437a02bd376085 redirects to http://ccr-maz-1253687700.cos.ap-guangzhou.myqcloud.com/docker/registry/v2/blobs/sha256/db/dbd22a7bbb5a788a76e9d0364a1b293c55461f4544048c793e437a02bd376085/data?q-sign-algorithm=sha1: https to http, to a host not listed in insecure-registries`)
 	host, ok := kiriRedirectHost(err)
-	if !ok || host != `ccr-maz-1253687700.cos.ap-guangzhou.myqcloud.com` {
+	if !ok || strings.Compare(host, `ccr-maz-1253687700.cos.ap-guangzhou.myqcloud.com`) != 0 {
 		t.Fatalf("解析跳转主机 = (%q, %v)", host, ok)
 	}
 }

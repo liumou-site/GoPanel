@@ -3,6 +3,7 @@ package task
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,7 +35,7 @@ func TestForceStopAllowed(t *testing.T) {
 		t.Fatalf(`强制终止应被接受: %v`, err)
 	}
 	m := waitDone(t, 3*time.Second, svc, id)
-	if m.Status != taskdata.StatusCanceled {
+	if strings.Compare(m.Status, taskdata.StatusCanceled) != 0 {
 		t.Fatalf(`强制终止后应为 canceled，实际 %s`, m.Status)
 	}
 }
@@ -81,7 +82,7 @@ func TestFinishHook(t *testing.T) {
 	waitDone(t, 3*time.Second, svc, id)
 	select {
 	case status := <-calls:
-		if status != taskdata.StatusFailed {
+		if strings.Compare(status, taskdata.StatusFailed) != 0 {
 			t.Fatalf(`回调状态应为 failed，实际 %s`, status)
 		}
 	case <-time.After(2 * time.Second):

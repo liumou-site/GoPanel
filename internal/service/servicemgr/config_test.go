@@ -76,10 +76,10 @@ func TestReadConfigFileNativeRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("白名单内文件应可读: %v", err)
 	}
-	if out.Path != filepath.Join(dir, `main.conf`) || out.HostPath != out.Path {
+	if strings.Compare(out.Path, filepath.Join(dir, `main.conf`)) != 0 || strings.Compare(out.HostPath, out.Path) != 0 {
 		t.Fatalf("路径回填不符: %+v", out)
 	}
-	if out.ReadVia != servicemgrdata.ModeNative {
+	if strings.Compare(out.ReadVia, servicemgrdata.ModeNative) != 0 {
 		t.Fatalf("原生模式 ReadVia 应为 native: %q", out.ReadVia)
 	}
 	if !strings.Contains(out.Content, `listen 80`) {
@@ -146,15 +146,15 @@ func TestGlobResolve(t *testing.T) {
 		}
 	}
 	// 命中排序首个
-	if got := globResolve(filepath.Join(dir, `pg-*.conf`)); got != one {
+	if got := globResolve(filepath.Join(dir, `pg-*.conf`)); strings.Compare(got, one) != 0 {
 		t.Fatalf("通配应命中排序首个: %q", got)
 	}
 	// 无通配原样返回
-	if got := globResolve(one); got != one {
+	if got := globResolve(one); strings.Compare(got, one) != 0 {
 		t.Fatalf("无通配应原样返回: %q", got)
 	}
 	// 无匹配原样返回
-	if got := globResolve(filepath.Join(dir, `no-*.conf`)); got == `` {
+	if got := globResolve(filepath.Join(dir, `no-*.conf`)); strings.Compare(got, ``) == 0 {
 		t.Fatalf("无匹配应返回原路径: %q", got)
 	}
 }
@@ -166,7 +166,7 @@ func TestCatalogEntryDefaults(t *testing.T) {
 	}
 	names := map[string]bool{}
 	for _, e := range catalog {
-		if e.Name == `` || e.DisplayName == `` || len(e.Units) == 0 {
+		if strings.Compare(e.Name, ``) == 0 || strings.Compare(e.DisplayName, ``) == 0 || len(e.Units) == 0 {
 			t.Fatalf("清单条目字段不完整: %+v", e)
 		}
 		if names[e.Name] {
@@ -201,7 +201,7 @@ func TestCatalogWebServerSiteDirs(t *testing.T) {
 	if entry := findEntry(`caddy`); entry != nil {
 		found := false
 		for _, dir := range entry.SiteDirs {
-			if dir == `/etc/caddy` {
+			if strings.Compare(dir, `/etc/caddy`) == 0 {
 				found = true
 			}
 		}

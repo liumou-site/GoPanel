@@ -40,7 +40,7 @@ func (b *firewalldBackend) probe() *firewalldata.Status {
 		status.Version = out
 	}
 	state, err := b.runner.Output(b.cmd, `--state`)
-	if err != nil || strings.TrimSpace(state) != `running` {
+	if err != nil || !strings.EqualFold(strings.TrimSpace(state), `running`) {
 		status.Message = `firewalld 已安装但未运行`
 		return status
 	}
@@ -53,10 +53,10 @@ func (b *firewalldBackend) probe() *firewalldata.Status {
 // versionWithState 拼接 firewalld 版本与默认区域信息
 func (b *firewalldBackend) versionWithState(version string) string {
 	zone := b.defaultZone()
-	if zone == `` {
+	if strings.Compare(zone, ``) == 0 {
 		return version
 	}
-	if version == `` {
+	if strings.Compare(version, ``) == 0 {
 		return `默认区域: ` + zone
 	}
 	return fmt.Sprintf(`%s（默认区域: %s）`, version, zone)
@@ -89,10 +89,10 @@ func (b *firewalldBackend) List(q *RuleQuery) ([]*firewalldata.Rule, error) {
 // 用户关掉持久化开关时只能按持久规则写入，这里显式告警避免静默忽略。
 func (b *firewalldBackend) Add(opt *CreateRuleOption) error {
 	zone := opt.Zone
-	if zone == `` {
+	if strings.Compare(zone, ``) == 0 {
 		zone = b.defaultZone()
 	}
-	if zone == `` {
+	if strings.Compare(zone, ``) == 0 {
 		zone = `public`
 	}
 	args, err := b.addArgs(zone, opt)
@@ -126,10 +126,10 @@ func (b *firewalldBackend) addArgs(zone string, opt *CreateRuleOption) ([]string
 
 // allowArgs 放行规则的参数（端口直连或以 rich rule 表达来源限制）
 func (b *firewalldBackend) allowArgs(base []string, opt *CreateRuleOption) ([]string, error) {
-	if opt.Port == `` && opt.Source == `` {
+	if strings.Compare(opt.Port, ``) == 0 && strings.Compare(opt.Source, ``) == 0 {
 		return nil, fmt.Errorf(`端口与来源地址至少填写一项`)
 	}
-	if opt.Source == `` && opt.Dest == `` && opt.Protocol != `` {
+	if strings.Compare(opt.Source, ``) == 0 && strings.Compare(opt.Dest, ``) == 0 && strings.Compare(opt.Protocol, ``) != 0 {
 		return append(base, `--add-port=`+opt.Port+`/`+opt.Protocol), nil
 	}
 	rich := buildRichRule(opt, `accept`)
@@ -138,11 +138,11 @@ func (b *firewalldBackend) allowArgs(base []string, opt *CreateRuleOption) ([]st
 
 // rejectArgs 拒绝规则的参数（统一使用 rich rule 表达）
 func (b *firewalldBackend) rejectArgs(base []string, opt *CreateRuleOption) ([]string, error) {
-	if opt.Port == `` && opt.Source == `` && opt.Dest == `` {
+	if strings.Compare(opt.Port, ``) == 0 && strings.Compare(opt.Source, ``) == 0 && strings.Compare(opt.Dest, ``) == 0 {
 		return nil, fmt.Errorf(`端口、来源或目标地址至少填写一项`)
 	}
 	action := `drop`
-	if Action(opt.Action) == ActionReject {
+	if strings.Compare(string(Action(opt.Action)), string(ActionReject)) == 0 {
 		action = `reject`
 	}
 	return append(base, `--add-rich-rule=`+buildRichRule(opt, action)), nil
@@ -158,7 +158,7 @@ func (b *firewalldBackend) reloadOrRuntime(zone string, opt *CreateRuleOption) {
 		return
 	}
 	for i, a := range runtimeArgs {
-		if a == `--permanent` {
+		if strings.Compare(a, `--permanent`) == 0 {
 			runtimeArgs = append(runtimeArgs[:i], runtimeArgs[i+1:]...)
 			break
 		}

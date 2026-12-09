@@ -50,7 +50,7 @@ func (s *Service) ComposeAccessPorts(project string) ([]ComposePortLink, error) 
 	if err != nil {
 		return nil, err
 	}
-	if configPath == `` {
+	if strings.Compare(configPath, ``) == 0 {
 		return []ComposePortLink{}, nil
 	}
 	data, err := os.ReadFile(configPath) // #nosec G304 -- 路径由容器 label / 约定目录派生
@@ -102,7 +102,7 @@ func composePortShort(service, entry string) (ComposePortLink, bool) {
 		proto = strings.ToLower(strings.TrimSpace(entry[i+1:]))
 		entry = entry[:i]
 	}
-	if proto != `tcp` {
+	if strings.Compare(proto, `tcp`) != 0 {
 		return ComposePortLink{}, false
 	}
 	parts := strings.Split(entry, `:`)
@@ -122,7 +122,7 @@ func composePortShort(service, entry string) (ComposePortLink, bool) {
 
 // composePortLongEntry 长语法映射：{target: 80, published: 8080, protocol: tcp}。
 func composePortLongEntry(service string, m map[string]interface{}) (ComposePortLink, bool) {
-	if proto, _ := m[`protocol`].(string); proto != `` && !strings.HasPrefix(strings.ToLower(proto), `tcp`) {
+	if proto, _ := m[`protocol`].(string); strings.Compare(proto, ``) != 0 && !strings.HasPrefix(strings.ToLower(proto), `tcp`) {
 		return ComposePortLink{}, false // udp / sctp 等非 Web 协议
 	}
 	target := toPortNumber(m[`target`])
@@ -152,7 +152,7 @@ func composePortFrom(service, hostPart, targetPart string) (ComposePortLink, boo
 // parsePortToken 解析单个端口 token；区间（3000-3005）按不可跳转处理。
 func parsePortToken(s string) (int, bool) {
 	s = strings.TrimSpace(s)
-	if s == `` || strings.Contains(s, `-`) {
+	if strings.Compare(s, ``) == 0 || strings.Contains(s, `-`) {
 		return 0, false
 	}
 	n, err := strconv.Atoi(s)
@@ -196,7 +196,7 @@ func probeComposePorts(links []ComposePortLink, host string) []ComposePortLink {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			if scheme := probePortScheme(host, l.HostPort); scheme != `` {
+			if scheme := probePortScheme(host, l.HostPort); strings.Compare(scheme, ``) != 0 {
 				l.Type = scheme
 				mu.Lock()
 				out = append(out, l)

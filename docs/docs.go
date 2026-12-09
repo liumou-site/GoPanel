@@ -12022,6 +12022,104 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/settings/container_engine/user_engines": {
+            "post": {
+                "description": "选择已有系统用户并按约定推导端点（Kiri：\u003chome\u003e/.kiri/run/docker.sock；Podman：/run/user/\u003cuid\u003e/podman/podman.sock）；添加前探测连通性，未运行时拒绝",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "添加用户级引擎",
+                "parameters": [
+                    {
+                        "description": "引擎类型（kiri / podman）与系统用户名",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为纳管条目）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "用户不存在 / 类型不支持 / 引擎未运行",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "按端点移除纳管条目；仅解除纳管，不停止引擎、不删除 socket",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "移除用户级引擎",
+                "parameters": [
+                    {
+                        "description": "引擎端点",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "端点未纳管",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/container_engine/users": {
+            "get": {
+                "description": "读取宿主机 /etc/passwd 中可登录用户，供「添加用户级引擎」下拉选择",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "可选系统用户列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为用户名数组）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/settings/datashare": {
             "get": {
                 "description": "返回是否参与数据共享、上报地址、本机安装 ID 与最近上报结果",
@@ -20805,7 +20903,7 @@ const docTemplate = `{
         "container.SyncImagesOptions": {
             "type": "object",
             "properties": {
-                "fromEndpoint": {
+                "from_endpoint": {
                     "description": "源引擎端点",
                     "type": "string"
                 },
@@ -20816,7 +20914,7 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
-                "toEndpoint": {
+                "to_endpoint": {
                     "description": "目标引擎端点",
                     "type": "string"
                 }

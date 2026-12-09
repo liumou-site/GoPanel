@@ -85,7 +85,7 @@ func safeDirName(name string) string {
 		}
 		return r
 	}, strings.TrimSpace(name))
-	if replaced == `` {
+	if strings.Compare(replaced, ``) == 0 {
 		return `unnamed`
 	}
 	return replaced

@@ -3,6 +3,7 @@ package container
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -22,7 +23,7 @@ import (
 // @Router /manager/container/image_clean [get]
 func (h *Handler) ImageClean(c *gin.Context) {
 	mode := c.Query("mode")
-	if mode != containersvc.ImageCleanUntagged && mode != containersvc.ImageCleanUnused {
+	if strings.Compare(mode, containersvc.ImageCleanUntagged) != 0 && strings.Compare(mode, containersvc.ImageCleanUnused) != 0 {
 		response.BadRequest(c, "mode 参数不合法")
 		return
 	}
@@ -59,7 +60,7 @@ func (h *Handler) ImageCleanSubmit(c *gin.Context) {
 		response.BadRequest(c, "请求参数不合法")
 		return
 	}
-	if len(p.IDs) == 0 && p.Mode == `` {
+	if len(p.IDs) == 0 && strings.Compare(p.Mode, ``) == 0 {
 		response.BadRequest(c, "请选择要清理的镜像")
 		return
 	}

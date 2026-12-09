@@ -1,6 +1,7 @@
 package bastion
 
 import (
+	"strings"
 	"testing"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -52,7 +53,7 @@ func TestNilMatcherDoesNotMatch(t *testing.T) {
 
 func TestRuleIdOfNil(t *testing.T) {
 	var r *compiledRule
-	if r.RuleId() != 0 || r.RuleCmd() != "" {
+	if r.RuleId() != 0 || strings.Compare(r.RuleCmd(), "") != 0 {
 		t.Fatal("nil 规则应返回零值")
 	}
 }

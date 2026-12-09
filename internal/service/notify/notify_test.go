@@ -25,12 +25,12 @@ func TestPublishAndList(t *testing.T) {
 		t.Fatalf("应有 3 条未读，实际 total=%d unread=%d", list.Total, list.Unread)
 	}
 	// 倒序：最新在前；ID 自增
-	if list.List[0].Title != `m3` || list.List[0].ID != 3 {
+	if strings.Compare(list.List[0].Title, `m3`) != 0 || list.List[0].ID != 3 {
 		t.Fatalf("列表应倒序且 ID 自增，实际首条 %q(id=%d)", list.List[0].Title, list.List[0].ID)
 	}
 	// 级别归一化：未知级别回退 info
 	msg := svc.Publish(`奇怪级别`, `m4`, ``)
-	if msg.Level != notifydata.LevelInfo {
+	if strings.Compare(msg.Level, notifydata.LevelInfo) != 0 {
 		t.Fatalf("未知级别应归一为 info，实际 %q", msg.Level)
 	}
 	if list, _ = svc.Page(&notifydata.QueryRequest{Size: 100}); list.Total != 4 {
@@ -109,7 +109,7 @@ func TestPageAndDelete(t *testing.T) {
 	}
 	// 未读分页截断：size=1 取最新一条未读（e1）
 	paged, _ = svc.Page(&notifydata.QueryRequest{Read: notifydata.ReadFilterUnread, Page: 1, Size: 1})
-	if len(paged.List) != 1 || paged.List[0].Title != `e1` || paged.Unread != 2 {
+	if len(paged.List) != 1 || strings.Compare(paged.List[0].Title, `e1`) != 0 || paged.Unread != 2 {
 		t.Fatalf("size=1 应取最新未读 e1 且未读总数 2，实际 %+v", paged)
 	}
 
@@ -155,10 +155,10 @@ func TestPublishNodeAndMultiNode(t *testing.T) {
 			localMsg = &paged.List[i]
 		}
 	}
-	if nodeMsg == nil || nodeMsg.NodeUUID != `node-1` || nodeMsg.NodeName != `node-a` {
+	if nodeMsg == nil || strings.Compare(nodeMsg.NodeUUID, `node-1`) != 0 || strings.Compare(nodeMsg.NodeName, `node-a`) != 0 {
 		t.Fatalf("节点消息应带 uuid/name，实际 %+v", nodeMsg)
 	}
-	if localMsg == nil || localMsg.NodeUUID != `` || localMsg.NodeName != `` {
+	if localMsg == nil || strings.Compare(localMsg.NodeUUID, ``) != 0 || strings.Compare(localMsg.NodeName, ``) != 0 {
 		t.Fatalf("本机消息不应带节点字段，实际 %+v", localMsg)
 	}
 }

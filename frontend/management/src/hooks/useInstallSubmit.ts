@@ -19,7 +19,7 @@ import type {
 import { reportError } from "@/utils/error";
 import { normalizeSubmitValues } from "@/views/Store/DynamicOptionForm";
 import { isDatabaseFieldKey } from "@/views/Store/InstallDatabaseSection";
-import { STEP_COMPOSE, STEP_PARAMS } from "./installSteps";
+import { STEP_COMPOSE, STEP_NETWORK, STEP_PARAMS } from "./installSteps";
 import { useInstallApply } from "./useInstallApply";
 import type { InstallSubmitData } from "./installSubmitPlan";
 
@@ -32,6 +32,8 @@ export function useInstallSubmit(opts: {
   channel: string;
   /** 选定的平台版本 tag（空 = 由后端取平台最新 tag，平台不可用时回退应用注册版本） */
   version: string;
+  /** 安装向导选择的容器网络（空 = 引擎默认网络；仅 Docker 应用携带） */
+  network: string;
   compose: string;
   generated: string;
   binaryPlan: StorePlanBinary | null;
@@ -52,6 +54,7 @@ export function useInstallSubmit(opts: {
     permissionsConfirmed?: boolean,
     type?: string,
     version?: string,
+    network?: string,
   ) => Promise<boolean>;
   setPlanning: (v: boolean) => void;
   setExecuting: (v: boolean) => void;
@@ -67,6 +70,7 @@ export function useInstallSubmit(opts: {
     installType,
     channel,
     version,
+    network,
     compose,
     generated,
     binaryPlan,
@@ -129,10 +133,15 @@ export function useInstallSubmit(opts: {
       permissionsConfirmed,
       /** 选定的平台版本 tag（空 = 后端取平台最新 tag / 回退应用注册版本） */
       version,
+      /** 安装向导选择的容器网络（空 = 引擎默认网络）；binary / package 不携带 */
+      network:
+        (installType || detail?.type || "docker") === "docker" ? network : "",
     };
   }, [
     form,
+    detail,
     installType,
+    network,
     collectDatabases,
     customKeys,
     normalizeExtraEnv,
@@ -150,6 +159,8 @@ export function useInstallSubmit(opts: {
     setPlanning(true);
     try {
       const submit = await collectSubmit();
+      const containerInstall =
+        (installType || detail?.type || "docker") === "docker";
       const signature = JSON.stringify({
         values: submit.values,
         databases: submit.databases,
@@ -161,9 +172,10 @@ export function useInstallSubmit(opts: {
         customOptions: submit.customOptions,
         extraEnv: submit.extraEnv,
         permissionsConfirmed,
+        network: submit.network,
       });
       if (generated && signature === lastPlanSignature.current) {
-        setStep(STEP_COMPOSE);
+        setStep(containerInstall ? STEP_NETWORK : STEP_COMPOSE);
         return;
       }
       // 关键：签名只在 refreshCompose 成功后才落定。失败时清空，保证
@@ -175,6 +187,7 @@ export function useInstallSubmit(opts: {
         permissionsConfirmed,
         installType,
         version,
+        submit.network,
       );
       if (seq !== previewSeq.current) {
         return;
@@ -184,7 +197,8 @@ export function useInstallSubmit(opts: {
         return;
       }
       lastPlanSignature.current = signature;
-      setStep(STEP_COMPOSE);
+      // Docker 应用进入独立的「选择网络」步骤；binary / package 直接确认部署
+      setStep(containerInstall ? STEP_NETWORK : STEP_COMPOSE);
     } catch (err) {
       if (seq === previewSeq.current) {
         lastPlanSignature.current = "";
@@ -200,6 +214,7 @@ export function useInstallSubmit(opts: {
     collectSubmit,
     channel,
     version,
+    network,
     generated,
     installType,
     permissionsConfirmed,
@@ -219,6 +234,7 @@ export function useInstallSubmit(opts: {
     installType,
     channel,
     version,
+    network,
     autoStart,
     permissionsConfirmed,
     customKeys,

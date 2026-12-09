@@ -2,6 +2,7 @@ package container
 
 import (
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func TestInfoCacheReadsMemoryOnly(t *testing.T) {
 		if err != nil {
 			t.Fatalf("读取概览失败：%v", err)
 		}
-		if info.Version != `24.0.7` || info.ContainersTotal != 3 {
+		if strings.Compare(info.Version, `24.0.7`) != 0 || info.ContainersTotal != 3 {
 			t.Fatalf("概览数据不符：%+v", info)
 		}
 	}
@@ -44,7 +45,7 @@ func TestRefreshInfoReusesStaticSnapshot(t *testing.T) {
 		if count == 1 {
 			firstNil = static == nil
 		} else {
-			secondCached = static != nil && static.Version == `24.0.7`
+			secondCached = static != nil && strings.Compare(static.Version, `24.0.7`) == 0
 		}
 		return &SystemInfo{Version: `24.0.7`}, nil
 	})
@@ -126,7 +127,7 @@ func TestInfoReturnsCacheCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if second.Version != `24.0.7` {
+	if strings.Compare(second.Version, `24.0.7`) != 0 {
 		t.Fatalf("缓存被外部改写：%s", second.Version)
 	}
 }
@@ -223,7 +224,7 @@ func TestRefreshAfterEngineSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Version != `27.0.1` || info.ContainersTotal != 9 {
+	if strings.Compare(info.Version, `27.0.1`) != 0 || info.ContainersTotal != 9 {
 		t.Fatalf("切换后概览不是新引擎数据：%+v", info)
 	}
 	svc.info.mu.Lock()

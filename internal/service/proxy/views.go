@@ -2,6 +2,8 @@
 package proxy
 
 import (
+	"strings"
+
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 	"cnb.cool/liumou178/GoPanel/internal/util"
@@ -10,7 +12,7 @@ import (
 // UpstreamView 生成代理详情用的上游视图（节点 dial 汇总）。
 // 未绑定或上游已被删除时返回 nil（详情展示按未绑定处理）。
 func (s *Service) UpstreamView(upstreamUuid string) (*proxydata.UpstreamItem, error) {
-	if upstreamUuid == `` {
+	if strings.Compare(upstreamUuid, ``) == 0 {
 		return nil, nil
 	}
 	rows, _, err := s.up.List(&upstreamdata.QueryRequest{Uuids: []string{upstreamUuid}, Size: -1})

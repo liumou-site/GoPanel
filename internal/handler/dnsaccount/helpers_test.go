@@ -23,7 +23,7 @@ func TestDNSAccountError(t *testing.T) {
 		{dnsaccountsvc.ErrInvalidInput, "参数不合法"},
 	}
 	for _, tc := range cases {
-		if got := dnsAccountError(tc.err); got == "" || !strings.Contains(got, tc.contains) {
+		if got := dnsAccountError(tc.err); strings.Compare(got, "") == 0 || !strings.Contains(got, tc.contains) {
 			t.Errorf("dnsAccountError(%v) = %q，期望含 %q", tc.err, got, tc.contains)
 		}
 		wrapped := fmt.Errorf("ctx: %w", tc.err)
@@ -32,7 +32,7 @@ func TestDNSAccountError(t *testing.T) {
 		}
 	}
 	plain := errors.New("网络超时")
-	if got := dnsAccountError(plain); got != plain.Error() {
+	if got := dnsAccountError(plain); strings.Compare(got, plain.Error()) != 0 {
 		t.Errorf("未知错误应透传原文，实际 %q", got)
 	}
 }

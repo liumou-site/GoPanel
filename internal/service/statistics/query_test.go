@@ -5,6 +5,7 @@
 package statistics
 
 import (
+	"strings"
 	"testing"
 
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
@@ -67,16 +68,16 @@ func TestSortAppsByIdent(t *testing.T) {
 	idents := []string{`nginx`, `Redis`, `mysql`}
 	counts := map[string]int64{`redis`: 5, `mysql`: 5, `nginx`: 1}
 	got := SortAppsByIdent(idents, counts)
-	if got[0] != `Redis` || got[1] != `mysql` || got[2] != `nginx` {
+	if strings.Compare(got[0], `Redis`) != 0 || strings.Compare(got[1], `mysql`) != 0 || strings.Compare(got[2], `nginx`) != 0 {
 		t.Fatalf("排序结果不符: %+v", got)
 	}
 	// 入参保持原样（返回新切片）
-	if idents[0] != `nginx` || idents[1] != `Redis` {
+	if strings.Compare(idents[0], `nginx`) != 0 || strings.Compare(idents[1], `Redis`) != 0 {
 		t.Fatalf("入参不应被原地排序: %+v", idents)
 	}
 	// 大小写按统计端口径归一后比较
 	got = SortAppsByIdent([]string{`REDIS`, `nginx`}, map[string]int64{`redis`: 3})
-	if got[0] != `REDIS` || got[1] != `nginx` {
+	if strings.Compare(got[0], `REDIS`) != 0 || strings.Compare(got[1], `nginx`) != 0 {
 		t.Fatalf("归一化计数排序不符: %+v", got)
 	}
 }
@@ -123,14 +124,14 @@ func TestPagedRanks(t *testing.T) {
 	if apps.Total != 2 || len(apps.List) != 2 {
 		t.Fatalf("应用分页异常: total=%d len=%d", apps.Total, len(apps.List))
 	}
-	if apps.List[0].Ident != `nginx` || apps.List[0].Installs != 2 {
+	if strings.Compare(apps.List[0].Ident, `nginx`) != 0 || apps.List[0].Installs != 2 {
 		t.Fatalf("应用排行排序异常: %+v", apps.List[0])
 	}
 
 	archs := mustPaged(t, func() (statdata.RankPage[*statdata.ArchRank], error) {
 		return svc.PagedArchs(1, 10)
 	})
-	if archs.Total != 2 || archs.List[0].Arch != `amd64` {
+	if archs.Total != 2 || strings.Compare(archs.List[0].Arch, `amd64`) != 0 {
 		t.Fatalf("架构分页异常: %+v", archs)
 	}
 

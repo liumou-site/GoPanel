@@ -49,7 +49,7 @@ func (h *Handler) TerminalSessions(c *gin.Context) {
 // @Router /database/terminal/sessions/{sid}/close [post]
 func (h *Handler) TerminalSessionClose(c *gin.Context) {
 	sid := strings.TrimSpace(c.Param(`sid`))
-	if sid == `` {
+	if strings.Compare(sid, ``) == 0 {
 		response.BadRequest(c, `会话号不能为空`)
 		return
 	}

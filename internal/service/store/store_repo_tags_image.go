@@ -121,7 +121,7 @@ func storeImageV2Get(ctx context.Context, target, token string) ([]byte, *storeI
 	}
 	req.Header.Set(`User-Agent`, `GoPanel-Store/1.0`)
 	req.Header.Set(`accept`, `application/json`)
-	if token = strings.TrimSpace(token); token != `` {
+	if token = strings.TrimSpace(token); strings.Compare(token, ``) != 0 {
 		req.Header.Set(`Authorization`, `Bearer `+token)
 	}
 	resp, err := httpx.DefaultClient().Do(req)
@@ -149,7 +149,7 @@ func storeImageV2Get(ctx context.Context, target, token string) ([]byte, *storeI
 func newStoreImageV2Result(host, path string, names []string) *StoreRepoTagsResult {
 	tags := make([]StoreRepoTag, 0, len(names))
 	for _, name := range names {
-		if name = strings.TrimSpace(name); name != `` {
+		if name = strings.TrimSpace(name); strings.Compare(name, ``) != 0 {
 			tags = append(tags, StoreRepoTag{Name: name})
 		}
 	}
@@ -194,10 +194,10 @@ func storeImageV2ChallengeParam(header, key string) string {
 // CNB 访问令牌（私有镜像授权），其余镜像源匿名换令牌（公开镜像可读）。
 func storeImageV2Token(ctx context.Context, host string, challenge storeImageV2Challenge) (string, error) {
 	params := url.Values{}
-	if challenge.Service != `` {
+	if strings.Compare(challenge.Service, ``) != 0 {
 		params.Set(`service`, challenge.Service)
 	}
-	if challenge.Scope != `` {
+	if strings.Compare(challenge.Scope, ``) != 0 {
 		params.Set(`scope`, challenge.Scope)
 	}
 	tokenURL := challenge.Realm
@@ -219,10 +219,10 @@ func storeImageV2Token(ctx context.Context, host string, challenge storeImageV2C
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return ``, fmt.Errorf(`解析令牌响应失败: %w`, err)
 	}
-	if payload.Token != `` {
+	if strings.Compare(payload.Token, ``) != 0 {
 		return payload.Token, nil
 	}
-	if payload.AccessToken != `` {
+	if strings.Compare(payload.AccessToken, ``) != 0 {
 		return payload.AccessToken, nil
 	}
 	return ``, fmt.Errorf(`令牌响应未包含 token 字段`)

@@ -2,6 +2,7 @@ package aiasset
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -24,7 +25,7 @@ func (h *Handler) AccountList(c *gin.Context) {
 	query := &aiassetdata.AccountQuery{
 		Keyword: c.Query(`keyword`), PlatformUuid: c.Query(`platform_uuid`),
 	}
-	if c.Query(`verified_only`) != `` {
+	if strings.Compare(c.Query(`verified_only`), ``) != 0 {
 		query.VerifiedOnly, _ = strconv.ParseBool(c.Query(`verified_only`))
 	}
 	views, err := h.svc.ListAccounts(query)

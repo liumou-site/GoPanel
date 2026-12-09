@@ -95,7 +95,7 @@ func (s *Service) Self() (*nodeagentdata.SelfView, error) {
 	hello := s.Hello()
 	status := s.kvString(nodeagentdata.KVKeyApplyStatus)
 	return &nodeagentdata.SelfView{
-		Configured:  apiKey != ``,
+		Configured:  strings.Compare(apiKey, ``) != 0,
 		Master:      master,
 		NodeUuid:    nodeUuid,
 		ApplyUuid:   s.kvString(nodeagentdata.KVKeyApplyUuid),
@@ -115,7 +115,7 @@ func (s *Service) Self() (*nodeagentdata.SelfView, error) {
 // 读库失败按「未接入」处理：判定失败不应把主节点功能一起锁死。
 func (s *Service) Joined() bool {
 	apiKey, _, err := s.currentAPIKey()
-	return err == nil && apiKey != ``
+	return err == nil && strings.Compare(apiKey, ``) != 0
 }
 
 // kvString 读取 KV 明文值；读不到或出错时返回空串（状态展示用途）。
@@ -130,7 +130,7 @@ func (s *Service) kvString(key string) string {
 // Version 面板（即 agent）版本号；与「关于」页展示口径一致。
 // 取不到时返回 unknown，不猜值。
 func Version() string {
-	if about := upgradesvc.UpgradeSvc.About(); about.Version != `` {
+	if about := upgradesvc.UpgradeSvc.About(); strings.Compare(about.Version, ``) != 0 {
 		return about.Version
 	}
 	return `unknown`
@@ -139,7 +139,7 @@ func Version() string {
 // Hostname 本机主机名；读取失败返回 unknown（不阻断协议应答）。
 func Hostname() string {
 	name, err := os.Hostname()
-	if err != nil || name == `` {
+	if err != nil || strings.Compare(name, ``) == 0 {
 		return `unknown`
 	}
 	return name

@@ -56,7 +56,7 @@ func CAForProviderChannel(provider string) string {
 // CAManagedByProvider CA 是否走云厂商自有签发接口（而非 ACME 标准协议）
 func CAManagedByProvider(ca string) bool {
 	for _, mapped := range ProviderChannelCA {
-		if mapped == strings.TrimSpace(ca) {
+		if strings.EqualFold(mapped, strings.TrimSpace(ca)) {
 			return true
 		}
 	}
@@ -93,7 +93,7 @@ var CAs = []*CA{
 func CAEndpoint(ca string) string {
 	ca = strings.TrimSpace(ca)
 	for _, item := range CAs {
-		if item.Value == ca {
+		if strings.EqualFold(item.Value, ca) {
 			return item.Endpoint
 		}
 	}
@@ -104,7 +104,7 @@ func CAEndpoint(ca string) string {
 func CAName(ca string) string {
 	ca = strings.TrimSpace(ca)
 	for _, item := range CAs {
-		if item.Value == ca {
+		if strings.EqualFold(item.Value, ca) {
 			return item.Label
 		}
 	}
@@ -113,14 +113,14 @@ func CAName(ca string) string {
 
 // ValidCA 校验 CA 标识
 func ValidCA(ca string) bool {
-	return CAEndpoint(ca) != `` || ca == Custom || CAManagedByProvider(ca)
+	return strings.Compare(CAEndpoint(ca), ``) != 0 || strings.EqualFold(ca, Custom) || CAManagedByProvider(ca)
 }
 
 // CAProvider 该 CA 是否要求特定厂商的 DNS 账号（空 = 任意厂商账号均可）
 func CAProvider(ca string) string {
 	ca = strings.TrimSpace(ca)
 	for _, item := range CAs {
-		if item.Value == ca {
+		if strings.EqualFold(item.Value, ca) {
 			return item.Provider
 		}
 	}
@@ -137,11 +137,11 @@ func CAsForProvider(provider string) []*CA {
 	provider = strings.TrimSpace(provider)
 	out := make([]*CA, 0, len(CAs))
 	for _, item := range CAs {
-		if item.Provider == `` {
+		if strings.Compare(item.Provider, ``) == 0 {
 			out = append(out, item)
 			continue
 		}
-		if item.Provider == ProviderChannelCA[providerChannelOf(provider)] {
+		if strings.EqualFold(item.Provider, ProviderChannelCA[providerChannelOf(provider)]) {
 			out = append(out, item)
 		}
 	}

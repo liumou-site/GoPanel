@@ -26,7 +26,7 @@ const accelMaxMirrorAttempts = 3
 // storeBinaryDownloadAccelerated 解析资产 → 排名镜像 → 下载/校验/原子替换 → 直连兜底。
 func storeBinaryDownloadAccelerated(ctx context.Context, p accelDownloadParams) (string, error) {
 	fileName := p.FileName
-	if fileName == `` {
+	if strings.Compare(fileName, ``) == 0 {
 		fileName = `archive.tar.gz`
 	}
 	archive := filepath.Join(p.WorkDir, fileName)
@@ -151,7 +151,7 @@ func storeBinaryDownloadRace(p accelRaceParams) (string, error) {
 			if loser.err != nil {
 				GithubSiteRecordFailure(githubCandidatePrefix(loser.candidate))
 			}
-			if loser.err != nil || loser.path != got.path {
+			if loser.err != nil || strings.Compare(loser.path, got.path) != 0 {
 				_ = os.Remove(loser.path)
 			}
 		}
@@ -171,7 +171,7 @@ func storeBinaryDownloadRace(p accelRaceParams) (string, error) {
 // verifyGithubDownload 校验 API 摘要（若有）；tar.gz 额外做归档结构预检，
 // deb / rpm 是二进制包，不做 tar 结构校验（包管理器自身会验证格式）。
 func verifyGithubDownload(ctx context.Context, p accelDownloadParams, tmpPath, digest string) error {
-	if digest != `` {
+	if strings.Compare(digest, ``) != 0 {
 		sum, err := fileSHA256(tmpPath)
 		if err != nil {
 			return err
@@ -203,9 +203,9 @@ func fileSHA256(path string) (string, error) {
 // downloadToPath 用 curl/wget 下载到指定路径；runner 为空时直接执行命令（竞速分支）。
 func downloadToPath(p downloadPathParams) error {
 	var tool string
-	if gcsexec.LookPath(`curl`) != `` {
+	if strings.Compare(gcsexec.LookPath(`curl`), ``) != 0 {
 		tool = `curl`
-	} else if gcsexec.LookPath(`wget`) != `` {
+	} else if strings.Compare(gcsexec.LookPath(`wget`), ``) != 0 {
 		tool = `wget`
 	} else {
 		return errors.New(`宿主环境缺少 curl / wget，无法下载归档`)
@@ -228,7 +228,7 @@ func downloadToPath(p downloadPathParams) error {
 // accelDownloadArgs 组装 curl/wget 参数，超时与代理口径和原下载保持一致。
 func accelDownloadArgs(tool, url, dest string, timeout int) []string {
 	args := []string{tool}
-	if tool == `curl` {
+	if strings.Compare(tool, `curl`) == 0 {
 		args = append(args, `-fsSL`, `--connect-timeout`, `30`, `--max-time`, fmt.Sprintf(`%d`, timeout))
 		args = append(args, storeProxyArgs(`curl`)...)
 		return append(args, `-o`, dest, url)
@@ -241,7 +241,7 @@ func accelDownloadArgs(tool, url, dest string, timeout int) []string {
 // githubDownloadHost 只取主机名用于日志，避免把查询串或凭据写进任务日志。
 func githubDownloadHost(raw string) string {
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Host == `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 {
 		return `unknown`
 	}
 	return parsed.Host

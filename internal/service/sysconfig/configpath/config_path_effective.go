@@ -25,7 +25,7 @@ func ReservePath(serverKind, pathKind string) configpathdata.PathCandidate {
 	// 容器形态候选附在原生候选之后展示（透明化来源；命中优先级见 DetectPath）
 	candidate.Candidates = append(candidate.Candidates, containerDirCandidates(serverKind, pathKind)...)
 	switch custom := strings.TrimSpace(data.Paths[key]); {
-	case custom != ``:
+	case strings.Compare(custom, ``) != 0:
 		candidate.Path = custom
 		candidate.Source = sourceCustom
 	default:
@@ -36,7 +36,7 @@ func ReservePath(serverKind, pathKind string) configpathdata.PathCandidate {
 				candidate.AutoDetect = true
 			}
 		}
-		if candidate.Path == `` {
+		if strings.Compare(candidate.Path, ``) == 0 {
 			candidate.Path = candidate.DefaultPath
 			candidate.Source = sourceDefault
 		}
@@ -69,7 +69,7 @@ func EffectivePaths() configpathdata.Paths {
 	}
 	paths.DetectedCount = len(paths.Detected)
 	for key, value := range data.Paths {
-		if strings.TrimSpace(value) != `` {
+		if strings.Compare(strings.TrimSpace(value), ``) != 0 {
 			paths.Custom[key] = value
 		}
 	}

@@ -4,6 +4,7 @@ package user
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	userdata "cnb.cool/liumou178/GoPanel/internal/model/user"
@@ -44,7 +45,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Router /user/info [get]
 func (h *Handler) Info(c *gin.Context) {
 	uid := c.GetString(middleware.CtxUserID)
-	if uid == `` {
+	if strings.Compare(uid, ``) == 0 {
 		response.Error(c, http.StatusUnauthorized, `未登录`)
 		return
 	}
@@ -72,7 +73,7 @@ func (h *Handler) Info(c *gin.Context) {
 // @Router /user/password [post]
 func (h *Handler) ChangePassword(c *gin.Context) {
 	uid := c.GetString(middleware.CtxUserID)
-	if uid == `` {
+	if strings.Compare(uid, ``) == 0 {
 		response.Error(c, http.StatusUnauthorized, `未登录`)
 		return
 	}

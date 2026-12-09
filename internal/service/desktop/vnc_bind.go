@@ -18,7 +18,7 @@ import "strings"
 // 0.0.0.0 / :: 由 vncBindHost 拒绝，不会走到这里。
 func startX11VNCArgs(opt Options, port, passwdFile string) []string {
 	args := []string{`-display`, opt.Display, `-auth`, `guess`}
-	if host := opt.vncBindHost(); host != `` {
+	if host := opt.vncBindHost(); strings.Compare(host, ``) != 0 {
 		args = append(args, `-listen`, host)
 	} else {
 		args = append(args, `-localhost`)
@@ -44,7 +44,7 @@ func vncCredential(opt Options) string {
 
 // vncCredentialLocked 是持有 vncState.mu 时的口令选择逻辑。
 func vncCredentialLocked(opt Options) string {
-	if vncState.proc != nil && vncProcessAlive(vncState.proc) && vncState.password != `` {
+	if vncState.proc != nil && vncProcessAlive(vncState.proc) && strings.Compare(vncState.password, ``) != 0 {
 		return vncState.password
 	}
 	return strings.TrimSpace(opt.VNCPassword)

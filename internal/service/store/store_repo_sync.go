@@ -159,7 +159,7 @@ func (s *StoreService) syncRepoOnce(ctx context.Context, repo *storedata.Repo,
 	logf func(string, ...any)) (int, error) {
 	localRoot := s.prepareStoreRepoCheckout(ctx, repo, logf)
 	indexLabel := storeRepoFileLabel(repo, ``)
-	if localRoot != `` {
+	if strings.Compare(localRoot, ``) != 0 {
 		indexLabel = filepath.Join(localRoot, storeIndexFile)
 	}
 	if logf != nil {
@@ -178,7 +178,7 @@ func (s *StoreService) syncRepoOnce(ctx context.Context, repo *storedata.Repo,
 	// 索引（index.toml）声明的唯一 KEY 优先于自动生成（TOML 配置定义、面板只读）
 	s.applyStoreIndexKey(repo, index.Key)
 	// 同步前 KEY 必须非空（应用登记与安装目录都依赖它），为空则按地址补齐
-	if strings.TrimSpace(repo.Key) == `` {
+	if strings.Compare(strings.TrimSpace(repo.Key), ``) == 0 {
 		if keyErr := s.generateRepoKeyInto(repo); keyErr == nil {
 			if updErr := storereporepo.New().Update(repo); updErr != nil {
 				logStoreWarn(`写入仓库唯一 KEY 失败`, repo, updErr)
@@ -212,10 +212,10 @@ func (s *StoreService) syncRepoOnce(ctx context.Context, repo *storedata.Repo,
 			continue
 		}
 		spec := res.spec
-		if spec.Ident == `` {
+		if strings.Compare(spec.Ident, ``) == 0 {
 			spec.Ident = strings.TrimSpace(res.entry.Ident)
 		}
-		if spec.Ident == `` {
+		if strings.Compare(spec.Ident, ``) == 0 {
 			continue
 		}
 		idents = append(idents, spec.Ident)

@@ -6,6 +6,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/app"
@@ -97,7 +98,7 @@ func TestServiceCommandRecognizedBeforeStartup(t *testing.T) {
 		{"-service", "restart"},
 	} {
 		opts := parseArgs(args)
-		if !(opts.Install || opts.Uninstall || opts.ServiceAct != "" || opts.ServiceInvalid) {
+		if !(opts.Install || opts.Uninstall || strings.Compare(opts.ServiceAct, "") != 0 || opts.ServiceInvalid) {
 			t.Fatalf("parseArgs(%q) 未命中服务管理分支: %+v", args, opts)
 		}
 	}
@@ -204,7 +205,7 @@ func TestParseArgsResetPassword(t *testing.T) {
 // （nodeJoinRequested / 实际接入动作在 internal/app，另有消费侧测试。）
 func TestParseArgsNodeJoin(t *testing.T) {
 	opts := parseArgs([]string{`-node-join=http://10.0.0.1:12395`})
-	if opts.NodeJoin != `http://10.0.0.1:12395` {
+	if strings.Compare(opts.NodeJoin, `http://10.0.0.1:12395`) != 0 {
 		t.Fatalf("参数解析错误: %+v", opts)
 	}
 	if opts.NodeJoinInvalid {
@@ -216,13 +217,13 @@ func TestParseArgsNodeJoin(t *testing.T) {
 	if !bare.NodeJoinInvalid {
 		t.Fatal("裸 -node-join 应被标记为用法错误")
 	}
-	if bare.NodeJoin != `` {
+	if strings.Compare(bare.NodeJoin, ``) != 0 {
 		t.Fatal("裸写不应构成接入请求（否则会带着空参数往下走）")
 	}
 
 	// -node-address 可选：显式指定主节点访问本机的地址
 	withAddr := parseArgs([]string{`-node-join=http://10.0.0.1:12395`, `-node-address=http://10.0.0.2:12395`})
-	if withAddr.NodeJoinAddress != `http://10.0.0.2:12395` {
+	if strings.Compare(withAddr.NodeJoinAddress, `http://10.0.0.2:12395`) != 0 {
 		t.Fatalf("-node-address 解析错误: %+v", withAddr)
 	}
 	if withAddr.NodeJoinInvalid {
@@ -231,7 +232,7 @@ func TestParseArgsNodeJoin(t *testing.T) {
 
 	// 只给 -node-address：同样构成请求（缺 join，由命令层报用法错误）
 	onlyAddr := parseArgs([]string{`-node-address=http://10.0.0.2:12395`})
-	if onlyAddr.NodeJoinAddress != `http://10.0.0.2:12395` {
+	if strings.Compare(onlyAddr.NodeJoinAddress, `http://10.0.0.2:12395`) != 0 {
 		t.Fatalf("-node-address 解析错误: %+v", onlyAddr)
 	}
 	// 裸写 -node-address（缺值）：用法错误
@@ -260,7 +261,7 @@ func TestParseArgsResetSecurityCode(t *testing.T) {
 		if opts.ResetCode != tc.want {
 			t.Errorf("%s: ResetCode = %v, want %v", tc.name, opts.ResetCode, tc.want)
 		}
-		if opts.ResetCodeValue != tc.value {
+		if strings.Compare(opts.ResetCodeValue, tc.value) != 0 {
 			t.Errorf("%s: ResetCodeValue = %q, want %q", tc.name, opts.ResetCodeValue, tc.value)
 		}
 	}

@@ -2,6 +2,8 @@
 package bastion
 
 import (
+	"strings"
+
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -58,14 +60,14 @@ func BastionHostCheckInput(req *bastiondata.FormCheckRequest) (*CheckResult, err
 // credentialsForFormCheck 组装检测用凭据（表单凭据优先，编辑模式回退托管凭据）
 func credentialsForFormCheck(req *bastiondata.FormCheckRequest, in *HostInput) (*Credentials, error) {
 	// 表单已给出凭据（含刚从本机私钥读出的）时优先直连，不回退托管凭据
-	if in.Password != `` || in.PrivateKey != `` {
+	if strings.Compare(in.Password, ``) != 0 || strings.Compare(in.PrivateKey, ``) != 0 {
 		cred := formCredentials(in)
 		if _, err := authMethods(cred); err != nil {
 			return nil, err
 		}
 		return cred, nil
 	}
-	if req.Uuid != `` && !req.HasCredential() {
+	if strings.Compare(req.Uuid, ``) != 0 && !req.HasCredential() {
 		m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: req.Uuid})
 		if err != nil {
 			if err == berrors.ErrNotFound {

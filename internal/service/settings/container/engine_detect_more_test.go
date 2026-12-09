@@ -3,6 +3,7 @@ package container
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -50,9 +51,9 @@ func TestAvailableEnginesCombos(t *testing.T) {
 	})
 
 	t.Run(`单引擎自动采用`, func(t *testing.T) {
-		defer SetEndpointExistsForTest(func(ep string) bool { return ep == dockerEP })()
+		defer SetEndpointExistsForTest(func(ep string) bool { return strings.Compare(ep, dockerEP) == 0 })()
 		got := AvailableEngines(``)
-		if len(got) != 1 || got[0].Kind != settingsdata.KindDocker {
+		if len(got) != 1 || strings.Compare(got[0].Kind, settingsdata.KindDocker) != 0 {
 			t.Errorf("单引擎候选 = %+v", got)
 		}
 		if RequiresEngineChoice() {
@@ -61,7 +62,7 @@ func TestAvailableEnginesCombos(t *testing.T) {
 	})
 
 	t.Run(`多引擎需显式选择`, func(t *testing.T) {
-		defer SetEndpointExistsForTest(func(ep string) bool { return ep == dockerEP || ep == kiriEP })()
+		defer SetEndpointExistsForTest(func(ep string) bool { return strings.Compare(ep, dockerEP) == 0 || strings.Compare(ep, kiriEP) == 0 })()
 		got := AvailableEngines(``)
 		if len(got) != 2 {
 			t.Errorf("多引擎候选 = %+v", got)
@@ -83,9 +84,9 @@ func TestAvailableEnginesCombos(t *testing.T) {
 		got := AvailableEngines(`unix:///opt/my-podman/docker.sock`)
 		found := false
 		for _, c := range got {
-			if c.Endpoint == `unix:///opt/my-podman/docker.sock` {
+			if strings.Compare(c.Endpoint, `unix:///opt/my-podman/docker.sock`) == 0 {
 				found = true
-				if c.Kind != settingsdata.KindPodman {
+				if strings.Compare(c.Kind, settingsdata.KindPodman) != 0 {
 					t.Errorf("自定义端点类型 = %q，期望 %q", c.Kind, settingsdata.KindPodman)
 				}
 			}
@@ -97,7 +98,7 @@ func TestAvailableEnginesCombos(t *testing.T) {
 		got = AvailableEngines(dockerEP)
 		seen := 0
 		for _, c := range got {
-			if c.Endpoint == dockerEP {
+			if strings.Compare(c.Endpoint, dockerEP) == 0 {
 				seen++
 			}
 		}

@@ -35,14 +35,14 @@ func storeTagNewer(a, b StoreRepoTag) bool {
 	// 核心版本相同（1.30.1 vs 1.30.1-alpine）：纯版本号优先，其余按后缀字典序，
 	// 保证排序结果稳定可比（不同变体之间没有「谁更新」的语义）
 	aCore, bCore := storeTagVersionCore(a.Name), storeTagVersionCore(b.Name)
-	if aCore != `` && aCore == bCore {
+	if strings.Compare(aCore, ``) != 0 && strings.Compare(aCore, bCore) == 0 {
 		aSuffix, bSuffix := storeTagSuffix(a.Name, aCore), storeTagSuffix(b.Name, bCore)
 		switch {
-		case aSuffix == bSuffix:
+		case strings.Compare(aSuffix, bSuffix) == 0:
 			return false
-		case aSuffix == ``:
+		case strings.Compare(aSuffix, ``) == 0:
 			return true
-		case bSuffix == ``:
+		case strings.Compare(bSuffix, ``) == 0:
 			return false
 		}
 		return aSuffix < bSuffix
@@ -56,7 +56,7 @@ func storeTagNewer(a, b StoreRepoTag) bool {
 // 数字当版本会让它排到 `8.2` 前面，最新版本反而被挤走。
 func isStoreVersionTag(name string) bool {
 	name = storeTagTrimPrefix(name)
-	if name == `` || name[0] < '0' || name[0] > '9' {
+	if strings.Compare(name, ``) == 0 || name[0] < '0' || name[0] > '9' {
 		return false
 	}
 	end := 0
@@ -88,7 +88,7 @@ func storeTagVersionCore(name string) string {
 // storeTagSuffix 核心号之后的变体后缀（1.30.1-alpine → -alpine，1.30.1 → 空串）。
 func storeTagSuffix(name, core string) string {
 	name = storeTagTrimPrefix(name)
-	if core == `` || !strings.HasPrefix(name, core) {
+	if strings.Compare(core, ``) == 0 || !strings.HasPrefix(name, core) {
 		return ``
 	}
 	return name[len(core):]

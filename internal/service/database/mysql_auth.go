@@ -70,7 +70,7 @@ func (e *mysqlExec) DropUser(username, host string) error {
 
 // RenameUser 修改用户主机。
 func (e *mysqlExec) RenameUser(username, host, newHost string) error {
-	if host == newHost {
+	if strings.Compare(host, newHost) == 0 {
 		return nil
 	}
 	return e.ExecSQL(fmt.Sprintf("RENAME USER %s TO %s",
@@ -122,7 +122,7 @@ func (e *mysqlExec) ListGrants() ([]MysqlGrantItem, error) {
 		if len(r) < 3 {
 			continue
 		}
-		if r[1] == `root` {
+		if strings.Compare(r[1], `root`) == 0 {
 			continue
 		}
 		items = append(items, MysqlGrantItem{Database: r[0], Username: r[1], Host: r[2]})

@@ -45,7 +45,7 @@ func devCheckServiceWithToken(t *testing.T, host, buildDate, token string) *Serv
 }
 
 func TestCheckDevReportsNewBuild(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("Windows 文件锁/权限位语义不同（目标环境 Linux），Windows 下跳过")
 	}
 	srv := devReleaseServer(t, devReleaseJSON)
@@ -59,10 +59,10 @@ func TestCheckDevReportsNewBuild(t *testing.T) {
 	if info.LatestBuiltAt == 0 || info.CurrentBuildAt == 0 {
 		t.Fatalf("应填充两个时间戳，实际 %d / %d", info.CurrentBuildAt, info.LatestBuiltAt)
 	}
-	if info.TimeSource != timeSourceAsset {
+	if strings.Compare(info.TimeSource, timeSourceAsset) != 0 {
 		t.Fatalf("时间来源应为 asset，实际 %q", info.TimeSource)
 	}
-	if info.Channel != ChannelDev {
+	if strings.Compare(info.Channel, ChannelDev) != 0 {
 		t.Fatalf("通道应为 dev，实际 %q", info.Channel)
 	}
 	if !strings.Contains(info.DownloadURL, "/dev/") {
@@ -98,7 +98,7 @@ func TestCheckDevWithoutTokenUsesPublicEndpoint(t *testing.T) {
 	if info.LatestBuiltAt == 0 {
 		t.Fatal("无令牌也应填充发布方时间戳")
 	}
-	if info.TimeSource != timeSourceAsset {
+	if strings.Compare(info.TimeSource, timeSourceAsset) != 0 {
 		t.Fatalf("时间来源应为 asset，实际 %q", info.TimeSource)
 	}
 	if strings.Contains(info.Message, "GOPANEL_UPGRADE_TOKEN") {
@@ -146,7 +146,7 @@ func TestCheckDevFallsBackToTokenOpenAPI(t *testing.T) {
 	if !info.HasUpdate {
 		t.Fatalf("回退 OpenAPI 后应能判断出新构建，message=%q", info.Message)
 	}
-	if info.TimeSource != timeSourceAsset {
+	if strings.Compare(info.TimeSource, timeSourceAsset) != 0 {
 		t.Fatalf("时间来源应为 asset，实际 %q", info.TimeSource)
 	}
 }
@@ -221,16 +221,16 @@ func TestDetectLatestStableWithoutToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("无令牌也应走通公开接口，实际报错 %v", err)
 	}
-	if release.Version != `5.4.1` {
+	if strings.Compare(release.Version, `5.4.1`) != 0 {
 		t.Fatalf("应取最高正式版 5.4.1，实际 %q", release.Version)
 	}
-	if release.Tag != `v5.4.1` {
+	if strings.Compare(release.Tag, `v5.4.1`) != 0 {
 		t.Fatalf("应带回发布标签原文 v5.4.1，实际 %q", release.Tag)
 	}
-	if release.Body != `正式版发布说明` {
+	if strings.Compare(release.Body, `正式版发布说明`) != 0 {
 		t.Fatalf("应带回发布说明，实际 %q", release.Body)
 	}
-	if source != SourceCNBAPI {
+	if strings.Compare(source, SourceCNBAPI) != 0 {
 		t.Fatalf("来源应为 %q，实际 %q", SourceCNBAPI, source)
 	}
 }

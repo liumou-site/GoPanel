@@ -3,6 +3,7 @@ package dnsaccount
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
@@ -37,7 +38,7 @@ func TestDNSAccount(t *testing.T) {
 		t.Fatalf("创建失败: %v", err)
 	}
 	got, err := repo.GetBy(&dnsaccountdata.QueryRequest{Uuid: a.Uuid})
-	if err != nil || got.Name != "aliyun-1" {
+	if err != nil || strings.Compare(got.Name, "aliyun-1") != 0 {
 		t.Fatalf("查询异常: %v", err)
 	}
 	n, err := repo.CountEnabled("aliyun")
@@ -72,10 +73,10 @@ func TestUpdateConnStatusAndListAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("查询失败: %v", err)
 	}
-	if got.ConnStatus != dnsaccountdata.ConnStatusOK || got.ConnMessage != "连接成功" || got.ConnLatency != 12 || got.ConnChecked != 1700000000 {
+	if strings.Compare(got.ConnStatus, dnsaccountdata.ConnStatusOK) != 0 || strings.Compare(got.ConnMessage, "连接成功") != 0 || got.ConnLatency != 12 || got.ConnChecked != 1700000000 {
 		t.Fatalf("状态未正确落库: %+v", got)
 	}
-	if got.AccessSecret != "sk" {
+	if strings.Compare(got.AccessSecret, "sk") != 0 {
 		t.Fatalf("回写状态不应覆盖凭据: %q", got.AccessSecret)
 	}
 	rows, err := repo.ListAll()

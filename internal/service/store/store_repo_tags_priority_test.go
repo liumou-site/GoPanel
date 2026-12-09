@@ -28,13 +28,13 @@ func newHubTagEnv(t *testing.T, mirror, auto, priority string) *hubTagEnv {
 		storeHubTagPriority, storeImageV2From = origPriority, origFrom
 	})
 	storeImagePanelPool = func() ([]string, bool) {
-		if mirror == `` {
+		if strings.Compare(mirror, ``) == 0 {
 			return nil, false
 		}
 		return []string{mirror}, true
 	}
 	storeImageAutoMirrorHosts = func() []string {
-		if auto == `` {
+		if strings.Compare(auto, ``) == 0 {
 			return nil
 		}
 		return []string{auto}
@@ -59,7 +59,7 @@ func (e *hubTagEnv) succeedOn(base string) {
 	e.bases = nil
 	storeImageV2From = func(got, _, _ string) (*StoreRepoTagsResult, error) {
 		e.bases = append(e.bases, got)
-		if got == base {
+		if strings.Compare(got, base) == 0 {
 			return &StoreRepoTagsResult{Tags: []StoreRepoTag{{Name: `1.27`}}}, nil
 		}
 		return nil, errors.New(`unreachable`)
@@ -76,7 +76,7 @@ func TestStoreHubTagPriorityMirrorFirstDefault(t *testing.T) {
 	if err != nil || result == nil || len(result.Tags) != 1 {
 		t.Fatalf("加速站点命中应取到 tag: result=%+v err=%v", result, err)
 	}
-	if len(env.bases) != 1 || env.bases[0] != `https://docker.1ms.run` {
+	if len(env.bases) != 1 || strings.Compare(env.bases[0], `https://docker.1ms.run`) != 0 {
 		t.Fatalf("加速站点命中时不应回落直连，实际: %v", env.bases)
 	}
 
@@ -84,7 +84,7 @@ func TestStoreHubTagPriorityMirrorFirstDefault(t *testing.T) {
 	if _, err := fetchStoreImageV2Tags(`docker.io`, `library/nginx`); err != nil {
 		t.Fatalf("加速站点失败应回落直连: %v", err)
 	}
-	if len(env.bases) != 2 || env.bases[0] != `https://docker.1ms.run` || env.bases[1] != `https://registry-1.docker.io` {
+	if len(env.bases) != 2 || strings.Compare(env.bases[0], `https://docker.1ms.run`) != 0 || strings.Compare(env.bases[1], `https://registry-1.docker.io`) != 0 {
 		t.Fatalf("应先加速站点后直连，实际: %v", env.bases)
 	}
 
@@ -104,7 +104,7 @@ func TestStoreHubTagPriorityDirectFirst(t *testing.T) {
 	if _, err := fetchStoreImageV2Tags(`docker.io`, `library/nginx`); err != nil {
 		t.Fatalf("直连可达时不应再走加速站点: %v", err)
 	}
-	if len(env.bases) != 1 || env.bases[0] != `https://registry-1.docker.io` {
+	if len(env.bases) != 1 || strings.Compare(env.bases[0], `https://registry-1.docker.io`) != 0 {
 		t.Fatalf("直连优先应只请求官方入口，实际: %v", env.bases)
 	}
 
@@ -112,7 +112,7 @@ func TestStoreHubTagPriorityDirectFirst(t *testing.T) {
 	if _, err := fetchStoreImageV2Tags(`docker.io`, `library/nginx`); err != nil {
 		t.Fatalf("直连失败应由加速站点兜底: %v", err)
 	}
-	if len(env.bases) != 2 || env.bases[0] != `https://registry-1.docker.io` || env.bases[1] != `https://docker.1ms.run` {
+	if len(env.bases) != 2 || strings.Compare(env.bases[0], `https://registry-1.docker.io`) != 0 || strings.Compare(env.bases[1], `https://docker.1ms.run`) != 0 {
 		t.Fatalf("应先直连后加速站点，实际: %v", env.bases)
 	}
 }
@@ -126,7 +126,7 @@ func TestStoreHubTagPriorityMirrorOnly(t *testing.T) {
 	if err == nil {
 		t.Fatal("仅加速站点模式下失败应报错")
 	}
-	if len(env.bases) != 1 || env.bases[0] != `https://docker.1ms.run` {
+	if len(env.bases) != 1 || strings.Compare(env.bases[0], `https://docker.1ms.run`) != 0 {
 		t.Fatalf("仅加速站点模式不应请求直连，实际: %v", env.bases)
 	}
 
@@ -149,7 +149,7 @@ func TestStoreHubTagAutoMirrorForDockerHub(t *testing.T) {
 	if _, err := fetchStoreImageV2Tags(`docker.io`, `library/nginx`); err == nil {
 		t.Fatal("两侧都失败应报错")
 	}
-	if len(env.bases) != 2 || env.bases[0] != `https://docker.1ms.run` || env.bases[1] != `https://registry-1.docker.io` {
+	if len(env.bases) != 2 || strings.Compare(env.bases[0], `https://docker.1ms.run`) != 0 || strings.Compare(env.bases[1], `https://registry-1.docker.io`) != 0 {
 		t.Fatalf("未配置镜像站时应默认先走加速源站点，实际: %v", env.bases)
 	}
 
@@ -157,7 +157,7 @@ func TestStoreHubTagAutoMirrorForDockerHub(t *testing.T) {
 	env = newHubTagEnv(t, `docker.1panel.live`, `docker.1ms.run`, settingsdata.StoreHubTagPriorityMirrorFirst)
 	env.failAll()
 	_, _ = fetchStoreImageV2Tags(`docker.io`, `library/nginx`)
-	if len(env.bases) != 2 || env.bases[0] != `https://docker.1panel.live` || env.bases[1] != `https://registry-1.docker.io` {
+	if len(env.bases) != 2 || strings.Compare(env.bases[0], `https://docker.1panel.live`) != 0 || strings.Compare(env.bases[1], `https://registry-1.docker.io`) != 0 {
 		t.Fatalf("自定义镜像池失败后应直接回落直连，实际: %v", env.bases)
 	}
 }
@@ -168,7 +168,7 @@ func TestStoreHubTagPriorityNonHubDirectOnly(t *testing.T) {
 	env := newHubTagEnv(t, `docker.1ms.run`, `docker.1ms.run`, settingsdata.StoreHubTagPriorityMirrorFirst)
 	env.failAll()
 	_, _ = fetchStoreImageV2Tags(`ghcr.io`, `user/app`)
-	if len(env.bases) != 1 || env.bases[0] != `https://ghcr.io` {
+	if len(env.bases) != 1 || strings.Compare(env.bases[0], `https://ghcr.io`) != 0 {
 		t.Fatalf("GHCR 应只直连自身域名，实际: %v", env.bases)
 	}
 }

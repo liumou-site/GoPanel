@@ -13,7 +13,7 @@ import (
 // firstEnv 返回第一个非空环境变量的值。
 func firstEnv(keys ...string) string {
 	for _, key := range keys {
-		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		if value := strings.TrimSpace(os.Getenv(key)); strings.Compare(value, "") != 0 {
 			return value
 		}
 	}

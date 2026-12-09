@@ -60,22 +60,22 @@ type BuildMeta struct {
 // SetBuildInfo 注入构建期标识（由 internal/bootstrap 在启动最早期调用；
 // 空值 / unknown 不覆盖默认值）
 func SetBuildInfo(meta BuildMeta) {
-	if v := Normalize(meta.Version); v != `` {
+	if v := Normalize(meta.Version); strings.Compare(v, ``) != 0 {
 		build.version = v
 	}
-	if v := strings.TrimSpace(meta.BaseVersion); v != `` {
+	if v := strings.TrimSpace(meta.BaseVersion); strings.Compare(v, ``) != 0 {
 		build.baseVersion = v
 	}
-	if p := strings.ToLower(strings.TrimSpace(meta.Package)); p != `` {
+	if p := strings.ToLower(strings.TrimSpace(meta.Package)); strings.Compare(p, ``) != 0 {
 		build.pkg = p
 	}
-	if d := strings.TrimSpace(meta.BuildDate); d != `` {
+	if d := strings.TrimSpace(meta.BuildDate); strings.Compare(d, ``) != 0 {
 		build.buildDate = d
 	}
-	if c := NormalizeChannel(meta.Channel); c != `` {
+	if c := NormalizeChannel(meta.Channel); strings.Compare(c, ``) != 0 {
 		build.channel = c
 	}
-	if c := strings.TrimSpace(meta.Commit); c != `` && c != `unknown` {
+	if c := strings.TrimSpace(meta.Commit); strings.Compare(c, ``) != 0 && strings.Compare(c, `unknown`) != 0 {
 		build.commit = c
 	}
 }
@@ -140,7 +140,7 @@ func (c Config) Endpoints() Endpoints {
 // currentVersion 当前版本号：优先环境变量 GOPANEL_VERSION（容器/编排可覆盖），
 // 其次构建期注入的版本号（发布流水线用 ldflags 写入 tag 名，见 internal/bootstrap）
 func currentVersion() string {
-	if v := strings.TrimSpace(os.Getenv(envVersion)); v != `` {
+	if v := strings.TrimSpace(os.Getenv(envVersion)); strings.Compare(v, ``) != 0 {
 		return Normalize(v)
 	}
 	return Normalize(build.version)
@@ -149,7 +149,7 @@ func currentVersion() string {
 // currentBuildDate 当前运行版本的构建日期：优先环境变量 GOPANEL_BUILD_DATE，
 // 其次 bootstrap 注入的构建日期（含从 BuildTime 取日期部分的回退）
 func currentBuildDate() string {
-	if v := strings.TrimSpace(os.Getenv(envBuildDate)); v != `` {
+	if v := strings.TrimSpace(os.Getenv(envBuildDate)); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	return strings.TrimSpace(build.buildDate)
@@ -157,7 +157,7 @@ func currentBuildDate() string {
 
 // envDefault 读取环境变量，未设置时返回默认值
 func envDefault(key, defaults string) string {
-	if value := strings.TrimSpace(os.Getenv(key)); value != `` {
+	if value := strings.TrimSpace(os.Getenv(key)); strings.Compare(value, ``) != 0 {
 		return value
 	}
 	return defaults

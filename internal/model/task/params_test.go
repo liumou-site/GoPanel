@@ -1,11 +1,14 @@
 package task
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestQueryRequestNormalize(t *testing.T) {
 	q := &QueryRequest{Id: " 1 ", Type: " backup ", Status: " done ", Keyword: "  x ", Page: -1, Size: 999}
 	q.Normalize()
-	if q.Id != "1" || q.Type != "backup" || q.Status != "done" || q.Keyword != "x" {
+	if strings.Compare(q.Id, "1") != 0 || strings.Compare(q.Type, "backup") != 0 || strings.Compare(q.Status, "done") != 0 || strings.Compare(q.Keyword, "x") != 0 {
 		t.Fatalf("筛选字段未去空白：%+v", q)
 	}
 	if q.Page != 1 || q.Size != 100 {
@@ -38,7 +41,7 @@ func TestTaskIsTerminalAndNormalizeLogs(t *testing.T) {
 	if !(&Task{Status: "done"}).IsTerminal() {
 		t.Error("非 running 状态应视为已结束")
 	}
-	if got := NormalizeLogs("  line1\nline2  "); got != "line1\nline2" {
+	if got := NormalizeLogs("  line1\nline2  "); strings.Compare(got, "line1\nline2") != 0 {
 		t.Fatalf("NormalizeLogs = %q", got)
 	}
 }

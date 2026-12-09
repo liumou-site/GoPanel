@@ -47,7 +47,7 @@ func TestSSHGuardianLogTargetIndependent(t *testing.T) {
 	if guard == main {
 		t.Fatal("SSH 守护日志与主日志不应共用同一写入器")
 	}
-	if guard.logPath != filepath.Join(dir, "ssh-guardian.log") {
+	if strings.Compare(guard.logPath, filepath.Join(dir, "ssh-guardian.log")) != 0 {
 		t.Fatalf("SSH 守护日志路径错误: %s", guard.logPath)
 	}
 }

@@ -26,7 +26,7 @@ func TransferParse(raw []byte) (*settingsdata.TransferDoc, error) {
 	if err := json.Unmarshal(raw, doc); err != nil {
 		return nil, fmt.Errorf(`配置文件不是合法的 JSON：%v`, err)
 	}
-	if doc.Kind != settingsdata.TransferKind {
+	if !strings.EqualFold(doc.Kind, settingsdata.TransferKind) {
 		return nil, fmt.Errorf(`不是本面板的配置包（kind=%q）`, doc.Kind)
 	}
 	if doc.Version != settingsdata.TransferVersion {
@@ -72,10 +72,10 @@ func TransferPreview(raw []byte) (*settingsdata.TransferPlan, error) {
 		case verr != nil:
 			row.Action = settingsdata.TransferActionSkip
 			row.Reason = `配置值不合法：` + verr.Error()
-		case skip != ``:
+		case strings.Compare(skip, ``) != 0:
 			row.Action = settingsdata.TransferActionSkip
 			row.Reason = skip
-		case row.Incoming == row.Current:
+		case strings.Compare(row.Incoming, row.Current) == 0:
 			row.Action = settingsdata.TransferActionSame
 			row.Reason = `与本机一致`
 		default:
@@ -118,7 +118,7 @@ func TransferApply(raw []byte, keys []string) (*settingsdata.TransferResult, err
 		if skip, verr := transferValidate(item.key, &doc.Settings); verr != nil {
 			result.Failed = append(result.Failed, transferFailure(item, verr.Error()))
 			continue
-		} else if skip != `` {
+		} else if strings.Compare(skip, ``) != 0 {
 			result.Failed = append(result.Failed, transferFailure(item, skip))
 			continue
 		}
@@ -147,7 +147,7 @@ func transferKeySet(keys []string) (map[string]bool, error) {
 	}
 	for _, raw := range keys {
 		key := strings.TrimSpace(raw)
-		if key == `` {
+		if strings.Compare(key, ``) == 0 {
 			continue
 		}
 		if !known[key] {

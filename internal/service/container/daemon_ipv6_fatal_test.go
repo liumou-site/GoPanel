@@ -12,6 +12,7 @@ package container
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -87,10 +88,10 @@ func TestWriteDockerIPv6KeepsStartable(t *testing.T) {
 func TestFixedCIDRv6ItemFlagsFatalCombo(t *testing.T) {
 	cfg := &DaemonConfig{IPv6: true}
 	it := fixedCIDRv6Item(cfg, daemonRuntimeFacts{available: true})
-	if it.Status != StatusPendingRestart {
+	if strings.Compare(it.Status, StatusPendingRestart) != 0 {
 		t.Fatalf("开 IPv6 却空池应提示待处理，实际 %s", it.Status)
 	}
-	if it.Note == `` {
+	if strings.Compare(it.Note, ``) == 0 {
 		t.Fatal("应给出可执行的说明（补地址池）")
 	}
 }
@@ -98,11 +99,11 @@ func TestFixedCIDRv6ItemFlagsFatalCombo(t *testing.T) {
 // TestIP6TablesItemFlagsMissingExperimental ip6tables 与 experimental 的组合要在界面上说明
 func TestIP6TablesItemFlagsMissingExperimental(t *testing.T) {
 	fatal := ip6tablesItem(&DaemonConfig{IPv6: true, IP6Tables: true})
-	if fatal.Status != StatusPendingRestart || fatal.Note == `` {
+	if strings.Compare(fatal.Status, StatusPendingRestart) != 0 || strings.Compare(fatal.Note, ``) == 0 {
 		t.Fatalf("缺 experimental 的 ip6tables 应提示风险: %+v", fatal)
 	}
 	ok := ip6tablesItem(&DaemonConfig{IPv6: true, IP6Tables: true, Experimental: true})
-	if ok.Status != StatusActive {
+	if strings.Compare(ok.Status, StatusActive) != 0 {
 		t.Fatalf("两者同时开启应为已生效: %+v", ok)
 	}
 }

@@ -62,7 +62,7 @@ func (s *Service) Write(p filedata.WriteParams) (*filedata.TargetResult, error) 
 	if err != nil {
 		return nil, err
 	}
-	if filedata.NormalizePath(p.Path) == `` {
+	if strings.Compare(filedata.NormalizePath(p.Path), ``) == 0 {
 		return nil, fmt.Errorf(`请指定文件名`)
 	}
 	if existing, statErr := os.Stat(abs); statErr == nil && existing.IsDir() {
@@ -87,7 +87,7 @@ func (s *Service) Mkdir(rel string) (*filedata.TargetResult, error) {
 		return nil, err
 	}
 	clean := filedata.NormalizePath(rel)
-	if clean == `` {
+	if strings.Compare(clean, ``) == 0 {
 		return nil, fmt.Errorf(`请指定目录名`)
 	}
 	if _, err := os.Stat(abs); err == nil {
@@ -109,7 +109,7 @@ func (s *Service) Create(rel string) (*filedata.TargetResult, error) {
 		return nil, err
 	}
 	clean := filedata.NormalizePath(rel)
-	if clean == `` {
+	if strings.Compare(clean, ``) == 0 {
 		return nil, fmt.Errorf(`请指定文件名`)
 	}
 	if _, err := os.Stat(abs); err == nil {
@@ -130,9 +130,9 @@ func (s *Service) Create(rel string) (*filedata.TargetResult, error) {
 func validateName(name string) error {
 	trimmed := strings.TrimSpace(name)
 	switch {
-	case trimmed == ``:
+	case strings.Compare(trimmed, ``) == 0:
 		return fmt.Errorf(`名称不能为空`)
-	case trimmed == `.` || trimmed == `..`:
+	case strings.Compare(trimmed, `.`) == 0 || strings.Compare(trimmed, `..`) == 0:
 		return fmt.Errorf(`非法名称`)
 	case strings.ContainsAny(trimmed, `/\`):
 		return fmt.Errorf(`名称中不能包含路径分隔符`)

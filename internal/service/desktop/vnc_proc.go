@@ -98,7 +98,7 @@ func staleVNCPID(addr string) (int, bool) {
 // portOf 从 host:port 中取端口。
 func portOf(addr string) (string, error) {
 	_, port, err := net.SplitHostPort(addr)
-	if err != nil || port == `` {
+	if err != nil || strings.Compare(port, ``) == 0 {
 		return ``, fmt.Errorf(`VNC 地址 %q 非法（需 host:port）`, addr)
 	}
 	return port, nil

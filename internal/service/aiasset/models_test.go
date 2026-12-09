@@ -11,10 +11,10 @@ import (
 // 防止有人为了省事把清单重新写回代码里。
 func TestFetchModelsFromOfficialAPI(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != `/v1/models` {
+		if strings.Compare(r.URL.Path, `/v1/models`) != 0 {
 			t.Fatalf(`应请求官方模型清单地址，实际：%s`, r.URL.Path)
 		}
-		if got := r.Header.Get(`Authorization`); got != `Bearer sk-test` {
+		if got := r.Header.Get(`Authorization`); strings.Compare(got, `Bearer sk-test`) != 0 {
 			t.Fatalf(`鉴权头有误：%s`, got)
 		}
 		_, _ = w.Write([]byte(`{"data":[{"id":"deepseek-chat"},{"id":" deepseek-chat "},{"id":"deepseek-reasoner"},{"id":""}]}`))
@@ -26,7 +26,7 @@ func TestFetchModelsFromOfficialAPI(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`拉取模型清单失败：%v`, err)
 	}
-	if len(models) != 2 || models[0] != `deepseek-chat` || models[1] != `deepseek-reasoner` {
+	if len(models) != 2 || strings.Compare(models[0], `deepseek-chat`) != 0 || strings.Compare(models[1], `deepseek-reasoner`) != 0 {
 		t.Fatalf(`模型清单应去重去空：%v`, models)
 	}
 }

@@ -160,7 +160,7 @@ func runAPIKeyCreate(args []string) int {
 	_, _ = fmt.Fprintf(os.Stdout, "  密钥：%s\n", key.Key)
 	_, _ = fmt.Fprintf(os.Stdout, "  权限：%s\n", formatPermissions(key.Permissions))
 	_, _ = fmt.Fprintf(os.Stdout, "  白名单：%s\n", strings.Join(key.Whitelist, ", "))
-	if key.Remark != "" {
+	if strings.Compare(key.Remark, "") != 0 {
 		_, _ = fmt.Fprintf(os.Stdout, "  备注：%s\n", key.Remark)
 	}
 	_, _ = fmt.Fprintf(os.Stdout, "\n调用示例（自签证书用 -k）：\n")
@@ -237,11 +237,11 @@ func apiBaseURL(confFlag string) string {
 // 默认取首个管理员的用户名；显式传值则原样保留（自动化可指定别的账号）。
 func resolveCreatedBy(value string) string {
 	value = strings.TrimSpace(value)
-	if value != "" {
+	if strings.Compare(value, "") != 0 {
 		return value
 	}
 	u, err := userrepo.New().FirstUser()
-	if err != nil || u == nil || u.Username == "" {
+	if err != nil || u == nil || strings.Compare(u.Username, "") == 0 {
 		return ""
 	}
 	return u.Username

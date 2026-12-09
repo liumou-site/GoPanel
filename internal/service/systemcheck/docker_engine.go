@@ -65,7 +65,7 @@ func dockerVersionItem(p *probe) *Item {
 // 主版本解析不出来才判「解析不出」。
 func parseEngineVersion(raw string) (int, int, bool) {
 	text := strings.TrimPrefix(strings.TrimSpace(raw), `v`)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return 0, 0, false
 	}
 	if idx := strings.IndexAny(text, `-+ `); idx >= 0 {

@@ -1,6 +1,7 @@
 package firewall
 
 import (
+	"strings"
 	"testing"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
@@ -24,7 +25,7 @@ func TestClassifySrcPort(t *testing.T) {
 		{"规则未跑且占用者未知仍算占用", false, unknownSocketOwner, true, firewalldata.SrcPortConflict},
 	}
 	for _, c := range cases {
-		if got := classifySrcPort(c.running, c.occupant, c.occupied); got != c.want {
+		if got := classifySrcPort(c.running, c.occupant, c.occupied); strings.Compare(got, c.want) != 0 {
 			t.Errorf("%s：classifySrcPort(%v,%q,%v) = %q，期望 %q",
 				c.name, c.running, c.occupant, c.occupied, got, c.want)
 		}
@@ -55,10 +56,10 @@ func TestPortBindingsOccupant(t *testing.T) {
 		`111`: `socat(pid 10)`,
 		`222`: `nginx(pid 20)`,
 	})
-	if desc, ok := b.occupant(`tcp`, `8080`); !ok || desc != `socat(pid 10)` {
+	if desc, ok := b.occupant(`tcp`, `8080`); !ok || strings.Compare(desc, `socat(pid 10)`) != 0 {
 		t.Fatalf("tcp/8080 应命中 socat，实际 %q (ok=%v)", desc, ok)
 	}
-	if desc, ok := b.occupant(`UDP`, `5353`); !ok || desc != `nginx(pid 20)` {
+	if desc, ok := b.occupant(`UDP`, `5353`); !ok || strings.Compare(desc, `nginx(pid 20)`) != 0 {
 		t.Fatalf("协议大小写不敏感：udp/5353 应命中 nginx，实际 %q (ok=%v)", desc, ok)
 	}
 	// 同端口不同协议不能串台（UDP 8080 没有监听）
@@ -89,7 +90,7 @@ func TestPortProbeCache(t *testing.T) {
 		t.Fatal("写入后应命中")
 	}
 	state, ok := c.get(`rule-1`)
-	if !ok || state.Status != firewalldata.SrcPortConflict || state.Occupant != `nginx(pid 88)` {
+	if !ok || strings.Compare(state.Status, firewalldata.SrcPortConflict) != 0 || strings.Compare(state.Occupant, `nginx(pid 88)`) != 0 {
 		t.Fatalf("读取结果不符：%+v (ok=%v)", state, ok)
 	}
 	c.drop(`rule-1`)

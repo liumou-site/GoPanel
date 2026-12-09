@@ -3,6 +3,7 @@ package container
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -27,7 +28,7 @@ func (h *Handler) InfraClean(c *gin.Context) {
 		response.BadRequest(c, "kind 参数不合法")
 		return
 	}
-	if kind == containersvc.CleanKindNetwork || kind == containersvc.CleanKindVolume {
+	if strings.Compare(kind, containersvc.CleanKindNetwork) == 0 || strings.Compare(kind, containersvc.CleanKindVolume) == 0 {
 		rows, degraded, err := h.svc.ListCleanInfraAggregated(kind, c.Query("engine"))
 		if err != nil {
 			_ = c.Error(err)

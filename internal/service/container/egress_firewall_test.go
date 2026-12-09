@@ -77,7 +77,7 @@ func readFakeFirewallLog(t *testing.T, path string) []string {
 		t.Fatalf(`读取防火墙调用日志失败: %v`, err)
 	}
 	text := strings.TrimSpace(string(body))
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return nil
 	}
 	return strings.Split(text, "\n")
@@ -159,7 +159,7 @@ func TestRemoveEgressRulesByOrdinal(t *testing.T) {
 		t.Fatalf(`应删除 2 条匹配规则，实际 %d: %v`, len(deletes), deletes)
 	}
 	for i := range want {
-		if deletes[i] != want[i] {
+		if strings.Compare(deletes[i], want[i]) != 0 {
 			t.Fatalf(`第 %d 次删除 = %q，期望 %q`, i+1, deletes[i], want[i])
 		}
 	}
@@ -193,7 +193,7 @@ func TestCleanupOrphanEgressRules(t *testing.T) {
 		t.Fatalf(`应删除 2 条孤儿规则，实际 %d: %v`, len(deletes), deletes)
 	}
 	for i := range want {
-		if deletes[i] != want[i] {
+		if strings.Compare(deletes[i], want[i]) != 0 {
 			t.Fatalf(`第 %d 次删除 = %q，期望 %q`, i+1, deletes[i], want[i])
 		}
 	}
@@ -312,7 +312,7 @@ func TestRemoveNetnsEgressRulesByOrdinal(t *testing.T) {
 		t.Fatalf(`应删除 2 条 netns 规则，实际 %d: %v`, len(deletes), deletes)
 	}
 	for i := range want {
-		if deletes[i] != want[i] {
+		if strings.Compare(deletes[i], want[i]) != 0 {
 			t.Fatalf(`第 %d 次 netns 删除 = %q，期望 %q`, i+1, deletes[i], want[i])
 		}
 	}

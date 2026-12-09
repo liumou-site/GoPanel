@@ -38,7 +38,7 @@ func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, 
 	if err != nil {
 		return ``, err
 	}
-	if installed.Status == taskdata.InstallTaskRunning {
+	if strings.Compare(installed.Status, taskdata.InstallTaskRunning) == 0 {
 		return ``, fmt.Errorf(`该应用已有安装 / 更新任务在执行，请等待完成后再更新`)
 	}
 	app, err := s.storeUpgradeApp(installed)
@@ -52,7 +52,7 @@ func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, 
 	// 版本口径严格区分：容器应用用镜像 tag / 摘要，源码 tag 只给二进制用
 	typ := storeVersionSourceType(app, spec, installed)
 	targetVersion := strings.TrimSpace(version)
-	if typ == StoreTypeDocker {
+	if strings.Compare(typ, StoreTypeDocker) == 0 {
 		// Docker 的两类更新：
 		//  1. 镜像摘要变化（滚动标签 dev/latest）→ 沿用安装记录版本，只重拉镜像；
 		//  2. 平台发布了新的镜像 tag（版本写死在 tag 里的应用，如 share-go）
@@ -60,7 +60,7 @@ func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, 
 		// 传来的版本必须在平台 tag 列表里且合法，防止任意字符串进入 .env / 镜像引用。
 		if !s.storeVersionInPlatformTags(app, spec, typ, targetVersion) {
 			targetVersion = strings.TrimSpace(installed.Version)
-			if targetVersion == `` {
+			if strings.Compare(targetVersion, ``) == 0 {
 				targetVersion = app.Version // 老记录缺版本时用注册版本兜底
 			}
 		}
@@ -83,7 +83,7 @@ func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, 
 	}
 	// docker：沿用现有编排文件。模板重新渲染会把用户改过的挂载路径 / 端口 /
 	// 自定义服务还原成默认值，与「仅替换主程序」相悖。
-	if typ == StoreTypeDocker {
+	if strings.Compare(typ, StoreTypeDocker) == 0 {
 		if compose, readErr := s.ReadInstalledCompose(installed.WorkDir); readErr == nil {
 			req.ComposeOverride = compose
 		}
@@ -96,7 +96,7 @@ func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, 
 func (s *StoreService) storeUpgradeApp(installed *storedata.Installed) (*storedata.App, error) {
 	repo := storeapprepo.New()
 	query := &storedata.AppQueryRequest{Ident: &installed.Ident}
-	if key := strings.TrimSpace(installed.RepoKey); key != `` {
+	if key := strings.TrimSpace(installed.RepoKey); strings.Compare(key, ``) != 0 {
 		query.RepoKey = &key
 		if app, err := repo.GetBy(query); err == nil && app != nil {
 			return app, nil
@@ -120,7 +120,7 @@ func storeUpgradeValues(spec *StoreAppSpec, installed *storedata.Installed) map[
 	recorded := storeInstalledVarMap(installed.Vars)
 	values := make(map[string]string, len(spec.Options))
 	for _, opt := range spec.Options {
-		if value, ok := recorded[opt.Key]; ok && value != `` {
+		if value, ok := recorded[opt.Key]; ok && strings.Compare(value, ``) != 0 {
 			values[opt.Key] = value
 		}
 	}
@@ -140,7 +140,7 @@ func storeUpgradeCustomOptions(spec *StoreAppSpec, values map[string]string) []s
 	var out []string
 	for _, opt := range spec.Options {
 		value, ok := values[opt.Key]
-		if !ok || value == `` || opt.Type != StoreOptionTypeSelect {
+		if !ok || strings.Compare(value, ``) == 0 || strings.Compare(opt.Type, StoreOptionTypeSelect) != 0 {
 			continue
 		}
 		if len(opt.Options) > 0 && !storeChoiceExists(opt.Options, value) {
@@ -155,14 +155,14 @@ func storeInstalledVarMap(raw string) map[string]string {
 	out := map[string]string{}
 	for _, line := range strings.Split(raw, "\n") {
 		line = strings.TrimSpace(line)
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		key, value, ok := strings.Cut(line, `=`)
 		if !ok {
 			continue
 		}
-		if key = strings.TrimSpace(key); key != `` {
+		if key = strings.TrimSpace(key); strings.Compare(key, ``) != 0 {
 			out[key] = value
 		}
 	}
@@ -181,7 +181,7 @@ func storeUpgradePreserved(tc *storeTaskContext, aiUuid, aiModel string) (uint, 
 	if err != nil || prev == nil {
 		return 0, aiUuid, aiModel
 	}
-	if aiUuid == `` {
+	if strings.Compare(aiUuid, ``) == 0 {
 		aiUuid, aiModel = prev.AIAccountUuid, prev.AIModel
 	}
 	return prev.InstalledAt, aiUuid, aiModel
@@ -193,7 +193,7 @@ func storeInstalledRunning(installed *storedata.Installed, typ string) bool {
 	if installed == nil {
 		return false
 	}
-	if typ == StoreTypeBinary {
+	if strings.Compare(typ, StoreTypeBinary) == 0 {
 		switch storeSystemdActive(safeStoreUnitName(installed.Ident)) {
 		case `running`, `starting`:
 			return true

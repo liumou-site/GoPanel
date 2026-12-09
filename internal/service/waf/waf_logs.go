@@ -123,7 +123,7 @@ func parseAuditLog(content string) []wafdata.WafLogItem {
 	byID := map[string]map[string]string{}
 	order := []string{}
 	for _, seg := range segments {
-		if seg.part == `Z` {
+		if strings.Compare(seg.part, `Z`) == 0 {
 			continue // 结束标记不承载内容
 		}
 		if _, ok := byID[seg.id]; !ok {
@@ -145,7 +145,7 @@ func parseAuditLog(content string) []wafdata.WafLogItem {
 		item.Time = timeOf(id)
 		item.Messages = messagesOf(parts[`K`])
 		item.Action = actionOf(parts[`K`])
-		if item.Method == `` && item.Messages == nil {
+		if strings.Compare(item.Method, ``) == 0 && item.Messages == nil {
 			continue // 非事务内容（如目录索引）跳过
 		}
 		items = append(items, item)
@@ -157,7 +157,7 @@ func parseAuditLog(content string) []wafdata.WafLogItem {
 func clientIPOf(part string) string {
 	for _, header := range []string{`X-Real-IP`, `X-Forwarded-For`, `Client-IP`} {
 		line := headerLine(part, header)
-		if line != `` {
+		if strings.Compare(line, ``) != 0 {
 			return strings.TrimSpace(line)
 		}
 	}
@@ -182,7 +182,7 @@ func messagesOf(part string) []string {
 	seen := map[string]struct{}{}
 	for _, m := range matches {
 		msg := strings.TrimSpace(m[1])
-		if msg == `` {
+		if strings.Compare(msg, ``) == 0 {
 			continue
 		}
 		if _, ok := seen[msg]; ok {

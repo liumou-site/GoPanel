@@ -12,7 +12,7 @@ import (
 // 读取失败按「全关」处理——权限开关宁可误关，不可误开。
 func (s *Service) ToolSettings() aidata.ToolSettings {
 	raw, ok, err := kvrepo.New().GetValue(aidata.ToolKVType, aidata.ToolKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return aidata.ToolSettings{}
 	}
 	st := aidata.ToolSettings{}

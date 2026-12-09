@@ -69,11 +69,11 @@ func (s *StoreService) storeUpgradeInfoFor(p storeUpgradeInfoParams) storeUpgrad
 	newer := storeNewerUpgradeTag(tags, current)
 	// 只有拿到真实平台数据（Source 非空）才敢说「已是最新」；清单 version 兜底
 	// 不代表平台最新版本，不能给「已是最新」标签，否则会误导用户。
-	hasPlatformData := tags != nil && strings.TrimSpace(tags.Source) != ``
-	isLatest := hasPlatformData && latest != `` && isStoreVersionTag(current) &&
-		!StoreVersionNewer(latest, current) && newer == ``
+	hasPlatformData := tags != nil && strings.Compare(strings.TrimSpace(tags.Source), ``) != 0
+	isLatest := hasPlatformData && strings.Compare(latest, ``) != 0 && isStoreVersionTag(current) &&
+		!StoreVersionNewer(latest, current) && strings.Compare(newer, ``) == 0
 
-	if typ == StoreTypeDocker {
+	if strings.Compare(typ, StoreTypeDocker) == 0 {
 		status := s.storeDockerAppUpdateStatus(p.App, p.Installed, p.Wait)
 		// 摘要变化是 Docker 更新主口径；镜像 tag 写死版本的应用同 tag 远端摘要不变，
 		// 只能靠平台新 tag 才能发现新版本 —— 两者任一命中即提示更新。
@@ -84,13 +84,13 @@ func (s *StoreService) storeUpgradeInfoFor(p storeUpgradeInfoParams) storeUpgrad
 		}
 		// 只认镜像仓库实际 tag：源码 Git tag（Source=git）绝不参与 Docker 版本判定，
 		// 否则「镜像没更新但源码发了新版」会误报。
-		if newer != `` && tags != nil && tags.Source == storeTagSourceRegistry {
+		if strings.Compare(newer, ``) != 0 && tags != nil && strings.Compare(tags.Source, storeTagSourceRegistry) == 0 {
 			return storeUpgradeInfo{Mode: `tag`, Upgradable: true, TargetTag: newer, LatestVersion: latest}
 		}
 		return storeUpgradeInfo{Mode: `image`, Warning: status.Warning, LatestVersion: latest, IsLatest: isLatest}
 	}
 
-	if newer != `` {
+	if strings.Compare(newer, ``) != 0 {
 		return storeUpgradeInfo{Mode: `tag`, Upgradable: true, TargetTag: newer, LatestVersion: latest}
 	}
 	return storeUpgradeInfo{Mode: `tag`, LatestVersion: latest, IsLatest: isLatest}

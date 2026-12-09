@@ -88,7 +88,7 @@ var containerNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 // validContainerName 容器名合法性校验，create 与桥端点 rename 共用
 // （纵深防御：unix socket 桥可被本机进程直调，不能只依赖上层 handler 校验）。
 func validContainerName(name string) bool {
-	return name != `` && len(name) <= containerNameMaxLen && containerNamePattern.MatchString(name)
+	return strings.Compare(name, ``) != 0 && len(name) <= containerNameMaxLen && containerNamePattern.MatchString(name)
 }
 
 // normalized 返回补齐默认值后的参数副本。
@@ -96,7 +96,7 @@ func (o CreateContainerOptions) normalized() CreateContainerOptions {
 	out := o
 	out.Name = strings.TrimSpace(out.Name)
 	out.Hostname = strings.TrimSpace(out.Hostname)
-	if out.Hostname == `` {
+	if strings.Compare(out.Hostname, ``) == 0 {
 		out.Hostname = out.Name
 	}
 	out.Cores = evenOr(out.Cores, defaultCores)
@@ -108,7 +108,7 @@ func (o CreateContainerOptions) normalized() CreateContainerOptions {
 	}
 	nw.Bridge = strings.TrimSpace(nw.Bridge)
 	nw.Mode = strings.ToLower(strings.TrimSpace(nw.Mode))
-	if nw.Mode == `` {
+	if strings.Compare(nw.Mode, ``) == 0 {
 		nw.Mode = NetModeDHCP
 	}
 	nw.IP = strings.TrimSpace(nw.IP)
@@ -148,7 +148,7 @@ func (o CreateContainerOptions) validate() error {
 			return err
 		}
 	}
-	if o.Nameserver != `` && net.ParseIP(strings.TrimSpace(o.Nameserver)) == nil {
+	if strings.Compare(o.Nameserver, ``) != 0 && net.ParseIP(strings.TrimSpace(o.Nameserver)) == nil {
 		return fmt.Errorf(`DNS 服务器 %q 不是合法 IP`, o.Nameserver)
 	}
 	return nil
@@ -159,11 +159,11 @@ func validateNetwork(nw *NetworkOptions) error {
 	case NetModeNone:
 		return nil
 	case NetModeDHCP:
-		if nw.Gateway != `` || nw.IP != `` {
+		if strings.Compare(nw.Gateway, ``) != 0 || strings.Compare(nw.IP, ``) != 0 {
 			return fmt.Errorf(`DHCP 模式不能指定静态 IP 或网关`)
 		}
 	case NetModeStatic:
-		if nw.IP == `` || nw.Gateway == `` {
+		if strings.Compare(nw.IP, ``) == 0 || strings.Compare(nw.Gateway, ``) == 0 {
 			return fmt.Errorf(`静态地址模式必须同时填写 IP 与网关`)
 		}
 		ip, _, err := net.ParseCIDR(strings.TrimSpace(nw.IP))
@@ -182,7 +182,7 @@ func validateNetwork(nw *NetworkOptions) error {
 	if nw.MTU < 0 || (nw.MTU > 0 && nw.MTU < 576) {
 		return fmt.Errorf(`MTU %d 非法（须 >= 576 或留空）`, nw.MTU)
 	}
-	if nw.MAC != `` {
+	if strings.Compare(nw.MAC, ``) != 0 {
 		if _, err := net.ParseMAC(nw.MAC); err != nil {
 			return fmt.Errorf(`MAC 地址 %q 非法`, nw.MAC)
 		}

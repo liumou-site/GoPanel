@@ -42,7 +42,7 @@ func TestSetExtraRoots(t *testing.T) {
 	if len(roots) != 3 {
 		t.Fatalf("Roots() = %v（%d 项）, want 主根 + 附加 + 相对转绝对 共 3 项", roots, len(roots))
 	}
-	if roots[0] != filepath.Clean(main) {
+	if strings.Compare(roots[0], filepath.Clean(main)) != 0 {
 		t.Errorf("主根应在前: %v", roots)
 	}
 	if len(ExtraRoots()) != 2 {
@@ -52,16 +52,16 @@ func TestSetExtraRoots(t *testing.T) {
 
 // 绝对路径落在主根或附加根内时可解析；之外拒绝。
 func TestResolveAbsPath(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("依赖 POSIX 绝对路径与符号链接语义（目标环境 Linux），Windows 下跳过")
 	}
 	svc, mainRoot, extraRoot := setupMultiRoot(t)
 	// 主根内（相对形态语义不变）
-	if abs, err := svc.Resolve(`app`); err != nil || abs == `` {
+	if abs, err := svc.Resolve(`app`); err != nil || strings.Compare(abs, ``) == 0 {
 		t.Fatalf("相对路径解析失败: %v", err)
 	}
 	// 附加根内绝对路径
-	if abs, err := svc.Resolve(filepath.Join(extraRoot, `app`)); err != nil || abs == `` {
+	if abs, err := svc.Resolve(filepath.Join(extraRoot, `app`)); err != nil || strings.Compare(abs, ``) == 0 {
 		t.Fatalf("附加根内绝对路径应可解析: %v", err)
 	}
 	// 边界外绝对路径
@@ -77,16 +77,16 @@ func TestResolveAbsPath(t *testing.T) {
 
 // Locate：主根内返回相对路径；附加根内返回绝对路径；外部报错。
 func TestLocateMultiRoot(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("依赖 POSIX 绝对路径与符号链接语义（目标环境 Linux），Windows 下跳过")
 	}
 	svc, _, extraRoot := setupMultiRoot(t)
 	inMain := filepath.Join(Root(), `cfg`)
-	if rel, err := svc.Locate(inMain); err != nil || rel != `cfg` {
+	if rel, err := svc.Locate(inMain); err != nil || strings.Compare(rel, `cfg`) != 0 {
 		t.Fatalf("主根内应返回相对路径: rel=%q err=%v", rel, err)
 	}
 	inExtra := filepath.Join(extraRoot, `app`)
-	if got, err := svc.Locate(inExtra); err != nil || got != inExtra {
+	if got, err := svc.Locate(inExtra); err != nil || strings.Compare(got, inExtra) != 0 {
 		t.Fatalf("附加根内应返回绝对路径: got=%q want=%q err=%v", got, inExtra, err)
 	}
 	if _, err := svc.Locate(t.TempDir()); err == nil {
@@ -104,7 +104,7 @@ func TestLocateMultiRoot(t *testing.T) {
 
 // 列表对附加根内目录的浏览：path / parent / 条目路径保持绝对形态。
 func TestListAbsPathShape(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("依赖 POSIX 绝对路径与符号链接语义（目标环境 Linux），Windows 下跳过")
 	}
 	svc, _, extraRoot := setupMultiRoot(t)
@@ -116,20 +116,20 @@ func TestListAbsPathShape(t *testing.T) {
 	if err != nil {
 		t.Fatalf("浏览附加根内目录失败: %v", err)
 	}
-	if view.Path != appDir {
+	if strings.Compare(view.Path, appDir) != 0 {
 		t.Errorf("view.Path = %q, want 绝对形态 %q", view.Path, appDir)
 	}
-	if view.Parent != extraRoot {
+	if strings.Compare(view.Parent, extraRoot) != 0 {
 		t.Errorf("view.Parent = %q, want %q", view.Parent, extraRoot)
 	}
-	if len(view.Entries) != 1 || view.Entries[0].Path != filedata.JoinPath(appDir, `compose.yaml`) {
+	if len(view.Entries) != 1 || strings.Compare(view.Entries[0].Path, filedata.JoinPath(appDir, `compose.yaml`)) != 0 {
 		t.Errorf("条目路径应保持绝对形态: %+v", view.Entries)
 	}
 }
 
 // 写保护对绝对路径同样生效（配置文件保护不受根形态影响）。
 func TestResolveForWriteAbsPath(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("依赖 POSIX 绝对路径与符号链接语义（目标环境 Linux），Windows 下跳过")
 	}
 	base := t.TempDir()

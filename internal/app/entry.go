@@ -51,7 +51,7 @@ type entryOptions struct {
 // entryOptionsOf 合并命令行与环境变量来源（命令行优先，环境变量兜底）。
 func entryOptionsOf(cli Options, env entryOptions) entryOptions {
 	base := cli.BaseURL
-	if base == "" {
+	if strings.Compare(base, "") == 0 {
 		base = env.base
 	}
 	return entryOptions{
@@ -159,7 +159,7 @@ func safeEntryForCLI(reset bool) (safesvc.SafeEntryInfo, error) {
 // 协议头跟随 [server] tls_enable（与安装完成提示 accessurl.go 同口径）：
 // 面板端口直出 HTTPS 时打印成 http:// 等于给了一条点不进去的地址。
 func resolveBaseURLs(cfg *config.Config, explicit string) []string {
-	if explicit != "" {
+	if strings.Compare(explicit, "") != 0 {
 		return []string{withScheme(explicit)}
 	}
 	port := config.DefaultPort
@@ -192,7 +192,7 @@ func withScheme(value string) string {
 
 // hostnameOrLoopback 本机主机名（不可用时回退 127.0.0.1）
 func hostnameOrLoopback() string {
-	if name, err := os.Hostname(); err == nil && strings.TrimSpace(name) != "" {
+	if name, err := os.Hostname(); err == nil && strings.Compare(strings.TrimSpace(name), "") != 0 {
 		return strings.TrimSpace(name)
 	}
 	return "127.0.0.1"
@@ -207,7 +207,7 @@ func printEntry(out io.Writer, info safesvc.SafeEntryInfo, baseURLs []string) {
 	if len(baseURLs) == 0 {
 		baseURLs = []string{netaddr.HostBaseURL("", config.DefaultPort)}
 	}
-	if !info.Enabled || info.Path == "" {
+	if !info.Enabled || strings.Compare(info.Path, "") == 0 {
 		_, _ = fmt.Fprintln(out, "安全入口未启用：登录页为常规地址，直接访问端口根路径即可")
 		for _, base := range baseURLs {
 			_, _ = fmt.Fprintf(out, "登录地址: %s/login\n", base)

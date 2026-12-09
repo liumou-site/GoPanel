@@ -42,22 +42,22 @@ func (s *StoreService) fillInstalledVersionInfo(view *storedata.InstalledView, a
 	view.CurrentVersion = current
 	view.CurrentVersionSource = `record`
 	viewType := storeInstalledViewType(view, app)
-	if viewType == StoreTypeBinary && spec != nil && spec.Binary != nil {
+	if strings.Compare(viewType, StoreTypeBinary) == 0 && spec != nil && spec.Binary != nil {
 		if probe, ok := storeBinaryProbeVersion(view.WorkDir, spec.Binary.BinaryPath, spec.Binary.VersionArg); ok {
 			current = probe
 			view.CurrentVersion = probe
 			view.CurrentVersionSource = `probe`
 		}
 	}
-	if viewType == StoreTypePackage && spec != nil && spec.Package != nil {
+	if strings.Compare(viewType, StoreTypePackage) == 0 && spec != nil && spec.Package != nil {
 		meta := storePackageReadMeta(view.WorkDir)
-		if meta.Name == `` {
+		if strings.Compare(meta.Name, ``) == 0 {
 			meta.Name = spec.Package.Name
 		}
-		if meta.Format == `` {
+		if strings.Compare(meta.Format, ``) == 0 {
 			meta.Format, _ = storePackageSelectFormat(spec.Package.Types)
 		}
-		if probe := storePackageCurrentVersion(meta.Format, meta.Name); probe != `` {
+		if probe := storePackageCurrentVersion(meta.Format, meta.Name); strings.Compare(probe, ``) != 0 {
 			current = probe
 			view.CurrentVersion = probe
 			view.CurrentVersionSource = `probe`
@@ -72,7 +72,7 @@ func (s *StoreService) fillInstalledVersionInfo(view *storedata.InstalledView, a
 	view.Upgradable = info.Upgradable
 	view.LatestVersion = info.LatestVersion
 	view.IsLatest = info.IsLatest
-	if info.Mode == `image` {
+	if strings.Compare(info.Mode, `image`) == 0 {
 		view.ImageRef = info.ImageRef
 		view.CurrentImageDigest = info.CurrentImageDigest
 		view.TargetImageDigest = info.TargetImageDigest
@@ -89,7 +89,7 @@ func (s *StoreService) fillInstalledVersionInfo(view *storedata.InstalledView, a
 // storeInstalledViewType 视图的部署类型：安装记录固化值优先，旧记录为空时取应用描述
 func storeInstalledViewType(view *storedata.InstalledView, app *storedata.App) string {
 	if view != nil {
-		if typ := strings.TrimSpace(view.Type); typ != `` {
+		if typ := strings.TrimSpace(view.Type); strings.Compare(typ, ``) != 0 {
 			return typ
 		}
 	}

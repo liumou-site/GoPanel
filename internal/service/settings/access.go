@@ -60,7 +60,7 @@ func AccessGet() settingsdata.AccessSettings {
 // loadAccessSettings 从 KV 读取配置；无记录 / 解析失败回退默认值。
 func loadAccessSettings() *settingsdata.AccessSettings {
 	raw, ok, err := kvrepo.New().GetValue(accessKVType, accessKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return defaultAccessSettings()
 	}
 	cfg := defaultAccessSettings()
@@ -102,7 +102,7 @@ func NormalizeAccessAddress(raw string) string {
 // 仅接受「协议 + 主机[:端口]」，不允许携带路径 / 查询参数；拒绝控制字符。
 func ValidateAccessAddress(raw string) (string, error) {
 	addr := NormalizeAccessAddress(raw)
-	if addr == `` {
+	if strings.Compare(addr, ``) == 0 {
 		return ``, nil
 	}
 	if len(addr) > MaxAccessAddressLen {
@@ -112,10 +112,10 @@ func ValidateAccessAddress(raw string) (string, error) {
 		return ``, fmt.Errorf(`访问地址不能包含空白或控制字符`)
 	}
 	parsed, err := url.Parse(withAccessScheme(addr))
-	if err != nil || parsed.Hostname() == `` {
+	if err != nil || strings.Compare(parsed.Hostname(), ``) == 0 {
 		return ``, fmt.Errorf(`访问地址缺少主机名（如 http://192.168.1.10:12395 或 https://panel.example.com）`)
 	}
-	if (parsed.Path != `` && parsed.Path != `/`) || parsed.RawQuery != `` || parsed.Fragment != `` {
+	if (strings.Compare(parsed.Path, ``) != 0 && strings.Compare(parsed.Path, `/`) != 0) || strings.Compare(parsed.RawQuery, ``) != 0 || strings.Compare(parsed.Fragment, ``) != 0 {
 		return ``, fmt.Errorf(`访问地址只需填写协议与主机（不要带路径），如 http://192.168.1.10:12395`)
 	}
 	return addr, nil

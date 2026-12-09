@@ -47,11 +47,11 @@ func TestTimezonePattern(t *testing.T) {
 // TestSplitNTPHost NTP 服务器地址解析：默认端口、显式端口、IPv6、非法输入。
 func TestSplitNTPHost(t *testing.T) {
 	host, port, err := splitNTPHost(`ntp.aliyun.com`)
-	if err != nil || host != `ntp.aliyun.com` || port != `123` {
+	if err != nil || strings.Compare(host, `ntp.aliyun.com`) != 0 || strings.Compare(port, `123`) != 0 {
 		t.Fatalf("默认端口解析异常: %s %s %v", host, port, err)
 	}
 	host, port, err = splitNTPHost(`time.example.com:1113`)
-	if err != nil || host != `time.example.com` || port != `1113` {
+	if err != nil || strings.Compare(host, `time.example.com`) != 0 || strings.Compare(port, `1113`) != 0 {
 		t.Fatalf("显式端口解析异常: %s %s %v", host, port, err)
 	}
 	for _, bad := range []string{``, `a b`, `host:0`, `host:99999`, `host:name`} {
@@ -93,7 +93,7 @@ func TestTimezoneList(t *testing.T) {
 	if len(zones) == 0 {
 		t.Fatalf("时区列表不应为空")
 	}
-	if zones[0] != `Asia/Shanghai` {
+	if strings.Compare(zones[0], `Asia/Shanghai`) != 0 {
 		t.Fatalf("首个时区应为 Asia/Shanghai，实际 %s", zones[0])
 	}
 	for _, tz := range zones {

@@ -57,7 +57,7 @@ func applyConfigDefaults(v *viper.Viper) {
 // 优先级（高 → 低）：GOPANEL_ 前缀环境变量 > 通用前缀环境变量（DB_*）
 // > 配置文件 > 内置默认值。
 func Load(path string) (*Config, error) {
-	if path == "" {
+	if strings.Compare(path, "") == 0 {
 		path = DefaultConfigFile
 	}
 	v := viper.New()

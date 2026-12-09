@@ -96,7 +96,7 @@ func defaultPaths() map[string]string {
 // 自定义了 caddy 配置目录时以其为准，否则回退 data/caddy
 // （该目录是面板自身的同步目录，不属于系统 caddy 安装目录）。
 func LocalConfigDir() string {
-	if custom := CustomPath(ServerKindCaddy, PathKindConfig); custom != `` {
+	if custom := CustomPath(ServerKindCaddy, PathKindConfig); strings.Compare(custom, ``) != 0 {
 		return custom
 	}
 	return filepath.Join(`data`, `caddy`)
@@ -107,7 +107,7 @@ func LocalConfigDir() string {
 // 未给出（或无法识别）时按文件名特征归类（*.conf → nginx，其余 → caddy）。
 func EffectiveConfigDir(serverKind, fileName string) string {
 	kind := strings.ToLower(strings.TrimSpace(serverKind))
-	if !isNginxFamily(kind) && kind != ServerKindCaddy {
+	if !isNginxFamily(kind) && !strings.EqualFold(kind, ServerKindCaddy) {
 		kind = classifyByFileName(fileName)
 	}
 	switch kind {
@@ -155,7 +155,7 @@ func SaveConfigPaths(paths map[string]string, autoDetect *bool) error {
 			continue // 忽略未知键，避免脏数据污染配置
 		}
 		trimmed := strings.TrimSpace(value)
-		if trimmed == `` {
+		if strings.Compare(trimmed, ``) == 0 {
 			delete(next.Paths, normalized)
 			continue
 		}
@@ -174,7 +174,7 @@ func ResetConfigPaths() error {
 
 // EnsureDir 确保目录存在（自定义路径需要时可自动创建）
 func EnsureDir(dir string) error {
-	if strings.TrimSpace(dir) == `` {
+	if strings.Compare(strings.TrimSpace(dir), ``) == 0 {
 		return nil
 	}
 	return os.MkdirAll(dir, 0o750)
@@ -182,7 +182,7 @@ func EnsureDir(dir string) error {
 
 // pathExists 判断路径是否存在（配置文件候选既可能是文件也可能是目录）
 func PathExists(path string) bool {
-	if strings.TrimSpace(path) == `` {
+	if strings.Compare(strings.TrimSpace(path), ``) == 0 {
 		return false
 	}
 	_, err := os.Stat(path)

@@ -9,6 +9,8 @@
 package upgrade
 
 import (
+	"strings"
+
 	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
 
 	"crypto/sha256"
@@ -54,7 +56,7 @@ func ApplyPendingAndRestart() bool {
 // 替换是 rename，事后 /proc/self/exe 会跟随旧 inode 指向备份文件，不可再解析。
 func applyPending() (string, bool) {
 	target := ExecutablePath()
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		return ``, false
 	}
 	pending := pendingFilePath()

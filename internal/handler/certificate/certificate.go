@@ -70,7 +70,7 @@ func (h *Handler) Index(c *gin.Context) {
 		Page:    atoi(c, "page"),
 		Size:    atoi(c, "size"),
 	}
-	if source := strings.TrimSpace(c.Query("source")); source != `` {
+	if source := strings.TrimSpace(c.Query("source")); strings.Compare(source, ``) != 0 {
 		query.Source = &source
 	}
 	rows, total, err := h.svc.List(query)

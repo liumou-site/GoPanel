@@ -31,7 +31,7 @@ func TestSplitPasswordSpec(t *testing.T) {
 	}
 	for _, c := range cases {
 		user, pass := splitPasswordSpec(c.spec)
-		if user != c.wantUser || pass != c.wantPassword {
+		if strings.Compare(user, c.wantUser) != 0 || strings.Compare(pass, c.wantPassword) != 0 {
 			t.Errorf("splitPasswordSpec(%q) = (%q, %q), want (%q, %q)", c.spec, user, pass, c.wantUser, c.wantPassword)
 		}
 	}
@@ -41,28 +41,28 @@ func TestPasswordOptionsOf(t *testing.T) {
 	t.Run("命令行值优先", func(t *testing.T) {
 		t.Setenv("GOPANEL_RESET_PASSWORD", "FromEnv123a")
 		got := passwordOptionsOf(Options{ResetPW: true, ResetPWValue: "FromCLI123a"})
-		if got.spec != "FromCLI123a" {
+		if strings.Compare(got.spec, "FromCLI123a") != 0 {
 			t.Fatalf("spec = %q, want FromCLI123a", got.spec)
 		}
 	})
 	t.Run("环境变量兜底", func(t *testing.T) {
 		t.Setenv("GOPANEL_RESET_PASSWORD", "FromEnv123a")
 		got := passwordOptionsOf(Options{ResetPW: true})
-		if got.spec != "FromEnv123a" {
+		if strings.Compare(got.spec, "FromEnv123a") != 0 {
 			t.Fatalf("spec = %q, want FromEnv123a", got.spec)
 		}
 	})
 	t.Run("环境变量为布尔值时随机生成", func(t *testing.T) {
 		t.Setenv("GOPANEL_RESET_PASSWORD", "1")
 		got := passwordOptionsOf(Options{})
-		if got.spec != "" {
+		if strings.Compare(got.spec, "") != 0 {
 			t.Fatalf("spec = %q, want 空（随机）", got.spec)
 		}
 	})
 	t.Run("无任何来源", func(t *testing.T) {
 		t.Setenv("GOPANEL_RESET_PASSWORD", "")
 		got := passwordOptionsOf(Options{})
-		if got.spec != "" {
+		if strings.Compare(got.spec, "") != 0 {
 			t.Fatalf("spec = %q, want 空（随机）", got.spec)
 		}
 	})

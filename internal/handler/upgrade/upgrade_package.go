@@ -22,7 +22,7 @@ import (
 // 未登录请求暴露，而本响应必然来自已鉴权的管理员，可以捎带。
 func safeEntryLoginURL() string {
 	info := safesvc.SafeEntry.Info()
-	if !info.Enabled || info.LoginURL == `` {
+	if !info.Enabled || strings.Compare(info.LoginURL, ``) == 0 {
 		return ``
 	}
 	return info.LoginURL
@@ -77,7 +77,7 @@ func (h *Handler) Upload(c *gin.Context) {
 // readUploadChecksum 读取上传请求里的摘要凭据：表单文本 checksum 优先，
 // 其次 checksum_file 附件（用户手上有的是发布页的 SHA256SUMS 文件）。
 func readUploadChecksum(c *gin.Context) (upgrade.UploadChecksum, error) {
-	if text := strings.TrimSpace(c.PostForm(`checksum`)); text != `` {
+	if text := strings.TrimSpace(c.PostForm(`checksum`)); strings.Compare(text, ``) != 0 {
 		return upgrade.UploadChecksum{Sums: text, AssetName: strings.TrimSpace(c.PostForm(`checksum_name`))}, nil
 	}
 	fileHeader, err := c.FormFile(`checksum_file`)
@@ -150,7 +150,7 @@ func (h *Handler) Restart(c *gin.Context) {
 // @Failure 400 {object} response.Body "确认信息不符或当前平台不支持自重启"
 // @Router /upgrade/service_restart [post]
 func (h *Handler) ServiceRestart(c *gin.Context) {
-	if strings.TrimSpace(c.Query("confirm")) != `重启` {
+	if strings.Compare(strings.TrimSpace(c.Query("confirm")), `重启`) != 0 {
 		response.BadRequest(c, "二次确认信息不符，请输入「重启」")
 		return
 	}

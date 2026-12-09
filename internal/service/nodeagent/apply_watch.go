@@ -11,6 +11,7 @@
 package nodeagent
 
 import (
+	"strings"
 	"time"
 
 	"go.uber.org/zap"
@@ -36,7 +37,7 @@ func (s *Service) StartApplyWatcher() {
 func (s *Service) applyWatchLoop() {
 	for {
 		time.Sleep(applyPollInterval)
-		if s.kvString(nodeagentdata.KVKeyApplyUuid) == `` {
+		if strings.Compare(s.kvString(nodeagentdata.KVKeyApplyUuid), ``) == 0 {
 			continue // 没有进行中的申请：待机
 		}
 		state, err := s.RefreshApply()

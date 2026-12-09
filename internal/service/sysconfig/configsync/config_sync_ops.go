@@ -1,6 +1,8 @@
 package configsync
 
 import (
+	"strings"
+
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
@@ -57,7 +59,7 @@ func (s *ConfigSyncService) importSite(site ParsedSite) error {
 // SSL 证书、负载均衡策略与启用状态。
 func (s *ConfigSyncService) renderProxy(proxy *proxydata.ReverseProxy) (string, error) {
 	// 反向代理 / 子网站需要上游 dial；静态网站与四层代理不绑定上游
-	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
+	if strings.Compare(proxy.Type, proxydata.SiteTypeReverse) == 0 || strings.Compare(proxy.Type, proxydata.SiteTypeSub) == 0 {
 		dials, err := s.proxyDials(proxy)
 		if err != nil {
 			return ``, err

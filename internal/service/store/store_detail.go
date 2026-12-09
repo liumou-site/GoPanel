@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
@@ -45,7 +46,7 @@ func (s *StoreService) InstalledDetail(id uint) (*StoreInstalledDetail, error) {
 	}
 	detail := &StoreInstalledDetail{Record: record, WorkDirAbs: absStorePath(record.WorkDir)}
 	detail.RepoRawURL = s.installedRepoRawURL(record)
-	if storeInstalledType(record) == StoreTypeBinary {
+	if strings.Compare(storeInstalledType(record), StoreTypeBinary) == 0 {
 		data, readErr := os.ReadFile(storeBinaryUnitFile(record.Ident))
 		if readErr != nil {
 			detail.Missing = true
@@ -54,7 +55,7 @@ func (s *StoreService) InstalledDetail(id uint) (*StoreInstalledDetail, error) {
 		detail.Compose = string(data)
 		return detail, nil
 	}
-	if storeInstalledType(record) == StoreTypePackage {
+	if strings.Compare(storeInstalledType(record), StoreTypePackage) == 0 {
 		meta := storePackageReadMeta(record.WorkDir)
 		detail.Compose = fmt.Sprintf("# 原生包应用\n# 包名：%s\n# 格式：%s\n# 服务：%s（由安装包自带，面板不管理单元文件）\n",
 			meta.Name, meta.Format, storePackageUnit(meta.Service))
@@ -79,7 +80,7 @@ func (s *StoreService) InstalledDetail(id uint) (*StoreInstalledDetail, error) {
 
 // installedRepoRawURL 按安装记录反查应用描述文件地址（查不到返回空串，不阻断详情）
 func (s *StoreService) installedRepoRawURL(record *storedata.Installed) string {
-	if record == nil || record.Ident == `` || record.RepoKey == `` {
+	if record == nil || strings.Compare(record.Ident, ``) == 0 || strings.Compare(record.RepoKey, ``) == 0 {
 		return ``
 	}
 	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{

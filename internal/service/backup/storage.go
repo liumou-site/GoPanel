@@ -7,6 +7,7 @@ package backup
 import (
 	"context"
 	"path"
+	"strings"
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 	"cnb.cool/liumou178/GoPanel/internal/secret"
@@ -57,7 +58,7 @@ func NewStorage(acc *backupdata.BackupAccount) (Storage, error) {
 
 // localAccountRoot 本地账号的落盘根目录（未配置时回退默认备份根）。
 func localAccountRoot(rootPath string) string {
-	if p := trimSlash(rootPath); p != `` {
+	if p := trimSlash(rootPath); strings.Compare(p, ``) != 0 {
 		return p
 	}
 	return backupRoot()

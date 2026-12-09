@@ -33,7 +33,7 @@ type Info struct {
 // 真正的注入目标是下面的 buildVersion / buildCommit / buildTime / buildDate /
 // buildPackage 包级变量。
 var build = Info{
-	Version:   "0.13.5",
+	Version:   "0.13.7",
 	Commit:    "unknown",
 	BuildTime: "unknown",
 	BuildDate: "unknown",
@@ -46,7 +46,7 @@ var build = Info{
 // 「字面量初始化的字符串变量」，写成 `buildVersion = build.Version` 一样会被忽略。
 // 因此默认值写死在此，与上面的 build 结构体保持一致（build 仍是 gvt 锚点）。
 var (
-	buildVersion = "0.13.5"
+	buildVersion = "0.13.7"
 	buildCommit  = "unknown"
 	buildTime    = "unknown"
 	buildDate    = "unknown"
@@ -108,7 +108,7 @@ func Snapshot() Info {
 // 由构建流水线注入（dev 线 dev、tag 发布线 stable），本地构建默认 stable。
 // 非法 / 空值回退稳定通道，保证消费方拿到合法通道。
 func Channel() string {
-	if channel := upgrade.NormalizeChannel(buildChannel); channel != "" {
+	if channel := upgrade.NormalizeChannel(buildChannel); strings.Compare(channel, "") != 0 {
 		return channel
 	}
 	return upgrade.DefaultChannel
@@ -116,7 +116,7 @@ func Channel() string {
 
 // Version 当前版本号（环境变量 > 构建期注入）
 func Version() string {
-	if value := strings.TrimSpace(os.Getenv(EnvVersion)); value != "" {
+	if value := strings.TrimSpace(os.Getenv(EnvVersion)); strings.Compare(value, "") != 0 {
 		return value
 	}
 	return buildVersion
@@ -124,7 +124,7 @@ func Version() string {
 
 // Commit 当前提交哈希（环境变量 > 构建期注入）
 func Commit() string {
-	if value := strings.TrimSpace(os.Getenv(EnvCommit)); value != "" {
+	if value := strings.TrimSpace(os.Getenv(EnvCommit)); strings.Compare(value, "") != 0 {
 		return value
 	}
 	return buildCommit
@@ -132,7 +132,7 @@ func Commit() string {
 
 // BuildTime 构建时间（环境变量 > 构建期注入）
 func BuildTime() string {
-	if value := strings.TrimSpace(os.Getenv(EnvBuildTime)); value != "" {
+	if value := strings.TrimSpace(os.Getenv(EnvBuildTime)); strings.Compare(value, "") != 0 {
 		return value
 	}
 	return buildTime
@@ -143,10 +143,10 @@ func BuildTime() string {
 // 三级回退让「未注入 BuildDate 的老构建」也能参与开发通道的时间比较：
 // 本次改动之前的二进制没有该字段，只能从已有的 BuildTime 里取日期部分。
 func BuildDate() string {
-	if value := strings.TrimSpace(os.Getenv(EnvBuildDate)); value != "" && value != "unknown" {
+	if value := strings.TrimSpace(os.Getenv(EnvBuildDate)); strings.Compare(value, "") != 0 && strings.Compare(value, "unknown") != 0 {
 		return value
 	}
-	if value := strings.TrimSpace(buildDate); value != "" && value != "unknown" {
+	if value := strings.TrimSpace(buildDate); strings.Compare(value, "") != 0 && strings.Compare(value, "unknown") != 0 {
 		return value
 	}
 	return dateOf(BuildTime())
@@ -163,7 +163,7 @@ func dateOf(value string) string {
 
 // Package 发行包标识（环境变量 > 构建期注入 > free）
 func Package() string {
-	if value := strings.TrimSpace(os.Getenv(EnvPackage)); value != "" {
+	if value := strings.TrimSpace(os.Getenv(EnvPackage)); strings.Compare(value, "") != 0 {
 		return value
 	}
 	return buildPackage

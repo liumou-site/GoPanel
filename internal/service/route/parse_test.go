@@ -25,10 +25,10 @@ func TestParseRoutes(t *testing.T) {
 		t.Fatalf("应解析出 3 条路由，实际 %d", len(list))
 	}
 	def := list[0]
-	if def.Destination != `default` || def.Gateway != `192.168.1.1` || def.Device != `eth0` {
+	if strings.Compare(def.Destination, `default`) != 0 || strings.Compare(def.Gateway, `192.168.1.1`) != 0 || strings.Compare(def.Device, `eth0`) != 0 {
 		t.Errorf("默认路由解析错误: %+v", def)
 	}
-	if def.Table != routedata.TableMain {
+	if strings.Compare(def.Table, routedata.TableMain) != 0 {
 		t.Errorf("表名应归一化为 main，实际 %q", def.Table)
 	}
 	if !def.Managed {
@@ -39,7 +39,7 @@ func TestParseRoutes(t *testing.T) {
 	}
 
 	linkRoute := list[1]
-	if linkRoute.Scope != routedata.ScopeLink || linkRoute.Gateway != `` {
+	if strings.Compare(linkRoute.Scope, routedata.ScopeLink) != 0 || strings.Compare(linkRoute.Gateway, ``) != 0 {
 		t.Errorf("直连路由解析错误: %+v", linkRoute)
 	}
 	if linkRoute.Managed {
@@ -47,7 +47,7 @@ func TestParseRoutes(t *testing.T) {
 	}
 
 	localRoute := list[2]
-	if localRoute.Table != routedata.TableLocal {
+	if strings.Compare(localRoute.Table, routedata.TableLocal) != 0 {
 		t.Errorf("local 表应归一化为 local，实际 %q", localRoute.Table)
 	}
 	if localRoute.Managed {
@@ -67,14 +67,14 @@ func TestParseRoutesFlatAndEmpty(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatalf("单层形态应解析出 1 条，实际 %d", len(list))
 	}
-	if list[0].Table != `100` {
+	if strings.Compare(list[0].Table, `100`) != 0 {
 		t.Errorf("自定义表号应保留，实际 %q", list[0].Table)
 	}
 }
 
 func TestRuleIdentityStable(t *testing.T) {
 	r := &routedata.Rule{Family: `ipv4`, Table: `main`, Destination: `default`, Gateway: `1.1.1.1`, Device: `eth0`}
-	if first, second := ruleIdentity(r), ruleIdentity(r); first != second {
+	if first, second := ruleIdentity(r), ruleIdentity(r); strings.Compare(first, second) != 0 {
 		t.Errorf("标识应稳定: %q != %q", first, second)
 	}
 	if !strings.Contains(ruleIdentity(r), `default`) {
@@ -95,16 +95,16 @@ func TestParsePolicyRules(t *testing.T) {
 	if len(list) != 3 {
 		t.Fatalf("应解析出 3 条策略路由，实际 %d", len(list))
 	}
-	if list[0].From != `all` || list[0].To != `all` {
+	if strings.Compare(list[0].From, `all`) != 0 || strings.Compare(list[0].To, `all`) != 0 {
 		t.Errorf("缺省条件应归一化为 all: %+v", list[0])
 	}
-	if list[0].Table != routedata.TableLocal {
+	if strings.Compare(list[0].Table, routedata.TableLocal) != 0 {
 		t.Errorf("local 表解析错误: %q", list[0].Table)
 	}
-	if list[1].From != `192.168.2.0/24` || list[1].Table != `custom` {
+	if strings.Compare(list[1].From, `192.168.2.0/24`) != 0 || strings.Compare(list[1].Table, `custom`) != 0 {
 		t.Errorf("源地址策略解析错误: %+v", list[1])
 	}
-	if list[2].Priority != 32766 || list[2].Action != `lookup` {
+	if list[2].Priority != 32766 || strings.Compare(list[2].Action, `lookup`) != 0 {
 		t.Errorf("动作应默认 lookup: %+v", list[2])
 	}
 }

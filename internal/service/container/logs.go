@@ -53,7 +53,7 @@ type scanParams struct {
 
 // logTargets 解析查询目标：单容器，或编排项目下的容器列表（按名称排序）。
 func (s *Service) logTargets(ctx context.Context, cli *client.Client, q containerdata.LogQuery) ([]logTarget, error) {
-	if q.Type == `container` {
+	if strings.Compare(q.Type, `container`) == 0 {
 		return []logTarget{{ID: q.Container, Name: q.Container}}, nil
 	}
 	list, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
@@ -62,7 +62,7 @@ func (s *Service) logTargets(ctx context.Context, cli *client.Client, q containe
 	}
 	targets := make([]logTarget, 0, len(list.Items))
 	for _, c := range list.Items {
-		if c.Labels[composeLabelProject] != q.Compose {
+		if strings.Compare(c.Labels[composeLabelProject], q.Compose) != 0 {
 			continue
 		}
 		name := q.Compose
@@ -86,7 +86,7 @@ func (s *Service) StreamLogs(ctx context.Context, q containerdata.LogQuery, sink
 	}
 	var cli *client.Client
 	var err error
-	if q.Type == `container` {
+	if strings.Compare(q.Type, `container`) == 0 {
 		cli, err = s.clientForRef(q.Container)
 	} else {
 		cli, err = s.Client()
@@ -169,10 +169,10 @@ func (s *Service) streamOne(ctx context.Context, p streamParams, t logTarget) er
 	if p.query.Tail > 0 {
 		opts.Tail = strconv.Itoa(p.query.Tail)
 	}
-	if v := strings.TrimSpace(p.query.Since); v != `` && v != `all` {
+	if v := strings.TrimSpace(p.query.Since); strings.Compare(v, ``) != 0 && strings.Compare(v, `all`) != 0 {
 		opts.Since = v
 	}
-	if v := strings.TrimSpace(p.query.Until); v != `` {
+	if v := strings.TrimSpace(p.query.Until); strings.Compare(v, ``) != 0 {
 		opts.Until = v
 	}
 	reader, err := p.cli.ContainerLogs(ctx, t.ID, opts)

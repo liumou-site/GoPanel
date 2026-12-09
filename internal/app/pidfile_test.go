@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -35,7 +36,7 @@ func TestReadPIDInvalid(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := readPID(path)
-		if name == `spaces.txt` {
+		if strings.Compare(name, `spaces.txt`) == 0 {
 			if got != 12 {
 				t.Fatalf(`readPID(带空白) = %d, want 12`, got)
 			}
@@ -71,7 +72,7 @@ func TestReleasePIDFileGuard(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal(`自身 PID 的文件应被清除`)
 	}
-	if acquiredPIDFile != `` {
+	if strings.Compare(acquiredPIDFile, ``) != 0 {
 		t.Fatal(`Release 后应清空 acquired 记录`)
 	}
 }

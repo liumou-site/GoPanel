@@ -2,6 +2,7 @@ package bastion
 
 import (
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -11,10 +12,10 @@ import (
 
 func TestLiveSessionDefaults(t *testing.T) {
 	live := NewLiveSession("sid-1", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000009", HostName: "web", Username: "admin"})
-	if live.SessionID != "sid-1" || live.HostUuid != "0192d3e4-0000-7000-8000-000000000009" || live.HostName != "web" {
+	if strings.Compare(live.SessionID, "sid-1") != 0 || strings.Compare(live.HostUuid, "0192d3e4-0000-7000-8000-000000000009") != 0 || strings.Compare(live.HostName, "web") != 0 {
 		t.Fatalf("会话字段未填充: %+v", live)
 	}
-	if live.Protocol != bastiondata.ProtocolSSH {
+	if strings.Compare(live.Protocol, bastiondata.ProtocolSSH) != 0 {
 		t.Fatalf("协议应默认为 ssh: %q", live.Protocol)
 	}
 	if cols, rows := live.Size(); cols != 80 || rows != 24 {
@@ -24,7 +25,7 @@ func TestLiveSessionDefaults(t *testing.T) {
 		t.Fatalf("初始旁观人数应为 0: %d", live.MonitorCount())
 	}
 	// 空入参不应 panic
-	if NewLiveSession("sid-2", nil).HostUuid != "" {
+	if strings.Compare(NewLiveSession("sid-2", nil).HostUuid, "") != 0 {
 		t.Fatal("空入参应得到零值会话")
 	}
 }
@@ -70,7 +71,7 @@ func TestLiveSessionMonitorFanout(t *testing.T) {
 
 	live.WriteOutput([]byte("hello"))
 	mu.Lock()
-	if len(got) != 1 || got[0] != "hello" {
+	if len(got) != 1 || strings.Compare(got[0], "hello") != 0 {
 		t.Fatalf("旁观者应收到输出: %+v", got)
 	}
 	mu.Unlock()
@@ -100,12 +101,12 @@ func TestLiveSessionMonitorFanout(t *testing.T) {
 
 func TestLiveSessionCloseIsIdempotent(t *testing.T) {
 	live := NewLiveSession("sid", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
-	if live.CloseReason() != `` {
+	if strings.Compare(live.CloseReason(), ``) != 0 {
 		t.Fatalf("未关闭时结束方式应为空: %q", live.CloseReason())
 	}
 	live.Close(bastiondata.CloseByAdmin)
 	live.Close(bastiondata.CloseBySelf) // 二次调用应被忽略
-	if live.CloseReason() != bastiondata.CloseByAdmin {
+	if strings.Compare(live.CloseReason(), bastiondata.CloseByAdmin) != 0 {
 		t.Fatalf("结束方式应保持首次值: %q", live.CloseReason())
 	}
 	select {
@@ -116,7 +117,7 @@ func TestLiveSessionCloseIsIdempotent(t *testing.T) {
 	// 空原因回落到 self
 	other := NewLiveSession("sid2", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
 	other.Close(``)
-	if other.CloseReason() != bastiondata.CloseBySelf {
+	if strings.Compare(other.CloseReason(), bastiondata.CloseBySelf) != 0 {
 		t.Fatalf("空原因应回落 self: %q", other.CloseReason())
 	}
 }
@@ -132,7 +133,7 @@ func TestSessionRegistry(t *testing.T) {
 		t.Fatalf("注册表应有 2 条: %d", reg.Count())
 	}
 	list := reg.List()
-	if len(list) != 2 || list[0].SessionID != `a` {
+	if len(list) != 2 || strings.Compare(list[0].SessionID, `a`) != 0 {
 		t.Fatalf("列表应按开始时间升序: %+v", list)
 	}
 	if _, ok := reg.Get("a"); !ok {
@@ -141,7 +142,7 @@ func TestSessionRegistry(t *testing.T) {
 	if _, ok := reg.Get("missing"); ok {
 		t.Fatal("不存在的会话不应命中")
 	}
-	if removed := reg.Remove("a"); removed == nil || removed.SessionID != "a" {
+	if removed := reg.Remove("a"); removed == nil || strings.Compare(removed.SessionID, "a") != 0 {
 		t.Fatalf("注销应返回被移除会话: %+v", removed)
 	}
 	if reg.Remove("a") != nil {

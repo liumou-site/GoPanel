@@ -5,7 +5,11 @@ package servicemgr
 // 服务管理页（Status）仅管理宿主机直接安装的服务；
 // webserver / proxy 等按容器实例读取配置的场景走容器感知口径（StatusWithSelection）。
 
-import servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+import (
+	"strings"
+
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+)
 
 // StatusWithSelection 容器感知口径查询单个服务状态（不在清单内返回 nil）。
 // containerID 指定多实例场景下手动选中的目标容器；
@@ -60,7 +64,7 @@ func (s *Service) ContainerStatuses(names []string) map[string]*servicemgrdata.S
 			DisplayName: entry.DisplayName,
 			Description: entry.Description,
 			Installed:   true,
-			Running:     selected.State == `running`,
+			Running:     strings.Compare(string(selected.State), `running`) == 0,
 			ActiveState: string(selected.State),
 			Unit:        containerNameOf(selected),
 			RunMode:     servicemgrdata.ModeDocker,

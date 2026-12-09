@@ -34,7 +34,7 @@ func resolveStoreInstalledDBLinks(installed *storedata.Installed) []*storedata.I
 		return nil
 	}
 	links := storedata.ParseInstalledDBLinks(installed.Databases)
-	if len(links) > 0 || strings.TrimSpace(installed.Ident) == `` {
+	if len(links) > 0 || strings.Compare(strings.TrimSpace(installed.Ident), ``) == 0 {
 		return links
 	}
 	return detectStoreInstalledDBLinks(installed.Ident)
@@ -45,7 +45,7 @@ func resolveStoreInstalledDBLinks(installed *storedata.Installed) []*storedata.I
 // MongoDB 商店链路不建库），逐条补齐实例名与专属账号名。
 func detectStoreInstalledDBLinks(ident string) []*storedata.InstalledDBLink {
 	want := normalizeStoreDBIdent(ident)
-	if want == `` {
+	if strings.Compare(want, ``) == 0 {
 		return nil
 	}
 	dbx, err := store.GetDB()
@@ -74,7 +74,7 @@ func detectStoreInstalledDBLinks(ident string) []*storedata.InstalledDBLink {
 	var links []*storedata.InstalledDBLink
 	seen := make(map[string]bool, len(rows))
 	for _, row := range rows {
-		if row.Uuid == `` || seen[row.Uuid] || normalizeStoreDBIdent(row.Name) != want {
+		if strings.Compare(row.Uuid, ``) == 0 || seen[row.Uuid] || strings.Compare(normalizeStoreDBIdent(row.Name), want) != 0 {
 			continue
 		}
 		seen[row.Uuid] = true
@@ -89,7 +89,7 @@ func detectStoreInstalledDBLinks(ident string) []*storedata.InstalledDBLink {
 			link.InstanceName = inst.Name
 			link.Type = inst.Type
 		}
-		if row.UserUuid != `` {
+		if strings.Compare(row.UserUuid, ``) != 0 {
 			var user database.DatabaseUser
 			if err := dbx.First(&user, `uuid = ?`, row.UserUuid).Error; err == nil {
 				link.Username = user.Username

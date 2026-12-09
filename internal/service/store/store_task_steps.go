@@ -29,7 +29,7 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 		}
 		// 二进制类型：buildBinaryInstallPlan 内含架构 / 渠道 / 必填项 / 自定义
 		// 变量门禁，与 docker 路径同口径
-		if tc.req.Type == StoreTypeBinary {
+		if strings.EqualFold(tc.req.Type, StoreTypeBinary) {
 			plan, err := s.buildBinaryInstallPlan(tc.app, spec, tc.req)
 			if err != nil {
 				return err
@@ -39,7 +39,7 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 				plan.Binary.URL, plan.Binary.BinaryPath, plan.Binary.UnitFile)
 			return nil
 		}
-		if tc.req.Type == StoreTypePackage {
+		if strings.EqualFold(tc.req.Type, StoreTypePackage) {
 			plan, err := s.buildPackageInstallPlan(tc.app, spec, tc.req)
 			if err != nil {
 				return err
@@ -76,7 +76,7 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 		tc.plan = plan
 		r.Logf(`安装计划渲染完成：%d 个变量，编排文件 %d 字节`, len(plan.Vars), len(plan.Compose))
 		for _, res := range dbRes {
-			if res.link.Name != `` {
+			if strings.Compare(res.link.Name, ``) != 0 {
 				r.Logf(`将关联数据库：实例 %s / 库 %s`, res.link.InstanceName, res.link.Name)
 			} else {
 				r.Logf(`将关联数据库：实例 %s（%s:%d）`, res.link.InstanceName, res.link.Host, res.link.Port)
@@ -164,7 +164,7 @@ func (s *StoreService) taskStepDatabase(tc *storeTaskContext) tasksvc.StepFunc {
 func (s *StoreService) taskStepInitFiles(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		ops := tc.plan.Syncs
-		if len(ops) == 0 || tc.plan.Compose == `` {
+		if len(ops) == 0 || strings.Compare(tc.plan.Compose, ``) == 0 {
 			r.Logf(`无需初始化配置文件（未声明同步或宿主机已有配置），跳过`)
 			return nil
 		}
@@ -209,18 +209,18 @@ func storeComposeServiceRunning(workDir string) bool {
 	if err != nil {
 		return true
 	}
-	return strings.TrimSpace(out) != ``
+	return strings.Compare(strings.TrimSpace(out), ``) != 0
 }
 
 // taskStepStart docker compose up -d 启动容器（未勾选自动启动或无编排时跳过）
 func (s *StoreService) taskStepStart(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		if !tc.req.AutoStart || tc.plan.Compose == `` {
-			r.Logf(`跳过容器启动（自动启动=%v，编排文件=%v）`, tc.req.AutoStart, tc.plan.Compose != ``)
+		if !tc.req.AutoStart || strings.Compare(tc.plan.Compose, ``) == 0 {
+			r.Logf(`跳过容器启动（自动启动=%v，编排文件=%v）`, tc.req.AutoStart, strings.Compare(tc.plan.Compose, ``) != 0)
 			return nil
 		}
 		out, err := s.startStoreCompose(ctx, r, tc.plan, tc.req.AutoStart)
-		if out != `` {
+		if strings.Compare(out, ``) != 0 {
 			for _, line := range splitStoreLogLines(out) {
 				r.Logf(`%s`, line)
 			}
@@ -248,7 +248,7 @@ func (s *StoreService) taskStepUpstream(tc *storeTaskContext) tasksvc.StepFunc {
 // taskStepRegister 写安装记录并按需自动注册数据库实例
 func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		executed := tc.req.AutoStart && (tc.plan.Compose != `` || tc.plan.Binary != nil || tc.plan.Package != nil)
+		executed := tc.req.AutoStart && (strings.Compare(tc.plan.Compose, ``) != 0 || tc.plan.Binary != nil || tc.plan.Package != nil)
 		// 安装版本：计划构建时已按选定 tag 覆盖（无 tag 时为商店描述版本）
 		version := tc.plan.Version
 		aiUuid, aiModel := aiBindingOf(tc.plan.AI)
@@ -261,7 +261,7 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 			Type:          tc.req.Type,
 			Version:       version,
 			Compose:       tc.plan.Compose,
-			Edited:        tc.req.ComposeOverride != `` && !tc.req.Upgrade,
+			Edited:        strings.Compare(tc.req.ComposeOverride, ``) != 0 && !tc.req.Upgrade,
 			WorkDir:       workDirOfPlan(tc.plan),
 			EnvFile:       tc.plan.EnvFile,
 			Example:       tc.plan.ExampleFile,

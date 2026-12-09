@@ -54,7 +54,7 @@ func TestUpgradeOptionsOf(t *testing.T) {
 		if err != nil {
 			t.Fatalf("取值 %q 应可解析: %v", tc.value, err)
 		}
-		if opts.action != tc.want {
+		if strings.Compare(opts.action, tc.want) != 0 {
 			t.Fatalf("取值 %q 应解析为 %s，实际 %s", tc.value, tc.want, opts.action)
 		}
 	}
@@ -77,12 +77,12 @@ func TestUpgradeOptionsForCLIWins(t *testing.T) {
 	// 命令行显式出现时忽略环境变量
 	t.Setenv(envUpgradeFlag, `cancel`)
 	opts, err := upgradeOptionsFor(Options{UpgradeSet: true, Upgrade: `check`})
-	if err != nil || opts.action != upgradeActionCheck {
+	if err != nil || strings.Compare(opts.action, upgradeActionCheck) != 0 {
 		t.Fatalf("命令行优先，应解析为 check：%+v err=%v", opts, err)
 	}
 	// 裸 -upgrade（无值）＝ 默认动作
 	opts, err = upgradeOptionsFor(Options{UpgradeSet: true})
-	if err != nil || opts.action != upgradeActionInstall {
+	if err != nil || strings.Compare(opts.action, upgradeActionInstall) != 0 {
 		t.Fatalf("裸 -upgrade 应为默认动作：%+v err=%v", opts, err)
 	}
 }
@@ -92,26 +92,26 @@ func TestUpgradeFromEnv(t *testing.T) {
 	t.Setenv(envUpgradeFlag, `off`)
 	t.Setenv(envUpgradeCheckFlag, ``)
 	opts, err := upgradeOptionsFor(Options{})
-	if err != nil || opts.action != upgradeActionCheck {
+	if err != nil || strings.Compare(opts.action, upgradeActionCheck) != 0 {
 		t.Fatalf("GOPANEL_UPGRADE=off 应解析为 check：%+v err=%v", opts, err)
 	}
 	// GOPANEL_UPGRADE=1 → 检查并下载
 	t.Setenv(envUpgradeFlag, `1`)
 	opts, err = upgradeOptionsFor(Options{})
-	if err != nil || opts.action != upgradeActionInstall {
+	if err != nil || strings.Compare(opts.action, upgradeActionInstall) != 0 {
 		t.Fatalf("GOPANEL_UPGRADE=1 应为默认动作：%+v err=%v", opts, err)
 	}
 	// 仅 GOPANEL_UPGRADE_CHECK=on → 只检查
 	t.Setenv(envUpgradeFlag, ``)
 	t.Setenv(envUpgradeCheckFlag, `on`)
 	opts, err = upgradeOptionsFor(Options{})
-	if err != nil || opts.action != upgradeActionCheck {
+	if err != nil || strings.Compare(opts.action, upgradeActionCheck) != 0 {
 		t.Fatalf("GOPANEL_UPGRADE_CHECK=on 应解析为 check：%+v err=%v", opts, err)
 	}
 	// 两者都没有 → 未请求（不进入命令行升级分支）
 	t.Setenv(envUpgradeCheckFlag, ``)
 	opts, err = upgradeOptionsFor(Options{})
-	if err != nil || opts.action != `` {
+	if err != nil || strings.Compare(opts.action, ``) != 0 {
 		t.Fatalf("未设置时应为未请求：%+v err=%v", opts, err)
 	}
 }
@@ -154,7 +154,7 @@ func TestUpgradeHeadlineIgnoredHintsWorkingCommand(t *testing.T) {
 func TestUpgradeOptionsOfForce(t *testing.T) {
 	for _, v := range []string{`force`, `reinstall`, `f`, `-force`} {
 		opts, err := upgradeOptionsOf(v)
-		if err != nil || opts.action != upgradeActionForce {
+		if err != nil || strings.Compare(opts.action, upgradeActionForce) != 0 {
 			t.Fatalf("-upgrade=%s 应解析为 force: %+v, err=%v", v, opts, err)
 		}
 	}

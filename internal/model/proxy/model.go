@@ -99,13 +99,13 @@ func (m *ReverseProxy) ApplyDefaults() {
 	if len(m.Status) == 0 {
 		m.Status = `enabled`
 	}
-	if m.Type == SiteTypeTCP && len(m.ProxyProtocol) == 0 {
+	if strings.EqualFold(m.Type, SiteTypeTCP) && len(m.ProxyProtocol) == 0 {
 		m.ProxyProtocol = `tcp`
 	}
 	if len(m.AuthEnabled) == 0 {
 		m.AuthEnabled = `off`
 	}
-	if m.AuthEnabled == `on` && len(strings.TrimSpace(m.AuthRealm)) == 0 {
+	if strings.Compare(m.AuthEnabled, `on`) == 0 && len(strings.TrimSpace(m.AuthRealm)) == 0 {
 		m.AuthRealm = `Authorized`
 	}
 	m.AuthRealm = strings.TrimSpace(m.AuthRealm)
@@ -114,7 +114,7 @@ func (m *ReverseProxy) ApplyDefaults() {
 // PathPrefix 归一化后的路径前缀（补前导 /；根路径统一为 /）
 func (m *ReverseProxy) PathPrefix() string {
 	path := strings.TrimSpace(m.Path)
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return `/`
 	}
 	if !strings.HasPrefix(path, `/`) {
@@ -131,7 +131,7 @@ func (m *ReverseProxy) PathPrefix() string {
 //   - 无域名：回退为监听端口 `:port`；端口缺失时回退 localhost。
 func (m *ReverseProxy) DisplayDomain() string {
 	domain := StringsTrimSpace(m.Domain)
-	if domain != `` {
+	if strings.Compare(domain, ``) != 0 {
 		if m.ListenPort > 0 && !isDefaultListenPort(m.ListenPort) && !hasExplicitPort(domain) {
 			return domain + `:` + strconv.Itoa(m.ListenPort)
 		}
@@ -164,7 +164,7 @@ func hasExplicitPort(host string) bool {
 // 用于「同域名 + 同端口 + 同路径」不可重复的冲突校验。
 func (m *ReverseProxy) DomainKey() string {
 	raw := strings.TrimSpace(m.Domain)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return `*`
 	}
 	fields := strings.FieldsFunc(raw, func(r rune) bool {
@@ -174,7 +174,7 @@ func (m *ReverseProxy) DomainKey() string {
 	hosts := make([]string, 0, len(fields))
 	for _, field := range fields {
 		host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(field), `.`))
-		if host == `` || seen[host] {
+		if strings.Compare(host, ``) == 0 || seen[host] {
 			continue
 		}
 		seen[host] = true

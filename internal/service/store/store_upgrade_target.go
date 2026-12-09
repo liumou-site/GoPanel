@@ -100,7 +100,7 @@ func storeNewerUpgradeTag(result *StoreRepoTagsResult, current string) string {
 // 平台暂不可读（无 tag）时返回 false，调用方回退安装记录版本。
 func (s *StoreService) storeVersionInPlatformTags(app *storedata.App, spec *StoreAppSpec, typ, version string) bool {
 	version = strings.TrimSpace(version)
-	if version == `` || validateStoreImageTag(version) != nil {
+	if strings.Compare(version, ``) == 0 || validateStoreImageTag(version) != nil {
 		return false
 	}
 	// 校验用户提交的版本 tag 属于用户明确动作：允许冷缓存同步取一次。
@@ -109,7 +109,7 @@ func (s *StoreService) storeVersionInPlatformTags(app *storedata.App, spec *Stor
 		return false
 	}
 	for _, tag := range tags.Tags {
-		if tag.Name == version {
+		if strings.Compare(tag.Name, version) == 0 {
 			return true
 		}
 	}

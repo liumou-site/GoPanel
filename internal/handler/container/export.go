@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -33,7 +34,7 @@ const sourceHeaderName = `X-GoPanel-Export-Source`
 // @Router /manager/container/container_export [get]
 func (h *Handler) ContainerExport(c *gin.Context) {
 	id := c.Query("id")
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
@@ -81,7 +82,7 @@ func writeYAML(c *gin.Context, filename string, content []byte) {
 // （同时给出 ASCII 回退名与 RFC 5987 的 UTF-8 文件名）。
 func contentDisposition(filename string) string {
 	ascii := `container-compose.yml`
-	if filename != `` && isASCII(filename) {
+	if strings.Compare(filename, ``) != 0 && isASCII(filename) {
 		ascii = filename
 	}
 	return fmt.Sprintf(`attachment; filename="%s"; filename*=UTF-8''%s`, ascii, url.PathEscape(filename))

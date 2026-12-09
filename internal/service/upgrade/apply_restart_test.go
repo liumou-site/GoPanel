@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -49,7 +50,7 @@ func TestApplyPendingAndRestartWithoutPending(t *testing.T) {
 	if ApplyPendingAndRestart() {
 		t.Fatal("无待替换升级包时应返回 false")
 	}
-	if execPath != `` {
+	if strings.Compare(execPath, ``) != 0 {
 		t.Fatal("无升级包不应触发重启")
 	}
 }
@@ -68,11 +69,11 @@ func TestApplyPendingAndRestartSwapsAndExecs(t *testing.T) {
 	}
 	// exec 必须用替换目标路径（安装路径），而不是替换后才解析的 /proc/self/exe
 	//（后者会跟随旧 inode 指向备份文件，导致重启回旧版本）
-	if execPath != exe {
+	if strings.Compare(execPath, exe) != 0 {
 		t.Fatalf("应 exec 安装路径 %q，实际 %q", exe, execPath)
 	}
 	// 新版本已就位、旧版本备份、升级包消失
-	if got := bodyOf(t, exe); got != newBody {
+	if got := bodyOf(t, exe); strings.Compare(got, newBody) != 0 {
 		t.Fatal("程序文件应替换为升级包内容")
 	}
 	if _, err := os.Stat(exe + backupSuffix); err != nil {
@@ -95,13 +96,13 @@ func TestApplyPendingAndRestartExecFailureContinues(t *testing.T) {
 		t.Fatal("exec 失败时应返回 false 让调用方按旧版本继续启动")
 	}
 	// 磁盘替换已生效：下次重启即运行新版本
-	if got := bodyOf(t, exe); got != newBody {
+	if got := bodyOf(t, exe); strings.Compare(got, newBody) != 0 {
 		t.Fatal("exec 失败不应回滚磁盘替换")
 	}
 }
 
 func TestRestartProcessAppliesPendingBeforeExec(t *testing.T) {
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skip("进程内自重启仅 Linux 支持")
 	}
 	exe := withFakeExe(t, `old-version`)
@@ -114,10 +115,10 @@ func TestRestartProcessAppliesPendingBeforeExec(t *testing.T) {
 
 	// RestartProcess 内部先落盘替换再 exec：一次重启即运行新版本
 	_ = RestartProcess()
-	if execPath != exe {
+	if strings.Compare(execPath, exe) != 0 {
 		t.Fatalf("RestartProcess 应 exec 安装路径 %q，实际 %q", exe, execPath)
 	}
-	if got := bodyOf(t, exe); got != newBody {
+	if got := bodyOf(t, exe); strings.Compare(got, newBody) != 0 {
 		t.Fatal("重启前应先完成升级包替换")
 	}
 }

@@ -1,19 +1,20 @@
 package task
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestDownloadTicketIssueAndResolve(t *testing.T) {
 	token, expires, err := IssueDownloadTicket(`task-1`)
-	if err != nil || token == `` {
+	if err != nil || strings.Compare(token, ``) == 0 {
 		t.Fatalf(`IssueDownloadTicket: token=%q err=%v`, token, err)
 	}
 	if expires <= time.Now().Unix() {
 		t.Fatalf(`票据过期时间应大于当前时间: %d`, expires)
 	}
-	if id, ok := ResolveDownloadTicket(token); !ok || id != `task-1` {
+	if id, ok := ResolveDownloadTicket(token); !ok || strings.Compare(id, `task-1`) != 0 {
 		t.Fatalf(`resolve=%q,%v want task-1,true`, id, ok)
 	}
 	// 允许重复解析以兼容浏览器 Range 分段下载

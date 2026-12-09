@@ -21,7 +21,7 @@ func Configure(entries map[string]string) {
 	defer mu.Unlock()
 	for name, dir := range entries {
 		dir = strings.TrimSpace(dir)
-		if dir == `` {
+		if strings.Compare(dir, ``) == 0 {
 			continue
 		}
 		roots[name] = resolveAbs(dir)
@@ -34,7 +34,7 @@ func SetDir(name, dir string) {
 	mu.Lock()
 	defer mu.Unlock()
 	dir = strings.TrimSpace(dir)
-	if dir == `` {
+	if strings.Compare(dir, ``) == 0 {
 		delete(roots, name)
 	} else {
 		roots[name] = resolveAbs(dir)
@@ -48,7 +48,7 @@ func Dir(name string) string {
 	mu.RLock()
 	dir, ok := roots[name]
 	mu.RUnlock()
-	if ok && dir != `` {
+	if ok && strings.Compare(dir, ``) != 0 {
 		return dir
 	}
 	return fallbackDir(name)

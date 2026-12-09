@@ -6,6 +6,8 @@
 package database
 
 import (
+	"strings"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
@@ -15,7 +17,7 @@ func (s *Service) StoreRedisEnsure(instance *database.Database) error {
 	if instance == nil {
 		return ErrNotFound
 	}
-	if database.NormalizeType(instance.Type) != database.TypeRedis {
+	if strings.Compare(database.NormalizeType(instance.Type), database.TypeRedis) != 0 {
 		return ErrUnsupportedType
 	}
 	executor, err := redisExecFrom(instance)

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -55,7 +56,7 @@ func Finalize(f *os.File, path string) error {
 
 // Remove 删除导出文件（不存在不算错误）。
 func Remove(path string) error {
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return nil
 	}
 	err := os.Remove(path)
@@ -83,7 +84,7 @@ func Contains(path string) bool {
 	cfg := Get()
 	dirs := append([]string{effectiveDir(cfg), DefaultDir()}, cfg.Dirs...)
 	for _, dir := range dirs {
-		if filepath.Clean(dir) == filepath.Dir(clean) {
+		if strings.Compare(filepath.Clean(dir), filepath.Dir(clean)) == 0 {
 			return true
 		}
 	}

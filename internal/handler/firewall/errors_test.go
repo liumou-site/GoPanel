@@ -33,7 +33,7 @@ func TestPermissionHintText(t *testing.T) {
 	if got := permissionHintText(errors.New("no colon here")); !strings.Contains(got, "CAP_NET_ADMIN") {
 		t.Errorf("无冒号时应给通用提示，实际 %q", got)
 	}
-	if got := permissionHintText(errors.New("ctx: 缺少 CAP_NET_ADMIN")); got != "缺少 CAP_NET_ADMIN" {
+	if got := permissionHintText(errors.New("ctx: 缺少 CAP_NET_ADMIN")); strings.Compare(got, "缺少 CAP_NET_ADMIN") != 0 {
 		t.Errorf("应取冒号后的说明，实际 %q", got)
 	}
 }
@@ -86,7 +86,7 @@ func TestBoolQueryAndRuleQuery(t *testing.T) {
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest("GET", "/x?direction=%20in%20&action=allow&keyword=%20ssh%20", nil)
 	r := ruleQuery(c)
-	if r.Direction != "in" || r.Action != "allow" || r.Keyword != "ssh" {
+	if strings.Compare(r.Direction, "in") != 0 || strings.Compare(r.Action, "allow") != 0 || strings.Compare(r.Keyword, "ssh") != 0 {
 		t.Fatalf("ruleQuery() = %+v，筛选字段应去空白", r)
 	}
 }

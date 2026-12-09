@@ -2,6 +2,7 @@ package database
 
 import (
 	"crypto/tls"
+	"strings"
 	"testing"
 )
 
@@ -11,7 +12,7 @@ func TestPostgresConnConfigNoTLS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("构造 PG 配置失败: %v", err)
 	}
-	if cfg.Host != `db.local` || cfg.Port != 5433 || cfg.User != `u` || cfg.Database != `app` {
+	if strings.Compare(cfg.Host, `db.local`) != 0 || cfg.Port != 5433 || strings.Compare(cfg.User, `u`) != 0 || strings.Compare(cfg.Database, `app`) != 0 {
 		t.Fatalf("连接字段不符: %+v", cfg.Config)
 	}
 	if cfg.TLSConfig != nil {
@@ -41,7 +42,7 @@ func TestPostgresConnConfigVerifiesCertificate(t *testing.T) {
 	if cfg.TLSConfig.InsecureSkipVerify {
 		t.Fatal("未勾选跳过校验时不得 InsecureSkipVerify")
 	}
-	if cfg.TLSConfig.ServerName != `db.local` {
+	if strings.Compare(cfg.TLSConfig.ServerName, `db.local`) != 0 {
 		t.Fatalf("ServerName 应为主机名: %q", cfg.TLSConfig.ServerName)
 	}
 	if cfg.TLSConfig.RootCAs != nil {
@@ -63,7 +64,7 @@ func TestPostgresConnConfigSkipVerifyStillTLS(t *testing.T) {
 func TestTLSConfigKeyDiffersByMaterial(t *testing.T) {
 	a := tlsConfigKey(tlsParams{rootCert: `ca-a`, serverName: `db.local`})
 	b := tlsConfigKey(tlsParams{rootCert: `ca-b`, serverName: `db.local`})
-	if a == b {
+	if strings.Compare(a, b) == 0 {
 		t.Fatal("不同 CA 应生成不同注册名")
 	}
 	if len(a) != 16 {

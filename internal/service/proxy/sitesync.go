@@ -83,7 +83,7 @@ func (s *Service) SyncSitesSilently() {
 // syncTarget 同步单个目标服务（解析站点 + 入库 + 清理失效记录）。
 func (s *Service) syncTarget(target *websvcsrv.Target, result *SiteSyncResult) error {
 	var sites []servicemgrdata.SiteInfo
-	if target.Kind == websvcsrv.KindCaddy {
+	if strings.EqualFold(target.Kind, websvcsrv.KindCaddy) {
 		var err error
 		sites, err = s.scanCaddyTarget(target, result)
 		if err != nil {
@@ -97,9 +97,9 @@ func (s *Service) syncTarget(target *websvcsrv.Target, result *SiteSyncResult) e
 		dirs := hostSiteDirs(cfg)
 		for _, site := range cfg.Sites {
 			hostPath := resolveHostPath(cfg, site.Source)
-			if hostPath == `` || !underAnyDir(hostPath, dirs) {
+			if strings.Compare(hostPath, ``) == 0 || !underAnyDir(hostPath, dirs) {
 				// 主配置内嵌站点（nginx 主配置 server 块）无法按站点粒度纳管
-				if site.Source != `` {
+				if strings.Compare(site.Source, ``) != 0 {
 					result.Skipped++
 				}
 				continue
@@ -131,7 +131,7 @@ func (s *Service) upsertScannedSite(target *websvcsrv.Target,
 	}
 	if existing != nil {
 		// 面板创建的站点不反向覆盖（库为源头）；仅扫描导入的记录按磁盘刷新
-		if existing.Remark != scanRemark {
+		if strings.Compare(existing.Remark, scanRemark) != 0 {
 			return nil
 		}
 		changed := refreshScannedFields(existing, site)
@@ -180,7 +180,7 @@ func (s *Service) removeMissingSites(target *websvcsrv.Target,
 		return
 	}
 	for _, row := range rows {
-		if row.ConfFile == `` || discovered[row.ConfFile] {
+		if strings.Compare(row.ConfFile, ``) == 0 || discovered[row.ConfFile] {
 			continue
 		}
 		if _, err := os.Stat(row.ConfFile); err == nil {
@@ -203,7 +203,7 @@ func (s *Service) Toggle(uuid string, active bool) (*proxydata.ReverseProxy, err
 	if err != nil {
 		return nil, err
 	}
-	if m.ConfFile == `` || !diskApply {
+	if strings.Compare(m.ConfFile, ``) == 0 || !diskApply {
 		// 草稿或测试环境：仅翻库状态
 		if active {
 			m.Status = `enabled`

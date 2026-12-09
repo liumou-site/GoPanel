@@ -9,6 +9,7 @@ package user
 
 import (
 	"errors"
+	"strings"
 
 	userdata "cnb.cool/liumou178/GoPanel/internal/model/user"
 
@@ -71,7 +72,7 @@ func (s *Service) ChangePassword(username, oldPass, newPass string) error {
 	if len(newPass) < minPasswordLen {
 		return ErrPasswordTooShort
 	}
-	if newPass == oldPass {
+	if strings.Compare(newPass, oldPass) == 0 {
 		return ErrPasswordSame
 	}
 	u, err := s.repo.GetByUsername(username)

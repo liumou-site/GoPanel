@@ -68,7 +68,7 @@ func TestSM2PublicKeyHexFormat(t *testing.T) {
 	}
 	// 与私钥点坐标一致
 	priv := mustSM2Keypair()
-	if fmt.Sprintf("%064x", priv.PublicKey.X)+fmt.Sprintf("%064x", priv.PublicKey.Y) != hexKey {
+	if strings.Compare(fmt.Sprintf("%064x", priv.PublicKey.X)+fmt.Sprintf("%064x", priv.PublicKey.Y), hexKey) != 0 {
 		t.Fatalf("public key hex mismatch private key point")
 	}
 }
@@ -83,10 +83,10 @@ func TestSM2EnvKey(t *testing.T) {
 		t.Fatalf("env key missing timestamp: %s", k1)
 	}
 	// 指纹只含 UA：同一 UA 指纹恒定，不同 UA 指纹不同
-	if sm2EnvKeyFingerprint(ua) != sm2EnvKeyFingerprint(ua) {
+	if strings.Compare(sm2EnvKeyFingerprint(ua), sm2EnvKeyFingerprint(ua)) != 0 {
 		t.Fatalf("fingerprint should be deterministic for the same ua")
 	}
-	if sm2EnvKeyFingerprint(`UA-B`) == sm2EnvKeyFingerprint(ua) {
+	if strings.Compare(sm2EnvKeyFingerprint(`UA-B`), sm2EnvKeyFingerprint(ua)) == 0 {
 		t.Fatalf("fingerprint should differ when ua changes")
 	}
 }
@@ -105,7 +105,7 @@ func TestSM2DecryptRoundtrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decrypt: %v", err)
 	}
-	if got != password {
+	if strings.Compare(got, password) != 0 {
 		t.Fatalf("password mismatch: got %q want %q", got, password)
 	}
 }
@@ -120,7 +120,7 @@ func TestSM2DecryptRejectsWrongEnv(t *testing.T) {
 	cipher := frontendEncrypt(t, frontendEncryptParams{pub: pub, password: password, envKey: envKey, ts: now.UnixMilli()})
 
 	// 同一 UA → 匹配
-	if got, err := SM2DecryptPassword(cipher, `UA-A`, now); err != nil || got != password {
+	if got, err := SM2DecryptPassword(cipher, `UA-A`, now); err != nil || strings.Compare(got, password) != 0 {
 		t.Fatalf("same UA should decrypt: %v %q", err, got)
 	}
 	// UA 不同 → 不匹配
@@ -166,7 +166,7 @@ func TestSM2KeyPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("密钥文件未落盘: %v", err)
 	}
-	if runtime.GOOS != `windows` && info.Mode().Perm() != 0o600 {
+	if strings.Compare(runtime.GOOS, `windows`) != 0 && info.Mode().Perm() != 0o600 {
 		t.Fatalf("密钥文件权限 = %v, 期望 0600", info.Mode().Perm())
 	}
 

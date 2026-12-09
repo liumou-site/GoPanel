@@ -8,6 +8,7 @@ package server
 import (
 	"io/fs"
 	"os"
+	"strings"
 )
 
 // Option 装配选项（函数式选项，避免 New 的参数列表随挂接项增长而失控）。
@@ -40,7 +41,7 @@ func WithAssets(assets fs.FS) Option {
 // 目录不存在时静默跳过（vite 未构建的干净检出属正常情形）。
 func WithAssetsDir(dir string) Option {
 	return func(s *Server) {
-		if dir == "" {
+		if strings.Compare(dir, "") == 0 {
 			return
 		}
 		if st, err := os.Stat(dir); err != nil || !st.IsDir() {

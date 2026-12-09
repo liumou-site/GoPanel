@@ -1,6 +1,7 @@
 package apikey
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -11,7 +12,7 @@ func TestCatalogExcludesManagementResources(t *testing.T) {
 	}
 	for _, item := range Catalog() {
 		for _, bad := range forbidden {
-			if item.Resource == bad {
+			if strings.Compare(item.Resource, bad) == 0 {
 				t.Fatalf(`业务权限目录不应包含管理资源 %s`, bad)
 			}
 		}
@@ -36,10 +37,10 @@ func TestValidatePermissions(t *testing.T) {
 		t.Fatalf(`合法权限不应报错: %v`, err)
 	}
 	// 结果按目录顺序归一化：dashboard 在 manager/container 之前。
-	if len(got) != 2 || got[0].Resource != `dashboard` || len(got[0].Actions) != 1 {
+	if len(got) != 2 || strings.Compare(got[0].Resource, `dashboard`) != 0 || len(got[0].Actions) != 1 {
 		t.Fatalf(`权限归一化结果不符: %+v`, got)
 	}
-	if got[1].Resource != `manager/container` || len(got[1].Actions) != 2 || got[1].Actions[0] != `read` {
+	if strings.Compare(got[1].Resource, `manager/container`) != 0 || len(got[1].Actions) != 2 || strings.Compare(got[1].Actions[0], `read`) != 0 {
 		t.Fatalf(`动作顺序不符: %+v`, got[1])
 	}
 }
@@ -85,7 +86,7 @@ func TestCreateAndUpdatePermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`更新失败: %v`, err)
 	}
-	if len(updated.Permissions) != 1 || updated.Permissions[0].Resource != `proxy` {
+	if len(updated.Permissions) != 1 || strings.Compare(updated.Permissions[0].Resource, `proxy`) != 0 {
 		t.Fatalf(`更新后权限不符: %+v`, updated.Permissions)
 	}
 	if _, err := Update(key.ID, UpdateInput{Permissions: []Permission{{Resource: `user`, Actions: []string{`read`}}}}); err == nil {
@@ -95,7 +96,7 @@ func TestCreateAndUpdatePermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`更新备注失败: %v`, err)
 	}
-	if len(kept.Permissions) != 1 || kept.Permissions[0].Resource != `proxy` {
+	if len(kept.Permissions) != 1 || strings.Compare(kept.Permissions[0].Resource, `proxy`) != 0 {
 		t.Fatalf(`nil 权限不应修改现有权限: %+v`, kept.Permissions)
 	}
 }

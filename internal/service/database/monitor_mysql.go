@@ -2,6 +2,8 @@
 package database
 
 import (
+	"strings"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
@@ -36,7 +38,7 @@ func monitorMysqlInstance(item *database.Database) ([]database.MonitorGroup, err
 		qps = questions / uptime
 	}
 	version := vr[`version`]
-	if version == `` {
+	if strings.Compare(version, ``) == 0 {
 		version = item.Version
 	}
 

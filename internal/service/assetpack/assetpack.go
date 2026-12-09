@@ -11,6 +11,7 @@ package assetpack
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
@@ -48,7 +49,7 @@ func (s *Service) Export(scope string) (*assetpack.Package, error) {
 		}
 		pkg.Assets[sec.key] = raw
 	}
-	if scope == assetpack.ScopeFull {
+	if strings.Compare(scope, assetpack.ScopeFull) == 0 {
 		dump, err := snapshotAssets()
 		if err != nil {
 			return nil, err
@@ -81,7 +82,7 @@ func (s *Service) Import(pkg *assetpack.Package, opts *assetpack.ImportOptions) 
 		return nil, err
 	}
 	report := s.report(decoded, dbSets, pkg)
-	full := report.Scope == assetpack.ScopeFull
+	full := strings.Compare(report.Scope, assetpack.ScopeFull) == 0
 	if !report.Ok || opts.DryRun {
 		return report, nil
 	}

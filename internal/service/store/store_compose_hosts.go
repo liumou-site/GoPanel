@@ -6,6 +6,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	databasemodel "cnb.cool/liumou178/GoPanel/internal/model/database"
 	"gopkg.in/yaml.v3"
@@ -21,7 +22,7 @@ const storeDBGatewayMapping = `host.docker.internal:host-gateway`
 // （本机容器 / 宿主机实例注入的 host.docker.internal 依赖该映射）
 func storeNeedsHostGateway(res []*storeDatabaseResolve) bool {
 	for _, one := range res {
-		if one.link.From != databasemodel.FromRemote {
+		if strings.Compare(one.link.From, databasemodel.FromRemote) != 0 {
 			return true
 		}
 	}
@@ -80,7 +81,7 @@ func ensureStoreExtraHosts(composeText string) (string, error) {
 // hostAliasDeclared 列表形态的 extra_hosts 是否已声明 host.docker.internal
 func hostAliasDeclared(entries []any) bool {
 	for _, item := range entries {
-		if s, ok := item.(string); ok && len(s) >= len(storeDBHostAlias) && s[:len(storeDBHostAlias)] == storeDBHostAlias {
+		if s, ok := item.(string); ok && len(s) >= len(storeDBHostAlias) && strings.Compare(s[:len(storeDBHostAlias)], storeDBHostAlias) == 0 {
 			return true
 		}
 	}

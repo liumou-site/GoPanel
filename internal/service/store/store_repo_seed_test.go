@@ -2,6 +2,7 @@ package service
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -39,10 +40,10 @@ func TestEnsureOfficialRepoSeedsOnce(t *testing.T) {
 	if repo == nil {
 		t.Fatal("首次调用应预置中心商店仓库源")
 	}
-	if repo.Official != `1` || repo.Enabled != `1` {
+	if strings.Compare(repo.Official, `1`) != 0 || strings.Compare(repo.Enabled, `1`) != 0 {
 		t.Fatalf("预置仓库源应为中心商店且启用: %+v", repo)
 	}
-	if repo.Name != OfficialStoreName || repo.URL != OfficialStoreURL {
+	if strings.Compare(repo.Name, OfficialStoreName) != 0 || strings.Compare(repo.URL, OfficialStoreURL) != 0 {
 		t.Fatalf("预置仓库源名称或地址不符: %+v", repo)
 	}
 

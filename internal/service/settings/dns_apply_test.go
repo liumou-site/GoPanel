@@ -34,7 +34,7 @@ func readFile(t *testing.T, path string) string {
 
 func TestResolvConfPath(t *testing.T) {
 	// 二进制宿主机安装：固定返回本机 /etc/resolv.conf
-	if got := resolvConfPath(); got != `/etc/resolv.conf` {
+	if got := resolvConfPath(); strings.Compare(got, `/etc/resolv.conf`) != 0 {
 		t.Fatalf(`resolvConfPath = %q, 期望 /etc/resolv.conf`, got)
 	}
 }
@@ -120,7 +120,7 @@ func TestCurrentNameservers(t *testing.T) {
 		t.Fatalf(`写入失败: %v`, err)
 	}
 	got := currentNameservers(path)
-	if len(got) != 1 || got[0] != `8.8.8.8` {
+	if len(got) != 1 || strings.Compare(got[0], `8.8.8.8`) != 0 {
 		t.Fatalf(`currentNameservers = %v，期望 [8.8.8.8]`, got)
 	}
 }
@@ -166,7 +166,7 @@ func TestNormalizeServers(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`NormalizeServers 失败: %v`, err)
 	}
-	if len(got) != 2 || got[0] != `8.8.8.8` || got[1] != `114.114.114.114` {
+	if len(got) != 2 || strings.Compare(got[0], `8.8.8.8`) != 0 || strings.Compare(got[1], `114.114.114.114`) != 0 {
 		t.Fatalf(`NormalizeServers = %v，期望去重后 [8.8.8.8, 114.114.114.114]`, got)
 	}
 	_, err = NormalizeServers([]string{`1.1.1.1`, `2.2.2.2`, `3.3.3.3`, `4.4.4.4`, `5.5.5.5`, `6.6.6.6`})
@@ -184,7 +184,7 @@ func TestDnsCheckServersValidation(t *testing.T) {
 	if resp == nil || len(resp.Results) != 1 {
 		t.Fatalf(`系统默认 DNS 检测应返回 1 条结果，resp = %+v`, resp)
 	}
-	if resp.Results[0].Server != `系统默认 DNS` {
+	if strings.Compare(resp.Results[0].Server, `系统默认 DNS`) != 0 {
 		t.Fatalf(`结果应标记为系统默认 DNS，got %q`, resp.Results[0].Server)
 	}
 	// 含非法地址应报错

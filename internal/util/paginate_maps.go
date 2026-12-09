@@ -2,6 +2,8 @@
 package util
 
 import (
+	"strings"
+
 	"cnb.cool/liumou178/GoPanel/internal/model/pagination"
 	"gorm.io/gorm"
 )
@@ -17,7 +19,7 @@ func PaginateMaps(db *gorm.DB, params *pagination.Params, rows *[]map[string]int
 	if params.Size > 0 {
 		p.Pages = int((total + int64(params.Size) - 1) / int64(params.Size))
 	}
-	if params.Order != "" {
+	if strings.Compare(params.Order, "") != 0 {
 		db = OrderClause(db, params.Order)
 	}
 	if params.Page > 0 && params.Size > 0 {

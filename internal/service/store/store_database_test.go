@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -42,10 +43,10 @@ func TestParseStoreAppDatabase(t *testing.T) {
 	if len(spec.Databases) != 1 {
 		t.Fatalf("应解析出 1 组 [database] 声明，实际 %d", len(spec.Databases))
 	}
-	if len(spec.Databases[0].Types) != 2 || spec.Databases[0].Types[0] != `mysql` || spec.Databases[0].Types[1] != `mariadb` {
+	if len(spec.Databases[0].Types) != 2 || strings.Compare(spec.Databases[0].Types[0], `mysql`) != 0 || strings.Compare(spec.Databases[0].Types[1], `mariadb`) != 0 {
 		t.Errorf("types 应为 mysql+mariadb，实际 %v", spec.Databases[0].Types)
 	}
-	if spec.Databases[0].Name != `blog_db` {
+	if strings.Compare(spec.Databases[0].Name, `blog_db`) != 0 {
 		t.Errorf("默认库名应为 blog_db，实际 %q", spec.Databases[0].Name)
 	}
 }
@@ -57,10 +58,10 @@ func TestParseStoreAppDatabaseUser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("声明默认用户名不应报错: %v", err)
 	}
-	if spec.Databases[0].User != `blog_user` {
+	if strings.Compare(spec.Databases[0].User, `blog_user`) != 0 {
 		t.Fatalf("默认用户名应为 blog_user，实际 %q", spec.Databases[0].User)
 	}
-	if StoreDatabaseDefaultUser(spec.Databases[0]) != `blog_user` {
+	if strings.Compare(StoreDatabaseDefaultUser(spec.Databases[0]), `blog_user`) != 0 {
 		t.Errorf("StoreDatabaseDefaultUser 应返回声明值 %q", StoreDatabaseDefaultUser(spec.Databases[0]))
 	}
 	// 未声明 user：返回空（前端/安装期随机生成）
@@ -75,7 +76,7 @@ types = ["mysql"]
 	if err != nil {
 		t.Fatalf("未声明 user 不应报错: %v", err)
 	}
-	if spec3.Databases[0].User != `` {
+	if strings.Compare(spec3.Databases[0].User, ``) != 0 {
 		t.Fatalf("未声明 user 应为空，实际 %q", spec3.Databases[0].User)
 	}
 	// Redis/valkey 组没有账号概念：声明 user 被忽略（不校验、不保留）
@@ -91,7 +92,7 @@ user = "not_used"
 	if err != nil {
 		t.Fatalf("Redis 组声明 user 不应报错: %v", err)
 	}
-	if spec4.Databases[0].User != `` {
+	if strings.Compare(spec4.Databases[0].User, ``) != 0 {
 		t.Fatalf("Redis 组 user 应被忽略，实际 %q", spec4.Databases[0].User)
 	}
 	// 非法 user（含连字符 / 超长）：拒绝
@@ -129,13 +130,13 @@ compose = "services: {}\n"
 	if len(spec.Databases[0].Types) != 2 {
 		t.Errorf("types 缺省应为 mysql+mariadb，实际 %v", spec.Databases[0].Types)
 	}
-	if spec.Databases[0].Name != `wiki` {
+	if strings.Compare(spec.Databases[0].Name, `wiki`) != 0 {
 		t.Errorf("未声明 name 时应回退应用 ident，实际 %q", spec.Databases[0].Name)
 	}
 	if spec.Databases[0].Required {
 		t.Error("未声明 required 时应缺省为可选关联（false）")
 	}
-	if StoreDatabaseDefaultName(spec, spec.Databases[0]) != `wiki` {
+	if strings.Compare(StoreDatabaseDefaultName(spec, spec.Databases[0]), `wiki`) != 0 {
 		t.Errorf("默认库名应回退到应用 ident，实际 %q", StoreDatabaseDefaultName(spec, spec.Databases[0]))
 	}
 }
@@ -171,7 +172,7 @@ type = "MariaDB"
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	if len(spec.Databases[0].Types) != 1 || spec.Databases[0].Types[0] != `mariadb` {
+	if len(spec.Databases[0].Types) != 1 || strings.Compare(spec.Databases[0].Types[0], `mariadb`) != 0 {
 		t.Errorf("type 单值写法应归一化为 mariadb，实际 %v", spec.Databases[0].Types)
 	}
 }

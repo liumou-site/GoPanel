@@ -120,7 +120,7 @@ func (rc *restartContext) step(name string, ok bool, detail string, elapsed time
 //	由调用方按 Status 决定如何呈现。
 func (s *Service) RestartDaemon(confirm string) (*RestartResult, error) {
 	// 逐字匹配（不裁剪空白）：高危操作按最严格口径校验
-	if confirm != RestartConfirmText {
+	if strings.Compare(confirm, RestartConfirmText) != 0 {
 		return nil, ErrRestartConfirm
 	}
 	start := time.Now()

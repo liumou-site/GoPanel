@@ -43,7 +43,7 @@ func readImageMeta(name string) (containerImageMeta, bool) {
 		return containerImageMeta{}, false
 	}
 	var meta containerImageMeta
-	if err := json.Unmarshal(b, &meta); err != nil || meta.Name == `` {
+	if err := json.Unmarshal(b, &meta); err != nil || strings.Compare(meta.Name, ``) == 0 {
 		return containerImageMeta{}, false
 	}
 	return meta, true
@@ -55,7 +55,7 @@ func imageMetaPath(name string) string {
 
 // imageIDText 镜像 ID 展示文本：有记录用镜像 ID，否则退回镜像名。
 func imageIDText(name, id string) string {
-	if id != `` {
+	if strings.Compare(id, ``) != 0 {
 		return id
 	}
 	return name
@@ -66,13 +66,13 @@ func imageInfo(name string, cfg containerConfig) (string, string) {
 	if meta, ok := readImageMeta(name); ok {
 		return meta.Name, meta.ID
 	}
-	if v := cfg.values[`lxc.image`]; v != `` {
+	if v := cfg.values[`lxc.image`]; strings.Compare(v, ``) != 0 {
 		return v, v
 	}
-	if v := cfg.values[`lxc.template`]; v != `` {
+	if v := cfg.values[`lxc.template`]; strings.Compare(v, ``) != 0 {
 		return v, v
 	}
-	if v := imageFromOSRelease(name); v != `` {
+	if v := imageFromOSRelease(name); strings.Compare(v, ``) != 0 {
 		return v, ``
 	}
 	return `lxc`, ``
@@ -92,7 +92,7 @@ func imageFromOSRelease(name string) string {
 			continue
 		}
 		v := strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, `PRETTY_NAME=`)), `"'`)
-		if v != `` {
+		if strings.Compare(v, ``) != 0 {
 			return v
 		}
 	}

@@ -13,6 +13,7 @@ package setup
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -141,7 +142,7 @@ func (h *Handler) Admin(c *gin.Context) {
 	// 并立即用入口 token 通过安全入口校验（进度轮询等后续请求不再 401）
 	loginPath := ``
 	entranceToken := ``
-	if info := safesvc.SafeEntry.Info(); info.Enabled && info.LoginURL != `` {
+	if info := safesvc.SafeEntry.Info(); info.Enabled && strings.Compare(info.LoginURL, ``) != 0 {
 		loginPath = info.LoginURL
 		entranceToken = info.Path
 	}

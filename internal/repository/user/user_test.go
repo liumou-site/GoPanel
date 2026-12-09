@@ -2,6 +2,7 @@ package user
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -50,7 +51,7 @@ func TestFounderLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("按用户名查询失败: %v", err)
 	}
-	if u == nil || u.Username != "admin" {
+	if u == nil || strings.Compare(u.Username, "admin") != 0 {
 		t.Fatalf("用户信息异常: %+v", u)
 	}
 	if !repo.CheckPassword(u, "admin123") {

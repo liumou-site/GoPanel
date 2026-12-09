@@ -16,7 +16,7 @@ func withTempHosts(t *testing.T, content string) string {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, `hosts`)
-	if content != "" {
+	if strings.Compare(content, "") != 0 {
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			t.Fatalf("写入临时 hosts 失败：%v", err)
 		}
@@ -56,21 +56,21 @@ func TestHostsGetParsesMixedLines(t *testing.T) {
 	}
 	for i, c := range cases {
 		l := view.Lines[i]
-		if l.Kind != c.kind {
+		if strings.Compare(l.Kind, c.kind) != 0 {
 			t.Errorf("行 %d kind = %q，期望 %q", i+1, l.Kind, c.kind)
 		}
-		if c.ip != "" && l.IP != c.ip {
+		if strings.Compare(c.ip, "") != 0 && strings.Compare(l.IP, c.ip) != 0 {
 			t.Errorf("行 %d ip = %q，期望 %q", i+1, l.IP, c.ip)
 		}
-		if c.first != "" && (len(l.Hostnames) == 0 || l.Hostnames[0] != c.first) {
+		if strings.Compare(c.first, "") != 0 && (len(l.Hostnames) == 0 || strings.Compare(l.Hostnames[0], c.first) != 0) {
 			t.Errorf("行 %d hostnames = %v，期望首项 %q", i+1, l.Hostnames, c.first)
 		}
-		if c.kind == `entry` && l.Enabled != c.enabled {
+		if strings.Compare(c.kind, `entry`) == 0 && l.Enabled != c.enabled {
 			t.Errorf("行 %d enabled = %v，期望 %v", i+1, l.Enabled, c.enabled)
 		}
 	}
 	// 行尾备注
-	if got := view.Lines[4].Comment; got != `机房 A` {
+	if got := view.Lines[4].Comment; strings.Compare(got, `机房 A`) != 0 {
 		t.Errorf("行 5 备注 = %q，期望 %q", got, `机房 A`)
 	}
 	if !view.Writable {
@@ -107,7 +107,7 @@ func TestHostsSaveRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("备份文件不存在：%v", err)
 	}
-	if string(bak) != mixedHosts {
+	if strings.Compare(string(bak), mixedHosts) != 0 {
 		t.Errorf("备份内容与原文不一致：\n%s", bak)
 	}
 }
@@ -116,11 +116,11 @@ func TestHostsSaveToggleAndValidate(t *testing.T) {
 	path := withTempHosts(t, "127.0.0.1 localhost\n# 10.0.0.5 old-node.example.com 已下线\n# 10.0.0.9 old.example.com\n")
 	view := HostsGet()
 	// 自由文本备注的禁用行（第 2 行）应保持 raw 原样
-	if view.Lines[1].Kind != `raw` || view.Lines[1].Raw != `# 10.0.0.5 old-node.example.com 已下线` {
+	if strings.Compare(view.Lines[1].Kind, `raw`) != 0 || strings.Compare(view.Lines[1].Raw, `# 10.0.0.5 old-node.example.com 已下线`) != 0 {
 		t.Errorf("带自由备注的禁用行应降级 raw，实际 %+v", view.Lines[1])
 	}
 	// 启用标准形态的禁用行（第 3 行）
-	if view.Lines[2].Kind != `entry` || view.Lines[2].Enabled {
+	if strings.Compare(view.Lines[2].Kind, `entry`) != 0 || view.Lines[2].Enabled {
 		t.Fatalf("第 3 行应为禁用 entry，实际 %+v", view.Lines[2])
 	}
 	view.Lines[2].Enabled = true

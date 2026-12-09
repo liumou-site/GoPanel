@@ -21,7 +21,7 @@ func TestValidatePathGuardDirs(t *testing.T) {
 	if len(pg.Dirs) != 2 {
 		t.Fatalf("重复项应被折叠: %v", pg.Dirs)
 	}
-	if pg.Dirs[0] != `/srv/www` || pg.Dirs[1] != `/opt/apps` {
+	if strings.Compare(pg.Dirs[0], `/srv/www`) != 0 || strings.Compare(pg.Dirs[1], `/opt/apps`) != 0 {
 		t.Fatalf("条目应 Clean 后保留: %v", pg.Dirs)
 	}
 }

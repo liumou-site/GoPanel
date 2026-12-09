@@ -92,53 +92,53 @@ func TestBuildComposeCoreFields(t *testing.T) {
 	if svc == nil {
 		t.Fatal(`services 中缺少 web-demo`)
 	}
-	if svc.Image != "nginx:1.27" || svc.ContainerName != "web-demo" {
+	if strings.Compare(svc.Image, "nginx:1.27") != 0 || strings.Compare(svc.ContainerName, "web-demo") != 0 {
 		t.Fatalf(`镜像/容器名错误: %+v`, svc)
 	}
-	if svc.Restart != "unless-stopped" {
+	if strings.Compare(svc.Restart, "unless-stopped") != 0 {
 		t.Fatalf(`重启策略错误: %s`, svc.Restart)
 	}
 	if !svc.Privileged || svc.Init == nil || !*svc.Init {
 		t.Fatal(`privileged/init 未保留`)
 	}
-	if len(svc.Ports) != 2 || svc.Ports[0] != "8080:80" {
+	if len(svc.Ports) != 2 || strings.Compare(svc.Ports[0], "8080:80") != 0 {
 		t.Fatalf(`端口映射错误: %v`, svc.Ports)
 	}
 	if len(svc.Expose) != 0 {
 		t.Fatalf(`已映射端口不应出现在 expose: %v`, svc.Expose)
 	}
-	if svc.Healthcheck == nil || svc.Healthcheck.Interval != "30s" {
+	if svc.Healthcheck == nil || strings.Compare(svc.Healthcheck.Interval, "30s") != 0 {
 		t.Fatalf(`健康检查错误: %+v`, svc.Healthcheck)
 	}
-	if svc.StopGrace != "10s" || svc.StopSignal != "SIGTERM" {
+	if strings.Compare(svc.StopGrace, "10s") != 0 || strings.Compare(svc.StopSignal, "SIGTERM") != 0 {
 		t.Fatalf(`停止参数错误: %s %s`, svc.StopGrace, svc.StopSignal)
 	}
-	if svc.Logging == nil || svc.Logging.Driver != "json-file" {
+	if svc.Logging == nil || strings.Compare(svc.Logging.Driver, "json-file") != 0 {
 		t.Fatalf(`日志驱动错误: %+v`, svc.Logging)
 	}
-	if svc.Deploy == nil || svc.Deploy.Resources.Limits.CPUs != "2" ||
-		svc.Deploy.Resources.Limits.Memory != "512MiB" {
+	if svc.Deploy == nil || strings.Compare(svc.Deploy.Resources.Limits.CPUs, "2") != 0 ||
+		strings.Compare(svc.Deploy.Resources.Limits.Memory, "512MiB") != 0 {
 		t.Fatalf(`资源限制错误: %+v`, svc.Deploy)
 	}
 	if len(svc.Volumes) != 2 {
 		t.Fatalf(`挂载数量错误: %v`, svc.Volumes)
 	}
-	if svc.Volumes[0] != "/srv/conf:/etc/nginx:ro" {
+	if strings.Compare(svc.Volumes[0], "/srv/conf:/etc/nginx:ro") != 0 {
 		t.Fatalf(`绑定挂载未保留只读: %v`, svc.Volumes)
 	}
-	if svc.Tmpfs[0] != "/tmp/cache:size=64MiB" {
+	if strings.Compare(svc.Tmpfs[0], "/tmp/cache:size=64MiB") != 0 {
 		t.Fatalf(`tmpfs 错误: %v`, svc.Tmpfs)
 	}
-	if svc.Ulimits["nofile"] != "1024:2048" {
+	if strings.Compare(svc.Ulimits["nofile"], "1024:2048") != 0 {
 		t.Fatalf(`ulimit 错误: %v`, svc.Ulimits)
 	}
-	if got := buildUlimits([]*container.Ulimit{{Name: "nproc", Soft: 4096, Hard: 4096}}); got["nproc"] != "4096" {
+	if got := buildUlimits([]*container.Ulimit{{Name: "nproc", Soft: 4096, Hard: 4096}}); strings.Compare(got["nproc"], "4096") != 0 {
 		t.Fatalf(`soft==hard 时应输出标量: %v`, got)
 	}
-	if len(svc.Devices) != 1 || svc.Devices[0] != "/dev/fuse:/dev/fuse:rwm" {
+	if len(svc.Devices) != 1 || strings.Compare(svc.Devices[0], "/dev/fuse:/dev/fuse:rwm") != 0 {
 		t.Fatalf(`设备映射错误: %v`, svc.Devices)
 	}
-	if len(svc.Networks) != 1 || svc.Networks[0] != "demo-net" || svc.NetworkMode != `` {
+	if len(svc.Networks) != 1 || strings.Compare(svc.Networks[0], "demo-net") != 0 || strings.Compare(svc.NetworkMode, ``) != 0 {
 		t.Fatalf(`网络错误: %v mode=%s`, svc.Networks, svc.NetworkMode)
 	}
 	if file.Networks["demo-net"] == nil || !file.Networks["demo-net"].External {
@@ -175,7 +175,7 @@ func TestBuildComposeNetworkModes(t *testing.T) {
 		c.HostConfig.NetworkMode = container.NetworkMode(tc.mode)
 		file, _ := buildCompose(c, "web-demo")
 		svc := file.Services["web-demo"]
-		if svc.NetworkMode != tc.wantMode {
+		if strings.Compare(svc.NetworkMode, tc.wantMode) != 0 {
 			t.Fatalf(`network_mode 期望 %s 实际 %s`, tc.wantMode, svc.NetworkMode)
 		}
 		if len(svc.Networks) != 0 {

@@ -15,7 +15,7 @@ import (
 )
 
 func handleContainerList(w http.ResponseWriter, r *http.Request) {
-	all := r.URL.Query().Get(`all`) == `1` || r.URL.Query().Get(`all`) == `true`
+	all := strings.Compare(r.URL.Query().Get(`all`), `1`) == 0 || strings.Compare(r.URL.Query().Get(`all`), `true`) == 0
 	names, err := listNames(all)
 	if err != nil {
 		writeDockerError(w, http.StatusInternalServerError, `列出 LXC 容器失败: `+err.Error())
@@ -65,7 +65,7 @@ func endpointSettings(name string, cfg containerConfig) map[string]*network.Endp
 	ips := containerIPs(name)
 	for i, n := range cfg.nets {
 		link := n[`link`]
-		if link == `` {
+		if strings.Compare(link, ``) == 0 {
 			link = fmt.Sprintf(`eth%d`, i)
 		}
 		es := &network.EndpointSettings{NetworkID: link, EndpointID: name}
@@ -112,7 +112,7 @@ func inspectOf(name string) container.InspectResponse {
 		state.Status = container.StateExited
 	}
 	env := append([]string{}, cfg.env...)
-	if v := cfg.values[`lxc.init.cmd`]; v != `` {
+	if v := cfg.values[`lxc.init.cmd`]; strings.Compare(v, ``) != 0 {
 		env = append(env, `LXC_INIT_CMD=`+v)
 	}
 	imgName, imgID := imageInfo(name, cfg)
@@ -159,7 +159,7 @@ func mountPoints(cfg containerConfig) []container.MountPoint {
 		if len(fields) >= 4 {
 			opts := strings.Split(fields[3], `,`)
 			for _, opt := range opts {
-				if opt == `ro` {
+				if strings.Compare(opt, `ro`) == 0 {
 					mp.RW = false
 				}
 			}

@@ -102,7 +102,7 @@ func TestInjectExtraEnv(t *testing.T) {
 	}
 
 	// 无 services 段：原样返回
-	if out, err = injectExtraEnv("# just a comment\n", envs); err != nil || out != "# just a comment\n" {
+	if out, err = injectExtraEnv("# just a comment\n", envs); err != nil || strings.Compare(out, "# just a comment\n") != 0 {
 		t.Fatalf("无 services 应原样返回: %q %v", out, err)
 	}
 

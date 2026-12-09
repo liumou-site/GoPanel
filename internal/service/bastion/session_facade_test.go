@@ -3,6 +3,7 @@ package bastion
 import (
 	"errors"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -24,7 +25,7 @@ func TestBastionSessionFacade(t *testing.T) {
 
 	// 在线列表（内存）
 	online := BastionSessionOnline()
-	if len(online) != 1 || online[0].SessionId != live.SessionID {
+	if len(online) != 1 || strings.Compare(online[0].SessionId, live.SessionID) != 0 {
 		t.Fatalf("包级在线列表不正确: %+v", online)
 	}
 	if _, ok := OnlineSession(live.SessionID); !ok {
@@ -40,7 +41,7 @@ func TestBastionSessionFacade(t *testing.T) {
 	}
 	// 详情
 	detail, err := BastionSessionGet(live.SessionID)
-	if err != nil || detail.SessionId != live.SessionID {
+	if err != nil || strings.Compare(detail.SessionId, live.SessionID) != 0 {
 		t.Fatalf("包级详情不正确: %+v err=%v", detail, err)
 	}
 	// 强制下线

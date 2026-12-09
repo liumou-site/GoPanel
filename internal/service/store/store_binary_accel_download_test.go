@@ -38,7 +38,7 @@ func TestStoreBinaryDownloadTry(t *testing.T) {
 		t.Fatalf("下载应成功: %v", err)
 	}
 	data, err := os.ReadFile(got)
-	if err != nil || string(data) != `archive-bytes` {
+	if err != nil || strings.Compare(string(data), `archive-bytes`) != 0 {
 		t.Errorf("归档内容错误: %q, err=%v", data, err)
 	}
 	entries, err := filepath.Glob(filepath.Join(dir, `*.part`))
@@ -78,7 +78,7 @@ func TestGithubDownloadCandidates(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("期望 2 个可达镜像 + 直连，实际 %v", got)
 	}
-	if !strings.HasPrefix(got[0], `https://fast.example/`) || got[len(got)-1] != target {
+	if !strings.HasPrefix(got[0], `https://fast.example/`) || strings.Compare(got[len(got)-1], target) != 0 {
 		t.Errorf("排序或直连兜底错误: %v", got)
 	}
 }

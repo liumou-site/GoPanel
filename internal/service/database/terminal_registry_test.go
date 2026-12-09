@@ -1,6 +1,7 @@
 package database
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -21,7 +22,7 @@ func TestTerminalSessionRegistryCRUD(t *testing.T) {
 		t.Fatalf("Add 后应 1 个会话，实际 %d", r.Count())
 	}
 	got, ok := r.Get(`s1`)
-	if !ok || got.ID != `s1` {
+	if !ok || strings.Compare(got.ID, `s1`) != 0 {
 		t.Fatalf("Get 失败: %v %v", got, ok)
 	}
 	if len(r.List()) != 1 || r.Remove(`s1`) == nil || r.Count() != 0 {
@@ -39,7 +40,7 @@ func TestTerminalSessionListSorted(t *testing.T) {
 	r.Add(newFakeLive(`b`, now.Add(2*time.Second)))
 	r.Add(newFakeLive(`a`, now))
 	list := r.List()
-	if len(list) != 2 || list[0].ID != `a` || list[1].ID != `b` {
+	if len(list) != 2 || strings.Compare(list[0].ID, `a`) != 0 || strings.Compare(list[1].ID, `b`) != 0 {
 		t.Fatalf("List 应按建立时间升序，实际 %v", list)
 	}
 }
@@ -48,7 +49,7 @@ func TestTerminalLiveAttachDetach(t *testing.T) {
 	s := newFakeLive(`s1`, time.Now())
 	s.ring.Write([]byte("history"))
 	replay, out := s.Attach()
-	if string(replay) != "history" {
+	if strings.Compare(string(replay), "history") != 0 {
 		t.Fatalf("重连应回放历史输出，实际 %q", replay)
 	}
 	if !s.IsAttached() || out == nil {
@@ -73,7 +74,7 @@ func TestTerminalLiveCloseIdempotent(t *testing.T) {
 	s := newFakeLive(`s1`, time.Now())
 	s.Close(`force_closed`)
 	s.Close(`again`)
-	if s.CloseReason() != `force_closed` {
+	if strings.Compare(s.CloseReason(), `force_closed`) != 0 {
 		t.Fatalf("Close 应幂等且保留首次原因，实际 %q", s.CloseReason())
 	}
 	select {
@@ -95,7 +96,7 @@ func TestTerminalRegistryReapExpiresDetached(t *testing.T) {
 	if n := r.Reap(time.Now().Add(time.Hour)); n != 1 {
 		t.Fatalf("过期脱离会话应被回收，实际 %d", n)
 	}
-	if r.Count() != 0 || s.CloseReason() != `expired` {
+	if r.Count() != 0 || strings.Compare(s.CloseReason(), `expired`) != 0 {
 		t.Fatal("回收后应注销且标记为 expired")
 	}
 	// 活跃会话不受影响
@@ -113,7 +114,7 @@ func TestTerminalRegistryViewsAndClose(t *testing.T) {
 	views := TerminalSessionViews()
 	found := false
 	for _, v := range views {
-		if v.SessionID == `s1` {
+		if strings.Compare(v.SessionID, `s1`) == 0 {
 			found = true
 		}
 	}

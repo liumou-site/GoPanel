@@ -55,12 +55,12 @@ func (s *Service) tunnelRequest(ctx context.Context, req *nd.Req) *nd.Resp {
 	for k, v := range req.Headers {
 		httpReq.Header.Set(k, v)
 	}
-	if req.Query != `` {
+	if strings.Compare(req.Query, ``) != 0 {
 		httpReq.URL.RawQuery = req.Query
 	}
 	// 本机链路仍由 NodeTokenAuth 把关：注入本机 Key（URL host 只作地址形态，
 	// 实际路由由引擎按完整路径匹配）
-	if keyErr == nil && apiKey != `` {
+	if keyErr == nil && strings.Compare(apiKey, ``) != 0 {
 		httpReq.Header.Set(nodeagentdata.HeaderAPIKey, apiKey)
 	}
 	rec := httptest.NewRecorder()
@@ -91,12 +91,12 @@ func (s *Service) tunnelWSOpen(ctx context.Context, open *nd.WSOpen, sid string)
 		return errors.New(`本机监听端口不可用`)
 	}
 	apiKey, _, err := s.currentAPIKey()
-	if err != nil || apiKey == `` {
+	if err != nil || strings.Compare(apiKey, ``) == 0 {
 		logger.Warn(`节点隧道 WS 桥被拒：本机接入凭据不可用`, zap.Error(err))
 		return errors.New(`本机接入凭据不可用`)
 	}
 	target := fmt.Sprintf(`ws://127.0.0.1:%d%s`, port, open.Path)
-	if open.Query != `` {
+	if strings.Compare(open.Query, ``) != 0 {
 		target += `?` + open.Query
 	}
 	header := http.Header{}
@@ -104,7 +104,7 @@ func (s *Service) tunnelWSOpen(ctx context.Context, open *nd.WSOpen, sid string)
 		// Upgrade / Connection / Sec-WebSocket-* 是浏览器与本机之间的握手头，
 		// 回环拨号时由 dialer 自行生成（照抄会报 duplicate header）
 		lk := strings.ToLower(k)
-		if lk == `upgrade` || lk == `connection` || strings.HasPrefix(lk, `sec-websocket-`) {
+		if strings.Compare(lk, `upgrade`) == 0 || strings.Compare(lk, `connection`) == 0 || strings.HasPrefix(lk, `sec-websocket-`) {
 			continue
 		}
 		header.Set(k, v)

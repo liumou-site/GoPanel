@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
@@ -38,7 +39,7 @@ func TestListSortsDirsFirst(t *testing.T) {
 	if view.DirCount != 1 || view.FileCount != 2 {
 		t.Fatalf("目录/文件计数不符: %+v", view)
 	}
-	if view.Entries[0].Name != "zdir" || view.Entries[0].Kind != filedata.KindDir {
+	if strings.Compare(view.Entries[0].Name, "zdir") != 0 || strings.Compare(view.Entries[0].Kind, filedata.KindDir) != 0 {
 		t.Fatalf("目录应排在最前: %+v", view.Entries[0])
 	}
 	hidden, err := Svc.List(filedata.ListParams{ShowHidden: true})
@@ -58,7 +59,7 @@ func TestReadWriteContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if view.Content != "key=1" {
+	if strings.Compare(view.Content, "key=1") != 0 {
 		t.Fatalf("内容不符: %q", view.Content)
 	}
 	if !view.Truncated {
@@ -74,7 +75,7 @@ func TestReadWriteContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != "key=2" {
+	if strings.Compare(string(data), "key=2") != 0 {
 		t.Fatalf("写回内容不符: %q", data)
 	}
 
@@ -160,7 +161,7 @@ func TestCopyMoveChmod(t *testing.T) {
 	}
 
 	// Windows 不支持 Unix 权限位，Chmod 断言仅在有权限位语义的平台执行
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		return
 	}
 	if _, err := Svc.Chmod(filedata.ChmodParams{Paths: []string{`dst`}, Mode: `750`, Recursive: true}); err != nil {

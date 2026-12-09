@@ -40,7 +40,7 @@ func localImageRoots() []localImageRootSpec {
 	seen := map[string]bool{}
 	add := func(key, label, path string) {
 		path = strings.TrimSpace(path)
-		if path == `` || !filepath.IsAbs(path) {
+		if strings.Compare(path, ``) == 0 || !filepath.IsAbs(path) {
 			return
 		}
 		path = filepath.Clean(path)
@@ -61,7 +61,7 @@ func localImageRoots() []localImageRootSpec {
 
 func localImageRootByKey(key string) (localImageRootSpec, bool) {
 	for _, root := range localImageRoots() {
-		if root.Key == key {
+		if strings.Compare(root.Key, key) == 0 {
 			return root, true
 		}
 	}
@@ -86,7 +86,7 @@ func listBareLocalImages() ([]ImageEntry, error) {
 				continue
 			}
 			ext := archiveExtension(name)
-			if ext == `` {
+			if strings.Compare(ext, ``) == 0 {
 				continue
 			}
 			base := name[:len(name)-len(ext)]
@@ -152,7 +152,7 @@ func findBareLocalArchive(root, name string) (string, os.FileInfo, error) {
 			continue
 		}
 		ext := archiveExtension(fileName)
-		if ext == `` || fileName[:len(fileName)-len(ext)] != name {
+		if strings.Compare(ext, ``) == 0 || strings.Compare(fileName[:len(fileName)-len(ext)], name) != 0 {
 			continue
 		}
 		info, err := entry.Info()

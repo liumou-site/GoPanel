@@ -1,6 +1,9 @@
 package rbac
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // 新 RBAC 表名是当前实现规范；与旧 nging_user_role* 明确区分。
 func TestTableNames(t *testing.T) {
@@ -14,7 +17,7 @@ func TestTableNames(t *testing.T) {
 		{"UserRole", (UserRole{}).TableName(), "auth_user_role"},
 	}
 	for _, tc := range cases {
-		if tc.got != tc.want {
+		if strings.Compare(tc.got, tc.want) != 0 {
 			t.Errorf("%s.TableName() = %q，期望 %q", tc.name, tc.got, tc.want)
 		}
 	}

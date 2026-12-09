@@ -3,6 +3,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -50,7 +51,7 @@ func TestBuildInstallPlanRecordsSelectedVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("生成安装计划失败: %v", err)
 	}
-	if plan.Version != `v1.0.0` {
+	if strings.Compare(plan.Version, `v1.0.0`) != 0 {
 		t.Fatalf("安装记录版本应取所选 tag，实际 %s", plan.Version)
 	}
 }
@@ -69,12 +70,12 @@ func TestStorePendingVersion(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := storePendingVersion(app, tc.req); got != tc.want {
+			if got := storePendingVersion(app, tc.req); strings.Compare(got, tc.want) != 0 {
 				t.Fatalf("安装中记录版本不符：got %q want %q", got, tc.want)
 			}
 		})
 	}
-	if got := storePendingVersion(nil, &StoreApplyRequest{Version: `v1.0.0`}); got != `` {
+	if got := storePendingVersion(nil, &StoreApplyRequest{Version: `v1.0.0`}); strings.Compare(got, ``) != 0 {
 		t.Fatalf("应用记录为空时应返回空版本: %q", got)
 	}
 }

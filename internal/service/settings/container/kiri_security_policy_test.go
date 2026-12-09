@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -19,7 +20,7 @@ func TestValidateKiriSecurityPolicy(t *testing.T) {
 		{`COMPATIBLE`, KiriSecurityPolicyCompatible},
 	} {
 		got, err := ValidateKiriSecurityPolicy(tc.in)
-		if err != nil || got != tc.want {
+		if err != nil || strings.Compare(got, tc.want) != 0 {
 			t.Errorf("ValidateKiriSecurityPolicy(%q) = (%q, %v)，期望 (%q, nil)", tc.in, got, err, tc.want)
 		}
 	}
@@ -44,7 +45,7 @@ func TestKiriAllowInsecureHostAppends(t *testing.T) {
 	if err != nil {
 		t.Fatalf("自动放行失败: %v", err)
 	}
-	if !added || len(cfg.InsecureRegistries) != 2 || cfg.InsecureRegistries[1] != host {
+	if !added || len(cfg.InsecureRegistries) != 2 || strings.Compare(cfg.InsecureRegistries[1], host) != 0 {
 		t.Fatalf("未追加上跳转主机: added=%v list=%v", added, cfg.InsecureRegistries)
 	}
 	added, _, err = kiriAllowInsecureHostAt(path, host)
@@ -62,7 +63,7 @@ func TestKiriAllowInsecureHostAppends(t *testing.T) {
 	if err = json.Unmarshal(data, &raw); err != nil {
 		t.Fatalf("写入不是合法 JSON: %v", err)
 	}
-	if string(raw[`log-level`]) != `"debug"` {
+	if strings.Compare(string(raw[`log-level`]), `"debug"`) != 0 {
 		t.Errorf("未知字段应原样保留，实际 %s", raw[`log-level`])
 	}
 }

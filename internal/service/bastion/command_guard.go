@@ -7,6 +7,7 @@ package bastion
 
 import (
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -73,7 +74,7 @@ func (g *CommandGuard) Reject(data []byte) string {
 		hit := g.matcher.Match(line)
 		if hit != nil {
 			g.record(auditEntry{line: line, kind: auditBlocked, ruleId: hit.RuleId(), ruleCmd: hit.RuleCmd()})
-			if rejected == `` {
+			if strings.Compare(rejected, ``) == 0 {
 				rejected = line
 			}
 			continue
@@ -95,6 +96,11 @@ func (g *CommandGuard) record(e auditEntry) {
 // auditQueue 审计落库队列（容量足够吸收一次批量粘贴产生的命令）。
 var auditQueue = make(chan *bastiondata.CommandHit, 256)
 
+// auditInFlight 统计已入队但尚未写完的审计记录。
+// 测试用 drainAudit 等它归零，确保落库协程不会与用例清理（关库 / 删临时
+// 目录）赛跑；生产路径只增不等，无额外开销。
+var auditInFlight sync.WaitGroup
+
 // init 起唯一的审计写入协程。
 //
 // 为什么单协程 + 队列，而不是每条命令起一个 goroutine：命令审计是高频路径，
@@ -105,18 +111,23 @@ func init() { go auditWorker() }
 // auditWorker 串行把队列里的记录写进库。
 func auditWorker() {
 	for m := range auditQueue {
-		if err := cmdrepo.New().CreateHit(m); err != nil {
-			logger.Warn(`写入堡垒机命令审计失败`,
-				zap.String(`session_id`, m.SessionId), zap.Error(err))
-		}
+		func() {
+			defer auditInFlight.Done()
+			if err := cmdrepo.New().CreateHit(m); err != nil {
+				logger.Warn(`写入堡垒机命令审计失败`,
+					zap.String(`session_id`, m.SessionId), zap.Error(err))
+			}
+		}()
 	}
 }
 
 // writeHitAsync 把记录投进队列（满则丢弃并告警）。
 func writeHitAsync(m *bastiondata.CommandHit) {
+	auditInFlight.Add(1)
 	select {
 	case auditQueue <- m:
 	default:
+		auditInFlight.Done()
 		logger.Warn(`命令审计队列已满，丢弃一条记录`,
 			zap.String(`session_id`, m.SessionId))
 	}
@@ -128,7 +139,7 @@ func (g *CommandGuard) hitModel(e auditEntry) *bastiondata.CommandHit {
 		return nil
 	}
 	cmd := truncateRunes(strings.TrimSpace(e.line), cmdAuditColumn)
-	if cmd == `` {
+	if strings.Compare(cmd, ``) == 0 {
 		return nil
 	}
 	return &bastiondata.CommandHit{

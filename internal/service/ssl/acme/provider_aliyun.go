@@ -40,7 +40,7 @@ func newAliyunProvider(cred *Credentials) (*aliyunProvider, error) {
 // applyAliyunProxy 面板配置了「代理地址」时注入 SDK 的 HttpProxy/HttpsProxy
 // （客户端按次构建，读取即时生效）。
 func applyAliyunProxy(cfg *openapi.Config) {
-	if proxy := httpx.CurrentProxyURL(); proxy != `` {
+	if proxy := httpx.CurrentProxyURL(); strings.Compare(proxy, ``) != 0 {
 		cfg.HttpProxy, cfg.HttpsProxy = tea.String(proxy), tea.String(proxy)
 	}
 }
@@ -79,18 +79,18 @@ func (p *aliyunProvider) resolveZone(name string) (string, error) {
 		}
 		for _, item := range resp.Body.Domains.Domain {
 			zone := strings.TrimSuffix(strings.ToLower(tea.StringValue(item.DomainName)), `.`)
-			if zone != `` && (name == zone || strings.HasSuffix(name, `.`+zone)) {
+			if strings.Compare(zone, ``) != 0 && (strings.Compare(name, zone) == 0 || strings.HasSuffix(name, `.`+zone)) {
 				if len(zone) > len(best) {
 					best = zone
 				}
 			}
 		}
 		// 已命中或不足一页（无更多数据）时停止翻页
-		if best != `` || len(resp.Body.Domains.Domain) < int(pageSize) {
+		if strings.Compare(best, ``) != 0 || len(resp.Body.Domains.Domain) < int(pageSize) {
 			break
 		}
 	}
-	if best == `` {
+	if strings.Compare(best, ``) == 0 {
 		return ``, fmt.Errorf(`阿里云账号下未找到 %s 对应的域名`, name)
 	}
 	return best, nil
@@ -108,8 +108,8 @@ func (p *aliyunProvider) findRecord(domain, rr, value string) (string, error) {
 		return ``, nil
 	}
 	for _, item := range resp.Body.DomainRecords.Record {
-		if tea.StringValue(item.RR) == rr &&
-			normalizeTXTValue(tea.StringValue(item.Value)) == normalizeTXTValue(value) {
+		if strings.Compare(tea.StringValue(item.RR), rr) == 0 &&
+			strings.Compare(normalizeTXTValue(tea.StringValue(item.Value)), normalizeTXTValue(value)) == 0 {
 			return tea.StringValue(item.RecordId), nil
 		}
 	}
@@ -125,7 +125,7 @@ func (p *aliyunProvider) CreateTXT(ctx context.Context, record Record) (string, 
 	rr := splitRecordName(record.Name, domain)
 	if id, err := p.findRecord(domain, rr, record.Value); err != nil {
 		return ``, err
-	} else if id != `` {
+	} else if strings.Compare(id, ``) != 0 {
 		return id, nil
 	}
 	resp, err := p.client.AddDomainRecord(
@@ -135,7 +135,7 @@ func (p *aliyunProvider) CreateTXT(ctx context.Context, record Record) (string, 
 	if err != nil {
 		return ``, aliErr(err)
 	}
-	if resp.Body == nil || tea.StringValue(resp.Body.RecordId) == `` {
+	if resp.Body == nil || strings.Compare(tea.StringValue(resp.Body.RecordId), ``) == 0 {
 		return ``, fmt.Errorf(`阿里云 DNS 创建记录未返回记录 ID`)
 	}
 	return tea.StringValue(resp.Body.RecordId), nil
@@ -148,9 +148,9 @@ func (p *aliyunProvider) DeleteTXT(ctx context.Context, record Record) error {
 		return err
 	}
 	id := record.ID
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		rr := splitRecordName(record.Name, domain)
-		if id, err = p.findRecord(domain, rr, record.Value); err != nil || id == `` {
+		if id, err = p.findRecord(domain, rr, record.Value); err != nil || strings.Compare(id, ``) == 0 {
 			return err
 		}
 	}
@@ -176,7 +176,7 @@ func (p *aliyunProvider) ListDomains(ctx context.Context) ([]string, error) {
 			break
 		}
 		for _, item := range resp.Body.Domains.Domain {
-			if zone := strings.TrimSuffix(strings.ToLower(tea.StringValue(item.DomainName)), `.`); zone != `` {
+			if zone := strings.TrimSuffix(strings.ToLower(tea.StringValue(item.DomainName)), `.`); strings.Compare(zone, ``) != 0 {
 				out = append(out, zone)
 			}
 		}

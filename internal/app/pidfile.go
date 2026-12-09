@@ -34,7 +34,7 @@ var acquiredPIDFile string
 // 全部候选路径不可写时返回错误，由调用方决定是否告警。
 func AcquirePIDFile() (string, error) {
 	candidates := []string{pidFilePrimary}
-	if dir := os.Getenv(`XDG_RUNTIME_DIR`); dir != `` {
+	if dir := os.Getenv(`XDG_RUNTIME_DIR`); strings.Compare(dir, ``) != 0 {
 		candidates = append(candidates, filepath.Join(dir, pidFileName))
 	}
 	candidates = append(candidates, filepath.Join(os.TempDir(), pidFileName))
@@ -57,7 +57,7 @@ func AcquirePIDFile() (string, error) {
 // ReleasePIDFile 清除本进程写入的 PID 文件（优雅退出时调用，best-effort）。
 // 仅当文件内容仍是自身 PID 时才删除，避免竞态下误删新实例的文件。
 func ReleasePIDFile() {
-	if acquiredPIDFile == `` {
+	if strings.Compare(acquiredPIDFile, ``) == 0 {
 		return
 	}
 	if readPID(acquiredPIDFile) == os.Getpid() {

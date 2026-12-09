@@ -2,6 +2,7 @@ package servicemgr
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
@@ -57,7 +58,7 @@ func TestParseCaddyDomainSite(t *testing.T) {
 	if !reflect.DeepEqual(first.Upstreams, []string{`127.0.0.1:8080`}) {
 		t.Fatalf("reverse_proxy 提取不符: %#v", first.Upstreams)
 	}
-	if first.Source != `` {
+	if strings.Compare(first.Source, ``) != 0 {
 		t.Fatalf("来源不符: %s", first.Source)
 	}
 }
@@ -65,7 +66,7 @@ func TestParseCaddyDomainSite(t *testing.T) {
 func TestParseCaddyPortOnlySite(t *testing.T) {
 	sites := parseCaddySites(caddyConf, ``)
 	second := sites[1]
-	if len(second.Domains) != 1 || second.Domains[0] != `(默认站点)` {
+	if len(second.Domains) != 1 || strings.Compare(second.Domains[0], `(默认站点)`) != 0 {
 		t.Fatalf(":端口站点无域名，应标记默认站点: %#v", second.Domains)
 	}
 	if !reflect.DeepEqual(second.Listen, []string{`8443`}) {

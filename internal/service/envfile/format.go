@@ -22,7 +22,7 @@ func Format(key, value string) string {
 
 // Quote 按 dotenv 习惯给值加引号（含空格 / # / 引号 / 换行时）。
 func Quote(value string) string {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return ``
 	}
 	if !strings.ContainsAny(value, " \t\n\r\"'#$`\\") {
@@ -57,11 +57,11 @@ func Unquote(value string) string {
 // trimBlankEnds 去掉首尾多余空行并保证以单个换行结尾。
 func trimBlankEnds(lines []string) string {
 	start := 0
-	for start < len(lines) && strings.TrimSpace(lines[start]) == `` {
+	for start < len(lines) && strings.Compare(strings.TrimSpace(lines[start]), ``) == 0 {
 		start++
 	}
 	end := len(lines)
-	for end > start && strings.TrimSpace(lines[end-1]) == `` {
+	for end > start && strings.Compare(strings.TrimSpace(lines[end-1]), ``) == 0 {
 		end--
 	}
 	if start >= end {

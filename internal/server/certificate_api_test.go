@@ -5,12 +5,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/service/ssl"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
@@ -32,6 +34,7 @@ func TestCertificateAPI(t *testing.T) {
 		_ = os.RemoveAll(filepath.Join("data", "ssl"))
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -58,7 +61,7 @@ func TestCertificateAPI(t *testing.T) {
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
 		certID = r.Data.Uuid
-		if r.Data.Name != "cert1" {
+		if strings.Compare(r.Data.Name, "cert1") != 0 {
 			t.Fatalf("证书名称不符: %+v", r.Data)
 		}
 	}

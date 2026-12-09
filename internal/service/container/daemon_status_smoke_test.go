@@ -60,11 +60,11 @@ func TestStatusItemsRenderBothValues(t *testing.T) {
 
 	// 不一致的项：experimental 配置为 false、实际开着 → 待重启
 	item := findItem(t, items, `experimental`)
-	if item.Status != StatusPendingRestart {
+	if strings.Compare(item.Status, StatusPendingRestart) != 0 {
 		t.Fatalf("配置与实际不一致时应待重启: %+v", item)
 	}
 	// 一致的项：registry-mirrors 集合相同 → 已生效
-	if mirror := findItem(t, items, `registry-mirrors`); mirror.Status != StatusActive {
+	if mirror := findItem(t, items, `registry-mirrors`); strings.Compare(mirror.Status, StatusActive) != 0 {
 		t.Fatalf("配置一致时应已生效: %+v", mirror)
 	}
 }
@@ -73,7 +73,7 @@ func TestStatusItemsRenderBothValues(t *testing.T) {
 func findItem(t *testing.T, items []ItemStatus, key string) ItemStatus {
 	t.Helper()
 	for _, it := range items {
-		if it.Key == key {
+		if strings.Compare(it.Key, key) == 0 {
 			return it
 		}
 	}

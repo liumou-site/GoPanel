@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,7 +40,7 @@ func TestStoreRepoCheckoutOf(t *testing.T) {
 			if !ok {
 				return
 			}
-			if got.Branch != tc.wantBranch || got.Subdir != tc.wantSubdir {
+			if strings.Compare(got.Branch, tc.wantBranch) != 0 || strings.Compare(got.Subdir, tc.wantSubdir) != 0 {
 				t.Fatalf(`branch=%q subdir=%q, want %q %q`, got.Branch, got.Subdir, tc.wantBranch, tc.wantSubdir)
 			}
 		})
@@ -94,7 +95,7 @@ func TestCheckoutStoreRepoAndLoadIndex(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`load app: %v`, err)
 	}
-	if spec.Ident != `demo` || spec.Name != `Demo` {
+	if strings.Compare(spec.Ident, `demo`) != 0 || strings.Compare(spec.Name, `Demo`) != 0 {
 		t.Fatalf(`spec=%+v`, spec)
 	}
 }

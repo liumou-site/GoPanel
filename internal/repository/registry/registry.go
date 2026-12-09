@@ -68,17 +68,17 @@ func (r *Repo) UpdateCheckStatus(p *registrydata.UpdateCheckStatusParams) error 
 // summarizeCheck 汇总旧版 status/message：整体成功要求网络可达且登录通过
 // （匿名仓库无需登录）。
 func summarizeCheck(networkStatus, authStatus, networkMessage, authMessage string) (string, string) {
-	ok := networkStatus == registrydata.StatusSuccess &&
-		(authStatus == registrydata.StatusSuccess || authStatus == registrydata.StatusNotRequired)
+	ok := strings.EqualFold(networkStatus, registrydata.StatusSuccess) &&
+		(strings.EqualFold(authStatus, registrydata.StatusSuccess) || strings.EqualFold(authStatus, registrydata.StatusNotRequired))
 	status := registrydata.StatusFail
 	if ok {
 		status = registrydata.StatusSuccess
 	}
 	parts := make([]string, 0, 2)
-	if strings.TrimSpace(networkMessage) != `` {
+	if strings.Compare(strings.TrimSpace(networkMessage), ``) != 0 {
 		parts = append(parts, `访问: `+networkMessage)
 	}
-	if strings.TrimSpace(authMessage) != `` {
+	if strings.Compare(strings.TrimSpace(authMessage), ``) != 0 {
 		parts = append(parts, `登录: `+authMessage)
 	}
 	message := strings.Join(parts, `；`)
@@ -148,10 +148,10 @@ func buildRegistryQuery(db *gorm.DB, query *registrydata.QueryRequest) *gorm.DB 
 	if query.Id != 0 {
 		tx = tx.Where(`id = ?`, query.Id)
 	}
-	if query.Name != `` {
+	if strings.Compare(query.Name, ``) != 0 {
 		tx = tx.Where(`name = ?`, query.Name)
 	}
-	if query.Keyword != `` {
+	if strings.Compare(query.Keyword, ``) != 0 {
 		like := `%` + query.Keyword + `%`
 		tx = tx.Where(`name LIKE ? OR url LIKE ?`, like, like)
 	}

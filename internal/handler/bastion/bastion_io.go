@@ -53,7 +53,7 @@ func (h *Handler) Export(c *gin.Context) {
 		response.ServerError(c, "导出主机清单失败: "+bastionError(err))
 		return
 	}
-	if c.Query("download") != `` && len(result.Files) <= 1 {
+	if strings.Compare(c.Query("download"), ``) != 0 && len(result.Files) <= 1 {
 		c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, result.Name))
 		c.Header("Content-Type", `text/plain; charset=utf-8`)
 		c.String(200, result.Content)
@@ -110,7 +110,7 @@ func (h *Handler) exportGateCheck(c *gin.Context, opts *bastion.ExportOptions) b
 	if opts.CredentialFree() || !bastion.SecurityEnabled() {
 		return true
 	}
-	if opts.SecurityCode == `` {
+	if strings.Compare(opts.SecurityCode, ``) == 0 {
 		return h.requireGate(c)
 	}
 	if !bastion.BastionCheckSecurityCode(opts.SecurityCode) {
@@ -145,7 +145,7 @@ func exportZip(result *bastion.BastionExportResult) (string, error) {
 
 // zipName 把建议文件名换算为 zip 文件名。
 func zipName(name string) string {
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return `bastion-hosts.zip`
 	}
 	base := name
@@ -178,7 +178,7 @@ func importOptions(c *gin.Context) (*bastion.ImportOptions, error) {
 
 // importContentFromRequest 支持文件上传（字段 file）与直接粘贴文本（字段 content）。
 func importContentFromRequest(c *gin.Context) (string, error) {
-	if content := formValue(c, `content`); content != `` {
+	if content := formValue(c, `content`); strings.Compare(content, ``) != 0 {
 		return content, nil
 	}
 	fileSrc, fileHdr, err := c.Request.FormFile(`file`)
@@ -187,7 +187,7 @@ func importContentFromRequest(c *gin.Context) (string, error) {
 	}
 	defer func() { _ = fileSrc.Close() }()
 	name := strings.ToLower(fileHdr.Filename)
-	if ext := importExtension(name); ext != `` && !isImportExtension(ext) {
+	if ext := importExtension(name); strings.Compare(ext, ``) != 0 && !isImportExtension(ext) {
 		return ``, fmt.Errorf(`不支持的文件类型 %s，请上传 ssh_config 或 txt/csv 清单`, ext)
 	}
 	if fileHdr.Size > maxBastionImportSize {
@@ -198,7 +198,7 @@ func importContentFromRequest(c *gin.Context) (string, error) {
 		return ``, fmt.Errorf(`读取清单文件失败`)
 	}
 	content := strings.TrimSpace(string(raw))
-	if content == `` {
+	if strings.Compare(content, ``) == 0 {
 		return ``, fmt.Errorf(`清单文件内容为空`)
 	}
 	return content, nil
@@ -216,7 +216,7 @@ func importExtension(name string) string {
 // isImportExtension 判断扩展名是否在允许清单内。
 func isImportExtension(ext string) bool {
 	for _, allowed := range bastionImportExtensions {
-		if ext == allowed {
+		if strings.Compare(ext, allowed) == 0 {
 			return true
 		}
 	}
@@ -230,7 +230,7 @@ func formValue(c *gin.Context, key string) string {
 			return strings.TrimSpace(values[0])
 		}
 	}
-	if v := c.Request.FormValue(key); v != `` {
+	if v := c.Request.FormValue(key); strings.Compare(v, ``) != 0 {
 		return strings.TrimSpace(v)
 	}
 	return strings.TrimSpace(c.Query(key))
@@ -238,6 +238,6 @@ func formValue(c *gin.Context, key string) string {
 
 // formBool 解析 Y/N/true 布尔表单值。
 func formBool(c *gin.Context, key string) bool {
-	v := strings.ToUpper(formValue(c, key))
-	return v == `Y` || v == `TRUE`
+	v := formValue(c, key)
+	return strings.EqualFold(v, `Y`) || strings.EqualFold(v, `TRUE`)
 }

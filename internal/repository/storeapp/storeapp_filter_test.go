@@ -1,6 +1,7 @@
 package storeapp
 
 import (
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -56,7 +57,7 @@ func TestStoreAppChannelAndArchFilter(t *testing.T) {
 				t.Fatalf("命中数量不符: got %v want %v", got, c.want)
 			}
 			for i, ident := range c.want {
-				if got[i] != ident {
+				if strings.Compare(got[i], ident) != 0 {
 					t.Fatalf("命中应用不符: got %v want %v", got, c.want)
 				}
 			}
@@ -68,13 +69,13 @@ func TestStoreAppChannelAndArchFilter(t *testing.T) {
 func TestAppQueryNormalizeCategory(t *testing.T) {
 	query := &storedata.AppQueryRequest{Category2: `数据库`}
 	query.Normalize()
-	if query.Category == nil || *query.Category != `数据库` {
+	if query.Category == nil || strings.Compare(*query.Category, `数据库`) != 0 {
 		t.Fatalf("分类参数未映射: %+v", query.Category)
 	}
 	explicit := `缓存`
 	kept := &storedata.AppQueryRequest{Category: &explicit, Category2: `数据库`}
 	kept.Normalize()
-	if kept.Category == nil || *kept.Category != explicit {
+	if kept.Category == nil || strings.Compare(*kept.Category, explicit) != 0 {
 		t.Fatalf("显式分类不应被覆盖: %+v", kept.Category)
 	}
 }
@@ -112,7 +113,7 @@ func TestStoreAppKeywordCoversAuthorPublisher(t *testing.T) {
 			if err != nil {
 				t.Fatalf("查询失败: %v", err)
 			}
-			if len(rows) != 1 || rows[0].Ident != c.want {
+			if len(rows) != 1 || strings.Compare(rows[0].Ident, c.want) != 0 {
 				t.Fatalf("命中异常: got %v want %s", rows, c.want)
 			}
 		})

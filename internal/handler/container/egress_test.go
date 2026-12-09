@@ -56,13 +56,13 @@ func startEgressDockerStub(t *testing.T, inspect map[string]any) {
 			path = path[idx+1:]
 		}
 		switch {
-		case path == `/_ping`:
+		case strings.Compare(path, `/_ping`) == 0:
 			w.Header().Set(`API-Version`, `1.57`)
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`OK`))
-		case r.Method == http.MethodGet && strings.HasPrefix(path, `/containers/`) && strings.HasSuffix(path, `/json`):
+		case strings.Compare(r.Method, http.MethodGet) == 0 && strings.HasPrefix(path, `/containers/`) && strings.HasSuffix(path, `/json`):
 			writeJSON(w, inspect)
-		case r.Method == http.MethodGet && path == `/networks/n1`:
+		case strings.Compare(r.Method, http.MethodGet) == 0 && strings.Compare(path, `/networks/n1`) == 0:
 			writeJSON(w, map[string]any{`Name`: `bridge`, `Driver`: `bridge`})
 		default:
 			http.NotFound(w, r)
@@ -148,7 +148,7 @@ func TestContainerEgressHandlerLifecycle(t *testing.T) {
 		t.Fatalf(`开启响应异常: %s`, w.Body.String())
 	}
 	policy, err := containerrepo.NewEgressRepo().Find(`docker`, `egress-demo`)
-	if err != nil || policy == nil || policy.ContainerID != `c-egress` {
+	if err != nil || policy == nil || strings.Compare(policy.ContainerID, `c-egress`) != 0 {
 		t.Fatalf(`开启后策略落库异常: policy=%+v err=%v`, policy, err)
 	}
 

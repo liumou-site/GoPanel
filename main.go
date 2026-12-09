@@ -65,7 +65,7 @@ func main() {
 	// ---------- 0. API Key 子命令：不启动服务，直接读写配置库 ----------
 	// 必须在 parseArgs 之前拦截：normalizeArgs 会把未知裸词当成容错提示，
 	// 那样 `gopanel apikey create` 会被静默当成「启动服务」。
-	if len(os.Args) > 1 && os.Args[1] == app.APIKeyCommandName {
+	if len(os.Args) > 1 && strings.Compare(os.Args[1], app.APIKeyCommandName) == 0 {
 		os.Exit(app.RunAPIKeyCommand(os.Args[2:]))
 	}
 
@@ -157,17 +157,17 @@ func applyToOptions(fs *flag.FlagSet) app.Options {
 	opts.Help = boolFlag(fs, "help")
 	if fs.Changed("version") {
 		value := strings.TrimSpace(strFlag(fs, "version"))
-		opts.Version = value == "" || app.EnvBoolValue(value)
+		opts.Version = strings.Compare(value, "") == 0 || app.EnvBoolValue(value)
 	}
 	if fs.Changed("se") {
 		opts.Entry = true
-		if v := strings.TrimSpace(strFlag(fs, "se")); v != "" && !app.EnvBoolValue(v) {
+		if v := strings.TrimSpace(strFlag(fs, "se")); strings.Compare(v, "") != 0 && !app.EnvBoolValue(v) {
 			opts.BaseURL = v
 		}
 	}
 	if fs.Changed("sr") {
 		opts.Reset = true
-		if v := strings.TrimSpace(strFlag(fs, "sr")); v != "" && !app.EnvBoolValue(v) {
+		if v := strings.TrimSpace(strFlag(fs, "sr")); strings.Compare(v, "") != 0 && !app.EnvBoolValue(v) {
 			opts.BaseURL = v
 		}
 	}
@@ -176,20 +176,20 @@ func applyToOptions(fs *flag.FlagSet) app.Options {
 	}
 	if fs.Changed("rp") {
 		opts.ResetPW = true
-		if v := strings.TrimSpace(strFlag(fs, "rp")); v != "" && !app.EnvBoolValue(v) {
+		if v := strings.TrimSpace(strFlag(fs, "rp")); strings.Compare(v, "") != 0 && !app.EnvBoolValue(v) {
 			opts.ResetPWValue = v
 		}
 	}
 	if fs.Changed("rsc") {
 		opts.ResetCode = true
-		if v := strings.TrimSpace(strFlag(fs, "rsc")); v != "" && !app.EnvBoolValue(v) {
+		if v := strings.TrimSpace(strFlag(fs, "rsc")); strings.Compare(v, "") != 0 && !app.EnvBoolValue(v) {
 			opts.ResetCodeValue = v
 		}
 	}
 	if fs.Changed("upgrade") {
 		opts.UpgradeSet = true
 		opts.Upgrade = strings.TrimSpace(strFlag(fs, "upgrade"))
-		if opts.Upgrade == "true" {
+		if strings.Compare(opts.Upgrade, "true") == 0 {
 			// NoOptDefVal 哨兵：裸写 -upgrade 与旧解析器一致取空串
 			//（upgrade.go 中空串与 "true" 同为默认动作「检查并下载」，语义等价）
 			opts.Upgrade = ""
@@ -199,17 +199,17 @@ func applyToOptions(fs *flag.FlagSet) app.Options {
 	opts.Uninstall = boolFlag(fs, "uninstall")
 	if fs.Changed("service") {
 		opts.ServiceAct = strings.TrimSpace(strFlag(fs, "service"))
-		if opts.ServiceAct == "" {
+		if strings.Compare(opts.ServiceAct, "") == 0 {
 			// --service=（空动作名）与「缺参」同罪：不能退化成启动服务
 			opts.ServiceInvalid = true
 		}
 	}
 	opts.NodeJoin = strings.TrimSpace(strFlag(fs, "node-join"))
 	opts.NodeJoinAddress = strings.TrimSpace(strFlag(fs, "node-address"))
-	if opts.NodeJoin == "" && fs.Changed("node-join") {
+	if strings.Compare(opts.NodeJoin, "") == 0 && fs.Changed("node-join") {
 		opts.NodeJoinInvalid = true
 	}
-	if opts.NodeJoinAddress == "" && fs.Changed("node-address") {
+	if strings.Compare(opts.NodeJoinAddress, "") == 0 && fs.Changed("node-address") {
 		opts.NodeJoinInvalid = true
 	}
 	if fs.Changed("port") {

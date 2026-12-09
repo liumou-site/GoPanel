@@ -78,7 +78,7 @@ type terminalReq struct {
 // doTerminalRequest 发起一次请求（可指定来源 IP 与 JSON body）。
 func doTerminalRequest(engine *gin.Engine, r terminalReq) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(r.method, r.path, strings.NewReader(r.body))
-	if r.body != `` {
+	if strings.Compare(r.body, ``) != 0 {
 		req.Header.Set(`Content-Type`, `application/json`)
 	}
 	req.RemoteAddr = r.ip + `:54321`
@@ -131,7 +131,7 @@ func TestTerminalTicketRequiresSecurityCode(t *testing.T) {
 	}
 
 	// 7) WS 端点：安全码放行的票据不再要求 IP 命中白名单
-	if ticket != `` {
+	if strings.Compare(ticket, ``) != 0 {
 		rec = doTerminalRequest(engine, terminalReq{
 			method: http.MethodGet, path: `/api/ssh/terminal?ticket=` + ticket, ip: ip,
 		})

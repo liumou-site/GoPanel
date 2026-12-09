@@ -62,7 +62,7 @@ func (s *FirewallService) Status() (*firewalldata.Status, *firewalldata.Environm
 	env := s.env(runner)
 
 	// 强制指定实现时直接探测该实现
-	if forced := strings.TrimSpace(os.Getenv(envFirewallBackend)); forced != `` {
+	if forced := strings.TrimSpace(os.Getenv(envFirewallBackend)); strings.Compare(forced, ``) != 0 {
 		detector := NewDetector(runner)
 		status := detector.DetectForced(forced)
 		status.Detected = fmt.Sprintf(`强制指定: %s`, forced)
@@ -74,7 +74,7 @@ func (s *FirewallService) Status() (*firewalldata.Status, *firewalldata.Environm
 	status := NewDetector(runner).Detect()
 	s.detected = status
 	s.checkedAt = time.Now()
-	if status.Backend != `` && status.Backend != string(BackendNone) {
+	if strings.Compare(status.Backend, ``) != 0 && strings.Compare(status.Backend, string(BackendNone)) != 0 {
 		logger.Debug(`防火墙探测完成`,
 			zap.String(`backend`, status.Backend),
 			zap.Bool(`enabled`, status.Enabled),
@@ -154,7 +154,7 @@ func (s *FirewallService) AddRule(backend string, opt *CreateRuleOption) error {
 
 // RemoveRule 删除规则
 func (s *FirewallService) RemoveRule(backend string, rule *firewalldata.Rule) error {
-	if rule == nil || (rule.ID == `` && rule.Raw == ``) {
+	if rule == nil || (strings.Compare(rule.ID, ``) == 0 && strings.Compare(rule.Raw, ``) == 0) {
 		return ErrInvalidRuleID
 	}
 	impl, err := s.backend(backend)
@@ -213,7 +213,7 @@ func (s *FirewallService) Toggle(backend, action string) error {
 		zap.Bool(`enabled`, status.Enabled),
 		zap.String(`message`, status.Message),
 	)
-	if action == `disable` && status.Enabled {
+	if strings.Compare(action, `disable`) == 0 && status.Enabled {
 		logger.Warn(`关闭防火墙后状态仍为已启用，请检查是否有其他工具重新接管`,
 			zap.String(`backend`, status.Backend),
 			zap.String(`enabled_by`, status.Message),

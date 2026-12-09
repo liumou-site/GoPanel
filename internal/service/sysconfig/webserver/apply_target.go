@@ -21,7 +21,7 @@ import (
 
 // checkTarget 目标服务配置语法检查。
 func checkTarget(target *Target) error {
-	if target.RunMode == servicemgrdata.ModeDocker {
+	if strings.Compare(target.RunMode, servicemgrdata.ModeDocker) == 0 {
 		out, code, err := checkInContainer(target)
 		if err != nil {
 			return fmt.Errorf(`容器内配置检查失败: %w`, err)
@@ -32,17 +32,17 @@ func checkTarget(target *Target) error {
 		return nil
 	}
 	bin := servicemgr.Svc.NativeBinaryPath(target.Kind)
-	if bin == `` {
+	if strings.Compare(bin, ``) == 0 {
 		return errors.New(`未找到 ` + target.Kind + ` 的可执行文件，无法做配置检查`)
 	}
 	args := []string{`-t`}
-	if target.Kind == KindCaddy {
+	if strings.Compare(target.Kind, KindCaddy) == 0 {
 		// --adapter caddyfile 显式指定适配器：主配置文件名固定为 Caddyfile，
 		// 但显式声明可避免日后改名为非约定名时 Caddy 无法识别格式。
 		args = []string{`validate`, `--adapter`, `caddyfile`, `--config`, filepath.Join(target.ConfDir, CaddyMainName)}
 	}
 	res := gcsexec.Run(15, bin, args...)
-	if res.Err != nil && strings.TrimSpace(res.Output) == `` {
+	if res.Err != nil && strings.Compare(strings.TrimSpace(res.Output), ``) == 0 {
 		return fmt.Errorf(`配置检查执行失败: %v`, res.Err)
 	}
 	// nginx -t 语法错误时输出到 stdout/stderr 且退出码非 0（gcs 合并输出）
@@ -71,7 +71,7 @@ func checkInContainer(target *Target) (string, int, error) {
 
 // reloadTarget 重载目标服务。
 func reloadTarget(target *Target) error {
-	if target.RunMode == servicemgrdata.ModeDocker {
+	if strings.Compare(target.RunMode, servicemgrdata.ModeDocker) == 0 {
 		return reloadInContainer(target)
 	}
 	return servicemgr.Svc.Action(target.Kind, `reload`)
@@ -90,7 +90,7 @@ func reloadInContainer(target *Target) error {
 		cmd = []string{`nginx`, `-s`, `reload`}
 	}
 	out, code, err := servicemgr.Svc.ContainerExec(name, cmd)
-	if (code == 127 || (err != nil && code == -1)) && target.Kind == KindOpenResty {
+	if (code == 127 || (err != nil && code == -1)) && strings.Compare(target.Kind, KindOpenResty) == 0 {
 		out, code, err = servicemgr.Svc.ContainerExec(name, []string{`nginx`, `-s`, `reload`})
 	}
 	if err != nil {
@@ -105,7 +105,7 @@ func reloadInContainer(target *Target) error {
 // caddyMainFileLogical 容器内主 Caddyfile 逻辑路径。
 func caddyMainFileLogical(target *Target) string {
 	base := filepath.ToSlash(target.LogicalDir)
-	if base == `` {
+	if strings.Compare(base, ``) == 0 {
 		base = `/etc/caddy`
 	}
 	return base + `/Caddyfile`
@@ -117,7 +117,7 @@ var caddyImportPattern = regexp.MustCompile(`(?m)^\s*import\s+\*\.caddyfile\s*$`
 // ensureCaddyImport 确保主 Caddyfile 引入面板托管的站点片段（import *.caddyfile）。
 // 主文件缺失时生成最小骨架（全局块 + import）；已存在但不含 import 时在文件尾追加。
 func ensureCaddyImport(target *Target) error {
-	if strings.TrimSpace(target.ConfDir) == `` {
+	if strings.Compare(strings.TrimSpace(target.ConfDir), ``) == 0 {
 		return errors.New(`caddy 配置目录未知，无法写入站点片段`)
 	}
 	if err := os.MkdirAll(target.ConfDir, 0o750); err != nil {
@@ -153,11 +153,11 @@ func ensureCaddyImport(target *Target) error {
 // 只做检测不改动主配置——主配置属于用户资产，面板不做静默修改。
 // 直接读宿主机主配置（原生安装目标；读不到时不打扰用户）。
 func nginxIncludeWarning(kind, confDir string) string {
-	if kind == KindCaddy {
+	if strings.Compare(kind, KindCaddy) == 0 {
 		return ``
 	}
 	for _, entry := range servicemgr.Catalog() {
-		if entry.Name != kind {
+		if strings.Compare(entry.Name, kind) != 0 {
 			continue
 		}
 		for _, spec := range entry.ConfigFiles {

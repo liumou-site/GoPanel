@@ -61,7 +61,7 @@ func (h *Handler) CommandRuleSave(c *gin.Context) {
 		response.BadRequest(c, `参数错误`)
 		return
 	}
-	if id := strings.TrimSpace(c.Param(`id`)); id != `` {
+	if id := strings.TrimSpace(c.Param(`id`)); strings.Compare(id, ``) != 0 {
 		if v, err := strconv.Atoi(id); err == nil && v > 0 {
 			in.Id = uint(v)
 		}
@@ -142,8 +142,8 @@ func (h *Handler) CommandAuditIndex(c *gin.Context) {
 		Page:      atoi(c, `page`),
 		Size:      atoi(c, `size`),
 	}
-	if v := strings.TrimSpace(c.Query(`blocked`)); v == `true` || v == `false` {
-		blocked := v == `true`
+	if v := strings.TrimSpace(c.Query(`blocked`)); strings.EqualFold(v, `true`) || strings.EqualFold(v, `false`) {
+		blocked := strings.EqualFold(v, `true`)
 		q.Blocked = &blocked
 	}
 	rows, total, err := bastion.CommandHitList(q)

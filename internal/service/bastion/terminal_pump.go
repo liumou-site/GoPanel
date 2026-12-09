@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -94,7 +95,7 @@ func pumpWSInput(p *wsInputParams) {
 		p.Live.Touch()
 		if msgType == websocket.TextMessage {
 			var rm resizeMessage
-			if json.Unmarshal(data, &rm) == nil && rm.Type == `resize` &&
+			if json.Unmarshal(data, &rm) == nil && strings.Compare(rm.Type, `resize`) == 0 &&
 				validTerminalSize(rm.Cols, rm.Rows) {
 				_ = p.Session.WindowChange(rm.Rows, rm.Cols)
 				p.Live.Resize(rm.Cols, rm.Rows)
@@ -107,7 +108,7 @@ func pumpWSInput(p *wsInputParams) {
 			p.Guard = guard
 		}
 		// 命令守卫：命中敏感规则时本帧不写入 SSH 通道，只回写拦截提示
-		if rejected := guard.Reject(data); rejected != `` {
+		if rejected := guard.Reject(data); strings.Compare(rejected, ``) != 0 {
 			p.reject(rejected)
 			continue
 		}

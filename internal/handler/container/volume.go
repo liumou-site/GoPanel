@@ -5,6 +5,8 @@
 package container
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
@@ -54,11 +56,11 @@ func (h *Handler) VolumeCreate(c *gin.Context) {
 // @Router /manager/container/volume_remove [post]
 func (h *Handler) VolumeRemove(c *gin.Context) {
 	name := c.Query("name")
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	if err := h.svc.RemoveVolumeAt(c.Query("endpoint"), name, c.Query("force") == `true`); err != nil {
+	if err := h.svc.RemoveVolumeAt(c.Query("endpoint"), name, strings.EqualFold(c.Query("force"), `true`)); err != nil {
 		infraError(c, err, "删除卷")
 		return
 	}

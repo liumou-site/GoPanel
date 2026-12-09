@@ -27,7 +27,7 @@ const maxReportApps = 500
 // Ingest 处理一次上报，返回统计端判定后的事件类型。
 func (s *Service) Ingest(req *statdata.ReportRequest, clientIP string) (*statdata.ReportResult, error) {
 	installID := strings.TrimSpace(req.InstallID)
-	if installID == `` {
+	if strings.Compare(installID, ``) == 0 {
 		return nil, ErrInstallIDRequired
 	}
 	now := util.ToUint(time.Now().Unix())
@@ -49,7 +49,7 @@ func (s *Service) Ingest(req *statdata.ReportRequest, clientIP string) (*statdat
 			}
 		}
 	}
-	if event != string(statdata.EventInstall) {
+	if strings.Compare(event, string(statdata.EventInstall)) != 0 {
 		event = mergeInstallation(row, req, clientIP, now)
 		if err = s.repo.UpdateInstallation(row); err != nil {
 			return nil, fmt.Errorf(`更新实例记录失败: %w`, err)
@@ -86,20 +86,20 @@ func mergeInstallation(row *statdata.Installation, req *statdata.ReportRequest, 
 	event := string(statdata.EventHeartbeat)
 	version := trimLimit(req.Version, 64)
 	// 升级判定放在最前：版本变化后下面所有字段刷新才是「新版本的事实」
-	if version != `` && version != row.Version {
+	if strings.Compare(version, ``) != 0 && strings.Compare(version, row.Version) != 0 {
 		row.UpgradeCount++
 		event = string(statdata.EventUpgrade)
 		if req.UpgradeFailed {
 			row.UpgradeFailedCount++
 		}
 	}
-	if version != `` {
+	if strings.Compare(version, ``) != 0 {
 		row.Version = version
 	}
-	if row.FirstVersion == `` {
+	if strings.Compare(row.FirstVersion, ``) == 0 {
 		row.FirstVersion = version
 	}
-	if req.UpgradeFailed && event != string(statdata.EventUpgrade) {
+	if req.UpgradeFailed && strings.Compare(event, string(statdata.EventUpgrade)) != 0 {
 		row.UpgradeFailedCount++
 	}
 	setIfNotEmpty(&row.AppKey, appKeyOf(req.AppKey))
@@ -120,7 +120,7 @@ func (s *Service) syncApps(installID string, apps []statdata.ReportApp, now uint
 	seen := make(map[string]struct{}, len(apps))
 	for _, app := range apps {
 		ident := statdata.NormalizeAppIdent(app.Ident)
-		if ident == `` {
+		if strings.Compare(ident, ``) == 0 {
 			continue
 		}
 		if _, dup := seen[ident]; dup {
@@ -154,7 +154,7 @@ func countValidApps(apps []statdata.ReportApp) uint {
 	}
 	seen := make(map[string]struct{}, len(apps))
 	for _, app := range apps {
-		if ident := statdata.NormalizeAppIdent(app.Ident); ident != `` {
+		if ident := statdata.NormalizeAppIdent(app.Ident); strings.Compare(ident, ``) != 0 {
 			seen[ident] = struct{}{}
 		}
 	}
@@ -163,7 +163,7 @@ func countValidApps(apps []statdata.ReportApp) uint {
 
 // appKeyOf 产品键兜底。
 func appKeyOf(value string) string {
-	if key := trimLimit(value, 64); key != `` {
+	if key := trimLimit(value, 64); strings.Compare(key, ``) != 0 {
 		return key
 	}
 	return DefaultAppKey
@@ -171,7 +171,7 @@ func appKeyOf(value string) string {
 
 // setIfNotEmpty 仅当新值非空时覆盖（缺字段的上报不该把已有事实抹掉）。
 func setIfNotEmpty(dst *string, value string) {
-	if value != `` {
+	if strings.Compare(value, ``) != 0 {
 		*dst = value
 	}
 }

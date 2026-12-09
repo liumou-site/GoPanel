@@ -3,6 +3,7 @@ package ssl
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -25,10 +26,10 @@ func TestRejectNonDomainInputs(t *testing.T) {
 
 func TestCADirectoryLayout(t *testing.T) {
 	dir := CADir()
-	if dir == "" {
+	if strings.Compare(dir, "") == 0 {
 		t.Fatal("CA 目录不应为空")
 	}
-	if filepath.Dir(CAPath()) != dir {
+	if strings.Compare(filepath.Dir(CAPath()), dir) != 0 {
 		t.Fatalf("CA 证书应在 CA 目录下: %s %s", CAPath(), dir)
 	}
 }

@@ -49,7 +49,7 @@ func NewService() *Service {
 // resolve 把「目标环境中的绝对路径」映射为当前进程可访问的路径。
 // 二进制宿主机安装下目标环境即本机，路径原样返回（测试时经 resolveRoot 重定向）。
 func (s *Service) resolve(path string) string {
-	if s.resolveRoot != `` && filepath.IsAbs(path) {
+	if strings.Compare(s.resolveRoot, ``) != 0 && filepath.IsAbs(path) {
 		return filepath.Join(s.resolveRoot, strings.TrimPrefix(path, `/`))
 	}
 	return path
@@ -112,17 +112,17 @@ func (s *Service) Status() *sshdata.Status {
 		st.Installed = true
 		st.Port = cfg.firstPort()
 	}
-	if st.Port == `` {
-		if d := s.firstListenPort(); d != `` {
+	if strings.Compare(st.Port, ``) == 0 {
+		if d := s.firstListenPort(); strings.Compare(d, ``) != 0 {
 			st.Port = d
 		}
 	}
 	if !st.Installed {
 		return st
 	}
-	if text, err := s.run(`sshd`, `-T`); err == nil && text != `` {
+	if text, err := s.run(`sshd`, `-T`); err == nil && strings.Compare(text, ``) != 0 {
 		// sshd -T 由服务端自校验配置，能成功说明 sshd 可用
-		if st.Port == `` {
+		if strings.Compare(st.Port, ``) == 0 {
 			for _, line := range strings.Split(text, "\n") {
 				if strings.HasPrefix(line, `port `) {
 					st.Port = strings.TrimSpace(strings.TrimPrefix(line, `port `))
@@ -131,17 +131,17 @@ func (s *Service) Status() *sshdata.Status {
 			}
 		}
 	}
-	if version, err := s.run(s.binPath(`sshd`), `-V`); err == nil || version != `` {
+	if version, err := s.run(s.binPath(`sshd`), `-V`); err == nil || strings.Compare(version, ``) != 0 {
 		st.Version = strings.TrimSpace(strings.TrimPrefix(version, `OpenSSH_`))
 	} else {
 		st.Version = strings.TrimSpace(version)
 	}
 	if s.hasSystemd() {
 		unit := st.ServiceName + `.service`
-		if out, err := s.run(`systemctl`, `is-active`, unit); err == nil && strings.TrimSpace(out) == `active` {
+		if out, err := s.run(`systemctl`, `is-active`, unit); err == nil && strings.EqualFold(strings.TrimSpace(out), `active`) {
 			st.Running = true
 		}
-		if out, err := s.run(`systemctl`, `is-enabled`, unit); err == nil && strings.TrimSpace(out) == `enabled` {
+		if out, err := s.run(`systemctl`, `is-enabled`, unit); err == nil && strings.EqualFold(strings.TrimSpace(out), `enabled`) {
 			st.Enabled = true
 		}
 	}

@@ -3,6 +3,7 @@ package database
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	databasemodel "cnb.cool/liumou178/GoPanel/internal/model/database"
@@ -25,7 +26,7 @@ func TestFieldsOfByType(t *testing.T) {
 	if !databasemodel.ValidType(databasemodel.TypeValkey) {
 		t.Fatal(`valkey 应是合法的实例类型`)
 	}
-	if got := databasemodel.NormalizeType(databasemodel.TypeValkey); got != databasemodel.TypeRedis {
+	if got := databasemodel.NormalizeType(databasemodel.TypeValkey); strings.Compare(got, databasemodel.TypeRedis) != 0 {
 		t.Fatalf("NormalizeType(valkey) = %q，期望 redis", got)
 	}
 }

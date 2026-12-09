@@ -54,18 +54,18 @@ func (s *Service) ProbeModels(platformUuid string, req *aiassetdata.ProbeModelsR
 	key := strings.TrimSpace(req.APIKey)
 	base := firstNonEmpty(req.BaseURL, platform.BaseURL)
 	modelsURLValue := platform.ModelsURL
-	if key == `` && strings.TrimSpace(req.AccountUuid) != `` {
+	if strings.Compare(key, ``) == 0 && strings.Compare(strings.TrimSpace(req.AccountUuid), ``) != 0 {
 		resolved, rerr := s.Resolve(strings.TrimSpace(req.AccountUuid))
 		if rerr != nil {
 			return nil, rerr
 		}
-		if resolved.PlatformUuid != platform.Uuid {
+		if strings.Compare(resolved.PlatformUuid, platform.Uuid) != 0 {
 			return nil, fmt.Errorf(`%w：该账户不属于当前平台`, ErrInvalidInput)
 		}
 		key, base = resolved.APIKey, firstNonEmpty(req.BaseURL, resolved.BaseURL)
 		modelsURLValue = firstNonEmpty(platform.ModelsURL, resolved.ModelsURL)
 	}
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return nil, ErrKeyMissing
 	}
 	return s.FetchModels(&Resolved{
@@ -107,7 +107,7 @@ func (s *Service) fetchModelsRaw(url string, r *Resolved) ([]string, error) {
 	models := make([]string, 0, len(parsed.Data))
 	for _, item := range parsed.Data {
 		id := strings.TrimSpace(item.ID)
-		if id != `` && !seen[id] {
+		if strings.Compare(id, ``) != 0 && !seen[id] {
 			seen[id] = true
 			models = append(models, id)
 		}

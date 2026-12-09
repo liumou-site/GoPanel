@@ -39,7 +39,7 @@ const defaultTextMaxBytes = 1 << 20
 // 校验（EvalSymlinks 后比较前缀）。
 func (s *Service) Resolve(sub string) (string, error) {
 	root := Root()
-	if root == `` {
+	if strings.Compare(root, ``) == 0 {
 		return ``, fmt.Errorf(`文件管理根目录不可用`)
 	}
 	if filedata.IsAbsPath(sub) {
@@ -94,7 +94,7 @@ func (s *Service) Info() (map[string]any, error) {
 // 前端据此提示「该目录不在文件管理范围内」。
 func (s *Service) Locate(abs string) (string, error) {
 	abs = strings.TrimSpace(abs)
-	if abs == `` {
+	if strings.Compare(abs, ``) == 0 {
 		return ``, fmt.Errorf(`路径不能为空`)
 	}
 	// 主根内 → 相对路径；附加白名单目录内 → 绝对路径透传
@@ -107,18 +107,18 @@ func (s *Service) Locate(abs string) (string, error) {
 	for _, r := range Roots() {
 		root := filedata.NormalizeRoot(r)
 		prefix := root + `/`
-		if root == `/` {
+		if strings.Compare(root, `/`) == 0 {
 			prefix = `/`
 		}
-		if target == root {
+		if strings.Compare(target, root) == 0 {
 			// 主根本身返回空串（相对语义的根）；附加根返回绝对路径
-			if r == Root() {
+			if strings.Compare(r, Root()) == 0 {
 				return ``, nil
 			}
 			return target, nil
 		}
 		if strings.HasPrefix(target, prefix) {
-			if r == Root() {
+			if strings.Compare(r, Root()) == 0 {
 				return strings.TrimPrefix(target, prefix), nil
 			}
 			return target, nil

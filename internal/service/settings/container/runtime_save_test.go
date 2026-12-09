@@ -46,7 +46,7 @@ func TestRuntimeSaveAndLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RuntimeSave 不应报错: %v", err)
 	}
-	if cfg.Endpoint != `tcp://127.0.0.1:2375` || cfg.Kind != settingsdata.KindPodman {
+	if strings.Compare(cfg.Endpoint, `tcp://127.0.0.1:2375`) != 0 || strings.Compare(cfg.Kind, settingsdata.KindPodman) != 0 {
 		t.Errorf("保存结果 = %+v", cfg)
 	}
 	if !cfg.UserSelected {
@@ -54,14 +54,14 @@ func TestRuntimeSaveAndLoad(t *testing.T) {
 	}
 
 	// 内存缓存立即生效
-	if got := RuntimeGet(); got.Endpoint != cfg.Endpoint || !got.UserSelected {
+	if got := RuntimeGet(); strings.Compare(got.Endpoint, cfg.Endpoint) != 0 || !got.UserSelected {
 		t.Errorf("缓存读取异常: %+v", got)
 	}
 
 	// 重置缓存后从 KV 重载
 	ResetRuntimeCacheForTest()
 	reloaded := RuntimeGet()
-	if reloaded.Endpoint != cfg.Endpoint || reloaded.Kind != cfg.Kind || !reloaded.UserSelected {
+	if strings.Compare(reloaded.Endpoint, cfg.Endpoint) != 0 || strings.Compare(reloaded.Kind, cfg.Kind) != 0 || !reloaded.UserSelected {
 		t.Errorf("KV 重载异常: %+v", reloaded)
 	}
 }
@@ -86,7 +86,7 @@ func TestNormalizeEndpointAndKind(t *testing.T) {
 		if err != nil {
 			t.Fatalf(`NormalizeEndpointAndKind(%q,%q) 报错: %v`, tt.endpoint, tt.kind, err)
 		}
-		if gotEP != tt.wantEP || gotKind != tt.wantKind {
+		if strings.Compare(gotEP, tt.wantEP) != 0 || strings.Compare(gotKind, tt.wantKind) != 0 {
 			t.Errorf(`NormalizeEndpointAndKind(%q,%q) = (%q,%q)，期望 (%q,%q)`,
 				tt.endpoint, tt.kind, gotEP, gotKind, tt.wantEP, tt.wantKind)
 		}
@@ -106,7 +106,7 @@ func TestRuntimeSaveSwitchesSocketWithKind(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`RuntimeSave 不应报错: %v`, err)
 	}
-	if cfg.Endpoint != settingsdata.DefaultLXCEndpoint || cfg.Kind != settingsdata.KindLXC {
+	if strings.Compare(cfg.Endpoint, settingsdata.DefaultLXCEndpoint) != 0 || strings.Compare(cfg.Kind, settingsdata.KindLXC) != 0 {
 		t.Errorf(`切到 LXC 后应保存 LXC socket，实际 %+v`, cfg)
 	}
 }
@@ -122,7 +122,7 @@ func TestLoadRuntimeSettingsRepairsKindEndpointMismatch(t *testing.T) {
 
 	ResetRuntimeCacheForTest()
 	cfg := RuntimeGet()
-	if cfg.Endpoint != settingsdata.DefaultDockerEndpoint || cfg.Kind != settingsdata.KindDocker {
+	if strings.Compare(cfg.Endpoint, settingsdata.DefaultDockerEndpoint) != 0 || strings.Compare(cfg.Kind, settingsdata.KindDocker) != 0 {
 		t.Errorf(`错配记录应按端点修正为 Docker，实际 %+v`, cfg)
 	}
 }
@@ -136,7 +136,7 @@ func TestRuntimeSaveInvalid(t *testing.T) {
 	if err == nil {
 		t.Fatal("非法端点应报错")
 	}
-	if res.Endpoint != settingsdata.DefaultDockerEndpoint {
+	if strings.Compare(res.Endpoint, settingsdata.DefaultDockerEndpoint) != 0 {
 		t.Errorf("出错时应回显当前设置，实际 %+v", res)
 	}
 
@@ -161,7 +161,7 @@ func TestRuntimeSaveInvalid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("空端点应恢复默认值，实际 %v", err)
 	}
-	if cfg.Endpoint != settingsdata.DefaultDockerEndpoint || cfg.Kind != settingsdata.KindDocker {
+	if strings.Compare(cfg.Endpoint, settingsdata.DefaultDockerEndpoint) != 0 || strings.Compare(cfg.Kind, settingsdata.KindDocker) != 0 {
 		t.Errorf("默认值恢复异常: %+v", cfg)
 	}
 }
@@ -175,7 +175,7 @@ func TestLoadRuntimeSettingsBadJSON(t *testing.T) {
 
 	ResetRuntimeCacheForTest()
 	cfg := RuntimeGet()
-	if cfg.Endpoint != settingsdata.DefaultDockerEndpoint || cfg.Kind != settingsdata.KindDocker {
+	if strings.Compare(cfg.Endpoint, settingsdata.DefaultDockerEndpoint) != 0 || strings.Compare(cfg.Kind, settingsdata.KindDocker) != 0 {
 		t.Errorf("坏 JSON 应回退默认值，实际 %+v", cfg)
 	}
 	if cfg.UserSelected {
@@ -190,21 +190,21 @@ func TestSetRuntimeDefaultsAndClone(t *testing.T) {
 	// 类型留空按端点路径推断；冷缓存时 RuntimeGet 采用注入的默认值
 	SetRuntimeDefaults(`unix:///opt/my-kiri/docker.sock`, ``)
 	got := RuntimeGet()
-	if got.Endpoint != `unix:///opt/my-kiri/docker.sock` || got.Kind != settingsdata.KindKiri {
+	if strings.Compare(got.Endpoint, `unix:///opt/my-kiri/docker.sock`) != 0 || strings.Compare(got.Kind, settingsdata.KindKiri) != 0 {
 		t.Errorf("默认值注入异常: %+v", got)
 	}
 
 	// 非法类型同样回退推断（注入值本身经 cloneRuntimeDefaults 校验，
 	// RuntimeGet 已加载缓存后不再随注入变化——KV 设置优先，符合优先级约定）
 	SetRuntimeDefaults(settingsdata.DefaultDockerEndpoint, `bogus`)
-	if d := cloneRuntimeDefaults(); d.Kind != settingsdata.KindDocker {
+	if d := cloneRuntimeDefaults(); strings.Compare(d.Kind, settingsdata.KindDocker) != 0 {
 		t.Errorf("非法类型应回退推断，实际 %+v", d)
 	}
 
 	// 副本独立：改写副本不影响后续读取
 	clone := cloneRuntimeDefaults()
 	clone.Endpoint = `tcp://127.0.0.1:9999`
-	if again := cloneRuntimeDefaults(); again.Endpoint != settingsdata.DefaultDockerEndpoint {
+	if again := cloneRuntimeDefaults(); strings.Compare(again.Endpoint, settingsdata.DefaultDockerEndpoint) != 0 {
 		t.Errorf("副本应独立，实际 %+v", again)
 	}
 }

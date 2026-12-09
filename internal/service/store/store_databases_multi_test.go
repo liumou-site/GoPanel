@@ -43,14 +43,14 @@ func TestParseStoreAppDatabasesMultiGroup(t *testing.T) {
 		t.Fatalf("应解析出 2 组数据库声明，实际 %d", len(spec.Databases))
 	}
 	pg, redis := spec.Databases[0], spec.Databases[1]
-	if len(pg.Types) != 1 || pg.Types[0] != `postgresql` || !pg.Required || pg.Name != `bastion_db` {
+	if len(pg.Types) != 1 || strings.Compare(pg.Types[0], `postgresql`) != 0 || !pg.Required || strings.Compare(pg.Name, `bastion_db`) != 0 {
 		t.Errorf("第 1 组应为 required postgresql / 库名 bastion_db，实际 %+v", pg)
 	}
-	if len(redis.Types) != 2 || redis.Types[0] != `redis` || redis.Types[1] != `valkey` || !redis.Required {
+	if len(redis.Types) != 2 || strings.Compare(redis.Types[0], `redis`) != 0 || strings.Compare(redis.Types[1], `valkey`) != 0 || !redis.Required {
 		t.Errorf("第 2 组应为 required redis+valkey，实际 %+v", redis)
 	}
 	// 第 2 组绑定的变量名应生效
-	if redis.Env.Host != `REDIS_HOST` || redis.Env.Port != `REDIS_PORT` || redis.Env.Password != `REDIS_PASSWORD` {
+	if strings.Compare(redis.Env.Host, `REDIS_HOST`) != 0 || strings.Compare(redis.Env.Port, `REDIS_PORT`) != 0 || strings.Compare(redis.Env.Password, `REDIS_PASSWORD`) != 0 {
 		t.Errorf("第 2 组的 REDIS_* 绑定应生效，实际 %+v", redis.Env)
 	}
 }
@@ -104,13 +104,13 @@ func TestBuildStoreDatabaseVarsMultiGroup(t *testing.T) {
 	pgVars := buildStoreDatabaseVars(spec.Databases[0], map[string]string{
 		`host`: `host.docker.internal`, `port`: `5432`, `name`: `bastion_db`, `user`: `bastion_u1`, `password`: `pgPassw0rd`,
 	})
-	if pgVars[`DB_HOST`] != `host.docker.internal` || pgVars[`DB_NAME`] != `bastion_db` {
+	if strings.Compare(pgVars[`DB_HOST`], `host.docker.internal`) != 0 || strings.Compare(pgVars[`DB_NAME`], `bastion_db`) != 0 {
 		t.Errorf("PG 组应注入 DB_* 变量，实际 %v", pgVars)
 	}
 	redisVars := buildStoreDatabaseVars(spec.Databases[1], map[string]string{
 		`host`: `host.docker.internal`, `port`: `6379`, `password`: `redisPassw0rd`,
 	})
-	if redisVars[`REDIS_HOST`] != `host.docker.internal` || redisVars[`REDIS_PORT`] != `6379` || redisVars[`REDIS_PASSWORD`] != `redisPassw0rd` {
+	if strings.Compare(redisVars[`REDIS_HOST`], `host.docker.internal`) != 0 || strings.Compare(redisVars[`REDIS_PORT`], `6379`) != 0 || strings.Compare(redisVars[`REDIS_PASSWORD`], `redisPassw0rd`) != 0 {
 		t.Errorf("Redis 组应注入 REDIS_* 变量，实际 %v", redisVars)
 	}
 	if len(redisVars) != 3 {
@@ -171,7 +171,7 @@ func TestEnsureStoreExtraHosts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("二次补写失败: %v", err)
 	}
-	if same != out {
+	if strings.Compare(same, out) != 0 {
 		t.Error("全部服务已声明映射时应原样返回")
 	}
 	// 非 YAML 内容：报错由调用方降级为警告
@@ -182,13 +182,13 @@ func TestEnsureStoreExtraHosts(t *testing.T) {
 
 // TestStoreInstanceHost 实例连接地址：本机容器与宿主机注入 host.docker.internal，远程取配置地址
 func TestStoreInstanceHost(t *testing.T) {
-	if host := storeInstanceHost(&databasemodel.Database{From: `local`}); host != `host.docker.internal` {
+	if host := storeInstanceHost(&databasemodel.Database{From: `local`}); strings.Compare(host, `host.docker.internal`) != 0 {
 		t.Errorf("本机容器实例应注入 host.docker.internal，实际 %q", host)
 	}
-	if host := storeInstanceHost(&databasemodel.Database{From: `host`, Address: `127.0.0.1`}); host != `host.docker.internal` {
+	if host := storeInstanceHost(&databasemodel.Database{From: `host`, Address: `127.0.0.1`}); strings.Compare(host, `host.docker.internal`) != 0 {
 		t.Errorf("宿主机实例应注入 host.docker.internal，实际 %q", host)
 	}
-	if host := storeInstanceHost(&databasemodel.Database{From: `remote`, Address: `10.0.0.8`}); host != `10.0.0.8` {
+	if host := storeInstanceHost(&databasemodel.Database{From: `remote`, Address: `10.0.0.8`}); strings.Compare(host, `10.0.0.8`) != 0 {
 		t.Errorf("远程实例应取配置地址，实际 %q", host)
 	}
 }

@@ -46,20 +46,20 @@ func TestRunNotFound(t *testing.T) {
 // TestLookPath 在 PATH 中查找可执行文件（按当前系统取一个必然存在的命令）
 func TestLookPath(t *testing.T) {
 	name := `sh`
-	if runtime.GOOS == `windows` {
+	if strings.Compare(runtime.GOOS, `windows`) == 0 {
 		name = `cmd.exe`
 	}
-	if p := LookPath(name); p == `` {
+	if p := LookPath(name); strings.Compare(p, ``) == 0 {
 		t.Fatalf(`%s 应能在 PATH 中找到`, name)
 	}
-	if p := LookPath(`gopanel-no-such-command-xyz`); p != `` {
+	if p := LookPath(`gopanel-no-such-command-xyz`); strings.Compare(p, ``) != 0 {
 		t.Fatalf(`不存在的命令不应被找到: %s`, p)
 	}
 }
 
 // TestScriptShell 脚本解释器总能解析出一个非空值（bash 或 sh 回退）
 func TestScriptShell(t *testing.T) {
-	if s := scriptShell(); s == `` {
+	if s := scriptShell(); strings.Compare(s, ``) == 0 {
 		t.Fatal(`脚本解释器不应为空`)
 	}
 }
@@ -75,7 +75,7 @@ func TestShellSingleQuote(t *testing.T) {
 break'`,
 	}
 	for in, want := range cases {
-		if got := shellSingleQuote(in); got != want {
+		if got := shellSingleQuote(in); strings.Compare(got, want) != 0 {
 			t.Errorf(`shellSingleQuote(%q) = %q, want %q`, in, got, want)
 		}
 	}

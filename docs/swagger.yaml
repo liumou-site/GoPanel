@@ -996,7 +996,7 @@ definitions:
     type: object
   container.SyncImagesOptions:
     properties:
-      fromEndpoint:
+      from_endpoint:
         description: 源引擎端点
         type: string
       images:
@@ -1004,7 +1004,7 @@ definitions:
         items:
           type: string
         type: array
-      toEndpoint:
+      to_endpoint:
         description: 目标引擎端点
         type: string
     type: object
@@ -12406,6 +12406,70 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 测试容器引擎连接
+      tags:
+      - settings
+  /manager/settings/container_engine/user_engines:
+    delete:
+      consumes:
+      - application/json
+      description: 按端点移除纳管条目；仅解除纳管，不停止引擎、不删除 socket
+      parameters:
+      - description: 引擎端点
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 端点未纳管
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 移除用户级引擎
+      tags:
+      - settings
+    post:
+      consumes:
+      - application/json
+      description: 选择已有系统用户并按约定推导端点（Kiri：<home>/.kiri/run/docker.sock；Podman：/run/user/<uid>/podman/podman.sock）；添加前探测连通性，未运行时拒绝
+      parameters:
+      - description: 引擎类型（kiri / podman）与系统用户名
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data 为纳管条目）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 用户不存在 / 类型不支持 / 引擎未运行
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 添加用户级引擎
+      tags:
+      - settings
+  /manager/settings/container_engine/users:
+    get:
+      description: 读取宿主机 /etc/passwd 中可登录用户，供「添加用户级引擎」下拉选择
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data 为用户名数组）
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 可选系统用户列表
       tags:
       - settings
   /manager/settings/datashare:

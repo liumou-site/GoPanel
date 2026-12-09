@@ -49,7 +49,7 @@ var visibleKindOrder = []string{
 // 已加载的 KV 设置优先，不会被这里覆盖。
 func SetRuntimeDefaults(endpoint, kind string) {
 	clean, err := ValidateRuntimeEndpoint(endpoint)
-	if err != nil || clean == `` {
+	if err != nil || strings.Compare(clean, ``) == 0 {
 		switch strings.ToLower(strings.TrimSpace(kind)) {
 		case settingsdata.KindNerdctl:
 			clean = settingsdata.DefaultNerdctlEndpoint
@@ -97,7 +97,7 @@ func RuntimeGet() settingsdata.RuntimeSettings {
 // 存在 KV 记录即视为用户已显式选择默认引擎（UserSelected=true）。
 func loadRuntimeSettings() *settingsdata.RuntimeSettings {
 	raw, ok, err := kvrepo.New().GetValue(runtimeKVType, runtimeKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return defaultSnapshot()
 	}
 	cfg := defaultSnapshot()
@@ -105,7 +105,7 @@ func loadRuntimeSettings() *settingsdata.RuntimeSettings {
 		return defaultSnapshot()
 	}
 	clean, verr := ValidateRuntimeEndpoint(cfg.Endpoint)
-	if verr != nil || clean == `` {
+	if verr != nil || strings.Compare(clean, ``) == 0 {
 		return defaultSnapshot()
 	}
 	cfg.Endpoint = clean
@@ -141,7 +141,7 @@ func RuntimeSave(req settingsdata.SaveRuntimeRequest) (settingsdata.RuntimeSetti
 		return RuntimeGet(), err
 	}
 	endpoint, kind = normalizeSavedTarget(endpoint, kind)
-	if kind == `` {
+	if strings.Compare(kind, ``) == 0 {
 		kind = DetectRuntimeKind(endpoint)
 	}
 	if !isSupportedKind(kind) {
@@ -149,7 +149,7 @@ func RuntimeSave(req settingsdata.SaveRuntimeRequest) (settingsdata.RuntimeSetti
 	}
 	// Linux 用户态 Kiri 能连通但不能跑容器；保存阶段就拒绝，避免升级后
 	// 历史保存值继续把创建 / 导入任务引到一个必然失败的端点。
-	if reason := EndpointRestriction(kind, endpoint); reason != `` {
+	if reason := EndpointRestriction(kind, endpoint); strings.Compare(reason, ``) != 0 {
 		return RuntimeGet(), fmt.Errorf(`容器引擎不可用：%s`, reason)
 	}
 	current := RuntimeGet()
@@ -198,7 +198,7 @@ func normalizeVisibleEngines(raw []string) []string {
 
 // normalizeSavedTarget 端点留空时回落到注入的默认端点（类型随端点推断）。
 func normalizeSavedTarget(endpoint, kind string) (string, string) {
-	if endpoint != `` {
+	if strings.Compare(endpoint, ``) != 0 {
 		return endpoint, kind
 	}
 	defaults := cloneRuntimeDefaults()
@@ -237,25 +237,25 @@ func isSupportedKind(kind string) bool {
 // 避免把凭据写进 KV 或日志。
 func ValidateRuntimeEndpoint(raw string) (string, error) {
 	text := strings.TrimSpace(raw)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return ``, nil
 	}
 	if len(text) > maxRuntimeEndpointLen {
 		return ``, fmt.Errorf(`引擎地址过长（最多 %d 字符）`, maxRuntimeEndpointLen)
 	}
 	parsed, err := url.Parse(text)
-	if err != nil || parsed.Scheme == `` || parsed.User != nil {
+	if err != nil || strings.Compare(parsed.Scheme, ``) == 0 || parsed.User != nil {
 		return ``, fmt.Errorf(`引擎地址不合法（不接受用户名密码）: %s`, text)
 	}
 	switch parsed.Scheme {
 	case `unix`:
-		if parsed.Host != `` || !strings.HasPrefix(parsed.Path, `/`) ||
-			parsed.RawQuery != `` || parsed.Fragment != `` {
-			return ``, fmt.Errorf(`Unix socket 地址需形如 unix:///run/docker.sock: %s`, text)
+		if strings.Compare(parsed.Host, ``) != 0 || !strings.HasPrefix(parsed.Path, `/`) ||
+			strings.Compare(parsed.RawQuery, ``) != 0 || strings.Compare(parsed.Fragment, ``) != 0 {
+			return ``, fmt.Errorf(`unix socket 地址需形如 unix:///run/docker.sock: %s`, text)
 		}
 	case `tcp`:
-		if parsed.Path != `` || parsed.RawQuery != `` || parsed.Fragment != `` {
-			return ``, fmt.Errorf(`TCP 地址需形如 tcp://127.0.0.1:2375: %s`, text)
+		if strings.Compare(parsed.Path, ``) != 0 || strings.Compare(parsed.RawQuery, ``) != 0 || strings.Compare(parsed.Fragment, ``) != 0 {
+			return ``, fmt.Errorf(`tcp 地址需形如 tcp://127.0.0.1:2375: %s`, text)
 		}
 		if _, _, serr := net.SplitHostPort(parsed.Host); serr != nil {
 			return ``, fmt.Errorf(`TCP 地址缺少端口: %s`, text)

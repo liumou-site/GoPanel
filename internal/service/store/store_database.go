@@ -94,7 +94,7 @@ func normalizeStoreDatabase(raw *appDatabaseRaw, ident string) (*StoreDatabase, 
 		return nil, nil
 	}
 	types := make([]string, 0, len(raw.Types)+1)
-	if t := strings.ToLower(strings.TrimSpace(raw.Type)); t != `` {
+	if t := strings.ToLower(strings.TrimSpace(raw.Type)); strings.Compare(t, ``) != 0 {
 		types = append(types, t)
 	}
 	for _, t := range raw.Types {
@@ -103,7 +103,7 @@ func normalizeStoreDatabase(raw *appDatabaseRaw, ident string) (*StoreDatabase, 
 	seen := map[string]bool{}
 	final := make([]string, 0, len(types))
 	for _, t := range types {
-		if t == `` || seen[t] {
+		if strings.Compare(t, ``) == 0 || seen[t] {
 			continue
 		}
 		if !storeDatabaseTypeAllowed(t) {
@@ -120,17 +120,17 @@ func normalizeStoreDatabase(raw *appDatabaseRaw, ident string) (*StoreDatabase, 
 	// （如 ipam-go）导致整份描述解析失败。
 	redisOnly := true
 	for _, t := range final {
-		if databasemodel.NormalizeType(t) != databasemodel.TypeRedis {
+		if strings.Compare(databasemodel.NormalizeType(t), databasemodel.TypeRedis) != 0 {
 			redisOnly = false
 			break
 		}
 	}
 	name := strings.TrimSpace(raw.Name)
 	if !redisOnly {
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			name = storeSanitizeDBName(ident)
 		}
-		if name != `` && !storeDBNamePattern.MatchString(name) {
+		if strings.Compare(name, ``) != 0 && !storeDBNamePattern.MatchString(name) {
 			return nil, fmt.Errorf(`[database] name %q 不合法（仅允许字母、数字、下划线，最长 64 字符）`, raw.Name)
 		}
 	} else {
@@ -140,7 +140,7 @@ func normalizeStoreDatabase(raw *appDatabaseRaw, ident string) (*StoreDatabase, 
 	// （面板只注入 host / port / password），不校验也不保留。
 	user := strings.TrimSpace(raw.User)
 	if !redisOnly {
-		if user != `` && !storeDBUserPattern.MatchString(user) {
+		if strings.Compare(user, ``) != 0 && !storeDBUserPattern.MatchString(user) {
 			return nil, fmt.Errorf(`[database] user %q 不合法（仅允许字母、数字、下划线，最长 32 字符）`, raw.User)
 		}
 	} else {
@@ -169,7 +169,7 @@ func normalizeStoreDatabaseEnv(raw *appDatabaseEnvRaw) (StoreDatabaseEnv, error)
 		`user`:     strings.TrimSpace(raw.User),
 		`password`: strings.TrimSpace(raw.Password),
 	} {
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			continue
 		}
 		if !storeDBEnvNamePattern.MatchString(name) {
@@ -200,7 +200,7 @@ func normalizeStoreDatabaseEnv(raw *appDatabaseEnvRaw) (StoreDatabaseEnv, error)
 func storeTypeAllowed(instanceType string, allowed []string) bool {
 	normalized := databasemodel.NormalizeType(instanceType)
 	for _, t := range allowed {
-		if databasemodel.NormalizeType(t) == normalized {
+		if strings.Compare(databasemodel.NormalizeType(t), normalized) == 0 {
 			return true
 		}
 	}
@@ -209,7 +209,7 @@ func storeTypeAllowed(instanceType string, allowed []string) bool {
 
 // StoreDatabaseDefaultName 返回关联库的默认库名：声明值 → 应用 ident
 func StoreDatabaseDefaultName(spec *StoreAppSpec, group *StoreDatabase) string {
-	if group != nil && group.Name != `` {
+	if group != nil && strings.Compare(group.Name, ``) != 0 {
 		return group.Name
 	}
 	return spec.Ident

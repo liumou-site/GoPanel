@@ -28,7 +28,7 @@ func CurrentConfig() desktopdata.ConfigView {
 		VNCAddrForGuacd: opt.VNCAddrForGuacd,
 		GuacdAddr:       opt.GuacdAddr,
 		AutoStartVNC:    opt.AutoStartVNC,
-		VNCPasswordSet:  opt.VNCPassword != ``,
+		VNCPasswordSet:  strings.Compare(opt.VNCPassword, ``) != 0,
 	}
 }
 
@@ -46,7 +46,7 @@ func SaveConfig(in desktopdata.ConfigUpdate) (desktopdata.ConfigView, error) {
 	if !isLocalAddr(vncAddr) {
 		return desktopdata.ConfigView{}, fmt.Errorf(`采集地址 %q 不是本机地址：面板只探测/拉起本机 VNC`, vncAddr)
 	}
-	if host, _, splitErr := net.SplitHostPort(vncAddr); splitErr == nil && (host == `0.0.0.0` || host == `::`) {
+	if host, _, splitErr := net.SplitHostPort(vncAddr); splitErr == nil && (strings.Compare(host, `0.0.0.0`) == 0 || strings.Compare(host, `::`) == 0) {
 		return desktopdata.ConfigView{}, fmt.Errorf(`采集地址不能绑定 %s：需要可探测的具体本机地址`, host)
 	}
 	guacdAddr, err := validateHostPort(in.GuacdAddr, `guacd 地址`)
@@ -54,14 +54,14 @@ func SaveConfig(in desktopdata.ConfigUpdate) (desktopdata.ConfigView, error) {
 		return desktopdata.ConfigView{}, err
 	}
 	forGuacd := strings.TrimSpace(in.VNCAddrForGuacd)
-	if forGuacd != `` {
+	if strings.Compare(forGuacd, ``) != 0 {
 		if forGuacd, err = validateHostPort(forGuacd, `guacd 视角采集地址`); err != nil {
 			return desktopdata.ConfigView{}, err
 		}
 	}
 
 	path := currentConfigFile()
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return desktopdata.ConfigView{}, errors.New(`未找到面板配置文件（config.toml），无法保存到磁盘`)
 	}
 	old := currentOptions()
@@ -81,13 +81,13 @@ func SaveConfig(in desktopdata.ConfigUpdate) (desktopdata.ConfigView, error) {
 	}
 	applyDesktopConfig()
 	// 采集地址换了：旧端口上的 x11vnc 让位，下一次连接会在新地址重新拉起
-	if old.VNCAddr != vncAddr {
+	if strings.Compare(old.VNCAddr, vncAddr) != 0 {
 		Shutdown()
 	}
 	// 口令变了：重启 x11vnc 使新口令生效（空串=清除→随机）
 	if in.VNCPassword != nil {
 		password := strings.TrimSpace(*in.VNCPassword)
-		if password == `` {
+		if strings.Compare(password, ``) == 0 {
 			Shutdown()
 			vncState.mu.Lock()
 			vncState.password = ``
@@ -102,7 +102,7 @@ func SaveConfig(in desktopdata.ConfigUpdate) (desktopdata.ConfigView, error) {
 // ResetVNCPassword 重置 VNC 口令为随机值并重启 x11vnc。
 func ResetVNCPassword() error {
 	path := currentConfigFile()
-	if path != `` {
+	if strings.Compare(path, ``) != 0 {
 		values := map[string]string{`vnc_password`: ``}
 		if err := mergeDesktopConfig(path, values, false); err != nil {
 			return fmt.Errorf(`清除 [desktop] vnc_password 失败：%w`, err)
@@ -116,7 +116,7 @@ func ResetVNCPassword() error {
 func validateHostPort(value, label string) (string, error) {
 	value = strings.TrimSpace(value)
 	host, port, err := net.SplitHostPort(value)
-	if err != nil || strings.TrimSpace(host) == `` {
+	if err != nil || strings.Compare(strings.TrimSpace(host), ``) == 0 {
 		return ``, fmt.Errorf(`%s格式应为 host:port（当前 %q）`, label, value)
 	}
 	n, convErr := strconv.Atoi(port)

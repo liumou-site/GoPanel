@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -69,7 +70,7 @@ func signApprovals(userID string, raws []rawCommand) []aidata.CommandSuggestion 
 
 // consumeApproval 校验并消费凭证（一次性）；任何不一致都拒绝执行。
 func consumeApproval(userID, id, cmd, cwd string) error {
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return errors.New(ErrApprovalInvalid)
 	}
 	approvalState.mu.Lock()
@@ -80,7 +81,7 @@ func consumeApproval(userID, id, cmd, cwd string) error {
 		return errors.New(ErrApprovalInvalid)
 	}
 	delete(approvalState.items, id)
-	if item.userID != userID || item.cmd != cmd || item.cwd != cwd ||
+	if strings.Compare(item.userID, userID) != 0 || strings.Compare(item.cmd, cmd) != 0 || strings.Compare(item.cwd, cwd) != 0 ||
 		time.Now().After(item.expiresAt) {
 		return errors.New(`审批凭证与命令内容不匹配，已拒绝执行`)
 	}

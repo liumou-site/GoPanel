@@ -14,7 +14,7 @@ import (
 // 每个条目落盘前经配置文件写保护校验（见 archive_read.go / guard.go）。
 func (s *Service) Extract(relSource, target string) (*filedata.TargetResult, error) {
 	rel := filedata.NormalizePath(relSource)
-	if rel == `` {
+	if strings.Compare(rel, ``) == 0 {
 		return nil, fmt.Errorf(`请指定压缩包路径`)
 	}
 	absSource, err := s.Resolve(rel)
@@ -29,7 +29,7 @@ func (s *Service) Extract(relSource, target string) (*filedata.TargetResult, err
 		return nil, fmt.Errorf(`%s 是目录，不是压缩包`, displayPath(rel))
 	}
 	targetRel := filedata.NormalizePath(target)
-	if targetRel == `` {
+	if strings.Compare(targetRel, ``) == 0 {
 		targetRel = defaultExtractTarget(rel)
 	}
 	targetAbs, err := s.Resolve(targetRel)
@@ -52,7 +52,7 @@ func defaultExtractTarget(rel string) string {
 			break
 		}
 	}
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = `extract`
 	}
 	return filedata.JoinPath(parent, name)

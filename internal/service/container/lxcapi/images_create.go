@@ -71,7 +71,7 @@ func CreateContainer(ctx context.Context, opt CreateContainerOptions) (CreateCon
 	createCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 	var prepErr error
-	if image.Source == `local` {
+	if strings.Compare(image.Source, `local`) == 0 {
 		prepErr = createFromLocal(createCtx, o.Name, image)
 	} else {
 		prepErr = createFromRemote(createCtx, o.Name, image, o.Mirror)
@@ -96,7 +96,7 @@ func CreateContainer(ctx context.Context, opt CreateContainerOptions) (CreateCon
 	addStep(StepConfig, `写入容器配置`, StepDone, configDigest(o))
 
 	netDetail := `无网络`
-	if o.Network != nil && o.Network.Mode != NetModeNone {
+	if o.Network != nil && strings.Compare(o.Network.Mode, NetModeNone) != 0 {
 		netDetail = bridgeOrNone(o.Network.Bridge) + ` · ` + o.Network.Mode
 	}
 	result.Warnings = append(result.Warnings, writeContainerResolvConf(o.Name, o)...)
@@ -132,7 +132,7 @@ func CreateContainer(ctx context.Context, opt CreateContainerOptions) (CreateCon
 func errorSummary(r PreflightResult) string {
 	parts := []string{}
 	for _, item := range r.Items {
-		if item.Level == checkError {
+		if strings.Compare(item.Level, checkError) == 0 {
 			parts = append(parts, item.Message)
 		}
 	}
@@ -148,8 +148,8 @@ func planSummary(r PreflightResult) string {
 }
 
 func imageLabel(image ImageEntry) string {
-	if image.Source == `local` {
-		if image.File != `` {
+	if strings.Compare(image.Source, `local`) == 0 {
+		if strings.Compare(image.File, ``) != 0 {
 			return image.File
 		}
 		return image.ID
@@ -160,7 +160,7 @@ func imageLabel(image ImageEntry) string {
 // configDigest 配置摘要，方便用户核对写入结果。
 func configDigest(o CreateContainerOptions) string {
 	parts := []string{`主机名 ` + o.Hostname}
-	if set := o.cpusetExpr(); set != `` {
+	if set := o.cpusetExpr(); strings.Compare(set, ``) != 0 {
 		parts = append(parts, `cpuset `+set)
 	}
 	if v := o.memoryBytes(); v > 0 {

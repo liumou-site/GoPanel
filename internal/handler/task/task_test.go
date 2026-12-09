@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -19,7 +20,7 @@ func TestTaskParam(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 	c.Params = gin.Params{{Key: "id", Value: "task-42"}}
 	c.Request = httptest.NewRequest("GET", "/x", nil)
-	if got, ok := taskParam(c); !ok || got != "task-42" {
+	if got, ok := taskParam(c); !ok || strings.Compare(got, "task-42") != 0 {
 		t.Fatalf("taskParam() = (%q,%v)，期望 (task-42,true)", got, ok)
 	}
 
@@ -35,15 +36,15 @@ func TestTaskParam(t *testing.T) {
 }
 
 func TestTaskError(t *testing.T) {
-	if got := taskError(berrors.ErrNotFound); got != "任务不存在，请刷新后重试" {
+	if got := taskError(berrors.ErrNotFound); strings.Compare(got, "任务不存在，请刷新后重试") != 0 {
 		t.Fatalf("ErrNotFound 应映射为友好提示，实际 %q", got)
 	}
 	wrapped := fmt.Errorf("ctx: %w", berrors.ErrNotFound)
-	if got := taskError(wrapped); got != "任务不存在，请刷新后重试" {
+	if got := taskError(wrapped); strings.Compare(got, "任务不存在，请刷新后重试") != 0 {
 		t.Fatalf("包装的 ErrNotFound 应命中映射，实际 %q", got)
 	}
 	plain := errors.New("磁盘已满")
-	if got := taskError(plain); got != plain.Error() {
+	if got := taskError(plain); strings.Compare(got, plain.Error()) != 0 {
 		t.Fatalf("其它错误应透传原文，实际 %q", got)
 	}
 }

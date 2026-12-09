@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	glpm "cnb.cool/liuyi178/library/glpm"
 
@@ -127,7 +128,7 @@ func (tc *installContext) stepVerify(ctx context.Context, r *tasksvc.Runner) err
 		return fmt.Errorf(`软件包 %s 未完成安装`, tc.pkg)
 	}
 	entry := findEntry(tc.service)
-	if entry == nil || tc.svc.resolveUnit(entry.Units) == `` {
+	if entry == nil || strings.Compare(tc.svc.resolveUnit(entry.Units), ``) == 0 {
 		r.Logf(`服务 unit 尚未落盘，安装包可能需要首次配置后才会注册 systemd 服务`)
 	}
 	r.SetResult(`服务 %s 安装完成`, tc.service)

@@ -2,6 +2,8 @@
 package database
 
 import (
+	"strings"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
@@ -15,7 +17,7 @@ func mysqlExecFrom(item *database.Database) (*mysqlExec, error) {
 	if timeout == 0 {
 		timeout = 30
 	}
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		return &mysqlExec{container: item.Address, password: pass, version: item.Version, timeout: timeout}, nil
 	}
 	db, err := (DBInfo{
@@ -63,7 +65,7 @@ func (s *Service) CreateMysqlDB(req *database.MysqlDBCreate) error {
 	if err != nil {
 		return ErrNotFound
 	}
-	if database.NormalizeType(item.Type) != database.TypeMySQL {
+	if strings.Compare(database.NormalizeType(item.Type), database.TypeMySQL) != 0 {
 		return ErrUnsupportedType
 	}
 	executor, err := mysqlExecFrom(item)
@@ -74,9 +76,9 @@ func (s *Service) CreateMysqlDB(req *database.MysqlDBCreate) error {
 		return err
 	}
 	userUuid := ``
-	if req.Username != `` {
+	if strings.Compare(req.Username, ``) != 0 {
 		permission := req.Permission
-		if permission == `` {
+		if strings.Compare(permission, ``) == 0 {
 			permission = `%`
 		}
 		if err := executor.CreateUser(req.Username, req.Password, permission, req.Name); err != nil {
@@ -102,7 +104,7 @@ func (s *Service) CreateMysqlDB(req *database.MysqlDBCreate) error {
 		Format: req.Format, Collation: req.Collation,
 		UserUuid: userUuid, Permission: req.Permission, Description: req.Description,
 	}
-	if req.Password != `` {
+	if strings.Compare(req.Password, ``) != 0 {
 		record.Password, _ = encryptValue(req.Password)
 	}
 	return s.mysql.Create(record)
@@ -121,7 +123,7 @@ func (s *Service) DeleteMysqlDB(req *database.MysqlDBDelete) error {
 	if err := executor.DropDatabase(req.Name); err != nil && !req.ForceDelete {
 		return err
 	}
-	if req.Uuid != `` {
+	if strings.Compare(req.Uuid, ``) != 0 {
 		if err := s.mysql.Delete(req.Uuid); err != nil && !req.ForceDelete {
 			return err
 		}

@@ -19,10 +19,10 @@ var storeOwnerNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]{0,31}$`)
 // 非法的特殊符号（空格、冒号、斜杠、点、@、中文等）一律在解析时拒绝，避免后续
 // 以 chown -R 等命令形式落到宿主机时产生注入等安全问题。空串表示未声明，合法。
 func validateStoreOwnerKey(field, value string) error {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return nil
 	}
-	if value != strings.TrimSpace(value) {
+	if strings.Compare(value, strings.TrimSpace(value)) != 0 {
 		return fmt.Errorf(`%s 不能包含空白字符`, field)
 	}
 	if isStoreDigits(value) {
@@ -39,7 +39,7 @@ func validateStoreOwnerKey(field, value string) error {
 
 // isStoreDigits 判断字符串是否为纯数字（无正负号、无空白）
 func isStoreDigits(value string) bool {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return false
 	}
 	for _, r := range value {
@@ -74,7 +74,7 @@ func normalizeMounts(raw []mountRaw) ([]StoreMount, error) {
 	out := make([]StoreMount, 0, len(raw))
 	for _, m := range raw {
 		host, container := strings.TrimSpace(m.Host), strings.TrimSpace(m.Container)
-		if host == `` || container == `` {
+		if strings.Compare(host, ``) == 0 || strings.Compare(container, ``) == 0 {
 			continue
 		}
 		uid, err := storeOwnerKeyOf(`卷挂载 `+host+` 的 uid`, m.UID)
@@ -116,7 +116,7 @@ func normalizeMountSync(host, container string, raw *syncRaw) (string, bool, err
 		return ``, false, nil
 	}
 	from := strings.TrimSpace(raw.From)
-	if from == `` {
+	if strings.Compare(from, ``) == 0 {
 		return ``, false, fmt.Errorf(`卷挂载 %s 声明了 [volumes.sync] 但缺少 from（容器内源路径）`, host)
 	}
 	if !strings.HasPrefix(from, `/`) {
@@ -139,10 +139,10 @@ func normalizeMountSync(host, container string, raw *syncRaw) (string, bool, err
 // pathContains 判断 path 是否等于 base 或位于 base 之下（POSIX 语义，两侧先 Clean）。
 func pathContains(path, base string) bool {
 	path, base = pathpkg.Clean(path), pathpkg.Clean(base)
-	if path == base {
+	if strings.Compare(path, base) == 0 {
 		return true
 	}
-	if base == `/` {
+	if strings.Compare(base, `/`) == 0 {
 		return strings.HasPrefix(path, `/`)
 	}
 	return strings.HasPrefix(path, base+`/`)

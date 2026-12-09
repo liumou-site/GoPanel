@@ -38,7 +38,7 @@ func TestDaemonServiceLogsNeverPanics(t *testing.T) {
 	if got.LineCount == 0 && !strings.Contains(got.Note, `未读取到`) {
 		t.Fatalf("取不到日志时应给出说明，实际 note=%q", got.Note)
 	}
-	if got.LineCount > 0 && got.Source == `` {
+	if got.LineCount > 0 && strings.Compare(got.Source, ``) == 0 {
 		t.Fatal("有日志时必须标明来源")
 	}
 }

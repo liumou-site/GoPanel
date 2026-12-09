@@ -1,6 +1,7 @@
 package container
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -16,7 +17,7 @@ func TestPickUpdateTag(t *testing.T) {
 		{nil, ``},
 	}
 	for _, c := range cases {
-		if got := pickUpdateTag(c.tags); got != c.want {
+		if got := pickUpdateTag(c.tags); strings.Compare(got, c.want) != 0 {
 			t.Errorf(`pickUpdateTag(%v) = %q, want %q`, c.tags, got, c.want)
 		}
 	}
@@ -24,7 +25,7 @@ func TestPickUpdateTag(t *testing.T) {
 
 // TestSplitRepoDigest 从「repo@sha256:…」取摘要；无 @ 或非 sha256 时报不适用
 func TestSplitRepoDigest(t *testing.T) {
-	if d, ok := splitRepoDigest(`nginx@sha256:abc123`); !ok || d != `sha256:abc123` {
+	if d, ok := splitRepoDigest(`nginx@sha256:abc123`); !ok || strings.Compare(d, `sha256:abc123`) != 0 {
 		t.Errorf(`splitRepoDigest nginx = %q %v`, d, ok)
 	}
 	if _, ok := splitRepoDigest(`nginx`); ok {
@@ -38,13 +39,13 @@ func TestSplitRepoDigest(t *testing.T) {
 // TestShortImageID 镜像 ID 缩写：去 sha256: 前缀并截断 12 位
 func TestShortImageID(t *testing.T) {
 	full := `sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`
-	if got := shortImageID(full); got != `0123456789ab` {
+	if got := shortImageID(full); strings.Compare(got, `0123456789ab`) != 0 {
 		t.Errorf(`shortImageID(full) = %q`, got)
 	}
-	if got := shortImageID(`0123456789ab`); got != `0123456789ab` {
+	if got := shortImageID(`0123456789ab`); strings.Compare(got, `0123456789ab`) != 0 {
 		t.Errorf(`shortImageID(short) = %q`, got)
 	}
-	if shortImageID(``) != `` {
+	if strings.Compare(shortImageID(``), ``) != 0 {
 		t.Error(`空 ID 应返回空串`)
 	}
 }

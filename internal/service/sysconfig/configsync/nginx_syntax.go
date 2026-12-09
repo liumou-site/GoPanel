@@ -21,7 +21,7 @@ func parseNginxBlocks(content string) []*nginxBlock {
 	stack := []*nginxBlock{root}
 	var current strings.Builder
 	for _, token := range tokens {
-		if token != `{` && token != `}` && token != `;` {
+		if strings.Compare(token, `{`) != 0 && strings.Compare(token, `}`) != 0 && strings.Compare(token, `;`) != 0 {
 			if current.Len() > 0 {
 				current.WriteString(` `)
 			}
@@ -32,7 +32,7 @@ func parseNginxBlocks(content string) []*nginxBlock {
 		current.Reset()
 		block := stack[len(stack)-1]
 		// 空文本仅对指令（;）无意义；{ 与 } 即使前面没有文本也必须处理块结构
-		if text == `` && token != `{` && token != `}` {
+		if strings.Compare(text, ``) == 0 && strings.Compare(token, `{`) != 0 && strings.Compare(token, `}`) != 0 {
 			continue
 		}
 		switch token {

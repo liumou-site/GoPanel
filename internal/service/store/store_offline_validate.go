@@ -12,7 +12,7 @@ import (
 // 返回：docker 镜像清单（binary 为空）、落盘文件名、附加警告、错误。
 func (s *StoreService) validateOfflineArchive(spec *StoreAppSpec, archivePath, archiveName string) ([]string, string, []string, error) {
 	name := strings.TrimSpace(archiveName)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return nil, ``, nil, offlineInvalid(`主应用包文件名不能为空`)
 	}
 	switch spec.Type {
@@ -30,7 +30,7 @@ func (s *StoreService) validateOfflineArchive(spec *StoreAppSpec, archivePath, a
 // validateOfflineDockerArchive docker 应用：必须有 compose 模板，归档须为可解析
 // 的 docker save 产物；压缩格式按上传时的原始文件名判断（暂存文件不带扩展名）。
 func (s *StoreService) validateOfflineDockerArchive(spec *StoreAppSpec, archivePath, name string) ([]string, string, []string, error) {
-	if strings.TrimSpace(spec.Compose) == `` {
+	if strings.Compare(strings.TrimSpace(spec.Compose), ``) == 0 {
 		return nil, ``, nil, offlineInvalid(`docker 应用必须在配置文件中提供 compose 模板（顶层 compose）`)
 	}
 	images, warning, err := storeOfflineInspectDockerArchive(archivePath, name, spec.Ident)
@@ -42,7 +42,7 @@ func (s *StoreService) validateOfflineDockerArchive(spec *StoreAppSpec, archiveP
 		storeName = storeOfflineDockerArchiveGzName
 	}
 	warnings := []string{}
-	if warning != `` {
+	if strings.Compare(warning, ``) != 0 {
 		warnings = append(warnings, warning)
 	}
 	return images, storeName, warnings, nil

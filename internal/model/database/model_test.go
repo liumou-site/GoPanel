@@ -1,6 +1,9 @@
 package database
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidFrom(t *testing.T) {
 	for _, v := range []string{FromLocal, FromHost, FromRemote, "", " HOST ", "Local"} {
@@ -42,7 +45,7 @@ func TestNormalizeType(t *testing.T) {
 		{"", TypeMySQL},
 	}
 	for _, tc := range cases {
-		if got := NormalizeType(tc.in); got != tc.want {
+		if got := NormalizeType(tc.in); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("NormalizeType(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}
@@ -51,10 +54,10 @@ func TestNormalizeType(t *testing.T) {
 func TestDatabaseApplyDefaults(t *testing.T) {
 	m := &Database{Name: "  db1  ", Type: " MariaDB ", From: " HOST ", Address: "  "}
 	m.ApplyDefaults()
-	if m.Name != "db1" || m.Type != TypeMariaDB || m.From != FromHost {
+	if strings.Compare(m.Name, "db1") != 0 || strings.Compare(m.Type, TypeMariaDB) != 0 || strings.Compare(m.From, FromHost) != 0 {
 		t.Fatalf("归一化结果 = %+v", m)
 	}
-	if m.Address != "127.0.0.1" {
+	if strings.Compare(m.Address, "127.0.0.1") != 0 {
 		t.Fatalf("host 来源且地址为空应回落 127.0.0.1，实际 %q", m.Address)
 	}
 	if m.Timeout != 30 {
@@ -63,13 +66,13 @@ func TestDatabaseApplyDefaults(t *testing.T) {
 
 	empty := &Database{}
 	empty.ApplyDefaults()
-	if empty.From != FromRemote {
+	if strings.Compare(empty.From, FromRemote) != 0 {
 		t.Fatalf("From 为空应回落 remote，实际 %q", empty.From)
 	}
 }
 
 func TestDatabaseTableName(t *testing.T) {
-	if got := (Database{}).TableName(); got != "db_database" {
+	if got := (Database{}).TableName(); strings.Compare(got, "db_database") != 0 {
 		t.Fatalf("TableName = %q", got)
 	}
 }

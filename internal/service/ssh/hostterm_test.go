@@ -15,7 +15,7 @@ import (
 // TestServeHostTerminal 签发票据 → WS 连接 → 读取 Shell 提示输出 →
 // 发送命令并等待回显，验证票据核销与 PTY 双向泵接。
 func TestServeHostTerminal(t *testing.T) {
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skip(`仅 Linux 环境执行（宿主机终端限定 Linux）`)
 	}
 	if !HostTerminalAvailable() {
@@ -26,7 +26,7 @@ func TestServeHostTerminal(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`签发票据失败: %v`, err)
 	}
-	if token == `` || expires <= time.Now().Unix() {
+	if strings.Compare(token, ``) == 0 || expires <= time.Now().Unix() {
 		t.Fatalf(`票据内容异常: token=%q expires=%d`, token, expires)
 	}
 

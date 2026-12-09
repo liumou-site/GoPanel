@@ -1,6 +1,8 @@
 // Params.go 通知中心列表查询参数。
 package notify
 
+import "strings"
+
 // QueryRequest 通知中心列表查询
 type QueryRequest struct {
 	Level string // 级别筛选：info / warn / error（空为全部）
@@ -35,7 +37,7 @@ func (q *QueryRequest) Normalize() {
 	if !ValidLevel(q.Level) {
 		q.Level = ``
 	}
-	if q.Read != ReadFilterUnread && q.Read != ReadFilterRead {
+	if !strings.EqualFold(q.Read, ReadFilterUnread) && !strings.EqualFold(q.Read, ReadFilterRead) {
 		q.Read = ReadFilterAll
 	}
 }

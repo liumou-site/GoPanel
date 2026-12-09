@@ -71,16 +71,16 @@ func TestLogQueryFromQuery(t *testing.T) {
 		`/?tail=50&since=%2010m%20&until=2030-01-01T00:00:00Z&timestamps=ON`, nil)
 
 	q := logQueryFromQuery(c, `container`, `c123`)
-	if q.Type != `container` || q.Container != `c123` || q.Compose != `c123` {
+	if strings.Compare(q.Type, `container`) != 0 || strings.Compare(q.Container, `c123`) != 0 || strings.Compare(q.Compose, `c123`) != 0 {
 		t.Errorf("目标装配异常: %+v", q)
 	}
 	if q.Tail != 50 {
 		t.Errorf("tail = %d，期望 50", q.Tail)
 	}
-	if q.Since != `10m` {
+	if strings.Compare(q.Since, `10m`) != 0 {
 		t.Errorf("since 应去空白，实际 %q", q.Since)
 	}
-	if q.Until != `2030-01-01T00:00:00Z` {
+	if strings.Compare(q.Until, `2030-01-01T00:00:00Z`) != 0 {
 		t.Errorf("until = %q", q.Until)
 	}
 	if !q.Timestamps {

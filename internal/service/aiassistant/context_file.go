@@ -44,7 +44,7 @@ var (
 // 防护：绝对路径 + EvalSymlinks 解析真实路径 + 目录白名单 + 敏感文件黑名单 +
 // 64KB 字节上限 + 行数上限 + 二进制检测，任何一环不过都不读文件。
 func (s *Service) ReadFileContext(req *aidata.FileContextRequest) (*aidata.FileContextView, error) {
-	if req == nil || strings.TrimSpace(req.Path) == `` {
+	if req == nil || strings.Compare(strings.TrimSpace(req.Path), ``) == 0 {
 		return nil, fmt.Errorf(`%w：文件路径不能为空`, ErrInvalidInput)
 	}
 	abs, err := filepath.Abs(strings.TrimSpace(req.Path))
@@ -128,7 +128,7 @@ func withinRoot(root, abs string) bool {
 	if err != nil {
 		return false
 	}
-	return rel != `..` && !strings.HasPrefix(rel, `..`+string(filepath.Separator))
+	return strings.Compare(rel, `..`) != 0 && !strings.HasPrefix(rel, `..`+string(filepath.Separator))
 }
 
 func denySensitiveFile(path string) bool {

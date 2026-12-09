@@ -38,7 +38,7 @@ func (s *Service) GroupList() ([]*bastiondata.GroupItem, error) {
 // GroupCreate 创建分组
 func (s *Service) GroupCreate(name string) (*bastiondata.GroupItem, error) {
 	name = strings.TrimSpace(name)
-	if name == `` || len([]rune(name)) > 100 {
+	if strings.Compare(name, ``) == 0 || len([]rune(name)) > 100 {
 		return nil, ErrInvalidInput
 	}
 	if _, err := sshhrepo.New().GroupFindByName(name); err == nil {
@@ -57,7 +57,7 @@ func (s *Service) GroupCreate(name string) (*bastiondata.GroupItem, error) {
 // GroupRename 重命名分组（主机按 uuid 关联，无需级联）
 func (s *Service) GroupRename(id uint, newName string) (*bastiondata.GroupItem, error) {
 	newName = strings.TrimSpace(newName)
-	if newName == `` || len([]rune(newName)) > 100 {
+	if strings.Compare(newName, ``) == 0 || len([]rune(newName)) > 100 {
 		return nil, ErrInvalidInput
 	}
 	if g, err := sshhrepo.New().GroupFindByName(newName); err == nil && g.Id != id {

@@ -25,10 +25,10 @@ func sortViewsByUpdated(views []*StoreAppView) {
 			return views[i].UpdatedAt > views[j].UpdatedAt
 		}
 		left, right := strings.ToLower(views[i].Name), strings.ToLower(views[j].Name)
-		if left != right {
+		if strings.Compare(left, right) != 0 {
 			return left < right
 		}
-		if views[i].Name != views[j].Name {
+		if strings.Compare(views[i].Name, views[j].Name) != 0 {
 			return views[i].Name < views[j].Name
 		}
 		return views[i].Ident < views[j].Ident

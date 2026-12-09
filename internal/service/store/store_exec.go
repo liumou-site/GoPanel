@@ -22,10 +22,10 @@ const storeImageRemoveTimeout = 120
 // storeInstallPlan 应用安装动作预览（展示给前端的原生步骤，不再有脚本）。
 // 按应用类型分派：docker 走 compose 链路，binary 走下载解压 + systemd 链路。
 func storeInstallPlan(spec *StoreAppSpec) []string {
-	if spec.Type == StoreTypeBinary {
+	if strings.Compare(spec.Type, StoreTypeBinary) == 0 {
 		return storeBinaryInstallPlan(spec)
 	}
-	if spec.Compose == `` {
+	if strings.Compare(spec.Compose, ``) == 0 {
 		return []string{`该应用未提供 compose 模板，安装后需在应用目录手工补充编排文件`}
 	}
 	steps := []string{
@@ -153,7 +153,7 @@ func parseStoreComposeImages(out string) ([]string, error) {
 	seen := map[string]bool{}
 	for _, svc := range cfg.Services {
 		image := strings.TrimSpace(svc.Image)
-		if image == `` || strings.Contains(image, `${`) || seen[image] {
+		if strings.Compare(image, ``) == 0 || strings.Contains(image, `${`) || seen[image] {
 			continue
 		}
 		seen[image] = true
@@ -198,7 +198,7 @@ func composeErrWithOutput(err error, out string) error {
 		return nil
 	}
 	detail := strings.TrimSpace(out)
-	if detail == `` {
+	if strings.Compare(detail, ``) == 0 {
 		return err
 	}
 	return fmt.Errorf(`%v\n命令输出:\n%s`, err, truncateStoreOutput(detail))
@@ -209,7 +209,7 @@ func joinStoreLogs(parts ...string) string {
 	var sb strings.Builder
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
-		if part == `` {
+		if strings.Compare(part, ``) == 0 {
 			continue
 		}
 		if sb.Len() > 0 {

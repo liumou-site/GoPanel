@@ -20,7 +20,7 @@ import (
 // ListTerminalDatabases 列出实例内可切换的库名（Redis 为库编号）。
 func (s *Service) ListTerminalDatabases(uuid string) ([]string, error) {
 	item, err := s.GetByUuid(uuid)
-	if err != nil || item.Uuid == `` {
+	if err != nil || strings.Compare(item.Uuid, ``) == 0 {
 		return nil, ErrNotFound
 	}
 	switch database.NormalizeType(item.Type) {
@@ -47,7 +47,7 @@ func terminalInstanceInfo(item *database.Database) (DBInfo, error) {
 	clientKey, _ := decryptValue(item.ClientKey)
 	clientCert, _ := decryptValue(item.ClientCert)
 	addr := item.Address
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		addr = `127.0.0.1` // 容器名只在 docker network 内可解析，宿主机走映射端口
 	}
 	return DBInfo{
@@ -107,7 +107,7 @@ func terminalMongoDatabases(item *database.Database) ([]string, error) {
 	}
 	out := make([]string, 0, len(names))
 	for _, n := range names {
-		if n = strings.TrimSpace(n); n != `` && !mongoSkipDB(n) {
+		if n = strings.TrimSpace(n); strings.Compare(n, ``) != 0 && !mongoSkipDB(n) {
 			out = append(out, n)
 		}
 	}
@@ -128,7 +128,7 @@ func queryTerminalNames(db *sql.DB, query string, skip func(string) bool) ([]str
 			continue
 		}
 		name = strings.TrimSpace(name)
-		if name == `` || (skip != nil && skip(strings.ToLower(name))) {
+		if strings.Compare(name, ``) == 0 || (skip != nil && skip(strings.ToLower(name))) {
 			continue
 		}
 		out = append(out, name)

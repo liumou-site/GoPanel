@@ -87,7 +87,7 @@ func (s *StoreService) fetchStoreFileAt(ctx context.Context, repo *storedata.Rep
 		}
 		return &StoreRaw{BaseURL: target, Data: data, ModTime: modTime}, nil
 	}
-	if localRoot != `` {
+	if strings.Compare(localRoot, ``) != 0 {
 		return readStoreFileFromDir(localRoot, rel)
 	}
 	if repo.IsRemote() {
@@ -124,7 +124,7 @@ func readStoreFileFromDir(dir, rel string) (*StoreRaw, error) {
 // 避免远端索引用 ../ 或软链读取缓存目录之外的本地文件。
 func storeRepoFilePath(absDir, rel string) (string, error) {
 	file := filepath.Join(absDir, storeIndexFile)
-	if rel != `` {
+	if strings.Compare(rel, ``) != 0 {
 		file = filepath.Join(absDir, filepath.FromSlash(rel))
 	}
 	resolved := file
@@ -132,7 +132,7 @@ func storeRepoFilePath(absDir, rel string) (string, error) {
 		resolved = real
 	}
 	sub, err := filepath.Rel(absDir, resolved)
-	if err != nil || sub == `..` || strings.HasPrefix(sub, `..`+string(os.PathSeparator)) {
+	if err != nil || strings.Compare(sub, `..`) == 0 || strings.HasPrefix(sub, `..`+string(os.PathSeparator)) {
 		return ``, fmt.Errorf(`仓库文件 %s 越出仓库根目录`, rel)
 	}
 	return file, nil
@@ -152,7 +152,7 @@ func resolveStoreRemoteURL(base string, branch string, rel string) string {
 	if idx := strings.Index(base, cnbTreeSegment); idx >= 0 {
 		prefix := base[:idx]
 		ref := strings.TrimSuffix(base[idx+len(cnbTreeSegment):], `/`+storeIndexFile)
-		if rel == `` {
+		if strings.Compare(rel, ``) == 0 {
 			rel = storeIndexFile
 		}
 		return prefix + cnbRawSegment + ref + `/` + rel
@@ -160,7 +160,7 @@ func resolveStoreRemoteURL(base string, branch string, rel string) string {
 	if target, ok := resolveCNBRepoURL(base, branch, rel); ok {
 		return target
 	}
-	if rel == `` {
+	if strings.Compare(rel, ``) == 0 {
 		return base
 	}
 	return strings.TrimSuffix(base, `/`+storeIndexFile) + `/` + rel
@@ -179,13 +179,13 @@ func resolveCNBRepoURL(base string, branch string, rel string) (string, bool) {
 	}
 	repoPath := trimStoreIndexFile(strings.Trim(u.Path, `/`))
 	segs := strings.Split(repoPath, `/`)
-	if len(segs) < 2 || segs[0] == `` || segs[1] == `` {
+	if len(segs) < 2 || strings.Compare(segs[0], ``) == 0 || strings.Compare(segs[1], ``) == 0 {
 		return ``, false
 	}
-	if strings.TrimSpace(branch) == `` {
+	if strings.Compare(strings.TrimSpace(branch), ``) == 0 {
 		branch = defaultStoreBranch
 	}
-	if rel == `` {
+	if strings.Compare(rel, ``) == 0 {
 		rel = storeIndexFile
 	}
 	return u.Scheme + `://` + u.Host + `/` + repoPath + cnbRawSegment +
@@ -195,7 +195,7 @@ func resolveCNBRepoURL(base string, branch string, rel string) (string, bool) {
 // trimStoreIndexFile 去掉路径末尾的索引文件名（含前后多余斜杠）
 func trimStoreIndexFile(sub string) string {
 	switch {
-	case sub == storeIndexFile:
+	case strings.Compare(sub, storeIndexFile) == 0:
 		return ``
 	case strings.HasSuffix(sub, `/`+storeIndexFile):
 		return strings.TrimSuffix(sub, `/`+storeIndexFile)

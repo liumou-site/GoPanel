@@ -27,11 +27,11 @@ func safeConfigPath(kind, target string) (string, error) {
 // 「绝对形态归一 + 逐个白名单目录试解」这两件业务相关的事。
 func safePathInDirs(dirs []string, target string) (string, error) {
 	cleaned := filepath.Clean(strings.TrimSpace(target))
-	if cleaned == `` || cleaned == `.` {
+	if strings.Compare(cleaned, ``) == 0 || strings.Compare(cleaned, `.`) == 0 {
 		return ``, fmt.Errorf(`%w: 路径为空`, ErrInvalidPath)
 	}
 	for _, dir := range dirs {
-		if filepath.Clean(dir) == `.` || !filepath.IsAbs(dir) {
+		if strings.Compare(filepath.Clean(dir), `.`) == 0 || !filepath.IsAbs(dir) {
 			return ``, fmt.Errorf(`%w: 配置目录 %q 不是绝对路径`, ErrInvalidPath, dir)
 		}
 		// 相对路径按白名单目录解释；绝对路径须换算成相对白名单目录的子路径
@@ -82,7 +82,7 @@ func validateConfigFile(kind, editedPath string) (ran, passed bool, output strin
 // caddy 跳过校验（容器目标的片段目录常见形态）。
 func validateConfigFileIn(kind string, dirs []string, editedPath string) (ran, passed bool, output string) {
 	binary := configBinaryFor(kind)
-	if binary == `` {
+	if strings.Compare(binary, ``) == 0 {
 		return false, true, `未找到可用的校验命令，已跳过语法校验`
 	}
 	var main string
@@ -95,7 +95,7 @@ func validateConfigFileIn(kind string, dirs []string, editedPath string) (ran, p
 	}
 	var args []string
 	if isNginxKind(kind) {
-		if main != `` {
+		if strings.Compare(main, ``) != 0 {
 			// -c 校验主配置树（编辑的片段被 include 时一并校验）
 			args = []string{binary, `-t`, `-c`, main, `-p`, `/`}
 		} else {
@@ -103,7 +103,7 @@ func validateConfigFileIn(kind string, dirs []string, editedPath string) (ran, p
 			args = []string{binary, `-t`}
 		}
 	} else {
-		if main == `` {
+		if strings.Compare(main, ``) == 0 {
 			return false, true, `未找到 Caddyfile 主配置，已跳过语法校验`
 		}
 		args = []string{binary, `validate`, `--config`, main, `--adapter`, `caddyfile`}
@@ -114,7 +114,7 @@ func validateConfigFileIn(kind string, dirs []string, editedPath string) (ran, p
 		return true, true, ``
 	}
 	out := strings.TrimSpace(res.Output)
-	if out == `` {
+	if strings.Compare(out, ``) == 0 {
 		out = res.Err.Error()
 	}
 	return true, false, out
@@ -125,7 +125,7 @@ func validateConfigFileIn(kind string, dirs []string, editedPath string) (ran, p
 func configBinaryFor(kind string) string {
 	var candidates []string
 	for _, entry := range servicemgr.Catalog() {
-		if entry.Name == kind {
+		if strings.EqualFold(entry.Name, kind) {
 			candidates = entry.Binaries
 			break
 		}

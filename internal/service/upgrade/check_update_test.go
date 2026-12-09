@@ -2,6 +2,7 @@ package upgrade
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
@@ -68,7 +69,7 @@ func TestClearPending(t *testing.T) {
 	if svc.ClearPending() {
 		t.Fatal("没有升级包时应返回 false")
 	}
-	if status := svc.Progress().Status; status != statusIdle {
+	if status := svc.Progress().Status; strings.Compare(status, statusIdle) != 0 {
 		t.Fatalf("取消后进度状态应回到 idle，实际 %s", status)
 	}
 }

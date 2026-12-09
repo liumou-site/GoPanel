@@ -16,7 +16,7 @@ func TestEncryptDecryptRoundtrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加密失败: %v", err)
 	}
-	if stored == plain || stored == `` {
+	if strings.Compare(stored, plain) == 0 || strings.Compare(stored, ``) == 0 {
 		t.Fatal("加密结果不应为明文或空")
 	}
 	if !strings.HasPrefix(stored, `enc:v2:`) {
@@ -26,18 +26,18 @@ func TestEncryptDecryptRoundtrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解密失败: %v", err)
 	}
-	if got != plain {
+	if strings.Compare(got, plain) != 0 {
 		t.Fatalf("解密结果不一致: 期望 %q 实际 %q", plain, got)
 	}
 }
 
 func TestEncryptDecryptEmpty(t *testing.T) {
 	stored, err := EncryptCredential(``)
-	if err != nil || stored != `` {
+	if err != nil || strings.Compare(stored, ``) != 0 {
 		t.Fatalf("空值加密应返回空: %q %v", stored, err)
 	}
 	got, err := DecryptCredential(``)
-	if err != nil || got != `` {
+	if err != nil || strings.Compare(got, ``) != 0 {
 		t.Fatalf("空值解密应返回空: %q %v", got, err)
 	}
 }
@@ -52,7 +52,7 @@ func TestDecryptRejectsLegacyPlaintext(t *testing.T) {
 func TestEncryptionProducesDifferentCiphertexts(t *testing.T) {
 	a, _ := EncryptCredential("same")
 	b, _ := EncryptCredential("same")
-	if a == b {
+	if strings.Compare(a, b) == 0 {
 		t.Fatal("相同明文两次加密结果不应相同（随机 nonce）")
 	}
 }

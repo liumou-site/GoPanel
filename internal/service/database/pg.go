@@ -179,7 +179,7 @@ func (e *pgExec) CreateUser(username, password, database string, superUser bool)
 			return err
 		}
 	}
-	if database != `` {
+	if strings.Compare(database, ``) != 0 {
 		return e.ExecSQL(fmt.Sprintf("GRANT ALL PRIVILEGES ON DATABASE %s TO %s",
 			pgIdent(database), pgIdent(username)), e.timeout)
 	}
@@ -237,7 +237,7 @@ func (e *pgExec) ListUsers() ([]PgUserItem, error) {
 		if len(r) < 2 {
 			continue
 		}
-		items = append(items, PgUserItem{Username: r[0], SuperUser: r[1] == `t`})
+		items = append(items, PgUserItem{Username: r[0], SuperUser: strings.Compare(r[1], `t`) == 0})
 	}
 	return items, nil
 }

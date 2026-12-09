@@ -5,6 +5,8 @@
 // 校验创建请求，避免对缓存类实例强要管理账号或密码。
 package database
 
+import "strings"
+
 // ConnectionFields 某类型实例连接表单的字段定义。
 //
 // 缓存类（Redis / Valkey）只有地址、端口与访问密码（requirepass，可为空），
@@ -20,7 +22,7 @@ type ConnectionFields struct {
 // FieldsOf 返回指定类型的连接字段定义。
 // mariadb 归 mysql 组、valkey 归 redis 组；未知类型按 SQL 类保守处理。
 func FieldsOf(dbType string) ConnectionFields {
-	if NormalizeType(dbType) == TypeRedis {
+	if strings.Compare(NormalizeType(dbType), TypeRedis) == 0 {
 		return ConnectionFields{}
 	}
 	return ConnectionFields{

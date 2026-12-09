@@ -6,6 +6,7 @@ package dnsaccount
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
@@ -155,25 +156,25 @@ func buildDNSAccountQuery(db *gorm.DB, query *dnsaccountdata.QueryRequest) *gorm
 	if query == nil {
 		return tx
 	}
-	if query.Uuid != `` {
+	if strings.Compare(query.Uuid, ``) != 0 {
 		tx = tx.Where(`uuid = ?`, query.Uuid)
 	}
 	if query.ID != nil {
 		tx = tx.Where(`id = ?`, *query.ID)
 	}
-	if query.Name != nil && *query.Name != `` {
+	if query.Name != nil && strings.Compare(*query.Name, ``) != 0 {
 		tx = tx.Where(`name = ?`, *query.Name)
 	}
-	if query.Provider != nil && *query.Provider != `` {
+	if query.Provider != nil && strings.Compare(*query.Provider, ``) != 0 {
 		tx = tx.Where(`provider = ?`, *query.Provider)
 	}
-	if query.Enabled != nil && *query.Enabled != `` {
+	if query.Enabled != nil && strings.Compare(*query.Enabled, ``) != 0 {
 		tx = tx.Where(`enabled = ?`, *query.Enabled)
 	}
-	if query.ConnStatus != nil && *query.ConnStatus != `` {
+	if query.ConnStatus != nil && strings.Compare(*query.ConnStatus, ``) != 0 {
 		tx = tx.Where(`conn_status = ?`, *query.ConnStatus)
 	}
-	if query.Keyword != `` {
+	if strings.Compare(query.Keyword, ``) != 0 {
 		like := `%` + query.Keyword + `%`
 		tx = tx.Where(`name LIKE ? OR access_key LIKE ?`, like, like)
 	}

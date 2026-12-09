@@ -110,11 +110,11 @@ func ValidatePermissions(in []Permission) ([]Permission, error) {
 // PermissionsAllow 判断权限集合是否允许 resource/action。
 func PermissionsAllow(permissions []Permission, resource, action string) bool {
 	action = strings.ToLower(strings.TrimSpace(action))
-	if action != `read` && action != `write` {
+	if !strings.EqualFold(action, `read`) && !strings.EqualFold(action, `write`) {
 		return false
 	}
 	for _, item := range permissions {
-		if item.Resource != resource {
+		if !strings.EqualFold(item.Resource, resource) {
 			continue
 		}
 		return contains(item.Actions, action)
@@ -125,7 +125,7 @@ func PermissionsAllow(permissions []Permission, resource, action string) bool {
 // Authorize 判断指定 Key 是否拥有业务资源/动作权限。
 // Key 已删除、停用、总开关关闭或权限未配置时一律拒绝（fail-closed）。
 func Authorize(keyID, resource, action string) bool {
-	if strings.TrimSpace(keyID) == `` || strings.TrimSpace(resource) == `` {
+	if strings.Compare(strings.TrimSpace(keyID), ``) == 0 || strings.Compare(strings.TrimSpace(resource), ``) == 0 {
 		return false
 	}
 	st := snapshot()
@@ -133,7 +133,7 @@ func Authorize(keyID, resource, action string) bool {
 		return false
 	}
 	for _, key := range st.Keys {
-		if key.ID != keyID {
+		if strings.Compare(key.ID, keyID) != 0 {
 			continue
 		}
 		if !key.Enabled {
@@ -155,7 +155,7 @@ func clonePermissions(in []Permission) []Permission {
 
 func scopeOption(resource string) (ScopeOption, bool) {
 	for _, item := range scopeOptions {
-		if item.Resource == resource {
+		if strings.EqualFold(item.Resource, resource) {
 			return item, true
 		}
 	}
@@ -164,7 +164,7 @@ func scopeOption(resource string) (ScopeOption, bool) {
 
 func contains(list []string, target string) bool {
 	for _, item := range list {
-		if item == target {
+		if strings.Compare(item, target) == 0 {
 			return true
 		}
 	}

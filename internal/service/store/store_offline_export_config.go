@@ -50,7 +50,7 @@ func (s *StoreService) InstalledExportConfig(id uint) ([]byte, error) {
 // 渲染 compose 里的镜像引用，仍含未解析变量或为空的条目给出提示。
 // 数据源是导出配置本身（exportSpec），与本机 .env 无关——检查的是目标机视角。
 func (s *StoreService) exportRenderWarnings(src *storeExportSource) []string {
-	if src.typ != StoreTypeDocker || src.spec.Compose == `` {
+	if strings.Compare(src.typ, StoreTypeDocker) != 0 || strings.Compare(src.spec.Compose, ``) == 0 {
 		return nil
 	}
 	spec := s.exportSpec(src)
@@ -62,7 +62,7 @@ func (s *StoreService) exportRenderWarnings(src *storeExportSource) []string {
 	images := composeSpecImages(src.spec.Compose)
 	warnings := make([]string, 0, 2)
 	for svc, image := range images {
-		if image == `` {
+		if strings.Compare(image, ``) == 0 {
 			warnings = append(warnings, fmt.Sprintf(`服务 %s 未声明镜像或引用了导出包无法预知的变量，目标机安装时请检查编排文件`, svc))
 			continue
 		}
@@ -89,7 +89,7 @@ func (s *StoreService) exportSpec(src *storeExportSource) *StoreAppSpec {
 	envVars := s.exportEnvVars(src.workDir)
 	// 该内置变量随「安装版本即镜像 tag」改造引入，历史安装的 .env 里没有：
 	// 用 CHANNEL_IMAGE 的实际 tag 段补齐，否则导出镜像会被渲染成 `repo:`（空 tag）
-	if strings.TrimSpace(envVars[storeVarImageTag]) == `` {
+	if strings.Compare(strings.TrimSpace(envVars[storeVarImageTag]), ``) == 0 {
 		envVars[storeVarImageTag] = storeImageTagOf(envVars[storeVarChannelImage])
 	}
 	spec := *src.spec
@@ -108,17 +108,17 @@ func (s *StoreService) exportSpec(src *storeExportSource) *StoreAppSpec {
 		spec.Binary = nil
 		spec.Package = nil
 	}
-	if src.typ != StoreTypePackage {
+	if strings.Compare(src.typ, StoreTypePackage) != 0 {
 		spec.Package = nil
 	}
-	if src.typ != StoreTypeBinary {
+	if strings.Compare(src.typ, StoreTypeBinary) != 0 {
 		spec.Binary = nil
 	}
 	// 镜像引用固化：渠道镜像 + 镜像引用到的安装参数
 	imageKeys := storeImageTemplateKeys(src.spec.Compose, src.spec.Channels)
 	channels := make([]StoreChannel, 0, len(src.spec.Channels))
 	for _, ch := range src.spec.Channels {
-		if ch.Image != `` {
+		if strings.Compare(ch.Image, ``) != 0 {
 			ch.Image = renderStoreChannelImage(ch.Image, envVars)
 		}
 		channels = append(channels, ch)
@@ -127,7 +127,7 @@ func (s *StoreService) exportSpec(src *storeExportSource) *StoreAppSpec {
 	options := make([]StoreOption, 0, len(src.spec.Options))
 	for _, opt := range src.spec.Options {
 		if _, hit := imageKeys[opt.Key]; hit {
-			if value := envVars[opt.Key]; value != `` {
+			if value := envVars[opt.Key]; strings.Compare(value, ``) != 0 {
 				opt.Default = value
 			}
 		}
@@ -161,7 +161,7 @@ func storeImageTemplateKeys(composeText string, channels []StoreChannel) map[str
 	keys := map[string]struct{}{}
 	collect := func(text string) {
 		for _, m := range storeImageVarRe.FindAllStringSubmatch(text, -1) {
-			if key := strings.TrimSpace(m[1]); key != `` {
+			if key := strings.TrimSpace(m[1]); strings.Compare(key, ``) != 0 {
 				keys[key] = struct{}{}
 			}
 		}

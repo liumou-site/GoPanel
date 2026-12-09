@@ -60,7 +60,7 @@ func storeAppTagSnapshotFresh(snapshot *storedata.AppTag, app *storedata.App, no
 	if snapshot == nil || snapshot.AttemptAt == 0 {
 		return false
 	}
-	if snapshot.SpecHash != storeAppTagSpecHash(app) {
+	if strings.Compare(snapshot.SpecHash, storeAppTagSpecHash(app)) != 0 {
 		return false
 	}
 	return now.Sub(time.Unix(util.ToInt64(snapshot.AttemptAt), 0)) < StoreAppTagSyncInterval
@@ -72,7 +72,7 @@ func storeAppTagResultFromSnapshot(snapshot *storedata.AppTag) *StoreRepoTagsRes
 		return nil
 	}
 	tags := make([]StoreRepoTag, 0, snapshot.TagCount)
-	if strings.TrimSpace(snapshot.Tags) != `` {
+	if strings.Compare(strings.TrimSpace(snapshot.Tags), ``) != 0 {
 		_ = json.Unmarshal([]byte(snapshot.Tags), &tags)
 	}
 	return &StoreRepoTagsResult{
@@ -88,7 +88,7 @@ func storeAppTagResultFromSnapshot(snapshot *storedata.AppTag) *StoreRepoTagsRes
 // 失败（fetchErr 非空或结果不可用）时保留上一次成功的 tag 列表与描述摘要，
 // 只记录这次尝试时间与原因，避免上游抖动把可用列表清空。
 func storeAppTagSnapshotSave(app *storedata.App, typ string, result *StoreRepoTagsResult, fetchErr error) *storedata.AppTag {
-	if app == nil || strings.TrimSpace(app.RepoKey) == `` || strings.TrimSpace(app.Ident) == `` {
+	if app == nil || strings.Compare(strings.TrimSpace(app.RepoKey), ``) == 0 || strings.Compare(strings.TrimSpace(app.Ident), ``) == 0 {
 		return nil
 	}
 	now := time.Now().Unix()
@@ -130,7 +130,7 @@ func storeAppTagFetchReason(fetchErr error, result *StoreRepoTagsResult) string 
 	if fetchErr != nil {
 		return fetchErr.Error()
 	}
-	if result != nil && strings.TrimSpace(result.Warning) != `` {
+	if result != nil && strings.Compare(strings.TrimSpace(result.Warning), ``) != 0 {
 		return result.Warning
 	}
 	return `平台暂未返回可用的版本 tag`
@@ -148,10 +148,10 @@ func storeAppTagSnapshotView(snapshot *storedata.AppTag) *StoreRepoTagsResult {
 // storeAppTagSnapshotWarn 给快照结果追加提示（保留原有原因）：
 // 过期 / 取数失败的场景要让用户知道列表是旧的，以及可以手动刷新。
 func storeAppTagSnapshotWarn(result *StoreRepoTagsResult, reason string) *StoreRepoTagsResult {
-	if result == nil || strings.TrimSpace(reason) == `` {
+	if result == nil || strings.Compare(strings.TrimSpace(reason), ``) == 0 {
 		return result
 	}
-	if strings.TrimSpace(result.Warning) == `` {
+	if strings.Compare(strings.TrimSpace(result.Warning), ``) == 0 {
 		result.Warning = reason
 	} else {
 		result.Warning = fmt.Sprintf(`%s；%s`, result.Warning, reason)

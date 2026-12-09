@@ -61,7 +61,7 @@ func GenerateKeyPair(kind sshdata.KeyType, bits int, comment, passphrase string)
 		return nil, fmt.Errorf(`生成密钥失败: %w`, err)
 	}
 	var privatePEM string
-	if passphrase != `` {
+	if strings.Compare(passphrase, ``) != 0 {
 		// 口令加密必须用 OpenSSH 专有格式（bcrypt KDF）：
 		// OpenSSH 客户端不识别加密的 PKCS#8 / PKCS#1 PEM
 		block, mErr := ssh.MarshalPrivateKeyWithPassphrase(privateKey, comment, []byte(passphrase))
@@ -84,7 +84,7 @@ func GenerateKeyPair(kind sshdata.KeyType, bits int, comment, passphrase string)
 		return nil, fmt.Errorf(`导出公钥失败: %w`, err)
 	}
 	pubText := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sshPub)))
-	if comment != `` {
+	if strings.Compare(comment, ``) != 0 {
 		pubText += ` ` + comment
 	}
 	return &sshdata.GeneratedKey{

@@ -17,17 +17,17 @@ import (
 // 而且这个默认值与文件系统绑定，用户改它之前需要先看到它是什么。
 func storageDriverItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 	it := ItemStatus{Key: `storage-driver`, Label: labelStorageDriver, Runtime: hostText(facts.storageDriver)}
-	if cfg.StorageDriver == `` {
+	if strings.Compare(cfg.StorageDriver, ``) == 0 {
 		it.Configured = `（未配置）`
 		it.Status = StatusActive
 		it.Note = `daemon.json 未指定，由引擎自动选择存储驱动`
-		if facts.storageDriver != `` {
+		if strings.Compare(facts.storageDriver, ``) != 0 {
 			it.Note = `daemon.json 未指定，当前使用引擎自动选择的：` + facts.storageDriver
 		}
 		return it
 	}
 	it.Configured = cfg.StorageDriver
-	if cfg.StorageDriver == facts.storageDriver {
+	if strings.Compare(cfg.StorageDriver, facts.storageDriver) == 0 {
 		it.Status = StatusActive
 		it.Note = `配置文件与运行时一致`
 		return it
@@ -41,11 +41,11 @@ func storageDriverItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 // dataRootItem 数据根目录比对
 func dataRootItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 	it := ItemStatus{Key: `data-root`, Label: labelDataRoot, Runtime: hostText(facts.dataRoot)}
-	if cfg.DataRoot == `` {
+	if strings.Compare(cfg.DataRoot, ``) == 0 {
 		it.Configured = `（未配置）`
 		it.Status = StatusActive
 		it.Note = `daemon.json 未指定，使用引擎默认数据目录`
-		if facts.dataRoot != `` {
+		if strings.Compare(facts.dataRoot, ``) != 0 {
 			it.Note = `daemon.json 未指定，当前使用：` + facts.dataRoot
 		}
 		return it
@@ -72,11 +72,11 @@ func addressPoolItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 	runtime := runtimePoolText(facts)
 	it.Configured = configured
 	it.Runtime = runtime
-	if configured == `` {
+	if strings.Compare(configured, ``) == 0 {
 		it.Configured = `（未配置）`
 		it.Status = StatusActive
 		it.Note = `daemon.json 未指定，由 Docker 自行分配容器网络地址`
-		if runtime != `（未获取到）` {
+		if strings.Compare(runtime, `（未获取到）`) != 0 {
 			it.Note = `daemon.json 未指定，运行时默认网桥网关：` + runtime
 		}
 		return it
@@ -93,10 +93,10 @@ func addressPoolItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 
 // configuredPoolText 地址池 / bip 的配置侧展示文本（bip 优先，与 Docker 行为一致）
 func configuredPoolText(cfg *DaemonConfig) string {
-	if cfg.BIP != `` {
+	if strings.Compare(cfg.BIP, ``) != 0 {
 		return cfg.BIP
 	}
-	if cfg.DefaultAddressPool == `` {
+	if strings.Compare(cfg.DefaultAddressPool, ``) == 0 {
 		return ``
 	}
 	if cfg.DefaultAddressPoolSize > 0 {
@@ -110,7 +110,7 @@ func runtimePoolText(facts daemonRuntimeFacts) string {
 	if len(facts.addressPools) > 0 {
 		return strings.Join(facts.addressPools, `, `)
 	}
-	if facts.bip != `` {
+	if strings.Compare(facts.bip, ``) != 0 {
 		return facts.bip
 	}
 	return `（未获取到）`
@@ -125,7 +125,7 @@ func factsMatchesConfig(configured, runtime string) bool {
 	if idx := strings.Index(base, `（`); idx > 0 {
 		base = base[:idx]
 	}
-	if base == `` || runtime == `` || runtime == `（未获取到）` {
+	if strings.Compare(base, ``) == 0 || strings.Compare(runtime, ``) == 0 || strings.Compare(runtime, `（未获取到）`) == 0 {
 		return false
 	}
 	// 网关比对：`172.17.0.1/16` 与 `172.17.0.1` 是同一件事，比到地址本身即可
@@ -163,11 +163,11 @@ func logOptsItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 	it := ItemStatus{Key: `log-opts`, Label: labelLogOpts, Runtime: hostText(facts.logDriver)}
 	configured := formatLogOpts(cfg)
 	it.Configured = configured
-	if configured == `` {
+	if strings.Compare(configured, ``) == 0 {
 		it.Configured = `（未配置）`
 		it.Status = StatusActive
 		it.Note = `daemon.json 未指定，容器使用引擎默认日志配置`
-		if facts.logDriver != `` {
+		if strings.Compare(facts.logDriver, ``) != 0 {
 			it.Note = `daemon.json 未指定，容器使用引擎默认日志配置：` + facts.logDriver
 		}
 		return it
@@ -181,7 +181,7 @@ func logOptsItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 // formatLogOpts 日志配置的展示文本
 func formatLogOpts(cfg *DaemonConfig) string {
 	parts := []string{}
-	if cfg.LogMaxSize != `` {
+	if strings.Compare(cfg.LogMaxSize, ``) != 0 {
 		parts = append(parts, `max-size=`+cfg.LogMaxSize)
 	}
 	if cfg.LogMaxFile > 0 {
@@ -201,7 +201,7 @@ func formatLogOpts(cfg *DaemonConfig) string {
 // 先把这个说出来；此时「待重启」是次要的，用户真正要处理的是那份写坏的组合。
 func fixedCIDRv6Item(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 	it := ItemStatus{Key: `fixed-cidr-v6`, Label: labelFixedCIDRv6}
-	if cfg.FixedCIDRv6 == `` {
+	if strings.Compare(cfg.FixedCIDRv6, ``) == 0 {
 		it.Configured = `（未配置）`
 		return emptyPoolItem(it, cfg)
 	}
@@ -268,7 +268,7 @@ func ip6tablesItem(cfg *DaemonConfig) ItemStatus {
 
 // hostText 空值统一显示为「未获取到」，避免界面上出现一片空白
 func hostText(value string) string {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return `（未获取到）`
 	}
 	return value

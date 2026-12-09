@@ -21,6 +21,7 @@ import (
 	"errors"
 	"os"
 	"runtime"
+	"strings"
 	"time"
 
 	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
@@ -62,7 +63,7 @@ var ErrNotEnabled = errors.New(`SSH 守护未开启`)
 // Available 当前环境是否支持开启 SSH 守护（Linux、root、systemd 齐备；
 // 恢复流程需 systemctl 操作 sshd，故 systemd 仍为前置条件）
 func Available() bool {
-	return runtime.GOOS == `linux` && os.Geteuid() == 0 && systemdExists()
+	return strings.Compare(runtime.GOOS, `linux`) == 0 && os.Geteuid() == 0 && systemdExists()
 }
 
 func systemdExists() bool {
@@ -154,7 +155,7 @@ func enabledFlag() bool {
 		logger.Warn(`读取 SSH 守护开关失败`, zap.Error(err))
 		return false
 	}
-	return ok && v == kvValue
+	return ok && strings.Compare(v, kvValue) == 0
 }
 
 // setEnabledFlag 写持久化开关。

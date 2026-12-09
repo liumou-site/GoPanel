@@ -41,12 +41,12 @@ func handleNetworkCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := body.Name
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		writeDockerError(w, http.StatusBadRequest, `缺少网络名称`)
 		return
 	}
 	args := []string{`network`, `create`}
-	if body.Driver != `` {
+	if strings.Compare(body.Driver, ``) != 0 {
 		args = append(args, `--driver`, body.Driver)
 	}
 	if body.Internal {
@@ -88,7 +88,7 @@ func handleNetworkCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleNetworkSub(w http.ResponseWriter, r *http.Request, rest string) {
-	if strings.HasSuffix(rest, `/connect`) && r.Method == http.MethodPost {
+	if strings.HasSuffix(rest, `/connect`) && strings.Compare(r.Method, http.MethodPost) == 0 {
 		netName := strings.TrimSuffix(rest, `/connect`)
 		var body struct {
 			Container      string `json:"Container"`
@@ -97,7 +97,7 @@ func handleNetworkSub(w http.ResponseWriter, r *http.Request, rest string) {
 			} `json:"EndpointConfig"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
-		if body.Container == `` {
+		if strings.Compare(body.Container, ``) == 0 {
 			writeDockerError(w, http.StatusBadRequest, `缺少容器`)
 			return
 		}
@@ -112,7 +112,7 @@ func handleNetworkSub(w http.ResponseWriter, r *http.Request, rest string) {
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	if strings.HasSuffix(rest, `/disconnect`) && r.Method == http.MethodPost {
+	if strings.HasSuffix(rest, `/disconnect`) && strings.Compare(r.Method, http.MethodPost) == 0 {
 		netName := strings.TrimSuffix(rest, `/disconnect`)
 		var body struct {
 			Container string `json:"Container"`
@@ -126,7 +126,7 @@ func handleNetworkSub(w http.ResponseWriter, r *http.Request, rest string) {
 		return
 	}
 	ref, _ := url.PathUnescape(rest)
-	if r.Method == http.MethodGet {
+	if strings.Compare(r.Method, http.MethodGet) == 0 {
 		out, err := run(r.Context(), `network`, `inspect`, ref)
 		if err != nil {
 			writeDockerError(w, http.StatusNotFound, err.Error())
@@ -141,7 +141,7 @@ func handleNetworkSub(w http.ResponseWriter, r *http.Request, rest string) {
 		_, _ = w.Write(list[0])
 		return
 	}
-	if r.Method == http.MethodDelete {
+	if strings.Compare(r.Method, http.MethodDelete) == 0 {
 		if _, err := run(r.Context(), `network`, `rm`, ref); err != nil {
 			writeDockerError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -190,7 +190,7 @@ func handleVolumeCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	args := []string{`volume`, `create`}
-	if body.Driver != `` {
+	if strings.Compare(body.Driver, ``) != 0 {
 		args = append(args, `--driver`, body.Driver)
 	}
 	for k, v := range body.DriverOpts {
@@ -199,7 +199,7 @@ func handleVolumeCreate(w http.ResponseWriter, r *http.Request) {
 	for k, v := range body.Labels {
 		args = append(args, `--label`, k+`=`+v)
 	}
-	if body.Name != `` {
+	if strings.Compare(body.Name, ``) != 0 {
 		args = append(args, body.Name)
 	}
 	if _, err := run(r.Context(), args...); err != nil {
@@ -211,7 +211,7 @@ func handleVolumeCreate(w http.ResponseWriter, r *http.Request) {
 
 func handleVolumeSub(w http.ResponseWriter, r *http.Request, rest string) {
 	ref, _ := url.PathUnescape(rest)
-	if r.Method == http.MethodGet {
+	if strings.Compare(r.Method, http.MethodGet) == 0 {
 		out, err := run(r.Context(), `volume`, `inspect`, ref)
 		if err != nil {
 			writeDockerError(w, http.StatusNotFound, err.Error())
@@ -226,7 +226,7 @@ func handleVolumeSub(w http.ResponseWriter, r *http.Request, rest string) {
 		_, _ = w.Write(list[0])
 		return
 	}
-	if r.Method == http.MethodDelete {
+	if strings.Compare(r.Method, http.MethodDelete) == 0 {
 		if _, err := run(r.Context(), `volume`, `rm`, ref); err != nil {
 			writeDockerError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -240,10 +240,10 @@ func handleVolumeSub(w http.ResponseWriter, r *http.Request, rest string) {
 // command 返回一个 nerdctl 子命令（供需要 stdin 的场景使用）。
 func command(ctx context.Context, args ...string) *exec.Cmd {
 	full := make([]string, 0, len(args)+4)
-	if ns := strings.TrimSpace(os.Getenv(`NERDCTL_NAMESPACE`)); ns != `` {
+	if ns := strings.TrimSpace(os.Getenv(`NERDCTL_NAMESPACE`)); strings.Compare(ns, ``) != 0 {
 		full = append(full, `--namespace`, ns)
 	}
-	if addr := strings.TrimSpace(os.Getenv(`CONTAINERD_ADDRESS`)); addr != `` {
+	if addr := strings.TrimSpace(os.Getenv(`CONTAINERD_ADDRESS`)); strings.Compare(addr, ``) != 0 {
 		full = append(full, `--address`, addr)
 	}
 	full = append(full, args...)

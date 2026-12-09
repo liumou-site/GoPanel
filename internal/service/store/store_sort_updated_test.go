@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -20,7 +21,7 @@ func TestSortViewsByUpdated(t *testing.T) {
 	// 再往后是 `Gamma2`(a)——证明后两级键确实参与比较。
 	want := []string{`e-app`, `d-app`, `a-app`, `c-app`, `b-app`}
 	for i, ident := range want {
-		if views[i].Ident != ident {
+		if strings.Compare(views[i].Ident, ident) != 0 {
 			t.Fatalf(`第 %d 位应为 %s，实际 %s（整体顺序 %v）`, i, ident, views[i].Ident, identsOf(views))
 		}
 	}
@@ -31,7 +32,7 @@ func TestSortViewsByUpdatedEmpty(t *testing.T) {
 	sortViewsByUpdated(nil)
 	single := []*StoreAppView{{App: &storedata.App{Ident: `only`}}}
 	sortViewsByUpdated(single)
-	if len(single) != 1 || single[0].Ident != `only` {
+	if len(single) != 1 || strings.Compare(single[0].Ident, `only`) != 0 {
 		t.Fatalf(`单元素列表被改动: %v`, identsOf(single))
 	}
 }
@@ -50,7 +51,7 @@ func TestSortMode(t *testing.T) {
 		`updated_desc`: `updated_desc`,
 	}
 	for raw, want := range cases {
-		if got := sortMode(raw); got != want {
+		if got := sortMode(raw); strings.Compare(got, want) != 0 {
 			t.Fatalf(`sortMode(%q) = %q，期望 %q`, raw, got, want)
 		}
 	}

@@ -29,7 +29,7 @@ func matchContainers(items []container.Summary, hints []string) []*container.Sum
 
 // isHostNetwork 容器是否 host 网络模式。
 func isHostNetwork(c *container.Summary) bool {
-	return c.HostConfig.NetworkMode == `host`
+	return strings.EqualFold(string(c.HostConfig.NetworkMode), `host`)
 }
 
 // defaultContainer 默认选中候选容器：
@@ -37,13 +37,13 @@ func isHostNetwork(c *container.Summary) bool {
 func defaultContainer(cands []*container.Summary) *container.Summary {
 	var host, running *container.Summary
 	for _, c := range cands {
-		if isHostNetwork(c) && c.State == `running` {
+		if isHostNetwork(c) && strings.EqualFold(string(c.State), `running`) {
 			return c
 		}
 		if isHostNetwork(c) && host == nil {
 			host = c
 		}
-		if c.State == `running` && running == nil {
+		if strings.EqualFold(string(c.State), `running`) && running == nil {
 			running = c
 		}
 	}
@@ -60,9 +60,9 @@ func defaultContainer(cands []*container.Summary) *container.Summary {
 
 // selectContainer 按容器 ID 精确选中候选；ID 为空或未命中时回退默认选择。
 func selectContainer(cands []*container.Summary, preferredID string) *container.Summary {
-	if preferredID != `` {
+	if strings.Compare(preferredID, ``) != 0 {
 		for _, c := range cands {
-			if c.ID == preferredID {
+			if strings.Compare(c.ID, preferredID) == 0 {
 				return c
 			}
 		}
@@ -91,7 +91,7 @@ func imageMatches(image string, hints []string) bool {
 	image = strings.ToLower(image)
 	for _, hint := range hints {
 		hint = strings.ToLower(strings.TrimSpace(hint))
-		if hint == `` {
+		if strings.Compare(hint, ``) == 0 {
 			continue
 		}
 		if strings.Contains(image, hint) {

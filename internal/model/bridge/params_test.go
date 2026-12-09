@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -19,7 +20,7 @@ func TestRecordDesktopSessionParamsFields(t *testing.T) {
 		Status:  http.StatusOK,
 		Cost:    150 * time.Millisecond,
 	}
-	if params.Request != req || params.UserID != `u-1` || params.Message != `打开终端` {
+	if params.Request != req || strings.Compare(params.UserID, `u-1`) != 0 || strings.Compare(params.Message, `打开终端`) != 0 {
 		t.Fatalf(`参数字段未按输入保留: %+v`, params)
 	}
 	if params.Status != http.StatusOK || params.Cost != 150*time.Millisecond {

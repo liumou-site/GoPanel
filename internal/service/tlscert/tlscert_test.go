@@ -169,7 +169,7 @@ func TestSaveCustomRejectsMismatchedPair(t *testing.T) {
 // TestActiveSourceDefault 源默认 self；SetSource 后可读回（内存 KV 由测试库承载）。
 func TestActiveSourceDefault(t *testing.T) {
 	newTestDB(t)
-	if got := ActiveSource(); got != SourceSelf && got != SourceCustom {
+	if got := ActiveSource(); strings.Compare(got, SourceSelf) != 0 && strings.Compare(got, SourceCustom) != 0 {
 		t.Fatalf("源取值非法: %q", got)
 	}
 	if err := SetSource(`bogus`); err == nil {

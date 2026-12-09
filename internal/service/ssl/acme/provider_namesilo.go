@@ -52,7 +52,7 @@ func (p *namesiloProvider) CreateTXT(ctx context.Context, record Record) (string
 	rr := splitRecordName(record.Name, domain)
 	if id, err := p.findRecord(ctx, domain, rr, record.Value); err != nil {
 		return ``, err
-	} else if id != `` {
+	} else if strings.Compare(id, ``) != 0 {
 		return id, nil
 	}
 	resp, err := p.call(ctx, `dnsAddRecord`, map[string]string{
@@ -75,14 +75,14 @@ func (p *namesiloProvider) DeleteTXT(ctx context.Context, record Record) error {
 		return err
 	}
 	id := record.ID
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		rr := splitRecordName(record.Name, domain)
-		if id, err = p.findRecord(ctx, domain, rr, record.Value); err != nil || id == `` {
+		if id, err = p.findRecord(ctx, domain, rr, record.Value); err != nil || strings.Compare(id, ``) == 0 {
 			return err
 		}
 	}
 	params := map[string]string{`domain`: domain}
-	if id == `@` {
+	if strings.Compare(id, `@`) == 0 {
 		// NameSilo 的 dnsDeleteRecord 要求 rrid，无 ID 时按主机记录回退
 		rr := splitRecordName(record.Name, domain)
 		params[`rrhost`] = rr
@@ -120,7 +120,7 @@ func (p *namesiloProvider) findRecord(ctx context.Context, domain, rr, value str
 		if !strings.EqualFold(item.Type, `TXT`) || !strings.EqualFold(item.Host, rr) {
 			continue
 		}
-		if normalizeTXTValue(item.Value) == normalizeTXTValue(value) {
+		if strings.Compare(normalizeTXTValue(item.Value), normalizeTXTValue(value)) == 0 {
 			return item.RecordID, nil
 		}
 	}
@@ -136,7 +136,7 @@ func (p *namesiloProvider) verify(ctx context.Context) error {
 // call 执行 NameSilo 请求
 func (p *namesiloProvider) call(ctx context.Context, action string, params map[string]string) (*namesiloResponse, error) {
 	token := p.cred.APIToken
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		token = p.cred.AccessSecret
 	}
 	query := url.Values{}
@@ -164,7 +164,7 @@ func (p *namesiloProvider) call(ctx context.Context, action string, params map[s
 		return nil, fmt.Errorf(`解析 NameSilo 响应失败: %w`, err)
 	}
 	// 300 为成功，301/302 表示记录不存在等可容忍情况
-	if code := resp.Reply.Code; code != `300` {
+	if code := resp.Reply.Code; strings.Compare(code, `300`) != 0 {
 		return nil, fmt.Errorf(`NameSilo 接口失败: %s (%s)`, resp.Reply.Detail, code)
 	}
 	return resp, nil

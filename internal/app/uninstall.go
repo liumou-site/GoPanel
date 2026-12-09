@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"cnb.cool/liuyi178/library/glsm"
 	"go.uber.org/zap"
@@ -115,7 +116,7 @@ func removeCommandLink() {
 	if err != nil {
 		return
 	}
-	if abs, err := filepath.Abs(target); err != nil || abs != exe {
+	if abs, err := filepath.Abs(target); err != nil || strings.Compare(abs, exe) != 0 {
 		// 指向别处（其他安装位置 / 用户自建）：不碰
 		return
 	}
@@ -133,7 +134,7 @@ func removeCommandLink() {
 // 但必须说清「还剩什么、想彻底删怎么做」，否则用户无从判断是否卸载干净。
 func printUninstallResidue() {
 	dir := executableDirProbe()
-	if dir == "" {
+	if strings.Compare(dir, "") == 0 {
 		dir = "（安装目录未知）"
 	}
 	_, _ = fmt.Fprintln(os.Stdout, "以下内容按设计保留（如需彻底删除请手动清理）：")

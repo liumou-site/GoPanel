@@ -57,7 +57,7 @@ func InferAction(method, path string) string {
 	m := strings.ToUpper(method)
 	lower := strings.ToLower(path)
 	switch {
-	case m == `DELETE` || strings.Contains(lower, `/delete`):
+	case strings.Compare(m, `DELETE`) == 0 || strings.Contains(lower, `/delete`):
 		return ngingdata.OperationActionDelete
 	case strings.Contains(lower, `/update`) || strings.Contains(lower, `/enable`) ||
 		strings.Contains(lower, `/disable`) || strings.Contains(lower, `/start`) ||
@@ -67,7 +67,7 @@ func InferAction(method, path string) string {
 	case strings.Contains(lower, `/add`) || strings.Contains(lower, `/create`) ||
 		strings.Contains(lower, `/upload`) || strings.Contains(lower, `/import`):
 		return ngingdata.OperationActionCreate
-	case m == `PUT` || m == `PATCH`:
+	case strings.Compare(m, `PUT`) == 0 || strings.Compare(m, `PATCH`) == 0:
 		return ngingdata.OperationActionUpdate
 	}
 	return ngingdata.OperationActionCreate
@@ -101,11 +101,11 @@ func ActionOptions() []operationlog.Option {
 
 // ValidCategory 分类取值是否合法（空串表示不过滤，也算合法）。
 func ValidCategory(v string) bool {
-	if v == `` {
+	if strings.Compare(v, ``) == 0 {
 		return true
 	}
 	for _, o := range CategoryOptions() {
-		if o.Value == v {
+		if strings.Compare(o.Value, v) == 0 {
 			return true
 		}
 	}

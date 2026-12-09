@@ -18,7 +18,7 @@ import (
 var safeNameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
 func safeName(name string) bool {
-	if name == `` || len(name) > 128 || strings.Contains(name, `..`) {
+	if strings.Compare(name, ``) == 0 || len(name) > 128 || strings.Contains(name, `..`) {
 		return false
 	}
 	return safeNameRE.MatchString(name)
@@ -45,11 +45,11 @@ func TestTarGzRoundTrip(t *testing.T) {
 		t.Fatalf("解包失败: %v", err)
 	}
 	data, err := os.ReadFile(filepath.Join(dst, `a.txt`)) // #nosec G304 -- 测试临时目录
-	if err != nil || string(data) != `hello` {
+	if err != nil || strings.Compare(string(data), `hello`) != 0 {
 		t.Fatalf("a.txt 内容不符: %q %v", data, err)
 	}
 	data, err = os.ReadFile(filepath.Join(dst, `sub`, `b.txt`)) // #nosec G304 -- 同上
-	if err != nil || string(data) != `world` {
+	if err != nil || strings.Compare(string(data), `world`) != 0 {
 		t.Fatalf("sub/b.txt 内容不符: %q %v", data, err)
 	}
 }
@@ -171,7 +171,7 @@ func TestSafeName(t *testing.T) {
 // TestParseAppEnv env 文本解析。
 func TestParseAppEnv(t *testing.T) {
 	vars := parseAppEnv("# 注释\nDB_HOST=127.0.0.1\nDB_PORT=3306\nQUOTED=\"v\"\n\nBAD_LINE\n")
-	if vars[`DB_HOST`] != `127.0.0.1` || vars[`DB_PORT`] != `3306` || vars[`QUOTED`] != `v` {
+	if strings.Compare(vars[`DB_HOST`], `127.0.0.1`) != 0 || strings.Compare(vars[`DB_PORT`], `3306`) != 0 || strings.Compare(vars[`QUOTED`], `v`) != 0 {
 		t.Errorf("解析结果不符: %v", vars)
 	}
 }
@@ -200,10 +200,10 @@ func TestParseDirExcludes(t *testing.T) {
 
 // TestMaskKey 掩码输出。
 func TestMaskKey(t *testing.T) {
-	if got := backupdata.MaskKey(`AKIA12345678`); got != `****5678` {
+	if got := backupdata.MaskKey(`AKIA12345678`); strings.Compare(got, `****5678`) != 0 {
 		t.Errorf("MaskKey 输出不符: %q", got)
 	}
-	if backupdata.MaskKey(``) != `` || backupdata.MaskKey(`abc`) != `****` {
+	if strings.Compare(backupdata.MaskKey(``), ``) != 0 || strings.Compare(backupdata.MaskKey(`abc`), `****`) != 0 {
 		t.Error(`空值 / 短值掩码不符`)
 	}
 }

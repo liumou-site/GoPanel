@@ -17,8 +17,8 @@ func (s *Service) About() upgradedata.AboutInfo {
 	// 兜底恒定 dev。开发通道比较新旧靠构建日期，版本号不参与比较。
 	// 正式版的版本号仍是发布标签（与升级比较口径一致）。
 	version := cfg.Current
-	if cfg.BuildChannel == ChannelDev {
-		if cfg.BaseVersion != `` {
+	if strings.Compare(cfg.BuildChannel, ChannelDev) == 0 {
+		if strings.Compare(cfg.BaseVersion, ``) != 0 {
 			version = cfg.BaseVersion
 		} else {
 			version = ChannelDev
@@ -40,13 +40,13 @@ func (s *Service) About() upgradedata.AboutInfo {
 		ReleaseURL:    cfg.Endpoints().ReleaseURL(),
 		UpgradeMethod: s.method(),
 		TargetPath:    ExecutablePath(),
-		Restartable:   s.method() == MethodBinary,
+		Restartable:   strings.Compare(s.method(), MethodBinary) == 0,
 	}
 }
 
 // packageName 发行包标识（免费版 / 专业版）：环境变量覆盖 > 构建期注入
 func packageName() string {
-	if value := strings.TrimSpace(os.Getenv(`GOPANEL_PACKAGE`)); value != `` {
+	if value := strings.TrimSpace(os.Getenv(`GOPANEL_PACKAGE`)); strings.Compare(value, ``) != 0 {
 		return strings.ToLower(value)
 	}
 	return build.pkg

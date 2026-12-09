@@ -15,7 +15,7 @@ func TestCollectComposeImages(t *testing.T) {
 		`db`:     {Image: ``},           // 空镜像（本地构建）→ 跳过
 		`worker`: {Image: `${REG}/app`}, // 未解析插值 → 跳过
 	})
-	if len(images) != 1 || images[0] != `nginx:1.27` {
+	if len(images) != 1 || strings.Compare(images[0], `nginx:1.27`) != 0 {
 		t.Fatalf(`镜像清单不符: %v`, images)
 	}
 }
@@ -71,13 +71,13 @@ func TestFormatPullLayerLine(t *testing.T) {
 	}
 
 	line, ok = formatPullLayerLine(jsonstream.Message{ID: `9ab86fe5e2e6`, Status: `Pull complete`})
-	if !ok || line != `9ab86fe5e2e6 Pull complete` {
+	if !ok || strings.Compare(line, `9ab86fe5e2e6 Pull complete`) != 0 {
 		t.Fatalf(`终态行不符: %q ok=%v`, line, ok)
 	}
 
 	// Total 未知（如 Waiting）时不拼百分比
 	line, ok = formatPullLayerLine(jsonstream.Message{ID: `aa`, Status: `Waiting`})
-	if !ok || line != `aa Waiting` {
+	if !ok || strings.Compare(line, `aa Waiting`) != 0 {
 		t.Fatalf(`无进度行不符: %q ok=%v`, line, ok)
 	}
 
@@ -97,7 +97,7 @@ func TestFormatBytes(t *testing.T) {
 		11262511339: `10.5GB`,
 	}
 	for in, want := range cases {
-		if got := formatBytes(in); got != want {
+		if got := formatBytes(in); strings.Compare(got, want) != 0 {
 			t.Errorf(`formatBytes(%d) = %q, want %q`, in, got, want)
 		}
 	}
@@ -106,7 +106,7 @@ func TestFormatBytes(t *testing.T) {
 // TestSplitLogLines 输出按行拆分去空行
 func TestSplitLogLines(t *testing.T) {
 	lines := splitLogLines("a\r\nb\n\nc\n")
-	if len(lines) != 3 || lines[0] != `a` || lines[2] != `c` {
+	if len(lines) != 3 || strings.Compare(lines[0], `a`) != 0 || strings.Compare(lines[2], `c`) != 0 {
 		t.Fatalf(`拆分结果不符: %v`, lines)
 	}
 }
@@ -115,10 +115,10 @@ func TestSplitLogLines(t *testing.T) {
 func TestComposeTaskResourceUuid(t *testing.T) {
 	resourceUuid := func(project string) string { return project }
 	a1 := resourceUuid(`myapp`)
-	if a1 == `` || a1 != resourceUuid(`myapp`) {
+	if strings.Compare(a1, ``) == 0 || strings.Compare(a1, resourceUuid(`myapp`)) != 0 {
 		t.Fatalf(`同项目资源标识应稳定且非空: %q`, a1)
 	}
-	if a1 == resourceUuid(`other`) {
+	if strings.Compare(a1, resourceUuid(`other`)) == 0 {
 		t.Fatal(`不同项目资源标识应不同`)
 	}
 }

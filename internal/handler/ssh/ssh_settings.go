@@ -161,7 +161,7 @@ func (h *Handler) SetWhitelist(c *gin.Context) {
 		return
 	}
 	mode := sshdata.WhitelistMode(strings.ToLower(strings.TrimSpace(req.Mode)))
-	if mode == `` {
+	if strings.Compare(string(mode), ``) == 0 {
 		mode = sshdata.WhitelistModeOff
 	}
 	if !mode.Valid() {

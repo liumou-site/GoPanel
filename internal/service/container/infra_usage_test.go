@@ -2,6 +2,7 @@ package container
 
 import (
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,13 +59,13 @@ func TestBuildInfraIndex(t *testing.T) {
 		t.Fatalf(`卷引用容器数错误: %+v`, refs)
 	}
 	// 按容器名排序，便于详情表稳定展示
-	if refs[0].Name != `db-1` || refs[1].Name != `web-1` {
+	if strings.Compare(refs[0].Name, `db-1`) != 0 || strings.Compare(refs[1].Name, `web-1`) != 0 {
 		t.Fatalf(`引用容器未按名称排序: %+v`, refs)
 	}
-	if refs[0].ID != "c2" || refs[0].Destination != "/var/lib/db" || !refs[0].ReadOnly {
+	if strings.Compare(refs[0].ID, "c2") != 0 || strings.Compare(refs[0].Destination, "/var/lib/db") != 0 || !refs[0].ReadOnly {
 		t.Fatalf(`只读挂载识别错误: %+v`, refs[0])
 	}
-	if refs[1].ReadOnly || refs[1].State != `running` {
+	if refs[1].ReadOnly || strings.Compare(refs[1].State, `running`) != 0 {
 		t.Fatalf(`读写挂载 / 状态识别错误: %+v`, refs[1])
 	}
 }
@@ -92,7 +93,7 @@ func TestBuildVolumeItem(t *testing.T) {
 	if item.SizeBytes != 2048 || item.RefCount != 2 || !item.InUse {
 		t.Fatalf(`用量命中时字段错误: %+v`, item)
 	}
-	if len(item.Labels) != 1 || item.Labels[0] != "env=prod" {
+	if len(item.Labels) != 1 || strings.Compare(item.Labels[0], "env=prod") != 0 {
 		t.Fatalf(`标签渲染错误: %+v`, item.Labels)
 	}
 
@@ -133,10 +134,10 @@ func TestBuildNetworkItem(t *testing.T) {
 	if !item.IPv4 || !item.IPv6 || !item.Internal || !item.Attachable {
 		t.Fatalf(`网络开关字段错误: %+v`, item)
 	}
-	if len(item.Subnets) != 1 || item.Subnets[0] != "172.28.0.0/16" {
+	if len(item.Subnets) != 1 || strings.Compare(item.Subnets[0], "172.28.0.0/16") != 0 {
 		t.Fatalf(`子网提取错误: %+v`, item.Subnets)
 	}
-	if item.Created != "2026-11-01T10:00:00Z" {
+	if strings.Compare(item.Created, "2026-11-01T10:00:00Z") != 0 {
 		t.Fatalf(`创建时间格式化错误: %s`, item.Created)
 	}
 

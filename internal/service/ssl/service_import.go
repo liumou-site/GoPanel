@@ -39,7 +39,7 @@ type ImportInput struct {
 // Import 手工导入证书（私钥在拿到主键后 0600 落盘，不落库）
 func (s *Service) Import(in *ImportInput) (*certificatedata.SSLCertView, error) {
 	in.Name = strings.TrimSpace(in.Name)
-	if in.Name == `` {
+	if strings.Compare(in.Name, ``) == 0 {
 		return nil, ErrInvalidInput
 	}
 	certPEM, keyPEM, leaf, err := splitKeyPairPEM(in.CertPEM, in.KeyPEM)
@@ -154,7 +154,7 @@ func domainsOfCert(cert *x509.Certificate) []string {
 	for _, ip := range cert.IPAddresses {
 		out = append(out, ip.String())
 	}
-	if len(out) == 0 && cert.Subject.CommonName != `` {
+	if len(out) == 0 && strings.Compare(cert.Subject.CommonName, ``) != 0 {
 		out = append(out, cert.Subject.CommonName)
 	}
 	return out

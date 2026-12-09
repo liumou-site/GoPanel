@@ -68,7 +68,7 @@ func listImagesAtTarget(target EngineTarget, name, dangling string) ([]ImageItem
 	items := make([]ImageItem, 0, len(result.Items))
 	for _, img := range result.Items {
 		item := ImageItem{ID: img.ID, Tags: img.RepoTags, SizeBytes: img.Size, Created: img.Created}
-		if name != `` && !matchImageName(item.Tags, name) {
+		if strings.Compare(name, ``) != 0 && !matchImageName(item.Tags, name) {
 			continue
 		}
 		if !matchImageDangling(item.Tags, dangling) {
@@ -179,7 +179,7 @@ func (s *Service) ListNetworksAt(endpoint string) ([]NetworkItem, error) {
 // LXC 没有引擎内部网络对象，容器的网卡直接桥在宿主机桥接口上，所以走
 // 宿主机桥探测而不是 Docker 语义（否则只能返回空列表）。
 func listNetworksAtTarget(target EngineTarget) ([]NetworkItem, error) {
-	if target.Kind == settingsdata.KindLXC {
+	if strings.Compare(target.Kind, settingsdata.KindLXC) == 0 {
 		return listLXCBridgeItems()
 	}
 	ctx, cancel := withTimeout(queryTimeout)

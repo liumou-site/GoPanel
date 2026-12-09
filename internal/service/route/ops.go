@@ -27,7 +27,7 @@ func (s *Service) ensureWritable() error {
 		return nil
 	}
 	reason := perm.Reason
-	if reason == `` {
+	if strings.Compare(reason, ``) == 0 {
 		reason = permReadOnly
 	}
 	if perm.CanRead {
@@ -99,16 +99,16 @@ func (s *Service) Remove(req *routedata.DeleteRequest) error {
 // routeArgs 拼装 `ip route add` 参数。
 func routeArgs(req *routedata.CreateRequest) []string {
 	args := []string{familyFlag(req.Family), `route`, `add`, req.Destination}
-	if req.Table != `` && req.Table != routedata.TableMain {
+	if strings.Compare(req.Table, ``) != 0 && strings.Compare(req.Table, routedata.TableMain) != 0 {
 		args = append(args, `table`, req.Table)
 	}
-	if req.Gateway != `` {
+	if strings.Compare(req.Gateway, ``) != 0 {
 		args = append(args, `via`, req.Gateway)
 	}
 	if req.OnLink {
 		args = append(args, `onlink`)
 	}
-	if req.Device != `` {
+	if strings.Compare(req.Device, ``) != 0 {
 		args = append(args, `dev`, req.Device)
 	}
 	if req.Metric > 0 {
@@ -120,13 +120,13 @@ func routeArgs(req *routedata.CreateRequest) []string {
 // deleteRouteArgs 拼装 `ip route del` 参数（同目标多条路由时用网关/网卡精确定位）。
 func deleteRouteArgs(req *routedata.DeleteRequest) []string {
 	args := []string{familyFlag(req.Family), `route`, `del`, req.Destination}
-	if req.Table != `` && req.Table != routedata.TableMain {
+	if strings.Compare(req.Table, ``) != 0 && strings.Compare(req.Table, routedata.TableMain) != 0 {
 		args = append(args, `table`, req.Table)
 	}
-	if req.Gateway != `` {
+	if strings.Compare(req.Gateway, ``) != 0 {
 		args = append(args, `via`, req.Gateway)
 	}
-	if req.Device != `` {
+	if strings.Compare(req.Device, ``) != 0 {
 		args = append(args, `dev`, req.Device)
 	}
 	return args

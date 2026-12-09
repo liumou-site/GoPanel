@@ -4,6 +4,7 @@ package app
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -46,16 +47,16 @@ func TestTerminalSecurityResetFromEnv(t *testing.T) {
 	if !terminalSecurityResetRequested(Options{}) {
 		t.Fatal("环境变量为真值时应触发重置")
 	}
-	if opts := terminalSecurityResetOptionsOf(Options{}); opts.code != `` {
+	if opts := terminalSecurityResetOptionsOf(Options{}); strings.Compare(opts.code, ``) != 0 {
 		t.Fatalf("真值环境变量应表示清除，实际 %q", opts.code)
 	}
 	t.Setenv(envResetSecurityCode, `env-code-1`)
-	if opts := terminalSecurityResetOptionsOf(Options{}); opts.code != `env-code-1` {
+	if opts := terminalSecurityResetOptionsOf(Options{}); strings.Compare(opts.code, `env-code-1`) != 0 {
 		t.Fatalf("非真值环境变量应作为新安全码，实际 %q", opts.code)
 	}
 	// 命令行优先
 	opts := terminalSecurityResetOptionsOf(Options{ResetCodeValue: `cli-code-1`})
-	if opts.code != `cli-code-1` {
+	if strings.Compare(opts.code, `cli-code-1`) != 0 {
 		t.Fatalf("命令行应优先于环境变量，实际 %q", opts.code)
 	}
 }

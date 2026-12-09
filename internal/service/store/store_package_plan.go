@@ -6,6 +6,7 @@ package service
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
@@ -17,7 +18,7 @@ func (s *StoreService) buildPackageInstallPlan(app *storedata.App, spec *StoreAp
 	if err != nil {
 		return nil, err
 	}
-	if typ != StoreTypePackage {
+	if strings.Compare(typ, StoreTypePackage) != 0 {
 		return nil, fmt.Errorf(`应用 %s 本次安装类型 %s 不是原生包，无法生成安装包计划`, app.Ident, typ)
 	}
 	if spec.Package == nil {
@@ -52,7 +53,7 @@ func (s *StoreService) buildPackageInstallPlan(app *storedata.App, spec *StoreAp
 	vars := buildInstallVars(spec, req, nil, version)
 	envContent, _ := envfile.Merge(existing, vars)
 	rawURL := spec.Package.DebURL
-	if format == PackageFormatRpm {
+	if strings.Compare(format, PackageFormatRpm) == 0 {
 		rawURL = spec.Package.RPMURL
 	}
 	downloadURL := storePackageResolveArch(storePackageResolveVersion(rawURL, spec.Version, version))
@@ -63,7 +64,7 @@ func (s *StoreService) buildPackageInstallPlan(app *storedata.App, spec *StoreAp
 	)
 	var portConflicts []string
 	if checks := resolveStorePortChecks(spec, req, vars); !req.Upgrade &&
-		storeSystemdActive(spec.Package.Service) != `running` {
+		strings.Compare(storeSystemdActive(spec.Package.Service), `running`) != 0 {
 		portConflicts = storePortConflicts(app.Ident, checks)
 		warnings = append(warnings, storePortConflictWarnings(portConflicts)...)
 	}

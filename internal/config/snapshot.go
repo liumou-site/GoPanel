@@ -68,7 +68,7 @@ func EnvSnapshot() []EnvVar {
 	out := make([]EnvVar, 0, len(EnvKeys))
 	for _, key := range EnvKeys {
 		raw := strings.TrimSpace(os.Getenv(key))
-		item := EnvVar{Key: key, Set: raw != ""}
+		item := EnvVar{Key: key, Set: strings.Compare(raw, "") != 0}
 		switch {
 		case !item.Set:
 			item.Value = "(unset)"

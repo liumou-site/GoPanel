@@ -16,6 +16,8 @@
 package server
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
@@ -229,7 +231,7 @@ func registerSetupRoutes(api *gin.RouterGroup, users *user.Repo) {
 // bootProxyStack 代理栈启动副作用：测试环境关闭即时写盘，其余环境拉起
 // 站点扫描同步与 SSH 守护后台循环（均不阻塞启动）。
 func bootProxyStack(cfg *config.Config) {
-	if cfg.Sys.Env == "test" {
+	if strings.EqualFold(cfg.Sys.Env, "test") {
 		// 测试环境关闭即时写盘：建站 / 启停不得触碰本机真实 Web 服务配置
 		proxysvc.SetDiskApply(false)
 		return

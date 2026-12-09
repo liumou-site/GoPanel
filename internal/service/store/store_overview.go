@@ -3,6 +3,8 @@
 package service
 
 import (
+	"strings"
+
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	storeapprepo "cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
 	storeinstalledrepo "cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
@@ -54,7 +56,7 @@ func (s *StoreService) Overview() (*StoreOverview, error) {
 	}
 	appTotal -= int64(len(offlineSpecs))
 	for _, spec := range offlineSpecs {
-		if spec.Category == `` {
+		if strings.Compare(spec.Category, ``) == 0 {
 			spec.Category = `其他`
 		}
 		if count := categories[spec.Category]; count <= 1 {
@@ -62,7 +64,7 @@ func (s *StoreService) Overview() (*StoreOverview, error) {
 		} else {
 			categories[spec.Category] = count - 1
 		}
-		if spec.Author != `` {
+		if strings.Compare(spec.Author, ``) != 0 {
 			if count := authors[spec.Author]; count <= 1 {
 				delete(authors, spec.Author)
 			} else {
@@ -82,7 +84,7 @@ func (s *StoreService) Overview() (*StoreOverview, error) {
 		if repo.LastSyncAt > overview.LastSync {
 			overview.LastSync = repo.LastSyncAt
 		}
-		if repo.LastSyncError != `` {
+		if strings.Compare(repo.LastSyncError, ``) != 0 {
 			overview.SyncErrors++
 		}
 	}

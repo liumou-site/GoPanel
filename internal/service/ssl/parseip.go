@@ -12,7 +12,7 @@ func parseIPs(domains []string) []net.IP {
 	seen := map[string]bool{}
 	for _, domain := range domains {
 		host := strings.TrimSpace(domain)
-		if host == `` {
+		if strings.Compare(host, ``) == 0 {
 			continue
 		}
 		if ip := net.ParseIP(host); ip != nil && !seen[ip.String()] {

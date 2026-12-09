@@ -3,6 +3,7 @@ package params
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -54,12 +55,12 @@ func TestID(t *testing.T) {
 
 func TestUuid(t *testing.T) {
 	c, _ := paramContext(t, gin.Params{{Key: "uuid", Value: "abc-123"}}, "")
-	if got, ok := Uuid(c, "uuid"); !ok || got != "abc-123" {
+	if got, ok := Uuid(c, "uuid"); !ok || strings.Compare(got, "abc-123") != 0 {
 		t.Fatalf("Uuid() = (%q,%v)，期望 (abc-123,true)", got, ok)
 	}
 
 	c, w := paramContext(t, nil, "?uuid=from-query")
-	if got, ok := Uuid(c, "uuid"); !ok || got != "from-query" {
+	if got, ok := Uuid(c, "uuid"); !ok || strings.Compare(got, "from-query") != 0 {
 		t.Fatalf("Uuid() 应回退查询参数，实际 (%q,%v)", got, ok)
 	}
 	if w.Code != http.StatusOK {

@@ -9,6 +9,8 @@
 //   - 接口不回传密码明文，仅以 has_auth 描述是否已配置凭据。
 package registry
 
+import "strings"
+
 // Registry Docker 镜像仓库。
 type Registry struct {
 	Id       uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                 // 主键ID
@@ -41,7 +43,9 @@ const (
 )
 
 // ValidProtocol 校验协议取值
-func ValidProtocol(v string) bool { return v == ProtocolHTTPS || v == ProtocolHTTP }
+func ValidProtocol(v string) bool {
+	return strings.Compare(v, ProtocolHTTPS) == 0 || strings.Compare(v, ProtocolHTTP) == 0
+}
 
 // 最近检测状态取值
 const (

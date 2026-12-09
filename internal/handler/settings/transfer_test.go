@@ -68,7 +68,7 @@ func transferMultipart(t *testing.T, raw []byte, keys string) (*bytes.Buffer, st
 	if _, err := part.Write(raw); err != nil {
 		t.Fatalf("写入上传内容失败: %v", err)
 	}
-	if keys != `` {
+	if strings.Compare(keys, ``) != 0 {
 		if err := writer.WriteField(`keys`, keys); err != nil {
 			t.Fatalf("写入 keys 字段失败: %v", err)
 		}
@@ -110,7 +110,7 @@ func TestTransferExportRoute(t *testing.T) {
 		t.Fatalf("导出应作为附件下载，实际 %q", disposition)
 	}
 	doc := exportDoc(t, engine)
-	if doc.Kind != settingsdata.TransferKind || doc.Settings.Access == nil {
+	if strings.Compare(doc.Kind, settingsdata.TransferKind) != 0 || doc.Settings.Access == nil {
 		t.Fatalf("导出包结构不符: %+v", doc)
 	}
 }
@@ -142,14 +142,14 @@ func TestTransferPreviewAndImportRoutes(t *testing.T) {
 	}
 	var accessItem *settingsdata.TransferItem
 	for i := range plan.Data.Items {
-		if plan.Data.Items[i].Key == settingsdata.TransferKeyAccess {
+		if strings.Compare(plan.Data.Items[i].Key, settingsdata.TransferKeyAccess) == 0 {
 			accessItem = &plan.Data.Items[i]
 		}
 	}
-	if accessItem == nil || accessItem.Action != settingsdata.TransferActionUpdate {
+	if accessItem == nil || strings.Compare(accessItem.Action, settingsdata.TransferActionUpdate) != 0 {
 		t.Fatalf("访问地址应判定为可导入: %+v", plan.Data.Items)
 	}
-	if plan.Data.Kind != settingsdata.TransferKind || len(plan.Data.Excluded) == 0 {
+	if strings.Compare(plan.Data.Kind, settingsdata.TransferKind) != 0 || len(plan.Data.Excluded) == 0 {
 		t.Fatalf("预览应回显包标识与「不导出项」: %+v", plan.Data)
 	}
 
@@ -168,10 +168,10 @@ func TestTransferPreviewAndImportRoutes(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
 		t.Fatalf("导入响应解析失败: %v", err)
 	}
-	if len(result.Data.Applied) != 1 || result.Data.Applied[0] != settingsdata.TransferKeyAccess {
+	if len(result.Data.Applied) != 1 || strings.Compare(result.Data.Applied[0], settingsdata.TransferKeyAccess) != 0 {
 		t.Fatalf("应只应用访问地址: %+v", result.Data)
 	}
-	if got := settingssvc.AccessGet().Address; got != `https://transfer.example.com` {
+	if got := settingssvc.AccessGet().Address; strings.Compare(got, `https://transfer.example.com`) != 0 {
 		t.Fatalf("访问地址未生效: %q", got)
 	}
 }

@@ -1,6 +1,7 @@
 package aiasset
 
 import (
+	"strings"
 	"sync"
 
 	"cnb.cool/liumou178/GoPanel/internal/util"
@@ -64,10 +65,10 @@ func (s *Service) refreshEntity(uuid string, kind aiassetdata.RefreshKind) error
 	if err != nil {
 		return err
 	}
-	if kind != aiassetdata.RefreshQuota {
+	if strings.Compare(string(kind), string(aiassetdata.RefreshQuota)) != 0 {
 		applyHealth(st, s.checkHealth(resolved))
 	}
-	if kind != aiassetdata.RefreshHealth {
+	if strings.Compare(string(kind), string(aiassetdata.RefreshHealth)) != 0 {
 		applyQuota(st, s.queryQuota(resolved))
 	}
 	return s.repo.SaveStatus(st)
@@ -101,7 +102,7 @@ func applyHealth(st *aiassetdata.AccountStatus, h healthResult) {
 	st.HealthStatus, st.KeyValid = h.Status, h.KeyValid
 	st.ResponseMs, st.HTTPStatus, st.Message = h.ResponseMs, h.HTTPStatus, h.Message
 	st.CheckedAt = util.ToUint(nowSeconds())
-	if h.Status == aiassetdata.HealthFailed {
+	if strings.Compare(h.Status, aiassetdata.HealthFailed) == 0 {
 		st.ConsecutiveFails++
 	} else {
 		st.ConsecutiveFails = 0

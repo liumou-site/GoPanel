@@ -39,7 +39,7 @@ func (s *Service) Preview() upgradedata.PreviewResponse {
 		Target:  s.targetSide(info),
 	}
 	out.Disk = previewDisk(out.Current.Path, out.Target.PackageSize)
-	out.CanUpgrade = info.HasUpdate && info.Method == MethodBinary && info.DownloadURL != ``
+	out.CanUpgrade = info.HasUpdate && strings.Compare(info.Method, MethodBinary) == 0 && strings.Compare(info.DownloadURL, ``) != 0
 	return out
 }
 
@@ -50,7 +50,7 @@ func (s *Service) currentSide() upgradedata.VersionSide {
 	// 版本号口径与「关于」一致：开发构建注入的是分支名/dev，不具版本语义，
 	// 展示 gvt 版本集合锚点的实际版本号（未注入时保持 dev）
 	version := cfg.Current
-	if cfg.BuildChannel == ChannelDev && cfg.BaseVersion != `` {
+	if strings.Compare(cfg.BuildChannel, ChannelDev) == 0 && strings.Compare(cfg.BaseVersion, ``) != 0 {
 		version = cfg.BaseVersion
 	}
 	side := upgradedata.VersionSide{
@@ -61,16 +61,16 @@ func (s *Service) currentSide() upgradedata.VersionSide {
 		Commit:       cfg.BuildCommit,
 		Path:         ExecutablePath(),
 	}
-	if cfg.BuildChannel == ChannelDev {
+	if strings.Compare(cfg.BuildChannel, ChannelDev) == 0 {
 		side.Tag = devReleaseTag
-	} else if cfg.Current != `` {
+	} else if strings.Compare(cfg.Current, ``) != 0 {
 		// 稳定版的版本号由发布 tag 归一化而来（去 v 前缀），展示时补回原文形态
 		side.Tag = `v` + cfg.Current
 	}
 	if stamp, ok := buildDateAt(cfg.BuildDate); ok {
 		side.BuildAt = stamp.At.Unix()
 	}
-	if side.Path != `` {
+	if strings.Compare(side.Path, ``) != 0 {
 		if info, err := os.Stat(side.Path); err == nil {
 			side.BinarySize = info.Size()
 		}
@@ -90,7 +90,7 @@ func (s *Service) targetSide(info upgradedata.Info) upgradedata.VersionSide {
 		BuildAt:      info.LatestBuiltAt,
 		PublishedAt:  info.LatestPublishedAt,
 	}
-	if info.Method == MethodBinary && info.DownloadURL != `` {
+	if strings.Compare(info.Method, MethodBinary) == 0 && strings.Compare(info.DownloadURL, ``) != 0 {
 		side.PackageSize = probePackageSize(info.DownloadURL)
 	}
 	return side
@@ -100,10 +100,10 @@ func (s *Service) targetSide(info upgradedata.Info) upgradedata.VersionSide {
 // 需求量沿用下载前的口径（升级包体积 + 预留量）。
 func previewDisk(binaryPath string, packageSize int64) upgradedata.DiskSpace {
 	disk := upgradedata.DiskSpace{Enough: true}
-	if binaryPath != `` {
+	if strings.Compare(binaryPath, ``) != 0 {
 		disk.Dir = filepath.Dir(binaryPath)
 	}
-	if disk.Dir != `` {
+	if strings.Compare(disk.Dir, ``) != 0 {
 		if free, err := freeDiskSpaceFn(disk.Dir); err == nil {
 			disk.Free = free
 		}

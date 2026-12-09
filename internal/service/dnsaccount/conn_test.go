@@ -27,7 +27,7 @@ func saveAccount(t *testing.T, s *Service, in *Input) *dnsaccountdata.Account {
 func TestCheckAccountRecordsStatus(t *testing.T) {
 	newTestDB(t)
 	RegisterCredentialVerifier(func(ctx context.Context, cred *Credentials) error {
-		if cred.Provider != dnsaccountdata.ProviderCloudflare {
+		if strings.Compare(cred.Provider, dnsaccountdata.ProviderCloudflare) != 0 {
 			t.Fatalf("应收到解密后的凭据: %+v", cred)
 		}
 		return nil
@@ -38,7 +38,7 @@ func TestCheckAccountRecordsStatus(t *testing.T) {
 	})
 
 	res := s.checkAccount(context.Background(), m)
-	if !res.OK || res.Message != `连接成功` || res.Uuid != m.Uuid {
+	if !res.OK || strings.Compare(res.Message, `连接成功`) != 0 || strings.Compare(res.Uuid, m.Uuid) != 0 {
 		t.Fatalf("检测结果错误: %+v", res)
 	}
 
@@ -46,7 +46,7 @@ func TestCheckAccountRecordsStatus(t *testing.T) {
 		return errors.New("无效令牌 (9109)")
 	})
 	res = s.checkAccount(context.Background(), m)
-	if res.OK || res.Message != "无效令牌 (9109)" {
+	if res.OK || strings.Compare(res.Message, "无效令牌 (9109)") != 0 {
 		t.Fatalf("失败结果错误: %+v", res)
 	}
 }
@@ -67,7 +67,7 @@ func TestCheckOnePersistsStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("查询失败: %v", err)
 	}
-	if view.ConnStatus != dnsaccountdata.ConnStatusOK || view.ConnChecked == 0 || !view.HasToken {
+	if strings.Compare(view.ConnStatus, dnsaccountdata.ConnStatusOK) != 0 || view.ConnChecked == 0 || !view.HasToken {
 		t.Fatalf("状态未正确落库: %+v", view)
 	}
 	if _, err := s.CheckOne(context.Background(), "not-exist"); !errors.Is(err, ErrNotFound) {
@@ -89,7 +89,7 @@ func TestCheckAccountDisabledSkips(t *testing.T) {
 	if called {
 		t.Fatal("停用账号不应发起探测")
 	}
-	if res.OK || res.Message == `` {
+	if res.OK || strings.Compare(res.Message, ``) == 0 {
 		t.Fatalf("停用账号应记为失败并给出原因: %+v", res)
 	}
 }
@@ -114,7 +114,7 @@ func TestCheckAll(t *testing.T) {
 func TestCheckAllConcurrent(t *testing.T) {
 	newTestDB(t)
 	RegisterCredentialVerifier(func(ctx context.Context, cred *Credentials) error {
-		if cred.APIToken == "bad" {
+		if strings.Compare(cred.APIToken, "bad") == 0 {
 			return errors.New("凭据错误")
 		}
 		return nil
@@ -138,7 +138,7 @@ func TestTruncateMessage(t *testing.T) {
 	if len(got) != 480+3 || !strings.HasSuffix(got, `...`) {
 		t.Fatalf("超长描述应被截断: len=%d", len(got))
 	}
-	if truncateMessage("short") != "short" {
+	if strings.Compare(truncateMessage("short"), "short") != 0 {
 		t.Fatal("短描述不应被改动")
 	}
 }

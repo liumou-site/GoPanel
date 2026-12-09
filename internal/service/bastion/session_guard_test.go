@@ -1,6 +1,7 @@
 package bastion
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -31,7 +32,7 @@ func TestGuardIdleClosesIdleSession(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("空闲超时未触发断开")
 	}
-	if live.CloseReason() != bastiondata.CloseByIdle {
+	if strings.Compare(live.CloseReason(), bastiondata.CloseByIdle) != 0 {
 		t.Fatalf("结束方式应为 idle: %q", live.CloseReason())
 	}
 }
@@ -107,7 +108,7 @@ func TestStartSessionRecorderBindsRecorder(t *testing.T) {
 	if rec == nil {
 		t.Fatal("应为会话创建录制器")
 	}
-	if rec.Path() == `` {
+	if strings.Compare(rec.Path(), ``) == 0 {
 		t.Fatal("录制路径不应为空")
 	}
 	live.WriteOutput([]byte("data"))

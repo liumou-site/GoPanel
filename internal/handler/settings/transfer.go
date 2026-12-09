@@ -145,7 +145,7 @@ func readTransferUpload(c *gin.Context) ([]byte, bool) {
 func splitTransferKeys(raw string) []string {
 	out := []string{}
 	for _, item := range strings.Split(raw, `,`) {
-		if key := strings.TrimSpace(item); key != `` {
+		if key := strings.TrimSpace(item); strings.Compare(key, ``) != 0 {
 			out = append(out, key)
 		}
 	}

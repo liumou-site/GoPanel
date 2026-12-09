@@ -6,6 +6,7 @@ package certificate
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
@@ -170,19 +171,19 @@ func buildCertificateQuery(db *gorm.DB, query *certificatedata.QueryRequest) *go
 	if query == nil {
 		return tx
 	}
-	if query.Uuid != `` {
+	if strings.Compare(query.Uuid, ``) != 0 {
 		tx = tx.Where(`uuid = ?`, query.Uuid)
 	}
 	if query.ID != nil {
 		tx = tx.Where(`id = ?`, *query.ID)
 	}
-	if query.Name != nil && *query.Name != `` {
+	if query.Name != nil && strings.Compare(*query.Name, ``) != 0 {
 		tx = tx.Where(`name = ?`, *query.Name)
 	}
-	if query.Source != nil && *query.Source != `` {
+	if query.Source != nil && strings.Compare(*query.Source, ``) != 0 {
 		tx = tx.Where(`source = ?`, *query.Source)
 	}
-	if query.Keyword != `` {
+	if strings.Compare(query.Keyword, ``) != 0 {
 		like := `%` + query.Keyword + `%`
 		tx = tx.Where(`name LIKE ? OR domains LIKE ?`, like, like)
 	}

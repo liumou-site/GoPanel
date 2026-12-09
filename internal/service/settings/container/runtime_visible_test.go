@@ -3,6 +3,7 @@ package container
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -51,7 +52,7 @@ func TestRuntimeSaveEmptyVisibleMeansAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("二次保存失败: %v", err)
 	}
-	if len(cfg.VisibleEngines) != 1 || cfg.VisibleEngines[0] != settingsdata.KindKiri {
+	if len(cfg.VisibleEngines) != 1 || strings.Compare(cfg.VisibleEngines[0], settingsdata.KindKiri) != 0 {
 		t.Errorf("未提交 visible_engines 时应保留原值: %+v", cfg.VisibleEngines)
 	}
 

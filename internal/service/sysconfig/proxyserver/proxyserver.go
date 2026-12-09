@@ -106,16 +106,16 @@ func detectServer(name string) proxyserverdata.ServerStatus {
 func binaryExists(name string) bool {
 	for _, candidate := range binaryCandidates[name] {
 		if strings.Contains(candidate, `/`) {
-			if gcsexec.LookPath(candidate) != `` {
+			if strings.Compare(gcsexec.LookPath(candidate), ``) != 0 {
 				return true
 			}
 			continue
 		}
-		if gcsexec.LookPath(candidate) != `` {
+		if strings.Compare(gcsexec.LookPath(candidate), ``) != 0 {
 			return true
 		}
 		for _, dir := range []string{`/usr/sbin`, `/usr/local/bin`, `/usr/local/sbin`, `/opt/homebrew/bin`} {
-			if gcsexec.LookPath(dir+`/`+candidate) != `` {
+			if strings.Compare(gcsexec.LookPath(dir+`/`+candidate), ``) != 0 {
 				return true
 			}
 		}
@@ -128,9 +128,9 @@ func binaryExists(name string) bool {
 // Windows 用 tasklist（进程名带 .exe）。
 // 注意：tasklist 的 /FI 过滤器参数含空格，gcs 按空格拆分参数无法原样传递，故保留 os/exec。
 func processRunning(name string) bool {
-	if runtime.GOOS == `windows` {
+	if strings.Compare(runtime.GOOS, `windows`) == 0 {
 		process := windowsProcessNames[name]
-		if process == `` {
+		if strings.Compare(process, ``) == 0 {
 			process = name
 		}
 		out, err := exec.Command(`tasklist`, `/FI`, `IMAGENAME eq `+process+`.exe`, `/NH`).Output()
@@ -183,7 +183,7 @@ func isContainerCgroup(cgroup string) bool {
 // supportedServer 是否受支持的服务类型
 func supportedServer(server string) bool {
 	for _, name := range servers {
-		if name == server {
+		if strings.Compare(name, server) == 0 {
 			return true
 		}
 	}

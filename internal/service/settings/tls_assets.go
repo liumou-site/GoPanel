@@ -14,6 +14,7 @@ package settings
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"go.uber.org/zap"
 
@@ -57,7 +58,7 @@ func TlsAssets() []TlsAssetSummary {
 // WriteSiteFiles 确保证书与私钥文件就绪（内部证书缺私钥会自动补签，
 // 手工导入缺私钥则报错由用户重新导入），读出 PEM 后经配对校验落盘。
 func ExportAssetToTls(assetUuid string) error {
-	if assetUuid == `` {
+	if strings.Compare(assetUuid, ``) == 0 {
 		return fmt.Errorf(`缺少证书资产 UUID`)
 	}
 	certPath, keyPath, err := ssl.WriteSiteFiles(assetUuid)
@@ -80,10 +81,10 @@ func ExportAssetToTls(assetUuid string) error {
 // 面板 HTTPS 不因资产同步失败中断（旧证书仍有效，下次续期再试）。
 // 经 ssl.RefreshPanelTLSCert 注入（server 装配，见 reload_hook.go 同模式）。
 func SyncTlsAssetIfBound(certUuid string) {
-	if certUuid == `` || tlscert.ActiveSource() != tlscert.SourceCustom {
+	if strings.Compare(certUuid, ``) == 0 || strings.Compare(tlscert.ActiveSource(), tlscert.SourceCustom) != 0 {
 		return
 	}
-	if tlscert.BoundAsset() != certUuid {
+	if strings.Compare(tlscert.BoundAsset(), certUuid) != 0 {
 		return
 	}
 	if err := ExportAssetToTls(certUuid); err != nil {

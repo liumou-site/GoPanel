@@ -1,6 +1,9 @@
 package proxy
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidSiteType(t *testing.T) {
 	for _, v := range []string{SiteTypeReverse, SiteTypeStatic, SiteTypeSub, SiteTypeTCP} {
@@ -28,7 +31,7 @@ func TestPathPrefix(t *testing.T) {
 	}
 	for _, tc := range cases {
 		m := &ReverseProxy{Path: tc.in}
-		if got := m.PathPrefix(); got != tc.want {
+		if got := m.PathPrefix(); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("PathPrefix(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}
@@ -47,7 +50,7 @@ func TestDomainKey(t *testing.T) {
 	}
 	for _, tc := range cases {
 		m := &ReverseProxy{Domain: tc.in}
-		if got := m.DomainKey(); got != tc.want {
+		if got := m.DomainKey(); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("DomainKey(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}
@@ -71,7 +74,7 @@ func TestDisplayDomain(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			m := &ReverseProxy{Domain: tc.domain, ListenPort: tc.port}
-			if got := m.DisplayDomain(); got != tc.want {
+			if got := m.DisplayDomain(); strings.Compare(got, tc.want) != 0 {
 				t.Fatalf("DisplayDomain() = %q，期望 %q", got, tc.want)
 			}
 		})
@@ -80,7 +83,7 @@ func TestDisplayDomain(t *testing.T) {
 
 func TestProxyEndpointKey(t *testing.T) {
 	m := &ReverseProxy{Domain: "B.com, a.com", ListenPort: 8080, Path: "api"}
-	if got := m.ProxyEndpointKey(); got != "a.com,b.com|8080|/api" {
+	if got := m.ProxyEndpointKey(); strings.Compare(got, "a.com,b.com|8080|/api") != 0 {
 		t.Fatalf("ProxyEndpointKey() = %q", got)
 	}
 }
@@ -88,17 +91,17 @@ func TestProxyEndpointKey(t *testing.T) {
 func TestApplyDefaults(t *testing.T) {
 	m := &ReverseProxy{Path: "api"}
 	m.ApplyDefaults()
-	if m.Path != "/api" || m.Type != SiteTypeReverse || m.Protocol != "http" ||
-		m.LoadBalance != "round_robin" || m.SslEnabled != "off" || m.Status != "enabled" || m.AuthEnabled != "off" {
+	if strings.Compare(m.Path, "/api") != 0 || strings.Compare(m.Type, SiteTypeReverse) != 0 || strings.Compare(m.Protocol, "http") != 0 ||
+		strings.Compare(m.LoadBalance, "round_robin") != 0 || strings.Compare(m.SslEnabled, "off") != 0 || strings.Compare(m.Status, "enabled") != 0 || strings.Compare(m.AuthEnabled, "off") != 0 {
 		t.Fatalf("ApplyDefaults() = %+v", m)
 	}
 
 	tcp := &ReverseProxy{Type: SiteTypeTCP, AuthEnabled: "on", AuthRealm: "  "}
 	tcp.ApplyDefaults()
-	if tcp.ProxyProtocol != "tcp" {
+	if strings.Compare(tcp.ProxyProtocol, "tcp") != 0 {
 		t.Fatalf("tcp_udp 类型应默认 ProxyProtocol=tcp，实际 %q", tcp.ProxyProtocol)
 	}
-	if tcp.AuthRealm != "Authorized" {
+	if strings.Compare(tcp.AuthRealm, "Authorized") != 0 {
 		t.Fatalf("开启认证且 realm 为空应回落 Authorized，实际 %q", tcp.AuthRealm)
 	}
 }

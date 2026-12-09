@@ -94,7 +94,7 @@ func TestServeMetricsStreamPush(t *testing.T) {
 	if err := ws.ReadJSON(&frame); err != nil {
 		t.Fatalf(`读取首帧失败: %v`, err)
 	}
-	if frame.Event != metricsEventData {
+	if strings.Compare(frame.Event, metricsEventData) != 0 {
 		t.Fatalf(`首帧事件应为 %s，实际 %s`, metricsEventData, frame.Event)
 	}
 	if frame.Data == nil {

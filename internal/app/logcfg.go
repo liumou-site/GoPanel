@@ -8,6 +8,7 @@ package app
 
 import (
 	"os"
+	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -15,13 +16,13 @@ import (
 
 // applyLogConfig 应用配置文件 [log] 段（环境变量优先，见文件头说明）。
 func applyLogConfig(cfg config.LogConfig) {
-	if os.Getenv(logger.EnvLogDir) == "" && cfg.Dir != "" {
+	if strings.Compare(os.Getenv(logger.EnvLogDir), "") == 0 && strings.Compare(cfg.Dir, "") != 0 {
 		logger.SetLogDir(cfg.Dir)
 	}
-	if os.Getenv(logger.EnvLogLevel) == "" && cfg.Level != "" {
+	if strings.Compare(os.Getenv(logger.EnvLogLevel), "") == 0 && strings.Compare(cfg.Level, "") != 0 {
 		logger.SetLevel(cfg.Level)
 	}
-	if os.Getenv(logger.EnvLogFileLevel) == "" && cfg.FileLevel != "" {
+	if strings.Compare(os.Getenv(logger.EnvLogFileLevel), "") == 0 && strings.Compare(cfg.FileLevel, "") != 0 {
 		logger.SetFileLevel(cfg.FileLevel)
 	}
 	if cfg.MaxSizeMB > 0 {

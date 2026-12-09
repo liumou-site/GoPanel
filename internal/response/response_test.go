@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,7 +47,7 @@ func TestOK(t *testing.T) {
 	OK(c, map[string]int{"count": 3})
 
 	body := decodeBody(t, w, http.StatusOK)
-	if body.Message != "ok" {
+	if strings.Compare(body.Message, "ok") != 0 {
 		t.Fatalf("message = %q，期望 ok", body.Message)
 	}
 	if body.Timestamp < before || body.Timestamp > time.Now().UnixMilli() {
@@ -68,10 +69,10 @@ func TestErrorEnvelopeCarriesRequestID(t *testing.T) {
 	BadRequest(c, "参数错误")
 
 	body := decodeBody(t, w, http.StatusBadRequest)
-	if body.Message != "参数错误" {
+	if strings.Compare(body.Message, "参数错误") != 0 {
 		t.Fatalf("message = %q，期望 参数错误", body.Message)
 	}
-	if body.RequestID != "trace-42" {
+	if strings.Compare(body.RequestID, "trace-42") != 0 {
 		t.Fatalf("request_id = %q，期望从上下文取到 trace-42", body.RequestID)
 	}
 }
@@ -119,15 +120,15 @@ func TestList(t *testing.T) {
 
 func TestGinErrorDetail(t *testing.T) {
 	c, _ := testContext(t)
-	if got := ginErrorDetail(c); got != "" {
+	if got := ginErrorDetail(c); strings.Compare(got, "") != 0 {
 		t.Fatalf("无错误链时应返回空串，实际 %q", got)
 	}
 	_ = c.Error(errors.New("第一层"))
 	_ = c.Error(errors.New("最深根因"))
-	if got := ginErrorDetail(c); got != "最深根因" {
+	if got := ginErrorDetail(c); strings.Compare(got, "最深根因") != 0 {
 		t.Fatalf("应取错误链最后一条，实际 %q", got)
 	}
-	if got := ginErrorDetail(nil); got != "" {
+	if got := ginErrorDetail(nil); strings.Compare(got, "") != 0 {
 		t.Fatalf("nil context 应返回空串，实际 %q", got)
 	}
 }

@@ -90,14 +90,14 @@ func TestGetStatusNoConfig(t *testing.T) {
 	if st.Interval != defaultInterval {
 		t.Fatalf("间隔应回退默认值 %d，实际 %d", defaultInterval, st.Interval)
 	}
-	if st.Uptime != "" {
+	if strings.Compare(st.Uptime, "") != 0 {
 		t.Fatalf("未运行时 Uptime 应为空，实际 %q", st.Uptime)
 	}
 }
 
 // TestGetStatusWithConfig 已初始化时的状态装配：目录 / 端口 / 安装形态取自 config.toml。
 func TestGetStatusWithConfig(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("依赖 POSIX 路径语义（目标环境 Linux），Windows 下跳过")
 	}
 	newTestEnv(t)
@@ -121,7 +121,7 @@ localization = "zh"
 	if !st.Initialized {
 		t.Fatal("配置存在时 Initialized 应为 true")
 	}
-	if st.ConfigFile != guardianConfigFile || st.Source != `/etc/ssh` || st.BackupDir != `/usr/local/.ssh` {
+	if strings.Compare(st.ConfigFile, guardianConfigFile) != 0 || strings.Compare(st.Source, `/etc/ssh`) != 0 || strings.Compare(st.BackupDir, `/usr/local/.ssh`) != 0 {
 		t.Fatalf("目录配置装配异常: %+v", st)
 	}
 	if st.Port != 2222 || !st.DefaultInstall || st.Interval != 90 {
@@ -150,7 +150,7 @@ func TestStatsPersist(t *testing.T) {
 	if c != 2 || r != 1 {
 		t.Fatalf("KV 恢复统计异常: checks=%d recovers=%d", c, r)
 	}
-	if lc == "" || lr == "" {
+	if strings.Compare(lc, "") == 0 || strings.Compare(lr, "") == 0 {
 		t.Fatalf("最近检查/恢复时间不应为空: %q %q", lc, lr)
 	}
 }

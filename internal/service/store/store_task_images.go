@@ -81,7 +81,7 @@ func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.S
 		if res.Err != nil {
 			return fmt.Errorf(`加载镜像归档失败: %s`, firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
 		}
-		if out := strings.TrimSpace(res.Output); out != `` {
+		if out := strings.TrimSpace(res.Output); strings.Compare(out, ``) != 0 {
 			for _, line := range splitStoreLogLines(out) {
 				r.Logf(`%s`, line)
 			}
@@ -110,7 +110,7 @@ func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.S
 // storeImageList 解析编排引用的镜像清单；无编排或清单为空时记一条日志便于排查。
 // 解析失败返回错误，由调用方按安装 / 更新场景决定是否阻断。
 func storeImageList(ctx context.Context, plan *StoreInstallPlan, r *tasksvc.Runner) ([]string, error) {
-	if plan == nil || plan.Compose == `` {
+	if plan == nil || strings.Compare(plan.Compose, ``) == 0 {
 		r.Logf(`该应用未提供编排文件，跳过镜像预拉取`)
 		return nil, nil
 	}
@@ -136,7 +136,7 @@ func workDirOfPlan(plan *StoreInstallPlan) string {
 func splitStoreLogLines(out string) []string {
 	lines := make([]string, 0, 8)
 	for _, line := range strings.Split(strings.ReplaceAll(out, `\r\n`, `\n`), `\n`) {
-		if line = strings.TrimRight(line, ` \t`); line != `` {
+		if line = strings.TrimRight(line, ` \t`); strings.Compare(line, ``) != 0 {
 			lines = append(lines, line)
 		}
 	}
@@ -183,7 +183,7 @@ func (s *StoreService) markInstallPending(app *storedata.App, req *StoreApplyReq
 func (s *StoreService) markInstallInterrupted(ident string) {
 	repo := storeinstalledrepo.New()
 	record, err := repo.GetBy(&storedata.InstalledQueryRequest{Ident: &ident})
-	if err != nil || record == nil || record.Status != taskdata.InstallTaskRunning {
+	if err != nil || record == nil || strings.Compare(record.Status, taskdata.InstallTaskRunning) != 0 {
 		return
 	}
 	if err := repo.UpdateStatus(record.Id, `failed`, `安装未完成（任务失败或被终止），可重新安装`); err != nil {
@@ -193,7 +193,7 @@ func (s *StoreService) markInstallInterrupted(ident string) {
 
 // markInstallInterruptedByTask 任务终态回调：安装任务非成功结束时修正安装记录。
 func (s *StoreService) markInstallInterruptedByTask(task *taskdata.Task) {
-	if task == nil || task.ResourceUuid == `` || task.Status == taskdata.StatusSuccess {
+	if task == nil || strings.Compare(task.ResourceUuid, ``) == 0 || strings.Compare(task.Status, taskdata.StatusSuccess) == 0 {
 		return
 	}
 	s.markInstallInterrupted(task.ResourceUuid)

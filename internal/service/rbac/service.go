@@ -102,7 +102,7 @@ func (s *Service) Reload() error {
 // 用户可绑定多个角色，任一角色命中即放行；角色继承由 Casbin g 关系处理。
 // 未绑定角色、策略未装载、查询失败一律拒绝（fail-closed）。
 func (s *Service) Authorize(username, resource, action string) bool {
-	if s == nil || strings.TrimSpace(username) == `` || resource == `` {
+	if s == nil || strings.Compare(strings.TrimSpace(username), ``) == 0 || strings.Compare(resource, ``) == 0 {
 		return false
 	}
 	action = NormalizeAction(action)
@@ -133,7 +133,7 @@ func (s *Service) Authorize(username, resource, action string) bool {
 // （TokenManager.Issue / SessionManager.SetUser / apikey.CreatedBy 同一口径）。
 // RBAC 的绑定表按 user_id 落库，但查询时经 nging_user 关联到用户名。
 func (s *Service) RolesForUser(username string) []string {
-	if s == nil || strings.TrimSpace(username) == `` {
+	if s == nil || strings.Compare(strings.TrimSpace(username), ``) == 0 {
 		return []string{}
 	}
 	roles, err := s.repo.RoleNamesForUser(username)
@@ -162,11 +162,11 @@ func ResourceForPath(fullPath string) string {
 	path := strings.TrimSpace(fullPath)
 	path = strings.TrimPrefix(path, `/api/`)
 	path = strings.Trim(path, `/`)
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return ``
 	}
 	parts := strings.Split(path, `/`)
-	if len(parts) >= 2 && parts[0] == `manager` {
+	if len(parts) >= 2 && strings.Compare(parts[0], `manager`) == 0 {
 		return `manager/` + parts[1]
 	}
 	return parts[0]

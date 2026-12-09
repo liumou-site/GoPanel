@@ -7,6 +7,7 @@ package container
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -20,16 +21,16 @@ func TestParseDaemonConfigRuntime(t *testing.T) {
       "default-ulimits": {"nofile": "1024/65535", "nproc": 4096}
     }`
 	cfg := parseForTest(t, raw)
-	if cfg.StorageDriver != `overlay2` {
+	if strings.Compare(cfg.StorageDriver, `overlay2`) != 0 {
 		t.Fatalf("存储驱动读取错误: %+v", cfg)
 	}
-	if cfg.DefaultAddressPool != `10.20.0.0/16` || cfg.DefaultAddressPoolSize != 24 {
+	if strings.Compare(cfg.DefaultAddressPool, `10.20.0.0/16`) != 0 || cfg.DefaultAddressPoolSize != 24 {
 		t.Fatalf("地址池读取错误: %+v", cfg)
 	}
 	if cfg.MaxConcurrentDownloads != 5 || cfg.MaxConcurrentUploads != 3 {
 		t.Fatalf("并发数读取错误: %+v", cfg)
 	}
-	if cfg.DefaultULimits[`nofile`] != `1024/65535` || cfg.DefaultULimits[`nproc`] != `4096` {
+	if strings.Compare(cfg.DefaultULimits[`nofile`], `1024/65535`) != 0 || strings.Compare(cfg.DefaultULimits[`nproc`], `4096`) != 0 {
 		t.Fatalf("ulimit 读取错误: %+v", cfg.DefaultULimits)
 	}
 }

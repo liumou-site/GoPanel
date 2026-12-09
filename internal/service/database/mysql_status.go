@@ -2,6 +2,8 @@
 package database
 
 import (
+	"strings"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
@@ -106,7 +108,7 @@ func (s *Service) LoadMysqlRemoteAccess(instanceUuid string) (bool, error) {
 		return false, err
 	}
 	for _, u := range users {
-		if u.Username == `root` && u.Host == `%` {
+		if strings.Compare(u.Username, `root`) == 0 && strings.Compare(u.Host, `%`) == 0 {
 			return true, nil
 		}
 	}

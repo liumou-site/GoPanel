@@ -47,7 +47,7 @@ var gpuCommandRunner = func(path string) ([]byte, error) {
 // collectGPU 采集 NVIDIA GPU 指标；失败只追加告警，不影响其它指标。
 func collectGPU(m *Metrics) {
 	path := findNvidiaSMI()
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return
 	}
 	out, err := gpuCommandRunner(path)
@@ -74,15 +74,15 @@ func findNvidiaSMI() string {
 		return path
 	}
 	candidates := []string{`/usr/bin/nvidia-smi`, `/usr/local/nvidia/bin/nvidia-smi`}
-	if runtime.GOOS == `windows` {
+	if strings.Compare(runtime.GOOS, `windows`) == 0 {
 		candidates = []string{}
 		for _, env := range []string{`ProgramFiles`, `ProgramW6432`} {
-			if root := strings.TrimSpace(os.Getenv(env)); root != `` {
+			if root := strings.TrimSpace(os.Getenv(env)); strings.Compare(root, ``) != 0 {
 				candidates = append(candidates,
 					filepath.Join(root, `NVIDIA Corporation`, `NVSMI`, `nvidia-smi.exe`))
 			}
 		}
-		if root := strings.TrimSpace(os.Getenv(`SystemRoot`)); root != `` {
+		if root := strings.TrimSpace(os.Getenv(`SystemRoot`)); strings.Compare(root, ``) != 0 {
 			candidates = append(candidates, filepath.Join(root, `System32`, `nvidia-smi.exe`))
 		}
 	}
@@ -108,7 +108,7 @@ func parseNvidiaSMIOutput(out string) ([]GPU, error) {
 	}
 	gpus := make([]GPU, 0, len(records))
 	for line, record := range records {
-		if len(record) == 0 || strings.TrimSpace(strings.Join(record, ``)) == `` {
+		if len(record) == 0 || strings.Compare(strings.TrimSpace(strings.Join(record, ``)), ``) == 0 {
 			continue
 		}
 		if len(record) < len(gpuQueryFields) {
@@ -140,7 +140,7 @@ func parseNvidiaSMIOutput(out string) ([]GPU, error) {
 // parseGPUFloat 解析数值列；N/A 或空值返回 0。
 func parseGPUFloat(raw string) float64 {
 	value := strings.TrimSpace(raw)
-	if value == `` || strings.EqualFold(value, `N/A`) || strings.EqualFold(value, `[N/A]`) {
+	if strings.Compare(value, ``) == 0 || strings.EqualFold(value, `N/A`) || strings.EqualFold(value, `[N/A]`) {
 		return 0
 	}
 	parsed, err := strconv.ParseFloat(value, 64)
@@ -153,7 +153,7 @@ func parseGPUFloat(raw string) float64 {
 // parseGPUInt 解析整数列；N/A 或空值返回 0。
 func parseGPUInt(raw string) int {
 	value := strings.TrimSpace(raw)
-	if value == `` || strings.EqualFold(value, `N/A`) || strings.EqualFold(value, `[N/A]`) {
+	if strings.Compare(value, ``) == 0 || strings.EqualFold(value, `N/A`) || strings.EqualFold(value, `[N/A]`) {
 		return 0
 	}
 	parsed, err := strconv.Atoi(value)

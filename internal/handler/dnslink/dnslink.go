@@ -110,7 +110,7 @@ func (h *Handler) Records(c *gin.Context) {
 	if query.PageSize < 1 {
 		query.PageSize = 20
 	}
-	if query.Source == `account` {
+	if strings.EqualFold(query.Source, `account`) {
 		h.accountRecords(c, query)
 		return
 	}
@@ -136,11 +136,11 @@ func (h *Handler) dnsgoRecords(c *gin.Context, query dnslinkdata.RecordQuery) {
 		}
 		// 上游缺 full_domain 时按同一规则兜底；domain 缺省取完整域名反推
 		fullDomain := item.FullDomain
-		if fullDomain == `` {
+		if strings.Compare(fullDomain, ``) == 0 {
 			fullDomain = dnslinkdata.FullDomainOf(item.Host, item.DomainName)
 		}
 		domain := item.DomainName
-		if domain == `` {
+		if strings.Compare(domain, ``) == 0 {
 			domain = dnslinkdata.DomainOf(fullDomain)
 		}
 		list = append(list, dnslinkdata.RecordView{
@@ -159,7 +159,7 @@ func (h *Handler) dnsgoRecords(c *gin.Context, query dnslinkdata.RecordQuery) {
 
 // accountRecords 云平台源：账号 + 域名必填，类型内存过滤，分页内存切片
 func (h *Handler) accountRecords(c *gin.Context, query dnslinkdata.RecordQuery) {
-	if query.Account == `` || query.Domain == `` {
+	if strings.Compare(query.Account, ``) == 0 || strings.Compare(query.Domain, ``) == 0 {
 		response.BadRequest(c, `云平台数据源需同时指定账号（account）与域名（domain）`)
 		return
 	}
@@ -170,7 +170,7 @@ func (h *Handler) accountRecords(c *gin.Context, query dnslinkdata.RecordQuery) 
 	}
 	filtered := make([]dnsaccount.DNSRecordItem, 0, len(records))
 	for _, item := range records {
-		if query.Type != `` && !strings.EqualFold(item.Type, query.Type) {
+		if strings.Compare(query.Type, ``) != 0 && !strings.EqualFold(item.Type, query.Type) {
 			continue
 		}
 		filtered = append(filtered, item)
@@ -187,7 +187,7 @@ func (h *Handler) accountRecords(c *gin.Context, query dnslinkdata.RecordQuery) 
 	list := make([]dnslinkdata.RecordView, 0, end-start)
 	for _, item := range filtered[start:end] {
 		domain := item.Domain
-		if domain == `` {
+		if strings.Compare(domain, ``) == 0 {
 			domain = query.Domain
 		}
 		list = append(list, dnslinkdata.RecordView{
@@ -212,7 +212,7 @@ func (h *Handler) accountRecords(c *gin.Context, query dnslinkdata.RecordQuery) 
 // @Router /manager/dns/record-domains [get]
 func (h *Handler) RecordDomains(c *gin.Context) {
 	uuid := c.Query(`account`)
-	if uuid == `` {
+	if strings.Compare(uuid, ``) == 0 {
 		response.BadRequest(c, `缺少 account 参数`)
 		return
 	}

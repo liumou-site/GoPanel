@@ -80,7 +80,7 @@ func (s *Service) doAgent(call *hostnodedata.AgentRequest) error {
 		return err
 	}
 	req.Header.Set(nodeagentdata.HeaderAPIKey, apiKey)
-	if contentType != `` {
+	if strings.Compare(contentType, ``) != 0 {
 		req.Header.Set(`Content-Type`, contentType)
 	}
 	resp, err := s.roundTrip(call.Node, req)

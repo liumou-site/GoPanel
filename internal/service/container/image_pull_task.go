@@ -77,7 +77,7 @@ func (s *Service) PullImageTaskAt(endpoint, image, mirror string) (string, error
 // mirrorImageRef，这里只把「显然不合法」的输入挡在任务之外。
 func normalizePullImageRef(raw string) (string, error) {
 	image := strings.TrimSpace(raw)
-	if image == `` {
+	if strings.Compare(image, ``) == 0 {
 		return ``, errors.New(`镜像引用不能为空，例如 nginx:latest 或 alpine:3.20`)
 	}
 	if len(image) > maxImageRefLen {
@@ -101,18 +101,18 @@ func normalizePullImageRef(raw string) (string, error) {
 // 值，而不是等 docker 报「invalid reference format」。
 func normalizePullMirror(raw string) (string, error) {
 	mirror := strings.TrimSpace(raw)
-	if mirror == `` || mirror == `none` {
+	if strings.Compare(mirror, ``) == 0 || strings.Compare(mirror, `none`) == 0 {
 		return mirror, nil
 	}
-	if u, err := url.Parse(mirror); err == nil && (u.Scheme == `http` || u.Scheme == `https`) {
-		if u.Host == `` {
+	if u, err := url.Parse(mirror); err == nil && (strings.Compare(u.Scheme, `http`) == 0 || strings.Compare(u.Scheme, `https`) == 0) {
+		if strings.Compare(u.Host, ``) == 0 {
 			return ``, fmt.Errorf(`镜像源地址非法（应为 https://host[:port] 或 host[:port]）：%s`, raw)
 		}
 		return strings.TrimRight(mirror, `/`), nil
 	}
 	// 裸主机形态：去尾斜杠后须像主机名（含点或带端口），不含空白与路径分隔符
 	host := strings.TrimRight(mirror, `/`)
-	if host == `` || strings.ContainsAny(host, " 	") || strings.Contains(host, `/`) ||
+	if strings.Compare(host, ``) == 0 || strings.ContainsAny(host, " 	") || strings.Contains(host, `/`) ||
 		(!strings.Contains(host, `.`) && !strings.Contains(host, `:`)) {
 		return ``, fmt.Errorf(`镜像源地址非法（应为 https://host[:port] 或 host[:port]）：%s`, raw)
 	}

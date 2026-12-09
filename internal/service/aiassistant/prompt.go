@@ -60,16 +60,16 @@ func environmentMessage(toolsEnabled bool) string {
 	}
 	if env := sysinfosvc.SysInfoSvc.Environment(); env != nil {
 		host := make([]string, 0, 4)
-		if env.OS != `` {
+		if strings.Compare(env.OS, ``) != 0 {
 			host = append(host, env.OS)
 		}
-		if env.Kernel != `` {
+		if strings.Compare(env.Kernel, ``) != 0 {
 			host = append(host, `内核 `+env.Kernel)
 		}
 		if env.CPUCores > 0 {
 			host = append(host, fmt.Sprintf(`%d 核`, env.CPUCores))
 		}
-		if env.Hostname != `` {
+		if strings.Compare(env.Hostname, ``) != 0 {
 			host = append(host, `主机名 `+env.Hostname)
 		}
 		if env.ProcUptime > 0 {
@@ -82,7 +82,7 @@ func environmentMessage(toolsEnabled bool) string {
 	lines = append(lines, `当前时间：`+time.Now().Format(`2006-01-02 15:04:05 -0700`))
 	lines = append(lines, fmt.Sprintf(`命令执行：面板进程用户 %s，非交互 shell，超时 %d 秒（上限 %d 秒），输出截断 %dKB，并发上限 %d 条`,
 		processUser(), defaultExecTimeout, maxExecTimeout, maxExecOutput/1024, maxConcurrentExec))
-	if wd, err := os.Getwd(); err == nil && wd != `` {
+	if wd, err := os.Getwd(); err == nil && strings.Compare(wd, ``) != 0 {
 		lines = append(lines, `面板工作目录：`+wd)
 	}
 	lines = append(lines, fmt.Sprintf(`文件上下文：仅 %s 下的普通文本文件，读取末尾 %d 行（最多 %d 行、%dKB），凭据与私钥文件一律拒绝`,
@@ -106,12 +106,12 @@ func (s *Service) buildMessages(req *aidata.ChatRequest) []aidata.UpstreamMessag
 	}
 	if req.AutoContextEnabled() && !hasContextKind(req.Contexts, `panel`) {
 		if view, err := s.PanelContext(); err == nil {
-			if text := panelContextText(view); text != `` {
+			if text := panelContextText(view); strings.Compare(text, ``) != 0 {
 				out = append(out, aidata.UpstreamMessage{Role: `system`, Content: text})
 			}
 		}
 	}
-	if text := buildContextText(req.Contexts); text != `` {
+	if text := buildContextText(req.Contexts); strings.Compare(text, ``) != 0 {
 		out = append(out, aidata.UpstreamMessage{Role: `system`, Content: text})
 	}
 	history := req.Messages
@@ -120,7 +120,7 @@ func (s *Service) buildMessages(req *aidata.ChatRequest) []aidata.UpstreamMessag
 	}
 	for _, one := range history {
 		role := one.Role
-		if role != `user` && role != `assistant` {
+		if strings.Compare(role, `user`) != 0 && strings.Compare(role, `assistant`) != 0 {
 			role = `user`
 		}
 		out = append(out, aidata.UpstreamMessage{Role: role, Content: truncate(one.Content, maxMessageChars)})
@@ -138,11 +138,11 @@ func buildContextText(items []aidata.ContextItem) string {
 	budget := maxContextChars
 	for _, item := range items {
 		content := strings.TrimSpace(item.Content)
-		if content == `` || budget <= 0 {
+		if strings.Compare(content, ``) == 0 || budget <= 0 {
 			continue
 		}
 		label := item.Label
-		if label == `` {
+		if strings.Compare(label, ``) == 0 {
 			label = item.Kind
 		}
 		block := fmt.Sprintf("\n【%s】\n%s\n", label, truncate(content, budget))
@@ -162,12 +162,12 @@ func panelContextText(view *aidata.PanelContextView) string {
 	}
 	var sb strings.Builder
 	sb.WriteString(`【GoPanel 面板概览】（自动附带，只读统计与配置摘要，不含任何凭据）`)
-	if summary := strings.TrimSpace(view.Summary); summary != `` {
+	if summary := strings.TrimSpace(view.Summary); strings.Compare(summary, ``) != 0 {
 		sb.WriteString("\n" + summary)
 	}
 	for _, line := range view.Lines {
 		line = strings.TrimRight(line, "\n")
-		if line == `` {
+		if strings.Compare(line, ``) == 0 {
 			continue
 		}
 		if sb.Len()+len(line)+1 > maxPanelContextChars {
@@ -183,7 +183,7 @@ func panelContextText(view *aidata.PanelContextView) string {
 // hasContextKind 判断用户是否已手动附加某一类上下文。
 func hasContextKind(items []aidata.ContextItem, kind string) bool {
 	for _, item := range items {
-		if item.Kind == kind {
+		if strings.Compare(item.Kind, kind) == 0 {
 			return true
 		}
 	}

@@ -17,11 +17,11 @@ func normalizeInput(in *Input) {
 	domains := make([]string, 0, len(in.Domains))
 	for _, domain := range in.Domains {
 		domain = strings.ToLower(strings.TrimSpace(domain))
-		if domain != `` {
+		if strings.Compare(domain, ``) != 0 {
 			domains = append(domains, domain)
 		}
 	}
-	if len(domains) == 0 && in.Name != `` {
+	if len(domains) == 0 && strings.Compare(in.Name, ``) != 0 {
 		// 未填写域名时以名称作为域名（内网站点常用场景）
 		domains = append(domains, strings.ToLower(in.Name))
 	}
@@ -29,7 +29,7 @@ func normalizeInput(in *Input) {
 	if !certificatedata.ValidCertSource(in.Source) {
 		in.Source = certificatedata.CertSourceInternal
 	}
-	if in.AutoRenew != `on` && in.AutoRenew != `off` {
+	if strings.Compare(in.AutoRenew, `on`) != 0 && strings.Compare(in.AutoRenew, `off`) != 0 {
 		in.AutoRenew = `on`
 	}
 	in.KeyType = strconv.Itoa(ParseKeyType(in.KeyType))

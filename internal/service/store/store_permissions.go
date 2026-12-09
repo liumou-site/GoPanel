@@ -42,7 +42,7 @@ func storeCleanStringList(items []string) []string {
 	out := []string{}
 	for _, item := range items {
 		item = strings.TrimSpace(item)
-		if item == `` || set[item] {
+		if strings.Compare(item, ``) == 0 || set[item] {
 			continue
 		}
 		set[item] = true

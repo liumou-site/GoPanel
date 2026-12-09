@@ -68,10 +68,10 @@ func TestListCleanVolumesByMountIndex(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("应只有 1 个候选（cache），实际 %d: %+v", len(rows), rows)
 	}
-	if rows[0].ID != `cache` || rows[0].Name != `cache` {
+	if strings.Compare(rows[0].ID, `cache`) != 0 || strings.Compare(rows[0].Name, `cache`) != 0 {
 		t.Errorf("候选取错（停止容器挂载的 data 不该入选）: %+v", rows[0])
 	}
-	if rows[0].Driver != `local` || rows[0].Scope != `local` {
+	if strings.Compare(rows[0].Driver, `local`) != 0 || strings.Compare(rows[0].Scope, `local`) != 0 {
 		t.Errorf("驱动 / 范围映射异常: %+v", rows[0])
 	}
 	if rows[0].SizeBytes != -1 {
@@ -80,7 +80,7 @@ func TestListCleanVolumesByMountIndex(t *testing.T) {
 
 	// 不扫 system df：候选查询只该有卷列表与容器列表两次请求
 	for _, r := range f.recorded() {
-		if r.Path == `/system/df` {
+		if strings.Compare(r.Path, `/system/df`) == 0 {
 			t.Errorf("候选查询不该再扫 system df（多一次全盘统计）")
 		}
 	}
@@ -141,14 +141,14 @@ func TestListCleanNetworksSkipsUsedNetworks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListCleanInfra 不应报错: %v", err)
 	}
-	if len(rows) != 2 || rows[0].Name != `free-net` || rows[1].Name != `stopped-net` {
+	if len(rows) != 2 || strings.Compare(rows[0].Name, `free-net`) != 0 || strings.Compare(rows[1].Name, `stopped-net`) != 0 {
 		t.Fatalf("候选应只剩 free-net / stopped-net，实际 %+v", rows)
 	}
 	for _, r := range rows {
-		if r.ID == `n-used` || r.Name == `used-net` {
+		if strings.Compare(r.ID, `n-used`) == 0 || strings.Compare(r.Name, `used-net`) == 0 {
 			t.Errorf("运行中容器接入的 used-net 不该成为候选: %+v", r)
 		}
-		if r.Driver != `bridge` || r.Scope != `local` || r.SizeBytes != -1 {
+		if strings.Compare(r.Driver, `bridge`) != 0 || strings.Compare(r.Scope, `local`) != 0 || r.SizeBytes != -1 {
 			t.Errorf("候选字段映射异常: %+v", r)
 		}
 	}
@@ -181,7 +181,7 @@ func TestResolveCleanInfraNoRescan(t *testing.T) {
 	s := &Service{}
 
 	items := s.resolveCleanInfra([]string{` cache `, ``, `cache`, `data`})
-	if len(items) != 2 || items[0].ID != `cache` || items[1].ID != `data` {
+	if len(items) != 2 || strings.Compare(items[0].ID, `cache`) != 0 || strings.Compare(items[1].ID, `data`) != 0 {
 		t.Errorf("标识归一异常: %+v", items)
 	}
 	if items[0].SizeBytes != -1 {

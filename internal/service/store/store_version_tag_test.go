@@ -51,7 +51,7 @@ func TestResolveStoreAppVersionDefaultsToLatestTag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析默认版本不应报错: %v", err)
 	}
-	if tag != `v1.9.1` {
+	if strings.Compare(tag, `v1.9.1`) != 0 {
 		t.Fatalf("默认版本应取平台最新 tag，实际 %q", tag)
 	}
 	if len(warnings) != 0 {
@@ -65,7 +65,7 @@ func TestResolveStoreAppVersionFallsBackToRegisteredVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("平台不可用不应阻断安装: %v", err)
 	}
-	if tag != `` {
+	if strings.Compare(tag, ``) != 0 {
 		t.Fatalf("回退时不应覆盖安装版本，实际 %q", tag)
 	}
 	if len(warnings) != 1 || !strings.Contains(warnings[0], `1.0.0`) {
@@ -76,7 +76,7 @@ func TestResolveStoreAppVersionFallsBackToRegisteredVersion(t *testing.T) {
 func TestResolveStoreAppVersionEmptyTagList(t *testing.T) {
 	stubVersionTags(t, &StoreRepoTagsResult{Platform: `cnb`, Tags: []StoreRepoTag{}}, nil)
 	tag, warnings, err := resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{})
-	if err != nil || tag != `` {
+	if err != nil || strings.Compare(tag, ``) != 0 {
 		t.Fatalf("无 tag 时应回退注册版本: tag=%q err=%v", tag, err)
 	}
 	if len(warnings) != 1 || !strings.Contains(warnings[0], `暂无`) {
@@ -88,12 +88,12 @@ func TestResolveStoreAppVersionExplicitTag(t *testing.T) {
 	result := &StoreRepoTagsResult{Platform: `cnb`, Tags: []StoreRepoTag{{Name: `v1.9.1`}, {Name: `v1.9.0`}}}
 	stubVersionTags(t, result, nil)
 	tag, warnings, err := resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{Version: `v1.9.0`})
-	if err != nil || tag != `v1.9.0` || len(warnings) != 0 {
+	if err != nil || strings.Compare(tag, `v1.9.0`) != 0 || len(warnings) != 0 {
 		t.Fatalf("命中平台列表的 tag 应原样返回: tag=%q warnings=%v err=%v", tag, warnings, err)
 	}
 	// 不在列表内但格式合法的 tag：保留自定义 tag，仅提示
 	tag, warnings, err = resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{Version: `v9.9.9`})
-	if err != nil || tag != `v9.9.9` {
+	if err != nil || strings.Compare(tag, `v9.9.9`) != 0 {
 		t.Fatalf("自定义 tag 应允许安装: tag=%q err=%v", tag, err)
 	}
 	if len(warnings) != 1 || !strings.Contains(warnings[0], `不在平台当前版本列表`) {
@@ -102,7 +102,7 @@ func TestResolveStoreAppVersionExplicitTag(t *testing.T) {
 	// 平台不可用且显式指定了版本：仍按自定义 tag 安装，不再拒绝
 	stubVersionTags(t, nil, errTestVersionTags{})
 	tag, warnings, err = resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{Version: `v1.9.0`})
-	if err != nil || tag != `v1.9.0` {
+	if err != nil || strings.Compare(tag, `v1.9.0`) != 0 {
 		t.Fatalf("平台不可用时应保留自定义 tag: tag=%q err=%v", tag, err)
 	}
 	if len(warnings) != 1 || !strings.Contains(warnings[0], `自定义 tag`) {
@@ -124,11 +124,11 @@ func TestResolveStoreAppVersionIgnoresImageTemplate(t *testing.T) {
 		Channels: []StoreChannel{{Name: StoreChannelStable, Image: `docker.cnb.cool/owner/demo:latest`, Default: true}},
 	}
 	tag, warnings, err := resolveStoreAppVersion(versionTagApp(), spec, &StoreApplyRequest{})
-	if err != nil || tag != `v1.9.1` || len(warnings) != 0 {
+	if err != nil || strings.Compare(tag, `v1.9.1`) != 0 || len(warnings) != 0 {
 		t.Fatalf("未选 tag 时应取平台最新 tag: tag=%q warnings=%v err=%v", tag, warnings, err)
 	}
 	tag, warnings, err = resolveStoreAppVersion(versionTagApp(), spec, &StoreApplyRequest{Version: `v1.9.1`})
-	if err != nil || tag != `v1.9.1` || len(warnings) != 0 {
+	if err != nil || strings.Compare(tag, `v1.9.1`) != 0 || len(warnings) != 0 {
 		t.Fatalf("显式 tag 应原样采用: tag=%q warnings=%v err=%v", tag, warnings, err)
 	}
 }
@@ -163,7 +163,7 @@ func TestStoreAppRepoURL(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := storeAppRepoURL(tc.app); got != tc.want {
+			if got := storeAppRepoURL(tc.app); strings.Compare(got, tc.want) != 0 {
 				t.Fatalf("storeAppRepoURL() = %q, 期望 %q", got, tc.want)
 			}
 		})
@@ -175,7 +175,7 @@ func TestStoreAppTagsSupported(t *testing.T) {
 	supported, platform := storeAppTagsSupported(&storedata.App{
 		Ident: `demo`, Spec: dockerCNBTagSpecTOML,
 	})
-	if !supported || platform != `cnb` {
+	if !supported || strings.Compare(platform, `cnb`) != 0 {
 		t.Fatalf("CNB 制品库镜像的 Docker 应用应可拉取版本列表: supported=%v platform=%q", supported, platform)
 	}
 	// Docker 应用（Docker Hub 镜像）：标准镜像仓库 v2 拉取
@@ -187,14 +187,14 @@ ident   = "nginx"
 name  = "stable"
 image = "docker.io/library/nginx:1.27"
 `})
-	if !supported || platform != `registry` {
+	if !supported || strings.Compare(platform, `registry`) != 0 {
 		t.Fatalf("Docker Hub 镜像的 Docker 应用应可拉取版本列表: supported=%v platform=%q", supported, platform)
 	}
 	// 二进制应用：按项目地址判定
 	supported, platform = storeAppTagsSupported(&storedata.App{
 		Ident: `demo`, Type: StoreTypeBinary, Repository: `https://cnb.cool/owner/demo`,
 	})
-	if !supported || platform != `cnb` {
+	if !supported || strings.Compare(platform, `cnb`) != 0 {
 		t.Fatalf("声明 CNB 项目地址的二进制应用应可拉取版本列表: supported=%v platform=%q", supported, platform)
 	}
 	offline := &storedata.App{RepoKey: StoreOfflineRepoKey, Ident: `demo`, Repository: `https://cnb.cool/owner/demo`}
@@ -202,7 +202,7 @@ image = "docker.io/library/nginx:1.27"
 		t.Fatal("离线导入的应用不应拉取平台版本列表")
 	}
 	// Docker 应用未声明任何可识别镜像时无从拉取
-	if supported, platform := storeAppTagsSupported(&storedata.App{Ident: `demo`}); supported || platform != `` {
+	if supported, platform := storeAppTagsSupported(&storedata.App{Ident: `demo`}); supported || strings.Compare(platform, ``) != 0 {
 		t.Fatalf("无可识别镜像引用的 Docker 应用不应可拉取: supported=%v platform=%q", supported, platform)
 	}
 }

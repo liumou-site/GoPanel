@@ -2,6 +2,8 @@
 package database
 
 import (
+	"strings"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
 	"cnb.cool/liumou178/GoPanel/internal/util"
@@ -17,7 +19,7 @@ func redisExecFrom(item *database.Database) (*redisExec, error) {
 	if timeout == 0 {
 		timeout = 30
 	}
-	if item.From == database.FromLocal {
+	if strings.EqualFold(item.From, database.FromLocal) {
 		return &redisExec{container: item.Address, password: pass, timeout: timeout}, nil
 	}
 	cli, err := (DBInfo{
@@ -74,7 +76,7 @@ func (s *Service) UpdateRedisConf(req *database.RedisConfUpdate) error {
 		{`maxmemory`, req.Maxmemory},
 	}
 	for _, u := range updates {
-		if u.value == `` {
+		if strings.Compare(u.value, ``) == 0 {
 			continue
 		}
 		if err := executor.SetConfig(u.key, u.value); err != nil {
@@ -172,7 +174,7 @@ func (s *Service) UpdateRedisPersistence(req *database.RedisPersistenceUpdate) e
 		{`save`, req.Save},
 	}
 	for _, u := range updates {
-		if u.value == `` {
+		if strings.Compare(u.value, ``) == 0 {
 			continue
 		}
 		if err := executor.SetConfig(u.key, u.value); err != nil {

@@ -3,6 +3,7 @@ package hostnode
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -134,7 +135,7 @@ func TestHistoryAndPurge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("查询历史失败: %v", err)
 	}
-	if series.Range != hostnodedata.DefaultMetricRange {
+	if strings.Compare(series.Range, hostnodedata.DefaultMetricRange) != 0 {
 		t.Fatalf("空区间应归一化为缺省值 %q，实际 %q", hostnodedata.DefaultMetricRange, series.Range)
 	}
 	if series.SampleCount != 3 {

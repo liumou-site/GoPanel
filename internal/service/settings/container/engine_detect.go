@@ -52,6 +52,29 @@ func DetectEngines() []settingsdata.EngineCandidate {
 		c.Accessible = endpointAccessible(c.Endpoint)
 		appendCandidate(c)
 	}
+	// 显式纳管的用户级引擎：覆盖扫描出的同名端点（豁免用户态 Kiri 的受限
+	// 标记），保证设置页、多引擎聚合与写操作路由三处口径一致。
+	for _, managed := range UserEnginesGet().Engines {
+		candidate := settingsdata.EngineCandidate{
+			Kind:     managed.Kind,
+			Label:    CandidateLabel(managed.Kind, managed.Owner),
+			Endpoint: managed.Endpoint,
+			Owner:    managed.Owner,
+		}
+		candidate.Exists = endpointExistsFn(managed.Endpoint)
+		candidate.Accessible = candidate.Exists && endpointAccessible(managed.Endpoint)
+		replaced := false
+		for i := range out {
+			if strings.Compare(out[i].Endpoint, managed.Endpoint) == 0 {
+				out[i] = candidate
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			appendCandidate(candidate)
+		}
+	}
 	return out
 }
 
@@ -64,18 +87,18 @@ func AvailableEngines(configured string) []settingsdata.EngineCandidate {
 	out := make([]settingsdata.EngineCandidate, 0, len(engineCatalog)+8)
 	seen := make(map[string]bool, len(engineCatalog)+8)
 	for _, c := range DetectEngines() {
-		if !c.Exists || !c.Accessible || c.RestrictedReason != `` {
+		if !c.Exists || !c.Accessible || strings.Compare(c.RestrictedReason, ``) != 0 {
 			continue
 		}
 		seen[c.Endpoint] = true
 		out = append(out, c)
 	}
 	clean := strings.TrimSpace(configured)
-	if clean != `` && !seen[clean] && endpointExistsFn(clean) && endpointAccessible(clean) {
+	if strings.Compare(clean, ``) != 0 && !seen[clean] && endpointExistsFn(clean) && endpointAccessible(clean) {
 		kind := DetectRuntimeKind(clean)
 		// 自定义端点也必须应用引擎限制：config.toml 或历史保存可能指向
 		// 普通用户的 Kiri socket，那里的容器创建会直接报 needs root。
-		if EndpointRestriction(kind, clean) != `` {
+		if strings.Compare(EndpointRestriction(kind, clean), ``) != 0 {
 			return out
 		}
 		owner := OwnerOfEndpoint(clean)
@@ -90,14 +113,14 @@ func AvailableEngines(configured string) []settingsdata.EngineCandidate {
 // RequiresEngineChoice 判定是否必须由用户显式选择默认引擎：
 // 未显式选择（无 DOCKER_HOST、无 KV 保存记录）且本机检测到 ≥2 个引擎时为 true。
 func RequiresEngineChoice() bool {
-	if strings.TrimSpace(os.Getenv(`DOCKER_HOST`)) != `` {
+	if strings.Compare(strings.TrimSpace(os.Getenv(`DOCKER_HOST`)), ``) != 0 {
 		return false
 	}
 	cfg := RuntimeGet()
 	if cfg.UserSelected {
 		// 历史保存的端点可能已失效（用户注销 / podman.socket 停止），此时
 		// 不应继续把它当默认引擎；让列表降级聚合其他可用引擎。
-		return RuntimeEndpointIssue(cfg.Endpoint, cfg.Kind) != ``
+		return strings.Compare(RuntimeEndpointIssue(cfg.Endpoint, cfg.Kind), ``) != 0
 	}
 	return len(AvailableEngines(cfg.Endpoint)) >= 2
 }
@@ -109,7 +132,7 @@ func endpointExists(endpoint string) bool {
 	if err != nil {
 		return false
 	}
-	if parsed.Scheme != `unix` {
+	if !strings.EqualFold(parsed.Scheme, `unix`) {
 		return true
 	}
 	_, err = os.Stat(parsed.Path)

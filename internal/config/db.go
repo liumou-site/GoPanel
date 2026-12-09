@@ -72,24 +72,24 @@ type Options struct {
 // normalize 补齐数据库连接字段的默认值：host 端口、SQLite 数据文件、字符集。
 // 单独抽出的目的是让 DSN() 在未经 Validate 时也保持可用。
 func (d *DB) normalize() {
-	if d.Type == "" {
+	if strings.Compare(d.Type, "") == 0 {
 		d.Type = DefaultDBType
 	}
 	if t, err := NormalizeDBType(d.Type); err == nil {
 		d.Type = t
 	}
-	if d.Type == DriverSQLite {
+	if strings.Compare(d.Type, DriverSQLite) == 0 {
 		// 历史配置键 file 兜底：database 为空时沿用旧键路径（见 DB.File 注释）
-		if d.Database == "" {
+		if strings.Compare(d.Database, "") == 0 {
 			d.Database = strings.TrimSpace(d.File)
 		}
-		if d.Database == "" {
+		if strings.Compare(d.Database, "") == 0 {
 			d.Database = DefaultSQLiteFile
 		}
 		return
 	}
 	d.Host = hostWithPort(d.Host, d.Port, d.DefaultPort())
-	if d.Options.Charset == "" {
+	if strings.Compare(d.Options.Charset, "") == 0 {
 		d.Options.Charset = "utf8mb4"
 	}
 }
@@ -100,7 +100,7 @@ func (d *DB) normalize() {
 //     （历史行为：MySQL 127.0.0.1:3306 / PostgreSQL 127.0.0.1:5432）
 func hostWithPort(host string, port, defaultPort int) string {
 	host = strings.TrimSpace(host)
-	if host == "" {
+	if strings.Compare(host, "") == 0 {
 		return fmt.Sprintf("127.0.0.1:%d", pickPort(port, defaultPort))
 	}
 	if _, _, err := net.SplitHostPort(host); err == nil {
@@ -121,7 +121,7 @@ func hasPortSuffix(host string) bool {
 		return false
 	}
 	port := host[i+1:]
-	if port == "" {
+	if strings.Compare(port, "") == 0 {
 		return false
 	}
 	for _, r := range port {

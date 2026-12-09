@@ -60,7 +60,7 @@ func TestBindJSON(t *testing.T) {
 	var body struct {
 		Message string `json:"message"`
 	}
-	if !bindJSON(c, &body) || body.Message != "hi" {
+	if !bindJSON(c, &body) || strings.Compare(body.Message, "hi") != 0 {
 		t.Fatalf("合法 JSON 应绑定成功，实际 %+v", body)
 	}
 

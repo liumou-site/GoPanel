@@ -17,7 +17,7 @@ func withTempConfigDir(t *testing.T, kind, dir string) {
 	t.Helper()
 	orig := configDirForOverride
 	configDirForOverride = func(k string) (string, error) {
-		if k == kind {
+		if strings.Compare(k, kind) == 0 {
 			return dir, nil
 		}
 		return effectiveConfigDir(k)
@@ -27,7 +27,7 @@ func withTempConfigDir(t *testing.T, kind, dir string) {
 
 func TestSafeConfigPathRejectsEscape(t *testing.T) {
 	// 逃逸用例按 POSIX 绝对路径语义构造，Windows 的路径解析规则不同
-	if runtime.GOOS == `windows` {
+	if strings.Compare(runtime.GOOS, `windows`) == 0 {
 		t.Skip("路径穿越语义依赖 POSIX 绝对路径，Windows 跳过")
 	}
 	dir := t.TempDir()
@@ -35,10 +35,10 @@ func TestSafeConfigPathRejectsEscape(t *testing.T) {
 
 	// 目录内合法路径（相对与绝对）
 	abs, err := safeConfigPath(`nginx`, filepath.Join(dir, `a.conf`))
-	if err != nil || abs != filepath.Join(dir, `a.conf`) {
+	if err != nil || strings.Compare(abs, filepath.Join(dir, `a.conf`)) != 0 {
 		t.Fatalf("目录内绝对路径应合法: %v %v", abs, err)
 	}
-	if abs, err = safeConfigPath(`nginx`, `sub/b.conf`); err != nil || abs != filepath.Join(dir, `sub`, `b.conf`) {
+	if abs, err = safeConfigPath(`nginx`, `sub/b.conf`); err != nil || strings.Compare(abs, filepath.Join(dir, `sub`, `b.conf`)) != 0 {
 		t.Fatalf("目录内相对路径应合法: %v %v", abs, err)
 	}
 
@@ -83,13 +83,13 @@ func TestConfigFileSaveReadListRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("保存失败: %v", err)
 	}
-	if result.Backup != `` {
+	if strings.Compare(result.Backup, ``) != 0 {
 		t.Fatalf("新文件不应有备份: %v", result.Backup)
 	}
 	if result.Validated {
 		t.Skip("环境中存在可用校验二进制，跳过 ran 断言")
 	}
-	if data, _ := os.ReadFile(target); string(data) != original {
+	if data, _ := os.ReadFile(target); strings.Compare(string(data), original) != 0 {
 		t.Fatal("保存内容不一致")
 	}
 
@@ -99,10 +99,10 @@ func TestConfigFileSaveReadListRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("二次保存失败: %v", err)
 	}
-	if result.Backup == `` {
+	if strings.Compare(result.Backup, ``) == 0 {
 		t.Fatal("修改已存在文件应生成备份")
 	}
-	if data, _ := os.ReadFile(result.Backup); string(data) != original {
+	if data, _ := os.ReadFile(result.Backup); strings.Compare(string(data), original) != 0 {
 		t.Fatal("备份内容应为修改前的原文件")
 	}
 
@@ -111,7 +111,7 @@ func TestConfigFileSaveReadListRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取失败: %v", err)
 	}
-	if content.Content != updated || !content.IsMain {
+	if strings.Compare(content.Content, updated) != 0 || !content.IsMain {
 		t.Fatalf("读取结果异常: is_main=%v content=%q", content.IsMain, content.Content)
 	}
 
@@ -125,13 +125,13 @@ func TestConfigFileSaveReadListRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("列表失败: %v", err)
 	}
-	if listResult.Dir != dir || !listResult.Exists {
+	if strings.Compare(listResult.Dir, dir) != 0 || !listResult.Exists {
 		t.Fatalf("列表结果目录信息异常: %+v", listResult)
 	}
 	if len(listResult.List) != 2 {
 		t.Fatalf("列表应恰好 2 个文件: %+v", listResult.List)
 	}
-	if !listResult.List[0].IsMain || listResult.List[0].Name != `nginx.conf` {
+	if !listResult.List[0].IsMain || strings.Compare(listResult.List[0].Name, `nginx.conf`) != 0 {
 		t.Fatalf("主配置应置顶: %+v", listResult.List[0])
 	}
 }
@@ -151,7 +151,7 @@ func TestConfigFileReadSizeLimit(t *testing.T) {
 
 func TestRenderExtraConfig(t *testing.T) {
 	// 空片段不输出
-	if got := renderExtraConfig(``, "\t"); got != `` {
+	if got := renderExtraConfig(``, "\t"); strings.Compare(got, ``) != 0 {
 		t.Fatalf("空片段应无输出: %q", got)
 	}
 	// 逐行追加缩进、CRLF 归一、去行尾空白
@@ -162,7 +162,7 @@ func TestRenderExtraConfig(t *testing.T) {
 		"\tlocation /lua {\n" +
 		"\t\tcontent_by_lua_block { ngx.say(1) }\n" +
 		"\t}\n"
-	if got != want {
+	if strings.Compare(got, want) != 0 {
 		t.Fatalf("渲染结果不一致:\n got=%q\nwant=%q", got, want)
 	}
 }

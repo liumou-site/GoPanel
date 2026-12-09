@@ -16,7 +16,7 @@ func (s *Service) Rename(p filedata.TargetParams) (*filedata.TargetResult, error
 		return nil, err
 	}
 	rel := filedata.NormalizePath(p.Path)
-	if rel == `` {
+	if strings.Compare(rel, ``) == 0 {
 		return nil, fmt.Errorf(`根目录不能重命名`)
 	}
 	abs, err := s.ResolveForWrite(rel)
@@ -45,7 +45,7 @@ func (s *Service) Delete(paths []string) (*filedata.BatchResult, error) {
 	out := &filedata.BatchResult{Succeeded: []string{}, Failed: []string{}}
 	for _, item := range paths {
 		rel := filedata.NormalizePath(item)
-		if rel == `` {
+		if strings.Compare(rel, ``) == 0 {
 			out.Failed = append(out.Failed, `/: 不允许删除根目录`)
 			continue
 		}
@@ -94,7 +94,7 @@ func (s *Service) transfer(p filedata.TransferParams, move bool) (*filedata.Batc
 			overwrite: p.Overwrite,
 			move:      move,
 		})
-		if reason == `` {
+		if strings.Compare(reason, ``) == 0 {
 			out.Succeeded = append(out.Succeeded, srcRel)
 			continue
 		}
@@ -119,10 +119,10 @@ type transferOneParams struct {
 
 // transferOne 处理单个条目，返回空串表示成功。
 func (s *Service) transferOne(p transferOneParams) string {
-	if p.srcRel == `` {
+	if strings.Compare(p.srcRel, ``) == 0 {
 		return `不允许操作根目录`
 	}
-	if p.srcRel == p.targetRel {
+	if strings.Compare(p.srcRel, p.targetRel) == 0 {
 		return `源与目标相同`
 	}
 	// 禁止把目录移动到自身子目录（会造成无限递归）
@@ -134,7 +134,7 @@ func (s *Service) transferOne(p transferOneParams) string {
 		return err.Error()
 	}
 	if p.move {
-		if reason := protectedWriteReason(srcAbs); reason != `` {
+		if reason := protectedWriteReason(srcAbs); strings.Compare(reason, ``) != 0 {
 			return reason
 		}
 	}
@@ -143,7 +143,7 @@ func (s *Service) transferOne(p transferOneParams) string {
 	}
 	dstAbs := filepath.Join(p.targetAbs, filepath.Base(srcAbs))
 	// 覆盖写 / 移动落点命中配置文件（或其所在目录）时拦截
-	if reason := protectedWriteReason(dstAbs); reason != `` {
+	if reason := protectedWriteReason(dstAbs); strings.Compare(reason, ``) != 0 {
 		return reason
 	}
 	if _, err := os.Stat(dstAbs); err == nil {
@@ -161,7 +161,7 @@ func (s *Service) transferOne(p transferOneParams) string {
 		return ``
 	}
 	// 跨设备（EXDEV）回退：复制成功后删除源
-	if reason := copyTree(srcAbs, dstAbs); reason != `` {
+	if reason := copyTree(srcAbs, dstAbs); strings.Compare(reason, ``) != 0 {
 		return reason
 	}
 	if err := os.RemoveAll(srcAbs); err != nil {

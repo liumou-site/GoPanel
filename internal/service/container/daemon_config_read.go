@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
@@ -129,7 +130,7 @@ func ulimitText(v any) string {
 	case map[string]any:
 		soft := numberText(val[`soft`])
 		hard := numberText(val[`hard`])
-		if soft != `` && hard != `` {
+		if strings.Compare(soft, ``) != 0 && strings.Compare(hard, ``) != 0 {
 			return soft + `/` + hard
 		}
 		return soft + hard

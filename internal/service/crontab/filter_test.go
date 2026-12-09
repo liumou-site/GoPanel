@@ -1,7 +1,10 @@
 // filter_test.go 定时任务组合筛选的单元测试。
 package crontab
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestFilterJobs(t *testing.T) {
 	jobs := []*CronJob{
@@ -31,7 +34,7 @@ func TestFilterJobs(t *testing.T) {
 				t.Fatalf(`filterJobs(%+v) 命中 %d 条，期望 %d 条`, tc.query, len(got), len(tc.want))
 			}
 			for i, job := range got {
-				if job.ID != tc.want[i] {
+				if strings.Compare(job.ID, tc.want[i]) != 0 {
 					t.Fatalf(`filterJobs(%+v)[%d] = %s，期望 %s`, tc.query, i, job.ID, tc.want[i])
 				}
 			}

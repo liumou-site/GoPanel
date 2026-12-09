@@ -15,7 +15,7 @@ import (
 
 // checkUpstreamRef 校验绑定的上游组存在（空表示未绑定，转发回退本机端口）。
 func (s *Service) checkUpstreamRef(m *proxydata.ReverseProxy) error {
-	if m.UpstreamUuid == `` {
+	if strings.Compare(m.UpstreamUuid, ``) == 0 {
 		return nil
 	}
 	rows, _, err := s.up.List(&upstreamdata.QueryRequest{Uuids: []string{m.UpstreamUuid}, Size: -1})
@@ -30,7 +30,7 @@ func (s *Service) checkUpstreamRef(m *proxydata.ReverseProxy) error {
 
 // checkCertRef 校验引用的托管证书是否存在（空表示不引用）。
 func (s *Service) checkCertRef(m *proxydata.ReverseProxy) error {
-	if m.SslCertUuid == `` {
+	if strings.Compare(m.SslCertUuid, ``) == 0 {
 		return nil
 	}
 	_, err := s.cert.GetBy(&certificatedata.QueryRequest{Uuid: m.SslCertUuid})
@@ -52,7 +52,7 @@ func (s *Service) certNames(uuids []string) map[string]string {
 	}
 	want := make(map[string]bool, len(uuids))
 	for _, u := range uuids {
-		if u != `` {
+		if strings.Compare(u, ``) != 0 {
 			want[u] = true
 		}
 	}
@@ -74,13 +74,13 @@ func (s *Service) checkEndpointConflict(m *proxydata.ReverseProxy, excludeUuid s
 		return err
 	}
 	for _, row := range rows {
-		if row.Uuid == excludeUuid {
+		if strings.Compare(row.Uuid, excludeUuid) == 0 {
 			continue
 		}
-		if strings.TrimSpace(row.Name) == nameKey {
+		if strings.Compare(strings.TrimSpace(row.Name), nameKey) == 0 {
 			return berrors.ErrConflict
 		}
-		if row.ProxyEndpointKey() == key {
+		if strings.Compare(row.ProxyEndpointKey(), key) == 0 {
 			return berrors.ErrDomainConflict
 		}
 	}
@@ -98,7 +98,7 @@ func (s *Service) dialsByProxyUuids(proxyUuids []string) (map[string]string, err
 	upstreamUuids := make([]string, 0, len(proxyUuids))
 	seen := map[string]bool{}
 	for _, p := range proxies {
-		if p.UpstreamUuid != `` && !seen[p.UpstreamUuid] {
+		if strings.Compare(p.UpstreamUuid, ``) != 0 && !seen[p.UpstreamUuid] {
 			seen[p.UpstreamUuid] = true
 			upstreamUuids = append(upstreamUuids, p.UpstreamUuid)
 		}
@@ -121,7 +121,7 @@ func (s *Service) dialsByProxyUuids(proxyUuids []string) (map[string]string, err
 
 // validateSite 按网站类型校验必填字段。
 func validateSite(m *proxydata.ReverseProxy) error {
-	if m.Type != `` && !proxydata.ValidSiteType(m.Type) {
+	if strings.Compare(m.Type, ``) != 0 && !proxydata.ValidSiteType(m.Type) {
 		return berrors.ErrInvalidInput
 	}
 	switch m.Type {
@@ -130,14 +130,14 @@ func validateSite(m *proxydata.ReverseProxy) error {
 			return berrors.ErrInvalidInput
 		}
 	case proxydata.SiteTypeTCP:
-		if m.ProxyProtocol != `tcp` && m.ProxyProtocol != `udp` {
+		if strings.Compare(m.ProxyProtocol, `tcp`) != 0 && strings.Compare(m.ProxyProtocol, `udp`) != 0 {
 			return berrors.ErrInvalidInput
 		}
 		if len(strings.TrimSpace(m.ProxyTarget)) == 0 {
 			return berrors.ErrInvalidInput
 		}
 	case proxydata.SiteTypeSub:
-		if m.PathPrefix() == `/` {
+		if strings.Compare(m.PathPrefix(), `/`) == 0 {
 			return berrors.ErrInvalidInput
 		}
 	}

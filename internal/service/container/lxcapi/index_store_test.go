@@ -3,6 +3,7 @@ package lxcapi
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -25,14 +26,14 @@ func TestDedupeIndexKeepsNewestBuild(t *testing.T) {
 	if len(items) != 3 {
 		t.Fatalf(`应按 dist/release/arch 去重为 3 条，实际 %d: %+v`, len(items), items)
 	}
-	if items[0].Dist != `alpine` || items[0].Build != `20250601_0800` && items[0].Build != `20250601_08:00` {
+	if strings.Compare(items[0].Dist, `alpine`) != 0 || strings.Compare(items[0].Build, `20250601_0800`) != 0 && strings.Compare(items[0].Build, `20250601_08:00`) != 0 {
 		t.Fatalf(`应保留最新构建: %+v`, items[0])
 	}
-	if items[0].URL != `b` {
+	if strings.Compare(items[0].URL, `b`) != 0 {
 		t.Fatalf(`最新构建的 URL 应被保留: %+v`, items[0])
 	}
 	last := items[len(items)-1]
-	if last.Dist != `ubuntu` || last.Variant != `default` {
+	if strings.Compare(last.Dist, `ubuntu`) != 0 || strings.Compare(last.Variant, `default`) != 0 {
 		t.Fatalf(`空变体应规范为 default: %+v`, last)
 	}
 }
@@ -73,7 +74,7 @@ func TestSearchIndexFilterAndPaginate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if page.Total != 1 || page.Items[0].Dist != `debian` {
+	if page.Total != 1 || strings.Compare(page.Items[0].Dist, `debian`) != 0 {
 		t.Fatalf(`cloud 变体过滤不正确: %+v`, page.Items)
 	}
 
@@ -119,7 +120,7 @@ func TestLoadFacets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(facets.Dists) != 2 || facets.Dists[0] != `alpine` || facets.Dists[1] != `debian` {
+	if len(facets.Dists) != 2 || strings.Compare(facets.Dists[0], `alpine`) != 0 || strings.Compare(facets.Dists[1], `debian`) != 0 {
 		t.Fatalf(`发行版维度不正确: %+v`, facets.Dists)
 	}
 	if len(facets.Arches) != 2 || len(facets.Variants) != 2 {

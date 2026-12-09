@@ -42,7 +42,7 @@ func specOfRecord(m *firewalldata.PortForwardRecord) SocatSpec {
 // dstHostPort 目标地址归一：空 / 回环一律落 127.0.0.1。
 func dstHostPort(spec SocatSpec) string {
 	host := strings.TrimSpace(spec.DstIP)
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		host = `127.0.0.1`
 	}
 	return host + `:` + strings.TrimSpace(spec.DstPort)
@@ -58,7 +58,7 @@ func dstHostPort(spec SocatSpec) string {
 func socatArgs(spec SocatSpec) []string {
 	listen := strings.ToUpper(strings.TrimSpace(spec.Protocol)) + `-LISTEN:` +
 		strings.TrimSpace(spec.SrcPort) + `,fork,reuseaddr`
-	if iface := strings.TrimSpace(spec.InIface); iface != `` {
+	if iface := strings.TrimSpace(spec.InIface); strings.Compare(iface, ``) != 0 {
 		listen += `,bind=` + iface
 	}
 	target := strings.ToUpper(strings.TrimSpace(spec.Protocol)) + `:` + dstHostPort(spec)

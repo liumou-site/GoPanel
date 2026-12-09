@@ -80,7 +80,7 @@ func parseUfwRule(line string) *firewalldata.Rule {
 	id := strings.TrimSpace(line[1:end])
 	body := strings.TrimSpace(line[end+1:])
 	body = strings.Join(strings.Fields(body), ` `)
-	if body == `` || strings.HasPrefix(body, `To`) {
+	if strings.Compare(body, ``) == 0 || strings.HasPrefix(body, `To`) {
 		return nil
 	}
 
@@ -90,7 +90,7 @@ func parseUfwRule(line string) *firewalldata.Rule {
 	actionIdx := -1
 	for i, f := range fields {
 		upper := strings.ToUpper(f)
-		if upper != `ALLOW` && upper != `DENY` && upper != `REJECT` && upper != `LIMIT` {
+		if !strings.EqualFold(upper, `ALLOW`) && !strings.EqualFold(upper, `DENY`) && !strings.EqualFold(upper, `REJECT`) && !strings.EqualFold(upper, `LIMIT`) {
 			continue
 		}
 		action = strings.ToLower(upper)
@@ -109,7 +109,7 @@ func parseUfwRule(line string) *firewalldata.Rule {
 	if actionIdx < 0 {
 		return nil
 	}
-	if action == `limit` {
+	if strings.EqualFold(action, `limit`) {
 		action = string(ActionAllow)
 	}
 	rule := &firewalldata.Rule{
@@ -124,15 +124,14 @@ func parseUfwRule(line string) *firewalldata.Rule {
 	// 动作后的字段为「来源」
 	srcStart := actionIdx + 1
 	if srcStart < len(fields) {
-		upper := strings.ToUpper(fields[srcStart])
-		if upper == `IN` || upper == `OUT` {
+		if strings.EqualFold(fields[srcStart], `IN`) || strings.EqualFold(fields[srcStart], `OUT`) {
 			srcStart++
 		}
 	}
 	if srcStart < len(fields) {
 		rule.Source = strings.Join(fields[srcStart:], ` `)
 	}
-	if rule.Source == `Anywhere` || rule.Source == `Anywhere (v6)` {
+	if strings.Compare(rule.Source, `Anywhere`) == 0 || strings.Compare(rule.Source, `Anywhere (v6)`) == 0 {
 		rule.Source = ``
 	}
 	return rule
@@ -141,7 +140,7 @@ func parseUfwRule(line string) *firewalldata.Rule {
 // parseUfwTarget 解析 ufw 规则目标：22/tcp、80、Anywhere 等
 func parseUfwTarget(target string) (port, protocol, dest string) {
 	target = strings.TrimSpace(target)
-	if target == `` || strings.HasPrefix(target, `Anywhere`) {
+	if strings.Compare(target, ``) == 0 || strings.HasPrefix(target, `Anywhere`) {
 		return ``, ``, ``
 	}
 	if idx := strings.Index(target, ` `); idx > 0 {
@@ -164,7 +163,7 @@ func parseUfwTarget(target string) (port, protocol, dest string) {
 // isNumericPort 判断是否为纯数字或端口范围
 func isNumericPort(s string) bool {
 	s = strings.TrimSpace(s)
-	if s == `` {
+	if strings.Compare(s, ``) == 0 {
 		return false
 	}
 	for _, part := range strings.SplitN(s, `-`, 2) {
@@ -177,7 +176,7 @@ func isNumericPort(s string) bool {
 
 // isDigits 判断字符串是否为纯数字
 func isDigits(s string) bool {
-	if s == `` {
+	if strings.Compare(s, ``) == 0 {
 		return false
 	}
 	for _, r := range s {

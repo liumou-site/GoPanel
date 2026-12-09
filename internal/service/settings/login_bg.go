@@ -61,7 +61,7 @@ func LoginBgSettingsGet() *settingsdata.LoginBgSettings {
 // loadLoginBgSettings 从 KV 读取配置；无记录 / 解析失败回退默认值。
 func loadLoginBgSettings() *settingsdata.LoginBgSettings {
 	raw, ok, err := kvrepo.New().GetValue(loginBgKVType, loginBgKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return defaultLoginBgSettings()
 	}
 	cfg := defaultLoginBgSettings()
@@ -76,7 +76,7 @@ func loadLoginBgSettings() *settingsdata.LoginBgSettings {
 func normalizeLoginBg(cfg *settingsdata.LoginBgSettings) {
 	cfg.Source = settingsdata.NormalizeLoginBgSource(cfg.Source)
 	cfg.Mask = settingsdata.NormalizeLoginBgMask(cfg.Mask)
-	if cfg.Mask == 0 && cfg.Source == `` {
+	if cfg.Mask == 0 && strings.Compare(cfg.Source, ``) == 0 {
 		cfg.Mask = DefaultLoginBgMask
 	}
 }
@@ -112,15 +112,15 @@ func LoginBgSave(req *settingsdata.LoginBgSaveRequest, onlyURL bool) (*settingsd
 	source := settingsdata.NormalizeLoginBgSource(req.Source)
 	// 上传模式只能通过上传接口切换：本接口保持已上传的文件不变，
 	// 否则用户在「外链」页签填了地址再切回上传，会把原图悄悄丢掉。
-	if source == settingsdata.LoginBgSourceUpload && current.File == `` {
+	if strings.EqualFold(source, settingsdata.LoginBgSourceUpload) && strings.Compare(current.File, ``) == 0 {
 		return nil, errLoginBgNoUpload
 	}
 	current.Source = source
-	if source == settingsdata.LoginBgSourceURL {
-		if strings.TrimSpace(req.URL) == `` && current.URL == `` {
+	if strings.EqualFold(source, settingsdata.LoginBgSourceURL) {
+		if strings.Compare(strings.TrimSpace(req.URL), ``) == 0 && strings.Compare(current.URL, ``) == 0 {
 			return nil, errLoginBgNoURL
 		}
-		if strings.TrimSpace(req.URL) != `` {
+		if strings.Compare(strings.TrimSpace(req.URL), ``) != 0 {
 			checked, err := settingsdata.ValidateLoginBgURL(req.URL)
 			if err != nil {
 				return nil, err
@@ -168,8 +168,8 @@ func LoginBgEffectiveURL() string {
 
 // loginBgURLOf 按配置计算图片地址（不判断启用状态）。
 func loginBgURLOf(cfg *settingsdata.LoginBgSettings) string {
-	if cfg.Source == settingsdata.LoginBgSourceUpload {
-		if cfg.File == `` {
+	if strings.EqualFold(cfg.Source, settingsdata.LoginBgSourceUpload) {
+		if strings.Compare(cfg.File, ``) == 0 {
 			return ``
 		}
 		return settingsdata.LoginBgImageURL(cfg.UpdatedAt)
@@ -179,11 +179,11 @@ func loginBgURLOf(cfg *settingsdata.LoginBgSettings) string {
 
 // loginBgReady 配置里是否有可用的图片（决定能否启用）。
 func loginBgReady(cfg *settingsdata.LoginBgSettings) bool {
-	if cfg.Source == settingsdata.LoginBgSourceUpload {
+	if strings.EqualFold(cfg.Source, settingsdata.LoginBgSourceUpload) {
 		_, err := os.Stat(loginBgFilePath(cfg.File))
 		return err == nil
 	}
-	return cfg.URL != ``
+	return strings.Compare(cfg.URL, ``) != 0
 }
 
 // setLoginBgCache 直接写内存缓存（测试注入配置用，生产路径一律走 saveLoginBgSettings）。

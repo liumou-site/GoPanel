@@ -8,7 +8,7 @@ import (
 )
 
 func TestEngineTargetLabel(t *testing.T) {
-	if got := (EngineTarget{Kind: `kiri`, Owner: `root`}).Label(); got != `Kiri（系统共享）` {
+	if got := (EngineTarget{Kind: `kiri`, Owner: `root`}).Label(); strings.Compare(got, `Kiri（系统共享）`) != 0 {
 		t.Fatalf(`系统级 Kiri 应标注共享，实际 %q`, got)
 	}
 	if got := (EngineTarget{Kind: `podman`, Owner: `testuser`}).Label(); !strings.Contains(got, `testuser`) {
@@ -30,7 +30,7 @@ func TestResolveEngineTargetExplicit(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`解析目标引擎失败：%v`, err)
 	}
-	if target.Kind != `podman` || target.Owner != `testuser` || target.Endpoint != endpoint {
+	if strings.Compare(target.Kind, `podman`) != 0 || strings.Compare(target.Owner, `testuser`) != 0 || strings.Compare(target.Endpoint, endpoint) != 0 {
 		t.Fatalf(`目标引擎解析错误：%+v`, target)
 	}
 }

@@ -27,9 +27,9 @@ const imageSyncMaxImages = 20
 
 // SyncImagesOptions 一次镜像同步的入参。
 type SyncImagesOptions struct {
-	Images       []string // 镜像引用或 ID（须有标签，见步骤校验）
-	FromEndpoint string   // 源引擎端点
-	ToEndpoint   string   // 目标引擎端点
+	Images       []string `json:"images"`        // 镜像引用或 ID（须有标签，见步骤校验）
+	FromEndpoint string   `json:"from_endpoint"` // 源引擎端点
+	ToEndpoint   string   `json:"to_endpoint"`   // 目标引擎端点
 }
 
 // imageSyncStep 单张镜像的同步步骤（任务内串行，闭包无竞态）。
@@ -59,7 +59,7 @@ func (s *Service) SyncImagesTask(opts SyncImagesOptions) (string, error) {
 	if !IsDockerCompatibleKind(from.Kind) || !IsDockerCompatibleKind(to.Kind) {
 		return ``, fmt.Errorf(`镜像同步只支持 Docker / Kiri / Podman / nerdctl 引擎`)
 	}
-	if from.Endpoint == to.Endpoint {
+	if strings.Compare(from.Endpoint, to.Endpoint) == 0 {
 		return ``, errors.New(`源引擎与目标引擎不能相同`)
 	}
 	steps := make([]tasksvc.Step, 0, len(images))
@@ -88,7 +88,7 @@ func normalizeSyncImages(images []string) ([]string, error) {
 	seen := make(map[string]bool, len(images))
 	for _, raw := range images {
 		image := strings.TrimSpace(raw)
-		if image == `` || strings.Contains(image, `://`) {
+		if strings.Compare(image, ``) == 0 || strings.Contains(image, `://`) {
 			return nil, berrors.New(berrors.CodeInvalidInput, `镜像引用不合法: `+raw)
 		}
 		if !seen[image] {
@@ -184,7 +184,7 @@ func (p *imageSyncStep) checkTarget(in imageSyncCheckParams) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if current.ID == in.sourceID {
+		if strings.Compare(current.ID, in.sourceID) == 0 {
 			in.progress.Logf(`目标已有同一镜像 %s（%s），将跳过传输`, ref, shortImageID(in.sourceID))
 			continue
 		}
@@ -241,7 +241,7 @@ func syncImageArchive(in imageSyncArchiveParams) error {
 		return readErr
 	}
 	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
-		if text := strings.TrimSpace(line); text != `` {
+		if text := strings.TrimSpace(line); strings.Compare(text, ``) != 0 {
 			in.progress.Logf(`%s`, text)
 		}
 	}

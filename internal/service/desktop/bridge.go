@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -160,7 +161,7 @@ func Serve(w http.ResponseWriter, r *http.Request) error {
 	// 组合识别：网关侧报错 + 「guacd 视角的采集地址还是回环」→ 八成是
 	// guacd 跑在容器里（容器内的 127.0.0.1 指向容器自身）。卡片与票据错误
 	// 里都会提示，但这条会话是已经建立过的，日志里同样要留下修法。
-	if diag.guacdError() != `` && hostIsLoopback(opt.guacdVNCAddr()) {
+	if strings.Compare(diag.guacdError(), ``) != 0 && hostIsLoopback(opt.guacdVNCAddr()) {
 		logger.Warn(`远程桌面链路疑似跨 netns：guacd 视角的采集地址是回环地址`,
 			zap.String(`vnc_view`, opt.guacdVNCAddr()),
 			zap.String(`guacd_error`, diag.guacdError()),

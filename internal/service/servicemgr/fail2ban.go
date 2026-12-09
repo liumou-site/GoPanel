@@ -23,7 +23,7 @@ func (s *Service) Fail2banOverview() (*servicemgrdata.Fail2banOverview, error) {
 		return nil, fmt.Errorf("%w: Fail2ban 不在管理清单内", ErrNotFound)
 	}
 	bin := s.binPath(entry.Binaries)
-	if bin == "" {
+	if strings.Compare(bin, "") == 0 {
 		return nil, fmt.Errorf("%w: Fail2ban 未安装", ErrNotFound)
 	}
 	out, err := s.run(bin, "status")
@@ -58,10 +58,10 @@ func (s *Service) fail2banJail(bin, name string) servicemgrdata.Fail2banJail {
 	}
 	jail.CurrentlyBanned = statusFieldInt(out, "Currently banned")
 	jail.TotalBanned = statusFieldInt(out, "Total banned")
-	if ips := statusFieldValue(out, "Banned IP list"); ips != "" {
+	if ips := statusFieldValue(out, "Banned IP list"); strings.Compare(ips, "") != 0 {
 		jail.BannedIPs = strings.FieldsFunc(ips, func(r rune) bool { return r == ' ' || r == '\t' })
 	}
-	if files := statusFieldValue(out, "File list"); files != "" {
+	if files := statusFieldValue(out, "File list"); strings.Compare(files, "") != 0 {
 		jail.FileList = strings.FieldsFunc(files, func(r rune) bool { return r == ' ' || r == '\t' })
 	}
 	return jail
@@ -70,12 +70,12 @@ func (s *Service) fail2banJail(bin, name string) servicemgrdata.Fail2banJail {
 // parseJailList 从 `fail2ban-client status` 输出提取 jail 名清单
 func parseJailList(out string) []string {
 	value := statusFieldValue(out, "Jail list")
-	if value == "" {
+	if strings.Compare(value, "") == 0 {
 		return nil
 	}
 	names := []string{}
 	for _, name := range strings.Split(value, ",") {
-		if name = strings.TrimSpace(name); name != "" {
+		if name = strings.TrimSpace(name); strings.Compare(name, "") != 0 {
 			names = append(names, name)
 		}
 	}

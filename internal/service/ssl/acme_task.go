@@ -125,7 +125,7 @@ func (s *Service) taskStepACMEObtain(tc *acmeTaskContext) tasksvc.StepFunc {
 // taskStepACMEPersist 落库证书并写入私钥文件（新签新增 / 续期更新）
 func (s *Service) taskStepACMEPersist(tc *acmeTaskContext) tasksvc.StepFunc {
 	return func(_ context.Context, r *tasksvc.Runner) error {
-		if tc.keyPEM == `` {
+		if strings.Compare(tc.keyPEM, ``) == 0 {
 			return fmt.Errorf(`未取到证书私钥`)
 		}
 		if tc.isNew {

@@ -5,6 +5,7 @@ package certificate
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -54,7 +55,7 @@ func (h *Handler) Issue(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if len(p.Domains) == 0 && p.DomainsText != `` {
+	if len(p.Domains) == 0 && strings.Compare(p.DomainsText, ``) != 0 {
 		p.Domains = splitDomains(p.DomainsText)
 	}
 	view, err := h.svc.Issue(p.Input)
@@ -87,7 +88,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if len(p.Domains) == 0 && p.DomainsText != `` {
+	if len(p.Domains) == 0 && strings.Compare(p.DomainsText, ``) != 0 {
 		p.Domains = splitDomains(p.DomainsText)
 	}
 	uuid, ok := params.Uuid(c, "id")

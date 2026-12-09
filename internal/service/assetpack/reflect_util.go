@@ -52,7 +52,7 @@ func zeroId(ptr reflect.Value) {
 // findStat 按分区键取统计项。
 func findStat(report *assetpack.Report, key string) *assetpack.SectionStat {
 	for _, st := range report.Sections {
-		if st.Key == key {
+		if strings.Compare(st.Key, key) == 0 {
 			return st
 		}
 	}

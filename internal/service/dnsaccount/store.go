@@ -23,10 +23,10 @@ func normalizeInput(in *Input) {
 	// 证书渠道按厂商收敛：没填就按厂商给默认值（有自有证书服务的厂商默认走自家接口）；
 	// 填了但不属于该厂商可选集合的，一律落回通用通道，避免出现
 	// 「阿里云账号绑着腾讯云证书渠道」这种注定签不出来的组合。
-	if in.CertProvider == `` || !dnsaccountdata.CertChannelAllowed(in.Provider, in.CertProvider) {
+	if strings.Compare(in.CertProvider, ``) == 0 || !dnsaccountdata.CertChannelAllowed(in.Provider, in.CertProvider) {
 		in.CertProvider = dnsaccountdata.DefaultCertChannel(in.Provider)
 	}
-	if in.Enabled != `on` && in.Enabled != `off` {
+	if strings.Compare(in.Enabled, `on`) != 0 && strings.Compare(in.Enabled, `off`) != 0 {
 		in.Enabled = `on`
 	}
 }
@@ -35,14 +35,14 @@ func normalizeInput(in *Input) {
 func ensureCredential(in *Input, old *dnsaccountdata.Account) error {
 	switch in.Provider {
 	case dnsaccountdata.ProviderCloudflare, dnsaccountdata.ProviderNamesilo:
-		if in.APIToken == `` && (old == nil || old.APIToken == ``) {
+		if strings.Compare(in.APIToken, ``) == 0 && (old == nil || strings.Compare(old.APIToken, ``) == 0) {
 			return ErrCredentialMissing
 		}
 	default:
-		if in.AccessKey == `` && (old == nil || old.AccessKey == ``) {
+		if strings.Compare(in.AccessKey, ``) == 0 && (old == nil || strings.Compare(old.AccessKey, ``) == 0) {
 			return ErrCredentialMissing
 		}
-		if in.AccessSecret == `` && (old == nil || old.AccessSecret == ``) {
+		if strings.Compare(in.AccessSecret, ``) == 0 && (old == nil || strings.Compare(old.AccessSecret, ``) == 0) {
 			return ErrCredentialMissing
 		}
 	}
@@ -67,7 +67,7 @@ func buildModel(in *Input, old *dnsaccountdata.Account) (*dnsaccountdata.Account
 	}
 	if old != nil {
 		m.Created = old.Created
-		if m.AccessKey == `` {
+		if strings.Compare(m.AccessKey, ``) == 0 {
 			m.AccessKey = old.AccessKey
 		}
 	}
@@ -87,13 +87,13 @@ func buildModel(in *Input, old *dnsaccountdata.Account) (*dnsaccountdata.Account
 
 // encryptOrKeep 值未变化（等于旧密文）时保持原样，否则加密
 func encryptOrKeep(value string, old *dnsaccountdata.Account, pick func(*dnsaccountdata.Account) string) (string, error) {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		if old != nil {
 			return pick(old), nil
 		}
 		return ``, nil
 	}
-	if old != nil && value == pick(old) {
+	if old != nil && strings.Compare(value, pick(old)) == 0 {
 		return value, nil
 	}
 	return secret.Encrypt(value, secret.ContextDNSAccountCredential)
@@ -114,7 +114,7 @@ func (s *Service) Resolve(uuid string) (*Credentials, error) {
 	if err != nil {
 		return nil, err
 	}
-	if m.Enabled != `on` {
+	if strings.Compare(m.Enabled, `on`) != 0 {
 		return nil, ErrInvalidInput
 	}
 	accessSecret, err := secret.Decrypt(m.AccessSecret, secret.ContextDNSAccountCredential)

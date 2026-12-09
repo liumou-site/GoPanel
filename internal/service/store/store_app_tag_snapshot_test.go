@@ -4,6 +4,7 @@ package service
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -48,12 +49,12 @@ func TestStoreAppTagSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("快照应保存全量 tag：%+v", snapshot)
 	}
 	got := storeAppTagSnapshotGet(app, StoreTypeDocker)
-	if got == nil || got.Platform != `registry` || got.Source != storeTagSourceRegistry {
+	if got == nil || strings.Compare(got.Platform, `registry`) != 0 || strings.Compare(got.Source, storeTagSourceRegistry) != 0 {
 		t.Fatalf("快照读回不符: %+v", got)
 	}
 	view := storeAppTagSnapshotView(got)
 	// 商店设置只限制版本条数；latest 固定保留，故为 3 个版本 + latest
-	if len(view.Tags) != 4 || view.Tags[0].Name != `1.31` || view.Tags[3].Name != `latest` {
+	if len(view.Tags) != 4 || strings.Compare(view.Tags[0].Name, `1.31`) != 0 || strings.Compare(view.Tags[3].Name, `latest`) != 0 {
 		t.Fatalf("展示应按商店设置截断且保留 latest: %+v", view.Tags)
 	}
 	if view.UpdatedAt != int64(got.SyncedAt) {
@@ -80,7 +81,7 @@ func TestStoreAppTagSnapshotKeepsOldTagsOnFailure(t *testing.T) {
 	if failed.TagCount != 1 || failed.SyncedAt != first.SyncedAt {
 		t.Fatalf("失败不应清空旧 tag 列表: %+v", failed)
 	}
-	if failed.Warning == `` || failed.AttemptAt < first.AttemptAt {
+	if strings.Compare(failed.Warning, ``) == 0 || failed.AttemptAt < first.AttemptAt {
 		t.Fatalf("失败应记录原因与尝试时间: %+v", failed)
 	}
 }
@@ -102,14 +103,14 @@ func TestAppRepoTagsPrefersSnapshot(t *testing.T) {
 	}
 
 	first, err := (&StoreService{}).AppRepoTags(app.Id, false)
-	if err != nil || first == nil || len(first.Tags) != 3 || first.Tags[2].Name != `latest` {
+	if err != nil || first == nil || len(first.Tags) != 3 || strings.Compare(first.Tags[2].Name, `latest`) != 0 {
 		t.Fatalf("首次应实时取数（含 latest）: result=%+v err=%v", first, err)
 	}
 	if calls != 1 {
 		t.Fatalf("首次应请求远端 1 次，实际 %d", calls)
 	}
 	second, err := (&StoreService{}).AppRepoTags(app.Id, false)
-	if err != nil || second == nil || len(second.Tags) != 3 || second.Tags[2].Name != `latest` {
+	if err != nil || second == nil || len(second.Tags) != 3 || strings.Compare(second.Tags[2].Name, `latest`) != 0 {
 		t.Fatalf("第二次应读快照（含 latest）: result=%+v err=%v", second, err)
 	}
 	if calls != 1 {
@@ -159,7 +160,7 @@ func TestStoreAppTagDueApps(t *testing.T) {
 	storeAppTagSnapshotSave(stale, StoreTypeDocker, ok, nil)
 
 	due, staleCount := storeAppTagDueApps([]*storedata.App{fresh, stale, missing}, time.Now())
-	if len(due) != 1 || due[0].Ident != `missing` {
+	if len(due) != 1 || strings.Compare(due[0].Ident, `missing`) != 0 {
 		t.Fatalf("只有无快照的应用应到期，实际 %+v", due)
 	}
 	if staleCount != 0 {
@@ -197,7 +198,7 @@ func TestStoreAppTagSyncOne(t *testing.T) {
 		t.Fatalf("同步失败: %v", err)
 	}
 	snapshot := storeAppTagSnapshotGet(app, StoreTypeDocker)
-	if snapshot == nil || snapshot.TagCount != 2 || snapshot.Warning != `` {
+	if snapshot == nil || snapshot.TagCount != 2 || strings.Compare(snapshot.Warning, ``) != 0 {
 		t.Fatalf("同步应落库成功快照: %+v", snapshot)
 	}
 }

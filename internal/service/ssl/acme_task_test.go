@@ -186,7 +186,7 @@ func TestIssueACMETaskSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`创建签发任务失败: %v`, err)
 	}
-	if taskID == `` {
+	if strings.Compare(taskID, ``) == 0 {
 		t.Fatal(`应返回任务 ID`)
 	}
 	if stub.calls != 0 {
@@ -194,13 +194,13 @@ func TestIssueACMETaskSuccess(t *testing.T) {
 	}
 
 	m := waitTask(t, taskID)
-	if m.Status != taskdata.StatusSuccess {
+	if strings.Compare(m.Status, taskdata.StatusSuccess) != 0 {
 		t.Fatalf(`任务应成功: %s / %s`, m.Status, m.ErrorMsg)
 	}
 	if m.Progress != 100 {
 		t.Fatalf(`完成进度应为 100: %d`, m.Progress)
 	}
-	if m.Type != taskdata.TypeCertificate || m.Operate != taskdata.OperateIssue {
+	if strings.Compare(m.Type, taskdata.TypeCertificate) != 0 || strings.Compare(m.Operate, taskdata.OperateIssue) != 0 {
 		t.Fatalf(`任务分组/操作不符: %s/%s`, m.Type, m.Operate)
 	}
 	if !strings.Contains(m.Name, `a.example.com`) {
@@ -223,10 +223,10 @@ func TestIssueACMETaskSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`证书应已落库: %v`, err)
 	}
-	if row.Source != certificatedata.CertSourceACME || row.CertPEM == `` {
+	if strings.Compare(row.Source, certificatedata.CertSourceACME) != 0 || strings.Compare(row.CertPEM, ``) == 0 {
 		t.Fatalf(`证书来源/内容不符: %s`, row.Source)
 	}
-	if row.NotAfter == 0 || row.Issuer != `stub-ca` {
+	if row.NotAfter == 0 || strings.Compare(row.Issuer, `stub-ca`) != 0 {
 		t.Fatalf(`证书有效期/签发者未写回: %d %s`, row.NotAfter, row.Issuer)
 	}
 	if _, err := os.Stat(KeyPath(row.Uuid)); err != nil {
@@ -247,7 +247,7 @@ func TestIssueACMETaskFailureKeepsNoDirtyData(t *testing.T) {
 		t.Fatalf(`创建任务本身应成功: %v`, err)
 	}
 	m := waitTask(t, taskID)
-	if m.Status != taskdata.StatusFailed || !strings.Contains(m.ErrorMsg, `CA 拒绝了订单`) {
+	if strings.Compare(m.Status, taskdata.StatusFailed) != 0 || !strings.Contains(m.ErrorMsg, `CA 拒绝了订单`) {
 		t.Fatalf(`任务应失败并带原因: %s / %s`, m.Status, m.ErrorMsg)
 	}
 	if n, _ := certificateRepo.Count(&certificatedata.QueryRequest{Name: strPtr(`failed-cert`)}); n != 0 {

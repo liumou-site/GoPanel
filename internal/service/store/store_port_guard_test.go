@@ -21,7 +21,7 @@ func stubStorePortProbe(t *testing.T, busy map[string]bool, owner string, self b
 		return busy[protocol+`/`+strconv.Itoa(port)]
 	}
 	storePortOwners = func(_ string) map[string]storePortOwner {
-		if owner == `` {
+		if strings.Compare(owner, ``) == 0 {
 			return nil
 		}
 		out := map[string]storePortOwner{}
@@ -62,10 +62,10 @@ protocol  = "udp"
 	if len(checks) != 2 {
 		t.Fatalf("应解析出 2 个端口: %+v", checks)
 	}
-	if checks[0].Port != 18080 || checks[0].Protocol != `tcp` {
+	if checks[0].Port != 18080 || strings.Compare(checks[0].Protocol, `tcp`) != 0 {
 		t.Fatalf("默认端口插值错误: %+v", checks[0])
 	}
-	if checks[1].Port != 5353 || checks[1].Protocol != `udp` {
+	if checks[1].Port != 5353 || strings.Compare(checks[1].Protocol, `udp`) != 0 {
 		t.Fatalf("udp 端口解析错误: %+v", checks[1])
 	}
 	// 请求端口（安装向导可改 / 可删）覆盖声明默认值，并过滤非法值与重复项
@@ -116,7 +116,7 @@ func TestParseStorePortMapping(t *testing.T) {
 	}
 	for _, item := range cases {
 		port, protocol, ok := parseStorePortMapping(item.raw)
-		if ok != item.ok || port != item.port || protocol != item.protocol {
+		if ok != item.ok || port != item.port || strings.Compare(protocol, item.protocol) != 0 {
 			t.Fatalf(`解析 %q 结果不符: %d %q %v`, item.raw, port, protocol, ok)
 		}
 	}

@@ -7,13 +7,14 @@ package loginlock
 
 import (
 	"sort"
+	"strings"
 	"time"
 )
 
 // Reset 登录成功后清除指定 IP 的失败状态
 func (s *LoginLockService) Reset(ip string) {
 	key := normalizeIP(ip)
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return
 	}
 	s.mu.Lock()
@@ -25,7 +26,7 @@ func (s *LoginLockService) Reset(ip string) {
 // 返回 false 表示该 IP 当前既不在锁定期也没有失败记录。
 func (s *LoginLockService) Unlock(ip string) bool {
 	key := normalizeIP(ip)
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return false
 	}
 	s.mu.Lock()
@@ -112,7 +113,7 @@ func (s *LoginLockService) evictOverflowLocked(now time.Time, keep string) {
 		return
 	}
 	for key, entry := range s.entries {
-		if key != keep && s.evictExpiredLocked(entry) {
+		if strings.Compare(key, keep) != 0 && s.evictExpiredLocked(entry) {
 			delete(s.entries, key)
 		}
 	}
@@ -120,7 +121,7 @@ func (s *LoginLockService) evictOverflowLocked(now time.Time, keep string) {
 		return
 	}
 	for key, entry := range s.entries {
-		if key == keep || entry.LockedAt(now) {
+		if strings.Compare(key, keep) == 0 || entry.LockedAt(now) {
 			continue
 		}
 		delete(s.entries, key)

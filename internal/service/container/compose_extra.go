@@ -45,17 +45,17 @@ func (s *Service) composeConfigPath(project string) (string, error) {
 		return ``, err
 	}
 	for _, c := range containers.Items {
-		if c.Labels[composeLabelProject] != project {
+		if strings.Compare(c.Labels[composeLabelProject], project) != 0 {
 			continue
 		}
-		if cfg := c.Labels[`com.docker.compose.project.config_files`]; cfg != `` {
+		if cfg := c.Labels[`com.docker.compose.project.config_files`]; strings.Compare(cfg, ``) != 0 {
 			return strings.TrimSpace(strings.Split(cfg, `,`)[0]), nil
 		}
 	}
 	// 回退只接受合法项目名且必须位于 data/compose 下；容器 label 的
 	// project 名来自外部编排，不能直接参与路径拼接。
 	if dir, ok := safeComposeCustomDir(project); ok {
-		if file := composeCustomFile(dir); file != `` {
+		if file := composeCustomFile(dir); strings.Compare(file, ``) != 0 {
 			return file, nil
 		}
 	}
@@ -65,7 +65,7 @@ func (s *Service) composeConfigPath(project string) (string, error) {
 // prepareComposeSave 校验编排内容并定位配置文件宿主机路径（写盘由调用方决定时机）。
 // 共用于同步保存（SaveComposeFile）与任务化强制更新（SaveComposeFileTask）。
 func (s *Service) prepareComposeSave(project, content string) (string, error) {
-	if strings.TrimSpace(project) == `` {
+	if strings.Compare(strings.TrimSpace(project), ``) == 0 {
 		return ``, fmt.Errorf(`项目名不能为空`)
 	}
 	if len(content) > composeSaveMaxBytes {
@@ -75,7 +75,7 @@ func (s *Service) prepareComposeSave(project, content string) (string, error) {
 	if err != nil {
 		return ``, err
 	}
-	if configPath == `` {
+	if strings.Compare(configPath, ``) == 0 {
 		return ``, fmt.Errorf(`未找到编排项目 %s 的配置文件`, project)
 	}
 	// YAML 合法性校验（解析失败则不落盘）
@@ -108,7 +108,7 @@ func (s *Service) composeDirHost(project string) (string, error) {
 	if err != nil {
 		return ``, err
 	}
-	if configPath == `` {
+	if strings.Compare(configPath, ``) == 0 {
 		return ``, nil
 	}
 	return filepath.Dir(configPath), nil
@@ -117,14 +117,14 @@ func (s *Service) composeDirHost(project string) (string, error) {
 // ComposeEnv 读取编排项目 compose 文件同目录下的 .env 文件（项目级环境变量，
 // KEY=VALUE 文本）。.env 不存在时 Exists=false、Content 为空（前端可直接新建保存）。
 func (s *Service) ComposeEnv(project string) (*ComposeEnvView, error) {
-	if strings.TrimSpace(project) == `` {
+	if strings.Compare(strings.TrimSpace(project), ``) == 0 {
 		return nil, fmt.Errorf(`项目名不能为空`)
 	}
 	dir, err := s.composeDirHost(project)
 	if err != nil {
 		return nil, err
 	}
-	if dir == `` {
+	if strings.Compare(dir, ``) == 0 {
 		return &ComposeEnvView{Name: project}, nil
 	}
 	envPath := envfile.ManualEnvPath(dir)

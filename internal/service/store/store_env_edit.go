@@ -24,7 +24,7 @@ import (
 
 // storeEnvFilePath 返回安装记录的变量文件路径（记录里未持久化时按工作目录推导）
 func storeEnvFilePath(installed *storedata.Installed) string {
-	if strings.TrimSpace(installed.EnvFile) != `` {
+	if strings.Compare(strings.TrimSpace(installed.EnvFile), ``) != 0 {
 		return installed.EnvFile
 	}
 	return filepath.Join(installed.WorkDir, envfile.FileName)
@@ -62,14 +62,14 @@ func (s *StoreService) ReadInstalledEnv(id uint) (*InstalledEnv, error) {
 		content = ``
 	}
 	result := &InstalledEnv{Type: typ, EnvFile: envPath, Content: content}
-	if typ == StoreTypeBinary || typ == StoreTypePackage {
+	if strings.Compare(typ, StoreTypeBinary) == 0 || strings.Compare(typ, StoreTypePackage) == 0 {
 		unit := safeStoreUnitName(installed.Ident)
-		if typ == StoreTypePackage {
+		if strings.Compare(typ, StoreTypePackage) == 0 {
 			unit = storePackageUnit(storePackageReadMeta(installed.WorkDir).Service)
 		}
 		if _, err := os.Stat(filepath.Join(storeBinaryUnitDir, unit)); err == nil {
 			result.Service = unit
-			result.Active = storeSystemdActive(unit) == `running`
+			result.Active = strings.Compare(storeSystemdActive(unit), `running`) == 0
 		}
 		// 变量模板存在时一并返回（安装时写了 .env.example），供编辑参考。
 		// 原生包应用的 .env 不会被包自带单元加载，仅作记录。
@@ -101,7 +101,7 @@ func (s *StoreService) SaveInstalledEnv(id uint, content string) error {
 		return fmt.Errorf(`写入变量文件失败: %w`, err)
 	}
 	typ := storeInstalledType(installed)
-	if typ == StoreTypeBinary && storeSystemdActive(safeStoreUnitName(installed.Ident)) == `running` {
+	if strings.Compare(typ, StoreTypeBinary) == 0 && strings.Compare(storeSystemdActive(safeStoreUnitName(installed.Ident)), `running`) == 0 {
 		if _, err := storeSystemctl(`restart`, installed.Ident); err != nil {
 			return fmt.Errorf(`变量已保存但服务重启失败: %v`, err)
 		}
@@ -110,7 +110,7 @@ func (s *StoreService) SaveInstalledEnv(id uint, content string) error {
 	entries := envfile.Parse(content)
 	pairs := make([]string, 0, len(entries))
 	for _, item := range entries {
-		if item.Key != `` {
+		if strings.Compare(item.Key, ``) != 0 {
 			pairs = append(pairs, item.Key+`=`+item.Value)
 		}
 	}

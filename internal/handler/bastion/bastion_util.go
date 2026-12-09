@@ -21,7 +21,7 @@ func atoi(c *gin.Context, name string) int {
 // gateSession 提取当前会话标识（用于安全码门禁的会话级校验）。
 func gateSession(c *gin.Context) string {
 	auth := strings.TrimSpace(c.GetHeader("Authorization"))
-	if auth != `` {
+	if strings.Compare(auth, ``) != 0 {
 		lower := strings.ToLower(auth)
 		if strings.HasPrefix(lower, `bearer `) {
 			return strings.TrimSpace(auth[len(`bearer `):])
@@ -29,7 +29,7 @@ func gateSession(c *gin.Context) string {
 		return auth
 	}
 	for _, cookie := range c.Request.Cookies() {
-		if cookie.Name == `gopanel-admin-token` {
+		if strings.Compare(cookie.Name, `gopanel-admin-token`) == 0 {
 			return strings.TrimSpace(cookie.Value)
 		}
 	}

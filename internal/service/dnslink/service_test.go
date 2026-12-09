@@ -17,7 +17,7 @@ func TestMaskKey(t *testing.T) {
 		{"abcdefghijklmnop", "abcd********mnop"},
 	}
 	for _, tc := range cases {
-		if got := maskKey(tc.in); got != tc.want {
+		if got := maskKey(tc.in); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("maskKey(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
 	}
@@ -37,7 +37,7 @@ func TestConfiguredAndInfo(t *testing.T) {
 	if s.Configured() {
 		t.Fatal("空配置应返回未配置")
 	}
-	if url, configured, masked := s.Info(); url != "" || configured || masked != "" {
+	if url, configured, masked := s.Info(); strings.Compare(url, "") != 0 || configured || strings.Compare(masked, "") != 0 {
 		t.Fatalf("空配置 Info() = (%q,%v,%q)", url, configured, masked)
 	}
 
@@ -46,10 +46,10 @@ func TestConfiguredAndInfo(t *testing.T) {
 		t.Fatal("地址与密钥齐备应为已配置")
 	}
 	url, configured, masked := s.Info()
-	if url != "https://dns.example.com" || !configured {
+	if strings.Compare(url, "https://dns.example.com") != 0 || !configured {
 		t.Fatalf("Info() = (%q,%v,%q)", url, configured, masked)
 	}
-	if masked != "abcd****ijkl" {
+	if strings.Compare(masked, "abcd****ijkl") != 0 {
 		t.Fatalf("Info 的密钥应打码，实际 %q", masked)
 	}
 	if strings.Contains(masked, "efgh") {

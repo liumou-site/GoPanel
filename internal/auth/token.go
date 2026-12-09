@@ -12,6 +12,7 @@ package auth
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"strings"
 	"sync"
 	"time"
 )
@@ -103,7 +104,7 @@ func (m *TokenManager) Issue(userID string) string {
 
 // Resolve 解析令牌，返回用户 ID；令牌不存在或已过期返回空串。
 func (m *TokenManager) Resolve(token string) string {
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return ``
 	}
 	m.mu.RLock()
@@ -121,7 +122,7 @@ func (m *TokenManager) Resolve(token string) string {
 
 // Revoke 吊销令牌（登出 / 过期清理）。
 func (m *TokenManager) Revoke(token string) {
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return
 	}
 	m.mu.Lock()

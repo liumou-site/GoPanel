@@ -68,14 +68,14 @@ type SourcesResult struct {
 // host 已含域名后缀时原样返回，两个数据源与前端共用同一规则）。
 func FullDomainOf(host, domain string) string {
 	domain = strings.TrimRight(strings.ToLower(strings.TrimSpace(domain)), `.`)
-	if domain == `` {
+	if strings.Compare(domain, ``) == 0 {
 		return ``
 	}
 	host = strings.TrimRight(strings.ToLower(strings.TrimSpace(host)), `.`)
 	switch {
-	case host == `` || host == `@`:
+	case strings.Compare(host, ``) == 0 || strings.EqualFold(host, `@`):
 		return domain
-	case host == domain || strings.HasSuffix(host, `.`+domain):
+	case strings.EqualFold(host, domain) || strings.HasSuffix(host, `.`+domain):
 		return host
 	}
 	return host + `.` + domain

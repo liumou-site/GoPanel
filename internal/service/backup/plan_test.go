@@ -2,6 +2,7 @@
 package backup
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -53,22 +54,22 @@ func TestParseIdList(t *testing.T) {
 
 // TestNormalizeIdCsv ID 串清洗。
 func TestNormalizeIdCsv(t *testing.T) {
-	if got := normalizeIdCsv(` 1 , ,2 `); got != `1,2` {
+	if got := normalizeIdCsv(` 1 , ,2 `); strings.Compare(got, `1,2`) != 0 {
 		t.Errorf("normalizeIdCsv 结果不符: %q", got)
 	}
 }
 
 // TestTargetTypeText 类型文案。
 func TestTargetTypeText(t *testing.T) {
-	if targetTypeText(backupdata.TargetApp) != `应用` || targetTypeText(`x`) != `x` {
+	if strings.Compare(targetTypeText(backupdata.TargetApp), `应用`) != 0 || strings.Compare(targetTypeText(`x`), `x`) != 0 {
 		t.Error(`目标类型文案不符`)
 	}
 }
 
 // TestDbDumpFileName 包内 dump 文件名与类型对应。
 func TestDbDumpFileName(t *testing.T) {
-	if dbDumpFileName(`mysql`) != `dump.sql.gz` || dbDumpFileName(`redis`) != `dump.rdb` ||
-		dbDumpFileName(`mongodb`) != `dump.gz` {
+	if strings.Compare(dbDumpFileName(`mysql`), `dump.sql.gz`) != 0 || strings.Compare(dbDumpFileName(`redis`), `dump.rdb`) != 0 ||
+		strings.Compare(dbDumpFileName(`mongodb`), `dump.gz`) != 0 {
 		t.Error(`dump 文件名映射不符`)
 	}
 }

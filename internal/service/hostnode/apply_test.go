@@ -2,6 +2,7 @@ package hostnode
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -22,7 +23,7 @@ func registerTestNode(t *testing.T, svc *Service, address string) (uuid, apiKey 
 	}
 	apiKey = newAPIKey(node.Uuid)
 	cipher, err := EncryptAPIKey(apiKey)
-	if err != nil || cipher == `` {
+	if err != nil || strings.Compare(cipher, ``) == 0 {
 		t.Fatalf("加密 API Key 失败: %v", err)
 	}
 	node.ApiKey = cipher
@@ -50,12 +51,12 @@ func TestApplyApproveAndDeliver(t *testing.T) {
 	if err != nil {
 		t.Fatalf("受理申请失败: %v", err)
 	}
-	if applied.Status != hostnodedata.ApplyPending || applied.Uuid == `` {
+	if strings.Compare(applied.Status, hostnodedata.ApplyPending) != 0 || strings.Compare(applied.Uuid, ``) == 0 {
 		t.Fatalf("申请应处于待审批并带申请 ID: %+v", applied)
 	}
 	// 幂等：重复提交返回同一张申请
 	again, err := svc.Apply(in)
-	if err != nil || again.Uuid != applied.Uuid {
+	if err != nil || strings.Compare(again.Uuid, applied.Uuid) != 0 {
 		t.Fatalf("重复提交应复用同一张申请: %+v (err=%v)", again, err)
 	}
 
@@ -65,7 +66,7 @@ func TestApplyApproveAndDeliver(t *testing.T) {
 	}
 	// 未审批：只有状态，没有 Key
 	state, err := svc.ApplyState(applied.Uuid, testApplySecret)
-	if err != nil || state.Status != hostnodedata.ApplyPending || state.ApiKey != `` {
+	if err != nil || strings.Compare(state.Status, hostnodedata.ApplyPending) != 0 || strings.Compare(state.ApiKey, ``) != 0 {
 		t.Fatalf("未审批不应下发 Key: %+v (err=%v)", state, err)
 	}
 
@@ -77,7 +78,7 @@ func TestApplyApproveAndDeliver(t *testing.T) {
 	if err != nil {
 		t.Fatalf("审批后应存在节点: %v", err)
 	}
-	if node.ApiKey == `` {
+	if strings.Compare(node.ApiKey, ``) == 0 {
 		t.Fatal("审批应生成 API Key 密文")
 	}
 
@@ -85,13 +86,13 @@ func TestApplyApproveAndDeliver(t *testing.T) {
 	if err != nil {
 		t.Fatalf("领取失败: %v", err)
 	}
-	if state.Status != hostnodedata.ApplyApproved || state.ApiKey == `` || state.NodeUuid != result.Uuid {
+	if strings.Compare(state.Status, hostnodedata.ApplyApproved) != 0 || strings.Compare(state.ApiKey, ``) == 0 || strings.Compare(state.NodeUuid, result.Uuid) != 0 {
 		t.Fatalf("审批后应下发绑定节点 UUID 的 Key: %+v", state)
 	}
-	if got := hostnodedata.ParseAPIKeyNode(state.ApiKey); got != result.Uuid {
+	if got := hostnodedata.ParseAPIKeyNode(state.ApiKey); strings.Compare(got, result.Uuid) != 0 {
 		t.Fatalf("Key 内嵌节点 UUID 应为 %q，实际 %q", result.Uuid, got)
 	}
-	if plain, decErr := DecryptAPIKey(node.ApiKey); decErr != nil || plain != state.ApiKey {
+	if plain, decErr := DecryptAPIKey(node.ApiKey); decErr != nil || strings.Compare(plain, state.ApiKey) != 0 {
 		t.Fatalf("下发明文应与库中密文一致 (err=%v)", decErr)
 	}
 
@@ -135,7 +136,7 @@ func TestChildNodeRejectsJoin(t *testing.T) {
 		t.Fatalf("本机是子节点时应拒绝审批存量申请，实际 %v", err)
 	}
 	state, err := svc.ApplyState(applied.Uuid, testApplySecret)
-	if err != nil || state.Status != hostnodedata.ApplyPending {
+	if err != nil || strings.Compare(state.Status, hostnodedata.ApplyPending) != 0 {
 		t.Fatalf("审批被拒后申请应保持待审批: %+v (err=%v)", state, err)
 	}
 
@@ -163,7 +164,7 @@ func TestApplyReject(t *testing.T) {
 		t.Fatalf("拒绝失败: %v", err)
 	}
 	state, err := svc.ApplyState(applied.Uuid, testApplySecret)
-	if err != nil || state.Status != hostnodedata.ApplyRejected || state.Remark != `信息不完整` {
+	if err != nil || strings.Compare(state.Status, hostnodedata.ApplyRejected) != 0 || strings.Compare(state.Remark, `信息不完整`) != 0 {
 		t.Fatalf("应回传拒绝状态与原因: %+v (err=%v)", state, err)
 	}
 	if _, err := svc.Approve(applied.Uuid); err == nil {

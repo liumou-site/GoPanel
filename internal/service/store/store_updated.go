@@ -30,7 +30,7 @@ var storeUpdatedLayouts = []string{
 // parseStoreUpdated 解析描述中声明的更新时间；未声明或格式无法识别时返回 0
 func parseStoreUpdated(value string) uint {
 	text := strings.TrimSpace(value)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return 0
 	}
 	for _, layout := range storeUpdatedLayouts {

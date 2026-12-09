@@ -3,6 +3,7 @@ package dnsaccount
 
 import (
 	"errors"
+	"strings"
 
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 
@@ -38,7 +39,7 @@ func (s *Service) Get(uuid string) (*View, error) {
 // Create 新增账号（凭据加密落库）
 func (s *Service) Create(in *Input) (*View, error) {
 	normalizeInput(in)
-	if in.Name == `` || !dnsaccountdata.ValidProvider(in.Provider) {
+	if strings.Compare(in.Name, ``) == 0 || !dnsaccountdata.ValidProvider(in.Provider) {
 		return nil, ErrInvalidInput
 	}
 	if err := ensureCredential(in, nil); err != nil {
@@ -72,13 +73,13 @@ func (s *Service) Update(uuid string, in *Input) (*View, error) {
 		return nil, err
 	}
 	normalizeInput(in)
-	if in.Name == `` || !dnsaccountdata.ValidProvider(in.Provider) {
+	if strings.Compare(in.Name, ``) == 0 || !dnsaccountdata.ValidProvider(in.Provider) {
 		return nil, ErrInvalidInput
 	}
 	if err := ensureCredential(in, old); err != nil {
 		return nil, err
 	}
-	if in.Name != old.Name {
+	if strings.Compare(in.Name, old.Name) != 0 {
 		exists, err := dnsaccountRepo.Count(&dnsaccountdata.QueryRequest{Name: &in.Name})
 		if err != nil {
 			return nil, err

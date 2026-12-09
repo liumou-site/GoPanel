@@ -55,7 +55,7 @@ func (h *Handler) LxcContainerCreate(c *gin.Context) {
 		response.BadRequest(c, `请求体非法: `+err.Error())
 		return
 	}
-	if strings.TrimSpace(req.Mirror) == `` {
+	if strings.Compare(strings.TrimSpace(req.Mirror), ``) == 0 {
 		req.Mirror = containersettings.LXCMirrorGet().Mirror
 	}
 	result, err := lxcapi.CreateContainer(c.Request.Context(), req)

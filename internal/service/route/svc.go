@@ -47,7 +47,7 @@ func (s *Service) available() bool {
 
 // familyFlag 地址族对应的 ip 参数。
 func familyFlag(family string) string {
-	if normalizeFamily(family) == `ipv6` {
+	if strings.Compare(normalizeFamily(family), `ipv6`) == 0 {
 		return `-6`
 	}
 	return `-4`

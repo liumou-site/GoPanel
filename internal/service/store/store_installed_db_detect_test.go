@@ -4,6 +4,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/model/database"
@@ -75,7 +76,7 @@ func TestResolveStoreInstalledDBLinks(t *testing.T) {
 			}),
 		}
 		links := resolveStoreInstalledDBLinks(installed)
-		if len(links) != 1 || links[0].Name != `custom_db` {
+		if len(links) != 1 || strings.Compare(links[0].Name, `custom_db`) != 0 {
 			t.Fatalf("应原样返回登记清单: %+v", links)
 		}
 	})
@@ -86,20 +87,20 @@ func TestResolveStoreInstalledDBLinks(t *testing.T) {
 			t.Fatalf("应只命中 dns_go 一个库（诱饵须排除）: %+v", links)
 		}
 		link := links[0]
-		if link.Name != `dns_go` || link.DBUuid != `db-dns` || link.UserUuid != `user-pg-1` {
+		if strings.Compare(link.Name, `dns_go`) != 0 || strings.Compare(link.DBUuid, `db-dns`) != 0 || strings.Compare(link.UserUuid, `user-pg-1`) != 0 {
 			t.Fatalf("库记录识别有误: %+v", link)
 		}
-		if link.InstanceUuid != `inst-pg-1` || link.InstanceName != `本机 PostgreSQL (dns-go)` || link.Type != `postgresql` {
+		if strings.Compare(link.InstanceUuid, `inst-pg-1`) != 0 || strings.Compare(link.InstanceName, `本机 PostgreSQL (dns-go)`) != 0 || strings.Compare(link.Type, `postgresql`) != 0 {
 			t.Fatalf("实例信息补齐有误: %+v", link)
 		}
-		if link.Username != `dnsgo_test` {
+		if strings.Compare(link.Username, `dnsgo_test`) != 0 {
 			t.Fatalf("专属账号名补齐有误: %+v", link)
 		}
 	})
 
 	t.Run(`ident 归一化匹配`, func(t *testing.T) {
 		links := resolveStoreInstalledDBLinks(&storedata.Installed{Ident: `ftp-go`})
-		if len(links) != 1 || links[0].Name != `ftpgo` || links[0].InstanceName != `本机 MySQL` {
+		if len(links) != 1 || strings.Compare(links[0].Name, `ftpgo`) != 0 || strings.Compare(links[0].InstanceName, `本机 MySQL`) != 0 {
 			t.Fatalf("应按归一化命中 ftpgo 库: %+v", links)
 		}
 	})

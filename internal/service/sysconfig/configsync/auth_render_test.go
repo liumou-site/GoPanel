@@ -59,16 +59,16 @@ func TestAuthLinesRender(t *testing.T) {
 	// htpasswd 文件内容：{SHA} 格式
 	sum := sha1.Sum([]byte("pw1"))
 	hl := htpasswdLines(m)
-	if len(hl) != 1 || hl[0] != "u1:{SHA}"+base64.StdEncoding.EncodeToString(sum[:]) {
+	if len(hl) != 1 || strings.Compare(hl[0], "u1:{SHA}"+base64.StdEncoding.EncodeToString(sum[:])) != 0 {
 		t.Fatalf("htpasswd 内容异常: %q", hl)
 	}
 
 	// 关闭授权：不渲染任何行
 	m.AuthEnabled = `off`
-	if got := svc.renderNginxAuthLines("nginx", m, "\t"); got != `` {
+	if got := svc.renderNginxAuthLines("nginx", m, "\t"); strings.Compare(got, ``) != 0 {
 		t.Fatalf("关闭授权不应渲染: %q", got)
 	}
-	if got := svc.renderCaddyAuthLines(m, "\t"); got != `` {
+	if got := svc.renderCaddyAuthLines(m, "\t"); strings.Compare(got, ``) != 0 {
 		t.Fatalf("关闭授权不应渲染 caddy 行: %q", got)
 	}
 }

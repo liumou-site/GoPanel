@@ -1,5 +1,7 @@
 package systemcheck
 
+import "strings"
+
 // toolcall.go 体检项的处理动作映射：把「该去哪儿处理」翻成面板内的功能入口。
 //
 // 为什么单独一层而不在每条判定里写死：同一个处理动作（如「清理日志」）会被
@@ -32,10 +34,10 @@ var toolCallByCategory = map[string]string{
 // 一个主动作，配置入口比页面跳转更贴近「把它修好」。
 func ToolCallAdvice(items []*Item) []*Item {
 	for _, item := range items {
-		if item == nil || item.ToolCall != `` || item.Config != `` {
+		if item == nil || strings.Compare(item.ToolCall, ``) != 0 || strings.Compare(item.Config, ``) != 0 {
 			continue
 		}
-		if item.Level != LevelError && item.Level != LevelWarning {
+		if strings.Compare(item.Level, LevelError) != 0 && strings.Compare(item.Level, LevelWarning) != 0 {
 			continue
 		}
 		if call, ok := toolCallByCategory[item.Category]; ok {

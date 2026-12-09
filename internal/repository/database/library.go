@@ -3,6 +3,7 @@ package database
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	dbmodel "cnb.cool/liumou178/GoPanel/internal/model/database"
@@ -84,10 +85,10 @@ func (r *MysqlRepo) List(query *dbmodel.MysqlQueryRequest) ([]*dbmodel.DatabaseM
 	}
 	db := dbx.Model(&dbmodel.DatabaseMysql{})
 	if query != nil {
-		if query.InstanceUuid != `` {
+		if strings.Compare(query.InstanceUuid, ``) != 0 {
 			db = db.Where(`instance_uuid = ?`, query.InstanceUuid)
 		}
-		if query.Keyword != `` {
+		if strings.Compare(query.Keyword, ``) != 0 {
 			db = db.Where(`name LIKE ?`, `%`+query.Keyword+`%`)
 		}
 	}
@@ -197,10 +198,10 @@ func (r *PgRepo) List(query *dbmodel.PgQueryRequest) ([]*dbmodel.DatabasePostgre
 	}
 	db := dbx.Model(&dbmodel.DatabasePostgresql{})
 	if query != nil {
-		if query.InstanceUuid != `` {
+		if strings.Compare(query.InstanceUuid, ``) != 0 {
 			db = db.Where(`instance_uuid = ?`, query.InstanceUuid)
 		}
-		if query.Keyword != `` {
+		if strings.Compare(query.Keyword, ``) != 0 {
 			db = db.Where(`name LIKE ?`, `%`+query.Keyword+`%`)
 		}
 	}

@@ -18,7 +18,7 @@ const ManualMark = `本文件由 GoPanel 统一生成（明文保存，勿手工
 // BuildManual 为手动添加的编排项目生成 .env 文本：
 // 保留用户已有内容与顺序，仅在缺失时补合并规则说明。
 func BuildManual(existing string) string {
-	if strings.TrimSpace(existing) == `` {
+	if strings.Compare(strings.TrimSpace(existing), ``) == 0 {
 		return ManualBlock + "\n"
 	}
 	if strings.Contains(existing, ManualMark) {

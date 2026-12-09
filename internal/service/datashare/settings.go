@@ -39,7 +39,7 @@ var (
 // SetDefaultRemote 注入进程配置里的默认上报地址（启动编排调用一次）。
 func SetDefaultRemote(remote string) {
 	remote = normalizeRemoteURL(remote)
-	if remote == `` {
+	if strings.Compare(remote, ``) == 0 {
 		remote = config.DefaultStatisticsURL
 	}
 	settingsMu.Lock()
@@ -99,13 +99,13 @@ func SettingsGet() sharedata.Settings {
 func loadSettingsLocked() *sharedata.Settings {
 	cfg := defaultSettingsLocked()
 	raw, ok, err := kvrepo.New().GetValue(settingsKVType, settingsKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return cfg
 	}
 	if jerr := json.Unmarshal([]byte(raw), cfg); jerr != nil {
 		return defaultSettingsLocked()
 	}
-	if strings.TrimSpace(cfg.RemoteURL) == `` {
+	if strings.Compare(strings.TrimSpace(cfg.RemoteURL), ``) == 0 {
 		cfg.RemoteURL = defaultRemoteLocked()
 	}
 	return cfg
@@ -115,7 +115,7 @@ func loadSettingsLocked() *sharedata.Settings {
 func SettingsSave(req *sharedata.SaveRequest) (sharedata.Settings, error) {
 	cfg := defaultSettings()
 	cfg.Share = req.Share
-	if remote := normalizeRemoteURL(req.RemoteURL); remote != `` {
+	if remote := normalizeRemoteURL(req.RemoteURL); strings.Compare(remote, ``) != 0 {
 		cfg.RemoteURL = remote
 	}
 	cfg.UpdatedAt = time.Now().Unix()
@@ -143,7 +143,7 @@ func normalizeRemoteURL(raw string) string {
 // 优先级：设置页保存过的地址 > 进程配置里的默认地址（[statistics] remote_url，
 // 含 GOPANEL_STATISTICS_REMOTE_URL 覆盖）> 内置官方地址。
 func RemoteURL() string {
-	if remote := normalizeRemoteURL(SettingsGet().RemoteURL); remote != `` {
+	if remote := normalizeRemoteURL(SettingsGet().RemoteURL); strings.Compare(remote, ``) != 0 {
 		return remote
 	}
 	return DefaultRemote()

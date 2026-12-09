@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ import (
 // （sm2-key / login / captcha）会被 EntranceGuard 401 拦截。
 func entranceCodeHeader() string {
 	p := safesvc.SafeEntry.Path()
-	if p == "" {
+	if strings.Compare(p, "") == 0 {
 		return ""
 	}
 	return base64.StdEncoding.EncodeToString([]byte(p))
@@ -35,7 +36,7 @@ func entranceCodeHeader() string {
 
 // withEntrance 安全入口启用时，给请求写入 EntranceCode 头。
 func withEntrance(req *http.Request) {
-	if h := entranceCodeHeader(); h != "" {
+	if h := entranceCodeHeader(); strings.Compare(h, "") != 0 {
 		req.Header.Set("EntranceCode", h)
 	}
 }
@@ -99,11 +100,11 @@ func fetchCaptcha(t *testing.T, e http.Handler) (string, string) {
 			CaptchaID string `json:"captchaID"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &cr); err != nil || cr.Code != 200 || cr.Data.CaptchaID == `` {
+	if err := json.Unmarshal(rec.Body.Bytes(), &cr); err != nil || cr.Code != 200 || strings.Compare(cr.Data.CaptchaID, ``) == 0 {
 		t.Fatalf("验证码响应异常: %s (err=%v)", rec.Body.String(), err)
 	}
 	code := base64Captcha.DefaultMemStore.Get(cr.Data.CaptchaID, false)
-	if code == `` {
+	if strings.Compare(code, ``) == 0 {
 		t.Fatalf("验证码答案缺失: %s", cr.Data.CaptchaID)
 	}
 	return cr.Data.CaptchaID, code
@@ -114,7 +115,7 @@ func fetchCaptcha(t *testing.T, e http.Handler) (string, string) {
 // 因为登录接口不再接受「缺验证码就跳过」的请求。
 func tryLoginWithCaptcha(t *testing.T, e http.Handler, attempt loginAttempt) *httptest.ResponseRecorder {
 	t.Helper()
-	if attempt.CaptchaID == `` {
+	if strings.Compare(attempt.CaptchaID, ``) == 0 {
 		attempt.CaptchaID, attempt.Code = fetchCaptcha(t, e)
 	}
 	rec := httptest.NewRecorder()
@@ -131,12 +132,12 @@ func tryLoginWithCaptcha(t *testing.T, e http.Handler, attempt loginAttempt) *ht
 			EnvKey    string `json:"envKey"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &kr); err != nil || kr.Code != 200 || kr.Data.PublicKey == `` {
+	if err := json.Unmarshal(rec.Body.Bytes(), &kr); err != nil || kr.Code != 200 || strings.Compare(kr.Data.PublicKey, ``) == 0 {
 		t.Fatalf("sm2-key 响应异常: %s (err=%v)", rec.Body.String(), err)
 	}
 	cipher := sm2EncryptForLogin(t, kr.Data.PublicKey, kr.Data.EnvKey, attempt.Pass)
 	fields := map[string]string{`user`: attempt.User, `pass`: cipher}
-	if attempt.CaptchaID != `` {
+	if strings.Compare(attempt.CaptchaID, ``) != 0 {
 		fields[`captchaId`] = attempt.CaptchaID
 		fields[`code`] = attempt.Code
 	}
@@ -168,7 +169,7 @@ func newLoginSession(t *testing.T, e http.Handler, username, password string) (s
 			EnvKey    string `json:"envKey"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &kr); err != nil || kr.Code != 200 || kr.Data.PublicKey == `` {
+	if err := json.Unmarshal(rec.Body.Bytes(), &kr); err != nil || kr.Code != 200 || strings.Compare(kr.Data.PublicKey, ``) == 0 {
 		t.Fatalf("sm2-key 响应异常: %s (err=%v)", rec.Body.String(), err)
 	}
 	cipher := sm2EncryptForLogin(t, kr.Data.PublicKey, kr.Data.EnvKey, password)
@@ -188,7 +189,7 @@ func newLoginSession(t *testing.T, e http.Handler, username, password string) (s
 			Username string `json:"username"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(rec2.Body.Bytes(), &lr); err != nil || lr.Code != 200 || lr.Data.Token == `` {
+	if err := json.Unmarshal(rec2.Body.Bytes(), &lr); err != nil || lr.Code != 200 || strings.Compare(lr.Data.Token, ``) == 0 {
 		t.Fatalf("登录响应异常: %s (err=%v)", rec2.Body.String(), err)
 	}
 	cookie := ``

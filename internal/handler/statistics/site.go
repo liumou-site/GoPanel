@@ -60,7 +60,7 @@ func NewSite(p SiteParams) *Site {
 
 // Available 是否真有前端产物可用（嵌入与磁盘都空 → 统计站只能提供 API）。
 func (a *Site) Available() bool {
-	if a.dir != `` {
+	if strings.Compare(a.dir, ``) != 0 {
 		if info, err := os.Stat(a.dir); err == nil && info.IsDir() {
 			return true
 		}
@@ -71,7 +71,7 @@ func (a *Site) Available() bool {
 
 // read 读取资源：磁盘目录优先（仅当目录真实存在），其次嵌入产物。
 func (a *Site) read(name string) ([]byte, error) {
-	if a.dir != `` {
+	if strings.Compare(a.dir, ``) != 0 {
 		if info, err := os.Stat(a.dir); err == nil && info.IsDir() {
 			if data, rerr := os.ReadFile(filepath.Join(a.dir, filepath.FromSlash(name))); rerr == nil {
 				return data, nil
@@ -85,7 +85,7 @@ func (a *Site) read(name string) ([]byte, error) {
 func (a *Site) Handler() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		name := cleanSitePath(c.Request.URL.Path)
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			name = `index.html`
 		}
 		if data, err := a.read(name); err == nil {
@@ -94,7 +94,7 @@ func (a *Site) Handler() gin.HandlerFunc {
 			return
 		}
 		// 带静态扩展名却不存在 → 404（绝不回退 HTML，否则浏览器报 MIME 错误掩盖真实原因）
-		if ext := path.Ext(name); ext != `` && siteStaticExt(ext) {
+		if ext := path.Ext(name); strings.Compare(ext, ``) != 0 && siteStaticExt(ext) {
 			c.Status(http.StatusNotFound)
 			return
 		}
@@ -124,10 +124,10 @@ func (a *Site) warnMissingIndexOnce(err error) {
 func cleanSitePath(urlPath string) string {
 	cleaned := path.Clean(`/` + strings.TrimPrefix(urlPath, `/`))
 	cleaned = strings.TrimPrefix(cleaned, `/`)
-	if cleaned == `.` {
+	if strings.Compare(cleaned, `.`) == 0 {
 		return ``
 	}
-	if strings.HasPrefix(cleaned, `../`) || cleaned == `..` {
+	if strings.HasPrefix(cleaned, `../`) || strings.Compare(cleaned, `..`) == 0 {
 		return ``
 	}
 	return cleaned
@@ -138,7 +138,7 @@ func siteCachePolicy(name string) string {
 	if strings.HasPrefix(name, `assets/`) {
 		return siteCacheHashed
 	}
-	if name == `index.html` {
+	if strings.Compare(name, `index.html`) == 0 {
 		return siteCacheEntry
 	}
 	return siteCacheStatic
@@ -156,7 +156,7 @@ func siteStaticExt(ext string) bool {
 
 // siteContentType 依据扩展名推断 Content-Type。
 func siteContentType(name string) string {
-	if ct := mime.TypeByExtension(filepath.Ext(name)); ct != `` {
+	if ct := mime.TypeByExtension(filepath.Ext(name)); strings.Compare(ct, ``) != 0 {
 		return ct
 	}
 	return `application/octet-stream`

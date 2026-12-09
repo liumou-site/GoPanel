@@ -19,7 +19,7 @@ import (
 // List 查询路由表（family 为空表示 IPv4 + IPv6 全部；table 为空表示全部表）。
 func (s *Service) List(family, table string) *routedata.ListResult {
 	families := []string{`ipv4`, `ipv6`}
-	if f := strings.TrimSpace(family); f != `` {
+	if f := strings.TrimSpace(family); strings.Compare(f, ``) != 0 {
 		families = []string{normalizeFamily(f)}
 	}
 	all := make([]*routedata.Rule, 0, 32)
@@ -38,7 +38,7 @@ func (s *Service) listFamily(family, table string) []*routedata.Rule {
 		return nil
 	}
 	parsed := parseRoutes(out)
-	if t := strings.TrimSpace(table); t != `` {
+	if t := strings.TrimSpace(table); strings.Compare(t, ``) != 0 {
 		parsed = filterByTable(parsed, t)
 	}
 	for _, r := range parsed {
@@ -52,7 +52,7 @@ func (s *Service) listFamily(family, table string) []*routedata.Rule {
 // 因此兼容「对象数组」与「对象数组的数组」两种形态。
 func parseRoutes(raw string) []*routedata.Rule {
 	raw = strings.TrimSpace(raw)
-	if raw == `` || raw == `[]` {
+	if strings.Compare(raw, ``) == 0 || strings.Compare(raw, `[]`) == 0 {
 		return nil
 	}
 	var groups [][]ipRoute
@@ -94,7 +94,7 @@ func filterByTable(list []*routedata.Rule, table string) []*routedata.Rule {
 	want := normalizeTable(``, table)
 	out := make([]*routedata.Rule, 0, len(list))
 	for _, r := range list {
-		if r.Table == want || r.Table == table {
+		if strings.Compare(r.Table, want) == 0 || strings.Compare(r.Table, table) == 0 {
 			out = append(out, r)
 		}
 	}
@@ -104,7 +104,7 @@ func filterByTable(list []*routedata.Rule, table string) []*routedata.Rule {
 // Policies 查询策略路由（family 为空表示全部）。
 func (s *Service) Policies(family string) *routedata.PolicyListResult {
 	families := []string{`ipv4`, `ipv6`}
-	if f := strings.TrimSpace(family); f != `` {
+	if f := strings.TrimSpace(family); strings.Compare(f, ``) != 0 {
 		families = []string{normalizeFamily(f)}
 	}
 	all := make([]*routedata.PolicyRule, 0, 8)
@@ -128,7 +128,7 @@ func (s *Service) Policies(family string) *routedata.PolicyListResult {
 // parsePolicyRules 解析 `ip -j rule show` 输出（兼容单层与分组两种形态）。
 func parsePolicyRules(family, raw string) []*routedata.PolicyRule {
 	raw = strings.TrimSpace(raw)
-	if raw == `` || raw == `[]` {
+	if strings.Compare(raw, ``) == 0 || strings.Compare(raw, `[]`) == 0 {
 		return nil
 	}
 	items := unmarshalRules(raw)

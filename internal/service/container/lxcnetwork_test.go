@@ -1,6 +1,9 @@
 package container
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestListLXCBridgeItems 桥接口应映射成 driver=bridge、scope=host 的网络项，
 // 且只读视图不伪造 Docker 语义字段（无 overlay / 无 swarm 作用域）。
@@ -10,10 +13,10 @@ func TestListLXCBridgeItems(t *testing.T) {
 		t.Fatalf(`读取宿主机桥失败: %v`, err)
 	}
 	for _, item := range items {
-		if item.Driver != `bridge` || item.Scope != `host` {
+		if strings.Compare(item.Driver, `bridge`) != 0 || strings.Compare(item.Scope, `host`) != 0 {
 			t.Fatalf(`桥项驱动/作用域不符: %+v`, item)
 		}
-		if item.ID != item.Name || item.Name == `` {
+		if strings.Compare(item.ID, item.Name) != 0 || strings.Compare(item.Name, ``) == 0 {
 			t.Fatalf(`桥项 ID 应与名称一致: %+v`, item)
 		}
 		if item.ContainerCount < 0 {

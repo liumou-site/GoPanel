@@ -7,6 +7,7 @@
 package settings
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -25,6 +26,8 @@ type containerEngineOverview struct {
 	// RequiresChoice 检测到多个引擎且用户尚未显式选择默认引擎；
 	// 为 true 时容器接口会拒绝服务，直到用户保存选择。
 	RequiresChoice bool `json:"requires_choice"`
+	// UserEngines 显式纳管的用户级（非 root）Kiri / Podman 引擎。
+	UserEngines []settingsdata.UserEngine `json:"user_engines"`
 }
 
 // ContainerEngineGet 读取容器引擎设置。
@@ -41,6 +44,7 @@ func (h *Handler) ContainerEngineGet(c *gin.Context) {
 		RuntimeSettings: cfg,
 		Engines:         containersettings.DetectEngines(),
 		RequiresChoice:  containersettings.RequiresEngineChoice(),
+		UserEngines:     containersettings.UserEnginesGet().Engines,
 	})
 }
 
@@ -70,13 +74,13 @@ func (h *Handler) ContainerEngineSave(c *gin.Context) {
 	}
 	req.Endpoint, req.Kind = endpoint, kind
 	probeEndpoint := strings.TrimSpace(req.Endpoint)
-	if probeEndpoint != `` {
+	if strings.Compare(probeEndpoint, ``) != 0 {
 		probe := containersvc.Probe(probeEndpoint)
 		if !probe.Reachable {
 			response.BadRequest(c, `引擎不可达：`+probe.Message)
 			return
 		}
-		if probe.Kind != `` && req.Kind != `` && !strings.EqualFold(probe.Kind, req.Kind) {
+		if strings.Compare(probe.Kind, ``) != 0 && strings.Compare(req.Kind, ``) != 0 && !strings.EqualFold(probe.Kind, req.Kind) {
 			response.BadRequest(c, `引擎类型与端点不匹配：选择的是 `+req.Kind+`，端点实际是 `+probe.Kind)
 			return
 		}
@@ -94,6 +98,88 @@ func (h *Handler) ContainerEngineSave(c *gin.Context) {
 	containersvc.ResetContainerRouting()
 	containersettings.ResetEndpointAccessibilityCache()
 	response.OK(c, cfg)
+}
+
+// ContainerEngineUsers 列出可选的系统用户（已有用户；面板不创建用户）。
+//
+// @Summary 可选系统用户列表
+// @Description 读取宿主机 /etc/passwd 中可登录用户，供「添加用户级引擎」下拉选择
+// @Tags settings
+// @Produce json
+// @Success 200 {object} response.Body "操作成功（data 为用户名数组）"
+// @Router /manager/settings/container_engine/users [get]
+func (h *Handler) ContainerEngineUsers(c *gin.Context) {
+	response.OK(c, containersettings.ListLoginUsers())
+}
+
+// ContainerEngineUserAdd 添加用户级（非 root）Kiri / Podman 引擎。
+//
+// @Summary 添加用户级引擎
+// @Description 选择已有系统用户并按约定推导端点（Kiri：<home>/.kiri/run/docker.sock；Podman：/run/user/<uid>/podman/podman.sock）；添加前探测连通性，未运行时拒绝
+// @Tags settings
+// @Accept json
+// @Produce json
+// @Param body body object true "引擎类型（kiri / podman）与系统用户名"
+// @Success 200 {object} response.Body "操作成功（data 为纳管条目）"
+// @Failure 400 {object} response.Body "用户不存在 / 类型不支持 / 引擎未运行"
+// @Router /manager/settings/container_engine/user_engines [post]
+func (h *Handler) ContainerEngineUserAdd(c *gin.Context) {
+	in := &struct {
+		Kind     string `json:"kind"`
+		Username string `json:"username"`
+	}{}
+	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, `参数错误`)
+		return
+	}
+	engine, err := containersettings.BuildUserEngine(in.Kind, in.Username)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	probe := containersvc.Probe(engine.Endpoint)
+	if !probe.Reachable {
+		response.BadRequest(c, fmt.Sprintf(`引擎未运行：%s；请先以用户 %s 启动 Kiri / Podman 服务后再添加`,
+			engine.Endpoint, engine.Owner))
+		return
+	}
+	if strings.Compare(probe.Kind, ``) != 0 && !strings.EqualFold(probe.Kind, engine.Kind) {
+		response.BadRequest(c, fmt.Sprintf(`端点实际是 %s，与所选类型 %s 不匹配`, probe.Kind, engine.Kind))
+		return
+	}
+	if err := containersettings.SaveUserEngine(engine); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.OK(c, engine)
+}
+
+// ContainerEngineUserRemove 移除用户级引擎纳管。
+//
+// @Summary 移除用户级引擎
+// @Description 按端点移除纳管条目；仅解除纳管，不停止引擎、不删除 socket
+// @Tags settings
+// @Accept json
+// @Produce json
+// @Param body body object true "引擎端点"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "端点未纳管"
+// @Router /manager/settings/container_engine/user_engines [delete]
+func (h *Handler) ContainerEngineUserRemove(c *gin.Context) {
+	in := &struct {
+		Endpoint string `json:"endpoint"`
+	}{}
+	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, `参数错误`)
+		return
+	}
+	if err := containersettings.UserEngineRemove(in.Endpoint); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.OK(c, nil)
 }
 
 // ContainerEngineProbe 测试容器引擎连通性（不修改当前设置）。

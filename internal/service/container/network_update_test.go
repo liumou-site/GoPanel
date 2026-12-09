@@ -4,6 +4,7 @@ package container
 import (
 	"net/netip"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/moby/moby/api/types/network"
@@ -55,7 +56,7 @@ func TestBuildNetworkUpdateOptionsNoChange(t *testing.T) {
 	if changed {
 		t.Fatalf("入参与现状一致时不应判为有改动: %+v", opts)
 	}
-	if same.IPv4Subnet != draft.IPv4Subnet {
+	if strings.Compare(same.IPv4Subnet, draft.IPv4Subnet) != 0 {
 		t.Fatalf("draft 不应被修改")
 	}
 }
@@ -100,10 +101,10 @@ func TestBuildNetworkUpdateOptionsSubnetNeedsForce(t *testing.T) {
 	if opts.IPAM == nil || len(opts.IPAM.Config) != 2 {
 		t.Fatalf("双栈应各占一条 IPAM.Config: %+v", opts.IPAM)
 	}
-	if got := opts.IPAM.Config[0].Subnet.String(); got != `172.31.0.0/24` {
+	if got := opts.IPAM.Config[0].Subnet.String(); strings.Compare(got, `172.31.0.0/24`) != 0 {
 		t.Fatalf("IPv4 子网应为 172.31.0.0/24: %q", got)
 	}
-	if got := opts.IPAM.Config[1].Gateway.String(); got != `fd00::1` {
+	if got := opts.IPAM.Config[1].Gateway.String(); strings.Compare(got, `fd00::1`) != 0 {
 		t.Fatalf("未改动的 IPv6 网关应保留: %q", got)
 	}
 }
@@ -123,7 +124,7 @@ func TestBuildNetworkUpdateOptionsToggleIPv6(t *testing.T) {
 	if opts.EnableIPv4 == nil || !*opts.EnableIPv4 {
 		t.Fatalf("IPv4 应保持启用")
 	}
-	if len(opts.IPAM.Config) != 1 || opts.IPAM.Config[0].Subnet.String() != `172.30.0.0/24` {
+	if len(opts.IPAM.Config) != 1 || strings.Compare(opts.IPAM.Config[0].Subnet.String(), `172.30.0.0/24`) != 0 {
 		t.Fatalf("关闭 IPv6 后 IPAM 只应剩 IPv4: %+v", opts.IPAM)
 	}
 }
@@ -168,18 +169,18 @@ func TestDraftFromNetworkSplitsFamilies(t *testing.T) {
 		},
 	}
 	d := draftFromNetwork(ns)
-	if d.IPv4Subnet != `172.30.0.0/24` || d.IPv4Gateway != `172.30.0.1` {
+	if strings.Compare(d.IPv4Subnet, `172.30.0.0/24`) != 0 || strings.Compare(d.IPv4Gateway, `172.30.0.1`) != 0 {
 		t.Fatalf("IPv4 段归属错误: %q / %q", d.IPv4Subnet, d.IPv4Gateway)
 	}
-	if d.IPv6Subnet != `fd00::/64` || d.IPv6Gateway != `fd00::1` {
+	if strings.Compare(d.IPv6Subnet, `fd00::/64`) != 0 || strings.Compare(d.IPv6Gateway, `fd00::1`) != 0 {
 		t.Fatalf("IPv6 段归属错误: %q / %q", d.IPv6Subnet, d.IPv6Gateway)
 	}
-	if len(mapToKV(d.Options)) != 1 || mapToKV(d.Options)[0].Key != `k` {
+	if len(mapToKV(d.Options)) != 1 || strings.Compare(mapToKV(d.Options)[0].Key, `k`) != 0 {
 		t.Fatalf("驱动选项未带出: %+v", d.Options)
 	}
 	// 复制语义：改 draft 不该影响 inspect 结果
 	d.Options[`k`] = `changed`
-	if ns.Options[`k`] != `v` {
+	if strings.Compare(ns.Options[`k`], `v`) != 0 {
 		t.Fatalf("draft 的选项应为副本")
 	}
 }

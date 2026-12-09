@@ -115,22 +115,22 @@ Action: Passed (phase 1)
 		t.Fatalf("应解析出 2 条事务，实际 %d", len(items))
 	}
 	first := items[0]
-	if first.Method != `GET` || first.Uri != `/wp-login.php` {
+	if strings.Compare(first.Method, `GET`) != 0 || strings.Compare(first.Uri, `/wp-login.php`) != 0 {
 		t.Errorf("请求行解析错误：%s %s", first.Method, first.Uri)
 	}
-	if first.ClientIp != `1.2.3.4` {
+	if strings.Compare(first.ClientIp, `1.2.3.4`) != 0 {
 		t.Errorf("客户端 IP 解析错误：%q", first.ClientIp)
 	}
-	if first.Status != `403` {
+	if strings.Compare(first.Status, `403`) != 0 {
 		t.Errorf("响应状态解析错误：%q", first.Status)
 	}
-	if first.Action != `blocked` {
+	if strings.Compare(first.Action, `blocked`) != 0 {
 		t.Errorf("拦截动作应归一为 blocked，实际 %q", first.Action)
 	}
 	if len(first.Messages) != 1 || !strings.Contains(first.Messages[0], `SQL Injection`) {
 		t.Errorf("命中消息解析错误：%v", first.Messages)
 	}
-	if items[1].Action != `detected` {
+	if strings.Compare(items[1].Action, `detected`) != 0 {
 		t.Errorf("Passed 动作应归一为 detected，实际 %q", items[1].Action)
 	}
 }

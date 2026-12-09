@@ -106,7 +106,7 @@ func NewService() *Service { return &Service{} }
 
 // resolve 把「目标环境中的绝对路径」映射为当前进程可访问的路径。
 func (s *Service) resolve(path string) string {
-	if s.resolveRoot != `` && filepath.IsAbs(path) {
+	if strings.Compare(s.resolveRoot, ``) != 0 && filepath.IsAbs(path) {
 		return filepath.Join(s.resolveRoot, strings.TrimPrefix(path, `/`))
 	}
 	return path
@@ -124,17 +124,17 @@ func currentUser() string {
 // homeOf 解析目标用户家目录（userName 为空时取面板进程所属用户）。
 func (s *Service) homeOf(userName string) (string, string, error) {
 	name := strings.TrimSpace(userName)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = currentUser()
 	}
 	if !validUserName(name) {
 		return ``, ``, fmt.Errorf(`%w: 非法的用户名 %q`, ErrInvalidInput, name)
 	}
-	if u, err := user.Lookup(name); err == nil && strings.TrimSpace(u.HomeDir) != `` {
+	if u, err := user.Lookup(name); err == nil && strings.Compare(strings.TrimSpace(u.HomeDir), ``) != 0 {
 		return name, u.HomeDir, nil
 	}
 	home := rootHome
-	if name != defaultUser {
+	if strings.Compare(name, defaultUser) != 0 {
 		home = filepath.Join(homePrefix, name)
 	}
 	return name, home, nil
@@ -142,7 +142,7 @@ func (s *Service) homeOf(userName string) (string, string, error) {
 
 // validName 校验私钥文件名：字母数字与 _ - .，不以 . 开头、不以 .pub 结尾、避开保留字。
 func validName(name string) bool {
-	if name == `` || len(name) > maxNameLen {
+	if strings.Compare(name, ``) == 0 || len(name) > maxNameLen {
 		return false
 	}
 	if strings.HasPrefix(name, `.`) || strings.HasSuffix(name, `.pub`) {
@@ -166,10 +166,10 @@ func validName(name string) bool {
 
 // validUserName 校验用户名（字母数字与 _ - . 组成）。
 func validUserName(name string) bool {
-	if name == `` || len(name) > 32 {
+	if strings.Compare(name, ``) == 0 || len(name) > 32 {
 		return false
 	}
-	if name == `.` || name == `..` {
+	if strings.Compare(name, `.`) == 0 || strings.Compare(name, `..`) == 0 {
 		return false
 	}
 	for _, r := range name {

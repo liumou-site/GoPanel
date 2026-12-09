@@ -90,7 +90,7 @@ func EntranceGuard() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// 进程内自调用（AI 数据工具 / MCP）不受安全入口约束：
 		// 令牌只有面板进程自己知道，等价于「已从面板内部发起」（见 internalinvoke 包）。
-		if internalinvoke.UID(c.Request) != `` {
+		if strings.Compare(internalinvoke.UID(c.Request), ``) != 0 {
 			c.Next()
 			return
 		}
@@ -103,7 +103,7 @@ func EntranceGuard() gin.HandlerFunc {
 			return
 		}
 		want := safeentry.SafeEntry.Path()
-		if want == `` {
+		if strings.Compare(want, ``) == 0 {
 			c.Next()
 			return
 		}
@@ -117,7 +117,7 @@ func EntranceGuard() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		if entranceFromRequest(c) != want {
+		if strings.Compare(entranceFromRequest(c), want) != 0 {
 			// 只记「以什么形式携带」，不记入口内容：安全入口是进面板的唯一口令
 			// 路径，把请求里带的明文写进日志文件等于让口令落到磁盘上。
 			reason := fmt.Sprintf(`安全入口校验失败：请求%s`, entranceCarrier(c))
@@ -133,7 +133,7 @@ func EntranceGuard() gin.HandlerFunc {
 
 // entranceCarrier 描述请求以何种形式携带安全入口（只回形式，不回内容）。
 func entranceCarrier(c *gin.Context) string {
-	if c.GetHeader(auth.EntranceHeaderName) != `` {
+	if strings.Compare(c.GetHeader(auth.EntranceHeaderName), ``) != 0 {
 		return `携带了 ` + auth.EntranceHeaderName + ` 请求头`
 	}
 	if _, err := c.Cookie(auth.EntranceCookieName); err == nil {
@@ -144,13 +144,13 @@ func entranceCarrier(c *gin.Context) string {
 
 // entranceFromRequest 从请求头 / Cookie 读取安全入口路径（base64 解码）。
 func entranceFromRequest(c *gin.Context) string {
-	if h := c.GetHeader(auth.EntranceHeaderName); h != `` {
+	if h := c.GetHeader(auth.EntranceHeaderName); strings.Compare(h, ``) != 0 {
 		if b, err := base64.StdEncoding.DecodeString(h); err == nil {
 			return string(b)
 		}
 		return h
 	}
-	if cookie, err := c.Cookie(auth.EntranceCookieName); err == nil && cookie != `` {
+	if cookie, err := c.Cookie(auth.EntranceCookieName); err == nil && strings.Compare(cookie, ``) != 0 {
 		if b, err := base64.StdEncoding.DecodeString(cookie); err == nil {
 			return string(b)
 		}

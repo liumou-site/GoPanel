@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -50,7 +51,7 @@ func TestAuthzRejectsUnauthenticatedAndUnknownResource(t *testing.T) {
 	var gotRoles []string
 	r := gin.New()
 	setUser := func(c *gin.Context) {
-		if v := c.GetHeader(`X-Test-User`); v != `` {
+		if v := c.GetHeader(`X-Test-User`); strings.Compare(v, ``) != 0 {
 			c.Set(middleware.CtxUserID, v)
 		}
 	}
@@ -76,7 +77,7 @@ func TestAuthzRejectsUnauthenticatedAndUnknownResource(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
-			if tc.user != `` {
+			if strings.Compare(tc.user, ``) != 0 {
 				req.Header.Set(`X-Test-User`, tc.user)
 			}
 			rec := httptest.NewRecorder()
@@ -95,7 +96,7 @@ func TestAuthzRejectsUnauthenticatedAndUnknownResource(t *testing.T) {
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("状态码 = %d, want %d: %s", rec.Code, http.StatusNoContent, rec.Body.String())
 		}
-		if len(gotRoles) != 1 || gotRoles[0] != rbacrepo.AdminRoleName {
+		if len(gotRoles) != 1 || strings.Compare(gotRoles[0], rbacrepo.AdminRoleName) != 0 {
 			t.Fatalf("上下文角色 = %v, want [%s]", gotRoles, rbacrepo.AdminRoleName)
 		}
 	})

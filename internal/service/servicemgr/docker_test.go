@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -38,16 +39,16 @@ func TestPathWithinMount(t *testing.T) {
 func TestMapToHostPathBind(t *testing.T) {
 	mounts := []container.MountPoint{mp(mount.TypeBind, `/srv/nginx`, `/etc/nginx`)}
 	host, via := mapToHostPath(`/etc/nginx/nginx.conf`, mounts)
-	if host != `/srv/nginx/nginx.conf` || via != `bind` {
+	if strings.Compare(host, `/srv/nginx/nginx.conf`) != 0 || strings.Compare(via, `bind`) != 0 {
 		t.Fatalf("bind 映射不符: host=%s via=%s", host, via)
 	}
 	// 容器内路径与挂载点重合 → 直接返回宿主机源目录
 	host, _ = mapToHostPath(`/etc/nginx`, mounts)
-	if host != `/srv/nginx` {
+	if strings.Compare(host, `/srv/nginx`) != 0 {
 		t.Fatalf("挂载点自身映射不符: %s", host)
 	}
 	// 未覆盖的路径返回空
-	if host, via = mapToHostPath(`/var/log`, mounts); host != `` || via != `` {
+	if host, via = mapToHostPath(`/var/log`, mounts); strings.Compare(host, ``) != 0 || strings.Compare(via, ``) != 0 {
 		t.Fatalf("未覆盖路径应返回空: %s %s", host, via)
 	}
 }
@@ -59,25 +60,25 @@ func TestMapToHostPathVolumeAndNesting(t *testing.T) {
 		mp(mount.TypeBind, `/srv/app/conf`, `/app/conf`),
 	}
 	host, via := mapToHostPath(`/app/conf/nginx.conf`, mounts)
-	if host != `/srv/app/conf/nginx.conf` || via != `bind` {
+	if strings.Compare(host, `/srv/app/conf/nginx.conf`) != 0 || strings.Compare(via, `bind`) != 0 {
 		t.Fatalf("嵌套挂载应取最长匹配: %s %s", host, via)
 	}
 	host, via = mapToHostPath(`/app/data.db`, mounts)
-	if host != `/var/lib/docker/vols/app/data.db` || via != `volume` {
+	if strings.Compare(host, `/var/lib/docker/vols/app/data.db`) != 0 || strings.Compare(via, `volume`) != 0 {
 		t.Fatalf("volume 映射不符: %s %s", host, via)
 	}
 	// 非 bind/volume 类型（tmpfs 等）不参与映射
 	host, _ = mapToHostPath(`/run/x`, []container.MountPoint{mp(mount.TypeTmpfs, `/tmpfs`, `/run`)})
-	if host != `` {
+	if strings.Compare(host, ``) != 0 {
 		t.Fatalf("tmpfs 不应参与映射: %s", host)
 	}
 }
 
 func TestContainerNameOf(t *testing.T) {
-	if got := containerNameOf(&container.Summary{Names: []string{`/web-1`}}); got != `web-1` {
+	if got := containerNameOf(&container.Summary{Names: []string{`/web-1`}}); strings.Compare(got, `web-1`) != 0 {
 		t.Fatalf("应去掉 / 前缀: %q", got)
 	}
-	if got := containerNameOf(&container.Summary{}); got != `` {
+	if got := containerNameOf(&container.Summary{}); strings.Compare(got, ``) != 0 {
 		t.Fatalf("无名称应返回空: %q", got)
 	}
 }
@@ -86,12 +87,12 @@ func TestContainerInfoOf(t *testing.T) {
 	c := makeSummary(`abc`, `nginx:1.25`, `running`, true)
 	c.Mounts = []container.MountPoint{mp(mount.TypeBind, `/srv/x`, `/etc/x`)}
 	info := containerInfoOf(&c)
-	if info.ID != `abc` || info.Name != `abc` || info.Image != `nginx:1.25` ||
-		info.State != `running` || !info.HostNetwork {
+	if strings.Compare(info.ID, `abc`) != 0 || strings.Compare(info.Name, `abc`) != 0 || strings.Compare(info.Image, `nginx:1.25`) != 0 ||
+		strings.Compare(info.State, `running`) != 0 || !info.HostNetwork {
 		t.Fatalf("容器信息组装不符: %+v", info)
 	}
-	if len(info.Mounts) != 1 || info.Mounts[0].Type != `bind` ||
-		info.Mounts[0].Source != `/srv/x` || info.Mounts[0].Destination != `/etc/x` || !info.Mounts[0].RW {
+	if len(info.Mounts) != 1 || strings.Compare(info.Mounts[0].Type, `bind`) != 0 ||
+		strings.Compare(info.Mounts[0].Source, `/srv/x`) != 0 || strings.Compare(info.Mounts[0].Destination, `/etc/x`) != 0 || !info.Mounts[0].RW {
 		t.Fatalf("挂载信息组装不符: %+v", info.Mounts)
 	}
 }
@@ -122,7 +123,7 @@ func TestExtractRegularFile(t *testing.T) {
 		{Name: `etc/nginx.conf`, Typeflag: tar.TypeReg, Size: int64(len(`conf-body`))},
 	}, `conf-body`)
 	got, err := extractRegularFile(bytes.NewReader(data))
-	if err != nil || string(got) != `conf-body` {
+	if err != nil || strings.Compare(string(got), `conf-body`) != 0 {
 		t.Fatalf("应提取首个普通文件内容: %s err=%v", got, err)
 	}
 	// 无普通文件 → 报错

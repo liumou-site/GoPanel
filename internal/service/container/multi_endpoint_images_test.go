@@ -3,6 +3,7 @@ package container
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/moby/moby/api/types/image"
@@ -36,17 +37,17 @@ func TestListImagesAggregated(t *testing.T) {
 		t.Fatalf("应合并 2+1 个镜像，实际 %d（%+v）", len(rows), rows)
 	}
 	for i := 0; i < 2; i++ {
-		if rows[i].Engine != `docker` || rows[i].Owner != `root` || rows[i].Endpoint == `` {
+		if strings.Compare(rows[i].Engine, `docker`) != 0 || strings.Compare(rows[i].Owner, `root`) != 0 || strings.Compare(rows[i].Endpoint, ``) == 0 {
 			t.Errorf("默认引擎镜像归属异常: %+v", rows[i])
 		}
 	}
 	last := rows[2]
-	if last.ID != `sha256:b03` || last.Engine != `podman` || last.Owner != `testuser` || last.Endpoint == `` {
+	if strings.Compare(last.ID, `sha256:b03`) != 0 || strings.Compare(last.Engine, `podman`) != 0 || strings.Compare(last.Owner, `testuser`) != 0 || strings.Compare(last.Endpoint, ``) == 0 {
 		t.Errorf("用户引擎镜像归属异常: %+v", last)
 	}
 
 	filtered, err := (&Service{}).ListImagesAggregated(``, ``, ``, `podman`)
-	if err != nil || len(filtered) != 1 || filtered[0].Engine != `podman` {
+	if err != nil || len(filtered) != 1 || strings.Compare(filtered[0].Engine, `podman`) != 0 {
 		t.Errorf("按引擎筛选异常: %v %+v", err, filtered)
 	}
 }
@@ -74,7 +75,7 @@ func TestFilterRuntimeTargetsByVisibleEngines(t *testing.T) {
 		{Endpoint: `unix:///podman.sock`, Kind: `podman`},
 	}
 	got := filterRuntimeTargetsByVisible(targets, []string{`kiri`, `podman`})
-	if len(got) != 2 || got[0].Kind != `kiri` || got[1].Kind != `podman` {
+	if len(got) != 2 || strings.Compare(got[0].Kind, `kiri`) != 0 || strings.Compare(got[1].Kind, `podman`) != 0 {
 		t.Errorf("默认显示引擎筛选异常: %+v", got)
 	}
 	if got := filterRuntimeTargetsByVisible(targets, nil); len(got) != 3 {
@@ -89,7 +90,7 @@ func TestFilterRuntimeTargetsByExplicitEngine(t *testing.T) {
 		{Endpoint: `unix:///podman2.sock`, Kind: `podman`},
 	}
 	got := filterRuntimeTargetsForDisplay(targets, `podman`)
-	if len(got) != 2 || got[0].Endpoint != `unix:///podman.sock` {
+	if len(got) != 2 || strings.Compare(got[0].Endpoint, `unix:///podman.sock`) != 0 {
 		t.Errorf("显式引擎筛选异常: %+v", got)
 	}
 	if got := filterRuntimeTargetsForDisplay(targets, `kiri`); len(got) != 0 {

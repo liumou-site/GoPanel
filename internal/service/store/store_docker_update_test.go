@@ -3,6 +3,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,13 +29,13 @@ func TestStoreUpgradeInfoDockerSkipsTagComparison(t *testing.T) {
 	}
 	s := &StoreService{}
 	info := s.storeUpgradeInfoFor(storeUpgradeInfoParams{App: app, Spec: mustParseStoreSpec(t, app.Spec), Installed: installed, CurrentVersion: installed.Version})
-	if info.Mode != `image` {
+	if strings.Compare(info.Mode, `image`) != 0 {
 		t.Fatalf(`Docker 应用应使用镜像判定，实际 %q`, info.Mode)
 	}
 	if info.Upgradable {
 		t.Fatalf(`Docker 应用不应因平台出现新 tag 而判定可升级: %+v`, info)
 	}
-	if info.TargetTag != `` {
+	if strings.Compare(info.TargetTag, ``) != 0 {
 		t.Fatalf(`Docker 应用不应产生目标 tag，实际 %q`, info.TargetTag)
 	}
 	// 等后台探测结束，避免测试进程残留 goroutine（goleak 会判定失败）

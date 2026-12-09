@@ -26,7 +26,7 @@ func withDNSAccountLoader(t *testing.T, fn func(string) (*dnsaccountdata.Account
 // TestCheckDNSAccountEmpty 未选账号时给出专用码，文案指明去哪儿选。
 func TestCheckDNSAccountEmpty(t *testing.T) {
 	err := checkDNSAccount(``)
-	if got := berrors.CodeOf(err); got != berrors.CodeCertDNSAccountRequired {
+	if got := berrors.CodeOf(err); strings.Compare(string(got), string(berrors.CodeCertDNSAccountRequired)) != 0 {
 		t.Fatalf(`错误码 = %q`, got)
 	}
 	if !strings.Contains(err.Error(), `DNS 账号`) {
@@ -40,7 +40,7 @@ func TestCheckDNSAccountNotFound(t *testing.T) {
 		return nil, errors.New(`DNS 账号不存在`)
 	})
 	err := checkDNSAccount(`0192d3e4-0000-7000-8000-000000000001`)
-	if got := berrors.CodeOf(err); got != berrors.CodeCertDNSAccountNotFound {
+	if got := berrors.CodeOf(err); strings.Compare(string(got), string(berrors.CodeCertDNSAccountNotFound)) != 0 {
 		t.Fatalf(`错误码 = %q`, got)
 	}
 	if !strings.Contains(err.Error(), `重新选择`) {
@@ -62,7 +62,7 @@ func TestCheckDNSAccountDisabled(t *testing.T) {
 		return &dnsaccountdata.Account{Name: `aliyun-main`, Enabled: `off`}, nil
 	})
 	err := checkDNSAccount(`some-uuid`)
-	if got := berrors.CodeOf(err); got != berrors.CodeCertDNSAccountDisabled {
+	if got := berrors.CodeOf(err); strings.Compare(string(got), string(berrors.CodeCertDNSAccountDisabled)) != 0 {
 		t.Fatalf(`错误码 = %q`, got)
 	}
 	if !strings.Contains(err.Error(), `aliyun-main`) || !strings.Contains(err.Error(), `启用`) {

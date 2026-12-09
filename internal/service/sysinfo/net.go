@@ -1,6 +1,9 @@
 package sysinfo
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // 网速差值窗口。
 //
@@ -169,7 +172,7 @@ func parseNetCounters(lines []string) []netCounter {
 			continue
 		}
 		name = trimLabel(name)
-		if name == `lo` || name == `` {
+		if strings.Compare(name, `lo`) == 0 || strings.Compare(name, ``) == 0 {
 			continue
 		}
 		fields := splitFields(rest)
@@ -205,7 +208,7 @@ func processCount() int {
 
 // isNumeric 判断字符串是否全为数字（进程目录名形态）
 func isNumeric(s string) bool {
-	if s == `` {
+	if strings.Compare(s, ``) == 0 {
 		return false
 	}
 	for _, r := range s {

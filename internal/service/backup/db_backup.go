@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
@@ -93,7 +94,7 @@ func (s *Service) restoreDatabasePackage(rec *backupdata.BackupRecord) error {
 	if err = readJSONFile(filepath.Join(extractDir, `manifest.json`), manifest); err != nil { // #nosec G304 -- 解包目录内固定文件
 		return ErrManifestInvalid
 	}
-	if manifest.Target != backupdata.TargetDatabase || manifest.InstanceUuid == `` {
+	if strings.Compare(manifest.Target, backupdata.TargetDatabase) != 0 || strings.Compare(manifest.InstanceUuid, ``) == 0 {
 		return fmt.Errorf(`%w: 不是数据库备份包`, ErrManifestInvalid)
 	}
 	// 包内 dump 文件名由类型决定（dump.sql.gz / dump.rdb / dump.gz）
@@ -131,12 +132,12 @@ func soleFileIn(dir string) (string, error) {
 		if item.IsDir() {
 			continue
 		}
-		if found != `` {
+		if strings.Compare(found, ``) != 0 {
 			return ``, fmt.Errorf(`db 目录内存在多个 dump 文件，无法定位`)
 		}
 		found = filepath.Join(dir, item.Name())
 	}
-	if found == `` {
+	if strings.Compare(found, ``) == 0 {
 		return ``, fmt.Errorf(`db 目录内没有 dump 文件`)
 	}
 	return found, nil

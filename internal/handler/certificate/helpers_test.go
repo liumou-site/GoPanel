@@ -3,6 +3,7 @@ package certificate
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
@@ -51,17 +52,17 @@ func TestCertError(t *testing.T) {
 		{sslsvc.ErrInvalidInput, "参数不合法（名称与至少一个域名必填，密钥位数支持 2048/3072/4096）"},
 	}
 	for _, tc := range cases {
-		if got := certError(tc.err); got != tc.want {
+		if got := certError(tc.err); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("certError(%v) = %q，期望 %q", tc.err, got, tc.want)
 		}
 	}
 	// errors.Is 包装后仍应命中映射
 	wrapped := errors.Join(errors.New("ctx"), sslsvc.ErrNotFound)
-	if got := certError(wrapped); got != "证书不存在，请刷新后重试" {
+	if got := certError(wrapped); strings.Compare(got, "证书不存在，请刷新后重试") != 0 {
 		t.Errorf("包装错误应命中映射，实际 %q", got)
 	}
 	plain := errors.New("原始错误")
-	if got := certError(plain); got != plain.Error() {
+	if got := certError(plain); strings.Compare(got, plain.Error()) != 0 {
 		t.Errorf("未知错误应透传原文，实际 %q", got)
 	}
 }

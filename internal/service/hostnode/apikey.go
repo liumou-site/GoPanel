@@ -37,11 +37,11 @@ type TunnelIdentity struct {
 // 攻击者用隧道端点枚举节点 UUID。
 func (s *Service) TunnelIdentify(apiKey string) (*TunnelIdentity, error) {
 	apiKey = strings.TrimSpace(apiKey)
-	if apiKey == `` {
+	if strings.Compare(apiKey, ``) == 0 {
 		return nil, berrors.ErrUnauthorized
 	}
 	uuid := hostnodedata.ParseAPIKeyNode(apiKey)
-	if uuid == `` {
+	if strings.Compare(uuid, ``) == 0 {
 		return nil, berrors.ErrUnauthorized
 	}
 	node, err := s.loadEntity(uuid)
@@ -49,7 +49,7 @@ func (s *Service) TunnelIdentify(apiKey string) (*TunnelIdentity, error) {
 		return nil, berrors.ErrUnauthorized
 	}
 	want, err := DecryptAPIKey(node.ApiKey)
-	if err != nil || want == `` {
+	if err != nil || strings.Compare(want, ``) == 0 {
 		return nil, berrors.ErrUnauthorized
 	}
 	if subtle.ConstantTimeCompare([]byte(want), []byte(apiKey)) != 1 {
@@ -67,7 +67,7 @@ const (
 // 随机源不可用时返回空串，由调用方按错误处理——绝不用时间戳等可预测值兜底。
 func newAPIKey(nodeUuid string) string {
 	nodeUuid = strings.TrimSpace(nodeUuid)
-	if nodeUuid == `` {
+	if strings.Compare(nodeUuid, ``) == 0 {
 		return ``
 	}
 	buf := make([]byte, apiKeyBytes)

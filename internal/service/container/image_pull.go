@@ -76,7 +76,7 @@ func (s *Service) pullViaMirrorP(p pullViaMirrorParams) (retErr error) {
 	requested := strings.TrimSpace(p.mirror)
 	// 凭据必须按真正执行拉取的引擎匹配：绑定引擎的仓库只对绑定端点生效，
 	// 未绑定的只对默认引擎生效。cli.DaemonHost 是本次拉取的权威端点。
-	if strings.TrimSpace(p.endpoint) == `` {
+	if strings.Compare(strings.TrimSpace(p.endpoint), ``) == 0 {
 		p.endpoint = strings.TrimSpace(p.cli.DaemonHost())
 	}
 	// 先按镜像 host 找面板托管的仓库凭据，并在真正拉取前调用 daemon
@@ -102,8 +102,8 @@ func (s *Service) pullViaMirrorP(p pullViaMirrorParams) (retErr error) {
 	} else if host, ok := registryHostForImage(p.image); ok && !isDockerHubHost(host) {
 		p.runner.Logf(`未找到镜像仓库 %s 的有效凭据，按匿名方式拉取；私有镜像请先在「镜像仓库」添加凭据`, host)
 	}
-	explicit := requested != `` && requested != mirrorOverrideDirect
-	if requested == mirrorOverrideDirect {
+	explicit := strings.Compare(requested, ``) != 0 && strings.Compare(requested, mirrorOverrideDirect) != 0
+	if strings.Compare(requested, mirrorOverrideDirect) == 0 {
 		return pullImageWithProgress(p.ctx, p.cli, pullTarget{image: p.image, registryAuth: registryAuthForRef(p.auth, p.image)}, p.runner)
 	}
 	exists, err := imageExists(p.ctx, p.cli, p.image)
@@ -126,7 +126,7 @@ func (s *Service) pullViaMirrorP(p pullViaMirrorParams) (retErr error) {
 				auth: p.auth,
 			}
 			// 默认并行竞速；用户可在镜像加速卡片切换为串行兜底
-			if containersvc.PullStrategyGet().Strategy == containersvc.PullStrategySerial {
+			if strings.Compare(containersvc.PullStrategyGet().Strategy, containersvc.PullStrategySerial) == 0 {
 				return pullViaMirrorSerial(params)
 			}
 			return pullViaMirrorRace(params)
@@ -136,7 +136,7 @@ func (s *Service) pullViaMirrorP(p pullViaMirrorParams) (retErr error) {
 		}
 		mirror = candidates[0]
 	}
-	if mirror == `` {
+	if strings.Compare(mirror, ``) == 0 {
 		return pullImageWithProgress(p.ctx, p.cli, pullTarget{image: p.image, registryAuth: registryAuthForRef(p.auth, p.image)}, p.runner)
 	}
 	mirrored, ok := mirrorImageRef(mirror, p.image)

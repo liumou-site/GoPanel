@@ -6,6 +6,7 @@ package servicemgr
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
@@ -75,15 +76,15 @@ func TestParseNativeSitesFollowsIncludes(t *testing.T) {
 		t.Fatalf("应解析出 1 个站点，得到 %d", len(sites))
 	}
 	site := sites[0]
-	if len(site.Domains) != 1 || site.Domains[0] != `harness.dev.liumou.site` {
+	if len(site.Domains) != 1 || strings.Compare(site.Domains[0], `harness.dev.liumou.site`) != 0 {
 		t.Errorf("域名解析错误: %v", site.Domains)
 	}
 	// 关键断言：include 片段里的 proxy_pass 后端被合并进站点（否则 1Panel
 	// 反代站会被误判为静态站且丢失后端）
-	if len(site.Upstreams) != 1 || site.Upstreams[0] != `127.0.0.1:3080` {
+	if len(site.Upstreams) != 1 || strings.Compare(site.Upstreams[0], `127.0.0.1:3080`) != 0 {
 		t.Errorf("应合并 include 片段中的反代后端，得到 %v", site.Upstreams)
 	}
-	if len(site.Roots) != 1 || site.Roots[0] != `/www/sites/harness.dev.liumou.site/index` {
+	if len(site.Roots) != 1 || strings.Compare(site.Roots[0], `/www/sites/harness.dev.liumou.site/index`) != 0 {
 		t.Errorf("站点根目录解析错误: %v", site.Roots)
 	}
 }
@@ -110,7 +111,7 @@ func TestParseDockerSitesFollowsIncludes(t *testing.T) {
 		t.Fatalf("应解析出 1 个站点，得到 %d", len(sites))
 	}
 	// 片段模式 /www/sites/.../proxy/*.conf 经挂载映射到宿主机后读取
-	if len(sites[0].Upstreams) != 1 || sites[0].Upstreams[0] != `127.0.0.1:3080` {
+	if len(sites[0].Upstreams) != 1 || strings.Compare(sites[0].Upstreams[0], `127.0.0.1:3080`) != 0 {
 		t.Errorf("容器模式应经挂载映射读取 include 片段，得到 %v", sites[0].Upstreams)
 	}
 }
@@ -125,7 +126,7 @@ func TestNginxServerSnippetsIgnoresNonSiteIncludes(t *testing.T) {
     include /www/sites/a.com/proxy/*.conf;
 }`
 	read := func(source, pattern string) []nginxSnippet {
-		if pattern != `/www/sites/a.com/proxy/*.conf` {
+		if strings.Compare(pattern, `/www/sites/a.com/proxy/*.conf`) != 0 {
 			t.Errorf("不应跟随非站点片段 include: %q", pattern)
 		}
 		return []nginxSnippet{{path: pattern, content: `location / { proxy_pass http://127.0.0.1:80; }`}}

@@ -3,6 +3,7 @@ package route
 
 import (
 	"strconv"
+	"strings"
 )
 
 // itoa 整数转字符串（避免 `strconv` 在各调用点重复 import）。
@@ -16,7 +17,7 @@ func parseHexUint(s string) (uint64, error) {
 
 // trimHexPrefix 去掉 0x / 0X 前缀。
 func trimHexPrefix(s string) string {
-	if len(s) > 2 && (s[:2] == `0x` || s[:2] == `0X`) {
+	if len(s) > 2 && (strings.Compare(s[:2], `0x`) == 0 || strings.Compare(s[:2], `0X`) == 0) {
 		return s[2:]
 	}
 	return s

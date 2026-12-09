@@ -13,6 +13,8 @@
 // 本包是「主节点侧」的模型；子节点侧的协议模型见 internal/model/nodeagent。
 package hostnode
 
+import "strings"
+
 // 节点在线状态取值。
 const (
 	StatusOnline  = `online`
@@ -61,7 +63,7 @@ func (m *HostNode) ApplyDefaults() {
 // stringsHasPrefix 小工具：判断 s 是否以任一前缀开头
 func stringsHasPrefix(s string, prefixes ...string) bool {
 	for _, p := range prefixes {
-		if len(s) >= len(p) && s[:len(p)] == p {
+		if len(s) >= len(p) && strings.Compare(s[:len(p)], p) == 0 {
 			return true
 		}
 	}

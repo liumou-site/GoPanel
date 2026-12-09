@@ -140,7 +140,7 @@ func scanHwmonSensors(hwmonDir string) []tempSensor {
 				continue
 			}
 			label := readSysFile(filepath.Join(dir, `temp`+strconv.Itoa(i)+`_label`))
-			if label == `` {
+			if strings.Compare(label, ``) == 0 {
 				label = chip
 			}
 			sensors = append(sensors, tempSensor{chip: chip, label: label, celsius: celsius, device: device})
@@ -179,7 +179,7 @@ func scanThermalZones(thermalDir string) []tempSensor {
 // readMillidegrees 读取 sysfs 毫摄氏度文件并换算为摄氏度。
 func readMillidegrees(path string) (float64, bool) {
 	raw := readSysFile(path)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return 0, false
 	}
 	value, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
@@ -194,7 +194,7 @@ func pickCPUTemp(sensors []tempSensor) *TempSensor {
 	for _, keyword := range cpuTempPriority {
 		for _, sn := range sensors {
 			if strings.Contains(strings.ToLower(sn.label), keyword) ||
-				(sn.label == sn.chip && strings.Contains(sn.chip, keyword)) {
+				(strings.Compare(sn.label, sn.chip) == 0 && strings.Contains(sn.chip, keyword)) {
 				return &TempSensor{Label: displayTempLabel(sn.label, sn.device), Celsius: sn.celsius}
 			}
 		}
@@ -222,10 +222,10 @@ func pickMemoryTemps(sensors []tempSensor) []*TempSensor {
 func pickDiskTemps(sensors []tempSensor) []*DiskTemp {
 	var out []*DiskTemp
 	for _, sn := range sensors {
-		if sn.chip != `nvme` && sn.chip != `drivetemp` {
+		if strings.Compare(sn.chip, `nvme`) != 0 && strings.Compare(sn.chip, `drivetemp`) != 0 {
 			continue
 		}
-		if sn.device == `` {
+		if strings.Compare(sn.device, ``) == 0 {
 			continue
 		}
 		out = append(out, &DiskTemp{Device: sn.device, Celsius: sn.celsius, Source: `hwmon`})
@@ -246,7 +246,7 @@ func matchAnyKeyword(sn tempSensor, keywords []string) bool {
 // displayTempLabel 组合展示标签（有设备名时附加以便区分多块盘）
 func displayTempLabel(label, device string) string {
 	label = strings.TrimSpace(label)
-	if device != `` && !strings.EqualFold(label, device) {
+	if strings.Compare(device, ``) != 0 && !strings.EqualFold(label, device) {
 		return device + ` ` + label
 	}
 	return label

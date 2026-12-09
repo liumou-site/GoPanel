@@ -37,7 +37,7 @@ func resolveStoreFirewallPorts(ports []StoreApplyPort, vars map[string]string) [
 			continue
 		}
 		protocol := strings.ToLower(strings.TrimSpace(item.Protocol))
-		if protocol != `udp` {
+		if !strings.EqualFold(protocol, `udp`) {
 			protocol = `tcp`
 		}
 		key := fmt.Sprintf(`%d/%s`, port, protocol)
@@ -60,7 +60,7 @@ func (s *StoreService) openStorePortsFirewall(ports []storeFirewallPort) string 
 	if statusErr != nil {
 		return fmt.Sprintf(`跳过防火墙放行：状态探测失败（%v）`, statusErr)
 	}
-	if status.Backend == `` || !status.Enabled || !status.Supported {
+	if strings.Compare(status.Backend, ``) == 0 || !status.Enabled || !status.Supported {
 		return fmt.Sprintf(`跳过防火墙放行：当前防火墙（%s）未启用或不支持规则管理`,
 			orStoreFirewallBackend(status.Backend))
 	}
@@ -98,7 +98,7 @@ func storeFirewallPortsText(ports []storeFirewallPort) string {
 
 // orStoreFirewallBackend 空实现名时的展示占位
 func orStoreFirewallBackend(backend string) string {
-	if strings.TrimSpace(backend) == `` {
+	if strings.Compare(strings.TrimSpace(backend), ``) == 0 {
 		return `无可用实现`
 	}
 	return backend

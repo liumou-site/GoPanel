@@ -7,6 +7,7 @@ package database
 
 import (
 	"errors"
+	"strings"
 
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
@@ -220,7 +221,7 @@ func (h *Handler) Delete(c *gin.Context) {
 	if !ok {
 		return
 	}
-	req := &database.DatabaseDelete{Uuid: uuid, ForceDelete: c.Query("force") == "true"}
+	req := &database.DatabaseDelete{Uuid: uuid, ForceDelete: strings.EqualFold(c.Query("force"), "true")}
 	if err := h.svc.Delete(req); err != nil {
 		if errors.Is(err, dbservice.ErrNotFound) {
 			response.NotFound(c, "实例不存在")

@@ -38,12 +38,12 @@ func credentialsFromContainer(dbType string, c container.InspectResponse) contai
 	cred := credFromEnv(dbType, env)
 
 	// 2. 启动命令参数兜底（如 Redis --requirepass）
-	if cred.Password == `` {
+	if strings.Compare(cred.Password, ``) == 0 {
 		cred.merge(credFromArgs(dbType, c.Config.Cmd))
 	}
 
 	// 3. 1Panel .env 兜底
-	if cred.Password == `` {
+	if strings.Compare(cred.Password, ``) == 0 {
 		cred.merge(credFromPanelEnv(dbType, c.Mounts))
 	}
 	return cred
@@ -51,13 +51,13 @@ func credentialsFromContainer(dbType string, c container.InspectResponse) contai
 
 // merge 以「空字段才补」方式合并，不覆盖已有值。
 func (c *containerCredentials) merge(other containerCredentials) {
-	if c.Username == `` {
+	if strings.Compare(c.Username, ``) == 0 {
 		c.Username = other.Username
 	}
-	if c.Password == `` {
+	if strings.Compare(c.Password, ``) == 0 {
 		c.Password = other.Password
 	}
-	if c.InitialDB == `` {
+	if strings.Compare(c.InitialDB, ``) == 0 {
 		c.InitialDB = other.InitialDB
 	}
 }
@@ -68,19 +68,19 @@ func credFromEnv(dbType string, env map[string]string) containerCredentials {
 	case `mysql`, `mariadb`:
 		// 官方 MySQL / MariaDB 镜像的 root 密码变量名不同
 		pwd := env[`mysql_root_password`]
-		if pwd == `` {
+		if strings.Compare(pwd, ``) == 0 {
 			pwd = env[`mariadb_root_password`]
 		}
-		if pwd != `` {
+		if strings.Compare(pwd, ``) != 0 {
 			return containerCredentials{Username: `root`, Password: pwd}
 		}
 		// 普通初始化用户（非 root，仍可用于纳管）
 		user := env[`mysql_user`]
-		if user == `` {
+		if strings.Compare(user, ``) == 0 {
 			user = env[`mariadb_user`]
 		}
 		pwd = env[`mysql_password`]
-		if pwd == `` {
+		if strings.Compare(pwd, ``) == 0 {
 			pwd = env[`mariadb_password`]
 		}
 		return containerCredentials{Username: user, Password: pwd}
@@ -106,12 +106,12 @@ func credFromEnv(dbType string, env map[string]string) containerCredentials {
 
 // credFromArgs 从启动命令参数读取凭据（Redis --requirepass 等）。
 func credFromArgs(dbType string, args []string) containerCredentials {
-	if dbType == `redis` {
+	if strings.Compare(dbType, `redis`) == 0 {
 		for i, a := range args {
 			switch {
 			case strings.HasPrefix(a, `--requirepass=`):
 				return containerCredentials{Password: strings.TrimPrefix(a, `--requirepass=`)}
-			case a == `--requirepass` && i+1 < len(args):
+			case strings.Compare(a, `--requirepass`) == 0 && i+1 < len(args):
 				return containerCredentials{Password: args[i+1]}
 			}
 		}
@@ -139,14 +139,14 @@ func panelEnvCandidatePaths(mounts []container.MountPoint) []string {
 	seen := map[string]bool{}
 	paths := make([]string, 0, 6)
 	add := func(p string) {
-		if p == `` || p == `.` || seen[p] {
+		if strings.Compare(p, ``) == 0 || strings.Compare(p, `.`) == 0 || seen[p] {
 			return
 		}
 		seen[p] = true
 		paths = append(paths, p)
 	}
 	for _, m := range mounts {
-		if m.Type != `bind` || m.Source == `` {
+		if strings.Compare(string(m.Type), `bind`) != 0 || strings.Compare(m.Source, ``) == 0 {
 			continue
 		}
 		src := filepath.Clean(m.Source)
@@ -192,7 +192,7 @@ func parseEnvFile(content string) map[string]string {
 	out := map[string]string{}
 	for _, line := range strings.Split(content, "\n") {
 		line = strings.TrimSpace(line)
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		line = strings.TrimPrefix(line, `export `)
@@ -215,7 +215,7 @@ func parseEnvFile(content string) map[string]string {
 
 // valueOr 空值时返回默认值。
 func valueOr(v, fallback string) string {
-	if v == `` {
+	if strings.Compare(v, ``) == 0 {
 		return fallback
 	}
 	return v

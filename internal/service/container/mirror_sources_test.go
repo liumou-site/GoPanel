@@ -38,16 +38,16 @@ func TestParseMirrorSourcesPayload(t *testing.T) {
 		t.Fatalf("应解析出 2 个加速源，实际 %d", len(items))
 	}
 	first := items[0]
-	if first.Name != `毫秒镜像（免费版）` || first.URL != `https://docker.1ms.run` {
+	if strings.Compare(first.Name, `毫秒镜像（免费版）`) != 0 || strings.Compare(first.URL, `https://docker.1ms.run`) != 0 {
 		t.Errorf("名称/地址解析错误：%s %s", first.Name, first.URL)
 	}
-	if !first.Selectable || first.Official || first.Status != `online` || first.Access != `public` {
+	if !first.Selectable || first.Official || strings.Compare(first.Status, `online`) != 0 || strings.Compare(first.Access, `public`) != 0 {
 		t.Errorf("可选性/官方/状态/访问方式解析错误：%+v", first)
 	}
-	if len(first.Tags) != 1 || first.Tags[0].Name != `CloudFlare` || first.Tags[0].Color != `#F6821E` {
+	if len(first.Tags) != 1 || strings.Compare(first.Tags[0].Name, `CloudFlare`) != 0 || strings.Compare(first.Tags[0].Color, `#F6821E`) != 0 {
 		t.Errorf("标签解析错误：%+v", first.Tags)
 	}
-	if first.LastCheck != `2026-10-17 12:24:12` {
+	if strings.Compare(first.LastCheck, `2026-10-17 12:24:12`) != 0 {
 		t.Errorf("最近检测时间映射错误（应为 last_check）: %q", first.LastCheck)
 	}
 	if items[1].Official != true || items[1].Selectable {
@@ -66,7 +66,7 @@ func TestAutoMirrorSiteFrom(t *testing.T) {
 		{Name: "可用", URL: "https://docker.1ms.run/", Status: "online", Selectable: true, Access: "public"},
 		{Name: "备用", URL: "https://docker.1panel.live", Status: "online", Selectable: true, Access: "public"},
 	}
-	if got := autoMirrorSitesFrom(items, 1); len(got) != 1 || got[0] != `docker.1ms.run` {
+	if got := autoMirrorSitesFrom(items, 1); len(got) != 1 || strings.Compare(got[0], `docker.1ms.run`) != 0 {
 		t.Fatalf("应取首个公开可选源的主机段，实际 %v", got)
 	}
 	if got := autoMirrorSitesFrom(nil, 1); len(got) != 0 {
@@ -94,12 +94,12 @@ func TestAutoMirrorSitesFrom(t *testing.T) {
 		t.Fatalf("应取 3 个候选站点，实际 %v", got)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if strings.Compare(got[i], want[i]) != 0 {
 			t.Fatalf("候选站点顺序不符：%v，期望 %v", got, want)
 		}
 	}
 	// max 限制生效
-	if got := autoMirrorSitesFrom(items, 1); len(got) != 1 || got[0] != `docker.1ms.run` {
+	if got := autoMirrorSitesFrom(items, 1); len(got) != 1 || strings.Compare(got[0], `docker.1ms.run`) != 0 {
 		t.Fatalf("max=1 应只返回首个站点，实际 %v", got)
 	}
 	// 无可用源 / max 非正数：空结果
@@ -156,7 +156,7 @@ func TestParseMirrorSourcesPayloadMalformed(t *testing.T) {
 func TestParseMirrorSourcesPayloadArrayWithWhitespace(t *testing.T) {
 	body := []byte("\n\t[{\"name\":\"x\",\"url\":\"https://a.b\"}]\n")
 	items, err := parseMirrorSourcesPayload(body)
-	if err != nil || len(items) != 1 || items[0].URL != `https://a.b` {
+	if err != nil || len(items) != 1 || strings.Compare(items[0].URL, `https://a.b`) != 0 {
 		t.Fatalf("带空白的数组应解析成功，实际 items=%+v err=%v", items, err)
 	}
 }
@@ -180,7 +180,7 @@ func TestParseMirrorSourcesPayloadEmptyBody(t *testing.T) {
 // TestClipRaw 原始响应截断：短文本原样保留，长文本保留头尾并标注截断。
 func TestClipRaw(t *testing.T) {
 	short := "  [{\"name\":\"x\"}]  "
-	if got := clipRaw(short); got != `[{"name":"x"}]` {
+	if got := clipRaw(short); strings.Compare(got, `[{"name":"x"}]`) != 0 {
 		t.Fatalf("短响应应仅去空白，实际 %q", got)
 	}
 	long := "HEAD" + strings.Repeat("x", mirrorSourcesRawLimit) + "TAIL"

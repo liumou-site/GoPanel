@@ -135,5 +135,5 @@ func s3IsNotExist(err error) bool {
 		return false
 	}
 	resp := minio.ToErrorResponse(err)
-	return resp.Code == `NoSuchKey` || resp.Code == `NoSuchBucket` || resp.StatusCode == 404
+	return strings.Compare(resp.Code, `NoSuchKey`) == 0 || strings.Compare(resp.Code, `NoSuchBucket`) == 0 || resp.StatusCode == 404
 }

@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"strings"
 	"sync"
 	"testing"
 
@@ -135,7 +136,7 @@ func (f *fakeEngine) lastRequest() fakeRequest {
 // serve 分发请求：记录 → 剥离版本前缀 → 查路由表 → 未命中返回 404 错误体。
 func (f *fakeEngine) serve(w http.ResponseWriter, r *http.Request) {
 	path := versionPrefix.ReplaceAllString(r.URL.Path, `$1`)
-	if path != `/_ping` {
+	if strings.Compare(path, `/_ping`) != 0 {
 		f.mu.Lock()
 		f.requests = append(f.requests, fakeRequest{
 			Method: r.Method, Path: path, RawQuery: r.URL.RawQuery,

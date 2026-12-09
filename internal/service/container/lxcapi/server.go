@@ -115,22 +115,22 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set(`Ostype`, `linux`)
 
 	switch {
-	case path == `/_ping`:
+	case strings.Compare(path, `/_ping`) == 0:
 		w.Header().Set(`Content-Type`, `text/plain`)
 		_, _ = w.Write([]byte(`OK`))
-	case path == `/version`:
+	case strings.Compare(path, `/version`) == 0:
 		handleVersion(w)
-	case path == `/info`:
+	case strings.Compare(path, `/info`) == 0:
 		handleInfo(w, r)
-	case path == `/system/df`:
+	case strings.Compare(path, `/system/df`) == 0:
 		handleDiskUsage(w, r)
-	case path == `/auth`:
+	case strings.Compare(path, `/auth`) == 0:
 		writeDockerError(w, http.StatusNotImplemented, `LXC 适配桥不支持镜像仓库登录`)
-	case path == `/build/prune`:
+	case strings.Compare(path, `/build/prune`) == 0:
 		writeJSON(w, http.StatusOK, map[string]any{`CachesDeleted`: []string{}, `SpaceReclaimed`: 0})
-	case path == `/containers/json`:
+	case strings.Compare(path, `/containers/json`) == 0:
 		handleContainerList(w, r)
-	case path == `/containers/create`:
+	case strings.Compare(path, `/containers/create`) == 0:
 		// LXC 从模板创建属于宿主机运维动作，和 Docker 镜像创建语义不同；
 		// 面板容器创建页在 LXC 引擎下隐藏，接口明确拒绝而不是误创系统容器。
 		writeDockerError(w, http.StatusNotImplemented, `LXC 引擎不支持从 Docker 镜像创建容器，请先在宿主机用 lxc-create 创建`)
@@ -138,11 +138,11 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		handleContainerSub(w, r, strings.TrimPrefix(path, `/containers/`))
 	case strings.HasPrefix(path, `/exec/`):
 		handleExecSub(w, r, strings.TrimPrefix(path, `/exec/`))
-	case path == `/images/json`:
+	case strings.Compare(path, `/images/json`) == 0:
 		writeJSON(w, http.StatusOK, []any{})
-	case path == `/networks`:
+	case strings.Compare(path, `/networks`) == 0:
 		writeJSON(w, http.StatusOK, []any{})
-	case path == `/volumes`:
+	case strings.Compare(path, `/volumes`) == 0:
 		writeJSON(w, http.StatusOK, map[string]any{`Volumes`: []any{}, `Warnings`: []string{}})
 	case strings.HasPrefix(path, `/images/`), strings.HasPrefix(path, `/networks/`), strings.HasPrefix(path, `/volumes/`):
 		writeDockerError(w, http.StatusNotImplemented, `LXC 引擎不支持镜像 / 网络 / 卷接口`)
@@ -228,7 +228,7 @@ func countState(names []string, want string) int {
 	n := 0
 	for _, name := range names {
 		status, _, _, _ := containerState(name)
-		if status == want {
+		if strings.Compare(status, want) == 0 {
 			n++
 		}
 	}

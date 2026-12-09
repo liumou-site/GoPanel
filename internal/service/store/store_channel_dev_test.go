@@ -42,20 +42,20 @@ func TestParseStoreAppDevChannel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	if !spec.DevEnabled || spec.DevTag != `dev` {
+	if !spec.DevEnabled || strings.Compare(spec.DevTag, `dev`) != 0 {
 		t.Fatalf("开发版声明未生效: enabled=%v tag=%q", spec.DevEnabled, spec.DevTag)
 	}
 	if len(spec.Channels) != 2 {
 		t.Fatalf("应自动补充开发版渠道，实际 %+v", spec.Channels)
 	}
 	dev := ResolveStoreChannel(spec, StoreChannelDev)
-	if dev.Tag != `dev` || dev.Label != `开发版` {
+	if strings.Compare(dev.Tag, `dev`) != 0 || strings.Compare(dev.Label, `开发版`) != 0 {
 		t.Fatalf("开发版渠道不符: %+v", dev)
 	}
-	if dev.Image != ResolveStoreChannel(spec, StoreChannelStable).Image {
+	if strings.Compare(dev.Image, ResolveStoreChannel(spec, StoreChannelStable).Image) != 0 {
 		t.Fatalf("未单独声明镜像时应沿用缺省渠道模板: %+v", dev)
 	}
-	if !DefaultStoreChannel(spec).Default || DefaultStoreChannel(spec).Name != StoreChannelStable {
+	if !DefaultStoreChannel(spec).Default || strings.Compare(DefaultStoreChannel(spec).Name, StoreChannelStable) != 0 {
 		t.Fatalf("缺省渠道应仍为稳定版: %+v", DefaultStoreChannel(spec))
 	}
 }
@@ -86,7 +86,7 @@ func TestParseStoreAppDevChannelExplicit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	if dev := ResolveStoreChannel(parsed, StoreChannelDev); dev.Tag != `dev` {
+	if dev := ResolveStoreChannel(parsed, StoreChannelDev); strings.Compare(dev.Tag, `dev`) != 0 {
 		t.Fatalf("已声明的开发版渠道应补上滚动标签: %+v", dev)
 	}
 	if len(parsed.Channels) != 2 {
@@ -112,12 +112,12 @@ func TestStoreImageTagFollowsChannel(t *testing.T) {
 	vars[builtinStoreVarPrefix+`APP_VERSION`] = `v1.0.0`
 
 	ApplyStoreChannelVars(spec, StoreChannelStable, vars)
-	if vars[storeVarImageTag] != `v1.0.0` || vars[storeVarChannelImage] != `docker.cnb.cool/demo/demo:v1.0.0` {
+	if strings.Compare(vars[storeVarImageTag], `v1.0.0`) != 0 || strings.Compare(vars[storeVarChannelImage], `docker.cnb.cool/demo/demo:v1.0.0`) != 0 {
 		t.Fatalf("稳定版应跟随版本 tag: tag=%q image=%q", vars[storeVarImageTag], vars[storeVarChannelImage])
 	}
 
 	ApplyStoreChannelVars(spec, StoreChannelDev, vars)
-	if vars[storeVarImageTag] != `dev` || vars[storeVarChannelImage] != `docker.cnb.cool/demo/demo:dev` {
+	if strings.Compare(vars[storeVarImageTag], `dev`) != 0 || strings.Compare(vars[storeVarChannelImage], `docker.cnb.cool/demo/demo:dev`) != 0 {
 		t.Fatalf("开发版应跟随滚动标签: tag=%q image=%q", vars[storeVarImageTag], vars[storeVarChannelImage])
 	}
 }
@@ -131,10 +131,10 @@ func TestBuildInstallPlanDevChannel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("开发版安装计划生成失败: %v", err)
 	}
-	if plan.Vars[storeVarChannelImage] != `docker.cnb.cool/demo/demo:dev` {
+	if strings.Compare(plan.Vars[storeVarChannelImage], `docker.cnb.cool/demo/demo:dev`) != 0 {
 		t.Fatalf("开发版镜像标签未跟随滚动标签: %s", plan.Vars[storeVarChannelImage])
 	}
-	if plan.Version != `dev` {
+	if strings.Compare(plan.Version, `dev`) != 0 {
 		t.Fatalf("开发版安装记录版本应取滚动标签: %s", plan.Version)
 	}
 }

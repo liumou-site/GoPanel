@@ -22,7 +22,7 @@ var (
 // Add 校验并新增单个 IP/CIDR 条目（重复加入报错）。
 func Add(ip, remark string) error {
 	ip = strings.TrimSpace(ip)
-	if ip == `` {
+	if strings.Compare(ip, ``) == 0 {
 		return ErrInvalidIP
 	}
 	if !validIP(ip) {
@@ -33,7 +33,7 @@ func Add(ip, remark string) error {
 		return err
 	}
 	for _, e := range entries {
-		if e.IP == ip {
+		if strings.Compare(e.IP, ip) == 0 {
 			return ErrDuplicateIP
 		}
 	}
@@ -50,7 +50,7 @@ func Remove(ip string) error {
 	}
 	kept := make([]Entry, 0, len(entries))
 	for _, e := range entries {
-		if e.IP != ip {
+		if strings.Compare(e.IP, ip) != 0 {
 			kept = append(kept, e)
 		}
 	}

@@ -2,6 +2,7 @@ package ipwhitelist
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -40,7 +41,7 @@ func TestSaveLoadEntries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取失败: %v", err)
 	}
-	if len(got) != 2 || got[0].IP != "10.0.0.1" || got[1].IP != "192.168.1.0/24" {
+	if len(got) != 2 || strings.Compare(got[0].IP, "10.0.0.1") != 0 || strings.Compare(got[1].IP, "192.168.1.0/24") != 0 {
 		t.Fatalf("条目不一致: %+v", got)
 	}
 	if !IsLoaded() {

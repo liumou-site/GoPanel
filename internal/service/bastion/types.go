@@ -20,6 +20,7 @@ package bastion
 
 import (
 	"errors"
+	"strings"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 )
@@ -91,7 +92,7 @@ func (in *HostInput) rememberCredential() bool {
 
 // Validate 校验入参（不含凭据存在性，凭据由 service 结合「是否编辑」判断）
 func (in *HostInput) Validate() error {
-	if in.Name == `` || in.Host == `` || in.Username == `` {
+	if strings.Compare(in.Name, ``) == 0 || strings.Compare(in.Host, ``) == 0 || strings.Compare(in.Username, ``) == 0 {
 		return ErrInvalidInput
 	}
 	if in.Port <= 0 || in.Port > 65535 {
@@ -146,9 +147,9 @@ func NewHostView(m *bastiondata.Host) *HostView {
 		Created:            m.Created,
 		Updated:            m.Updated,
 		RememberCredential: m.IsRememberCredential(),
-		HasPassword:        m.Password != ``,
-		HasKey:             m.PrivateKey != ``,
-		HasPassphrase:      m.Passphrase != ``,
+		HasPassword:        strings.Compare(m.Password, ``) != 0,
+		HasKey:             strings.Compare(m.PrivateKey, ``) != 0,
+		HasPassphrase:      strings.Compare(m.Passphrase, ``) != 0,
 	}
 }
 

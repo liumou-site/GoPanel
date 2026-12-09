@@ -2,6 +2,7 @@ package operationlog
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -60,7 +61,7 @@ func TestOperationLogCRUD(t *testing.T) {
 	if err != nil || len(all) != 3 || page.Total != 3 {
 		t.Fatalf("全量列表异常: rows=%d total=%d err=%v", len(all), page.Total, err)
 	}
-	if all[0].Category != "login" {
+	if strings.Compare(all[0].Category, "login") != 0 {
 		t.Fatalf("列表应按 created 倒序，首条为 %s", all[0].Category)
 	}
 
@@ -119,7 +120,7 @@ func TestOperationLogDeleteBefore(t *testing.T) {
 		t.Fatalf("删除条数异常: n=%d err=%v", n, err)
 	}
 	remain, _, err = repo.List(&operationlog.ListParams{Page: 1, Size: 10})
-	if err != nil || len(remain) != 1 || remain[0].Username != "new" {
+	if err != nil || len(remain) != 1 || strings.Compare(remain[0].Username, "new") != 0 {
 		t.Fatalf("清理后应剩 1 条 new，实际 %d %v", len(remain), err)
 	}
 }
@@ -131,7 +132,7 @@ func TestEscapeLike(t *testing.T) {
 		`a\b`:      `a\\b`,
 	}
 	for in, want := range cases {
-		if got := escapeLike(in); got != want {
+		if got := escapeLike(in); strings.Compare(got, want) != 0 {
 			t.Fatalf("escapeLike(%q) = %q, want %q", in, got, want)
 		}
 	}

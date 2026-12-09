@@ -82,7 +82,7 @@ func storeSpecRegistryImages(spec *StoreAppSpec) []string {
 	seen := map[string]bool{}
 	appendImage := func(image string) {
 		image = strings.TrimSpace(image)
-		if image == `` || seen[image] {
+		if strings.Compare(image, ``) == 0 || seen[image] {
 			return
 		}
 		seen[image] = true
@@ -107,7 +107,7 @@ func storeComposeImageRefs(compose string) []string {
 		}
 		value := strings.TrimSpace(strings.TrimPrefix(trimmed, `image:`))
 		value = strings.Trim(strings.TrimSpace(value), `"'`)
-		if value != `` {
+		if strings.Compare(value, ``) != 0 {
 			out = append(out, value)
 		}
 	}
@@ -119,7 +119,7 @@ func storeComposeImageRefs(compose string) []string {
 // 单段引用补官方 library 命名空间，返回 host = docker.io。
 func storeImageRepo(image string) (host, path string, ok bool) {
 	ref := strings.Trim(strings.TrimSpace(image), `"'`)
-	if ref == `` || strings.ContainsAny(ref, `${}`) {
+	if strings.Compare(ref, ``) == 0 || strings.ContainsAny(ref, `${}`) {
 		return ``, ``, false
 	}
 	if idx := strings.Index(ref, `@`); idx >= 0 { // 去掉 digest
@@ -156,7 +156,7 @@ func storeImageRepo(image string) (host, path string, ok bool) {
 // isStoreCNBRegistryHost 是否为 CNB 制品库域名（docker.cnb.cool 及其子域）
 func isStoreCNBRegistryHost(host string) bool {
 	host = strings.ToLower(strings.TrimSpace(host))
-	return host == `docker.cnb.cool` || strings.HasSuffix(host, `.docker.cnb.cool`)
+	return strings.EqualFold(host, `docker.cnb.cool`) || strings.HasSuffix(host, `.docker.cnb.cool`)
 }
 
 // storeRegistryPackageOf 把制品库镜像路径拆成「仓库 slug + 制品名」。

@@ -16,7 +16,7 @@ func parseTabRows(out string) [][]string {
 	rows := make([][]string, 0, len(lines))
 	for _, line := range lines {
 		line = strings.TrimSuffix(line, "\r")
-		if line == `` {
+		if strings.Compare(line, ``) == 0 {
 			continue
 		}
 		rows = append(rows, strings.Split(line, "\t"))

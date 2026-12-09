@@ -15,6 +15,7 @@
 package ssh
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
@@ -53,11 +54,11 @@ type terminalAttempt struct {
 
 // MarkTerminalGatePassed 标记某会话已通过安全码校验（记录当前安全码版本）。
 func MarkTerminalGatePassed(session string) {
-	if session == `` {
+	if strings.Compare(session, ``) == 0 {
 		return
 	}
 	record, err := loadTerminalSecurity()
-	if err != nil || record.Hash == `` {
+	if err != nil || strings.Compare(record.Hash, ``) == 0 {
 		return // 没有安全码就没有「已通过」这回事
 	}
 	terminalGateState.mu.Lock()
@@ -71,11 +72,11 @@ func MarkTerminalGatePassed(session string) {
 // TerminalSecurityPassed 该会话是否可凭安全码访问终端：
 // 已设置安全码 + 会话在有效期内通过过校验 + 安全码在通过之后未被改动。
 func TerminalSecurityPassed(session string) bool {
-	if session == `` {
+	if strings.Compare(session, ``) == 0 {
 		return false
 	}
 	record, err := loadTerminalSecurity()
-	if err != nil || record.Hash == `` {
+	if err != nil || strings.Compare(record.Hash, ``) == 0 {
 		return false
 	}
 	now := time.Now().Unix()
@@ -86,7 +87,7 @@ func TerminalSecurityPassed(session string) bool {
 		return false
 	}
 	expired := now-entry.at > int64(terminalGateTTL.Seconds())
-	if expired || entry.version != record.Hash {
+	if expired || strings.Compare(entry.version, record.Hash) != 0 {
 		delete(terminalGateState.passed, session)
 		return false
 	}
@@ -103,7 +104,7 @@ func ClearTerminalGate() {
 
 // TerminalAttemptBlocked 该来源是否处于锁定状态。
 func TerminalAttemptBlocked(key string) bool {
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return false
 	}
 	now := time.Now().Unix()
@@ -137,7 +138,7 @@ func TerminalAttemptRemain(key string) int64 {
 
 // NoteTerminalAttempt 记录一次校验结果：成功清零，失败累计并在达到上限时锁定。
 func NoteTerminalAttempt(key string, success bool) {
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return
 	}
 	now := time.Now().Unix()

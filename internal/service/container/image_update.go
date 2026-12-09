@@ -85,7 +85,7 @@ func (s *Service) CheckImagesUpdateAt(endpoint string, ids []string) ([]ImageUpd
 			continue
 		}
 		tag := pickUpdateTag(img.RepoTags)
-		if tag == `` {
+		if strings.Compare(tag, ``) == 0 {
 			if pickID {
 				targets = append(targets, target{id: img.ID})
 			}
@@ -107,7 +107,7 @@ func (s *Service) CheckImagesUpdateAt(endpoint string, ids []string) ([]ImageUpd
 				results[i] = ImageUpdateCheck{ID: tg.id, Ref: tg.tag, Reason: aerr.Error(), Engine: engineTarget.Kind, Owner: engineTarget.Owner, Endpoint: engineTarget.Endpoint}
 				return
 			}
-			results[i] = checkImageUpdate(ctx, cli, imageUpdateTarget{id: tg.id, tag: tg.tag}, registryAuthForRef(auth, tg.tag))
+			results[i] = checkImageUpdate(ctx, cli, imageUpdateTarget(tg), registryAuthForRef(auth, tg.tag))
 			results[i].Engine = engineTarget.Kind
 			results[i].Owner = engineTarget.Owner
 			results[i].Endpoint = engineTarget.Endpoint
@@ -143,7 +143,7 @@ func (s *Service) CheckImageRefUpdate(ref string) (ImageUpdateCheck, error) {
 // 商店列表需要更短的批量检测窗口，不能每个镜像各等 60 秒。
 func (s *Service) CheckImageRefUpdateContext(ctx context.Context, ref string) (ImageUpdateCheck, error) {
 	ref = strings.TrimSpace(ref)
-	if ref == `` {
+	if strings.Compare(ref, ``) == 0 {
 		return ImageUpdateCheck{}, errors.New(`镜像引用为空`)
 	}
 	cli, err := s.Client()
@@ -169,7 +169,7 @@ type imageRefTarget struct {
 func checkImageRefUpdate(ctx context.Context, cli *client.Client, target imageRefTarget, registryAuth string) ImageUpdateCheck {
 	ref := target.ref
 	res := ImageUpdateCheck{Ref: ref}
-	if ref == `` {
+	if strings.Compare(ref, ``) == 0 {
 		res.Reason = `镜像引用为空，无法从仓库检测更新`
 		return res
 	}
@@ -189,7 +189,7 @@ func checkImageRefUpdate(ctx context.Context, cli *client.Client, target imageRe
 		return res
 	}
 	for _, rd := range inspect.RepoDigests {
-		if d, ok := splitRepoDigest(rd); ok && d == res.RemoteDigest {
+		if d, ok := splitRepoDigest(rd); ok && strings.Compare(d, res.RemoteDigest) == 0 {
 			res.LocalDigest = d
 			return res
 		}
@@ -206,7 +206,7 @@ func checkImageRefUpdate(ctx context.Context, cli *client.Client, target imageRe
 // pickUpdateTag 选取用于检测 / 拉取的标签（首个非 <none> 标签）。
 func pickUpdateTag(repoTags []string) string {
 	for _, t := range repoTags {
-		if t == `` || strings.HasPrefix(t, `<none>`) {
+		if strings.Compare(t, ``) == 0 || strings.HasPrefix(t, `<none>`) {
 			continue
 		}
 		return t
@@ -238,7 +238,7 @@ func countContainersOnImage(ctx context.Context, cli *client.Client, imageID str
 
 // shortImageID 镜像 ID 缩写（sha256:64 位截取前 12 位）。
 func shortImageID(id string) string {
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return ``
 	}
 	if rest, ok := strings.CutPrefix(id, `sha256:`); ok {

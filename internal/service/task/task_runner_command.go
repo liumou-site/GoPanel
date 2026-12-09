@@ -28,7 +28,7 @@ const (
 // 同一任务内重复执行同一条命令（重试、循环里的同一步骤）只记第一次。
 func (r *Runner) Command(command string) {
 	cmd := strings.TrimSpace(command)
-	if cmd == `` {
+	if strings.Compare(cmd, ``) == 0 {
 		return
 	}
 	r.mu.Lock()
@@ -40,7 +40,7 @@ func (r *Runner) Command(command string) {
 func (r *Runner) Commands() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.data.Commands == `` {
+	if strings.Compare(r.data.Commands, ``) == 0 {
 		return nil
 	}
 	return strings.Split(r.data.Commands, "\n")
@@ -50,7 +50,7 @@ func (r *Runner) Commands() []string {
 func (r *Runner) appendCommandLocked(cmd string) {
 	lines := r.commandLinesLocked()
 	for _, line := range lines {
-		if line == cmd {
+		if strings.Compare(line, cmd) == 0 {
 			return // 同一任务内同一条命令只记一次
 		}
 	}
@@ -65,7 +65,7 @@ func (r *Runner) appendCommandLocked(cmd string) {
 
 // commandLinesLocked 当前命令行列表（含任务行兜底：尾部片段里也可能有命令）
 func (r *Runner) commandLinesLocked() []string {
-	if r.data.Commands == `` {
+	if strings.Compare(r.data.Commands, ``) == 0 {
 		return nil
 	}
 	return strings.Split(r.data.Commands, "\n")

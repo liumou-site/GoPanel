@@ -3,6 +3,7 @@
 package proxy
 
 import (
+	"strings"
 	"testing"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
@@ -24,7 +25,7 @@ func TestPrepareAuthUsers(t *testing.T) {
 	if err := s.PrepareAuthUsers(m, nil); err != nil {
 		t.Fatalf("关闭授权不应报错: %v", err)
 	}
-	if m.AuthUsers != `` {
+	if strings.Compare(m.AuthUsers, ``) != 0 {
 		t.Fatal("关闭授权应清空用户列表")
 	}
 
@@ -44,7 +45,7 @@ func TestPrepareAuthUsers(t *testing.T) {
 		t.Fatalf("应有 2 个用户: %+v", users)
 	}
 	plain, err := secret.Decrypt(users[0].Password, secret.ContextProxyAuthUser)
-	if err != nil || plain != "p@ss" {
+	if err != nil || strings.Compare(plain, "p@ss") != 0 {
 		t.Fatalf("密码应可解密回明文: %q %v", plain, err)
 	}
 
@@ -59,10 +60,10 @@ func TestPrepareAuthUsers(t *testing.T) {
 		t.Fatalf("沿用旧密码合并失败: %v", err)
 	}
 	merged := next.ParseAuthUsers()
-	if len(merged) != 2 || merged[0].Username != "alice" || merged[1].Username != "carol" {
+	if len(merged) != 2 || strings.Compare(merged[0].Username, "alice") != 0 || strings.Compare(merged[1].Username, "carol") != 0 {
 		t.Fatalf("合并结果异常: %+v", merged)
 	}
-	if merged[0].Password != users[0].Password {
+	if strings.Compare(merged[0].Password, users[0].Password) != 0 {
 		t.Fatal("alice 的密文应原样沿用")
 	}
 }

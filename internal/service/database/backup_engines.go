@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
@@ -21,12 +22,12 @@ func (b *BackupService) backupMysql(item *database.Database, dbName, fileBase st
 		return ``, err
 	}
 	args := []string{`mysqldump`, `--single-transaction`, `--quick`, `--routines`, `--triggers`}
-	if dbName != `` && dbName != `*` {
+	if strings.Compare(dbName, ``) != 0 && strings.Compare(dbName, `*`) != 0 {
 		args = append(args, dbName)
 	} else {
 		args = append(args, `--all-databases`)
 	}
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		// argv 直传容器（不经 sh -c），密码经环境变量；压缩在进程内完成
 		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Cmd: args, Env: []string{`MYSQL_PWD=` + pass}})
 		if err != nil {
@@ -58,12 +59,12 @@ func (b *BackupService) backupPg(item *database.Database, dbName, fileBase strin
 		return ``, err
 	}
 	args := []string{`pg_dump`}
-	if dbName != `` && dbName != `*` {
+	if strings.Compare(dbName, ``) != 0 && strings.Compare(dbName, `*`) != 0 {
 		args = append(args, `-d`, dbName)
 	} else {
 		args = append(args, `--all-databases`)
 	}
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Cmd: args, Env: []string{`PGPASSWORD=` + pass}})
 		if err != nil {
 			return ``, err
@@ -93,7 +94,7 @@ func (b *BackupService) backupRedis(item *database.Database, fileBase string) (s
 	if err != nil {
 		return ``, err
 	}
-	if item.From != database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) != 0 {
 		return ``, fmt.Errorf(`远程 Redis 备份暂不支持，请在本机容器实例上操作`)
 	}
 	executor, err := redisExecFrom(item)
@@ -128,15 +129,15 @@ func (b *BackupService) backupMongo(item *database.Database, dbName, fileBase st
 		return ``, err
 	}
 	host := item.Address
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		host = `127.0.0.1`
 	}
 	args := []string{`mongodump`}
-	if dbName != `` && dbName != `*` {
+	if strings.Compare(dbName, ``) != 0 && strings.Compare(dbName, `*`) != 0 {
 		args = append(args, `-d`, dbName)
 	}
 	args = append(args, `--archive`, `--gzip`)
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		// 配置文件随 tar 复制进容器（0600），用完即删
 		const cfgPath = `/tmp/gopanel_mongo_cfg.json`
 		if err := copyToContainer(item.Address, cfgPath, mongoConfigData(item.Username, pass, host, item.Port)); err != nil {

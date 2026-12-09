@@ -117,7 +117,7 @@ func TestBridgeCoreRoutes(t *testing.T) {
 		} `json:"Ports"`
 	}
 	getJSON(t, srv.URL+`/v1.57/containers/json?all=1`, &containers)
-	if len(containers) != 1 || containers[0].ID != `c1` || containers[0].State != `running` {
+	if len(containers) != 1 || strings.Compare(containers[0].ID, `c1`) != 0 || strings.Compare(containers[0].State, `running`) != 0 {
 		t.Fatalf("容器列表异常: %+v", containers)
 	}
 	if len(containers[0].Ports) != 1 || containers[0].Ports[0].PublicPort != 8081 {
@@ -130,7 +130,7 @@ func TestBridgeCoreRoutes(t *testing.T) {
 		Size     int64    `json:"Size"`
 	}
 	getJSON(t, srv.URL+`/v1.57/images/json`, &images)
-	if len(images) != 1 || images[0].ID != `sha256:img1` || images[0].Size != 1234 {
+	if len(images) != 1 || strings.Compare(images[0].ID, `sha256:img1`) != 0 || images[0].Size != 1234 {
 		t.Fatalf("镜像列表异常: %+v", images)
 	}
 
@@ -190,7 +190,7 @@ func TestBridgeVersionPrefixAndCreate(t *testing.T) {
 		body, _ := io.ReadAll(resp.Body)
 		t.Fatalf("创建容器返回 %d: %s", resp.StatusCode, body)
 	}
-	if created != `demo` {
+	if strings.Compare(created, `demo`) != 0 {
 		t.Fatalf("create 请求未带 name 参数: %q", created)
 	}
 }
@@ -203,7 +203,7 @@ func TestBridgePingUsesVersionPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK || resp.Header.Get(`API-Version`) != `1.57` {
+	if resp.StatusCode != http.StatusOK || strings.Compare(resp.Header.Get(`API-Version`), `1.57`) != 0 {
 		t.Fatalf("ping 失败: %d %v", resp.StatusCode, resp.Header)
 	}
 }
@@ -224,35 +224,35 @@ func TestMobyClientAgainstBridge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("moby ContainerList: %v", err)
 	}
-	if len(containers.Items) != 1 || containers.Items[0].ID != `c1` {
+	if len(containers.Items) != 1 || strings.Compare(containers.Items[0].ID, `c1`) != 0 {
 		t.Fatalf("moby 容器列表异常: %+v", containers.Items)
 	}
 	images, err := cli.ImageList(ctx, client.ImageListOptions{})
 	if err != nil {
 		t.Fatalf("moby ImageList: %v", err)
 	}
-	if len(images.Items) != 1 || images.Items[0].ID != `sha256:img1` {
+	if len(images.Items) != 1 || strings.Compare(images.Items[0].ID, `sha256:img1`) != 0 {
 		t.Fatalf("moby 镜像列表异常: %+v", images.Items)
 	}
 	volumes, err := cli.VolumeList(ctx, client.VolumeListOptions{})
 	if err != nil {
 		t.Fatalf("moby VolumeList: %v", err)
 	}
-	if len(volumes.Items) != 1 || volumes.Items[0].Name != `vol1` {
+	if len(volumes.Items) != 1 || strings.Compare(volumes.Items[0].Name, `vol1`) != 0 {
 		t.Fatalf("moby 卷列表异常: %+v", volumes.Items)
 	}
 	networks, err := cli.NetworkList(ctx, client.NetworkListOptions{})
 	if err != nil {
 		t.Fatalf("moby NetworkList: %v", err)
 	}
-	if len(networks.Items) != 1 || networks.Items[0].Name != `bridge` {
+	if len(networks.Items) != 1 || strings.Compare(networks.Items[0].Name, `bridge`) != 0 {
 		t.Fatalf("moby 网络列表异常: %+v", networks.Items)
 	}
 	inspect, err := cli.ContainerInspect(ctx, `c1`, client.ContainerInspectOptions{})
 	if err != nil {
 		t.Fatalf("moby ContainerInspect: %v", err)
 	}
-	if strings.TrimPrefix(inspect.Container.Name, `/`) != `demo` || inspect.Container.Config == nil || inspect.Container.Config.Image != `nginx:latest` {
+	if strings.Compare(strings.TrimPrefix(inspect.Container.Name, `/`), `demo`) != 0 || inspect.Container.Config == nil || strings.Compare(inspect.Container.Config.Image, `nginx:latest`) != 0 {
 		t.Fatalf("moby 容器详情异常: %+v", inspect.Container)
 	}
 	du, err := cli.DiskUsage(ctx, client.DiskUsageOptions{Containers: true, Images: true, Volumes: true})
@@ -275,7 +275,7 @@ func TestMobyClientAgainstBridge(t *testing.T) {
 		t.Fatalf("moby Exec stdcopy: %v", err)
 	}
 	attach.Close()
-	if strings.TrimSpace(out.String()) != "ok" {
+	if strings.Compare(strings.TrimSpace(out.String()), "ok") != 0 {
 		t.Fatalf("moby exec 输出异常: %q", out.String())
 	}
 	stats, err := cli.ContainerStats(ctx, `c1`, client.ContainerStatsOptions{})
@@ -309,10 +309,10 @@ func TestVersionResponseIgnoresStderrWarning(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf(`解析 /version 失败: %v`, err)
 	}
-	if got.Version != `2.1.3` {
+	if strings.Compare(got.Version, `2.1.3`) != 0 {
 		t.Fatalf(`Version 被 stderr 污染: %q`, got.Version)
 	}
-	if len(got.Components) != 1 || got.Components[0][`Version`] != `2.1.3` {
+	if len(got.Components) != 1 || strings.Compare(got.Components[0][`Version`], `2.1.3`) != 0 {
 		t.Fatalf(`Components 版本异常: %+v`, got.Components)
 	}
 }

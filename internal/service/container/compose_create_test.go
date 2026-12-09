@@ -33,7 +33,7 @@ func TestValidateComposeNameAndYAML(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := validateComposeNameAndYAML(tc.given, tc.content)
-			if tc.want == `` {
+			if strings.Compare(tc.want, ``) == 0 {
 				if err == nil {
 					t.Fatalf("期望校验失败，实际通过: %q", got)
 				}
@@ -42,7 +42,7 @@ func TestValidateComposeNameAndYAML(t *testing.T) {
 			if err != nil {
 				t.Fatalf("期望通过，实际失败: %v", err)
 			}
-			if got != tc.want {
+			if strings.Compare(got, tc.want) != 0 {
 				t.Fatalf("归一名称不符: got %q want %q", got, tc.want)
 			}
 		})
@@ -79,7 +79,7 @@ func TestScanCustomComposeProjects(t *testing.T) {
 		if !item.IsManaged {
 			t.Fatalf("扫描出的自定义编排应标记为面板管理: %+v", item)
 		}
-		if item.Status != `stopped` {
+		if strings.Compare(item.Status, `stopped`) != 0 {
 			t.Fatalf("无容器的编排状态应为 stopped: %+v", item)
 		}
 	}
@@ -96,7 +96,7 @@ func TestComposeCustomPathWithinWorkDir(t *testing.T) {
 	if !util.WithinPanelWorkDir(p) {
 		t.Fatalf("自定义编排路径应位于面板工作目录内: %s", p)
 	}
-	if filepath.Base(filepath.Dir(p)) != `demo` || filepath.Base(p) != `docker-compose.yml` {
+	if strings.Compare(filepath.Base(filepath.Dir(p)), `demo`) != 0 || strings.Compare(filepath.Base(p), `docker-compose.yml`) != 0 {
 		t.Fatalf("路径形态不符: %s", p)
 	}
 }

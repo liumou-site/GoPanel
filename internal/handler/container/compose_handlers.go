@@ -116,7 +116,7 @@ func (h *Handler) ComposeSave(c *gin.Context) {
 // @Router /manager/container/compose_logs [get]
 func (h *Handler) ComposeLogs(c *gin.Context) {
 	name := c.Query("name")
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
@@ -141,12 +141,12 @@ func (h *Handler) ComposeLogs(c *gin.Context) {
 // @Router /manager/container/compose_delete [post]
 func (h *Handler) ComposeDelete(c *gin.Context) {
 	name := c.Query("name")
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	removeFiles := c.Query("remove_files") == `1`
-	removeDir := c.Query("remove_dir") == `1`
+	removeFiles := strings.Compare(c.Query("remove_files"), `1`) == 0
+	removeDir := strings.Compare(c.Query("remove_dir"), `1`) == 0
 	if err := h.svc.ComposeDelete(name, removeFiles, removeDir); err != nil {
 		response.ServerError(c, "删除编排失败: "+err.Error())
 		return
@@ -165,7 +165,7 @@ func (h *Handler) ComposeDelete(c *gin.Context) {
 // @Router /manager/container/compose_env [get]
 func (h *Handler) ComposeEnv(c *gin.Context) {
 	name := c.Query("name")
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
@@ -213,7 +213,7 @@ func (h *Handler) ComposeEnvSave(c *gin.Context) {
 // @Router /manager/container/compose_dir [get]
 func (h *Handler) ComposeDir(c *gin.Context) {
 	name := c.Query("name")
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
@@ -237,12 +237,12 @@ func (h *Handler) ComposeDir(c *gin.Context) {
 // @Router /manager/container/compose_file_read [get]
 func (h *Handler) ComposeFileRead(c *gin.Context) {
 	name := c.Query("name")
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
 	sub := c.Query("sub")
-	if sub == `` {
+	if strings.Compare(sub, ``) == 0 {
 		response.BadRequest(c, "sub 参数不能为空")
 		return
 	}
@@ -265,7 +265,7 @@ func (h *Handler) ComposeFileRead(c *gin.Context) {
 // @Router /manager/container/compose_dir_host [get]
 func (h *Handler) ComposeDirHost(c *gin.Context) {
 	name := c.Query("name")
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}

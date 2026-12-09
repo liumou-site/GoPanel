@@ -3,6 +3,7 @@ package container
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -49,7 +50,7 @@ func TestAvailableEnginesSingle(t *testing.T) {
 	resetRuntimeChoice(t)
 
 	cands := AvailableEngines(settingsdata.DefaultDockerEndpoint)
-	if len(cands) != 1 || cands[0].Kind != settingsdata.KindPodman {
+	if len(cands) != 1 || strings.Compare(cands[0].Kind, settingsdata.KindPodman) != 0 {
 		t.Fatalf("期望仅 Podman 候选，实际 %+v", cands)
 	}
 	if RequiresEngineChoice() {
@@ -66,7 +67,7 @@ func TestRequiresEngineChoiceMulti(t *testing.T) {
 	if !RequiresEngineChoice() {
 		t.Fatal(`多引擎且未显式选择应要求用户选择`)
 	}
-	if got := DetectEngines(); len(got) != 5 || !got[0].Exists || got[2].Kind != settingsdata.KindPodman {
+	if got := DetectEngines(); len(got) != 5 || !got[0].Exists || strings.Compare(got[2].Kind, settingsdata.KindPodman) != 0 {
 		t.Fatalf("引擎列表应含 5 个已知候选且 docker/podman 存在，实际 %+v", got)
 	}
 }
@@ -100,7 +101,7 @@ func TestAvailableEnginesCustomEndpoint(t *testing.T) {
 	if len(cands) != 2 {
 		t.Fatalf("期望 docker + 自定义 2 个候选，实际 %+v", cands)
 	}
-	if cands[1].Endpoint != `unix:///run/custom.sock` || cands[1].Kind != settingsdata.KindDocker {
+	if strings.Compare(cands[1].Endpoint, `unix:///run/custom.sock`) != 0 || strings.Compare(cands[1].Kind, settingsdata.KindDocker) != 0 {
 		t.Fatalf("自定义端点候选异常: %+v", cands[1])
 	}
 	if again := AvailableEngines(settingsdata.DefaultDockerEndpoint); len(again) != 1 {

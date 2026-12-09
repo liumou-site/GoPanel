@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
+	"strings"
 )
 
 const (
@@ -33,7 +34,7 @@ func GenerateSalt() (string, error) {
 // HashSecurityCode 以盐 + 迭代 HMAC 计算安全码摘要；主密钥不可用时返回错误。
 func HashSecurityCode(code, salt string) (string, error) {
 	material, _ := ActiveKey()
-	if material == `` {
+	if strings.Compare(material, ``) == 0 {
 		return ``, fmt.Errorf(`安全码摘要失败: 主密钥不可用（请配置 %s 或确保密钥文件可写）`, EnvKey)
 	}
 	sum := []byte(salt + `|` + code)
@@ -48,7 +49,7 @@ func HashSecurityCode(code, salt string) (string, error) {
 
 // VerifySecurityCode 常量时间比对安全码；参数不完整或摘要不可计算时返回 false。
 func VerifySecurityCode(code, salt, hash string) bool {
-	if code == `` || salt == `` || hash == `` {
+	if strings.Compare(code, ``) == 0 || strings.Compare(salt, ``) == 0 || strings.Compare(hash, ``) == 0 {
 		return false
 	}
 	got, err := HashSecurityCode(code, salt)

@@ -39,11 +39,11 @@ func TestResolveConfigFileDefault(t *testing.T) {
 	}
 	for _, tc := range cases {
 		configExistsProbe = func(path string) bool {
-			return (path == config.EtcConfigFile && tc.etc) ||
-				(path == config.DefaultConfigFile && tc.installDir)
+			return (strings.Compare(path, config.EtcConfigFile) == 0 && tc.etc) ||
+				(strings.Compare(path, config.DefaultConfigFile) == 0 && tc.installDir)
 		}
 		t.Cleanup(func() { configExistsProbe = configFileExists })
-		if got := resolveConfigFile(""); got != tc.want {
+		if got := resolveConfigFile(""); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("%s: 默认配置路径 = %q, want %q", tc.name, got, tc.want)
 		}
 	}
@@ -52,7 +52,7 @@ func TestResolveConfigFileDefault(t *testing.T) {
 func TestResolveConfigFileFromCli(t *testing.T) {
 	clearConfigEnv(t)
 	path := filepath.Join(t.TempDir(), "gopanel.toml")
-	if got := resolveConfigFile(path); got != path {
+	if got := resolveConfigFile(path); strings.Compare(got, path) != 0 {
 		t.Fatalf("命令行配置路径 = %q, want %q", got, path)
 	}
 }
@@ -62,7 +62,7 @@ func TestResolveConfigFileDirToDefaultName(t *testing.T) {
 	clearConfigEnv(t)
 	dir := t.TempDir()
 	want := filepath.Join(dir, filepath.Base(config.DefaultConfigFile))
-	if got := resolveConfigFile(dir); got != want {
+	if got := resolveConfigFile(dir); strings.Compare(got, want) != 0 {
 		t.Fatalf("目录应补默认文件名: %q, want %q", got, want)
 	}
 }
@@ -71,7 +71,7 @@ func TestResolveConfigFileDirToDefaultName(t *testing.T) {
 func TestResolveConfigFileEnvWinsOverCli(t *testing.T) {
 	clearConfigEnv(t)
 	t.Setenv(config.EnvConfigFile, "/data/env.toml")
-	if got := resolveConfigFile("/cli/cli.toml"); got != "/data/env.toml" {
+	if got := resolveConfigFile("/cli/cli.toml"); strings.Compare(got, "/data/env.toml") != 0 {
 		t.Fatalf("GOPANEL_CONFIG 应优先于命令行: %q", got)
 	}
 }
@@ -88,7 +88,7 @@ func TestEnsureMainConfigExisting(t *testing.T) {
 	origin := defaultConfigWriteProbe
 	defaultConfigWriteProbe = func(p, db string) error { calls++; return nil }
 	t.Cleanup(func() { defaultConfigWriteProbe = origin })
-	if got := ensureMainConfig(path); got != path {
+	if got := ensureMainConfig(path); strings.Compare(got, path) != 0 {
 		t.Fatalf("已有配置应原样返回: %q", got)
 	}
 	if calls != 0 {
@@ -104,7 +104,7 @@ func TestEnsureMainConfigMissing(t *testing.T) {
 	executableDirProbe = func() string { return installDir }
 	t.Cleanup(func() { executableDirProbe = origin })
 
-	if got := ensureMainConfig(path); got != path {
+	if got := ensureMainConfig(path); strings.Compare(got, path) != 0 {
 		t.Fatalf("应生成到解析路径: %q, got %q", path, got)
 	}
 	if _, err := os.Stat(path); err != nil {
@@ -130,17 +130,17 @@ func TestEnsureMainConfigEtcFallback(t *testing.T) {
 	origin := defaultConfigWriteProbe
 	defaultConfigWriteProbe = func(p, db string) error {
 		wrote = append(wrote, p)
-		if p == config.EtcConfigFile {
+		if strings.Compare(p, config.EtcConfigFile) == 0 {
 			return fmt.Errorf("permission denied")
 		}
 		return nil
 	}
 	t.Cleanup(func() { defaultConfigWriteProbe = origin })
 
-	if got := ensureMainConfig(config.EtcConfigFile); got != config.DefaultConfigFile {
+	if got := ensureMainConfig(config.EtcConfigFile); strings.Compare(got, config.DefaultConfigFile) != 0 {
 		t.Fatalf("/etc 不可写应回退 %q, got %q", config.DefaultConfigFile, got)
 	}
-	if len(wrote) != 2 || wrote[0] != config.EtcConfigFile || wrote[1] != config.DefaultConfigFile {
+	if len(wrote) != 2 || strings.Compare(wrote[0], config.EtcConfigFile) != 0 || strings.Compare(wrote[1], config.DefaultConfigFile) != 0 {
 		t.Fatalf("生成尝试顺序不符: %v", wrote)
 	}
 }
@@ -151,7 +151,7 @@ func TestEnsureMainConfigAllFail(t *testing.T) {
 	defaultConfigWriteProbe = func(p, db string) error { return fmt.Errorf("permission denied") }
 	t.Cleanup(func() { defaultConfigWriteProbe = origin })
 
-	if got := ensureMainConfig(config.EtcConfigFile); got != config.EtcConfigFile {
+	if got := ensureMainConfig(config.EtcConfigFile); strings.Compare(got, config.EtcConfigFile) != 0 {
 		t.Fatalf("全部失败应维持原路径: %q", got)
 	}
 }
@@ -307,7 +307,7 @@ func TestAnchorSQLitePath(t *testing.T) {
 		cfg.DB.Type = `sqlite`
 		cfg.DB.Database = `data/gopanel.db`
 		anchorSQLitePath(cfg)
-		if cfg.DB.Database != dbInInstall {
+		if strings.Compare(cfg.DB.Database, dbInInstall) != 0 {
 			t.Fatalf("应重锚到安装目录 %s，实际 %s", dbInInstall, cfg.DB.Database)
 		}
 	})
@@ -323,7 +323,7 @@ func TestAnchorSQLitePath(t *testing.T) {
 		cfg.DB.Type = `sqlite`
 		cfg.DB.Database = `data/gopanel.db`
 		anchorSQLitePath(cfg)
-		if cfg.DB.Database != `data/gopanel.db` {
+		if strings.Compare(cfg.DB.Database, `data/gopanel.db`) != 0 {
 			t.Fatalf("当前目录已有库文件应维持相对路径，实际 %s", cfg.DB.Database)
 		}
 	})
@@ -333,7 +333,7 @@ func TestAnchorSQLitePath(t *testing.T) {
 		cfg.DB.Type = `sqlite`
 		cfg.DB.Database = dbInInstall
 		anchorSQLitePath(cfg)
-		if cfg.DB.Database != dbInInstall {
+		if strings.Compare(cfg.DB.Database, dbInInstall) != 0 {
 			t.Fatalf("绝对路径不应改写，实际 %s", cfg.DB.Database)
 		}
 	})
@@ -343,7 +343,7 @@ func TestAnchorSQLitePath(t *testing.T) {
 		cfg.DB.Type = `mysql`
 		cfg.DB.Database = `data/gopanel`
 		anchorSQLitePath(cfg)
-		if cfg.DB.Database != `data/gopanel` {
+		if strings.Compare(cfg.DB.Database, `data/gopanel`) != 0 {
 			t.Fatalf("非 sqlite 类型不应改写，实际 %s", cfg.DB.Database)
 		}
 	})

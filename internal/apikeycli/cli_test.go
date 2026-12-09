@@ -4,6 +4,7 @@ package apikeycli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -34,15 +35,15 @@ func TestResolveConfigFilePrecedence(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(config.EnvConfigFile, fromEnv)
-	if got := resolveConfigFile(explicit); got != fromEnv {
+	if got := resolveConfigFile(explicit); strings.Compare(got, fromEnv) != 0 {
 		t.Fatalf("GOPANEL_CONFIG 应优先于 --config：got %s", got)
 	}
 	t.Setenv(config.EnvConfigFile, "")
-	if got := resolveConfigFile(explicit); got != explicit {
+	if got := resolveConfigFile(explicit); strings.Compare(got, explicit) != 0 {
 		t.Fatalf("--config 应生效：got %s", got)
 	}
 	// 传目录自动补默认文件名
-	if got := resolveConfigFile(dir); got != filepath.Join(dir, filepath.Base(config.DefaultConfigFile)) {
+	if got := resolveConfigFile(dir); strings.Compare(got, filepath.Join(dir, filepath.Base(config.DefaultConfigFile))) != 0 {
 		t.Fatalf("目录应补默认文件名：got %s", got)
 	}
 }
@@ -63,13 +64,13 @@ func TestAnchorSQLitePath(t *testing.T) {
 
 	cfg = &config.Config{DB: config.DB{Type: "sqlite", Database: existing}}
 	anchorSQLitePath(cfg)
-	if cfg.DB.Database != existing {
+	if strings.Compare(cfg.DB.Database, existing) != 0 {
 		t.Fatalf("已存在路径不应改写: %s", cfg.DB.Database)
 	}
 
 	cfg = &config.Config{DB: config.DB{Type: "mysql", Database: "data/test.db"}}
 	anchorSQLitePath(cfg)
-	if cfg.DB.Database != "data/test.db" {
+	if strings.Compare(cfg.DB.Database, "data/test.db") != 0 {
 		t.Fatalf("非 sqlite 不应重锚: %s", cfg.DB.Database)
 	}
 }
@@ -89,10 +90,10 @@ func TestParsePermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`合法权限不应报错: %v`, err)
 	}
-	if len(got) != 1 || got[0].Resource != `manager/container` || len(got[0].Actions) != 2 {
+	if len(got) != 1 || strings.Compare(got[0].Resource, `manager/container`) != 0 || len(got[0].Actions) != 2 {
 		t.Fatalf(`权限合并结果不符: %+v`, got)
 	}
-	if text := formatPermissions(got); text != `manager/container:read,write` {
+	if text := formatPermissions(got); strings.Compare(text, `manager/container:read,write`) != 0 {
 		t.Fatalf(`权限文本不符: %s`, text)
 	}
 }

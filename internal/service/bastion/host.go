@@ -57,13 +57,13 @@ func buildModel(in *HostInput, old *bastiondata.Host) (*bastiondata.Host, error)
 	privateKey := in.PrivateKey
 	passphrase := in.Passphrase
 	if old != nil {
-		if password == `` {
+		if strings.Compare(password, ``) == 0 {
 			password = old.Password
 		}
-		if privateKey == `` {
+		if strings.Compare(privateKey, ``) == 0 {
 			privateKey = old.PrivateKey
 		}
-		if passphrase == `` {
+		if strings.Compare(passphrase, ``) == 0 {
 			passphrase = old.Passphrase
 		}
 		m.Status = old.Status
@@ -91,10 +91,10 @@ func buildModel(in *HostInput, old *bastiondata.Host) (*bastiondata.Host, error)
 
 // encryptOrKeep 值未变化（等于旧密文）时保持原样，否则加密
 func encryptOrKeep(value string, old *bastiondata.Host, pick func(*bastiondata.Host) string) (string, error) {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return ``, nil
 	}
-	if old != nil && value == pick(old) {
+	if old != nil && strings.Compare(value, pick(old)) == 0 {
 		return value, nil // 已加密的旧值，原样保留
 	}
 	return EncryptCredential(value)

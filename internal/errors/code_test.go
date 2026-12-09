@@ -31,10 +31,10 @@ func TestCodeDescribe(t *testing.T) {
 	}
 	for _, code := range codes {
 		desc := code.Describe()
-		if desc == string(code) {
+		if strings.Compare(desc, string(code)) == 0 {
 			t.Fatalf("错误码 %s 缺少中文描述", code)
 		}
-		if desc == `` {
+		if strings.Compare(desc, ``) == 0 {
 			t.Fatalf("错误码 %s 的描述为空", code)
 		}
 	}
@@ -51,7 +51,7 @@ func TestCodeNaming(t *testing.T) {
 	}
 	for _, code := range codes {
 		text := string(code)
-		if strings.ToUpper(text) != text {
+		if strings.Compare(strings.ToUpper(text), text) != 0 {
 			t.Fatalf("错误码 %s 应为全大写", code)
 		}
 		if strings.Count(text, `.`) < 2 {
@@ -93,16 +93,16 @@ func TestErrorOfAndCause(t *testing.T) {
 	cause := errors.New(`could not find an available IPv6 address pool`)
 	err := Wrap(CodeDockerIPv6PoolExhausted, `地址池用尽，请显式指定子网`, cause)
 
-	if got := CodeOf(err); got != CodeDockerIPv6PoolExhausted {
+	if got := CodeOf(err); strings.Compare(string(got), string(CodeDockerIPv6PoolExhausted)) != 0 {
 		t.Fatalf("CodeOf = %q", got)
 	}
 	if !errors.Is(err, cause) {
 		t.Fatalf("应能沿链找到引擎原文")
 	}
-	if CodeOf(errors.New(`plain`)) != CodeInternal {
+	if strings.Compare(string(CodeOf(errors.New(`plain`))), string(CodeInternal)) != 0 {
 		t.Fatalf("未归类错误应回退到 CodeInternal")
 	}
-	if CodeOf(nil) != `` {
+	if strings.Compare(string(CodeOf(nil)), ``) != 0 {
 		t.Fatalf("nil 应返回空码")
 	}
 }

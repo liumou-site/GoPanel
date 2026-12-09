@@ -2,6 +2,7 @@ package bastioncommand
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -67,7 +68,7 @@ func TestCommandRules(t *testing.T) {
 	}
 
 	got, err := repo.GetRule(custom.Id)
-	if err != nil || got.Cmd != "mkfs" {
+	if err != nil || strings.Compare(got.Cmd, "mkfs") != 0 {
 		t.Fatalf("GetRule 异常: %v %+v", err, got)
 	}
 	got.Enable = true
@@ -76,7 +77,7 @@ func TestCommandRules(t *testing.T) {
 		t.Fatalf("UpdateRule 失败: %v", err)
 	}
 	got, _ = repo.GetRule(custom.Id)
-	if !got.Enable || got.Remark != "高危命令" {
+	if !got.Enable || strings.Compare(got.Remark, "高危命令") != 0 {
 		t.Fatalf("UpdateRule 未生效: %+v", got)
 	}
 
@@ -112,7 +113,7 @@ func TestCommandHits(t *testing.T) {
 	if err != nil || len(found) != 2 || total != 3 {
 		t.Fatalf("ListHits 分页异常: %d/%d %v", len(found), total, err)
 	}
-	if found[0].Command != "sudo shutdown -h now" {
+	if strings.Compare(found[0].Command, "sudo shutdown -h now") != 0 {
 		t.Fatalf("ListHits 应按 id 倒序")
 	}
 
@@ -137,7 +138,7 @@ func TestCommandHits(t *testing.T) {
 
 	// SessionHits：按会话回看，limit 兜底
 	hits, err := repo.SessionHits("s1", 10)
-	if err != nil || len(hits) != 2 || hits[0].Command != "rm -rf /tmp/x" {
+	if err != nil || len(hits) != 2 || strings.Compare(hits[0].Command, "rm -rf /tmp/x") != 0 {
 		t.Fatalf("SessionHits 异常: %d %v", len(hits), err)
 	}
 	if hits, err = repo.SessionHits("s1", 0); err != nil || len(hits) != 2 {

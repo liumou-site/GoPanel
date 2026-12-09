@@ -121,7 +121,7 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 	views := make([]*StoreAppView, 0, len(rows))
 	for _, app := range rows {
 		// 离线导入的应用不出现在应用市场（有独立「离线安装」标签页展示与安装）
-		if app.RepoKey == StoreOfflineRepoKey {
+		if strings.Compare(app.RepoKey, StoreOfflineRepoKey) == 0 {
 			continue
 		}
 		if !query.MatchesKeyword(app) {
@@ -134,7 +134,7 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 		}
 		// 类型筛选按 spec 声明的全量类型匹配：多类型应用（如 docker+binary）
 		// 在任意一种类型筛选下都应命中，而非只看主类型
-		if query.Type != nil && strings.TrimSpace(*query.Type) != `` && !spec.HasType(strings.TrimSpace(*query.Type)) {
+		if query.Type != nil && strings.Compare(strings.TrimSpace(*query.Type), ``) != 0 && !spec.HasType(strings.TrimSpace(*query.Type)) {
 			continue
 		}
 		view := s.toViewWithRepo(app, spec, repoIndex[app.RepoKey])
@@ -212,7 +212,7 @@ func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, re
 		Networks:      spec.Networks,
 		Binary:        spec.Binary,
 		Package:       spec.Package,
-		SchemaOK:      spec.Schema == StoreSpecSchema,
+		SchemaOK:      strings.Compare(spec.Schema, StoreSpecSchema) == 0,
 		InstallPlan:   storeInstallPlan(spec),
 		ChannelLabel:  DefaultStoreChannel(spec).Label,
 		ChannelList:   spec.Channels,

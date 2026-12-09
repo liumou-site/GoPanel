@@ -2,6 +2,7 @@ package servicemgr
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -41,17 +42,17 @@ func TestParseBlocksNesting(t *testing.T) {
 		t.Fatalf("顶层块数应为 1，实际 %d", len(blocks))
 	}
 	http := blocks[0]
-	if http.name != `http` || len(http.blocks) != 2 {
+	if strings.Compare(http.name, `http`) != 0 || len(http.blocks) != 2 {
 		t.Fatalf("http 块应含 2 个子块: %+v", http)
 	}
 	server, upstream := http.blocks[0], http.blocks[1]
-	if server.name != `server` {
+	if strings.Compare(server.name, `server`) != 0 {
 		t.Fatalf("第一个子块应为 server: %s", server.name)
 	}
 	if got := server.lines; !reflect.DeepEqual(got, []string{`listen 80`}) {
 		t.Fatalf("server 块指令行不符: %#v", got)
 	}
-	if upstream.name != `upstream` || !reflect.DeepEqual(upstream.args, []string{`x`}) {
+	if strings.Compare(upstream.name, `upstream`) != 0 || !reflect.DeepEqual(upstream.args, []string{`x`}) {
 		t.Fatalf("upstream 块名/参数不符: name=%s args=%#v", upstream.name, upstream.args)
 	}
 	if !reflect.DeepEqual(upstream.lines, []string{`server 1.1.1.1:80`}) {
@@ -62,7 +63,7 @@ func TestParseBlocksNesting(t *testing.T) {
 func TestParseBlocksCaddyNewlineSemicolon(t *testing.T) {
 	// caddy：换行即指令结束，指令按行切分
 	blocks := parseBlocks("site.com {\nroot * /srv\nreverse_proxy 127.0.0.1:8080\n}", true)
-	if len(blocks) != 1 || blocks[0].name != `site.com` {
+	if len(blocks) != 1 || strings.Compare(blocks[0].name, `site.com`) != 0 {
 		t.Fatalf("顶层块解析不符: %+v", blocks)
 	}
 	want := []string{`root * /srv`, `reverse_proxy 127.0.0.1:8080`}
@@ -81,7 +82,7 @@ func TestParseBlocksUnbalancedClose(t *testing.T) {
 func TestParseBlocksBlockNameLowercased(t *testing.T) {
 	// 块名统一小写（server/Server 均识别），参数保留原样
 	blocks := parseBlocks("SERVER Name1 {\n listen 80;\n}", false)
-	if len(blocks) != 1 || blocks[0].name != `server` {
+	if len(blocks) != 1 || strings.Compare(blocks[0].name, `server`) != 0 {
 		t.Fatalf("块名应小写化: %+v", blocks)
 	}
 	if !reflect.DeepEqual(blocks[0].args, []string{`Name1`}) {

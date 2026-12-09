@@ -92,7 +92,7 @@ type Signer interface {
 // Cloudflare / NameSilo 只做 DNS 解析、没有自有 CA，返回 false —— 这类账号
 // 只能走 ACME 标准协议通道（网关注册商除外，见域名侧 CA 列表）。
 func SupportedProvider(provider string) bool {
-	return ProviderCertChannel(provider) != ``
+	return strings.Compare(ProviderCertChannel(provider), ``) != 0
 }
 
 // ProviderCertChannel 厂商对应的专属证书渠道标识（无则返回空串）。
@@ -124,26 +124,26 @@ func ValidateChannel(ca string, account *dnsaccountdata.Account) error {
 		return nil
 	}
 	bound := strings.TrimSpace(account.CertProvider)
-	if bound == `` {
+	if strings.Compare(bound, ``) == 0 {
 		bound = dnsaccountdata.CertProviderACME
 	}
 	owner, ok := requiredProviderForCA(ca)
 	if !ok {
 		// 官方 CA / 自定义网关：只要求账号别绑着厂商专属渠道
-		if bound != dnsaccountdata.CertProviderACME {
+		if !strings.EqualFold(bound, dnsaccountdata.CertProviderACME) {
 			return fmt.Errorf(`%w：CA %s 走标准 ACME 协议，而账号「%s」绑定了 %s。`+
 				`请把账号的证书渠道改为 ACME 标准协议，或把证书 CA 改为该厂商的证书服务`,
 				ErrChannelMismatch, ca, account.Name, dnsaccountdata.CertProviderName(bound))
 		}
 		return nil
 	}
-	if account.Provider != owner {
+	if !strings.EqualFold(account.Provider, owner) {
 		return fmt.Errorf(`%w：CA %s 只接受%s账号，当前账号「%s」是%s。`+
 			`云厂商证书接口由各家自建，跨厂商调用必然失败，请改选与账号匹配的 CA`,
 			ErrChannelMismatch, ca, dnsaccountdata.ProviderName(owner),
 			account.Name, dnsaccountdata.ProviderName(account.Provider))
 	}
-	if bound != ca {
+	if !strings.EqualFold(bound, ca) {
 		return fmt.Errorf(`%w：账号「%s」的证书渠道是 %s，而证书 CA 是 %s。`+
 			`请把账号的证书渠道改为「%s」，或把证书 CA 改为「%s」`,
 			ErrChannelMismatch, account.Name, dnsaccountdata.CertProviderName(bound), ca,
@@ -199,7 +199,7 @@ func NewSigner(cred *dnsaccount.Credentials) (Signer, error) {
 
 // contactEmail 厂商接口要求联系邮箱，缺失时用面板默认值占位
 func contactEmail(raw string) string {
-	if email := strings.TrimSpace(raw); email != `` {
+	if email := strings.TrimSpace(raw); strings.Compare(email, ``) != 0 {
 		return email
 	}
 	return defaultContactEmail
@@ -215,7 +215,7 @@ func DomainList(domains []string) []string {
 	for _, domain := range domains {
 		d := strings.ToLower(strings.TrimSpace(domain))
 		d = strings.TrimPrefix(d, `*.`)
-		if d == `` || seen[d] {
+		if strings.Compare(d, ``) == 0 || seen[d] {
 			continue
 		}
 		seen[d] = true

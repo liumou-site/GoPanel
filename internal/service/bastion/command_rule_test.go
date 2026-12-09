@@ -1,6 +1,7 @@
 package bastion
 
 import (
+	"strings"
 	"testing"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -40,7 +41,7 @@ func TestCommandRuleSaveAndToggle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("保存规则失败: %v", err)
 	}
-	if rule.Cmd != "rm -rf" || !rule.Enable || rule.Builtin {
+	if strings.Compare(rule.Cmd, "rm -rf") != 0 || !rule.Enable || rule.Builtin {
 		t.Fatalf("规则规范化不正确: %#v", rule)
 	}
 	if err := CommandRuleToggle(rule.Id, false); err != nil {
@@ -92,11 +93,11 @@ func TestCommandHitListFilters(t *testing.T) {
 	if err != nil || total != 2 {
 		t.Fatalf("应查出 2 条: total=%d err=%v", total, err)
 	}
-	if all[0].Command != "rm -rf /" {
+	if strings.Compare(all[0].Command, "rm -rf /") != 0 {
 		t.Fatalf("应按时间倒序返回: %#v", all[0])
 	}
 	only, total, err := CommandHitList(&bastiondata.CommandQuery{Blocked: &blocked})
-	if err != nil || total != 1 || only[0].Command != "rm -rf /" {
+	if err != nil || total != 1 || strings.Compare(only[0].Command, "rm -rf /") != 0 {
 		t.Fatalf("拦截过滤不正确: total=%d err=%v", total, err)
 	}
 	bySession, err := CommandHitBySession(live.SessionID)

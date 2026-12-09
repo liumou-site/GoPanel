@@ -74,13 +74,13 @@ type ImportOptions struct {
 
 // Validate 校验导入选项（在 Normalize 之前调用，避免非法值被默认值覆盖）
 func (o *ImportOptions) Validate() error {
-	if o.Format != `` && !ValidImportFormat(o.Format) {
+	if strings.Compare(string(o.Format), ``) != 0 && !ValidImportFormat(o.Format) {
 		return ErrInvalidInput
 	}
-	if o.GroupMode != `` && !ValidImportGroupMode(o.GroupMode) {
+	if strings.Compare(string(o.GroupMode), ``) != 0 && !ValidImportGroupMode(o.GroupMode) {
 		return ErrInvalidInput
 	}
-	if o.AuthType != `` && !bastiondata.ValidAuthType(o.AuthType) {
+	if strings.Compare(o.AuthType, ``) != 0 && !bastiondata.ValidAuthType(o.AuthType) {
 		return ErrInvalidInput
 	}
 	return nil
@@ -88,10 +88,10 @@ func (o *ImportOptions) Validate() error {
 
 // Normalize 规范化导入选项
 func (o *ImportOptions) Normalize() {
-	if o.Format == `` {
+	if strings.Compare(string(o.Format), ``) == 0 {
 		o.Format = ImportFormatAuto
 	}
-	if o.GroupMode == `` {
+	if strings.Compare(string(o.GroupMode), ``) == 0 {
 		o.GroupMode = ImportGroupKeep
 	}
 	o.GroupUuid = strings.TrimSpace(o.GroupUuid)

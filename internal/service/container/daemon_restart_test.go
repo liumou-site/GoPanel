@@ -105,7 +105,7 @@ func TestBackupAndRestoreDaemonJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("备份应成功: %v", err)
 	}
-	if !b.Existed || b.Path == `` {
+	if !b.Existed || strings.Compare(b.Path, ``) == 0 {
 		t.Fatalf("应生成备份文件: %+v", b)
 	}
 	// 模拟重启期间配置被改写（甚至写坏）
@@ -120,7 +120,7 @@ func TestBackupAndRestoreDaemonJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("还原后应存在 daemon.json: %v", err)
 	}
-	if string(got) != string(original) {
+	if strings.Compare(string(got), string(original)) != 0 {
 		t.Fatalf("还原内容不符: %q", got)
 	}
 }
@@ -175,13 +175,13 @@ func TestRestoreDaemonJSONWithoutBackup(t *testing.T) {
 
 // TestDescribeDaemonBackup 备份描述文案（写进结果详情）。
 func TestDescribeDaemonBackup(t *testing.T) {
-	if got := describeDaemonBackup(nil); got != `未备份（备份失败或未执行）` {
+	if got := describeDaemonBackup(nil); strings.Compare(got, `未备份（备份失败或未执行）`) != 0 {
 		t.Fatalf("nil 备份描述不符: %s", got)
 	}
-	if got := describeDaemonBackup(&daemonBackup{Existed: false}); got == `` {
+	if got := describeDaemonBackup(&daemonBackup{Existed: false}); strings.Compare(got, ``) == 0 {
 		t.Fatal("「重启前无配置」应有说明")
 	}
-	if got := describeDaemonBackup(&daemonBackup{Path: `/x/y.json`, Existed: true}); got != `/x/y.json` {
+	if got := describeDaemonBackup(&daemonBackup{Path: `/x/y.json`, Existed: true}); strings.Compare(got, `/x/y.json`) != 0 {
 		t.Fatalf("有备份时应给出路径: %s", got)
 	}
 }
@@ -203,7 +203,7 @@ func TestBuildRestartReportEmptyLogs(t *testing.T) {
 // TestRestartDaemonReal 真实重启验证（高危：会重启本机 Docker）。
 // 设置环境变量 GOPANEL_TEST_RESTART_DOCKER=1 显式开启，CI 默认跳过。
 func TestRestartDaemonReal(t *testing.T) {
-	if os.Getenv("GOPANEL_TEST_RESTART_DOCKER") != "1" {
+	if strings.Compare(os.Getenv("GOPANEL_TEST_RESTART_DOCKER"), "1") != 0 {
 		t.Skip("需要 GOPANEL_TEST_RESTART_DOCKER=1 显式开启（会真实重启本机 Docker）")
 	}
 	s := &Service{}

@@ -56,7 +56,7 @@ func SaveLoginBgImage(name string, src io.Reader) (*settingsdata.LoginBgUploadRe
 	if previous == nil {
 		previous = &settingsdata.LoginBgSettings{}
 	}
-	if previous.File != `` && previous.File != file {
+	if strings.Compare(previous.File, ``) != 0 && strings.Compare(previous.File, file) != 0 {
 		_ = removeLoginBgFile(previous.File)
 	}
 	cfg := *previous
@@ -132,11 +132,11 @@ func writeLoginBgFile(abs string, head []byte, stream io.Reader) error {
 // removeLoginBgFile 删除已上传的背景图（file 为空视为无事发生）。
 func removeLoginBgFile(file string) error {
 	name := filepath.Base(strings.TrimSpace(file))
-	if name == `` || name == `.` {
+	if strings.Compare(name, ``) == 0 || strings.Compare(name, `.`) == 0 {
 		return nil
 	}
 	// 只删本目录内的文件：file 来自 KV，理论上可控，仍做一层边界收口
-	if filepath.Base(loginBgFilePath(name)) != name {
+	if strings.Compare(filepath.Base(loginBgFilePath(name)), name) != 0 {
 		return nil
 	}
 	if err := os.Remove(loginBgFilePath(name)); err != nil && !os.IsNotExist(err) {
@@ -148,7 +148,7 @@ func removeLoginBgFile(file string) error {
 // loginBgRandomName 生成落盘文件名：时间戳 + 原扩展名（扩展名白名单校验在 model 层）。
 func loginBgRandomName(origin string) string {
 	ext := strings.ToLower(filepath.Ext(strings.TrimSpace(origin)))
-	if settingsdata.LoginBgImageContentType(origin) == `` {
+	if strings.Compare(settingsdata.LoginBgImageContentType(origin), ``) == 0 {
 		ext = `.img`
 	}
 	return fmt.Sprintf(`bg-%d-%.6d%s`, time.Now().Unix(), time.Now().Nanosecond()/1000, ext)
@@ -160,7 +160,7 @@ func loginBgRandomName(origin string) string {
 // 真有这个文件，否则会导出一个「显示启用但图片 404」的半残状态。
 func LoginBgFileExists(file string) bool {
 	name := strings.TrimSpace(file)
-	if name == `` || strings.ContainsAny(name, `/\`) {
+	if strings.Compare(name, ``) == 0 || strings.ContainsAny(name, `/\`) {
 		return false
 	}
 	_, err := os.Stat(loginBgFilePath(name))
@@ -175,7 +175,7 @@ func OpenLoginBgImage() ([]byte, string, time.Time, error) {
 	if cfg == nil {
 		return nil, ``, time.Time{}, fmt.Errorf(`尚未上传登录背景图`)
 	}
-	if cfg.File == `` {
+	if strings.Compare(cfg.File, ``) == 0 {
 		return nil, ``, time.Time{}, fmt.Errorf(`尚未上传登录背景图`)
 	}
 	abs := loginBgFilePath(cfg.File)
@@ -185,7 +185,7 @@ func OpenLoginBgImage() ([]byte, string, time.Time, error) {
 		return nil, ``, time.Time{}, fmt.Errorf(`背景图不可读（文件可能已被删除）`)
 	}
 	contentType := settingsdata.LoginBgImageContentType(cfg.File)
-	if contentType == `` {
+	if strings.Compare(contentType, ``) == 0 {
 		contentType = http.DetectContentType(data)
 	}
 	modTime := time.Time{}
@@ -207,7 +207,7 @@ func LoginBgState() *settingsdata.LoginBgStateResponse {
 		EffectiveURL: loginBgURLOf(&cfg),
 		Warnings:     []string{},
 	}
-	if cfg.File != `` {
+	if strings.Compare(cfg.File, ``) != 0 {
 		resp.FileName = cfg.File
 		if info, err := os.Stat(loginBgFilePath(cfg.File)); err == nil {
 			resp.FileSize = info.Size()

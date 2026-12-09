@@ -3,6 +3,7 @@ package database
 
 import (
 	"context"
+	"strings"
 
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
@@ -27,8 +28,8 @@ func (s *Service) Check(req *database.DBCheck) error {
 	if err != nil {
 		// MySQL/MariaDB 免密 unix_socket 认证失败（1698/28000）时，给出可操作提示：
 		// 指明 root 走 socket、探测到的本机 socket 路径、需以 root 运行。
-		if database.NormalizeType(req.Type) == database.TypeMySQL ||
-			database.NormalizeType(req.Type) == database.TypeMariaDB {
+		if strings.Compare(database.NormalizeType(req.Type), database.TypeMySQL) == 0 ||
+			strings.Compare(database.NormalizeType(req.Type), database.TypeMariaDB) == 0 {
 			return wrapMysqlAuthHint(err, DetectMySQLSocket(), req.Password)
 		}
 	}

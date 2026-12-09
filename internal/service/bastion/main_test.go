@@ -5,6 +5,7 @@ package bastion
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/secret"
@@ -18,7 +19,7 @@ func TestMain(m *testing.M) {
 		SetReplayStore(NewLocalReplayStore(filepath.Join(dir, "replay")))
 	}
 	code := m.Run()
-	if dir != `` {
+	if strings.Compare(dir, ``) != 0 {
 		_ = os.RemoveAll(dir)
 	}
 	os.Exit(code)

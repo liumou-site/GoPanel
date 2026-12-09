@@ -90,7 +90,7 @@ func (c *Collector) parseTable(table netTable, owners map[string]*inodeOwner) []
 			first = false
 			continue
 		}
-		if line == `` {
+		if strings.Compare(line, ``) == 0 {
 			continue
 		}
 		item := parseNetLine(line, table, owners)
@@ -111,7 +111,7 @@ func parseNetLine(line string, table netTable, owners map[string]*inodeOwner) *L
 		return nil
 	}
 	// 监听判定：TCP 仅保留 LISTEN 态；UDP 无连接态，全部视为监听
-	if table.protocol == ProtocolTCP && !strings.EqualFold(fields[3], tcpListenState) {
+	if strings.Compare(string(table.protocol), string(ProtocolTCP)) == 0 && !strings.EqualFold(fields[3], tcpListenState) {
 		return nil
 	}
 	address, port, ok := parseLocalAddress(fields[1], table.family)
@@ -126,7 +126,7 @@ func parseNetLine(line string, table netTable, owners map[string]*inodeOwner) *L
 		Expose:   isExposeAddress(address),
 	}
 	// inode 为第 10 列（索引 9）
-	if inode := strings.TrimSpace(fields[9]); inode != `` && inode != `0` {
+	if inode := strings.TrimSpace(fields[9]); strings.Compare(inode, ``) != 0 && strings.Compare(inode, `0`) != 0 {
 		if owner, ok := owners[inode]; ok && owner != nil {
 			item.PID = owner.PID
 			item.Process = owner.Process
@@ -135,7 +135,7 @@ func parseNetLine(line string, table netTable, owners map[string]*inodeOwner) *L
 			item.User = owner.User
 		}
 	}
-	if item.Process == `` {
+	if strings.Compare(item.Process, ``) == 0 {
 		item.Process = `-`
 	}
 	return item

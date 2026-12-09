@@ -16,7 +16,7 @@ import (
 func TestParseStoreReleaseTime(t *testing.T) {
 	stamp := `2026-11-16T10:30:00Z`
 	got := parseStoreReleaseTime(``, stamp)
-	if got.IsZero() || got.Format(time.RFC3339) != stamp {
+	if got.IsZero() || strings.Compare(got.Format(time.RFC3339), stamp) != 0 {
 		t.Fatalf(`时间解析不符: %v`, got)
 	}
 	if !parseStoreReleaseTime(`not-a-time`, ``).IsZero() {
@@ -26,7 +26,7 @@ func TestParseStoreReleaseTime(t *testing.T) {
 
 func TestTruncateStoreReleaseNotes(t *testing.T) {
 	short := `  修复若干问题  `
-	if got := truncateStoreReleaseNotes(short); got != `修复若干问题` {
+	if got := truncateStoreReleaseNotes(short); strings.Compare(got, `修复若干问题`) != 0 {
 		t.Fatalf(`短说明应仅去空白: %q`, got)
 	}
 	long := strings.Repeat(`修复`, storeReleaseNotesMaxLen)
@@ -85,10 +85,10 @@ func TestFetchStoreRESTReleaseMeta(t *testing.T) {
 			if err != nil {
 				t.Fatalf(`不应报错: %v`, err)
 			}
-			if meta.Found != c.wantFound || meta.Prerelease != c.wantPrerel || meta.Notes != c.wantNotes {
+			if meta.Found != c.wantFound || meta.Prerelease != c.wantPrerel || strings.Compare(meta.Notes, c.wantNotes) != 0 {
 				t.Fatalf(`结果不符: %+v`, meta)
 			}
-			if meta.URL == `` {
+			if strings.Compare(meta.URL, ``) == 0 {
 				t.Fatalf(`发布页地址不应为空`)
 			}
 		})

@@ -117,7 +117,7 @@ func (i DBInfo) OpenSQL() (*sql.DB, error) {
 		db  *sql.DB
 		err error
 	)
-	if i.Type == `postgresql` {
+	if strings.Compare(i.Type, `postgresql`) == 0 {
 		// PostgreSQL 走 pgx ConnConfig，显式携带 TLS 配置：libpq DSN 的
 		// sslmode=require 在未提供 sslrootcert 时并不会校验证书，且无法把
 		// 已上传的 CA/客户端证书注入连接。这里直接构造 ConnConfig，保证
@@ -153,7 +153,7 @@ func (i DBInfo) postgresConnConfig() (*pgx.ConnConfig, error) {
 		port = DefaultPort(i.Type)
 	}
 	initDB := i.InitialDB
-	if initDB == `` {
+	if strings.Compare(initDB, ``) == 0 {
 		initDB = `postgres`
 	}
 	timeout := util.DurationSeconds(i.Timeout)
@@ -220,7 +220,7 @@ func (i DBInfo) OpenMongo() (*mongo.Client, error) {
 		port = DefaultPort(i.Type)
 	}
 	initDB := i.InitialDB
-	if initDB == `` {
+	if strings.Compare(initDB, ``) == 0 {
 		initDB = `admin`
 	}
 	timeout := i.Timeout
@@ -232,7 +232,7 @@ func (i DBInfo) OpenMongo() (*mongo.Client, error) {
 		SetConnectTimeout(time.Duration(timeout) * time.Second).
 		SetServerSelectionTimeout(time.Duration(timeout) * time.Second)
 	// 免密部署（本地默认安装常无认证）不附加凭据
-	if i.Username != `` || i.Password != `` {
+	if strings.Compare(i.Username, ``) != 0 || strings.Compare(i.Password, ``) != 0 {
 		opts.SetAuth(options.Credential{Username: i.Username, Password: i.Password, AuthSource: initDB})
 	}
 	if i.SSL {

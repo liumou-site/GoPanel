@@ -23,7 +23,7 @@ func TestEndpointRestriction(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := EndpointRestriction(tt.kind, tt.endpoint)
-			if (got != ``) != tt.want {
+			if (strings.Compare(got, ``) != 0) != tt.want {
 				t.Fatalf(`EndpointRestriction(%q,%q)=%q，期望受限=%v`, tt.kind, tt.endpoint, got, tt.want)
 			}
 			if tt.want && !strings.Contains(got, `Kiri`) {

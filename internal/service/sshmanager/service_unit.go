@@ -45,7 +45,7 @@ func (s *Service) serviceName() string {
 			},
 			func(unit string) bool {
 				out, err := s.run(`systemctl`, `is-enabled`, unit+`.service`)
-				return err == nil && strings.TrimSpace(out) == `enabled`
+				return err == nil && strings.Compare(strings.TrimSpace(out), `enabled`) == 0
 			})
 	}
 	return cands[0]
@@ -55,7 +55,7 @@ func (s *Service) serviceName() string {
 // 优先正在运行（MainPID 非 0）的单元，其次开机自启（enabled）的单元，兜底首个候选。
 func selectServiceUnit(cands []string, mainPID func(unit string) (string, bool), isEnabled func(unit string) bool) string {
 	for _, unit := range cands {
-		if pid, ok := mainPID(unit); ok && pid != `` && pid != `0` {
+		if pid, ok := mainPID(unit); ok && strings.Compare(pid, ``) != 0 && strings.Compare(pid, `0`) != 0 {
 			return unit
 		}
 	}
@@ -79,5 +79,5 @@ func (s *Service) hasSystemd() bool {
 
 // commandExists 判断本机是否存在可执行命令
 func (s *Service) commandExists(name string) bool {
-	return gcsexec.LookPath(name) != ``
+	return strings.Compare(gcsexec.LookPath(name), ``) != 0
 }

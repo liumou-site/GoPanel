@@ -51,7 +51,7 @@ func NormalizeLoginBgMask(mask int) int {
 // 也拒绝相对路径（登录页路由前缀变化后会指错地方）。
 func ValidateLoginBgURL(raw string) (string, error) {
 	target := strings.TrimSpace(raw)
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		return ``, fmt.Errorf(`请填写背景图地址`)
 	}
 	if len(target) > loginBgMaxURLLen {
@@ -70,7 +70,7 @@ func ValidateLoginBgURL(raw string) (string, error) {
 	}
 	switch strings.ToLower(parsed.Scheme) {
 	case `http`, `https`:
-		if parsed.Host == `` {
+		if strings.Compare(parsed.Host, ``) == 0 {
 			return ``, fmt.Errorf(`背景图地址不合法：缺少主机名`)
 		}
 		return parsed.String(), nil

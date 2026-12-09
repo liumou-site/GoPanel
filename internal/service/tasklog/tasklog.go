@@ -82,7 +82,7 @@ func dir() string {
 	mu.Lock()
 	override := baseDir
 	mu.Unlock()
-	if override != `` {
+	if strings.Compare(override, ``) != 0 {
 		return override
 	}
 	return DirName
@@ -100,10 +100,10 @@ func FileName(id, typ string) string {
 	if !typeRE.MatchString(safeType) {
 		safeType = sanitize(strings.ToLower(safeType))
 	}
-	if safeID == `` {
+	if strings.Compare(safeID, ``) == 0 {
 		safeID = `unknown`
 	}
-	if safeType == `` {
+	if strings.Compare(safeType, ``) == 0 {
 		safeType = `task`
 	}
 	return safeID + `_` + safeType + FileSuffix
@@ -133,7 +133,7 @@ func Path(id, typ string) string {
 // Write 追加写入任务日志（自动建目录；返回写入字节数）。
 // 目录不可写等场景返回错误，调用方应降级为「仅任务行内日志」，不阻断任务。
 func Write(id, typ, content string) (int, error) {
-	if content == `` {
+	if strings.Compare(content, ``) == 0 {
 		return 0, nil
 	}
 	d := dir()

@@ -14,20 +14,20 @@ import (
 // describeRule 生成规则的简短可读描述，用于问题说明。
 func describeRule(r *firewalldata.Rule) string {
 	parts := make([]string, 0, 5)
-	if action := strings.TrimSpace(r.Action); action != `` {
+	if action := strings.TrimSpace(r.Action); strings.Compare(action, ``) != 0 {
 		parts = append(parts, actionText(action))
 	}
 	proto := normalizeProtocol(r.Protocol)
-	if proto != `` {
+	if strings.Compare(proto, ``) != 0 {
 		parts = append(parts, proto)
 	}
-	if port := strings.TrimSpace(r.Port); port != `` {
+	if port := strings.TrimSpace(r.Port); strings.Compare(port, ``) != 0 {
 		parts = append(parts, `端口 `+port)
-	} else if proto != `` {
+	} else if strings.Compare(proto, ``) != 0 {
 		parts = append(parts, `全部端口`)
 	}
 	parts = append(parts, `来源 `+addressText(r.Source))
-	if dest := strings.TrimSpace(r.Dest); dest != `` {
+	if dest := strings.TrimSpace(r.Dest); strings.Compare(dest, ``) != 0 {
 		parts = append(parts, `目标 `+dest)
 	}
 	return strings.Join(parts, ` `)
@@ -49,7 +49,7 @@ func actionText(action string) string {
 
 // addressText 地址的空值展示。
 func addressText(addr string) string {
-	if strings.TrimSpace(addr) == `` {
+	if strings.Compare(strings.TrimSpace(addr), ``) == 0 {
 		return `任意`
 	}
 	return addr

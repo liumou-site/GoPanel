@@ -91,7 +91,7 @@ func validateIPv6Combination(in *DaemonConfig) error {
 		return invalidError(`ip6tables 需要同时开启「试验特性」才能使用（dockerd 会拒绝启动），` +
 			`请一并勾选 experimental，或关闭 ip6tables`)
 	}
-	if in.FixedCIDRv6 == `` {
+	if strings.Compare(in.FixedCIDRv6, ``) == 0 {
 		return invalidError(`开启 IPv6 时必须填写 IPv6 地址池（fixed-cidr-v6，如 fd00:abcd::/64），` +
 			`否则 dockerd 会拒绝启动`)
 	}
@@ -103,7 +103,7 @@ func validateIPv6Combination(in *DaemonConfig) error {
 // daemon.json 里写错这个字段不是「配置不生效」而是「Docker 起不来」——
 // 值得在写盘前拦一道，把报错留在面板里而不是重启之后。
 func validateFixedCIDRv6(in *DaemonConfig) error {
-	if !in.IPv6 || in.FixedCIDRv6 == `` {
+	if !in.IPv6 || strings.Compare(in.FixedCIDRv6, ``) == 0 {
 		return nil
 	}
 	prefix, err := netip.ParsePrefix(in.FixedCIDRv6)
@@ -120,12 +120,12 @@ func validateFixedCIDRv6(in *DaemonConfig) error {
 // 与其让用户对着「配置了却不生效」猜，不如在写盘时就说清楚只能选一边。
 // 另外地址池的 size 必须大于 base 的前缀长度，否则切不出子网。
 func validateAddressPool(in *DaemonConfig) error {
-	if in.DefaultAddressPool != `` {
+	if strings.Compare(in.DefaultAddressPool, ``) != 0 {
 		prefix, err := netip.ParsePrefix(in.DefaultAddressPool)
 		if err != nil || !prefix.Addr().Is4() {
 			return invalidError(`默认地址池不合法（需如 10.20.0.0/16）: %s`, in.DefaultAddressPool)
 		}
-		if in.BIP != `` {
+		if strings.Compare(in.BIP, ``) != 0 {
 			return conflictError(`默认地址池（%s）与 bip（%s）互斥：两者都在配容器网络从哪段地址取 IP，只能保留一项`,
 				in.DefaultAddressPool, in.BIP)
 		}
@@ -138,7 +138,7 @@ func validateAddressPool(in *DaemonConfig) error {
 				size, prefix.Bits())
 		}
 	}
-	if in.BIP != `` {
+	if strings.Compare(in.BIP, ``) != 0 {
 		prefix, err := netip.ParsePrefix(in.BIP)
 		if err != nil || !prefix.Addr().Is4() {
 			return invalidError(`bip 不合法（需如 172.17.0.1/16）: %s`, in.BIP)
@@ -170,14 +170,14 @@ func validateStorageDriver(driver string) error {
 
 // validateStorageDriverOn 指定数据目录下的驱动校验（路径注入便于单测）。
 func validateStorageDriverOn(driver, dataRoot string) error {
-	if driver == `` {
+	if strings.Compare(driver, ``) == 0 {
 		return nil
 	}
 	if _, ok := storageDrivers[driver]; !ok {
 		return invalidError(`存储驱动不在 Docker 支持的范围内: %s`, driver)
 	}
 	fsType, mountPoint := dataRootFilesystem(dataRoot)
-	if fsType == fsUnknown || driverSupportedOn(driver, fsType) {
+	if strings.Compare(fsType, fsUnknown) == 0 || driverSupportedOn(driver, fsType) {
 		return nil
 	}
 	return invalidError(`存储驱动 %s 不被数据目录所在文件系统支持：%s 位于 %s（%s），`+
@@ -201,7 +201,7 @@ func daemonDataRoot() string {
 func validateULimits(limits map[string]string) error {
 	for key, val := range limits {
 		text := strings.TrimSpace(val)
-		if text == `` {
+		if strings.Compare(text, ``) == 0 {
 			continue
 		}
 		if !ulimitValuePattern.MatchString(text) {

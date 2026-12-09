@@ -77,7 +77,7 @@ func IssueLogStreamTicket() (string, int64, error) {
 // consumeLogStreamTicket 核销票据（单次有效）。
 func consumeLogStreamTicket(token string) error {
 	token = strings.TrimSpace(token)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return ErrLogStreamTicketInvalid
 	}
 	logStreamTicketMu.Lock()

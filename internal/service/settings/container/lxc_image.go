@@ -75,7 +75,7 @@ func LXCMirrorSave(raw string) (settingsdata.LXCMirrorSettings, error) {
 // 片段与非 HTTPS 协议；返回带协议、无结尾斜杠的完整地址。
 func NormalizeLXCMirror(raw string) (string, error) {
 	text := strings.TrimSpace(raw)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		text = DefaultLXCMirror
 	}
 	if len(text) > maxLXCMirrorLen {
@@ -85,17 +85,17 @@ func NormalizeLXCMirror(raw string) (string, error) {
 		text = `https://` + text
 	}
 	parsed, err := url.Parse(text)
-	if err != nil || parsed.Host == `` || parsed.User != nil {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 || parsed.User != nil {
 		return ``, fmt.Errorf(`镜像站地址不合法（不接受用户名密码）: %s`, raw)
 	}
-	if parsed.Scheme != `https` {
+	if !strings.EqualFold(parsed.Scheme, `https`) {
 		return ``, fmt.Errorf(`LXC download 模板固定使用 HTTPS，请填写 https:// 地址: %s`, raw)
 	}
-	if parsed.RawQuery != `` || parsed.Fragment != `` {
+	if strings.Compare(parsed.RawQuery, ``) != 0 || strings.Compare(parsed.Fragment, ``) != 0 {
 		return ``, fmt.Errorf(`镜像站地址不能包含查询串或片段: %s`, raw)
 	}
 	path := strings.TrimRight(parsed.EscapedPath(), `/`)
-	if path == `` || path == `/` {
+	if strings.Compare(path, ``) == 0 || strings.Compare(path, `/`) == 0 {
 		return ``, fmt.Errorf(`镜像站地址必须包含路径（如 /lxc-images）: %s`, raw)
 	}
 	return `https://` + parsed.Host + path, nil
@@ -160,7 +160,7 @@ func fetchLXCMirrorIndex(ctx context.Context, mirror string) (int, error) {
 // loadLXCMirror 从 KV 读取镜像站；解析失败回退默认值。
 func loadLXCMirror() (string, int64) {
 	raw, ok, err := kvrepo.New().GetValue(lxcMirrorKVType, lxcMirrorKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return DefaultLXCMirror, 0
 	}
 	var value struct {

@@ -78,7 +78,7 @@ func IssueConnectTicket(hostUuid string, cred *Credentials, meta ConnectMeta) (s
 // ConsumeConnectTicket 核销票据（单次有效），返回目标主机 UUID、临时凭据（可能为 nil）与会话元信息
 func ConsumeConnectTicket(token string) (string, *Credentials, ConnectMeta, error) {
 	token = strings.TrimSpace(token)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return ``, nil, ConnectMeta{}, ErrTicketInvalid
 	}
 	ticketMu.Lock()
@@ -131,7 +131,7 @@ func connectCredentialFromRequest(m *bastiondata.Host, req *bastiondata.ConnectR
 		return nil, ErrCredentialMissing
 	}
 	username := strings.TrimSpace(req.Username)
-	if username == `` {
+	if strings.Compare(username, ``) == 0 {
 		username = m.Username
 	}
 	cred := &Credentials{

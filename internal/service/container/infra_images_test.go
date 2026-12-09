@@ -3,6 +3,7 @@ package container
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/moby/moby/api/types/image"
@@ -29,7 +30,7 @@ func TestListImages(t *testing.T) {
 	if len(rows) != 3 {
 		t.Fatalf("应返回 3 条镜像，实际 %d", len(rows))
 	}
-	if rows[0].ID != `sha256:aaaa` || len(rows[0].Tags) != 1 || rows[0].SizeBytes != 100 || rows[0].Created != 111 {
+	if strings.Compare(rows[0].ID, `sha256:aaaa`) != 0 || len(rows[0].Tags) != 1 || rows[0].SizeBytes != 100 || rows[0].Created != 111 {
 		t.Errorf("字段映射异常: %+v", rows[0])
 	}
 
@@ -38,13 +39,13 @@ func TestListImages(t *testing.T) {
 	if err != nil || rows == nil {
 		t.Fatalf("关键字过滤异常: %v", err)
 	}
-	if len(rows) != 1 || rows[0].ID != `sha256:aaaa` {
+	if len(rows) != 1 || strings.Compare(rows[0].ID, `sha256:aaaa`) != 0 {
 		t.Errorf("关键字过滤 = %+v", rows)
 	}
 
 	// 悬空筛选：true 只留无标签，false 只留已打标签
 	rows, _ = s.ListImages(``, `true`)
-	if len(rows) != 1 || rows[0].ID != `sha256:cccc` {
+	if len(rows) != 1 || strings.Compare(rows[0].ID, `sha256:cccc`) != 0 {
 		t.Errorf("dangling=true = %+v", rows)
 	}
 	rows, _ = s.ListImages(``, `false`)
@@ -90,7 +91,7 @@ func TestRemoveImage(t *testing.T) {
 	if err := s.RemoveImage(`old1`); err != nil {
 		t.Fatalf("RemoveImage 不应报错: %v", err)
 	}
-	if last := f.lastRequest(); last.Method != http.MethodDelete || last.Path != `/images/old1` {
+	if last := f.lastRequest(); strings.Compare(last.Method, http.MethodDelete) != 0 || strings.Compare(last.Path, `/images/old1`) != 0 {
 		t.Errorf("请求 = %s %s", last.Method, last.Path)
 	}
 	if err := s.RemoveImage(`gone`); err == nil {

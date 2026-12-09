@@ -27,7 +27,7 @@ func TestRandomStoreDBUser(t *testing.T) {
 	if err != nil || len(a) != 16 {
 		t.Fatalf("随机密码长度应为 16，实际 %q err=%v", a, err)
 	}
-	if a == mustRandom(t, 16) {
+	if strings.Compare(a, mustRandom(t, 16)) == 0 {
 		t.Error("两次随机生成不应相同")
 	}
 }
@@ -57,7 +57,7 @@ required = true
 		if err != nil {
 			t.Fatalf("types=%s 应解析通过: %v", typ, err)
 		}
-		if len(spec.Databases[0].Types) != 1 || spec.Databases[0].Types[0] != typ {
+		if len(spec.Databases[0].Types) != 1 || strings.Compare(spec.Databases[0].Types[0], typ) != 0 {
 			t.Errorf("types=%s 应原样保留，实际 %v", typ, spec.Databases[0].Types)
 		}
 	}
@@ -69,7 +69,7 @@ func TestBuildStoreDatabaseVarsSkipsEmptySlots(t *testing.T) {
 	vars := buildStoreDatabaseVars(nil, map[string]string{
 		`host`: `127.0.0.1`, `port`: `6379`, `name`: ``, `user`: ``, `password`: ``,
 	})
-	if len(vars) != 2 || vars[`DB_HOST`] != `127.0.0.1` || vars[`DB_PORT`] != `6379` {
+	if len(vars) != 2 || strings.Compare(vars[`DB_HOST`], `127.0.0.1`) != 0 || strings.Compare(vars[`DB_PORT`], `6379`) != 0 {
 		t.Errorf("空值槽位不应注入变量，实际 %v", vars)
 	}
 	// SQL 类库五槽均有值，全部注入
@@ -108,7 +108,7 @@ password = "CACHE_PASSWORD"
 	if err != nil {
 		t.Fatalf("Redis 组不应因 ident 连字符解析失败: %v", err)
 	}
-	if spec.Databases[1].Name != `` {
+	if strings.Compare(spec.Databases[1].Name, ``) != 0 {
 		t.Errorf("Redis 组库名应为空（不使用），实际 %q", spec.Databases[1].Name)
 	}
 	// SQL 组未声明 name：回退 ident 并合法化（连字符 → 下划线）
@@ -123,7 +123,7 @@ required = true
 	if err != nil {
 		t.Fatalf("SQL 组库名回退应解析通过: %v", err)
 	}
-	if spec2.Databases[0].Name != `my_app` {
+	if strings.Compare(spec2.Databases[0].Name, `my_app`) != 0 {
 		t.Errorf("SQL 组库名应合法化为 my_app，实际 %q", spec2.Databases[0].Name)
 	}
 	// Redis-only 组显式声明非法 name 同样不校验（库名不参与 Redis 关联）

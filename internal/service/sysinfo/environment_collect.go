@@ -1,6 +1,9 @@
 package sysinfo
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // collectEnvironment 采集环境信息（内部实现，便于将来替换数据源）
 func (s *Service) collectEnvironment() *Environment {
@@ -13,11 +16,11 @@ func (s *Service) collectEnvironment() *Environment {
 		StartTime:  processStart.Unix(),
 		ProcUptime: int64(time.Since(processStart).Seconds()),
 	}
-	if info.Kernel == `` {
+	if strings.Compare(info.Kernel, ``) == 0 {
 		info.Kernel = output(`uname`, `-r`)
 	}
 	info.OS, info.OSFamily = osRelease()
-	if info.OS == `` {
+	if strings.Compare(info.OS, ``) == 0 {
 		info.OS = info.Kernel
 	}
 	info.Hostname = hostname()
@@ -35,7 +38,7 @@ func (s *Service) collectEnvironment() *Environment {
 // hostname 当前主机名（失败返回 unknown）
 func hostname() string {
 	name, err := osHostname()
-	if err != nil || name == `` {
+	if err != nil || strings.Compare(name, ``) == 0 {
 		return `unknown`
 	}
 	return name

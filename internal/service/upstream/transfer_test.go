@@ -61,7 +61,7 @@ func TestParseImportGroupInheritance(t *testing.T) {
 	if len(records) != 1 {
 		t.Fatalf("组数 = %d, want 1", len(records))
 	}
-	if records[0][0] != `web` || records[0][2] != `node1,node2` {
+	if strings.Compare(records[0][0], `web`) != 0 || strings.Compare(records[0][2], `node1,node2`) != 0 {
 		t.Fatalf("聚合结果 = %v", records[0])
 	}
 }
@@ -75,7 +75,7 @@ func TestParseImportDefaults(t *testing.T) {
 	if len(records) != 2 {
 		t.Fatalf("组数 = %d, want 2", len(records))
 	}
-	if records[0][1] != `http` || records[1][1] != `tcp` {
+	if strings.Compare(records[0][1], `http`) != 0 || strings.Compare(records[1][1], `tcp`) != 0 {
 		t.Fatalf("协议解析 = %v", records)
 	}
 }
@@ -89,7 +89,7 @@ func TestParseImportFailures(t *testing.T) {
 		`third,grpc,,,,,,, ,n4,10.0.0.4,83,1,off,enabled`,
 	}, "\n")
 	inputs, result := parseImportRecords(csvDataLines(t, text))
-	if len(inputs) != 2 || inputs[0].Name != `ok` || inputs[1].Name != `third` {
+	if len(inputs) != 2 || strings.Compare(inputs[0].Name, `ok`) != 0 || strings.Compare(inputs[1].Name, `third`) != 0 {
 		t.Fatalf("合法组 = %d (%+v), want 2（ok/third）", len(inputs), inputs)
 	}
 	if len(result.Failed) != 2 {
@@ -122,7 +122,7 @@ func TestImportTemplateRows(t *testing.T) {
 	if len(rows) < 2 {
 		t.Fatal("模板应至少含表头与示例行")
 	}
-	if rows[0][0] != `上游名称` || rows[0][9] != `节点名称` {
+	if strings.Compare(rows[0][0], `上游名称`) != 0 || strings.Compare(rows[0][9], `节点名称`) != 0 {
 		t.Fatalf("模板表头 = %v", rows[0])
 	}
 }

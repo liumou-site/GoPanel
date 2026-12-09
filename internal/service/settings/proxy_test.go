@@ -3,6 +3,7 @@
 package settings
 
 import (
+	"strings"
 	"testing"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
@@ -24,12 +25,12 @@ func TestProxySaveValidation(t *testing.T) {
 func TestProxyTestResult(t *testing.T) {
 	// 非法地址：结果携带错误信息且不成功（测不通不是 panic / API 错误）
 	result := ProxyTest(&settingsdata.ProxyTestRequest{Address: `ftp://1.2.3.4`})
-	if result.Success || result.Error == `` {
+	if result.Success || strings.Compare(result.Error, ``) == 0 {
 		t.Errorf("非法地址应返回失败结果, got %+v", result)
 	}
 	// 未配置（无请求地址 + 无已保存配置）：明确报「未配置」
 	result = ProxyTest(&settingsdata.ProxyTestRequest{})
-	if result.Success || result.Error == `` {
+	if result.Success || strings.Compare(result.Error, ``) == 0 {
 		t.Errorf("未配置代理应返回失败结果, got %+v", result)
 	}
 }

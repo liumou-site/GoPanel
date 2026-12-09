@@ -16,7 +16,7 @@ import (
 // 上层设置里的 kind 写错也不能让 Docker 容器被标成 LXC。
 func TestNewRuntimeTargetUsesSocketKind(t *testing.T) {
 	target := newRuntimeTarget(settingsdata.DefaultDockerEndpoint, settingsdata.KindLXC)
-	if target.Kind != settingsdata.KindDocker {
+	if strings.Compare(target.Kind, settingsdata.KindDocker) != 0 {
 		t.Errorf(`Docker socket 应归属 docker，实际 %+v`, target)
 	}
 }
@@ -55,18 +55,18 @@ func TestListContainersAggregated(t *testing.T) {
 		t.Fatalf("应合并 3+1 条容器，实际 %d（%+v）", len(rows), rows)
 	}
 	for i := 0; i < 3; i++ {
-		if rows[i].Engine != `docker` || rows[i].Owner != `root` {
+		if strings.Compare(rows[i].Engine, `docker`) != 0 || strings.Compare(rows[i].Owner, `root`) != 0 {
 			t.Errorf("默认引擎条目归属异常: %+v", rows[i])
 		}
 	}
 	last := rows[3]
-	if last.ID != `c99999999999` || last.Engine != `podman` || last.Owner != `testuser` {
+	if strings.Compare(last.ID, `c99999999999`) != 0 || strings.Compare(last.Engine, `podman`) != 0 || strings.Compare(last.Owner, `testuser`) != 0 {
 		t.Errorf("用户引擎条目归属异常: %+v", last)
 	}
 
 	// 名称过滤跨引擎生效
 	filtered, err := (&Service{}).ListContainers(`podman`, true, ``)
-	if err != nil || len(filtered) != 1 || filtered[0].ID != `c99999999999` {
+	if err != nil || len(filtered) != 1 || strings.Compare(filtered[0].ID, `c99999999999`) != 0 {
 		t.Errorf("跨引擎名称过滤异常: %v %+v", err, filtered)
 	}
 }
@@ -98,7 +98,7 @@ func TestContainerActionRoutesToOwner(t *testing.T) {
 	if err := svc.ContainerAction(`c99999999999`, `start`); err != nil {
 		t.Fatalf("启停操作应路由到容器所属引擎: %v", err)
 	}
-	if last := second.lastRequest(); last.Path != `/containers/c99999999999/start` {
+	if last := second.lastRequest(); strings.Compare(last.Path, `/containers/c99999999999/start`) != 0 {
 		t.Errorf("操作未落到用户引擎端点，last=%+v", last)
 	}
 	if last := first.lastRequest(); strings.Contains(last.Path, `start`) {
@@ -123,7 +123,7 @@ func TestListContainersAggregatedToleratesBrokenTarget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("单端点故障不应让整个列表失败: %v", err)
 	}
-	if len(rows) != 1 || rows[0].Engine != `podman` || rows[0].Owner != `alice` {
+	if len(rows) != 1 || strings.Compare(rows[0].Engine, `podman`) != 0 || strings.Compare(rows[0].Owner, `alice`) != 0 {
 		t.Errorf("应保留可用引擎的容器，实际 %+v", rows)
 	}
 }
@@ -171,13 +171,13 @@ func TestContainerDetailAndStatsRouteToOwner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("详情应路由到用户引擎: %v", err)
 	}
-	if detail.ID != `c99999999999` {
+	if strings.Compare(detail.ID, `c99999999999`) != 0 {
 		t.Errorf("详情返回了错误容器: %+v", detail)
 	}
 	if _, err := svc.ContainerStats([]string{`c99999999999`}); err != nil {
 		t.Fatalf("资源采样不应报错: %v", err)
 	}
-	if last := second.lastRequest(); last.Path != `/containers/c99999999999/stats` {
+	if last := second.lastRequest(); strings.Compare(last.Path, `/containers/c99999999999/stats`) != 0 {
 		t.Errorf("资源采样未落到用户引擎，last=%+v", last)
 	}
 }
@@ -229,7 +229,7 @@ func TestListContainersResultDegraded(t *testing.T) {
 		t.Fatalf("degraded 应恰有 1 条，实际 %d（%+v）", len(result.Degraded), result.Degraded)
 	}
 	d := result.Degraded[0]
-	if d.Endpoint != dead || d.Kind != `podman` || d.Owner != `testuser` || d.Reason == `` {
+	if strings.Compare(d.Endpoint, dead) != 0 || strings.Compare(d.Kind, `podman`) != 0 || strings.Compare(d.Owner, `testuser`) != 0 || strings.Compare(d.Reason, ``) == 0 {
 		t.Errorf("degraded 端点信息不完整: %+v", d)
 	}
 }
@@ -258,7 +258,7 @@ func TestListContainersExplicitEngineSkipsOthers(t *testing.T) {
 	if len(result.Degraded) != 0 {
 		t.Fatalf("指定引擎后不应出现其他引擎告警: %+v", result.Degraded)
 	}
-	if last := brokenDocker.lastRequest(); last.Path != `` {
+	if last := brokenDocker.lastRequest(); strings.Compare(last.Path, ``) != 0 {
 		t.Errorf("指定 Kiri 时不应探测 Docker，实际请求 %+v", last)
 	}
 }

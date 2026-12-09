@@ -39,7 +39,7 @@ func (s *Service) ListAccounts(q *aiassetdata.AccountQuery) ([]aiassetdata.Accou
 
 // SaveAccount 新增或编辑账户；密钥加密落库，关键字段变化后需重新验证。
 func (s *Service) SaveAccount(req *aiassetdata.SaveAccountRequest) (*aiassetdata.AccountView, error) {
-	if req == nil || strings.TrimSpace(req.PlatformUuid) == `` || strings.TrimSpace(req.Name) == `` {
+	if req == nil || strings.Compare(strings.TrimSpace(req.PlatformUuid), ``) == 0 || strings.Compare(strings.TrimSpace(req.Name), ``) == 0 {
 		return nil, fmt.Errorf(`%w：所属平台与账户名称不能为空`, ErrInvalidInput)
 	}
 	platform, err := s.repo.GetPlatform(req.PlatformUuid)
@@ -48,7 +48,7 @@ func (s *Service) SaveAccount(req *aiassetdata.SaveAccountRequest) (*aiassetdata
 	}
 	item := &aiassetdata.Account{}
 	oldKey, oldBase, oldModel := ``, ``, ``
-	if req.Uuid != `` {
+	if strings.Compare(req.Uuid, ``) != 0 {
 		loaded, err := s.repo.GetAccount(req.Uuid)
 		if err != nil {
 			return nil, ErrNotFound
@@ -57,13 +57,13 @@ func (s *Service) SaveAccount(req *aiassetdata.SaveAccountRequest) (*aiassetdata
 		oldKey, oldBase, oldModel = item.APIKey, item.BaseURL, item.Model
 	}
 	plainKey := strings.TrimSpace(req.APIKey)
-	if plainKey == `` && item.APIKey != `` {
+	if strings.Compare(plainKey, ``) == 0 && strings.Compare(item.APIKey, ``) != 0 {
 		plainKey, err = secret.Decrypt(item.APIKey, secret.ContextAIAssistantCredential)
 		if err != nil {
 			return nil, fmt.Errorf(`已保存的 API Key 无法解密：%w`, err)
 		}
 	}
-	if plainKey == `` {
+	if strings.Compare(plainKey, ``) == 0 {
 		return nil, ErrKeyMissing
 	}
 	cipher, err := secret.Encrypt(plainKey, secret.ContextAIAssistantCredential)
@@ -79,7 +79,7 @@ func (s *Service) SaveAccount(req *aiassetdata.SaveAccountRequest) (*aiassetdata
 	item.Remark = strings.TrimSpace(req.Remark)
 	item.Enabled = req.Enabled
 	item.ApplyDefaults()
-	if req.APIKey != `` || item.APIKey != oldKey || item.BaseURL != oldBase || item.Model != oldModel || item.Id == 0 {
+	if strings.Compare(req.APIKey, ``) != 0 || strings.Compare(item.APIKey, oldKey) != 0 || strings.Compare(item.BaseURL, oldBase) != 0 || strings.Compare(item.Model, oldModel) != 0 || item.Id == 0 {
 		item.Verified = false
 	}
 	if err = s.repo.SaveAccount(item); err != nil {
@@ -97,7 +97,7 @@ func (s *Service) DeleteAccount(uuid string) error {
 	if err != nil {
 		return err
 	}
-	if bound == uuid {
+	if strings.Compare(bound, uuid) == 0 {
 		return fmt.Errorf(`%w：该账户正被运维助手使用，请先切换绑定`, ErrInUse)
 	}
 	count, err := s.repo.CountInstalledBindings(uuid)
@@ -145,7 +145,7 @@ func (s *Service) accountView(a *aiassetdata.Account, p *aiassetdata.Platform, s
 func (s *Service) accountViewPtr(a *aiassetdata.Account, p *aiassetdata.Platform, st *aiassetdata.AccountStatus) *aiassetdata.AccountView {
 	view := &aiassetdata.AccountView{
 		Uuid: a.Uuid, PlatformUuid: a.PlatformUuid, Name: a.Name,
-		KeyMask: a.KeyMask, HasKey: a.APIKey != ``, BaseURL: firstNonEmpty(a.BaseURL, platformBase(p)),
+		KeyMask: a.KeyMask, HasKey: strings.Compare(a.APIKey, ``) != 0, BaseURL: firstNonEmpty(a.BaseURL, platformBase(p)),
 		QuotaURL: a.QuotaURL, Model: a.Model, Verified: a.Verified,
 		Enabled: a.Enabled, Remark: a.Remark, Updated: a.Updated,
 	}

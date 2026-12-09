@@ -103,7 +103,7 @@ func ResolveParent(root, sub string) (string, error) {
 		return ``, fmt.Errorf(`路径解析失败: %w`, err)
 	}
 	base := resolvedDir(root)
-	if resolved == base || strings.HasPrefix(resolved, base+string(filepath.Separator)) {
+	if strings.Compare(resolved, base) == 0 || strings.HasPrefix(resolved, base+string(filepath.Separator)) {
 		return target, nil
 	}
 	return ``, fmt.Errorf(`非法路径: %s 不允许访问根目录 %s 之外`, sub, root)
@@ -129,7 +129,7 @@ func Within(abs string) bool {
 // cleanRoot 归一化白名单根目录：必须是绝对路径。
 func cleanRoot(root string) (string, error) {
 	root = strings.TrimSpace(filepath.FromSlash(root))
-	if root == `` {
+	if strings.Compare(root, ``) == 0 {
 		return ``, fmt.Errorf(`路径围栏: 根目录未配置`)
 	}
 	if !filepath.IsAbs(root) {
@@ -150,7 +150,7 @@ func cleanRoot(root string) (string, error) {
 func lexicallyWithin(root, sub string) (string, error) {
 	sub = strings.TrimSpace(strings.ReplaceAll(sub, `\`, `/`))
 	slashRoot := filepath.ToSlash(root)
-	if sub == `` || sub == `.` || sub == `/` {
+	if strings.Compare(sub, ``) == 0 || strings.Compare(sub, `.`) == 0 || strings.Compare(sub, `/`) == 0 {
 		return root, nil
 	}
 	// 绝对形态的越界判定必须在「剥掉前导 /」之前做：按 POSIX 语义归一后
@@ -159,10 +159,10 @@ func lexicallyWithin(root, sub string) (string, error) {
 	if strings.HasPrefix(sub, `/`) {
 		clean := path.Clean(sub)
 		prefix := slashRoot + `/`
-		if slashRoot == `/` {
+		if strings.Compare(slashRoot, `/`) == 0 {
 			prefix = `/`
 		}
-		if clean == slashRoot {
+		if strings.Compare(clean, slashRoot) == 0 {
 			return root, nil
 		}
 		if !strings.HasPrefix(clean, prefix) {
@@ -173,7 +173,7 @@ func lexicallyWithin(root, sub string) (string, error) {
 	}
 	// 相对段拼到 root 之下
 	joined := path.Join(slashRoot, sub)
-	if joined != slashRoot && !strings.HasPrefix(joined, slashRoot+`/`) {
+	if strings.Compare(joined, slashRoot) != 0 && !strings.HasPrefix(joined, slashRoot+`/`) {
 		return ``, fmt.Errorf(`非法路径: %s 不允许访问根目录 %s 之外`, sub, root)
 	}
 	return filepath.FromSlash(joined), nil
@@ -182,12 +182,12 @@ func lexicallyWithin(root, sub string) (string, error) {
 // checkSymlinkEscape 符号链接复核：目标真实路径仍在 root 真实路径之内。
 func checkSymlinkEscape(root, target string) error {
 	resolved, err := resolveExisting(target)
-	if err != nil || resolved == `` {
+	if err != nil || strings.Compare(resolved, ``) == 0 {
 		// 目标链路无法解析（断链 / 卷异常）：词法校验已兜底，放行
 		return nil
 	}
 	base := resolvedDir(root)
-	if resolved == base || strings.HasPrefix(resolved, base+string(filepath.Separator)) {
+	if strings.Compare(resolved, base) == 0 || strings.HasPrefix(resolved, base+string(filepath.Separator)) {
 		return nil
 	}
 	return fmt.Errorf(`非法路径: %s 的真实路径不在根目录 %s 之内`, target, root)
@@ -204,14 +204,14 @@ func resolveExisting(abs string) (string, error) {
 		resolved, err := filepath.EvalSymlinks(path)
 		if err == nil {
 			out := resolved
-			if suffix != `` {
+			if strings.Compare(suffix, ``) != 0 {
 				out = filepath.Join(resolved, suffix)
 			}
 			cache.Store(abs, out)
 			return out, nil
 		}
 		parent := filepath.Dir(path)
-		if parent == path {
+		if strings.Compare(parent, path) == 0 {
 			return ``, err
 		}
 		suffix = filepath.Join(filepath.Base(path), suffix)
@@ -221,7 +221,7 @@ func resolveExisting(abs string) (string, error) {
 
 // resolvedDir 解析目录真实路径（失败时退回词法路径）。
 func resolvedDir(dir string) string {
-	if resolved, err := filepath.EvalSymlinks(dir); err == nil && resolved != `` {
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil && strings.Compare(resolved, ``) != 0 {
 		return resolved
 	}
 	return filepath.Clean(dir)
@@ -240,10 +240,10 @@ func resolveAbs(dir string) string {
 
 // isWithin 词法前缀判断（base / target 均已归一）。
 func isWithin(base, target string) bool {
-	if target == base {
+	if strings.Compare(target, base) == 0 {
 		return true
 	}
-	if base == string(filepath.Separator) {
+	if strings.Compare(base, string(filepath.Separator)) == 0 {
 		return strings.HasPrefix(target, string(filepath.Separator))
 	}
 	return strings.HasPrefix(target, base+string(filepath.Separator))

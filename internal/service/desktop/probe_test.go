@@ -27,14 +27,14 @@ func TestGuacdVersionSupported(t *testing.T) {
 
 // TestDisplaySocketPath 显示号到 X11 socket 路径的推导。
 func TestDisplaySocketPath(t *testing.T) {
-	if got := displaySocketPath(`:0`); got != `/tmp/.X11-unix/X0` {
+	if got := displaySocketPath(`:0`); strings.Compare(got, `/tmp/.X11-unix/X0`) != 0 {
 		t.Fatalf(`displaySocketPath(":0") = %q`, got)
 	}
-	if got := displaySocketPath(`:12`); got != `/tmp/.X11-unix/X12` {
+	if got := displaySocketPath(`:12`); strings.Compare(got, `/tmp/.X11-unix/X12`) != 0 {
 		t.Fatalf(`displaySocketPath(":12") = %q`, got)
 	}
 	for _, invalid := range []string{``, `localhost:0`, `:`, `:abc`} {
-		if got := displaySocketPath(invalid); got != `` {
+		if got := displaySocketPath(invalid); strings.Compare(got, ``) != 0 {
 			t.Fatalf(`displaySocketPath(%q) 应为空，实际 %q`, invalid, got)
 		}
 	}
@@ -67,7 +67,7 @@ func TestRandomPassword(t *testing.T) {
 			t.Fatalf(`口令含非法字符 %q`, string(char))
 		}
 	}
-	if randomPassword() == password {
+	if strings.Compare(randomPassword(), password) == 0 {
 		t.Fatal(`两次生成的口令不应相同`)
 	}
 }
@@ -100,7 +100,7 @@ func TestStatusDisabled(t *testing.T) {
 	if len(result.Checks) != 5 {
 		t.Fatalf(`自检项数 = %d, want 5`, len(result.Checks))
 	}
-	if result.Checks[4].Key != linkCheckKey {
+	if strings.Compare(result.Checks[4].Key, linkCheckKey) != 0 {
 		t.Fatalf(`第五项应为 %s，实际 %s`, linkCheckKey, result.Checks[4].Key)
 	}
 }
@@ -108,7 +108,7 @@ func TestStatusDisabled(t *testing.T) {
 // TestSessionTypeWayland 无 X11 socket 但存在 Wayland 线索时识别为 wayland。
 func TestSessionTypeWayland(t *testing.T) {
 	t.Setenv(`XDG_SESSION_TYPE`, `wayland`)
-	if got := sessionType(`:99`); got != sessionWayland {
+	if got := sessionType(`:99`); strings.Compare(got, sessionWayland) != 0 {
 		t.Fatalf(`sessionType(":99") = %q, want %q`, got, sessionWayland)
 	}
 }
@@ -117,13 +117,13 @@ func TestSessionTypeWayland(t *testing.T) {
 func TestCheckDisplayWaylandIsWarn(t *testing.T) {
 	t.Setenv(`XDG_SESSION_TYPE`, `wayland`)
 	check, session := checkDisplay(Options{Enabled: true, Display: `:99`})
-	if session != sessionWayland {
+	if strings.Compare(session, sessionWayland) != 0 {
 		t.Fatalf(`会话类型 = %q, want %q`, session, sessionWayland)
 	}
-	if check.Status != checkStatusWarn {
+	if strings.Compare(check.Status, checkStatusWarn) != 0 {
 		t.Fatalf(`Wayland 的桌面会话状态 = %q, want %q`, check.Status, checkStatusWarn)
 	}
-	if check.Hint == `` {
+	if strings.Compare(check.Hint, ``) == 0 {
 		t.Fatal(`Wayland 必须给出采集端提示`)
 	}
 }
@@ -132,10 +132,10 @@ func TestCheckDisplayWaylandIsWarn(t *testing.T) {
 func TestCheckVNCWaylandNeedsCapture(t *testing.T) {
 	// 端口 1 必然无人监听，且属于本机地址（不会走「外网不可达」分支）
 	check := checkVNC(Options{Enabled: true, Display: `:99`, VNCAddr: `127.0.0.1:1`, AutoStartVNC: true}, sessionWayland)
-	if check.Status != checkStatusFail {
+	if strings.Compare(check.Status, checkStatusFail) != 0 {
 		t.Fatalf(`状态 = %q, want %q`, check.Status, checkStatusFail)
 	}
-	if check.Hint == `` {
+	if strings.Compare(check.Hint, ``) == 0 {
 		t.Fatal(`Wayland 采集端缺失必须给出提示`)
 	}
 }

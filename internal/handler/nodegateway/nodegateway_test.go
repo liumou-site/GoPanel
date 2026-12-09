@@ -92,10 +92,10 @@ func TestProxyTunnelFallbackWhenResolveFails(t *testing.T) {
 	if !strings.Contains(string(body), `"code":200`) {
 		t.Fatalf("响应体应来自子节点，实际 %s", body)
 	}
-	if path := <-gotPath; path != `/api/agent/port/list` {
+	if path := <-gotPath; strings.Compare(path, `/api/agent/port/list`) != 0 {
 		t.Fatalf("子节点侧路径应补上 agent 前缀，实际 %s", path)
 	}
-	if query := <-gotQuery; query != `page=2&size=5` {
+	if query := <-gotQuery; strings.Compare(query, `page=2&size=5`) != 0 {
 		t.Fatalf("查询串应原样透传，实际 %s", query)
 	}
 }

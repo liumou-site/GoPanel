@@ -20,15 +20,15 @@ func parseCaddyfileV1(content string) ([]ParsedSite, error) {
 	inGlobal := false
 	for _, raw := range lines {
 		line := stripInlineComment(raw)
-		if line == `` {
+		if strings.Compare(line, ``) == 0 {
 			continue
 		}
-		if line == `{` { // 全局选项块（块内条目非站点）
+		if strings.Compare(line, `{`) == 0 { // 全局选项块（块内条目非站点）
 			inGlobal = true
 			depth = 1
 			continue
 		}
-		if line == `}` {
+		if strings.Compare(line, `}`) == 0 {
 			if depth > 0 {
 				depth--
 			}
@@ -86,7 +86,7 @@ func newCaddyV1Site(address string) *ParsedSite {
 		Listen:   port,
 		Upstream: []string{},
 	}
-	if site.Name == `` {
+	if strings.Compare(site.Name, ``) == 0 {
 		site.Name = siteName(``, `/`, port)
 	}
 	return site
@@ -95,7 +95,7 @@ func newCaddyV1Site(address string) *ParsedSite {
 // caddyV1HostPort 拆分地址的 host 与端口：`example.com:8080` / `http://:8080` / `:8080`
 func caddyV1HostPort(address string) (string, string) {
 	address = stripCaddyV1Scheme(address)
-	if address == `` {
+	if strings.Compare(address, ``) == 0 {
 		return ``, ``
 	}
 	if strings.HasPrefix(address, `:`) {
@@ -112,10 +112,10 @@ func flushCaddyV1Site(sites *[]ParsedSite, site *ParsedSite) {
 	if site == nil {
 		return
 	}
-	if site.Domain == `` && site.Name != `` && !strings.HasPrefix(site.Name, `:`) {
+	if strings.Compare(site.Domain, ``) == 0 && strings.Compare(site.Name, ``) != 0 && !strings.HasPrefix(site.Name, `:`) {
 		site.Domain = site.Name
 	}
-	if site.Path == `` {
+	if strings.Compare(site.Path, ``) == 0 {
 		site.Path = `/`
 	}
 	// 统一命名规则：域名 + 非根路径；无域名回退监听端口
@@ -140,12 +140,12 @@ func addCaddyV1Proxy(site *ParsedSite, line string) {
 	}
 	for _, arg := range args {
 		dial := normalizeCaddyV1Dial(arg)
-		if dial == `` || containsString(site.Upstream, dial) {
+		if strings.Compare(dial, ``) == 0 || containsString(site.Upstream, dial) {
 			continue
 		}
 		site.Upstream = append(site.Upstream, dial)
 	}
-	if path != `/` {
+	if strings.Compare(path, `/`) != 0 {
 		site.Path = path
 	}
 }
@@ -153,7 +153,7 @@ func addCaddyV1Proxy(site *ParsedSite, line string) {
 // containsString 判断字符串切片是否已包含目标值
 func containsString(items []string, target string) bool {
 	for _, item := range items {
-		if item == target {
+		if strings.Compare(item, target) == 0 {
 			return true
 		}
 	}
@@ -167,7 +167,7 @@ func normalizeCaddyV1Dial(arg string) string {
 		arg = arg[i+3:]
 	}
 	arg = strings.TrimSuffix(arg, `/`)
-	if arg == `` || strings.Contains(arg, `{`) {
+	if strings.Compare(arg, ``) == 0 || strings.Contains(arg, `{`) {
 		return ``
 	}
 	return arg
@@ -184,11 +184,11 @@ func caddyV1AliasSites(addresses []string, listen string) []ParsedSite {
 	aliases := make([]ParsedSite, 0, len(addresses))
 	for _, address := range addresses {
 		host, port := caddyV1HostPort(address)
-		if port == `` {
+		if strings.Compare(port, ``) == 0 {
 			port = listen
 		}
 		name := host
-		if name == `` {
+		if strings.Compare(name, ``) == 0 {
 			name = siteName(``, `/`, port)
 		}
 		aliases = append(aliases, ParsedSite{
@@ -204,7 +204,7 @@ func caddyV1AliasSites(addresses []string, listen string) []ParsedSite {
 
 // isCaddyV1ProxyLine 判断是否为 proxy 指令行（排除 proxy_protocol 之类的同前缀指令）
 func isCaddyV1ProxyLine(line string) bool {
-	return firstWord(line) == `proxy`
+	return strings.Compare(firstWord(line), `proxy`) == 0
 }
 
 // stripCaddyV1Scheme 去掉地址的 scheme 前缀与结尾斜杠

@@ -1,6 +1,7 @@
 package database
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -29,7 +30,7 @@ func TestClassifyTerminalFrame(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s：kind = %v，期望 %v", c.name, got, c.want)
 		}
-		if f.Type != c.ctlType {
+		if strings.Compare(f.Type, c.ctlType) != 0 {
 			t.Errorf("%s：type = %q，期望 %q", c.name, f.Type, c.ctlType)
 		}
 	}
@@ -61,11 +62,11 @@ func TestControlFrameResizeValidation(t *testing.T) {
 
 func TestCloseReasonCarriesAdminAction(t *testing.T) {
 	s := newFakeLive(`s1`, time.Now())
-	if got := closeReason(s); got != `closed` {
+	if got := closeReason(s); strings.Compare(got, `closed`) != 0 {
 		t.Fatalf("未结束会话的默认原因应为 closed，实际 %q", got)
 	}
 	s.Close(`force_closed`)
-	if got := closeReason(s); got != `force_closed` {
+	if got := closeReason(s); strings.Compare(got, `force_closed`) != 0 {
 		t.Fatalf("关闭帧应带出强制关闭原因，实际 %q", got)
 	}
 }

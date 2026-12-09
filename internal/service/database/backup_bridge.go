@@ -6,6 +6,8 @@
 package database
 
 import (
+	"strings"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
@@ -43,7 +45,7 @@ func (b *BackupService) RecoverFromFile(instanceUuid, dbName, file string) error
 	if !safeName(item.Name) {
 		return ErrInvalidInput
 	}
-	if dbName != `` && dbName != `*` && !safeName(dbName) {
+	if strings.Compare(dbName, ``) != 0 && strings.Compare(dbName, `*`) != 0 && !safeName(dbName) {
 		return ErrInvalidInput
 	}
 	switch typ {

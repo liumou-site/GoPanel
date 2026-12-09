@@ -80,7 +80,7 @@ func loadState() (*state, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &state{Enabled: enabledRaw == `1`, Keys: []Key{}}
+	st := &state{Enabled: strings.Compare(enabledRaw, `1`) == 0, Keys: []Key{}}
 	if ok && len(keysRaw) > 0 {
 		if jerr := json.Unmarshal([]byte(keysRaw), &st.Keys); jerr != nil {
 			return nil, jerr
@@ -181,7 +181,7 @@ func List() []Key {
 // Create 新建 API Key：白名单必填且不允许「任意地址」，业务权限至少一项。
 func Create(in CreateInput) (*Key, error) {
 	name := strings.TrimSpace(in.Name)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return nil, fmt.Errorf(`Key 名称不能为空`)
 	}
 	if err := ValidateWhitelist(in.Whitelist); err != nil {
@@ -234,10 +234,10 @@ func Update(id string, in UpdateInput) (*Key, error) {
 		return nil, err
 	}
 	for i := range st.Keys {
-		if st.Keys[i].ID != id {
+		if strings.Compare(st.Keys[i].ID, id) != 0 {
 			continue
 		}
-		if strings.TrimSpace(in.Name) != `` {
+		if strings.Compare(strings.TrimSpace(in.Name), ``) != 0 {
 			st.Keys[i].Name = strings.TrimSpace(in.Name)
 		}
 		st.Keys[i].Remark = strings.TrimSpace(in.Remark)
@@ -278,7 +278,7 @@ func Delete(id string) error {
 	kept := make([]Key, 0, len(st.Keys))
 	found := false
 	for _, k := range st.Keys {
-		if k.ID == id {
+		if strings.Compare(k.ID, id) == 0 {
 			found = true
 			continue
 		}

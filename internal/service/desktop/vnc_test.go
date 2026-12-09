@@ -13,7 +13,7 @@ import (
 // hasArg 判断参数表里是否有某个开关。
 func hasArg(args []string, flag string) bool {
 	for _, arg := range args {
-		if arg == flag {
+		if strings.Compare(arg, flag) == 0 {
 			return true
 		}
 	}
@@ -23,7 +23,7 @@ func hasArg(args []string, flag string) bool {
 // argValue 取开关后面的值（取不到返回空串）。
 func argValue(args []string, flag string) string {
 	for i, arg := range args {
-		if arg == flag && i+1 < len(args) {
+		if strings.Compare(arg, flag) == 0 && i+1 < len(args) {
 			return args[i+1]
 		}
 	}
@@ -57,7 +57,7 @@ func TestStartX11VNCArgsDefaultsToLoopback(t *testing.T) {
 	if hasArg(args, `-listen`) {
 		t.Fatalf(`默认不该出现 -listen: %v`, args)
 	}
-	if argValue(args, `-rfbport`) != `5900` {
+	if strings.Compare(argValue(args, `-rfbport`), `5900`) != 0 {
 		t.Fatalf(`端口参数丢了: %v`, args)
 	}
 }
@@ -71,12 +71,12 @@ func TestStartX11VNCArgsBindsConfiguredHost(t *testing.T) {
 	if hasArg(args, `-localhost`) {
 		t.Fatalf(`已配置跨 netns 地址时不能再带 -localhost: %v`, args)
 	}
-	if got := argValue(args, `-listen`); got != host {
+	if got := argValue(args, `-listen`); strings.Compare(got, host) != 0 {
 		t.Fatalf(`-listen = %q，期望 %q`, got, host)
 	}
 
 	// 探测地址必须跟着绑定地址走，否则 waitVNCListening 永远等不到
-	if got, want := opt.vncProbeAddr(), net.JoinHostPort(host, `5900`); got != want {
+	if got, want := opt.vncProbeAddr(), net.JoinHostPort(host, `5900`); strings.Compare(got, want) != 0 {
 		t.Fatalf(`vncProbeAddr = %q，期望 %q`, got, want)
 	}
 }
@@ -93,7 +93,7 @@ func TestStartX11VNCArgsRejectsUnsafeHosts(t *testing.T) {
 		if !hasArg(args, `-localhost`) {
 			t.Errorf(`%s 应回到 -localhost: %v`, target, args)
 		}
-		if opt.vncProbeAddr() != `127.0.0.1:5900` {
+		if strings.Compare(opt.vncProbeAddr(), `127.0.0.1:5900`) != 0 {
 			t.Errorf(`%s 的探测地址应保持 VNCAddr，实际 %q`, target, opt.vncProbeAddr())
 		}
 	}
@@ -102,18 +102,18 @@ func TestStartX11VNCArgsRejectsUnsafeHosts(t *testing.T) {
 // TestGuacdVNCAddr 留空沿用面板视角地址，显式值去空白后生效。
 func TestGuacdVNCAddr(t *testing.T) {
 	opt := Options{VNCAddr: `127.0.0.1:5900`}
-	if got := opt.guacdVNCAddr(); got != `127.0.0.1:5900` {
+	if got := opt.guacdVNCAddr(); strings.Compare(got, `127.0.0.1:5900`) != 0 {
 		t.Fatalf(`留空应沿用 vnc_addr，实际 %q`, got)
 	}
 	opt.VNCAddrForGuacd = ` 172.17.0.1:5900 `
-	if got := opt.guacdVNCAddr(); got != `172.17.0.1:5900` {
+	if got := opt.guacdVNCAddr(); strings.Compare(got, `172.17.0.1:5900`) != 0 {
 		t.Fatalf(`显式值应去空白生效，实际 %q`, got)
 	}
 }
 
 // TestVNCCredentialFromConfig 面板未拉起采集端时用配置里的口令。
 func TestVNCCredentialFromConfig(t *testing.T) {
-	if got := vncCredential(Options{VNCPassword: ` secret `}); got != `secret` {
+	if got := vncCredential(Options{VNCPassword: ` secret `}); strings.Compare(got, `secret`) != 0 {
 		t.Fatalf(`口令应取配置并去空白，实际 %q`, got)
 	}
 }
@@ -132,7 +132,7 @@ func TestVNCCredentialUsesRuntimePassword(t *testing.T) {
 		vncState.mu.Unlock()
 	})
 
-	if got := vncCredential(Options{VNCPassword: ``}); got != `runtime-pass` {
+	if got := vncCredential(Options{VNCPassword: ``}); strings.Compare(got, `runtime-pass`) != 0 {
 		t.Fatalf(`应使用运行时口令，实际 %q`, got)
 	}
 }
@@ -152,7 +152,7 @@ func TestVNCCredentialFallsBackWhenProcessDead(t *testing.T) {
 		vncState.mu.Unlock()
 	})
 
-	if got := vncCredential(Options{VNCPassword: ` config-pass `}); got != `config-pass` {
+	if got := vncCredential(Options{VNCPassword: ` config-pass `}); strings.Compare(got, `config-pass`) != 0 {
 		t.Fatalf(`进程退出后应回退配置口令，实际 %q`, got)
 	}
 }
@@ -190,7 +190,7 @@ func TestHostIsLoopback(t *testing.T) {
 // TestVNCParamsUsesGivenAddr guacd 视角地址必须是拼装参数的唯一来源。
 func TestVNCParamsUsesGivenAddr(t *testing.T) {
 	params := vncParams(`172.17.0.1:5900`, `secret`)
-	if params[`hostname`] != `172.17.0.1` || params[`port`] != `5900` {
+	if strings.Compare(params[`hostname`], `172.17.0.1`) != 0 || strings.Compare(params[`port`], `5900`) != 0 {
 		t.Fatalf(`connect 参数用了错误地址: %v`, params)
 	}
 	if strings.Contains(params[`hostname`], `127.0.0.1`) {

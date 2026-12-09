@@ -7,6 +7,7 @@ package database
 import (
 	"errors"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -37,7 +38,7 @@ func newTerminalSessionRegistry() *terminalSessionRegistry {
 
 // Add 注册会话（空值忽略，同号覆盖）。
 func (r *terminalSessionRegistry) Add(s *terminalLive) {
-	if s == nil || s.ID == `` {
+	if s == nil || strings.Compare(s.ID, ``) == 0 {
 		return
 	}
 	r.mu.Lock()
@@ -104,7 +105,7 @@ func (r *terminalSessionRegistry) Reap(now time.Time) int {
 		for i := 0; i < overflow && i < len(detached); i++ {
 			found := false
 			for _, e := range expired {
-				if e.ID == detached[i].ID {
+				if strings.Compare(e.ID, detached[i].ID) == 0 {
 					found = true
 					break
 				}

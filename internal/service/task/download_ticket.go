@@ -7,6 +7,7 @@ package task
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"strings"
 	"sync"
 	"time"
 )
@@ -46,7 +47,7 @@ func IssueDownloadTicket(taskID string) (string, int64, error) {
 
 // ResolveDownloadTicket 校验票据并返回任务 ID；过期或不存在时失败。
 func ResolveDownloadTicket(token string) (string, bool) {
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return ``, false
 	}
 	downloadTicketMu.Lock()

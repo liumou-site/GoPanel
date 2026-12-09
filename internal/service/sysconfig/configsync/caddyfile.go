@@ -32,7 +32,7 @@ func walkRoutesWithListen(node interface{}, walk *caddyWalkCtx, out *[]ParsedSit
 		}
 	case map[string]interface{}:
 		hosts, matchedPath := routeMatchContext(typed, host, path)
-		if handler, ok := typed[`handler`].(string); ok && handler == "reverse_proxy" {
+		if handler, ok := typed[`handler`].(string); ok && strings.Compare(handler, "reverse_proxy") == 0 {
 			// 同一 route 可匹配多个域名（a.com, b.com），逐个生成站点
 			for _, h := range hosts {
 				site := ParsedSite{
@@ -67,13 +67,13 @@ func routeMatchContext(node map[string]interface{}, host, path string) ([]string
 			if rawHosts, ok := m[`host`].([]interface{}); ok && len(rawHosts) > 0 {
 				hosts = make([]string, 0, len(rawHosts))
 				for _, raw := range rawHosts {
-					if h, ok := raw.(string); ok && h != `` {
+					if h, ok := raw.(string); ok && strings.Compare(h, ``) != 0 {
 						hosts = append(hosts, h)
 					}
 				}
 			}
 			if paths, ok := m[`path`].([]interface{}); ok && len(paths) > 0 {
-				if p, ok := paths[0].(string); ok && p != `` {
+				if p, ok := paths[0].(string); ok && strings.Compare(p, ``) != 0 {
 					path = p
 				}
 			}
@@ -100,7 +100,7 @@ func reverseProxyDials(node map[string]interface{}) []string {
 	}
 	for _, up := range upstreams {
 		if um, ok := up.(map[string]interface{}); ok {
-			if dial, ok := um[`dial`].(string); ok && dial != `` {
+			if dial, ok := um[`dial`].(string); ok && strings.Compare(dial, ``) != 0 {
 				dials = append(dials, dial)
 			}
 		}
@@ -166,7 +166,7 @@ var configFileSuffixes = []string{`.caddyfile`, `.caddy`, `.conf`}
 // isCaddyfileName 判断是否为受支持的配置文件名：
 // Caddyfile（无扩展名）、*.caddyfile、*.caddy，以及 nginx 常用的 *.conf
 func isCaddyfileName(name string) bool {
-	if name == `Caddyfile` || name == `Caddyfile.` {
+	if strings.Compare(name, `Caddyfile`) == 0 || strings.Compare(name, `Caddyfile.`) == 0 {
 		return true
 	}
 	lower := strings.ToLower(name)
@@ -182,7 +182,7 @@ func isCaddyfileName(name string) bool {
 func safeFileName(name string) string {
 	replacer := strings.NewReplacer(`/`, `_`, `\`, `_`, `:`, `_`, `*`, `_`, `?`, `_`, `"`, `_`, `<`, `_`, `>`, `_`, `|`, `_`, ` `, `_`)
 	name = replacer.Replace(strings.TrimSpace(name))
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = `proxy`
 	}
 	return name

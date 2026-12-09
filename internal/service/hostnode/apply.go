@@ -48,7 +48,7 @@ func (s *Service) Apply(in *hostnodedata.ApplyInput) (*hostnodedata.ApplyResult,
 	}
 	requestId := strings.TrimSpace(in.RequestId)
 	applySecret := strings.TrimSpace(in.Secret)
-	if requestId == `` || len(applySecret) < applySecretMinLen {
+	if strings.Compare(requestId, ``) == 0 || len(applySecret) < applySecretMinLen {
 		return nil, berrors.ErrInvalidInput
 	}
 	if existing, err := s.repo.GetApplyByRequestId(requestId); err == nil {
@@ -87,7 +87,7 @@ func (s *Service) Apply(in *hostnodedata.ApplyInput) (*hostnodedata.ApplyResult,
 // refreshApply 刷新同一张申请的自报信息（重复提交时调用）。
 func (s *Service) refreshApply(m *hostnodedata.NodeApply, in *hostnodedata.ApplyInput) {
 	m.Hostname = strings.TrimSpace(in.Hostname)
-	if address := strings.TrimSpace(in.Address); address != `` {
+	if address := strings.TrimSpace(in.Address); strings.Compare(address, ``) != 0 {
 		m.Address = address
 	}
 	m.Version = strings.TrimSpace(in.Version)
@@ -104,7 +104,7 @@ func (s *Service) refreshApply(m *hostnodedata.NodeApply, in *hostnodedata.Apply
 // API Key 明文；其余情况只返回状态。
 func (s *Service) ApplyState(applyUuid, applySecret string) (*hostnodedata.ApplyStatusView, error) {
 	applyUuid = strings.TrimSpace(applyUuid)
-	if applyUuid == `` {
+	if strings.Compare(applyUuid, ``) == 0 {
 		return nil, berrors.ErrInvalidInput
 	}
 	m, err := s.repo.GetApplyByUuid(applyUuid)
@@ -121,7 +121,7 @@ func (s *Service) ApplyState(applyUuid, applySecret string) (*hostnodedata.Apply
 		NodeUuid: m.NodeUuid,
 		Remark:   m.Remark,
 	}
-	if m.Status != hostnodedata.ApplyApproved || m.NodeUuid == `` {
+	if strings.Compare(m.Status, hostnodedata.ApplyApproved) != 0 || strings.Compare(m.NodeUuid, ``) == 0 {
 		return view, nil
 	}
 	node, err := s.loadEntity(m.NodeUuid)
@@ -133,7 +133,7 @@ func (s *Service) ApplyState(applyUuid, applySecret string) (*hostnodedata.Apply
 		return view, nil
 	}
 	plain, err := DecryptAPIKey(node.ApiKey)
-	if err != nil || plain == `` {
+	if err != nil || strings.Compare(plain, ``) == 0 {
 		logger.Error(`领取节点 API Key 失败：密文不可用`,
 			zap.String(`node_uuid`, node.Uuid), zap.Error(err))
 		return view, nil
@@ -213,7 +213,7 @@ func (s *Service) Approve(applyUuid string) (*hostnodedata.ApproveResult, error)
 	// API Key 内嵌刚生成的节点 UUID：先建节点拿到 UUID，再回写密文
 	plain := newAPIKey(node.Uuid)
 	cipher, encErr := EncryptAPIKey(plain)
-	if plain == `` || encErr != nil {
+	if strings.Compare(plain, ``) == 0 || encErr != nil {
 		_ = s.repo.Delete(&hostnodedata.QueryRequest{Uuid: &node.Uuid})
 		if encErr != nil {
 			return nil, encErr
@@ -245,7 +245,7 @@ func (s *Service) Reject(applyUuid, remark string) error {
 	if err != nil {
 		return err
 	}
-	if m.Status == hostnodedata.ApplyApproved {
+	if strings.EqualFold(m.Status, hostnodedata.ApplyApproved) {
 		return errors.New(`该申请已批准，如需停止管理请直接删除对应节点`)
 	}
 	m.Status = hostnodedata.ApplyRejected
@@ -263,7 +263,7 @@ func (s *Service) Reject(applyUuid, remark string) error {
 // uniqueNodeName 由节点主机名推导唯一节点名：重名追加 -2 / -3 … 序号。
 func (s *Service) uniqueNodeName(hostname string) (string, error) {
 	base := strings.TrimSpace(hostname)
-	if base == `` {
+	if strings.Compare(base, ``) == 0 {
 		base = `node`
 	}
 	candidate := base
@@ -291,7 +291,7 @@ func (s *Service) probeAfterRegister(node *hostnodedata.HostNode) {
 // secretMatches 申请凭据摘要的常数时间比对。
 func secretMatches(wantHash, provided string) bool {
 	provided = strings.TrimSpace(provided)
-	if wantHash == `` || provided == `` {
+	if strings.Compare(wantHash, ``) == 0 || strings.Compare(provided, ``) == 0 {
 		return false
 	}
 	got := HashApplySecret(provided)

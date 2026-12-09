@@ -35,6 +35,7 @@ package app
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"go.uber.org/zap"
 
@@ -120,7 +121,7 @@ func runCommandModes(opts Options, confFile string) (bool, int) {
 	// 位置同样关键：排在 logger.Init 与配置加载之前——配置损坏、数据库不可达、
 	// 端口已被占用时恰恰最需要卸载/启停能力，不能被启动链路的前置条件绑死。
 	// 每一步的结构化日志由 service.log 承接（主 logger 此刻尚未就绪）。
-	if opts.Install || opts.Uninstall || opts.ServiceAct != "" || opts.ServiceInvalid {
+	if opts.Install || opts.Uninstall || strings.Compare(opts.ServiceAct, "") != 0 || opts.ServiceInvalid {
 		return true, runServiceCommand(opts)
 	}
 
@@ -132,7 +133,7 @@ func runCommandModes(opts Options, confFile string) (bool, int) {
 	if upOpts, err := upgradeOptionsFor(opts); err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		return true, 1
-	} else if upOpts.action != `` {
+	} else if strings.Compare(upOpts.action, ``) != 0 {
 		return true, runUpgradeCommand(upOpts)
 	}
 

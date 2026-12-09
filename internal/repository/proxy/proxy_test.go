@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
@@ -37,7 +38,7 @@ func TestProxyCRUD(t *testing.T) {
 		t.Fatalf("创建失败: %v", err)
 	}
 	got, err := repo.GetBy(&proxydata.QueryRequest{Uuid: p.Uuid})
-	if err != nil || got.Name != "web" {
+	if err != nil || strings.Compare(got.Name, "web") != 0 {
 		t.Fatalf("查询异常: %v", err)
 	}
 	rows, total, err := repo.List(&proxydata.QueryRequest{LikeName: "web", Page: 1, Size: 10})
@@ -66,7 +67,7 @@ func TestProxyListByDeployTarget(t *testing.T) {
 	if err != nil || total != 1 || len(rows) != 1 {
 		t.Fatalf("按落盘目标过滤异常: rows=%d total=%d err=%v", len(rows), total, err)
 	}
-	if rows[0].Name != "caddy-site" {
+	if strings.Compare(rows[0].Name, "caddy-site") != 0 {
 		t.Fatalf("过滤结果异常: %s", rows[0].Name)
 	}
 	// 空过滤条件不过滤（未落盘站点同样返回）
@@ -98,7 +99,7 @@ func TestProxyListByCert(t *testing.T) {
 	if len(rows) != 2 {
 		t.Fatalf("应返回 2 个绑定站点，实际 %d", len(rows))
 	}
-	if rows[0].Name != "site-a" || rows[1].Name != "site-b" {
+	if strings.Compare(rows[0].Name, "site-a") != 0 || strings.Compare(rows[1].Name, "site-b") != 0 {
 		t.Fatalf("返回站点不符: %s, %s", rows[0].Name, rows[1].Name)
 	}
 	if rows, err := repo.ListByCert("0192d3e4-0000-7000-8000-000000000099"); err != nil || len(rows) != 0 {
@@ -130,7 +131,7 @@ func TestProxyUpstreamRef(t *testing.T) {
 	if len(rows) != 3 {
 		t.Fatalf("应返回 3 个绑定站点，实际 %d", len(rows))
 	}
-	if rows[0].Name != "web-a" || rows[1].Name != "web-b" || rows[2].Name != "web-c" {
+	if strings.Compare(rows[0].Name, "web-a") != 0 || strings.Compare(rows[1].Name, "web-b") != 0 || strings.Compare(rows[2].Name, "web-c") != 0 {
 		t.Fatalf("返回站点不符: %s, %s, %s", rows[0].Name, rows[1].Name, rows[2].Name)
 	}
 	if empty, err := repo.ListByUpstreamUuids(nil); err != nil || len(empty) != 0 {
@@ -150,7 +151,7 @@ func TestTxCreateWithUpstream(t *testing.T) {
 	if err := repo.TxCreateWithUpstream(m, upstream, nodes); err != nil {
 		t.Fatalf("事务建档失败: %v", err)
 	}
-	if m.UpstreamUuid == "" || m.UpstreamUuid != upstream.Uuid {
+	if strings.Compare(m.UpstreamUuid, "") == 0 || strings.Compare(m.UpstreamUuid, upstream.Uuid) != 0 {
 		t.Fatalf("站点应直挂上游组: %q", m.UpstreamUuid)
 	}
 	bindMap, err := upstreamrepo.NewNodeBind().ListByUpstreamUuids([]string{upstream.Uuid})
@@ -164,7 +165,7 @@ func TestTxCreateWithUpstream(t *testing.T) {
 		t.Fatalf("静态站点事务建档失败: %v", err)
 	}
 	got, err := repo.GetBy(&proxydata.QueryRequest{Uuid: staticSite.Uuid})
-	if err != nil || got.UpstreamUuid != "" {
+	if err != nil || strings.Compare(got.UpstreamUuid, "") != 0 {
 		t.Fatalf("静态站点不应绑定上游: %v %q", err, got.UpstreamUuid)
 	}
 }

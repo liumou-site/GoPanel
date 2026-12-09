@@ -7,6 +7,7 @@
 package firewall
 
 import (
+	"strings"
 	"sync"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
@@ -62,7 +63,7 @@ func (s *ForwardService) startRule(m *firewalldata.PortForwardRecord) error {
 	if s.ruleRunning(m) {
 		return nil
 	}
-	if m.PersistMode == firewalldata.PersistSystemd {
+	if strings.Compare(m.PersistMode, firewalldata.PersistSystemd) == 0 {
 		err := s.systemdEnable(m)
 		return s.saveRuntime(m, err, 0)
 	}
@@ -88,7 +89,7 @@ func (s *ForwardService) saveRuntime(m *firewalldata.PortForwardRecord, startErr
 
 // stopRule 把一条规则退出运行态（保留存档；按 persist_mode 分流）。
 func (s *ForwardService) stopRule(m *firewalldata.PortForwardRecord) error {
-	if m.PersistMode == firewalldata.PersistSystemd {
+	if strings.Compare(m.PersistMode, firewalldata.PersistSystemd) == 0 {
 		return s.systemdStop(m)
 	}
 	return s.stopSocat(m.PID)
@@ -96,7 +97,7 @@ func (s *ForwardService) stopRule(m *firewalldata.PortForwardRecord) error {
 
 // ruleRunning 规则当前是否处于运行态。
 func (s *ForwardService) ruleRunning(m *firewalldata.PortForwardRecord) bool {
-	if m.PersistMode == firewalldata.PersistSystemd {
+	if strings.Compare(m.PersistMode, firewalldata.PersistSystemd) == 0 {
 		return s.systemdActive(m)
 	}
 	return socatAlive(m.PID)
@@ -123,7 +124,7 @@ func (s *ForwardService) Recover() {
 // recoverOne 恢复单条规则。
 func (s *ForwardService) recoverOne(m *firewalldata.PortForwardRecord) {
 	if !m.Enabled {
-		if m.PID > 0 && m.PersistMode == firewalldata.PersistPanel {
+		if m.PID > 0 && strings.Compare(m.PersistMode, firewalldata.PersistPanel) == 0 {
 			_ = s.stopSocat(m.PID)
 			_ = s.repoLocked().UpdateRuntime(&firewalldata.RuntimeUpdate{
 				Uuid: m.Uuid, Enabled: false, PID: 0, LastError: ``,

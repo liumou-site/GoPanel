@@ -24,7 +24,7 @@ func upstreamsByNodeAppIdent(idents []string) map[string][]string {
 	nodeUuids := make([]string, 0, len(nodes))
 	for _, node := range nodes {
 		ident := strings.TrimSpace(node.AppIdent)
-		if node.Uuid == `` || ident == `` {
+		if strings.Compare(node.Uuid, ``) == 0 || strings.Compare(ident, ``) == 0 {
 			continue
 		}
 		nodeApp[node.Uuid] = ident
@@ -39,7 +39,7 @@ func upstreamsByNodeAppIdent(idents []string) map[string][]string {
 	}
 	for _, bind := range binds {
 		ident := nodeApp[bind.NodeUuid]
-		if bind.UpstreamUuid == `` || ident == `` {
+		if strings.Compare(bind.UpstreamUuid, ``) == 0 || strings.Compare(ident, ``) == 0 {
 			continue
 		}
 		out[bind.UpstreamUuid] = append(out[bind.UpstreamUuid], ident)

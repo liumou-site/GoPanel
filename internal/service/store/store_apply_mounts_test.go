@@ -44,16 +44,16 @@ func TestEffectiveStoreMountsMerge(t *testing.T) {
 	if len(mounts) != 2 || len(warnings) != 0 {
 		t.Fatalf("应得到 2 个有效挂载: %+v %v", mounts, warnings)
 	}
-	if mounts[0].Host != `./mydata` || mounts[0].Container != `/app/logs` || mounts[0].UID != `10001` {
+	if strings.Compare(mounts[0].Host, `./mydata`) != 0 || strings.Compare(mounts[0].Container, `/app/logs`) != 0 || strings.Compare(mounts[0].UID, `10001`) != 0 {
 		t.Fatalf("改写宿主机路径失败: %+v", mounts[0])
 	}
-	if mounts[1].Host != `/srv/extra` || mounts[1].UID != `` {
+	if strings.Compare(mounts[1].Host, `/srv/extra`) != 0 || strings.Compare(mounts[1].UID, ``) != 0 {
 		t.Fatalf("新增挂载无 spec 基线时属主保持为空: %+v", mounts[1])
 	}
 
 	// spec 默认项未声明属主 / 属组时沿用 spec 声明（继承场景）
 	inherited, _, err := effectiveStoreMounts(spec, []StoreApplyMount{{Host: `./logs2`, Container: `/app/logs`}})
-	if err != nil || len(inherited) != 1 || inherited[0].UID != `10001` || inherited[0].GID != `10001` {
+	if err != nil || len(inherited) != 1 || strings.Compare(inherited[0].UID, `10001`) != 0 || strings.Compare(inherited[0].GID, `10001`) != 0 {
 		t.Fatalf("spec 默认项应继承 spec 属主声明: %+v err=%v", inherited, err)
 	}
 
@@ -149,7 +149,7 @@ gid       = 10001
 	if err != nil {
 		t.Fatalf("生成安装计划失败: %v", err)
 	}
-	if len(plan.Mounts) != 1 || plan.Mounts[0].Dir != `/srv/mylogs` {
+	if len(plan.Mounts) != 1 || strings.Compare(plan.Mounts[0].Dir, `/srv/mylogs`) != 0 {
 		t.Fatalf("计划应按用户改写的挂载处理: %+v", plan.Mounts)
 	}
 	if !strings.Contains(plan.Compose, `/srv/mylogs:/app/logs`) {

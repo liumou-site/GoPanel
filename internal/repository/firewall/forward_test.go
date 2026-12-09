@@ -2,6 +2,7 @@ package firewall
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
@@ -48,7 +49,7 @@ func TestPortForwardCRUD(t *testing.T) {
 	}
 
 	got, err := repo.GetByUuid("uuid-1")
-	if err != nil || got.DstPort != "80" {
+	if err != nil || strings.Compare(got.DstPort, "80") != 0 {
 		t.Fatalf("GetByUuid 异常: %v %+v", err, got)
 	}
 	if _, err := repo.GetByUuid("none"); err != berrors.ErrNotFound {
@@ -70,7 +71,7 @@ func TestPortForwardCRUD(t *testing.T) {
 		t.Fatalf("更新失败: %v", err)
 	}
 	got, _ = repo.GetByUuid("uuid-1")
-	if got.Remark != "web" {
+	if strings.Compare(got.Remark, "web") != 0 {
 		t.Fatalf("更新未生效: %+v", got)
 	}
 
@@ -81,10 +82,10 @@ func TestPortForwardCRUD(t *testing.T) {
 		t.Fatalf("UpdateRuntime 失败: %v", err)
 	}
 	got, _ = repo.GetByUuid("uuid-2")
-	if !got.Enabled || got.PID != 1234 || got.LastError != "bind: address in use" || got.UnitName != "gopanel-pf-uuid-2" {
+	if !got.Enabled || got.PID != 1234 || strings.Compare(got.LastError, "bind: address in use") != 0 || strings.Compare(got.UnitName, "gopanel-pf-uuid-2") != 0 {
 		t.Fatalf("UpdateRuntime 未生效: %+v", got)
 	}
-	if got.DstIP != "10.0.0.5" || got.DstPort != "53" {
+	if strings.Compare(got.DstIP, "10.0.0.5") != 0 || strings.Compare(got.DstPort, "53") != 0 {
 		t.Fatalf("UpdateRuntime 不应覆盖配置字段: %+v", got)
 	}
 
@@ -97,7 +98,7 @@ func TestPortForwardCRUD(t *testing.T) {
 		t.Fatalf("删除失败: %v", err)
 	}
 	rows, _ = repo.List()
-	if len(rows) != 1 || rows[0].Uuid != "uuid-2" {
+	if len(rows) != 1 || strings.Compare(rows[0].Uuid, "uuid-2") != 0 {
 		t.Fatalf("删除后应剩 uuid-2: %d", len(rows))
 	}
 }

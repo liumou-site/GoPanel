@@ -70,7 +70,7 @@ func WatermarkForSession(live *LiveSession) *WatermarkView {
 		return nil
 	}
 	text := renderWatermarkText(setting.Text, live)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return nil
 	}
 	return &WatermarkView{
@@ -95,7 +95,7 @@ func renderWatermarkText(tpl string, live *LiveSession) string {
 
 // orDash 空值回落为短横线（水印文本里空字段比「-」更难看）。
 func orDash(v string) string {
-	if strings.TrimSpace(v) == `` {
+	if strings.Compare(strings.TrimSpace(v), ``) == 0 {
 		return `-`
 	}
 	return v

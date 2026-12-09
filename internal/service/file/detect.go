@@ -20,6 +20,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
 	"unicode/utf8"
 
 	"go.uber.org/zap"
@@ -81,7 +82,7 @@ func textSample(sample []byte) bool {
 	if len(bytes.TrimSpace(sample)) == 0 {
 		return true // 只有空白（含全 NUL 的空洞文件）也算文本
 	}
-	if enc := bomEncoding(sample); enc != `` {
+	if enc := bomEncoding(sample); strings.Compare(enc, ``) != 0 {
 		return true
 	}
 	if looksUTF16(sample) {

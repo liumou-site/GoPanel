@@ -116,7 +116,7 @@ func tokenizeConf(content string, newlineSemicolon bool) []string {
 func (s *Service) parseNativeSites(entry *servicemgrdata.Entry,
 	cfg *servicemgrdata.ConfigInfo) []servicemgrdata.SiteInfo {
 	content, source := s.nativeMainContent(cfg)
-	if entry.Name == `caddy` {
+	if strings.Compare(entry.Name, `caddy`) == 0 {
 		return parseCaddySites(content, source)
 	}
 	read := s.nativeIncludeReader(cfg)
@@ -128,7 +128,7 @@ func (s *Service) parseNativeSites(entry *servicemgrdata.Entry,
 func (s *Service) parseDockerSites(entry *servicemgrdata.Entry,
 	c *container.Summary, cfg *servicemgrdata.ConfigInfo) []servicemgrdata.SiteInfo {
 	content, source := s.dockerMainContent(c, cfg)
-	if entry.Name == `caddy` {
+	if strings.Compare(entry.Name, `caddy`) == 0 {
 		return parseCaddySites(content, source)
 	}
 	read := s.dockerIncludeReader(c)
@@ -139,11 +139,11 @@ func (s *Service) parseDockerSites(entry *servicemgrdata.Entry,
 // appendUnique 追加去重。
 func appendUnique(list []string, value string) []string {
 	value = strings.TrimSpace(value)
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return list
 	}
 	for _, v := range list {
-		if v == value {
+		if strings.Compare(v, value) == 0 {
 			return list
 		}
 	}

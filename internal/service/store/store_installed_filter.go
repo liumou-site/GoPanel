@@ -45,7 +45,7 @@ func matchInstalledRunState(query *storedata.InstalledQueryRequest, state string
 	}
 	group := installedRunStateGroup(state)
 	for _, item := range allowed {
-		if item == group {
+		if strings.Compare(item, group) == 0 {
 			return true
 		}
 	}
@@ -97,10 +97,10 @@ func sortInstalledViews(views []*storedata.InstalledView, mode string) {
 // installedNameLess 应用名升序（忽略大小写），同名时按标识、再按 ID 兜底。
 func installedNameLess(a, b *storedata.InstalledView) bool {
 	left, right := installedSortName(a), installedSortName(b)
-	if left != right {
+	if strings.Compare(left, right) != 0 {
 		return left < right
 	}
-	if a.Ident != b.Ident {
+	if strings.Compare(a.Ident, b.Ident) != 0 {
 		return a.Ident < b.Ident
 	}
 	return a.Id < b.Id
@@ -111,7 +111,7 @@ func installedNewer(a, b *storedata.InstalledView) bool {
 	if a.InstalledAt != b.InstalledAt {
 		return a.InstalledAt > b.InstalledAt
 	}
-	if installedSortName(a) != installedSortName(b) {
+	if strings.Compare(installedSortName(a), installedSortName(b)) != 0 {
 		return installedNameLess(a, b)
 	}
 	return a.Id > b.Id
@@ -120,7 +120,7 @@ func installedNewer(a, b *storedata.InstalledView) bool {
 // installedSortName 排序用的展示名：应用名缺失时退回标识，避免空名挤在一起。
 func installedSortName(view *storedata.InstalledView) string {
 	name := strings.TrimSpace(view.AppName)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = strings.TrimSpace(view.Ident)
 	}
 	return strings.ToLower(name)

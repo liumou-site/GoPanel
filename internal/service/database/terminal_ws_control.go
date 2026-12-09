@@ -9,6 +9,7 @@ package database
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"sync"
 	"time"
 
@@ -59,7 +60,7 @@ func classifyTerminalFrame(msgType int, data []byte) (terminalControlFrame, term
 	if json.Unmarshal(trimmed, &f) != nil {
 		return terminalControlFrame{}, terminalFrameInput
 	}
-	if f.Type == `` {
+	if strings.Compare(f.Type, ``) == 0 {
 		return terminalControlFrame{}, terminalFrameInput // 普通 JSON 文本，交给 CLI
 	}
 	switch f.Type {
@@ -72,7 +73,7 @@ func classifyTerminalFrame(msgType int, data []byte) (terminalControlFrame, term
 
 // validResize 控制帧的尺寸是否合法。
 func (f terminalControlFrame) validResize() bool {
-	return f.Type == ctlResize && f.Cols >= 2 && f.Cols <= 500 && f.Rows >= 2 && f.Rows <= 500
+	return strings.Compare(f.Type, ctlResize) == 0 && f.Cols >= 2 && f.Cols <= 500 && f.Rows >= 2 && f.Rows <= 500
 }
 
 // terminalWSWriter 串行化所有 WS 写操作（gorilla 不允许并发写）。

@@ -3,6 +3,7 @@ package aiassistant
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	aidata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
@@ -27,13 +28,13 @@ func TestResolveDraftAllowsEmptyModel(t *testing.T) {
 			if err != nil {
 				t.Fatalf(`空模型应可解析草稿：%v`, err)
 			}
-			if rc.Model != `` {
+			if strings.Compare(rc.Model, ``) != 0 {
 				t.Fatalf(`模型名应保持为空，实际 %q`, rc.Model)
 			}
-			if rc.BaseURL != tc.wantBase {
+			if strings.Compare(rc.BaseURL, tc.wantBase) != 0 {
 				t.Fatalf(`官方地址应为 %s，实际 %s`, tc.wantBase, rc.BaseURL)
 			}
-			if rc.Provider != tc.provider || rc.APIKey != testAPIKey {
+			if strings.Compare(string(rc.Provider), string(tc.provider)) != 0 || strings.Compare(rc.APIKey, testAPIKey) != 0 {
 				t.Fatalf(`服务商或密钥解析有误：%+v`, rc)
 			}
 		})
@@ -52,13 +53,13 @@ func TestResolveDraftNormalizesFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`合法草稿应解析成功：%v`, err)
 	}
-	if rc.Model != `deepseek-chat` {
+	if strings.Compare(rc.Model, `deepseek-chat`) != 0 {
 		t.Fatalf(`模型名应去空白，实际 %q`, rc.Model)
 	}
-	if rc.APIKey != testAPIKey {
+	if strings.Compare(rc.APIKey, testAPIKey) != 0 {
 		t.Fatalf(`密钥应去空白，实际 %q`, rc.APIKey)
 	}
-	if rc.BaseURL != `https://proxy.example.com/v1` {
+	if strings.Compare(rc.BaseURL, `https://proxy.example.com/v1`) != 0 {
 		t.Fatalf(`自定义地址应去掉尾斜杠，实际 %s`, rc.BaseURL)
 	}
 }

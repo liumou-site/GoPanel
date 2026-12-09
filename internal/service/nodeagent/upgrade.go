@@ -6,6 +6,7 @@
 package nodeagent
 
 import (
+	"strings"
 	"time"
 
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
@@ -32,7 +33,7 @@ func (s *Service) UpgradeStatus() *nodeagentdata.UpgradeView {
 		LatestVersion:  info.LatestVersion,
 		HasUpdate:      info.HasUpdate,
 		Ignored:        info.Ignored,
-		Upgradable:     info.HasUpdate && !info.Ignored && info.Method != upgradesvc.MethodManual,
+		Upgradable:     info.HasUpdate && !info.Ignored && strings.Compare(info.Method, upgradesvc.MethodManual) != 0,
 		Method:         info.Method,
 		Message:        info.Message,
 		Channel:        info.Channel,

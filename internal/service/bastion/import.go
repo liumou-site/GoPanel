@@ -31,18 +31,18 @@ func ParseImportContent(content string, format ImportFormat, opts *ImportOptions
 		opts = &ImportOptions{}
 	}
 	opts.Normalize()
-	if format == `` {
+	if strings.Compare(string(format), ``) == 0 {
 		format = opts.Format
 	}
 	content = normalizeNewlines(content)
-	if strings.TrimSpace(content) == `` {
+	if strings.Compare(strings.TrimSpace(content), ``) == 0 {
 		return format, nil, ErrInvalidInput
 	}
 	actual := format
-	if actual == ImportFormatAuto {
+	if strings.EqualFold(string(actual), string(ImportFormatAuto)) {
 		actual = detectImportFormat(content)
 	}
-	if actual == ImportFormatAuto {
+	if strings.EqualFold(string(actual), string(ImportFormatAuto)) {
 		actual = detectImportFormat(content)
 	}
 	var rows []*ImportedHost
@@ -76,7 +76,7 @@ func (s *Service) Import(content string, opts *ImportOptions) (*ImportResult, er
 		Total:  len(rows),
 		Items:  make([]*ImportResultItem, 0, len(rows)),
 	}
-	if opts.GroupMode == ImportGroupOverwrite {
+	if strings.Compare(string(opts.GroupMode), string(ImportGroupOverwrite)) == 0 {
 		result.GroupUuid = opts.GroupUuid
 	}
 	if !importHasCredential(opts) {
@@ -118,12 +118,12 @@ func importOne(row *ImportedHost, opts *ImportOptions, seen map[string]bool) *Im
 	item := &ImportResultItem{
 		Name: row.Name, Host: row.Host, Port: row.Port, Line: row.Line,
 	}
-	if row.SkipReason != `` {
+	if strings.Compare(row.SkipReason, ``) != 0 {
 		item.Action = importActionSkipped
 		item.Message = row.SkipReason
 		return item
 	}
-	if row.Name == `` || row.Host == `` {
+	if strings.Compare(row.Name, ``) == 0 || strings.Compare(row.Host, ``) == 0 {
 		item.Action = importActionSkipped
 		item.Message = `缺少主机名称或地址`
 		return item
@@ -145,7 +145,7 @@ func importOne(row *ImportedHost, opts *ImportOptions, seen map[string]bool) *Im
 		Name: row.Name, Host: row.Host, Port: row.Port, Username: row.Username,
 		AuthType: row.AuthType, GroupUuid: groupUuid, Remark: row.Remark,
 	}
-	if in.AuthType == `` {
+	if strings.Compare(in.AuthType, ``) == 0 {
 		in.AuthType = bastiondata.AuthPassword
 	}
 	if row.HasCred {
@@ -185,8 +185,8 @@ func importExisting(item *ImportResultItem, old *bastiondata.Host, in *HostInput
 		item.Message = `同名主机已存在`
 		return item
 	}
-	if old.Host == in.Host && old.Port == in.Port && old.Username == in.Username &&
-		old.AuthType == in.AuthType {
+	if strings.Compare(old.Host, in.Host) == 0 && old.Port == in.Port && strings.Compare(old.Username, in.Username) == 0 &&
+		strings.Compare(old.AuthType, in.AuthType) == 0 {
 		item.Action = importActionSkipped
 		item.Message = `同名主机地址与用户一致，无需更新`
 		return item
@@ -221,9 +221,9 @@ func importErrorMessage(err error) string {
 func importHasCredential(opts *ImportOptions) bool {
 	switch opts.AuthType {
 	case bastiondata.AuthPassword:
-		return strings.TrimSpace(opts.Password) != ``
+		return strings.Compare(strings.TrimSpace(opts.Password), ``) != 0
 	case bastiondata.AuthKey:
-		return strings.TrimSpace(opts.PrivateKey) != ``
+		return strings.Compare(strings.TrimSpace(opts.PrivateKey), ``) != 0
 	}
 	return false
 }

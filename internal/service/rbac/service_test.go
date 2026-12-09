@@ -3,6 +3,7 @@ package rbac_test
 import (
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -62,7 +63,7 @@ func TestAdminRoleAndAuthorization(t *testing.T) {
 	if !svc.Ready() {
 		t.Fatal("RBAC 策略应已装载")
 	}
-	if roles := svc.RolesForUser("admin"); len(roles) != 1 || roles[0] != rbacrepo.AdminRoleName {
+	if roles := svc.RolesForUser("admin"); len(roles) != 1 || strings.Compare(roles[0], rbacrepo.AdminRoleName) != 0 {
 		t.Fatalf("角色列表异常: %v", roles)
 	}
 	// 内置管理员是通配策略：任意资源/动作都放行。
@@ -158,14 +159,14 @@ func TestResourceForPath(t *testing.T) {
 		{"", ""},
 	}
 	for _, tc := range cases {
-		if got := rbacsvc.ResourceForPath(tc.in); got != tc.want {
+		if got := rbacsvc.ResourceForPath(tc.in); strings.Compare(got, tc.want) != 0 {
 			t.Errorf("ResourceForPath(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
-	if got := rbacsvc.NormalizeAction(`get`); got != rbacdata.ActionRead {
+	if got := rbacsvc.NormalizeAction(`get`); strings.Compare(got, rbacdata.ActionRead) != 0 {
 		t.Errorf("GET 应归一为 read, got %q", got)
 	}
-	if got := rbacsvc.NormalizeAction(`PATCH`); got != rbacdata.ActionWrite {
+	if got := rbacsvc.NormalizeAction(`PATCH`); strings.Compare(got, rbacdata.ActionWrite) != 0 {
 		t.Errorf("PATCH 应归一为 write, got %q", got)
 	}
 }

@@ -55,10 +55,10 @@ func (s *Service) StorePostgresqlEnsure(instance *database.Database, dbName, use
 	if instance == nil {
 		return ``, ``, ErrNotFound
 	}
-	if database.NormalizeType(instance.Type) != database.TypePostgresql {
+	if strings.Compare(database.NormalizeType(instance.Type), database.TypePostgresql) != 0 {
 		return ``, ``, ErrUnsupportedType
 	}
-	if dbName == `` || username == `` || password == `` {
+	if strings.Compare(dbName, ``) == 0 || strings.Compare(username, ``) == 0 || strings.Compare(password, ``) == 0 {
 		return ``, ``, ErrPasswordEmpty
 	}
 	executor, err := pgExecFrom(instance)
@@ -81,7 +81,7 @@ func (e *pgExec) EnsureStoreDatabase(name string) error {
 	if err != nil {
 		return err
 	}
-	if exists == `1` {
+	if strings.Compare(exists, `1`) == 0 {
 		return nil
 	}
 	return e.CreateDatabase(name)
@@ -95,7 +95,7 @@ func (e *pgExec) EnsureStoreUser(username, password, dbName string) error {
 	if err != nil {
 		return err
 	}
-	if exists != `1` {
+	if strings.Compare(exists, `1`) != 0 {
 		if err := e.ExecSQL(fmt.Sprintf("CREATE USER %s WITH PASSWORD %s",
 			pgIdent(username), sqlLiteral(password)), e.timeout); err != nil {
 			return err

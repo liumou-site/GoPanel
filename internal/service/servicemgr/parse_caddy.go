@@ -29,7 +29,7 @@ func parseCaddySites(content, source string) []servicemgrdata.SiteInfo {
 // caddyBlockSite 将一个站点块提取为站点；全局块/命名片段返回 nil。
 func caddyBlockSite(addrs []string, b *ngBlock,
 	source string) *servicemgrdata.SiteInfo {
-	if len(addrs) == 0 || strings.TrimSpace(addrs[0]) == `` || strings.HasPrefix(addrs[0], `(`) {
+	if len(addrs) == 0 || strings.Compare(strings.TrimSpace(addrs[0]), ``) == 0 || strings.HasPrefix(addrs[0], `(`) {
 		// 空块名为全局选项块（行首直接是 {），命名片段 (name) 为可复用片段，均非站点
 		return nil
 	}
@@ -50,7 +50,7 @@ func caddyBlockSite(addrs []string, b *ngBlock,
 // collectCaddyAddress 解析站点地址：:端口 / 域名 / 域名:端口。
 func collectCaddyAddress(addr string, site *servicemgrdata.SiteInfo) {
 	addr = strings.TrimSpace(addr)
-	if addr == `` {
+	if strings.Compare(addr, ``) == 0 {
 		return
 	}
 	if i := strings.Index(addr, `://`); i >= 0 {

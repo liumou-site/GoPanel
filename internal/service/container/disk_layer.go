@@ -14,6 +14,8 @@
 package container
 
 import (
+	"strings"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"github.com/moby/moby/api/types/image"
@@ -113,7 +115,7 @@ func spaceFreed(before, after int64) (int64, bool) {
 // spaceMeasurable 判断某类清理的释放量能否由本地内容库统计：镜像层与卷在
 // 删除那一刻真正回收，容器 / 网络自身不单独占盘（它们的占用由镜像 / 卷承载）。
 func spaceMeasurable(kind string) bool {
-	return kind == CleanKindImage || kind == CleanKindVolume
+	return strings.Compare(kind, CleanKindImage) == 0 || strings.Compare(kind, CleanKindVolume) == 0
 }
 
 // applyImageRealSizes 用真实占用补齐候选镜像：size_bytes 改为独占大小

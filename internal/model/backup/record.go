@@ -4,6 +4,8 @@
 // 与恢复都落一条记录，保留策略（份数清理）也按记录执行。
 package backup
 
+import "strings"
+
 // 备份目标类型
 const (
 	// TargetApp 应用（store 已安装应用）
@@ -62,7 +64,7 @@ func ValidRecordStatus(v string) bool {
 
 // ValidTrigger 校验触发方式取值
 func ValidTrigger(v string) bool {
-	return v == TriggerManual || v == TriggerPlan
+	return strings.EqualFold(v, TriggerManual) || strings.EqualFold(v, TriggerPlan)
 }
 
 // BackupRecord 备份记录。

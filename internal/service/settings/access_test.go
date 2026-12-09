@@ -15,7 +15,7 @@ func TestNormalizeAccessAddress(t *testing.T) {
 		`  http://1.2.3.4/  `:        `http://1.2.3.4`,
 	}
 	for in, want := range cases {
-		if got := NormalizeAccessAddress(in); got != want {
+		if got := NormalizeAccessAddress(in); strings.Compare(got, want) != 0 {
 			t.Errorf("NormalizeAccessAddress(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -36,7 +36,7 @@ func TestValidateAccessAddress(t *testing.T) {
 			t.Errorf("ValidateAccessAddress(%q) 不应报错: %v", in, err)
 			continue
 		}
-		if strings.TrimSpace(got) != got {
+		if strings.Compare(strings.TrimSpace(got), got) != 0 {
 			t.Errorf("ValidateAccessAddress(%q) 应去掉首尾空白: %q", in, got)
 		}
 	}

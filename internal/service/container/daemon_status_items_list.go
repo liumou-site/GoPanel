@@ -21,7 +21,7 @@ import (
 func registryMirrorsItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 	it := ItemStatus{Key: `registry-mirrors`, Label: labelRegistryMirrors}
 	runtime := mirrorListText(facts.registryMirror)
-	if runtime == `` {
+	if strings.Compare(runtime, ``) == 0 {
 		runtime = mirrorDefaultShort
 	}
 	it.Runtime = runtime
@@ -64,7 +64,7 @@ func sameStringSet(a, b []string) bool {
 // samePath 路径比对（忽略结尾斜杠，/data/docker 与 /data/docker/ 视为同一处）
 func samePath(a, b string) bool {
 	trim := func(s string) string { return strings.TrimRight(strings.TrimSpace(s), `/`) }
-	return trim(a) == trim(b) && trim(a) != ``
+	return strings.Compare(trim(a), trim(b)) == 0 && strings.Compare(trim(a), ``) != 0
 }
 
 // boolText 布尔值转展示文本（便于前端直接呈现「开 / 关」）

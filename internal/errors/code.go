@@ -11,6 +11,8 @@
 // 不必给每种底层报错编一个号。
 package errors
 
+import "strings"
+
 // ErrorCode 业务错误码（字符串形式，前端按前缀分支）。
 type ErrorCode string
 
@@ -147,7 +149,7 @@ func CodeOf(err error) ErrorCode {
 		return ``
 	}
 	var coded *Error
-	if asCoded(err, &coded) && coded != nil && coded.Code != `` {
+	if asCoded(err, &coded) && coded != nil && strings.Compare(string(coded.Code), ``) != 0 {
 		return coded.Code
 	}
 	return CodeInternal

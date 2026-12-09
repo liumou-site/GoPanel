@@ -12,6 +12,8 @@
 package hostnode
 
 import (
+	"strings"
+
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
 	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 	notifysvc "cnb.cool/liumou178/GoPanel/internal/service/notify"
@@ -37,9 +39,9 @@ func nodeDisplayName(node *hostnodedata.HostNode) string {
 	switch {
 	case node == nil:
 		return `未知节点`
-	case node.Name != ``:
+	case strings.Compare(node.Name, ``) != 0:
 		return node.Name
-	case node.Address != ``:
+	case strings.Compare(node.Address, ``) != 0:
 		return node.Address
 	default:
 		return node.Uuid
@@ -49,7 +51,7 @@ func nodeDisplayName(node *hostnodedata.HostNode) string {
 // nodeEndpoint 节点「名称（地址）」展示片段；地址为空时只给名称。
 func nodeEndpoint(node *hostnodedata.HostNode) string {
 	name := nodeDisplayName(node)
-	if node == nil || node.Address == `` {
+	if node == nil || strings.Compare(node.Address, ``) == 0 {
 		return name
 	}
 	return name + `（` + node.Address + `）`
@@ -69,7 +71,7 @@ func buildNodeStatusAlert(node *hostnodedata.HostNode, status, reason string) no
 	switch status {
 	case hostnodedata.StatusOffline:
 		detail := `节点 ` + nodeEndpoint(node) + ` 已离线`
-		if reason != `` {
+		if strings.Compare(reason, ``) != 0 {
 			detail += `：` + reason
 		}
 		detail += `。该节点上的资源暂时无法经主节点管理。`
@@ -108,11 +110,11 @@ func notifyNodeApply(m *hostnodedata.NodeApply) {
 		return
 	}
 	hostname := m.Hostname
-	if hostname == `` {
+	if strings.Compare(hostname, ``) == 0 {
 		hostname = `未知主机`
 	}
 	content := `节点 ` + hostname
-	if m.Address != `` {
+	if strings.Compare(m.Address, ``) != 0 {
 		content += `（` + m.Address + `）`
 	}
 	content += ` 提交了接入申请，请到「主机节点 → 待审批接入申请」处理。`

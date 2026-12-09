@@ -56,14 +56,14 @@ func parseSSHConfig(content string) []*ImportedHost {
 	}
 	for idx, raw := range lines {
 		line := strings.TrimSpace(stripInlineComment(raw))
-		if line == `` {
+		if strings.Compare(line, ``) == 0 {
 			continue
 		}
 		key, value := splitConfigDirective(line)
-		if key == `` {
+		if strings.Compare(key, ``) == 0 {
 			continue
 		}
-		if key == `host` {
+		if strings.Compare(key, `host`) == 0 {
 			flush()
 			for _, name := range strings.Fields(value) {
 				if !isConcreteHostName(name) {
@@ -95,7 +95,7 @@ func applySSHConfigDirective(current []*ImportedHost, key, value string) {
 	case `hostname`:
 		setSSHConfigField(current, func(r *ImportedHost) {
 			r.Host = value
-			r.HostNameOk = strings.TrimSpace(value) != ``
+			r.HostNameOk = strings.Compare(strings.TrimSpace(value), ``) != 0
 		})
 	case `user`:
 		setSSHConfigField(current, func(r *ImportedHost) { r.Username = value })
@@ -121,7 +121,7 @@ func setSSHConfigField(current []*ImportedHost, set func(*ImportedHost)) {
 // appendSSHConfigRemark 追加备注（保留已有内容）
 func appendSSHConfigRemark(current []*ImportedHost, text string) {
 	for _, row := range current {
-		if row.Remark == `` {
+		if strings.Compare(row.Remark, ``) == 0 {
 			row.Remark = text
 			continue
 		}
@@ -136,12 +136,12 @@ func finalizeSSHConfigRow(row *ImportedHost) {
 	row.Host = strings.TrimSpace(row.Host)
 	row.Username = strings.TrimSpace(row.Username)
 	row.Name = strings.TrimSpace(row.Name)
-	if row.Host == `` || !row.HostNameOk && !looksLikeAddress(row.Host) {
+	if strings.Compare(row.Host, ``) == 0 || !row.HostNameOk && !looksLikeAddress(row.Host) {
 		row.SkipReason = `未配置 HostName`
 		return
 	}
 	row.Port = loadImportPort(row.Port)
-	if row.Username == `` {
+	if strings.Compare(row.Username, ``) == 0 {
 		row.Username = `root`
 	}
 }
@@ -149,7 +149,7 @@ func finalizeSSHConfigRow(row *ImportedHost) {
 // looksLikeAddress 判断 Host 别名是否可直接当作地址使用。
 // 拒绝含通配符/剔除符的别名，允许 IPv4 / IPv6 / 域名 / 带端口的地址。
 func looksLikeAddress(value string) bool {
-	if value == `` || strings.ContainsAny(value, `*?! `) {
+	if strings.Compare(value, ``) == 0 || strings.ContainsAny(value, `*?! `) {
 		return false
 	}
 	return true
@@ -177,7 +177,7 @@ func stripInlineComment(line string) string {
 
 // isConcreteHostName 判断 Host 别名是否为可直接导入的具体主机
 func isConcreteHostName(name string) bool {
-	if name == `` || name == `*` {
+	if strings.Compare(name, ``) == 0 || strings.Compare(name, `*`) == 0 {
 		return false
 	}
 	return !strings.ContainsAny(name, `*?!`)

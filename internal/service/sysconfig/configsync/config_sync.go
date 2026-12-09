@@ -93,12 +93,12 @@ func SyncTargets() []*configsyncdata.Target {
 func syncTargetsFor(kind string) []*configsyncdata.Target {
 	all := SyncTargets()
 	kind = strings.ToLower(strings.TrimSpace(kind))
-	if kind == `` || kind == `all` {
+	if strings.Compare(kind, ``) == 0 || strings.Compare(kind, `all`) == 0 {
 		return all
 	}
 	result := make([]*configsyncdata.Target, 0, 1)
 	for _, target := range all {
-		if target.Kind == kind {
+		if strings.EqualFold(target.Kind, kind) {
 			result = append(result, target)
 		}
 	}

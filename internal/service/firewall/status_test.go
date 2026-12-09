@@ -1,6 +1,7 @@
 package firewall
 
 import (
+	"strings"
 	"testing"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
@@ -39,7 +40,7 @@ func TestRuleStatusActive(t *testing.T) {
 	svc := &firewalldata.Status{Backend: `iptables`, Enabled: true, Supported: true}
 	r := &firewalldata.Rule{Action: `allow`, Direction: `in`, Protocol: `tcp`, Port: `80`}
 	got := ruleStatus(svc, r, nil, []*firewalldata.Rule{r})
-	if got.Status != firewalldata.RuleActive {
+	if strings.Compare(got.Status, firewalldata.RuleActive) != 0 {
 		t.Fatalf("状态应为 active，实际 %q（%s）", got.Status, got.Note)
 	}
 }
@@ -49,10 +50,10 @@ func TestRuleStatusServiceOff(t *testing.T) {
 	svc := &firewalldata.Status{Backend: `ufw`, Enabled: false, Supported: true}
 	r := &firewalldata.Rule{Action: `allow`, Direction: `in`, Protocol: `tcp`, Port: `80`}
 	got := ruleStatus(svc, r, nil, []*firewalldata.Rule{r})
-	if got.Status != firewalldata.RuleConfigured {
+	if strings.Compare(got.Status, firewalldata.RuleConfigured) != 0 {
 		t.Fatalf("未启用时应为 configured，实际 %q", got.Status)
 	}
-	if got.Note != noteServiceOff {
+	if strings.Compare(got.Note, noteServiceOff) != 0 {
 		t.Fatalf("说明应指出服务未启用，实际 %q", got.Note)
 	}
 }
@@ -64,15 +65,15 @@ func TestRuleStatusPersistedOnly(t *testing.T) {
 	other := &firewalldata.Rule{Action: `deny`, Direction: `in`, Protocol: `tcp`, Port: `23`}
 
 	got := ruleStatus(svc, inConfig, []*firewalldata.Rule{inConfig}, []*firewalldata.Rule{other})
-	if got.Status != firewalldata.RuleConfigured {
+	if strings.Compare(got.Status, firewalldata.RuleConfigured) != 0 {
 		t.Fatalf("仅在配置里时应为 configured，实际 %q", got.Status)
 	}
-	if got.Note != notePermanentOnly {
+	if strings.Compare(got.Note, notePermanentOnly) != 0 {
 		t.Fatalf("说明应指出运行时未生效，实际 %q", got.Note)
 	}
 
 	// 两份清单都读不到时不臆判「未生效」（无法区分是没读到还是没有）
-	if s := ruleStatus(svc, inConfig, nil, nil); s.Status != firewalldata.RuleActive {
+	if s := ruleStatus(svc, inConfig, nil, nil); strings.Compare(s.Status, firewalldata.RuleActive) != 0 {
 		t.Fatalf("读不到配置时不应判为未生效，实际 %q", s.Status)
 	}
 }
@@ -84,7 +85,7 @@ func TestRuleStatusMatchesByFingerprint(t *testing.T) {
 	runtime := &firewalldata.Rule{ID: `filter|INPUT|1`, Action: `allow`, Direction: `in`, Protocol: `tcp`, Port: `80`, Raw: `-A INPUT -p tcp --dport 80 -j ACCEPT`}
 	saved := &firewalldata.Rule{ID: `filter|INPUT|2`, Action: `allow`, Direction: `in`, Protocol: `tcp`, Port: `80`, Raw: `-A INPUT -p tcp -m tcp --dport 80 -j ACCEPT`}
 	got := ruleStatus(svc, saved, []*firewalldata.Rule{saved}, []*firewalldata.Rule{runtime})
-	if got.Status != firewalldata.RuleActive {
+	if strings.Compare(got.Status, firewalldata.RuleActive) != 0 {
 		t.Fatalf("同一规则应判为已生效，实际 %q（%s）", got.Status, got.Note)
 	}
 }
@@ -97,13 +98,13 @@ func TestApplyRuleStatus(t *testing.T) {
 		{Action: `allow`, Direction: `in`, Protocol: `tcp`, Port: `8080`},
 	}
 	applyRuleStatus(svc, rules, []*firewalldata.Rule{rules[1]}, []*firewalldata.Rule{rules[0]})
-	if rules[0].Status != firewalldata.RuleActive {
+	if strings.Compare(rules[0].Status, firewalldata.RuleActive) != 0 {
 		t.Fatalf("第 1 条应为 active，实际 %q", rules[0].Status)
 	}
-	if rules[1].Status != firewalldata.RuleConfigured {
+	if strings.Compare(rules[1].Status, firewalldata.RuleConfigured) != 0 {
 		t.Fatalf("第 2 条应为 configured，实际 %q", rules[1].Status)
 	}
-	if rules[1].StatusNote == `` {
+	if strings.Compare(rules[1].StatusNote, ``) == 0 {
 		t.Fatal("状态说明不应为空")
 	}
 }
@@ -118,10 +119,10 @@ func TestCheckRulesConfiguredOnly(t *testing.T) {
 	if len(issues) != 1 {
 		t.Fatalf("已配置未生效应为 1 个问题，实际 %d", len(issues))
 	}
-	if issues[0].Level != `warning` {
+	if strings.Compare(issues[0].Level, `warning`) != 0 {
 		t.Fatalf("应为 warning，实际 %q", issues[0].Level)
 	}
-	if len(issues[0].Rules) != 1 || issues[0].Rules[0].Port != `8080` {
+	if len(issues[0].Rules) != 1 || strings.Compare(issues[0].Rules[0].Port, `8080`) != 0 {
 		t.Fatalf("涉及规则应只含未生效那条，实际 %+v", issues[0].Rules)
 	}
 
@@ -182,13 +183,13 @@ func TestParseUfwRules(t *testing.T) {
 	if len(rules) != 3 {
 		t.Fatalf("应解析出 3 条规则，实际 %d", len(rules))
 	}
-	if rules[0].Port != `22` || rules[0].Protocol != `tcp` || rules[0].Action != `allow` {
+	if strings.Compare(rules[0].Port, `22`) != 0 || strings.Compare(rules[0].Protocol, `tcp`) != 0 || strings.Compare(rules[0].Action, `allow`) != 0 {
 		t.Fatalf("第 1 条解析错误：%+v", rules[0])
 	}
-	if rules[1].Source != `10.0.0.0/8` {
+	if strings.Compare(rules[1].Source, `10.0.0.0/8`) != 0 {
 		t.Fatalf("第 2 条来源解析错误：%+v", rules[1])
 	}
-	if rules[2].Direction != string(DirectionOut) {
+	if strings.Compare(rules[2].Direction, string(DirectionOut)) != 0 {
 		t.Fatalf("第 3 条应为出站：%+v", rules[2])
 	}
 }

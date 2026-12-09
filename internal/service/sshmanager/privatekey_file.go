@@ -35,7 +35,7 @@ var privateKeyPEMTypes = map[string]struct{}{
 // validPrivateKeyName 校验私钥文件名：字母数字与 _ - .，不以 . 开头、
 // 不以 .pub 结尾、避开保留字，长度 1~64。
 func validPrivateKeyName(name string) bool {
-	if name == `` || len(name) > 64 {
+	if strings.Compare(name, ``) == 0 || len(name) > 64 {
 		return false
 	}
 	if strings.HasPrefix(name, `.`) || strings.HasSuffix(name, `.pub`) {
@@ -75,8 +75,8 @@ func describePrivateKey(data []byte, pubText string) (keyType, fingerprint strin
 		return pub.Type(), ssh.FingerprintSHA256(pub), false
 	}
 	var pe *ssh.PassphraseMissingError
-	encrypted = errors.As(err, &pe) || privateKeyPEMType(data) == `ENCRYPTED PRIVATE KEY`
-	if pubText != `` {
+	encrypted = errors.As(err, &pe) || strings.Compare(privateKeyPEMType(data), `ENCRYPTED PRIVATE KEY`) == 0
+	if strings.Compare(pubText, ``) != 0 {
 		if pub, _, _, _, perr := ssh.ParseAuthorizedKey([]byte(strings.TrimSpace(pubText))); perr == nil {
 			return pub.Type(), ssh.FingerprintSHA256(pub), encrypted
 		}

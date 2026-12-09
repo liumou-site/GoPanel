@@ -19,7 +19,7 @@ func TestParseTabRows(t *testing.T) {
 	if len(rows) != 2 {
 		t.Fatalf("应解析出 2 行，实际 %d 行: %v", len(rows), rows)
 	}
-	if len(rows[0]) != 2 || rows[0][1] != `8.0.36` {
+	if len(rows[0]) != 2 || strings.Compare(rows[0][1], `8.0.36`) != 0 {
 		t.Fatalf("首行字段解析错误: %v", rows[0])
 	}
 	if len(parseTabRows(``)) != 0 {
@@ -30,7 +30,7 @@ func TestParseTabRows(t *testing.T) {
 func TestStripClientNotice(t *testing.T) {
 	out := "NOTICE: table bloat\nWARNING: deprecated\n16.4\t12\n"
 	rows := parseTabRows(stripClientNotice(out))
-	if len(rows) != 1 || rows[0][0] != `16.4` {
+	if len(rows) != 1 || strings.Compare(rows[0][0], `16.4`) != 0 {
 		t.Fatalf("提示行未剔除干净: %v", rows)
 	}
 }
@@ -53,14 +53,14 @@ func TestHumanFormat(t *testing.T) {
 		{`千分位负数`, withThousands(-1000), `-1,000`},
 	}
 	for _, c := range cases {
-		if c.got != c.want {
+		if strings.Compare(c.got, c.want) != 0 {
 			t.Errorf("%s: 期望 %q，实际 %q", c.name, c.want, c.got)
 		}
 	}
 }
 
 func TestMetricFallback(t *testing.T) {
-	if got := metric(`version`, `版本`, ``, ``); got.Value != `-` {
+	if got := metric(`version`, `版本`, ``, ``); strings.Compare(got.Value, `-`) != 0 {
 		t.Fatalf("空指标值应回退为 -，实际 %q", got.Value)
 	}
 	groups := []database.MonitorGroup{
@@ -69,7 +69,7 @@ func TestMetricFallback(t *testing.T) {
 			{Key: `version`, Label: `版本`, Value: `16.4`},
 		}},
 	}
-	if got := metricValue(groups, `version`); got != `16.4` {
+	if got := metricValue(groups, `version`); strings.Compare(got, `16.4`) != 0 {
 		t.Fatalf("应取到实际版本，实际 %q", got)
 	}
 }
@@ -81,16 +81,16 @@ func TestRedisKeyspaceKeys(t *testing.T) {
 		`dbx`:               `keys=99`, // 非纯数字后缀，忽略
 		`connected_clients`: `7`,
 	}
-	if got := redisKeyspaceKeys(info); got != `8` {
+	if got := redisKeyspaceKeys(info); strings.Compare(got, `8`) != 0 {
 		t.Fatalf("键总数应为 8，实际 %q", got)
 	}
 }
 
 func TestRedisAofState(t *testing.T) {
-	if redisAofState(`1`) != `已开启` || redisAofState(`0`) != `未开启` {
+	if strings.Compare(redisAofState(`1`), `已开启`) != 0 || strings.Compare(redisAofState(`0`), `未开启`) != 0 {
 		t.Fatalf("AOF 开关转换错误")
 	}
-	if redisAofState(``) != `` {
+	if strings.Compare(redisAofState(``), ``) != 0 {
 		t.Fatalf("空值应原样返回")
 	}
 }
@@ -104,7 +104,7 @@ func TestMonitorErrorText(t *testing.T) {
 	if len([]rune(long)) != monitorErrorLimit+1 || !strings.HasSuffix(long, `…`) {
 		t.Fatalf("超长原因应截断并加省略号，实际长度 %d", len([]rune(long)))
 	}
-	if monitorErrorText(nil) != `采集失败` {
+	if strings.Compare(monitorErrorText(nil), `采集失败`) != 0 {
 		t.Fatalf("空错误应回退为默认文案")
 	}
 }

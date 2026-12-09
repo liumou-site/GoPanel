@@ -38,7 +38,7 @@ func TestSetContainerEgressAllEngines(t *testing.T) {
 			if err != nil || policy == nil {
 				t.Fatalf(`%s 引擎策略应落库: policy=%+v err=%v`, engine, policy, err)
 			}
-			if policy.RuleTag != egressRuleTag(engine, name) {
+			if strings.Compare(policy.RuleTag, egressRuleTag(engine, name)) != 0 {
 				t.Fatalf(`%s 引擎规则备注异常: %+v`, engine, policy)
 			}
 			wantRule := `nsenter|-t 4242 -n -- iptables -w 5 -I OUTPUT 1 -s 10.0.0.2/32`

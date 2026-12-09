@@ -27,7 +27,7 @@ type FormCheckRequest struct {
 
 // HasCredential 表单中是否填写了凭据
 func (r *FormCheckRequest) HasCredential() bool {
-	return strings.TrimSpace(r.Password) != `` || strings.TrimSpace(r.PrivateKey) != ``
+	return strings.Compare(strings.TrimSpace(r.Password), ``) != 0 || strings.Compare(strings.TrimSpace(r.PrivateKey), ``) != 0
 }
 
 // ConnectRequest 发起连接请求。
@@ -44,5 +44,5 @@ type ConnectRequest struct {
 
 // HasCredential 本次请求是否携带了凭据
 func (r *ConnectRequest) HasCredential() bool {
-	return strings.TrimSpace(r.Password) != `` || strings.TrimSpace(r.PrivateKey) != ``
+	return strings.Compare(strings.TrimSpace(r.Password), ``) != 0 || strings.Compare(strings.TrimSpace(r.PrivateKey), ``) != 0
 }

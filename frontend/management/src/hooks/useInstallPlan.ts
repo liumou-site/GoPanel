@@ -28,6 +28,8 @@ export function useInstallPlan(
   normalizeExtraEnv: () => StoreEnvVarInput[],
   collectMounts: () => StoreMountInput[],
   setPlanDatabases: (databases: StorePlanDatabase[]) => void,
+  /** 安装向导选择的容器网络（空 = 引擎默认网络） */
+  network: string,
 ) {
   /** 第二步展示的编排文件（首行说明 + 内容），编辑模式下即用户输入 */
   const [compose, setCompose] = useState("");
@@ -66,6 +68,8 @@ export function useInstallPlan(
       type?: string,
       /** 选定的开源版本 tag（空 = 使用商店描述版本） */
       version?: string,
+      /** 安装向导选择的容器网络（空 = 引擎默认网络） */
+      network?: string,
     ) => {
       if (!detail) {
         return false;
@@ -84,6 +88,7 @@ export function useInstallPlan(
         permissionsConfirmed,
         type,
         version,
+        network,
       );
       if (seq !== planSeq.current) {
         return false;
@@ -150,6 +155,7 @@ export function useInstallPlan(
       normalizeExtraEnv,
       collectMounts,
       setPlanDatabases,
+      network,
     ],
   );
 

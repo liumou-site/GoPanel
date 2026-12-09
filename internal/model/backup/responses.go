@@ -1,6 +1,8 @@
 // responses.go 备份中心的响应视图（凭据脱敏、记录扩展展示、统计）。
 package backup
 
+import "strings"
+
 // AccountView 账号视图（凭据脱敏输出）
 type AccountView struct {
 	Id              uint   `json:"id"`
@@ -22,7 +24,7 @@ type AccountView struct {
 
 // MaskKey 掩码展示密钥：保留尾 4 位，其余以 * 代替。
 func MaskKey(v string) string {
-	if v == `` {
+	if strings.Compare(v, ``) == 0 {
 		return ``
 	}
 	if len(v) <= 4 {

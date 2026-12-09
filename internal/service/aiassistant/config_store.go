@@ -28,7 +28,7 @@ func (s *Service) store() *aidata.ConfigStore {
 // loadStore 从 KV 反序列化配置；无记录/损坏时返回空集合，不阻塞启动。
 func loadStore() *aidata.ConfigStore {
 	raw, ok, err := kvrepo.New().GetValue(aidata.KVType, aidata.KVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return &aidata.ConfigStore{Items: []*aidata.AiConfig{}}
 	}
 	st := &aidata.ConfigStore{}
@@ -77,6 +77,6 @@ func toView(item *aidata.AiConfig) aidata.ConfigView {
 	return aidata.ConfigView{
 		ID: item.ID, Name: item.Name, Provider: item.Provider,
 		BaseURL: item.BaseURL, Model: item.Model, KeyMask: item.KeyMask,
-		HasKey: item.APIKey != ``, UpdatedAt: item.UpdatedAt,
+		HasKey: strings.Compare(item.APIKey, ``) != 0, UpdatedAt: item.UpdatedAt,
 	}
 }

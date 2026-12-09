@@ -3,6 +3,7 @@ package container
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -40,7 +41,7 @@ func TestNormalizeImageID(t *testing.T) {
 		``:              ``,
 	}
 	for in, want := range cases {
-		if got := normalizeImageID(in); got != want {
+		if got := normalizeImageID(in); strings.Compare(got, want) != 0 {
 			t.Errorf("normalizeImageID(%q) = %q，期望 %q", in, got, want)
 		}
 	}
@@ -97,8 +98,8 @@ func TestListCleanImages(t *testing.T) {
 
 	// 候选字段映射：ID / 标签 / 创建时间
 	for _, it := range untagged {
-		if it.ID == `sha256:aaaa` {
-			if len(it.Tags) != 1 || it.Tags[0] != `<none>:<none>` || it.Created != 100 {
+		if strings.Compare(it.ID, `sha256:aaaa`) == 0 {
+			if len(it.Tags) != 1 || strings.Compare(it.Tags[0], `<none>:<none>`) != 0 || it.Created != 100 {
 				t.Errorf("候选字段映射异常: %+v", it)
 			}
 		}

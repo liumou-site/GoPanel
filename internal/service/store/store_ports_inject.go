@@ -25,7 +25,7 @@ type storePortEntry struct {
 func applyStorePortInjection(
 	compose string, spec *StoreAppSpec, req *StoreApplyRequest, warnings []string,
 ) (string, []string) {
-	if spec == nil || req == nil || req.Upgrade || strings.TrimSpace(req.ComposeOverride) != `` || req.Ports == nil {
+	if spec == nil || req == nil || req.Upgrade || strings.Compare(strings.TrimSpace(req.ComposeOverride), ``) != 0 || req.Ports == nil {
 		return compose, warnings
 	}
 	out, removed, err := injectStorePorts(compose, spec.Ports, req.Ports)
@@ -109,7 +109,7 @@ func injectStorePorts(composeText string, declared []StorePort, submitted []Stor
 			continue
 		}
 		host := strings.TrimSpace(item.Host)
-		if host == `` {
+		if strings.Compare(host, ``) == 0 {
 			host = `随机宿主机端口`
 		}
 		removed = append(removed, fmt.Sprintf(`%s→%s/%s`, host, item.Container, normalizeStorePortProtocol(item.Protocol)))
@@ -125,7 +125,7 @@ func storeSubmittedPortsUsable(ports []StoreApplyPort) bool {
 		return true
 	}
 	for _, item := range ports {
-		if strings.TrimSpace(item.Container) == `` {
+		if strings.Compare(strings.TrimSpace(item.Container), ``) == 0 {
 			return false
 		}
 	}
@@ -139,7 +139,7 @@ func storePortMatchKey(container, protocol string) string {
 
 // normalizeStorePortProtocol 协议归一：仅 udp 为 UDP，其余按 tcp。
 func normalizeStorePortProtocol(protocol string) string {
-	if strings.ToLower(strings.TrimSpace(protocol)) == `udp` {
+	if strings.EqualFold(strings.TrimSpace(protocol), `udp`) {
 		return `udp`
 	}
 	return `tcp`
@@ -157,7 +157,7 @@ func parseStoreComposePort(entry any) (storePortEntry, bool) {
 			return storePortEntry{}, false
 		}
 		container := strings.TrimSpace(fmt.Sprint(target))
-		if container == `` {
+		if strings.Compare(container, ``) == 0 {
 			return storePortEntry{}, false
 		}
 		protocol := `tcp`
@@ -174,13 +174,13 @@ func parseStoreComposePort(entry any) (storePortEntry, bool) {
 // 段（兼容 127.0.0.1:8080:80 与 [::1]:8080:80），协议后缀仅识别 tcp / udp。
 func parseStoreComposePortString(raw string) (storePortEntry, bool) {
 	text := strings.TrimSpace(raw)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return storePortEntry{}, false
 	}
 	protocol := `tcp`
 	if index := strings.LastIndex(text, `/`); index >= 0 {
 		suffix := strings.ToLower(strings.TrimSpace(text[index+1:]))
-		if suffix == `tcp` || suffix == `udp` {
+		if strings.EqualFold(suffix, `tcp`) || strings.EqualFold(suffix, `udp`) {
 			protocol = suffix
 			text = strings.TrimSpace(text[:index])
 		}
@@ -189,7 +189,7 @@ func parseStoreComposePortString(raw string) (storePortEntry, bool) {
 	if index := strings.LastIndex(text, `:`); index >= 0 {
 		container = strings.TrimSpace(text[index+1:])
 	}
-	if container == `` {
+	if strings.Compare(container, ``) == 0 {
 		return storePortEntry{}, false
 	}
 	return storePortEntry{container: container, protocol: protocol}, true

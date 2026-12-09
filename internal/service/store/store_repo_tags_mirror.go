@@ -80,7 +80,7 @@ func fetchStoreImageV2Tags(host, path string) (*StoreRepoTagsResult, error) {
 	case settingsdata.StoreHubTagPriorityMirrorOnly:
 		// 只走加速站点：没有可用加速站点时直接报错，避免再等一次直连超时
 		if len(mirrors) == 0 {
-			return nil, fmt.Errorf(`Docker Hub tag 取数已设为「仅加速站点」，但未配置镜像站且加速源暂无可选站点，请在「镜像加速」页应用一个加速站点`)
+			return nil, fmt.Errorf(`docker hub tag 取数已设为「仅加速站点」，但未配置镜像站且加速源暂无可选站点，请在「镜像加速」页应用一个加速站点`)
 		}
 		result, err := storeImageV2TryBases(host, path, mirrors, fmt.Sprintf(`加速站点 %s`, strings.Join(mirrors, `、`)))
 		if err != nil {
@@ -126,7 +126,7 @@ func storeImageHubMirrorBases(host string) []string {
 	// 未手动配置：使用加速源里的自动站点
 	mirrors := make([]string, 0, autoMirrorHostCandidates)
 	for _, auto := range storeImageAutoMirrorHosts() {
-		if base := storeImageMirrorBaseURL(auto); base != `` && !containsString(mirrors, base) {
+		if base := storeImageMirrorBaseURL(auto); strings.Compare(base, ``) != 0 && !containsString(mirrors, base) {
 			mirrors = append(mirrors, base)
 		}
 	}
@@ -137,7 +137,7 @@ func storeImageHubMirrorBases(host string) []string {
 func storeImageMirrorBasesFrom(pool []string) []string {
 	bases := make([]string, 0, len(pool))
 	for _, mirror := range pool {
-		if base := storeImageMirrorBaseURL(mirror); base != `` && !containsString(bases, base) {
+		if base := storeImageMirrorBaseURL(mirror); strings.Compare(base, ``) != 0 && !containsString(bases, base) {
 			bases = append(bases, base)
 		}
 	}
@@ -151,7 +151,7 @@ func storeImageMirrorBaseURL(mirror string) string {
 	mirror = strings.TrimPrefix(mirror, `https://`)
 	mirror = strings.TrimPrefix(mirror, `http://`)
 	mirror = strings.TrimSuffix(mirror, `/`)
-	if mirror == `` {
+	if strings.Compare(mirror, ``) == 0 {
 		return ``
 	}
 	return `https://` + mirror
@@ -160,7 +160,7 @@ func storeImageMirrorBaseURL(mirror string) string {
 // containsString 判断切片里是否已有该值（候选站点去重）。
 func containsString(list []string, value string) bool {
 	for _, item := range list {
-		if item == value {
+		if strings.Compare(item, value) == 0 {
 			return true
 		}
 	}

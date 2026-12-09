@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
@@ -86,7 +87,7 @@ func readAppManifest(extractDir string) (*AppManifest, error) {
 	if err = json.Unmarshal(data, m); err != nil {
 		return nil, fmt.Errorf(`%w: %v`, ErrManifestInvalid, err)
 	}
-	if m.Target != backupdata.TargetApp || m.Ident == `` {
+	if strings.Compare(m.Target, backupdata.TargetApp) != 0 || strings.Compare(m.Ident, ``) == 0 {
 		return nil, fmt.Errorf(`%w: 不是应用备份包`, ErrManifestInvalid)
 	}
 	return m, nil
@@ -94,7 +95,7 @@ func readAppManifest(extractDir string) (*AppManifest, error) {
 
 // validateAgainst 校验包归属与目标应用一致（ident 必须匹配）。
 func (m *AppManifest) validateAgainst(ident string) error {
-	if m.Ident != ident {
+	if strings.Compare(m.Ident, ident) != 0 {
 		return fmt.Errorf(`%w: 备份属于应用 %q，与目标应用 %q 不一致`, ErrManifestInvalid, m.Ident, ident)
 	}
 	return nil

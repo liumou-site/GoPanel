@@ -22,16 +22,16 @@ import (
 // （仅当描述解析出实际内容——ident 非空；空描述的缺省 docker 不作数），
 // 最后回退安装记录固化的类型；都没有时按 docker（与应用描述规范的缺省一致）。
 func storeAppVersionType(app *storedata.App, spec *StoreAppSpec, requested string) string {
-	if requested = strings.TrimSpace(requested); requested != `` && spec != nil && spec.HasType(requested) {
+	if requested = strings.TrimSpace(requested); strings.Compare(requested, ``) != 0 && spec != nil && spec.HasType(requested) {
 		return requested
 	}
-	if spec != nil && strings.TrimSpace(spec.Ident) != `` {
-		if typ := strings.TrimSpace(spec.Type); typ != `` {
+	if spec != nil && strings.Compare(strings.TrimSpace(spec.Ident), ``) != 0 {
+		if typ := strings.TrimSpace(spec.Type); strings.Compare(typ, ``) != 0 {
 			return typ
 		}
 	}
 	if app != nil {
-		if typ := strings.TrimSpace(app.Type); typ != `` {
+		if typ := strings.TrimSpace(app.Type); strings.Compare(typ, ``) != 0 {
 			return typ
 		}
 	}
@@ -42,7 +42,7 @@ func storeAppVersionType(app *storedata.App, spec *StoreAppSpec, requested strin
 // 二进制应用沿用项目 Git tag。镜像仓库不可读时宁可报错降级，也不拿仓库 tag 冒充镜像。
 func storeAppVersionTags(app *storedata.App, spec *StoreAppSpec, typ string) (*StoreRepoTagsResult, error) {
 	installType := storeAppVersionType(app, spec, typ)
-	if installType == StoreTypeDocker {
+	if strings.Compare(installType, StoreTypeDocker) == 0 {
 		if spec == nil && app != nil {
 			spec, _ = ParseStoreApp([]byte(app.Spec))
 		}
@@ -60,7 +60,7 @@ func storeAppVersionTags(app *storedata.App, spec *StoreAppSpec, typ string) (*S
 		return result, nil
 	}
 	repoURL := storeAppRepoURL(app)
-	if repoURL == `` {
+	if strings.Compare(repoURL, ``) == 0 {
 		return nil, fmt.Errorf(`应用未提供可识别的项目地址（repository），无法获取平台版本列表`)
 	}
 	result, err := storeGitTagFetcher(repoURL)
@@ -110,7 +110,7 @@ func storeAppTagsSupported(app *storedata.App, typ ...string) (bool, string) {
 	if len(typ) > 0 {
 		requested = typ[0]
 	}
-	if storeAppVersionType(app, spec, requested) == StoreTypeDocker {
+	if strings.Compare(storeAppVersionType(app, spec, requested), StoreTypeDocker) == 0 {
 		if spec != nil && storeSpecHasListableImage(spec) {
 			// 来源标识：CNB 制品库镜像标 cnb，其余镜像源标 registry
 			for _, image := range storeSpecRegistryImages(spec) {

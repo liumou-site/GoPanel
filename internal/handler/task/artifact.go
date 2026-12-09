@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -36,7 +37,7 @@ func (h *Handler) DownloadTicket(c *gin.Context) {
 		response.NotFound(c, "任务不存在")
 		return
 	}
-	if m.Status != taskdata.StatusSuccess || m.ArtifactPath == `` || !imageexport.Contains(m.ArtifactPath) {
+	if strings.Compare(m.Status, taskdata.StatusSuccess) != 0 || strings.Compare(m.ArtifactPath, ``) == 0 || !imageexport.Contains(m.ArtifactPath) {
 		response.NotFound(c, "该任务没有可下载的产物")
 		return
 	}
@@ -70,7 +71,7 @@ func (h *Handler) Download(c *gin.Context) {
 		return
 	}
 	taskID, valid := tasksvc.ResolveDownloadTicket(c.Query(`ticket`))
-	if !valid || taskID != id {
+	if !valid || strings.Compare(taskID, id) != 0 {
 		response.Error(c, http.StatusUnauthorized, "下载票据无效或已过期，请重新发起下载")
 		return
 	}
@@ -79,11 +80,11 @@ func (h *Handler) Download(c *gin.Context) {
 		response.NotFound(c, "任务不存在")
 		return
 	}
-	if m.Status != taskdata.StatusSuccess {
+	if strings.Compare(m.Status, taskdata.StatusSuccess) != 0 {
 		response.BadRequest(c, "任务尚未成功完成，无法下载")
 		return
 	}
-	if m.ArtifactPath == `` || !imageexport.Contains(m.ArtifactPath) {
+	if strings.Compare(m.ArtifactPath, ``) == 0 || !imageexport.Contains(m.ArtifactPath) {
 		response.NotFound(c, "该任务没有可下载的产物")
 		return
 	}

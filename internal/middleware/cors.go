@@ -23,7 +23,7 @@ func CORS() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		if origin != `` {
+		if strings.Compare(origin, ``) != 0 {
 			if allowOrigin(cfg.AllowOrigins, origin) {
 				c.Header("Access-Control-Allow-Origin", origin)
 				c.Header("Vary", "Origin")
@@ -46,7 +46,7 @@ func CORS() gin.HandlerFunc {
 		if cfg.MaxAge > 0 {
 			c.Header("Access-Control-Max-Age", strconv.Itoa(cfg.MaxAge))
 		}
-		if c.Request.Method == http.MethodOptions {
+		if strings.EqualFold(c.Request.Method, http.MethodOptions) {
 			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}
@@ -57,7 +57,7 @@ func CORS() gin.HandlerFunc {
 // allowOrigin 判断指定来源是否在允许列表内（含通配子域匹配）。
 func allowOrigin(origins []string, origin string) bool {
 	for _, allowed := range origins {
-		if allowed == `*` {
+		if strings.Compare(allowed, `*`) == 0 {
 			return true
 		}
 		if strings.EqualFold(allowed, origin) {
@@ -75,7 +75,7 @@ func allowOrigin(origins []string, origin string) bool {
 
 func allowAny(origins []string) bool {
 	for _, o := range origins {
-		if o == `*` {
+		if strings.Compare(o, `*`) == 0 {
 			return true
 		}
 	}

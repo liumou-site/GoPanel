@@ -62,7 +62,7 @@ func loadJSON(path string) (*assetpack.Package, error) {
 	if err := json.Unmarshal(raw, pkg); err != nil {
 		return nil, fmt.Errorf(`导入包不是合法 JSON: %v`, err)
 	}
-	if pkg.Kind != assetpack.PackageKind {
+	if strings.Compare(pkg.Kind, assetpack.PackageKind) != 0 {
 		return nil, fmt.Errorf(`非法的导入包：kind 应为 %q`, assetpack.PackageKind)
 	}
 	return pkg, nil
@@ -96,7 +96,7 @@ func loadZip(path, tmpDir string) (*assetpack.Package, func(), error) {
 			continue
 		}
 		switch {
-		case entry.Name == `assets.json`:
+		case strings.Compare(entry.Name, `assets.json`) == 0:
 			raw, err := readEntry(entry)
 			if err != nil {
 				drop()
@@ -121,7 +121,7 @@ func loadZip(path, tmpDir string) (*assetpack.Package, func(), error) {
 			}
 		}
 	}
-	if pkg.Kind != assetpack.PackageKind {
+	if strings.Compare(pkg.Kind, assetpack.PackageKind) != 0 {
 		drop()
 		return nil, cleanup, fmt.Errorf(`非法的导入包：缺少 assets.json 或 kind 不匹配`)
 	}

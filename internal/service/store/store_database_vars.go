@@ -5,6 +5,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	databasemodel "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
@@ -25,7 +26,7 @@ func storeDatabaseVarNames(db *StoreDatabase) map[string]string {
 		`user`:     db.Env.User,
 		`password`: db.Env.Password,
 	} {
-		if name != `` {
+		if strings.Compare(name, ``) != 0 {
 			names[slot] = name
 		}
 	}
@@ -40,7 +41,7 @@ func storeDatabaseVarNames(db *StoreDatabase) map[string]string {
 func buildStoreDatabaseVars(db *StoreDatabase, values map[string]string) map[string]string {
 	vars := make(map[string]string, len(storeDatabaseEnvDefaults))
 	for slot, name := range storeDatabaseVarNames(db) {
-		if values[slot] == `` {
+		if strings.Compare(values[slot], ``) == 0 {
 			continue
 		}
 		vars[name] = values[slot]
@@ -100,7 +101,7 @@ func storeDatabaseGroupRedisOnly(group *StoreDatabase) bool {
 		return false
 	}
 	for _, t := range group.Types {
-		if databasemodel.NormalizeType(t) != databasemodel.TypeRedis {
+		if strings.Compare(databasemodel.NormalizeType(t), databasemodel.TypeRedis) != 0 {
 			return false
 		}
 	}

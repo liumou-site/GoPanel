@@ -39,16 +39,16 @@ func (s *Service) ComposeAction(project, action string) error {
 		return err
 	}
 	for _, c := range containers.Items {
-		if c.Labels[composeLabelProject] != project {
+		if strings.Compare(c.Labels[composeLabelProject], project) != 0 {
 			continue
 		}
 		switch action {
 		case `start`:
-			if c.State != `running` {
+			if strings.Compare(string(c.State), `running`) != 0 {
 				_, err = cli.ContainerStart(ctx, c.ID, client.ContainerStartOptions{})
 			}
 		case `stop`:
-			if c.State == `running` {
+			if strings.Compare(string(c.State), `running`) == 0 {
 				_, err = cli.ContainerStop(ctx, c.ID, client.ContainerStopOptions{})
 			}
 		case `down`:
@@ -89,11 +89,11 @@ func (s *Service) ComposeDelete(project string, removeFiles, removeDir bool) err
 	workDirs := map[string]struct{}{}
 	count := 0
 	for _, c := range containers.Items {
-		if c.Labels[composeLabelProject] != project {
+		if strings.Compare(c.Labels[composeLabelProject], project) != 0 {
 			continue
 		}
 		count++
-		if c.State == `running` {
+		if strings.Compare(string(c.State), `running`) == 0 {
 			if _, err := cli.ContainerStop(ctx, c.ID, client.ContainerStopOptions{}); err != nil {
 				logger.Error(`编排容器停止失败`,
 					zap.String(`project`, project), zap.String(`container`, c.ID), zap.Error(err))
@@ -105,14 +105,14 @@ func (s *Service) ComposeDelete(project string, removeFiles, removeDir bool) err
 				zap.String(`project`, project), zap.String(`container`, c.ID), zap.Error(err))
 			return err
 		}
-		if cfg := c.Labels[composeLabelConfigFiles]; cfg != `` {
+		if cfg := c.Labels[composeLabelConfigFiles]; strings.Compare(cfg, ``) != 0 {
 			for _, f := range strings.Split(cfg, `,`) {
-				if f = strings.TrimSpace(f); f != `` {
+				if f = strings.TrimSpace(f); strings.Compare(f, ``) != 0 {
 					configs[f] = struct{}{}
 				}
 			}
 		}
-		if wd := c.Labels[composeLabelWorkingDir]; wd != `` {
+		if wd := c.Labels[composeLabelWorkingDir]; strings.Compare(wd, ``) != 0 {
 			workDirs[wd] = struct{}{}
 		}
 	}

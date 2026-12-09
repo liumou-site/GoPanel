@@ -2,6 +2,8 @@
 package container
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
@@ -18,7 +20,7 @@ import (
 // @Router /manager/container/container_detail [get]
 func (h *Handler) ContainerDetail(c *gin.Context) {
 	ref := c.Query(`id`)
-	if ref == `` {
+	if strings.Compare(ref, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
@@ -43,7 +45,7 @@ func (h *Handler) ContainerDetail(c *gin.Context) {
 // @Router /manager/container/image_detail [get]
 func (h *Handler) ImageDetail(c *gin.Context) {
 	ref := c.Query(`id`)
-	if ref == `` {
+	if strings.Compare(ref, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
@@ -68,7 +70,7 @@ func (h *Handler) ImageDetail(c *gin.Context) {
 // @Router /manager/container/network_detail [get]
 func (h *Handler) NetworkDetail(c *gin.Context) {
 	ref := c.Query(`id`)
-	if ref == `` {
+	if strings.Compare(ref, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
@@ -93,7 +95,7 @@ func (h *Handler) NetworkDetail(c *gin.Context) {
 // @Router /manager/container/volume_detail [get]
 func (h *Handler) VolumeDetail(c *gin.Context) {
 	ref := c.Query(`name`)
-	if ref == `` {
+	if strings.Compare(ref, ``) == 0 {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}

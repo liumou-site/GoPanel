@@ -37,7 +37,7 @@ func safeStoreUnitName(ident string) string {
 	// 连续点折叠为单个连字符：单元名保留 . 无意义且 `..` 有路径穿越味道，
 	// 统一折叠避免命名歧义（如 a/b..c → a-b-c）
 	name = strings.ReplaceAll(name, `..`, `-`)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = `app`
 	}
 	return storeBinaryUnitPref + name + `.service`
@@ -51,7 +51,7 @@ func storeBinaryUnitFile(ident string) string {
 // firstNonEmpty 返回第一个非空字符串（命令错误优先用输出诊断，其次用错误原文）
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
-		if strings.TrimSpace(v) != `` {
+		if strings.Compare(strings.TrimSpace(v), ``) != 0 {
 			return v
 		}
 	}
@@ -102,7 +102,7 @@ func storeSystemdActive(unit string) string {
 // storeJournalctl 读取服务日志（journalctl -u，--no-pager 防止分页挂起）
 func storeJournalctl(unit string, tail int, since string, timestamps bool) (string, error) {
 	args := []string{`-u`, unit, `-n`, fmt.Sprintf(`%d`, tail), `--no-pager`}
-	if since != `` && since != `all` {
+	if strings.Compare(since, ``) != 0 && strings.Compare(since, `all`) != 0 {
 		args = append(args, `--since`, since)
 	}
 	if timestamps {

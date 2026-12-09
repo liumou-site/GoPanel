@@ -31,10 +31,19 @@ export interface EngineCandidate {
 }
 
 /** 设置页总览：已保存设置 + 本机引擎候选 + 是否需要显式选择 */
+/** 用户级（非 root）引擎纳管条目 */
+export interface UserEngineEntry {
+  kind: ContainerEngineKind;
+  owner: string;
+  endpoint: string;
+}
+
 export interface ContainerEngineOverview extends ContainerEngineSettings {
   engines: EngineCandidate[];
   /** 检测到多个引擎且尚未显式选择；为 true 时容器接口拒绝服务 */
   requires_choice: boolean;
+  /** 显式纳管的用户级 Kiri / Podman 引擎 */
+  user_engines?: UserEngineEntry[];
 }
 
 /** 保存容器引擎设置参数；endpoint 留空恢复默认 Docker 端点 */

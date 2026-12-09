@@ -49,14 +49,14 @@ func storeTargetReleaseChannel(spec *StoreAppSpec, tag string, prerelease bool) 
 // 滚动标签没有「更高版本」概念，安装时固定跟随，不应参与版本比较。
 func storeTagIsRolling(spec *StoreAppSpec, tag string) bool {
 	tag = strings.TrimSpace(tag)
-	if spec == nil || tag == `` {
+	if spec == nil || strings.Compare(tag, ``) == 0 {
 		return false
 	}
-	if devTag := strings.TrimSpace(spec.DevTag); devTag != `` && devTag == tag {
+	if devTag := strings.TrimSpace(spec.DevTag); strings.Compare(devTag, ``) != 0 && strings.Compare(devTag, tag) == 0 {
 		return true
 	}
 	for _, channel := range spec.Channels {
-		if strings.TrimSpace(channel.Tag) == tag {
+		if strings.Compare(strings.TrimSpace(channel.Tag), tag) == 0 {
 			return true
 		}
 	}

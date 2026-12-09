@@ -3,6 +3,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -25,10 +26,10 @@ func TestLatestUpgradeTagKeepsPlatformPrefix(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			result := &StoreRepoTagsResult{Tags: tc.tags, Source: storeTagSourceGit}
 			got := firstStoreVersionTagName(result.Tags)
-			if got != tc.want {
+			if strings.Compare(got, tc.want) != 0 {
 				t.Fatalf(`最新 tag = %q, want %q`, got, tc.want)
 			}
-			if newer := storeNewerUpgradeTag(result, `0.1.7`); newer == `` {
+			if newer := storeNewerUpgradeTag(result, `0.1.7`); strings.Compare(newer, ``) == 0 {
 				t.Fatalf(`0.1.7 应能检测到更新（tags=%v）`, tc.tags)
 			}
 		})
@@ -61,10 +62,10 @@ func TestIsLatestWithMixedVersionTags(t *testing.T) {
 		App: app, Installed: &storedata.Installed{Type: StoreTypeBinary},
 		CurrentVersion: `v0.1.18`,
 	})
-	if info.Upgradable || info.TargetTag != `` {
+	if info.Upgradable || strings.Compare(info.TargetTag, ``) != 0 {
 		t.Fatalf(`当前已是最新，不应可升级: %+v`, info)
 	}
-	if !info.IsLatest || info.LatestVersion != `v0.1.18` {
+	if !info.IsLatest || strings.Compare(info.LatestVersion, `v0.1.18`) != 0 {
 		t.Fatalf(`应标记已是最新并展示平台 tag: %+v`, info)
 	}
 
@@ -73,7 +74,7 @@ func TestIsLatestWithMixedVersionTags(t *testing.T) {
 		App: app, Installed: &storedata.Installed{Type: StoreTypeBinary},
 		CurrentVersion: `0.1.7`,
 	})
-	if !info2.Upgradable || info2.TargetTag != `v0.1.18` || info2.IsLatest {
+	if !info2.Upgradable || strings.Compare(info2.TargetTag, `v0.1.18`) != 0 || info2.IsLatest {
 		t.Fatalf(`落后版本应可升级且目标用平台 tag: %+v`, info2)
 	}
 }

@@ -27,7 +27,7 @@ func ApplySite(proxy *proxydata.ReverseProxy, targetKey string) (*proxyserverdat
 	if target == nil {
 		return nil, errors.New(`落盘目标不存在或服务未安装：` + targetKey)
 	}
-	if target.Kind == KindCaddy {
+	if strings.EqualFold(target.Kind, KindCaddy) {
 		if err := ensureCaddyImport(target); err != nil {
 			return nil, err
 		}
@@ -62,7 +62,7 @@ func ApplyAll(targetKey string) (*proxyserverdata.ConfigApplyAllResult, error) {
 	if target == nil {
 		return nil, errors.New(`落盘目标不存在或服务未安装：` + targetKey)
 	}
-	if target.Kind == KindCaddy {
+	if strings.EqualFold(target.Kind, KindCaddy) {
 		if err := ensureCaddyImport(target); err != nil {
 			return nil, err
 		}
@@ -93,7 +93,7 @@ func ApplyAll(targetKey string) (*proxyserverdata.ConfigApplyAllResult, error) {
 		item.ConfFile = confFile
 		unchanged := true
 		for _, file := range files {
-			if existing, rerr := os.ReadFile(file.Path); rerr != nil || string(existing) != file.Content {
+			if existing, rerr := os.ReadFile(file.Path); rerr != nil || strings.Compare(string(existing), file.Content) != 0 {
 				unchanged = false
 				break
 			}
@@ -150,7 +150,7 @@ func SetSiteEnabled(confFile, targetKey string, active bool) (string, error) {
 	} else {
 		newPath = confFile + disabledSuffix
 	}
-	if newPath == confFile {
+	if strings.Compare(newPath, confFile) == 0 {
 		return confFile, nil // 目标状态不变
 	}
 	if _, err := os.Stat(confFile); err != nil {

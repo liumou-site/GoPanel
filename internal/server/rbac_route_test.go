@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
@@ -14,6 +15,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 	"gorm.io/gorm"
 )
@@ -35,6 +37,7 @@ func TestRBACRouteForNonAdminSession(t *testing.T) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err = store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -93,7 +96,7 @@ func TestRBACRouteForNonAdminSession(t *testing.T) {
 	if err = json.Unmarshal(rec.Body.Bytes(), &info); err != nil {
 		t.Fatalf("解析用户信息失败: %v", err)
 	}
-	if len(info.Data.Roles) != 1 || info.Data.Roles[0] != `viewer` {
+	if len(info.Data.Roles) != 1 || strings.Compare(info.Data.Roles[0], `viewer`) != 0 {
 		t.Fatalf("用户角色 = %v, want [viewer]", info.Data.Roles)
 	}
 

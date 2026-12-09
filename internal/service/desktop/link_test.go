@@ -74,10 +74,10 @@ func TestCheckLinkOK(t *testing.T) {
 	t.Cleanup(invalidateLinkProbe)
 
 	check := checkLink(Options{GuacdAddr: addr, VNCAddr: `127.0.0.1:5999`}, linkPrior())
-	if check.Status != checkStatusOK {
+	if strings.Compare(check.Status, checkStatusOK) != 0 {
 		t.Fatalf(`状态 = %s（%s），期望 ok`, check.Status, check.Message)
 	}
-	if check.Key != linkCheckKey || check.Label != linkCheckLabel {
+	if strings.Compare(check.Key, linkCheckKey) != 0 || strings.Compare(check.Label, linkCheckLabel) != 0 {
 		t.Fatalf(`卡片标识异常: %+v`, check)
 	}
 }
@@ -91,13 +91,13 @@ func TestCheckLinkFailOnGuacdError(t *testing.T) {
 	t.Cleanup(invalidateLinkProbe)
 
 	check := checkLink(Options{GuacdAddr: addr, VNCAddr: `127.0.0.1:5999`}, linkPrior())
-	if check.Status != checkStatusFail {
+	if strings.Compare(check.Status, checkStatusFail) != 0 {
 		t.Fatalf(`状态 = %s（%s），期望 fail`, check.Status, check.Message)
 	}
 	if !strings.Contains(check.Message, `Unable to connect to VNC server`) {
 		t.Fatalf(`卡片未带 guacd 原文: %s`, check.Message)
 	}
-	if check.Hint == `` {
+	if strings.Compare(check.Hint, ``) == 0 {
 		t.Fatal(`失败必须给修法`)
 	}
 }
@@ -112,7 +112,7 @@ func TestCheckLinkFailOnTimeout(t *testing.T) {
 
 	started := time.Now()
 	check := checkLink(Options{GuacdAddr: addr, VNCAddr: `127.0.0.1:5999`}, linkPrior())
-	if check.Status != checkStatusFail {
+	if strings.Compare(check.Status, checkStatusFail) != 0 {
 		t.Fatalf(`状态 = %s（%s），期望 fail`, check.Status, check.Message)
 	}
 	if elapsed := time.Since(started); elapsed > linkProbeTimeout+2*time.Second {
@@ -131,7 +131,7 @@ func TestCheckLinkWarnWhenNotVerified(t *testing.T) {
 		{Key: `vnc`, Status: checkStatusWarn},
 	}
 	check := checkLink(Options{GuacdAddr: addr, VNCAddr: `127.0.0.1:5999`}, prior)
-	if check.Status != checkStatusWarn {
+	if strings.Compare(check.Status, checkStatusWarn) != 0 {
 		t.Fatalf(`状态 = %s（%s），期望 warn`, check.Status, check.Message)
 	}
 	if !strings.Contains(check.Message, `未验证`) {

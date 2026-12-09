@@ -36,10 +36,10 @@ func TestNetworkCRUD(t *testing.T) {
 	if res == nil {
 		t.Fatal("创建成功时不应返回 nil 数据")
 	}
-	if res.ID != `n1` || res.Name != `test-net` || len(res.Warning) != 1 {
+	if strings.Compare(res.ID, `n1`) != 0 || strings.Compare(res.Name, `test-net`) != 0 || len(res.Warning) != 1 {
 		t.Errorf("创建结果 = %+v", res)
 	}
-	if last := f.lastRequest(); last.Path != `/networks/create` || last.Method != http.MethodPost {
+	if last := f.lastRequest(); strings.Compare(last.Path, `/networks/create`) != 0 || strings.Compare(last.Method, http.MethodPost) != 0 {
 		t.Errorf("创建请求 = %s %s", last.Method, last.Path)
 	}
 
@@ -56,11 +56,11 @@ func TestNetworkCRUD(t *testing.T) {
 	var sawDelete, sawConnect, sawDisconnect bool
 	for _, r := range f.recorded() {
 		switch {
-		case r.Method == http.MethodDelete && r.Path == `/networks/n1`:
+		case strings.Compare(r.Method, http.MethodDelete) == 0 && strings.Compare(r.Path, `/networks/n1`) == 0:
 			sawDelete = true
-		case r.Method == http.MethodPost && r.Path == `/networks/n1/connect`:
+		case strings.Compare(r.Method, http.MethodPost) == 0 && strings.Compare(r.Path, `/networks/n1/connect`) == 0:
 			sawConnect = true
-		case r.Method == http.MethodPost && r.Path == `/networks/n1/disconnect`:
+		case strings.Compare(r.Method, http.MethodPost) == 0 && strings.Compare(r.Path, `/networks/n1/disconnect`) == 0:
 			sawDisconnect = true
 		}
 	}
@@ -125,16 +125,16 @@ func TestCreateVolume(t *testing.T) {
 	if res == nil {
 		t.Fatal("创建成功时不应返回 nil 数据")
 	}
-	if res.Name != `data` || res.Driver != `local` ||
-		res.Mountpoint != `/var/lib/docker/volumes/data/_data` {
+	if strings.Compare(res.Name, `data`) != 0 || strings.Compare(res.Driver, `local`) != 0 ||
+		strings.Compare(res.Mountpoint, `/var/lib/docker/volumes/data/_data`) != 0 {
 		t.Errorf("创建结果 = %+v", res)
 	}
 	sawInspect, sawCreate := false, false
 	for _, r := range f.recorded() {
 		switch {
-		case r.Method == http.MethodGet && r.Path == `/volumes/data`:
+		case strings.Compare(r.Method, http.MethodGet) == 0 && strings.Compare(r.Path, `/volumes/data`) == 0:
 			sawInspect = true
-		case r.Method == http.MethodPost && r.Path == `/volumes/create`:
+		case strings.Compare(r.Method, http.MethodPost) == 0 && strings.Compare(r.Path, `/volumes/create`) == 0:
 			sawCreate = true
 		}
 	}
@@ -162,7 +162,7 @@ func TestCreateVolumeConflict(t *testing.T) {
 		t.Errorf("错误应说明重名，实际 %v", err)
 	}
 	for _, r := range f.recorded() {
-		if r.Path == `/volumes/create` {
+		if strings.Compare(r.Path, `/volumes/create`) == 0 {
 			t.Error("重名时不应发起创建")
 		}
 	}

@@ -72,12 +72,12 @@ func checkSwap(p *probe) []*Item {
 // checkTimeSync 时间同步：时间漂移会让 TLS 校验失败、日志时间错乱、数据库主从异常。
 func checkTimeSync(p *probe) []*Item {
 	out := strings.ToLower(runCmd(p, `timedatectl`, `show`, `--property=NTPSynchronized`, `--value`))
-	if out == `` {
+	if strings.Compare(out, ``) == 0 {
 		// 探不到就不说话：容器 / 非 systemd 宿主上 timedatectl 本就不可用，
 		// 报一条 info 等于给「确实没问题」的机器扣分（见 score.go 的扣分口径）。
 		return nil
 	}
-	if out == `no` {
+	if strings.Compare(out, `no`) == 0 {
 		return []*Item{{
 			Category: CategorySystem,
 			Level:    LevelWarning,
@@ -104,7 +104,7 @@ func checkCoreDump(p *probe) []*Item {
 	value := strings.TrimSpace(pattern)
 	// 管道（|systemd-coredump、|/usr/share/apport）由服务自己管容量与轮转；
 	// /dev/null 等于关闭，两者都不会在系统盘里堆出大文件。
-	if value == `` || strings.Contains(value, `|`) || strings.Contains(value, `/dev/null`) {
+	if strings.Compare(value, ``) == 0 || strings.Contains(value, `|`) || strings.Contains(value, `/dev/null`) {
 		return []*Item{{
 			Category: CategorySystem,
 			Level:    LevelOK,
@@ -175,7 +175,7 @@ func checkResolv(p *probe) []*Item {
 			Target:   `/etc/resolv.conf`,
 			Advice:   `补上可用 DNS（如 nameserver 223.5.5.5 / 1.1.1.1），或确认 systemd-resolved / NetworkManager 正在管理该文件`,
 		}}
-	case isLoopbackOnly(servers) && runCmd(p, `systemctl`, `is-active`, `systemd-resolved`) != `active`:
+	case isLoopbackOnly(servers) && strings.Compare(runCmd(p, `systemctl`, `is-active`, `systemd-resolved`), `active`) != 0:
 		return []*Item{{
 			Category: CategorySystem,
 			Level:    LevelWarning,
@@ -230,7 +230,7 @@ func checkRaid(p *probe) []*Item {
 func checkOOMKill(p *probe) []*Item {
 	out := runCmd(p, `journalctl`, `-k`, `-p`, `err`, `--since`, `-7 days`,
 		`--no-pager`, `-n`, `1`, `--grep`, `Out of memory`)
-	if out == `` {
+	if strings.Compare(out, ``) == 0 {
 		return nil
 	}
 	return []*Item{{
@@ -251,7 +251,7 @@ func nameservers(content string) []string {
 			continue
 		}
 		fields := strings.Fields(line)
-		if len(fields) >= 2 && fields[0] == `nameserver` {
+		if len(fields) >= 2 && strings.Compare(fields[0], `nameserver`) == 0 {
 			servers = append(servers, fields[1])
 		}
 	}
@@ -261,7 +261,7 @@ func nameservers(content string) []string {
 // isLoopbackOnly 是否只配了 systemd-resolved 的本地监听地址。
 func isLoopbackOnly(servers []string) bool {
 	for _, server := range servers {
-		if server != `127.0.0.53` {
+		if strings.Compare(server, `127.0.0.53`) != 0 {
 			return false
 		}
 	}
@@ -273,7 +273,7 @@ func nonEmptyLines(content string) []string {
 	lines := make([]string, 0, 8)
 	for _, raw := range strings.Split(content, "\n") {
 		line := strings.TrimRight(raw, "\r")
-		if strings.TrimSpace(line) == `` {
+		if strings.Compare(strings.TrimSpace(line), ``) == 0 {
 			continue
 		}
 		lines = append(lines, line)

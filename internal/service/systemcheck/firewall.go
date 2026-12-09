@@ -6,7 +6,10 @@
 // 一套，迟早会出现「防火墙页说开着、体检说没开」的自相矛盾。
 package systemcheck
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // 防火墙实现的展示名（与 firewall 域保持一致）。
 var firewallNames = map[string]string{
@@ -27,7 +30,7 @@ func checkFirewall(status *FirewallStatus) []*Item {
 		}}
 	}
 	name := firewallNames[status.Backend]
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = status.Backend
 	}
 	if status.Enabled {
@@ -40,7 +43,7 @@ func checkFirewall(status *FirewallStatus) []*Item {
 		}}
 	}
 	advice := fmt.Sprintf(`启用 %s 并按需放行面板端口，避免把自己关在门外`, name)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		advice = `安装并启用一种防火墙（firewalld / ufw / nftables 任选其一）`
 	}
 	return []*Item{{
@@ -68,7 +71,7 @@ func firewallOKDetail(status *FirewallStatus) string {
 // firewallOffDetail 未开启时的现状描述。
 func firewallOffDetail(status *FirewallStatus) string {
 	switch {
-	case status.Backend == `` || status.Backend == `none`:
+	case strings.Compare(status.Backend, ``) == 0 || strings.Compare(status.Backend, `none`) == 0:
 		return `未检测到可用的防火墙实现，宿主机端口目前完全暴露`
 	case !status.Available:
 		return fmt.Sprintf(`检测到 %s，但未处于启用状态`, status.Backend)

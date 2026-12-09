@@ -25,28 +25,28 @@ import (
 // ProjectURL 计算应用的展示用项目地址（见文件头部的回退优先级）
 func ProjectURL(app *storedata.App, repo *storedata.Repo) string {
 	if app != nil {
-		if url := firstNonEmptyURL(app.Repository, app.Homepage); url != `` {
+		if url := firstNonEmptyURL(app.Repository, app.Homepage); strings.Compare(url, ``) != 0 {
 			return url
 		}
 	}
 	if app != nil && isStoreRemoteURL(app.LastAppURL) {
 		// 自注册方式：LastAppURL 是描述文件绝对地址，优先换算为所在仓库主页
 		raw := strings.TrimSpace(app.LastAppURL)
-		if home := storeRepoHomeFromURL(raw); home != `` {
+		if home := storeRepoHomeFromURL(raw); strings.Compare(home, ``) != 0 {
 			return home
 		}
 		return raw
 	}
 	if app != nil {
 		// 相对路径的描述文件：退回所属仓库源，拼出可直接拉取的绝对地址
-		if file := strings.TrimSpace(app.File); file != `` && !strings.HasPrefix(file, `/`) {
-			if raw := storeRepoRawURL(repo, file); raw != `` {
+		if file := strings.TrimSpace(app.File); strings.Compare(file, ``) != 0 && !strings.HasPrefix(file, `/`) {
+			if raw := storeRepoRawURL(repo, file); strings.Compare(raw, ``) != 0 {
 				return raw
 			}
 		}
 	}
 	if repo != nil {
-		if url := firstNonEmptyURL(repo.URL, repo.IndexURL()); url != `` {
+		if url := firstNonEmptyURL(repo.URL, repo.IndexURL()); strings.Compare(url, ``) != 0 {
 			return url
 		}
 	}
@@ -56,7 +56,7 @@ func ProjectURL(app *storedata.App, repo *storedata.Repo) string {
 // firstNonEmptyURL 返回第一个非空候选值（仅去掉首尾空白，不做链接格式校验）
 func firstNonEmptyURL(values ...string) string {
 	for _, v := range values {
-		if trimmed := strings.TrimSpace(v); trimmed != `` {
+		if trimmed := strings.TrimSpace(v); strings.Compare(trimmed, ``) != 0 {
 			return trimmed
 		}
 	}

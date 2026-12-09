@@ -25,7 +25,7 @@ var protectedConfig struct {
 // ProtectFile 声明受保护的配置文件（启动时调用一次；空串表示无保护目标）。
 func ProtectFile(abs string) {
 	abs = strings.TrimSpace(abs)
-	if abs == `` {
+	if strings.Compare(abs, ``) == 0 {
 		protectedConfig.abs = ``
 		protectedConfig.resolved = ``
 		return
@@ -77,7 +77,7 @@ func protectedWriteReason(abs string) string {
 // protectedHint 写保护拒绝提示。
 func protectedHint() error {
 	target := protectedConfig.abs
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		target = `面板配置文件`
 	}
 	return fmt.Errorf(`%s 受面板保护，不允许经文件管理修改；请登录宿主机 shell 编辑该配置文件`, target)
@@ -85,7 +85,7 @@ func protectedHint() error {
 
 // isProtectedPath 判断 abs 是否指向受保护配置文件（含经符号链接指向的情形）。
 func isProtectedPath(abs string) bool {
-	if protectedConfig.abs == `` {
+	if strings.Compare(protectedConfig.abs, ``) == 0 {
 		return false
 	}
 	clean := filepath.Clean(abs)
@@ -93,7 +93,7 @@ func isProtectedPath(abs string) bool {
 		return true
 	}
 	resolved, err := evalExisting(clean)
-	if err != nil || resolved == `` {
+	if err != nil || strings.Compare(resolved, ``) == 0 {
 		return false
 	}
 	return samePath(resolved, protectedConfig.abs) || samePath(resolved, protectedConfig.resolved)
@@ -101,15 +101,15 @@ func isProtectedPath(abs string) bool {
 
 // isProtectedInside 判断受保护配置文件是否位于 abs 子树内。
 func isProtectedInside(abs string) bool {
-	if protectedConfig.abs == `` {
+	if strings.Compare(protectedConfig.abs, ``) == 0 {
 		return false
 	}
 	base := protectedConfig.resolved
-	if base == `` {
+	if strings.Compare(base, ``) == 0 {
 		base = protectedConfig.abs
 	}
 	resolved, err := evalExisting(filepath.Clean(abs))
-	if err != nil || resolved == `` {
+	if err != nil || strings.Compare(resolved, ``) == 0 {
 		resolved = filepath.Clean(abs)
 	}
 	if samePath(resolved, base) {
@@ -128,7 +128,7 @@ func lexicallyWithin(root, abs string) bool {
 	if err != nil {
 		return false
 	}
-	return sub != `..` && !strings.HasPrefix(sub, `..`+string(filepath.Separator))
+	return strings.Compare(sub, `..`) != 0 && !strings.HasPrefix(sub, `..`+string(filepath.Separator))
 }
 
 // withinRoot 符号链接边界二次校验：目标真实路径必须仍落在根目录内。
@@ -156,8 +156,8 @@ func evalExisting(abs string) (string, error) {
 
 // samePath 规范化后比较两个路径是否相同（大小写敏感，面向 Linux 生产环境）。
 func samePath(a, b string) bool {
-	if a == `` || b == `` {
+	if strings.Compare(a, ``) == 0 || strings.Compare(b, ``) == 0 {
 		return false
 	}
-	return filepath.Clean(a) == filepath.Clean(b)
+	return strings.Compare(filepath.Clean(a), filepath.Clean(b)) == 0
 }

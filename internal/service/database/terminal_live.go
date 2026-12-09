@@ -8,6 +8,7 @@ package database
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"strings"
 	"sync"
 	"time"
 
@@ -236,7 +237,7 @@ func (s *terminalLive) Close(reason string) {
 	}
 	s.closeOnce.Do(func() {
 		s.mu.Lock()
-		if reason == `` {
+		if strings.Compare(reason, ``) == 0 {
 			reason = `closed`
 		}
 		s.closeReason = reason

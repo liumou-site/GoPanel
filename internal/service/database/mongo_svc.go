@@ -3,6 +3,7 @@ package database
 
 import (
 	"context"
+	"strings"
 
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
@@ -18,7 +19,7 @@ func mongoExecFrom(item *database.Database) (*mongoClient, error) {
 		timeout = 30
 	}
 	addr := item.Address
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		// 容器名只在 docker network 内可解析，宿主机侧统一走映射端口（与终端直连口径一致）
 		addr = `127.0.0.1`
 	}
@@ -66,7 +67,7 @@ func (s *Service) CreateMongoDB(req *database.MongodbDBCreate) error {
 	if err != nil {
 		return ErrNotFound
 	}
-	if database.NormalizeType(item.Type) != database.TypeMongodb {
+	if strings.Compare(database.NormalizeType(item.Type), database.TypeMongodb) != 0 {
 		return ErrUnsupportedType
 	}
 	client, err := mongoExecFrom(item)
@@ -78,7 +79,7 @@ func (s *Service) CreateMongoDB(req *database.MongodbDBCreate) error {
 		return err
 	}
 	userUuid := ``
-	if req.Username != `` {
+	if strings.Compare(req.Username, ``) != 0 {
 		if err := client.CreateUser(req.Name, req.Username, req.Password, req.Permission); err != nil {
 			_ = client.DropDatabase(req.Name)
 			return err
@@ -119,7 +120,7 @@ func (s *Service) DeleteMongoDB(req *database.MongodbDBDelete) error {
 	if err := client.DropDatabase(req.Name); err != nil && !req.ForceDelete {
 		return err
 	}
-	if req.Uuid != `` {
+	if strings.Compare(req.Uuid, ``) != 0 {
 		if err := s.mongo.Delete(req.Uuid); err != nil && !req.ForceDelete {
 			return err
 		}

@@ -75,10 +75,10 @@ func (s *PortService) Release(protocol string, portNum int) (*ReleaseResult, err
 	if portNum <= 0 || portNum > 65535 {
 		return nil, ErrPortInvalid
 	}
-	if protocol == `` {
+	if strings.Compare(protocol, ``) == 0 {
 		protocol = string(ProtocolTCP)
 	}
-	if protocol != string(ProtocolTCP) && protocol != string(ProtocolUDP) {
+	if !strings.EqualFold(protocol, string(ProtocolTCP)) && !strings.EqualFold(protocol, string(ProtocolUDP)) {
 		return nil, ErrPortInvalid
 	}
 
@@ -86,8 +86,8 @@ func (s *PortService) Release(protocol string, portNum int) (*ReleaseResult, err
 	if err != nil {
 		return nil, err
 	}
-	if status == nil || !status.Available || status.Backend == `` ||
-		status.Backend == string(firewall.BackendNone) {
+	if status == nil || !status.Available || strings.Compare(status.Backend, ``) == 0 ||
+		strings.Compare(status.Backend, string(firewall.BackendNone)) == 0 {
 		return nil, ErrNoFirewall
 	}
 	if !firewall.IsSupported(status.Backend) {
@@ -138,5 +138,5 @@ func (s *PortService) releaseExisted(backend, portStr, protocol string) (bool, e
 	}
 	portNum, _ := strconv.Atoi(portStr)
 	state, _ := portFirewallState(matchRules(rules, portNum, protocol))
-	return state == fwAllowed, nil
+	return strings.Compare(state, fwAllowed) == 0, nil
 }

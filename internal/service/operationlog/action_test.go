@@ -1,6 +1,7 @@
 package operationlog
 
 import (
+	"strings"
 	"testing"
 
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
@@ -19,7 +20,7 @@ func TestInferAction(t *testing.T) {
 		{`POST`, `/api/cors/reset`, ngingdata.OperationActionCreate}, // 兜底：POST 视为执行动作
 	}
 	for _, c := range cases {
-		if got := InferAction(c.method, c.path); got != c.want {
+		if got := InferAction(c.method, c.path); strings.Compare(got, c.want) != 0 {
 			t.Errorf("%s %s 期望 %q，实际 %q", c.method, c.path, c.want, got)
 		}
 	}

@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -121,7 +122,7 @@ func (r *Reporter) ReportNow(ctx context.Context, event string) bool {
 	}
 	remote := RemoteURL()
 	installID := InstallID(DataDir)
-	if remote == `` || installID == `` {
+	if strings.Compare(remote, ``) == 0 || strings.Compare(installID, ``) == 0 {
 		r.setError(`缺少统计端地址或安装 ID，跳过上报`)
 		return false
 	}

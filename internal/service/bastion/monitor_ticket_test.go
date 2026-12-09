@@ -2,6 +2,7 @@ package bastion
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -44,7 +45,7 @@ func TestMonitorTicketIsSingleUse(t *testing.T) {
 		t.Fatalf("空票据应返回 ErrTicketInvalid: %v", err)
 	}
 	sessionID, err := ConsumeMonitorTicket(token)
-	if err != nil || sessionID != "s1" {
+	if err != nil || strings.Compare(sessionID, "s1") != 0 {
 		t.Fatalf("核销票据失败: %q %v", sessionID, err)
 	}
 	// 单次有效
@@ -74,7 +75,7 @@ func TestBastionMonitorTicketView(t *testing.T) {
 	if err != nil {
 		t.Fatalf("签发票据失败: %v", err)
 	}
-	if view == nil || view.Ticket == `` || view.ExpiresAt == 0 {
+	if view == nil || strings.Compare(view.Ticket, ``) == 0 || view.ExpiresAt == 0 {
 		t.Fatalf("票据视图字段不完整: %+v", view)
 	}
 	if _, err := BastionMonitorTicket("missing"); !errors.Is(err, ErrSessionOffline) {

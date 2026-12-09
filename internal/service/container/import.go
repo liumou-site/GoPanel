@@ -93,7 +93,7 @@ func parseLoadedImages(output string) []string {
 		// 新引擎可能一次返回多个引用：「a:latest, b:latest」
 		for _, ref := range strings.Split(rest, `,`) {
 			ref = strings.TrimSpace(ref)
-			if ref == `` || seen[ref] {
+			if strings.Compare(ref, ``) == 0 || seen[ref] {
 				continue
 			}
 			seen[ref] = true

@@ -2,6 +2,7 @@ package bastionsession
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -75,10 +76,10 @@ func TestSessionCreateAndFinish(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取会话失败: %v", err)
 	}
-	if got.Status != bastiondata.SessionStatusClosed || got.EndAt != 1300 {
+	if strings.Compare(got.Status, bastiondata.SessionStatusClosed) != 0 || got.EndAt != 1300 {
 		t.Fatalf("结束信息未回写: %+v", got)
 	}
-	if got.ReplayPath != "2026-09-22/sess-1.cast" || got.ReplaySize != 2048 {
+	if strings.Compare(got.ReplayPath, "2026-09-22/sess-1.cast") != 0 || got.ReplaySize != 2048 {
 		t.Fatalf("录制信息未回写: %+v", got)
 	}
 	if got.Duration() != 300 {
@@ -111,11 +112,11 @@ func TestSessionListFilter(t *testing.T) {
 		t.Fatalf("应按开始时间倒序: %+v", rows)
 	}
 	rows, total, err = repo.List(&bastiondata.SessionQuery{Keyword: "b2", Page: 1, Size: 10})
-	if err != nil || total != 1 || rows[0].SessionId != "b2" {
+	if err != nil || total != 1 || strings.Compare(rows[0].SessionId, "b2") != 0 {
 		t.Fatalf("关键字过滤异常: rows=%d total=%d err=%v", len(rows), total, err)
 	}
 	rows, total, err = repo.List(&bastiondata.SessionQuery{From: 2000, To: 2500, Page: 1, Size: 10})
-	if err != nil || total != 1 || rows[0].SessionId != "b2" {
+	if err != nil || total != 1 || strings.Compare(rows[0].SessionId, "b2") != 0 {
 		t.Fatalf("时间区间过滤异常: rows=%d total=%d err=%v", len(rows), total, err)
 	}
 	if _, total, _ = repo.List(nil); total != 3 {
@@ -137,7 +138,7 @@ func TestSessionCloseAllOnline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取失败: %v", err)
 	}
-	if got.CloseBy != bastiondata.CloseByError || got.EndAt == 0 {
+	if strings.Compare(got.CloseBy, bastiondata.CloseByError) != 0 || got.EndAt == 0 {
 		t.Fatalf("批量结束信息不正确: %+v", got)
 	}
 	if n, _ := repo.CountOnline(); n != 0 {

@@ -35,7 +35,7 @@ func (s *Service) detectConfig(entry *servicemgrdata.Entry, items []container.Su
 	string, *servicemgrdata.ContainerInfo, *servicemgrdata.ConfigInfo,
 ) {
 	matched := selectContainer(matchContainers(items, entry.ImageHints), preferredID)
-	if matched != nil && (matched.State == `running` || !preferNative) {
+	if matched != nil && (strings.Compare(string(matched.State), `running`) == 0 || !preferNative) {
 		info := containerInfoOf(matched)
 		cfg := s.dockerConfig(entry, matched)
 		return servicemgrdata.ModeDocker, info, cfg
@@ -55,7 +55,7 @@ func (s *Service) dockerConfig(entry *servicemgrdata.Entry, c *container.Summary
 		hostPath, via := mapToHostPath(spec.Path, c.Mounts)
 		readVia := `docker_api`
 		available := false
-		if hostPath != `` {
+		if strings.Compare(hostPath, ``) != 0 {
 			readVia = via
 			if _, err := os.Stat(s.hostReadablePath(hostPath)); err == nil {
 				available = true
@@ -78,7 +78,7 @@ func (s *Service) dockerDir(dir string, c *container.Summary) servicemgrdata.Con
 	info := servicemgrdata.ConfigDir{Path: dir, Files: []string{}}
 	hostPath, _ := mapToHostPath(dir, c.Mounts)
 	info.HostPath = hostPath
-	if hostPath != `` {
+	if strings.Compare(hostPath, ``) != 0 {
 		info.Files = listConfNames(s.hostReadablePath(hostPath))
 	}
 	if len(info.Files) == 0 {
@@ -175,7 +175,7 @@ func (s *Service) readDockerFile(c *container.Summary, logicalPath string) (
 	[]byte, string, string, error,
 ) {
 	hostPath, via := mapToHostPath(logicalPath, c.Mounts)
-	if hostPath != `` {
+	if strings.Compare(hostPath, ``) != 0 {
 		if data, err := os.ReadFile(s.hostReadablePath(hostPath)); err == nil {
 			return data, hostPath, via, nil
 		}

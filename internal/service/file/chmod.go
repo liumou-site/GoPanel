@@ -50,7 +50,7 @@ func applyMode(path string, mode os.FileMode, recursive bool) error {
 		if err != nil {
 			return err
 		}
-		if child == path {
+		if strings.Compare(child, path) == 0 {
 			return nil
 		}
 		if childInfo.Mode()&os.ModeSymlink != 0 {

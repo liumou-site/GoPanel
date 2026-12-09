@@ -101,7 +101,7 @@ func (s *StoreService) taskStepPackageStart(tc *storeTaskContext) tasksvc.StepFu
 		}
 		if out, err := storeSystemctlInTask(ctx, r, `enable`, unit); err != nil {
 			r.Logf(`enable 失败（%v），仅执行 start`, err)
-		} else if out = strings.TrimSpace(out); out != `` {
+		} else if out = strings.TrimSpace(out); strings.Compare(out, ``) != 0 {
 			r.Logf(`%s`, out)
 		}
 		out, err := storeSystemctlInTask(ctx, r, `start`, unit)
@@ -116,7 +116,7 @@ func (s *StoreService) taskStepPackageStart(tc *storeTaskContext) tasksvc.StepFu
 func (s *StoreService) taskStepPackageRestart(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		unit := storePackageUnit(tc.plan.Package.Service)
-		wasRunning := storeSystemdActive(unit) == `running`
+		wasRunning := strings.Compare(storeSystemdActive(unit), `running`) == 0
 		out, err := storeSystemctlInTask(ctx, r, `restart`, unit)
 		for _, line := range splitStoreLogLines(out) {
 			r.Logf(`%s`, line)

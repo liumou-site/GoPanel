@@ -64,7 +64,7 @@ func TestSPAStaticAndFallback(t *testing.T) {
 			t.Errorf("%s: status = %d, want %d", tc.path, rec.Code, tc.status)
 			continue
 		}
-		if tc.body != "" && rec.Body.String() != tc.body {
+		if strings.Compare(tc.body, "") != 0 && strings.Compare(rec.Body.String(), tc.body) != 0 {
 			t.Errorf("%s: body = %q, want %q", tc.path, rec.Body.String(), tc.body)
 		}
 	}
@@ -80,7 +80,7 @@ func TestSPAContentType(t *testing.T) {
 	}
 	for path, want := range cases {
 		rec := do(e, path)
-		if got := rec.Header().Get("Content-Type"); got != want {
+		if got := rec.Header().Get("Content-Type"); strings.Compare(got, want) != 0 {
 			t.Errorf("%s: Content-Type = %q, want %q", path, got, want)
 		}
 	}
@@ -104,7 +104,7 @@ func TestSPACachePolicy(t *testing.T) {
 	}
 	for path, want := range cases {
 		rec := do(e, path)
-		if got := rec.Header().Get("Cache-Control"); got != want {
+		if got := rec.Header().Get("Cache-Control"); strings.Compare(got, want) != 0 {
 			t.Errorf("%s: Cache-Control = %q, want %q", path, got, want)
 		}
 	}
@@ -130,14 +130,14 @@ func TestSPAAPIUntouched(t *testing.T) {
 	e := newEngine(testAssets)
 	rec := do(e, "/api/user/info")
 	// 处理器 c.Next() 后无人接管，落到 gin 默认 404（而非 SPA 的 index.html）
-	if rec.Body.String() == "<html>spa</html>" || rec.Body.String() == "console.log(1)" {
+	if strings.Compare(rec.Body.String(), "<html>spa</html>") == 0 || strings.Compare(rec.Body.String(), "console.log(1)") == 0 {
 		t.Errorf("/api 请求被 SPA 处理了：status=%d body=%q", rec.Code, rec.Body.String())
 	}
 }
 
 func TestSPAHealthzUntouched(t *testing.T) {
 	e := newEngine(testAssets)
-	if rec := do(e, "/healthz"); rec.Body.String() != "ok" {
+	if rec := do(e, "/healthz"); strings.Compare(rec.Body.String(), "ok") != 0 {
 		t.Errorf("/healthz 被 SPA 覆盖：%q", rec.Body.String())
 	}
 }
@@ -162,7 +162,7 @@ func TestCleanPath(t *testing.T) {
 		"/a/../../b":        "b",
 	}
 	for in, want := range cases {
-		if got := cleanPath(in); got != want {
+		if got := cleanPath(in); strings.Compare(got, want) != 0 {
 			t.Errorf("cleanPath(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -177,7 +177,7 @@ func TestSPAPathTraversalCannotEscape(t *testing.T) {
 		"/..%2f..%2fetc/passwd",
 	} {
 		rec := do(e, p)
-		if rec.Code == http.StatusOK && rec.Body.String() != "<html>spa</html>" {
+		if rec.Code == http.StatusOK && strings.Compare(rec.Body.String(), "<html>spa</html>") != 0 {
 			t.Errorf("%s: 疑似越权读取：%q", p, rec.Body.String())
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	"cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -34,6 +35,7 @@ func newMigratedServer(t *testing.T) (http.Handler, string) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -211,7 +213,7 @@ func TestUpgradeAPISmoke(t *testing.T) {
 		} `json:"data"`
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &r)
-	if r.Data.Version == "" {
+	if strings.Compare(r.Data.Version, "") == 0 {
 		t.Fatal("about 应返回版本号")
 	}
 	// progress：未下载时返回空进度
@@ -244,12 +246,12 @@ func TestImageMirrorAPISmoke(t *testing.T) {
 	}
 	var r imageMirrorResp
 	if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil ||
-		len(r.Data.Mirrors) != 1 || r.Data.Mirrors[0] != "docker.1ms.run" || !r.Data.Custom {
+		len(r.Data.Mirrors) != 1 || strings.Compare(r.Data.Mirrors[0], "docker.1ms.run") != 0 || !r.Data.Custom {
 		t.Fatalf("保存后应回传归一化镜像池 [docker.1ms.run]，实际 %s (err=%v)", rec.Body.String(), err)
 	}
 	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/manager/settings/image_mirror", cookie: cookie, body: nil})
 	if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil ||
-		len(r.Data.Mirrors) != 1 || r.Data.Mirrors[0] != "docker.1ms.run" {
+		len(r.Data.Mirrors) != 1 || strings.Compare(r.Data.Mirrors[0], "docker.1ms.run") != 0 {
 		t.Fatalf("读回应与保存一致，实际 %s", rec.Body.String())
 	}
 	// 空数组 = 清空镜像池（拉取直连）

@@ -173,14 +173,14 @@ func (n *netSpeedCollector) intervalOf(now time.Time) time.Duration {
 
 // available 检测 ss 命令是否可用（本机）
 func (n *netSpeedCollector) available() bool {
-	return gcsexec.LookPath(`ss`) != ``
+	return strings.Compare(gcsexec.LookPath(`ss`), ``) != 0
 }
 
 // sample 执行 ss 并解析连接快照（命令失败返回空集合，不视为致命错误）
 func (n *netSpeedCollector) sample() []speedConn {
 	args := []string{`-tinop`, `state`, `established`}
 	res := gcsexec.Run(ssTimeout, `ss`, args...)
-	if res.Err != nil && strings.TrimSpace(res.Output) == `` {
+	if res.Err != nil && strings.Compare(strings.TrimSpace(res.Output), ``) == 0 {
 		return nil
 	}
 	return parseSSOutput(res.Output)

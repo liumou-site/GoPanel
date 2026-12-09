@@ -11,6 +11,7 @@ package hostnode
 
 import (
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -110,7 +111,7 @@ func (s *Service) StartUpgradeBatch(in *hostnodedata.UpgradeInput) (*hostnodedat
 		return nil, berrors.ErrInvalidInput
 	}
 	result.Items = append(result.Items, runUpgradeBatch(opPushUpgrade, targets, func(node *hostnodedata.HostNode) error {
-		if node.Status != hostnodedata.StatusOnline {
+		if strings.Compare(node.Status, hostnodedata.StatusOnline) != 0 {
 			return errNodeOffline
 		}
 		_, err := s.pushUpgrade(node, restart)
@@ -188,7 +189,7 @@ func upgradeViewOf(node *hostnodedata.HostNode, remote *nodeagentdata.UpgradeVie
 func onlineNodes(nodes []*hostnodedata.HostNode) []*hostnodedata.HostNode {
 	out := make([]*hostnodedata.HostNode, 0, len(nodes))
 	for _, node := range nodes {
-		if node.Status == hostnodedata.StatusOnline {
+		if strings.EqualFold(node.Status, hostnodedata.StatusOnline) {
 			out = append(out, node)
 		}
 	}

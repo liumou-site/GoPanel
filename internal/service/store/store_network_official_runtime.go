@@ -1,16 +1,17 @@
-// store_network_official_runtime.go 官方商店默认网络的运行期准备。
+// store_network_official_runtime.go 安装 / 更新前的网络准备。
 //
-// 官方应用描述里的 gopanel-net 是 external 网络：编排只引用、不创建。
-// 面板在安装 / 更新启动容器前必须先把这条网络建好，否则 compose 会报
-// 「network gopanel-net declared as external, but could not be found」。
-// 统一由面板创建还有两个好处：网络不属于任何一个 compose 项目，卸载某个
-// 应用不会把其它应用的网络一起删掉；所有应用共享同一网段与网关，排障时
+// 商店安装默认使用引擎默认网络（编排不写自定义网络）；向导里选择了
+// gopanel-net 时由面板按引擎网段创建（external 引用，见 applyStoreNetworkChoice），
+// 选择其它已存在网络时只做存在性校验。统一由面板准备网络还有两个好处：
+// 网络不属于任何一个 compose 项目，卸载某个应用不会把其它应用的网络一起删掉；
+// 所有接入 gopanel-net 的应用共享同一网段与网关，排障时
 // `docker network inspect gopanel-net` 就能看到全部接入容器。
 package service
 
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
@@ -22,32 +23,67 @@ import (
 // storeOfficialNetworkTimeout 网络查询 / 创建命令的超时（秒）。
 const storeOfficialNetworkTimeout = 60
 
-// taskStepOfficialNetwork 安装 / 更新前的 GoPanel 默认网络准备步骤。
-// 编排没有使用 gopanel-net 时只记一行跳过日志，不影响作者自定义网络的应用。
-func (s *StoreService) taskStepOfficialNetwork(tc *storeTaskContext) tasksvc.StepFunc {
+// taskStepPrepareNetworks 安装 / 更新前的网络准备步骤：编排引用了哪些
+// external 网络就确保哪些存在——gopanel-net 由面板按引擎网段创建（含回退），
+// 其它网络必须已存在（列表来自安装向导的目标引擎，正常不会缺失）。
+func (s *StoreService) taskStepPrepareNetworks(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		if tc.plan == nil || tc.plan.Compose == `` {
-			r.Logf(`应用没有编排文件，跳过 GoPanel 默认网络准备`)
+		if tc.plan == nil || strings.Compare(tc.plan.Compose, ``) == 0 {
+			r.Logf(`应用没有编排文件，跳过网络准备`)
 			return nil
 		}
-		if !storeComposeUsesOfficialNetwork(tc.plan.Compose) {
-			r.Logf(`编排未使用 GoPanel 默认网络 %s，跳过`, OfficialStoreNetworkName)
+		names := storeComposeNetworkNames(tc.plan.Compose)
+		if len(names) == 0 {
+			r.Logf(`编排未引用自定义网络（使用引擎默认网络），跳过`)
 			return nil
 		}
-		return ensureStoreOfficialNetwork(ctx, r)
+		for _, name := range names {
+			if strings.Compare(name, OfficialStoreNetworkName) == 0 {
+				if err := ensureStoreOfficialNetwork(ctx, r); err != nil {
+					return err
+				}
+				continue
+			}
+			exists, err := storeNetworkNameExists(ctx, r, name)
+			if err != nil {
+				return err
+			}
+			if !exists {
+				return fmt.Errorf(`容器网络 %s 不存在，请先在「容器管理 → 网络」创建后再安装`, name)
+			}
+			r.Logf(`容器网络已存在：%s`, name)
+		}
+		return nil
 	}
 }
 
-// storeComposeUsesOfficialNetwork 判断编排顶层是否声明了官方默认网络。
-// 只看 networks 键是否存在：external 引用或作者手写的同名声明都需要网络已存在。
-func storeComposeUsesOfficialNetwork(compose string) bool {
+// storeComposeNetworkNames 列出编排顶层 networks 键名（YAML 解析失败返回空）。
+func storeComposeNetworkNames(compose string) []string {
 	var doc map[string]any
 	if err := yaml.Unmarshal([]byte(compose), &doc); err != nil {
-		return false
+		return nil
 	}
 	nets, _ := doc[`networks`].(map[string]any)
-	_, ok := nets[OfficialStoreNetworkName]
-	return ok
+	names := make([]string, 0, len(nets))
+	for name := range nets {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// storeNetworkNameExists 检查指定名称的网络是否已存在。
+func storeNetworkNameExists(ctx context.Context, r *tasksvc.Runner, name string) (bool, error) {
+	args := storeDockerArgs(
+		`network`, `ls`,
+		`--filter`, `name=^`+name+`$`,
+		`--format`, `{{.Name}}`,
+	)
+	res := r.Exec(ctx, storeOfficialNetworkTimeout, `docker`, args...)
+	if res.Err != nil {
+		return false, res.Err
+	}
+	return strings.Compare(strings.TrimSpace(res.Output), name) == 0, nil
 }
 
 // storeOfficialNetworkKind 返回当前默认容器引擎的类型（docker / kiri / podman …）。
@@ -79,10 +115,10 @@ func ensureStoreOfficialNetwork(ctx context.Context, r *tasksvc.Runner) error {
 		`--format`, `{{.Name}}`,
 	)
 	res := r.Exec(ctx, storeOfficialNetworkTimeout, `docker`, listArgs...)
-	if res.Err == nil && strings.TrimSpace(res.Output) == OfficialStoreNetworkName {
+	if res.Err == nil && strings.Compare(strings.TrimSpace(res.Output), OfficialStoreNetworkName) == 0 {
 		current := storeOfficialNetworkSubnet(ctx, r)
 		switch {
-		case current == `` || current == subnet:
+		case strings.Compare(current, ``) == 0 || strings.Compare(current, subnet) == 0:
 			r.Logf(`GoPanel 默认网络已存在：%s（子网 %s）`, OfficialStoreNetworkName, current)
 			return nil
 		case !isOfficialStoreNetworkSubnet(current):
@@ -136,7 +172,7 @@ func ensureStoreOfficialNetwork(ctx context.Context, r *tasksvc.Runner) error {
 		return nil
 	}
 	out := strings.TrimSpace(createRes.Output)
-	if out == `` {
+	if strings.Compare(out, ``) == 0 {
 		out = strings.TrimSpace(fallbackRes.Output)
 	}
 	return fmt.Errorf(`创建 GoPanel 默认网络 %s 失败: %w（命令输出: %s）`,
@@ -152,7 +188,7 @@ func removeStoreOfficialNetwork(ctx context.Context, r *tasksvc.Runner) (string,
 		return ``, true
 	}
 	detail := strings.TrimSpace(res.Output)
-	if detail == `` {
+	if strings.Compare(detail, ``) == 0 {
 		detail = res.Err.Error()
 	}
 	return detail, false
@@ -161,7 +197,7 @@ func removeStoreOfficialNetwork(ctx context.Context, r *tasksvc.Runner) (string,
 // storeOfficialNetworkExists 复查网络是否已经存在（并发安装的竞态兜底）。
 func storeOfficialNetworkExists(ctx context.Context, r *tasksvc.Runner, listArgs []string) bool {
 	res := r.Exec(ctx, storeOfficialNetworkTimeout, `docker`, listArgs...)
-	return res.Err == nil && strings.TrimSpace(res.Output) == OfficialStoreNetworkName
+	return res.Err == nil && strings.Compare(strings.TrimSpace(res.Output), OfficialStoreNetworkName) == 0
 }
 
 // storeOfficialNetworkSubnet 读取现有 gopanel-net 的 IPv4 子网；查询失败返回空串，

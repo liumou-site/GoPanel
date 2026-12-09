@@ -3,6 +3,7 @@ package database
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	dbmodel "cnb.cool/liumou178/GoPanel/internal/model/database"
@@ -74,10 +75,10 @@ func (r *MongoRepo) List(query *dbmodel.MongoQueryRequest) ([]*dbmodel.DatabaseM
 	}
 	db := dbx.Model(&dbmodel.DatabaseMongodb{})
 	if query != nil {
-		if query.InstanceUuid != `` {
+		if strings.Compare(query.InstanceUuid, ``) != 0 {
 			db = db.Where(`instance_uuid = ?`, query.InstanceUuid)
 		}
-		if query.Keyword != `` {
+		if strings.Compare(query.Keyword, ``) != 0 {
 			db = db.Where(`name LIKE ?`, `%`+query.Keyword+`%`)
 		}
 	}

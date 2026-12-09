@@ -5,6 +5,7 @@
 package bastion
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
@@ -19,7 +20,7 @@ var (
 
 // MarkGatePassed 标记某会话已通过安全码校验
 func MarkGatePassed(token string) {
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return
 	}
 	gateMu.Lock()
@@ -29,7 +30,7 @@ func MarkGatePassed(token string) {
 
 // GateVerified 判断某会话是否在有效期内通过校验
 func GateVerified(token string) bool {
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return false
 	}
 	gateMu.RLock()

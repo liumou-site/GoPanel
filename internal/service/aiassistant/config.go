@@ -42,7 +42,7 @@ func NewService() *Service {
 
 // Save 新增或编辑一组配置；APIKey 留空沿用旧值，官方服务商校验模型命中官方清单。
 func (s *Service) Save(req *aidata.SaveConfigRequest) (*aidata.ConfigView, error) {
-	if req == nil || strings.TrimSpace(req.Model) == `` {
+	if req == nil || strings.Compare(strings.TrimSpace(req.Model), ``) == 0 {
 		return nil, fmt.Errorf(`%w：模型不能为空`, ErrInvalidInput)
 	}
 	base, err := ResolveBaseURL(req.Provider, req.BaseURL)
@@ -51,7 +51,7 @@ func (s *Service) Save(req *aidata.SaveConfigRequest) (*aidata.ConfigView, error
 	}
 	st := s.store()
 	var target *aidata.AiConfig
-	if req.ID != `` {
+	if strings.Compare(req.ID, ``) != 0 {
 		target = st.Find(req.ID)
 		if target == nil {
 			return nil, ErrNotFound
@@ -61,13 +61,13 @@ func (s *Service) Save(req *aidata.SaveConfigRequest) (*aidata.ConfigView, error
 		st.Items = append(st.Items, target)
 	}
 	plainKey := strings.TrimSpace(req.APIKey)
-	if plainKey == `` && target.APIKey != `` {
+	if strings.Compare(plainKey, ``) == 0 && strings.Compare(target.APIKey, ``) != 0 {
 		plainKey, err = secret.Decrypt(target.APIKey, secret.ContextAIAssistantCredential)
 		if err != nil {
 			return nil, fmt.Errorf(`已保存的 API Key 无法解密：%w`, err)
 		}
 	}
-	if plainKey == `` {
+	if strings.Compare(plainKey, ``) == 0 {
 		return nil, ErrKeyMissing
 	}
 	model := strings.TrimSpace(req.Model)
@@ -77,7 +77,7 @@ func (s *Service) Save(req *aidata.SaveConfigRequest) (*aidata.ConfigView, error
 		}
 	}
 	name := strings.TrimSpace(req.Name)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		name = providerName(req.Provider)
 	}
 	cipher, err := secret.Encrypt(plainKey, secret.ContextAIAssistantCredential)
@@ -87,7 +87,7 @@ func (s *Service) Save(req *aidata.SaveConfigRequest) (*aidata.ConfigView, error
 	target.Name, target.Provider, target.BaseURL = name, req.Provider, base
 	target.Model, target.APIKey = model, cipher
 	target.KeyMask, target.UpdatedAt = maskKey(plainKey), time.Now().Unix()
-	if st.ActiveID == `` {
+	if strings.Compare(st.ActiveID, ``) == 0 {
 		st.ActiveID = target.ID
 	}
 	if err = s.persist(st); err != nil {
@@ -129,7 +129,7 @@ func (s *Service) Delete(id string) error {
 	kept := make([]*aidata.AiConfig, 0, len(st.Items))
 	found := false
 	for _, item := range st.Items {
-		if item != nil && item.ID == id {
+		if item != nil && strings.Compare(item.ID, id) == 0 {
 			found = true
 			continue
 		}
@@ -139,7 +139,7 @@ func (s *Service) Delete(id string) error {
 		return ErrNotFound
 	}
 	st.Items = kept
-	if st.ActiveID == id {
+	if strings.Compare(st.ActiveID, id) == 0 {
 		st.ActiveID = ``
 		if len(kept) > 0 {
 			st.ActiveID = kept[0].ID
@@ -159,7 +159,7 @@ func (s *Service) ActiveResolved() (*ResolvedConfig, error) {
 
 // ResolvedByID 按账户 UUID 返回可用参数；空 ID 回退当前绑定账户。
 func (s *Service) ResolvedByID(id string) (*ResolvedConfig, error) {
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return s.ActiveResolved()
 	}
 	r, err := aiassetsvc.Svc.Resolve(id)
@@ -184,7 +184,7 @@ func (s *Service) ResolveDraft(d *aidata.AiDraft) (*ResolvedConfig, error) {
 		return nil, ErrInvalidInput
 	}
 	var stored *aidata.AiConfig
-	if d.ConfigID != `` {
+	if strings.Compare(d.ConfigID, ``) != 0 {
 		stored = s.store().Find(d.ConfigID)
 		if stored == nil {
 			return nil, ErrNotFound
@@ -192,13 +192,13 @@ func (s *Service) ResolveDraft(d *aidata.AiDraft) (*ResolvedConfig, error) {
 	}
 	provider, base, model := d.Provider, d.BaseURL, strings.TrimSpace(d.Model)
 	if stored != nil {
-		if provider == `` {
+		if strings.Compare(string(provider), ``) == 0 {
 			provider = stored.Provider
 		}
-		if base == `` {
+		if strings.Compare(base, ``) == 0 {
 			base = stored.BaseURL
 		}
-		if model == `` {
+		if strings.Compare(model, ``) == 0 {
 			model = stored.Model
 		}
 	}
@@ -207,13 +207,13 @@ func (s *Service) ResolveDraft(d *aidata.AiDraft) (*ResolvedConfig, error) {
 		return nil, fmt.Errorf(`%w：%v`, ErrInvalidInput, err)
 	}
 	key := strings.TrimSpace(d.APIKey)
-	if key == `` && stored != nil {
+	if strings.Compare(key, ``) == 0 && stored != nil {
 		key, err = secret.Decrypt(stored.APIKey, secret.ContextAIAssistantCredential)
 		if err != nil {
 			return nil, fmt.Errorf(`已保存的 API Key 无法解密：%w`, err)
 		}
 	}
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return nil, ErrKeyMissing
 	}
 	return &ResolvedConfig{Provider: provider, BaseURL: resolvedBase, Model: model, APIKey: key}, nil

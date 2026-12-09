@@ -1,6 +1,7 @@
 package firewall
 
 import (
+	"strings"
 	"testing"
 
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
@@ -68,16 +69,16 @@ func TestIptablesRuleFields(t *testing.T) {
 		t.Fatalf("按备注过滤应有 1 条，实际 %d", len(rules))
 	}
 	got := rules[0]
-	if got.Action != string(ActionAllow) || got.Protocol != `tcp` || got.Port != `80` {
+	if strings.Compare(got.Action, string(ActionAllow)) != 0 || strings.Compare(got.Protocol, `tcp`) != 0 || strings.Compare(got.Port, `80`) != 0 {
 		t.Fatalf("动作/协议/端口解析错误：%+v", got)
 	}
-	if got.Zone != `filter/INPUT` || got.Direction != string(DirectionIn) {
+	if strings.Compare(got.Zone, `filter/INPUT`) != 0 || strings.Compare(got.Direction, string(DirectionIn)) != 0 {
 		t.Fatalf("表链/方向解析错误：%+v", got)
 	}
-	if got.Remark != `面板放行 Web` {
+	if strings.Compare(got.Remark, `面板放行 Web`) != 0 {
 		t.Fatalf("备注应取引号内文本，实际 %q", got.Remark)
 	}
-	if got.ID != `filter|INPUT|3` {
+	if strings.Compare(got.ID, `filter|INPUT|3`) != 0 {
 		t.Fatalf("规则标识应为 表|链|序号，实际 %q", got.ID)
 	}
 }
@@ -90,28 +91,28 @@ func TestIptablesSourceAndPolicy(t *testing.T) {
 		byRaw[r.Raw] = r
 	}
 	ssh := byRaw[`-A INPUT -s 10.0.0.0/8 -p tcp -m tcp --dport 22 -j ACCEPT`]
-	if ssh == nil || ssh.Source != `10.0.0.0/8` {
+	if ssh == nil || strings.Compare(ssh.Source, `10.0.0.0/8`) != 0 {
 		t.Fatalf("来源地址解析错误：%+v", ssh)
 	}
 	any := byRaw[`-A INPUT -i lo -j ACCEPT`]
-	if any == nil || any.Source != `` || any.Dest != `` || any.Target != `ACCEPT` {
+	if any == nil || strings.Compare(any.Source, ``) != 0 || strings.Compare(any.Dest, ``) != 0 || strings.Compare(any.Target, `ACCEPT`) != 0 {
 		t.Fatalf("任意来源不应展示为地址：%+v", any)
 	}
 	jump := byRaw[`-A FORWARD -j DOCKER`]
 	if jump == nil {
 		t.Fatal("跳转到自定义链的规则也应展示（否则链内规则无上下文）")
 	}
-	if jump.Action != `` || jump.Target != `DOCKER` {
+	if strings.Compare(jump.Action, ``) != 0 || strings.Compare(jump.Target, `DOCKER`) != 0 {
 		t.Fatalf("自定义链跳转应保留原始目标且不算放行/拒绝：%+v", jump)
 	}
 	// socat 方案起端口转发不再写 nat 链，历史上的 GOPANEL_FWD 跳转也按普通
 	// 自定义链规则展示（与 DOCKER 跳同一 semantics），不再特判排除
 	fwd := byRaw[`-A PREROUTING -j GOPANEL_FWD`]
-	if fwd == nil || fwd.Target != `GOPANEL_FWD` {
+	if fwd == nil || strings.Compare(fwd.Target, `GOPANEL_FWD`) != 0 {
 		t.Fatalf("GOPANEL_FWD 跳转应按普通自定义链规则展示: %+v", fwd)
 	}
 	post := byRaw[`-A POSTROUTING -o eth0 -j MASQUERADE`]
-	if post == nil || post.Action != `` || post.Direction != string(DirectionOut) {
+	if post == nil || strings.Compare(post.Action, ``) != 0 || strings.Compare(post.Direction, string(DirectionOut)) != 0 {
 		t.Fatalf("MASQUERADE 非访问控制动作，不应误判为放行/拒绝：%+v", post)
 	}
 }
@@ -127,12 +128,12 @@ func TestIptablesNatAndNegation(t *testing.T) {
 	if dnat == nil {
 		t.Fatal("nat 表规则应被读取（主机已有配置不只在 filter 表）")
 	}
-	if dnat.Port != `8080` || dnat.Target != `DNAT` || dnat.Direction != string(DirectionIn) {
+	if strings.Compare(dnat.Port, `8080`) != 0 || strings.Compare(dnat.Target, `DNAT`) != 0 || strings.Compare(dnat.Direction, string(DirectionIn)) != 0 {
 		t.Fatalf("nat 规则字段解析错误：%+v", dnat)
 	}
 	// 取反条件（! -s）后仍要能读出真实来源地址
 	parsed := parseIptablesRule(`filter`, `INPUT`, 1, `-A INPUT ! -s 10.0.0.0/8 -p tcp --dport 3306 -j DROP`)
-	if parsed == nil || parsed.Source != `10.0.0.0/8` || parsed.Port != `3306` || parsed.Action != string(ActionDeny) {
+	if parsed == nil || strings.Compare(parsed.Source, `10.0.0.0/8`) != 0 || strings.Compare(parsed.Port, `3306`) != 0 || strings.Compare(parsed.Action, string(ActionDeny)) != 0 {
 		t.Fatalf("取反条件解析错误：%+v", parsed)
 	}
 	// 仅匹配/计数、无 -j 目标的规则不展示
@@ -144,7 +145,7 @@ func TestIptablesNatAndNegation(t *testing.T) {
 // TestIptablesIDRoundTrip 规则标识可还原为「表 + 链 + 序号」，删除时用它精确定位。
 func TestIptablesIDRoundTrip(t *testing.T) {
 	table, chain, number, ok := splitIptablesID(&firewalldata.Rule{ID: `nat|PREROUTING|1`})
-	if !ok || table != `nat` || chain != `PREROUTING` || number != 1 {
+	if !ok || strings.Compare(table, `nat`) != 0 || strings.Compare(chain, `PREROUTING`) != 0 || number != 1 {
 		t.Fatalf("解析失败：%s %s %d %v", table, chain, number, ok)
 	}
 	if _, _, _, ok := splitIptablesID(&firewalldata.Rule{ID: `filter|INPUT|0`}); ok {
@@ -155,7 +156,7 @@ func TestIptablesIDRoundTrip(t *testing.T) {
 // TestIptablesChainOrder 内置链按常规顺序排在前，自定义链跟随其后。
 func TestIptablesChainOrder(t *testing.T) {
 	tables := parseIptablesSave(iptablesSaveSample)
-	if len(tables) != 2 || tables[0].Name != `filter` || tables[1].Name != `nat` {
+	if len(tables) != 2 || strings.Compare(tables[0].Name, `filter`) != 0 || strings.Compare(tables[1].Name, `nat`) != 0 {
 		t.Fatalf("表顺序解析错误：%+v", tables)
 	}
 	names := make([]string, 0, len(tables[0].Chains))
@@ -167,11 +168,11 @@ func TestIptablesChainOrder(t *testing.T) {
 		t.Fatalf("链数量错误：%v", names)
 	}
 	for i := range want {
-		if names[i] != want[i] {
+		if strings.Compare(names[i], want[i]) != 0 {
 			t.Fatalf("链顺序错误：得到 %v，期望 %v", names, want)
 		}
 	}
-	if tables[0].Chains[0].Policy != `DROP` {
+	if strings.Compare(tables[0].Chains[0].Policy, `DROP`) != 0 {
 		t.Fatalf("内置链默认策略未解析：%+v", tables[0].Chains[0])
 	}
 }

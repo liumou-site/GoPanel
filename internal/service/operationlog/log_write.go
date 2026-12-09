@@ -253,7 +253,7 @@ func (s *Service) build(e *Entry) *ngingdata.OperationLog {
 // 标识，也不要丢掉这条审计记录。
 func (s *Service) resolveUsername(id string) string {
 	id = strings.TrimSpace(id)
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return ``
 	}
 	if s.users == nil {
@@ -276,7 +276,7 @@ func successFlag(status int) string {
 
 // defaultString 空串回退默认值。
 func defaultString(v, def string) string {
-	if v == `` {
+	if strings.Compare(v, ``) == 0 {
 		return def
 	}
 	return v

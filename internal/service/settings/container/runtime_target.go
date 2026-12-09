@@ -60,23 +60,23 @@ func NormalizeEndpointAndKind(rawEndpoint, rawKind string) (string, string, erro
 		return ``, ``, err
 	}
 	kind := strings.ToLower(strings.TrimSpace(rawKind))
-	if kind != `` && !isSupportedKind(kind) {
+	if strings.Compare(kind, ``) != 0 && !isSupportedKind(kind) {
 		return ``, ``, fmt.Errorf(`不支持的容器引擎类型：%s`, rawKind)
 	}
-	if endpoint == `` {
-		if kind == `` {
+	if strings.Compare(endpoint, ``) == 0 {
+		if strings.Compare(kind, ``) == 0 {
 			return ``, ``, nil
 		}
 		return DefaultEndpointForKind(kind), kind, nil
 	}
 	if catalogKind, ok := CatalogKindOfEndpoint(endpoint); ok {
-		if kind == `` || kind == catalogKind {
+		if strings.Compare(kind, ``) == 0 || strings.EqualFold(kind, catalogKind) {
 			return endpoint, catalogKind, nil
 		}
 		// 显式选择的类型优先：切到该类型的默认 socket，避免类型与端点错配。
 		return DefaultEndpointForKind(kind), kind, nil
 	}
-	if kind == `` {
+	if strings.Compare(kind, ``) == 0 {
 		kind = DetectRuntimeKind(endpoint)
 	}
 	return endpoint, kind, nil

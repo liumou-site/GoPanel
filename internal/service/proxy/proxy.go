@@ -60,7 +60,7 @@ func (s *Service) List(req *proxydata.QueryRequest) ([]ListItem, int64, error) {
 	certUuids := make([]string, 0, len(rows))
 	for _, row := range rows {
 		proxyUuids = append(proxyUuids, row.Uuid)
-		if row.SslCertUuid != `` {
+		if strings.Compare(row.SslCertUuid, ``) != 0 {
 			certUuids = append(certUuids, row.SslCertUuid)
 		}
 	}
@@ -89,7 +89,7 @@ func defaultTargetKey() string {
 		if t.Running && t.Writable {
 			return t.Key
 		}
-		if firstInstalled == `` {
+		if strings.Compare(firstInstalled, ``) == 0 {
 			firstInstalled = t.Key
 		}
 	}
@@ -122,7 +122,7 @@ func (s *Service) Create(m *proxydata.ReverseProxy) error {
 		return err
 	}
 	targetKey := strings.TrimSpace(m.DeployTarget)
-	if targetKey == `` {
+	if strings.Compare(targetKey, ``) == 0 {
 		targetKey = defaultTargetKey()
 	}
 	// 落盘目标的前置校验放在落库之前：目标不可用时，建站记录不该先生成再回滚
@@ -181,10 +181,10 @@ func (s *Service) Update(uuid string, m *proxydata.ReverseProxy) error {
 		return err
 	}
 	targetKey := prev.DeployTarget
-	if targetKey == `` {
+	if strings.Compare(targetKey, ``) == 0 {
 		targetKey = strings.TrimSpace(m.DeployTarget)
 	}
-	if targetKey == `` {
+	if strings.Compare(targetKey, ``) == 0 {
 		targetKey = defaultTargetKey()
 	}
 	// 目标不可用时先拦下再落库：编辑保存后才失败，用户改的东西就白填了。
@@ -248,7 +248,7 @@ func (s *Service) View(uuid string) (*proxydata.ReverseProxy, *proxydata.Upstrea
 	if err != nil {
 		return nil, nil, err
 	}
-	if m.SslCertUuid != `` {
+	if strings.Compare(m.SslCertUuid, ``) != 0 {
 		m.SslCertName = s.certNames([]string{m.SslCertUuid})[m.SslCertUuid]
 	}
 	return m, upstream, nil

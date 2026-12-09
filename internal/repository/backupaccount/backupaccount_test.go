@@ -2,6 +2,7 @@ package backupaccount
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
@@ -54,11 +55,11 @@ func TestBackupAccountCRUD(t *testing.T) {
 
 	// 按 ID / 名称查询
 	got, err := repo.GetBy(local.Id)
-	if err != nil || got.Name != "local" {
+	if err != nil || strings.Compare(got.Name, "local") != 0 {
 		t.Fatalf("GetBy 异常: %v %+v", err, got)
 	}
 	byName, err := repo.GetByName("minio")
-	if err != nil || byName.Endpoint != "minio.local:9000" {
+	if err != nil || strings.Compare(byName.Endpoint, "minio.local:9000") != 0 {
 		t.Fatalf("GetByName 异常: %v %+v", err, byName)
 	}
 	if _, err := repo.GetBy(9999); err != berrors.ErrNotFound {
@@ -74,7 +75,7 @@ func TestBackupAccountCRUD(t *testing.T) {
 		t.Fatalf("更新失败: %v", err)
 	}
 	updated, _ := repo.GetBy(local.Id)
-	if updated.Remark != "builtin" {
+	if strings.Compare(updated.Remark, "builtin") != 0 {
 		t.Fatalf("更新未生效: %+v", updated)
 	}
 

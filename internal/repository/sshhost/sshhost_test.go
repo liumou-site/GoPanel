@@ -2,6 +2,7 @@ package sshhost
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -47,7 +48,7 @@ func TestSshHost(t *testing.T) {
 		t.Fatalf("更新状态失败: %v", err)
 	}
 	got, err := repo.GetBy(&bastiondata.QueryRequest{Uuid: hosts[0].Uuid})
-	if err != nil || got.Status != "ok" {
+	if err != nil || strings.Compare(got.Status, "ok") != 0 {
 		t.Fatalf("状态未更新: %+v err=%v", got, err)
 	}
 	rows, total, err := repo.List(&bastiondata.QueryRequest{GroupUuid: prodUuid, Page: 1, Size: 10})
@@ -59,7 +60,7 @@ func TestSshHost(t *testing.T) {
 		t.Fatalf("分组列表异常: %v err=%v", groups, err)
 	}
 	rows, total, err = repo.List(&bastiondata.QueryRequest{Keyword: "db", Page: 1, Size: 10})
-	if err != nil || total != 1 || rows[0].Name != "prod-db" {
+	if err != nil || total != 1 || strings.Compare(rows[0].Name, "prod-db") != 0 {
 		t.Fatalf("关键词查询异常: rows=%d total=%d err=%v", len(rows), total, err)
 	}
 }

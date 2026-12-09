@@ -42,7 +42,7 @@ func KiriConfigPath() string {
 		return filepath.Join(kiriDaemonHome, kiriConfigRel)
 	}
 	home, err := os.UserHomeDir()
-	if err != nil || strings.TrimSpace(home) == `` {
+	if err != nil || strings.Compare(strings.TrimSpace(home), ``) == 0 {
 		return filepath.Join(kiriDaemonHome, kiriConfigRel)
 	}
 	return filepath.Join(home, kiriConfigRel)
@@ -80,7 +80,7 @@ func KiriConfigSave(req settingsdata.SaveKiriConfigRequest) (settingsdata.KiriCo
 		return settingsdata.KiriConfig{Path: KiriConfigPath()}, err
 	}
 	policy := KiriSecurityPolicyGet()
-	if strings.TrimSpace(req.SecurityPolicy) != `` {
+	if strings.Compare(strings.TrimSpace(req.SecurityPolicy), ``) != 0 {
 		policy, err = ValidateKiriSecurityPolicy(req.SecurityPolicy)
 		if err != nil {
 			return settingsdata.KiriConfig{Path: KiriConfigPath()}, err
@@ -168,7 +168,7 @@ func readKiriConfigMap(path string) (map[string]json.RawMessage, error) {
 	}
 	raw := map[string]json.RawMessage{}
 	if err = json.Unmarshal(data, &raw); err != nil {
-		return nil, fmt.Errorf(`Kiri 配置不是合法 JSON: %w`, err)
+		return nil, fmt.Errorf(`kiri 配置不是合法 JSON: %w`, err)
 	}
 	return raw, nil
 }
@@ -225,7 +225,7 @@ func validateKiriList(items []string, max int, label string) ([]string, error) {
 	seen := map[string]bool{}
 	for _, raw := range items {
 		item := strings.TrimSpace(raw)
-		if item == `` {
+		if strings.Compare(item, ``) == 0 {
 			continue
 		}
 		if len(item) > 300 || strings.ContainsAny(item, " \t\r\n") {
@@ -253,12 +253,12 @@ func validateKiriEntry(item string) error {
 	host := item
 	if strings.Contains(item, `://`) {
 		parsed, err := url.Parse(item)
-		if err != nil || parsed.User != nil || (parsed.Scheme != `http` && parsed.Scheme != `https`) {
+		if err != nil || parsed.User != nil || (!strings.EqualFold(parsed.Scheme, `http`) && !strings.EqualFold(parsed.Scheme, `https`)) {
 			return fmt.Errorf(`不接受凭据或非法协议: %s`, item)
 		}
 		host = parsed.Host
 	}
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		return fmt.Errorf(`地址为空: %s`, item)
 	}
 	if _, _, err := net.SplitHostPort(host); err == nil {

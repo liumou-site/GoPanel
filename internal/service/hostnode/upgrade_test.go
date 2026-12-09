@@ -38,12 +38,12 @@ func (a *upgradeAgent) postCount() int {
 func (a *upgradeAgent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	token, latest, upgradable := a.token, a.latest, a.upgradable
-	if r.Method == http.MethodPost {
+	if strings.Compare(r.Method, http.MethodPost) == 0 {
 		a.posts++
 	}
 	a.mu.Unlock()
 
-	if token == `` || r.Header.Get("X-Node-API-Key") != token {
+	if strings.Compare(token, ``) == 0 || strings.Compare(r.Header.Get("X-Node-API-Key"), token) != 0 {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
@@ -58,7 +58,7 @@ func (a *upgradeAgent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"channel":         "stable",
 		"restartable":     true,
 		"pending":         false,
-		"running":         r.Method == http.MethodPost,
+		"running":         strings.Compare(r.Method, http.MethodPost) == 0,
 		"checked_at":      1700000000,
 	}
 	body, _ := json.Marshal(map[string]any{"code": 200, "data": view})
@@ -81,7 +81,7 @@ func TestUpgradeSnapshotAndCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("检查升级失败: %v", err)
 	}
-	if !view.Upgradable || view.LatestVersion != `1.1.0` || view.CurrentVersion != `1.0.0` {
+	if !view.Upgradable || strings.Compare(view.LatestVersion, `1.1.0`) != 0 || strings.Compare(view.CurrentVersion, `1.0.0`) != 0 {
 		t.Fatalf("升级状态解析错误: %+v", view)
 	}
 
@@ -90,7 +90,7 @@ func TestUpgradeSnapshotAndCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读节点失败: %v", err)
 	}
-	if row.LatestVersion != `1.1.0` || !row.Upgradable || row.UpgradeCheckAt == 0 {
+	if strings.Compare(row.LatestVersion, `1.1.0`) != 0 || !row.Upgradable || row.UpgradeCheckAt == 0 {
 		t.Fatalf("升级状态未回写缓存: %+v", row)
 	}
 }
@@ -107,7 +107,7 @@ func TestStartUpgradeAndBatch(t *testing.T) {
 	uuid, token := registerTestNode(t, svc, agentSrv.URL)
 	agent.setToken(token)
 	// 必须先探到在线：批量下发会跳过离线节点
-	if status, err := svc.Check(uuid); err != nil || status != hostnodedata.StatusOnline {
+	if status, err := svc.Check(uuid); err != nil || strings.Compare(status, hostnodedata.StatusOnline) != 0 {
 		t.Fatalf("节点应在线，实际 %q (err=%v)", status, err)
 	}
 
@@ -164,7 +164,7 @@ func TestUpgradeBatchConcurrency(t *testing.T) {
 		mu.Lock()
 		seen[node.Uuid] = true
 		mu.Unlock()
-		if node.Uuid == `b` {
+		if strings.Compare(node.Uuid, `b`) == 0 {
 			return errors.New(`节点不可达`)
 		}
 		return nil
@@ -176,7 +176,7 @@ func TestUpgradeBatchConcurrency(t *testing.T) {
 		t.Fatalf("应逐节点执行，实际 %v", seen)
 	}
 	for _, item := range result.Items {
-		if item.Uuid == `b` && (item.Success || item.Message != `节点不可达`) {
+		if strings.Compare(item.Uuid, `b`) == 0 && (item.Success || strings.Compare(item.Message, `节点不可达`) != 0) {
 			t.Fatalf("失败明细错误: %+v", item)
 		}
 	}

@@ -12,12 +12,13 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 func mongoConfigData(username, password, host string, port uint) []byte {
 	endpoint := net.JoinHostPort(host, strconv.Itoa(int(port)))
 	uri := `mongodb://` + endpoint
-	if username != `` {
+	if strings.Compare(username, ``) != 0 {
 		uri = `mongodb://` + url.UserPassword(username, password).String() + `@` + endpoint
 	}
 	raw, err := json.Marshal(map[string]string{`uri`: uri})

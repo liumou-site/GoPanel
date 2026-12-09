@@ -45,7 +45,7 @@ func parseIptablesSave(out string) []*savedTable {
 	for _, raw := range strings.Split(out, "\n") {
 		line := strings.TrimSpace(raw)
 		switch {
-		case line == `` || strings.HasPrefix(line, `#`):
+		case strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`):
 			continue
 		case strings.HasPrefix(line, `*`):
 			name := strings.TrimSpace(line[1:])
@@ -53,7 +53,7 @@ func parseIptablesSave(out string) []*savedTable {
 			tables = append(tables, current)
 			index[name] = current
 			chainIndex[name] = map[string]*savedChain{}
-		case line == `COMMIT`:
+		case strings.Compare(line, `COMMIT`) == 0:
 			current = nil
 		case strings.HasPrefix(line, `:`):
 			t := table()
@@ -61,7 +61,7 @@ func parseIptablesSave(out string) []*savedTable {
 				continue
 			}
 			name, policy := parseSavedChainDecl(line)
-			if name == `` {
+			if strings.Compare(name, ``) == 0 {
 				continue
 			}
 			chain := &savedChain{Name: name, Policy: policy, Defined: true}

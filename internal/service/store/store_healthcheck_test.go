@@ -23,12 +23,12 @@ func TestNormalizeStoreHealthChecks(t *testing.T) {
 		t.Fatalf("应保留 3 条有效声明，实际 %d: %+v", len(got), got)
 	}
 	backend := got[0]
-	if backend.Type != `http` || backend.Port != `12389` || backend.Interval != storeHCDefaultInterval ||
+	if strings.Compare(backend.Type, `http`) != 0 || strings.Compare(backend.Port, `12389`) != 0 || backend.Interval != storeHCDefaultInterval ||
 		backend.Timeout != storeHCDefaultTimeout || backend.Retries != storeHCDefaultRetries || backend.StartPeriod != 90 {
 		t.Errorf("backend 声明规范化不符: %+v", backend)
 	}
 	web := got[1]
-	if web.Type != `http` || web.Port != `${HTTP_PORT}` {
+	if strings.Compare(web.Type, `http`) != 0 || strings.Compare(web.Port, `${HTTP_PORT}`) != 0 {
 		t.Errorf("web 声明应保留 ${VAR} 端口引用: %+v", web)
 	}
 	if got[2].Interval != 5 || got[2].Timeout != 2 || got[2].Retries != 2 {
@@ -68,7 +68,7 @@ services:
 	if err := yamlUnmarshalForTest(out, &doc); err != nil {
 		t.Fatalf("注入结果 YAML 解析失败: %v", err)
 	}
-	if doc.Services[`backend`].HealthCheck == nil || doc.Services[`backend`].HealthCheck.Test[1] != `true` {
+	if doc.Services[`backend`].HealthCheck == nil || strings.Compare(doc.Services[`backend`].HealthCheck.Test[1], `true`) != 0 {
 		t.Errorf("模板自带 healthcheck 应原样保留，实际 %+v", doc.Services[`backend`].HealthCheck)
 	}
 	frontHC := doc.Services[`frontend`].HealthCheck
@@ -82,7 +82,7 @@ services:
 
 func TestInjectStoreHealthChecksEmpty(t *testing.T) {
 	out, warnings, err := injectStoreHealthChecks("services: {}\n", nil)
-	if err != nil || len(warnings) != 0 || out != "services: {}\n" {
+	if err != nil || len(warnings) != 0 || strings.Compare(out, "services: {}\n") != 0 {
 		t.Fatalf("空声明应原样返回: %v %v %q", err, warnings, out)
 	}
 }
@@ -111,25 +111,25 @@ func TestStoreHealthCheckTestCommand(t *testing.T) {
 func TestParseStoreComposePsHealthStates(t *testing.T) {
 	running := `{"Service":"backend","State":"running","Health":"healthy"}
 {"Service":"frontend","State":"running","Health":"healthy"}`
-	if state, _ := parseStoreComposePs(running); state != `running` {
+	if state, _ := parseStoreComposePs(running); strings.Compare(state, `running`) != 0 {
 		t.Errorf("全部 healthy 应为 running，实际 %s", state)
 	}
 	starting := `{"Service":"backend","State":"running","Health":"starting"}
 {"Service":"frontend","State":"running"}`
-	if state, _ := parseStoreComposePs(starting); state != `starting` {
+	if state, _ := parseStoreComposePs(starting); strings.Compare(state, `starting`) != 0 {
 		t.Errorf("存在 starting 应为 starting，实际 %s", state)
 	}
 	unhealthy := `{"Service":"backend","State":"running","Health":"unhealthy"}
 {"Service":"frontend","State":"running","Health":"healthy"}`
-	if state, _ := parseStoreComposePs(unhealthy); state != `unhealthy` {
+	if state, _ := parseStoreComposePs(unhealthy); strings.Compare(state, `unhealthy`) != 0 {
 		t.Errorf("存在 unhealthy 应为 unhealthy，实际 %s", state)
 	}
 	mixed := `{"Service":"backend","State":"running","Health":"healthy"}
 {"Service":"frontend","State":"exited"}`
-	if state, _ := parseStoreComposePs(mixed); state != `running` {
+	if state, _ := parseStoreComposePs(mixed); strings.Compare(state, `running`) != 0 {
 		t.Errorf("部分容器运行仍应 running，实际 %s", state)
 	}
-	if state, _ := parseStoreComposePs(``); state != `stopped` {
+	if state, _ := parseStoreComposePs(``); strings.Compare(state, `stopped`) != 0 {
 		t.Errorf("空输出应为 stopped，实际 %s", state)
 	}
 }

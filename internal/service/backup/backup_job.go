@@ -86,7 +86,7 @@ func (s *Service) prepareBackupRecord(req *backupdata.BackupCreate) (*backupdata
 		rec.TargetId = instance.Id
 		rec.TargetName = instance.Name
 		rec.DetailName = req.DbName
-		if rec.DetailName == `` {
+		if strings.Compare(rec.DetailName, ``) == 0 {
 			rec.DetailName = `*`
 		}
 	case backupdata.TargetDirectory:

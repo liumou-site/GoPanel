@@ -25,7 +25,7 @@ func TestValidateDesktopGuacdViewAddr(t *testing.T) {
 		if err != nil {
 			t.Fatalf(`校验失败: %v`, err)
 		}
-		if d.VNCAddrForGuacd != `` {
+		if strings.Compare(d.VNCAddrForGuacd, ``) != 0 {
 			t.Fatalf(`留空不该被写成默认值，实际 %q`, d.VNCAddrForGuacd)
 		}
 	})
@@ -39,10 +39,10 @@ func TestValidateDesktopGuacdViewAddr(t *testing.T) {
 		if err != nil {
 			t.Fatalf(`校验失败: %v`, err)
 		}
-		if d.VNCAddrForGuacd != `172.17.0.1:5900` {
+		if strings.Compare(d.VNCAddrForGuacd, `172.17.0.1:5900`) != 0 {
 			t.Fatalf(`去空白后应为 172.17.0.1:5900，实际 %q`, d.VNCAddrForGuacd)
 		}
-		if d.VNCAddr != `127.0.0.1:5900` {
+		if strings.Compare(d.VNCAddr, `127.0.0.1:5900`) != 0 {
 			t.Fatalf(`面板视角地址不该被改动，实际 %q`, d.VNCAddr)
 		}
 	})
@@ -69,7 +69,7 @@ func TestLoadDesktopGuacdViewAddrEnv(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`加载失败: %v`, err)
 	}
-	if cfg.Desktop.VNCAddrForGuacd != `172.17.0.1:5900` {
+	if strings.Compare(cfg.Desktop.VNCAddrForGuacd, `172.17.0.1:5900`) != 0 {
 		t.Fatalf(`GOPANEL_DESKTOP_VNC_ADDR_FOR_GUACD 未生效: %q`, cfg.Desktop.VNCAddrForGuacd)
 	}
 }

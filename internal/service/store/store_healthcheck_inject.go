@@ -93,21 +93,21 @@ func injectStoreHealthChecks(composeText string, hcs []StoreHealthCheck) (string
 func storeHealthCheckTest(hc StoreHealthCheck) (string, error) {
 	switch hc.Type {
 	case `cmd`:
-		if strings.TrimSpace(hc.Command) == `` {
+		if strings.Compare(strings.TrimSpace(hc.Command), ``) == 0 {
 			return ``, fmt.Errorf(`cmd 类型缺少探测命令`)
 		}
 		return hc.Command, nil
 	case `http`:
 		port := strings.TrimSpace(hc.Port)
-		if port == `` || !isStoreDigits(port) {
+		if strings.Compare(port, ``) == 0 || !isStoreDigits(port) {
 			return ``, fmt.Errorf(`http 类型探测端口无效（%q）`, hc.Port)
 		}
 		host := hc.Host
-		if host == `` {
+		if strings.Compare(host, ``) == 0 {
 			host = `127.0.0.1`
 		}
 		path := hc.Path
-		if path == `` {
+		if strings.Compare(path, ``) == 0 {
 			path = `/health`
 		} else if !strings.HasPrefix(path, `/`) {
 			path = `/` + path

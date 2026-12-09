@@ -49,11 +49,11 @@ func collectUpstreams(blocks []*ngBlock) map[string][]string {
 	var walk func([]*ngBlock)
 	walk = func(items []*ngBlock) {
 		for _, b := range items {
-			if b.name == `upstream` && len(b.args) > 0 {
+			if strings.Compare(b.name, `upstream`) == 0 && len(b.args) > 0 {
 				servers := []string{}
 				for _, line := range b.lines {
 					f := strings.Fields(line)
-					if len(f) > 1 && f[0] == `server` {
+					if len(f) > 1 && strings.Compare(f[0], `server`) == 0 {
 						servers = appendUnique(servers, f[1])
 					}
 				}
@@ -69,7 +69,7 @@ func collectUpstreams(blocks []*ngBlock) map[string][]string {
 // collectServers 递归收集 server 块。
 func collectServers(blocks []*ngBlock, fn func(*ngBlock)) {
 	for _, b := range blocks {
-		if b.name == `server` {
+		if strings.Compare(b.name, `server`) == 0 {
 			fn(b)
 			continue
 		}
@@ -94,7 +94,7 @@ func nginxServerSite(srv *ngBlock, upstreams map[string][]string,
 			site.Listen = appendUnique(site.Listen, nginxListenPort(f[1]))
 		case `server_name`:
 			for _, d := range f[1:] {
-				if d != `_` {
+				if strings.Compare(d, `_`) != 0 {
 					site.Domains = appendUnique(site.Domains, d)
 				}
 			}
@@ -108,7 +108,7 @@ func nginxServerSite(srv *ngBlock, upstreams map[string][]string,
 	for _, snippet := range nginxServerSnippets(srv, source, read) {
 		// 片段里是 location 块（1Panel 格式）：复用 location 提取器合并后端与根目录
 		for _, block := range parseBlocks(snippet.content, false) {
-			if block.name == `location` {
+			if strings.Compare(block.name, `location`) == 0 {
 				nginxLocation(block, upstreams, site)
 			}
 		}
@@ -131,7 +131,7 @@ func nginxServerSnippets(srv *ngBlock, source string, read nginxIncludeReader) [
 	out := []nginxSnippet{}
 	for _, line := range srv.lines {
 		f := strings.Fields(line)
-		if len(f) < 2 || f[0] != `include` {
+		if len(f) < 2 || strings.Compare(f[0], `include`) != 0 {
 			continue
 		}
 		pattern := strings.TrimSuffix(f[1], `;`)

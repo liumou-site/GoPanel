@@ -91,7 +91,7 @@ func consumeTicket(token string) error {
 // consumeTicketInfo 核销票据并返回票内信息（用户 ID 用于审计）。
 func consumeTicketInfo(token string) (ticket, error) {
 	token = strings.TrimSpace(token)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return ticket{}, ErrTicketInvalid
 	}
 	ticketMu.Lock()

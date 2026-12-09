@@ -119,7 +119,7 @@ func ImportLocalImage(opt ImportImageOptions) (ImageEntry, error) {
 		return ImageEntry{}, err
 	}
 	ext := archiveExtension(opt.OriginalName)
-	if ext == `` {
+	if strings.Compare(ext, ``) == 0 {
 		return ImageEntry{}, fmt.Errorf(`仅支持 .tar / .tar.gz / .tgz / .tar.xz / .tar.zst 归档`)
 	}
 	dir := localImageDir(opt.Name)

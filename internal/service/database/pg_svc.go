@@ -2,6 +2,8 @@
 package database
 
 import (
+	"strings"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
@@ -15,7 +17,7 @@ func pgExecFrom(item *database.Database) (*pgExec, error) {
 	if timeout == 0 {
 		timeout = 30
 	}
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		return &pgExec{container: item.Address, password: pass, timeout: timeout}, nil
 	}
 	db, err := (DBInfo{
@@ -62,7 +64,7 @@ func (s *Service) CreatePgDB(req *database.PostgresqlDBCreate) error {
 	if err != nil {
 		return ErrNotFound
 	}
-	if database.NormalizeType(item.Type) != database.TypePostgresql {
+	if strings.Compare(database.NormalizeType(item.Type), database.TypePostgresql) != 0 {
 		return ErrUnsupportedType
 	}
 	executor, err := pgExecFrom(item)
@@ -73,7 +75,7 @@ func (s *Service) CreatePgDB(req *database.PostgresqlDBCreate) error {
 		return err
 	}
 	userUuid := ``
-	if req.Username != `` {
+	if strings.Compare(req.Username, ``) != 0 {
 		if err := executor.CreateUser(req.Username, req.Password, req.Name, req.SuperUser); err != nil {
 			_ = executor.DropDatabase(req.Name)
 			return err
@@ -97,7 +99,7 @@ func (s *Service) CreatePgDB(req *database.PostgresqlDBCreate) error {
 		Format: req.Format, UserUuid: userUuid, SuperUser: req.SuperUser,
 		Description: req.Description,
 	}
-	if req.Password != `` {
+	if strings.Compare(req.Password, ``) != 0 {
 		record.Password, _ = encryptValue(req.Password)
 	}
 	return s.pg.Create(record)
@@ -116,7 +118,7 @@ func (s *Service) DeletePgDB(req *database.PostgresqlDBDelete) error {
 	if err := executor.DropDatabase(req.Name); err != nil && !req.ForceDelete {
 		return err
 	}
-	if req.Uuid != `` {
+	if strings.Compare(req.Uuid, ``) != 0 {
 		if err := s.pg.Delete(req.Uuid); err != nil && !req.ForceDelete {
 			return err
 		}

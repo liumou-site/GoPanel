@@ -5,6 +5,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -34,25 +35,25 @@ func TestStoreAppVersionTagsForceRefresh(t *testing.T) {
 	})
 
 	first, err := storeAppVersionTagsCached(app, spec, ``)
-	if err != nil || first.Tags[0].Name != `v1.0.1` {
+	if err != nil || strings.Compare(first.Tags[0].Name, `v1.0.1`) != 0 {
 		t.Fatalf("首次取数应调用远端: result=%+v err=%v", first, err)
 	}
 	second, err := storeAppVersionTagsCached(app, spec, ``)
-	if err != nil || second.Tags[0].Name != `v1.0.1` || *calls != 1 {
+	if err != nil || strings.Compare(second.Tags[0].Name, `v1.0.1`) != 0 || *calls != 1 {
 		t.Fatalf("缓存有效期内不应重复请求: calls=%d result=%+v", *calls, second)
 	}
 
 	// AppRepoTags(force=true) 的清缓存动作
 	clearStoreAppTagCache(app, ``)
 	third, err := storeAppVersionTagsCached(app, spec, ``)
-	if err != nil || third.Tags[0].Name != `v1.0.2` || *calls != 2 {
+	if err != nil || strings.Compare(third.Tags[0].Name, `v1.0.2`) != 0 || *calls != 2 {
 		t.Fatalf("force 清缓存后应重新取数: calls=%d result=%+v err=%v", *calls, third, err)
 	}
 
 	// 镜像源切换后的全局失效
 	InvalidateVersionTagCache()
 	fourth, err := storeAppVersionTagsCached(app, spec, ``)
-	if err != nil || fourth.Tags[0].Name != `v1.0.3` || *calls != 3 {
+	if err != nil || strings.Compare(fourth.Tags[0].Name, `v1.0.3`) != 0 || *calls != 3 {
 		t.Fatalf("镜像源切换后应重新取数: calls=%d result=%+v err=%v", *calls, fourth, err)
 	}
 }
@@ -74,7 +75,7 @@ func TestStoreAppVersionTagsForceClearsFailedCache(t *testing.T) {
 	}
 	clearStoreAppTagCache(app, ``)
 	result, err := storeAppVersionTagsCached(app, spec, ``)
-	if err != nil || result == nil || result.Tags[0].Name != `v2.0.0` || *calls != 2 {
+	if err != nil || result == nil || strings.Compare(result.Tags[0].Name, `v2.0.0`) != 0 || *calls != 2 {
 		t.Fatalf("force 应清掉失败缓存并重新取数: calls=%d result=%+v err=%v", *calls, result, err)
 	}
 }

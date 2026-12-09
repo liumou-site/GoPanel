@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 	certificaterepo "cnb.cool/liumou178/GoPanel/internal/repository/certificate"
@@ -30,7 +31,7 @@ func setCertificateKey(m *certificatedata.Certificate, keyPEM string) {
 	// 签发瞬间 UUID 尚未生成（由 Create 的 GORM 回调赋值），先把私钥留在内存，
 	// 落库后再按 UUID 写文件，避免私钥写到空文件名导致证书与私钥不配对。
 	m.KeyPEM = keyPEM
-	if m.Uuid == `` {
+	if strings.Compare(m.Uuid, ``) == 0 {
 		return
 	}
 	if err := os.MkdirAll(keyDir, 0o700); err != nil {
@@ -41,10 +42,10 @@ func setCertificateKey(m *certificatedata.Certificate, keyPEM string) {
 
 // certificateKeyOf 读取证书私钥
 func certificateKeyOf(m *certificatedata.Certificate) string {
-	if m.KeyPEM != `` {
+	if strings.Compare(m.KeyPEM, ``) != 0 {
 		return m.KeyPEM
 	}
-	if m.Uuid == `` {
+	if strings.Compare(m.Uuid, ``) == 0 {
 		return ``
 	}
 	data, err := os.ReadFile(KeyPath(m.Uuid))
@@ -56,13 +57,13 @@ func certificateKeyOf(m *certificatedata.Certificate) string {
 
 // ensureKeyPair 确保证书与私钥文件都已就绪（私钥缺失时重新签发，避免站点渲染出无效配置）
 func ensureKeyPair(m *certificatedata.Certificate) error {
-	if m.CertPEM != `` && certificateKeyOf(m) != `` {
+	if strings.Compare(m.CertPEM, ``) != 0 && strings.Compare(certificateKeyOf(m), ``) != 0 {
 		return nil
 	}
-	if m.Source == certificatedata.CertSourceManual {
+	if strings.Compare(m.Source, certificatedata.CertSourceManual) == 0 {
 		return fmt.Errorf(`%w: 手工导入的证书缺少可用私钥，请重新导入`, ErrInvalidInput)
 	}
-	if m.Source == certificatedata.CertSourceACME {
+	if strings.Compare(m.Source, certificatedata.CertSourceACME) == 0 {
 		return fmt.Errorf(`%w: 云平台证书缺少可用私钥，请执行续期重新签发`, ErrInvalidInput)
 	}
 	if err := signInto(m, m.Serial, leafValidityDays); err != nil {

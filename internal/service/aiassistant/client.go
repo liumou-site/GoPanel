@@ -95,7 +95,7 @@ func fetchModelsRaw(rc *ResolvedConfig) ([]string, error) {
 	models := make([]string, 0, len(parsed.Data))
 	for _, item := range parsed.Data {
 		id := strings.TrimSpace(item.ID)
-		if id != `` && !seen[id] {
+		if strings.Compare(id, ``) != 0 && !seen[id] {
 			seen[id] = true
 			models = append(models, id)
 		}
@@ -204,7 +204,7 @@ func summarizeUpstream(status int, body []byte, key string) error {
 	if len(detail) > maxErrorMessage {
 		detail = detail[:maxErrorMessage] + `...`
 	}
-	if detail == `` {
+	if strings.Compare(detail, ``) == 0 {
 		detail = `无响应体`
 	}
 	return fmt.Errorf(`上游返回 HTTP %d：%s`, status, redact(detail, key))
@@ -212,7 +212,7 @@ func summarizeUpstream(status int, body []byte, key string) error {
 
 // redact 抹去文本中出现的 API Key，避免把凭据带回前端与日志。
 func redact(text, key string) string {
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return text
 	}
 	return strings.ReplaceAll(text, key, `***`)

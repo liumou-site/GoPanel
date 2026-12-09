@@ -14,6 +14,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
 	"cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -34,6 +35,7 @@ func newApiKeyServer(t *testing.T) (http.Handler, string) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
@@ -71,20 +73,20 @@ type apiKeyPostParams struct {
 func apiKeyPost(t *testing.T, e http.Handler, p apiKeyPostParams) (int, map[string]any) {
 	t.Helper()
 	var reader *strings.Reader
-	if p.body == "" {
+	if strings.Compare(p.body, "") == 0 {
 		reader = strings.NewReader("")
 	} else {
 		reader = strings.NewReader(p.body)
 	}
 	req := httptest.NewRequest(p.method, p.path, reader)
 	withEntrance(req)
-	if p.body != "" {
+	if strings.Compare(p.body, "") != 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if p.cookie != "" {
+	if strings.Compare(p.cookie, "") != 0 {
 		req.Header.Set("Cookie", p.cookie)
 	}
-	if p.remoteIP != "" {
+	if strings.Compare(p.remoteIP, "") != 0 {
 		req.RemoteAddr = p.remoteIP
 	}
 	rec := httptest.NewRecorder()

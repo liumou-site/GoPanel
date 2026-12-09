@@ -34,13 +34,13 @@ func (h *Handler) Entry(c *gin.Context) {
 		_ = c.Error(err)
 		installed = false
 	}
-	dbType := strings.ToLower(strings.TrimSpace(h.cfg.DB.Type))
+	dbType := strings.TrimSpace(h.cfg.DB.Type)
 	dbName := h.cfg.DB.Database
-	if dbType == `sqlite` || dbType == `sqlite3` {
-		if h.cfg.DB.Database != `` {
+	if strings.EqualFold(dbType, `sqlite`) || strings.EqualFold(dbType, `sqlite3`) {
+		if strings.Compare(h.cfg.DB.Database, ``) != 0 {
 			dbName = h.cfg.DB.Database
 		}
-		if dbName == `` {
+		if strings.Compare(dbName, ``) == 0 {
 			dbName = h.cfg.DB.Database
 		}
 	}

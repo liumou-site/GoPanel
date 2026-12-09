@@ -19,7 +19,7 @@ import (
 // endpoint 留空时聚合全部；指定 endpoint 时只查该引擎（供创建容器弹窗使用）。
 // engine 为引擎类型过滤（docker / kiri / podman / nerdctl），留空不过滤。
 func (s *Service) ListImagesAggregated(endpoint, name, dangling, engine string) ([]ImageItem, error) {
-	if strings.TrimSpace(endpoint) != `` {
+	if strings.Compare(strings.TrimSpace(endpoint), ``) != 0 {
 		return s.ListImagesAt(endpoint, name, dangling)
 	}
 	targets, err := s.containerTargets()
@@ -29,7 +29,7 @@ func (s *Service) ListImagesAggregated(endpoint, name, dangling, engine string) 
 	engine = strings.ToLower(strings.TrimSpace(engine))
 	// 未显式指定引擎时，列表只展示设置里选中的默认引擎；指定 endpoint
 	// （创建容器弹窗）与显式 engine 都不受该展示范围限制。
-	if engine == `` {
+	if strings.Compare(engine, ``) == 0 {
 		targets = filterRuntimeTargetsForDisplay(targets, ``)
 	}
 	results := make([]listImageTarget, len(targets))
@@ -37,10 +37,10 @@ func (s *Service) ListImagesAggregated(endpoint, name, dangling, engine string) 
 	active := 0
 	for i := range targets {
 		// LXC 镜像不是 Docker API 语义，由单独的 LXC 镜像页处理。
-		if targets[i].Kind == `lxc` {
+		if strings.EqualFold(targets[i].Kind, `lxc`) {
 			continue
 		}
-		if engine != `` && targets[i].Kind != engine {
+		if strings.Compare(engine, ``) != 0 && !strings.EqualFold(targets[i].Kind, engine) {
 			continue
 		}
 		active++
@@ -64,7 +64,7 @@ func (s *Service) ListImagesAggregated(endpoint, name, dangling, engine string) 
 	success := 0
 	var firstErr error
 	for _, result := range results {
-		if result.target.Endpoint == `` {
+		if strings.Compare(result.target.Endpoint, ``) == 0 {
 			continue
 		}
 		if result.err != nil {

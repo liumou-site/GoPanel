@@ -60,7 +60,7 @@ var storeBinaryVersionRunner = func(timeout int, name string, args ...string) gc
 func storeBinaryProbeVersion(workDir, binaryPath, versionArg string) (string, bool) {
 	versionArg = strings.TrimSpace(versionArg)
 	workDir = absStorePath(workDir)
-	if workDir == `` || strings.TrimSpace(binaryPath) == `` || versionArg == `` {
+	if strings.Compare(workDir, ``) == 0 || strings.Compare(strings.TrimSpace(binaryPath), ``) == 0 || strings.Compare(versionArg, ``) == 0 {
 		return ``, false
 	}
 	abs, err := pathguard.EntryPath(workDir, storeBinaryResolveArch(binaryPath))
@@ -69,18 +69,18 @@ func storeBinaryProbeVersion(workDir, binaryPath, versionArg string) (string, bo
 	}
 	key := abs + `#` + versionArg
 	if version, hit := storeBinaryVersionCached(key); hit {
-		return version, version != ``
+		return version, strings.Compare(version, ``) != 0
 	}
 	version := storeBinaryRunVersionProbe(abs, versionArg)
 	storeBinaryVersionCache.Store(key, storeBinaryVersionEntry{version: version, at: time.Now()})
-	return version, version != ``
+	return version, strings.Compare(version, ``) != 0
 }
 
 // clearStoreBinaryVersionCache 失效指定二进制的探测缓存（含不同 version_arg）。
 // 更新任务成功后调用：否则列表会沿用更新前的实际版本，与更新预览不一致。
 func clearStoreBinaryVersionCache(workDir, binaryPath string) {
 	workDir = absStorePath(workDir)
-	if workDir == `` || strings.TrimSpace(binaryPath) == `` {
+	if strings.Compare(workDir, ``) == 0 || strings.Compare(strings.TrimSpace(binaryPath), ``) == 0 {
 		return
 	}
 	abs, err := pathguard.EntryPath(workDir, storeBinaryResolveArch(binaryPath))
@@ -113,7 +113,7 @@ func storeBinaryRunVersionProbe(abs, versionArg string) string {
 // 兼容 `sshfs-go v0.4.2` / `v0.4.2` / `version: 1.2.3-beta.1` 等常见形态。
 func parseStoreBinaryVersionOutput(output string) string {
 	for _, line := range strings.Split(output, "\n") {
-		if match := storeBinaryVersionRe.FindString(strings.TrimSpace(line)); match != `` {
+		if match := storeBinaryVersionRe.FindString(strings.TrimSpace(line)); strings.Compare(match, ``) != 0 {
 			return match
 		}
 	}
@@ -129,7 +129,7 @@ func storeBinaryVersionCached(key string) (string, bool) {
 	}
 	entry, _ := raw.(storeBinaryVersionEntry)
 	ttl := storeBinaryVersionTTL
-	if entry.version == `` {
+	if strings.Compare(entry.version, ``) == 0 {
 		ttl = storeBinaryVersionFailTTL
 	}
 	if time.Since(entry.at) >= ttl {

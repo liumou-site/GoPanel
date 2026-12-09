@@ -71,10 +71,10 @@ func (s *Service) FindCaddyContainer(project string) (*CaddyContainer, error) {
 // pickCaddy 从容器列表中选择 Caddy 容器（纯逻辑，便于单测）。
 func pickCaddy(items []container.Summary, project string) (*CaddyContainer, error) {
 	// 1. 精确指定：GOPANEL_CADDY_CONTAINER（容器名/ID），全局匹配、不限定 project。
-	if explicit := strings.TrimSpace(os.Getenv(envExplicitCaddy)); explicit != `` {
+	if explicit := strings.TrimSpace(os.Getenv(envExplicitCaddy)); strings.Compare(explicit, ``) != 0 {
 		for _, c := range items {
 			name := containerNameOf(c)
-			if name == explicit || c.ID == explicit {
+			if strings.Compare(name, explicit) == 0 || strings.Compare(c.ID, explicit) == 0 {
 				return caddyContainerOf(c, project, matchExplicit), nil
 			}
 		}
@@ -84,10 +84,10 @@ func pickCaddy(items []container.Summary, project string) (*CaddyContainer, erro
 	// 2. 默认机制：project 内按角色标签匹配。
 	var byLabel []int
 	for i, c := range items {
-		if c.Labels[composeLabelProject] != project {
+		if strings.Compare(c.Labels[composeLabelProject], project) != 0 {
 			continue // 只认本 project 的容器（多实例隔离的关键）
 		}
-		if c.Labels[roleLabelKey] == roleLabelCaddy {
+		if strings.Compare(c.Labels[roleLabelKey], roleLabelCaddy) == 0 {
 			byLabel = append(byLabel, i)
 		}
 	}

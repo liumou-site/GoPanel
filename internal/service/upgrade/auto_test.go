@@ -4,6 +4,7 @@ package upgrade
 
 import (
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -44,20 +45,20 @@ func TestParseAutoInterval(t *testing.T) {
 
 func TestNotifyKeyOf(t *testing.T) {
 	stable := upgradedataInfoForTest(`stable`, `5.4.1`, 0)
-	if got := notifyKeyOf(stable); got != `stable@v5.4.1` {
+	if got := notifyKeyOf(stable); strings.Compare(got, `stable@v5.4.1`) != 0 {
 		t.Fatalf("稳定通道键应为版本号，实际 %q", got)
 	}
 	dev := upgradedataInfoForTest(ChannelDev, `dev`, 1727678395)
-	if got := notifyKeyOf(dev); got != `dev@1727678395` {
+	if got := notifyKeyOf(dev); strings.Compare(got, `dev@1727678395`) != 0 {
 		t.Fatalf("开发通道键应为发布时间，实际 %q", got)
 	}
 	// 开发通道版本号恒为 dev，只有发布时间能区分构建
 	same := upgradedataInfoForTest(ChannelDev, `dev`, 1727678395)
-	if notifyKeyOf(dev) != notifyKeyOf(same) {
+	if strings.Compare(notifyKeyOf(dev), notifyKeyOf(same)) != 0 {
 		t.Fatal("同一发布时间的键应相同")
 	}
 	other := upgradedataInfoForTest(ChannelDev, `dev`, 1727681995)
-	if notifyKeyOf(dev) == notifyKeyOf(other) {
+	if strings.Compare(notifyKeyOf(dev), notifyKeyOf(other)) == 0 {
 		t.Fatal("不同发布时间的键应不同")
 	}
 }
@@ -87,7 +88,7 @@ func TestAutoCheckOnceNotifiesOnce(t *testing.T) {
 	if len(published) != 1 {
 		t.Fatalf("首次检查应推送 1 条通知，实际 %d", len(published))
 	}
-	if svc.notified.Key == `` {
+	if strings.Compare(svc.notified.Key, ``) == 0 {
 		t.Fatal("推送后应记录去重标记")
 	}
 	if _, err := osStat(notifiedStatePath()); err != nil {

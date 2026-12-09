@@ -30,12 +30,12 @@ func NewRenderTarget(kind string) RenderTarget {
 
 // IsPanelLayout 是否 1Panel 站点布局（nginx 系且存在站点片段根目录）
 func (t RenderTarget) IsPanelLayout() bool {
-	return isNginxKind(t.Kind) && t.SitesDir != ``
+	return isNginxKind(t.Kind) && strings.Compare(t.SitesDir, ``) != 0
 }
 
 // SitesRoot 配置内引用站点片段目录用的路径（容器形态用逻辑路径）
 func (t RenderTarget) SitesRoot() string {
-	if t.SitesLogical != `` {
+	if strings.Compare(t.SitesLogical, ``) != 0 {
 		return t.SitesLogical
 	}
 	return t.SitesDir
@@ -54,7 +54,7 @@ func panelSiteName(proxy *proxydata.ReverseProxy) string {
 		return r == ',' || r == ' ' || r == '\t' || r == ';'
 	})
 	for _, field := range fields {
-		if field != `` {
+		if strings.Compare(field, ``) != 0 {
 			return safeFileName(field)
 		}
 	}
@@ -125,7 +125,7 @@ func ConfigFileName(proxy *proxydata.ReverseProxy, kind string) string {
 // renderNginx 按类型分派 nginx 渲染（reverse / sub 自行取上游 dial），
 // 返回主文件内容与可选的布局片段文件（1Panel 布局反代 / 子网站）。
 func (s *ConfigSyncService) renderNginx(proxy *proxydata.ReverseProxy, target RenderTarget) (string, *SiteFile, error) {
-	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
+	if strings.EqualFold(proxy.Type, proxydata.SiteTypeReverse) || strings.EqualFold(proxy.Type, proxydata.SiteTypeSub) {
 		dials, err := s.proxyDials(proxy)
 		if err != nil {
 			return ``, nil, err
@@ -143,7 +143,7 @@ func (s *ConfigSyncService) renderNginx(proxy *proxydata.ReverseProxy, target Re
 // renderNginxWithDials 同 renderNginx，但使用调用方提供的 dial 列表（预览渲染用）。
 // 只返回主文件内容（预览面向单文件展示）。
 func (s *ConfigSyncService) renderNginxWithDials(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, error) {
-	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
+	if strings.EqualFold(proxy.Type, proxydata.SiteTypeReverse) || strings.EqualFold(proxy.Type, proxydata.SiteTypeSub) {
 		main, _, err := s.renderNginxReverseFiles(proxy, dials, target)
 		return main, err
 	}

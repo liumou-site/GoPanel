@@ -1,6 +1,9 @@
 package systemcheck
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // fixedStatfs 让 probe 对指定挂载点返回固定块数。
 func fixedStatfs(p *probe, stat *fsStat) *probe {
@@ -24,7 +27,7 @@ func TestCapacityItemLevels(t *testing.T) {
 		used := blocks * uint64(c.usedPercent) / 100
 		stat := &fsStat{BlockSize: gib / 1024, Blocks: blocks, BlocksFree: blocks - used, BlocksAvail: blocks - used}
 		item := capacityItem(mountEntry{Device: `/dev/vdb1`, Path: `/data`, FSType: `xfs`}, stat)
-		if item.Level != c.want {
+		if strings.Compare(item.Level, c.want) != 0 {
 			t.Fatalf(`使用率 %d%% 期望 %s，实际 %s（%s）`, c.usedPercent, c.want, item.Level, item.Title)
 		}
 	}
@@ -34,7 +37,7 @@ func TestCapacityItemLowFreeBytesWarns(t *testing.T) {
 	// 容量有 20GiB、使用率仅 50%，但可用余量低于 1GiB：百分比宽松也要提醒
 	stat := &fsStat{BlockSize: 1024, Blocks: 20 * 1024 * 1024, BlocksFree: 10 * 1024 * 1024, BlocksAvail: 512 * 1024}
 	item := capacityItem(mountEntry{Device: `/dev/vdb1`, Path: `/data`, FSType: `ext4`}, stat)
-	if item.Level != LevelWarning {
+	if strings.Compare(item.Level, LevelWarning) != 0 {
 		t.Fatalf(`剩余不足 1GiB 应 warning，实际 %s`, item.Level)
 	}
 }
@@ -58,7 +61,7 @@ func TestInodeItemLevels(t *testing.T) {
 	for _, c := range cases {
 		stat := &fsStat{Files: 1000, FilesFree: 1000 - c.usedPercent*10}
 		item := inodeItem(mountEntry{Path: `/var`, FSType: `ext4`}, stat)
-		if item == nil || item.Level != c.want {
+		if item == nil || strings.Compare(item.Level, c.want) != 0 {
 			t.Fatalf(`inode 使用率 %d%% 期望 %s，实际 %+v`, c.usedPercent, c.want, item)
 		}
 	}

@@ -12,7 +12,7 @@ import (
 
 func providerName(p aidata.Provider) string {
 	for _, item := range Providers() {
-		if item.ID == p {
+		if strings.Compare(string(item.ID), string(p)) == 0 {
 			return item.Name
 		}
 	}
@@ -22,7 +22,7 @@ func providerName(p aidata.Provider) string {
 // maskKey 生成接口可回显的脱敏预览，绝不返回密钥明文。
 func maskKey(plain string) string {
 	value := strings.TrimSpace(plain)
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return ``
 	}
 	tail := value
@@ -42,7 +42,7 @@ func newConfigID() string {
 
 func containsModel(models []string, model string) bool {
 	for _, one := range models {
-		if one == model {
+		if strings.Compare(one, model) == 0 {
 			return true
 		}
 	}

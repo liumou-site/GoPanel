@@ -21,7 +21,7 @@ type SiteAuthUser struct {
 // ParseAuthUsers 解析 auth_users JSON（容错：空串/损坏数据返回空列表）
 func (m *ReverseProxy) ParseAuthUsers() []SiteAuthUser {
 	raw := strings.TrimSpace(m.AuthUsers)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return nil
 	}
 	users := []SiteAuthUser{}
@@ -46,5 +46,5 @@ func EncodeAuthUsers(users []SiteAuthUser) (string, error) {
 
 // AuthEnabledOn 是否启用授权访问
 func (m *ReverseProxy) AuthEnabledOn() bool {
-	return m.AuthEnabled == `on`
+	return strings.Compare(m.AuthEnabled, `on`) == 0
 }

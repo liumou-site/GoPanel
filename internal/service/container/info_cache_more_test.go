@@ -2,6 +2,7 @@
 package container
 
 import (
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -65,7 +66,7 @@ func TestWarmStartCollectsAtBoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("预热后读取失败: %v", err)
 	}
-	if info.Version != `24.0.7` || info.ContainersTotal != 4 {
+	if strings.Compare(info.Version, `24.0.7`) != 0 || info.ContainersTotal != 4 {
 		t.Fatalf("预热快照内容不符: %+v", info)
 	}
 	if calls.Load() != 1 {
@@ -126,7 +127,7 @@ func TestWaitForInfoConcurrent(t *testing.T) {
 	if got == nil {
 		t.Fatal("等待者应拿到快照")
 	}
-	if got.Version != `v1` || got.ContainersTotal != 3 {
+	if strings.Compare(got.Version, `v1`) != 0 || got.ContainersTotal != 3 {
 		t.Errorf("快照内容 = %+v", got)
 	}
 	mu.Lock()

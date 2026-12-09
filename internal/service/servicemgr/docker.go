@@ -39,7 +39,7 @@ func (s *Service) newDockerClient() (*client.Client, error) {
 // dockerHost 返回当前生效端点，仅用于降级日志，不参与客户端构造。
 func (s *Service) dockerHost() string {
 	endpoint, _, err := containersvc.ResolveEndpoint()
-	if err != nil || strings.TrimSpace(endpoint) == `` {
+	if err != nil || strings.Compare(strings.TrimSpace(endpoint), ``) == 0 {
 		return `unix:///var/run/docker.sock`
 	}
 	return endpoint
@@ -54,15 +54,15 @@ var (
 
 // rememberContainerEndpoint 记住容器 ID / 名称所属的引擎端点。
 func rememberContainerEndpoint(c *container.Summary, endpoint string) {
-	if c == nil || strings.TrimSpace(endpoint) == `` {
+	if c == nil || strings.Compare(strings.TrimSpace(endpoint), ``) == 0 {
 		return
 	}
 	containerEndpointMu.Lock()
 	defer containerEndpointMu.Unlock()
-	if c.ID != `` {
+	if strings.Compare(c.ID, ``) != 0 {
 		containerEndpoint[c.ID] = endpoint
 	}
-	if name := containerNameOf(c); name != `` {
+	if name := containerNameOf(c); strings.Compare(name, ``) != 0 {
 		// 名称可能在不同引擎重名；默认引擎排在聚合结果前面，先到先得。
 		if _, ok := containerEndpoint[name]; !ok {
 			containerEndpoint[name] = endpoint
@@ -79,7 +79,7 @@ func endpointForContainer(nameOrID string) string {
 
 // newDockerClientFor 按容器归属端点创建客户端；容器未登记时回退默认引擎。
 func (s *Service) newDockerClientFor(nameOrID string) (*client.Client, error) {
-	if endpoint := endpointForContainer(nameOrID); endpoint != `` {
+	if endpoint := endpointForContainer(nameOrID); strings.Compare(endpoint, ``) != 0 {
 		return containersvc.NewClientAt(endpoint)
 	}
 	return s.newDockerClient()
@@ -186,7 +186,7 @@ func mapToHostPath(logicalPath string, mounts []container.MountPoint) (hostPath,
 	var best *container.MountPoint
 	for i := range mounts {
 		m := &mounts[i]
-		if m.Type != `bind` && m.Type != `volume` {
+		if strings.Compare(string(m.Type), `bind`) != 0 && strings.Compare(string(m.Type), `volume`) != 0 {
 			continue
 		}
 		if pathWithinMount(logicalPath, m.Destination) &&
@@ -199,7 +199,7 @@ func mapToHostPath(logicalPath string, mounts []container.MountPoint) (hostPath,
 	}
 	rel := strings.TrimPrefix(logicalPath, best.Destination)
 	rel = strings.TrimPrefix(rel, `/`)
-	if rel == `` {
+	if strings.Compare(rel, ``) == 0 {
 		return strings.TrimSuffix(best.Source, `/`), string(best.Type)
 	}
 	return strings.TrimSuffix(best.Source, `/`) + `/` + rel, string(best.Type)

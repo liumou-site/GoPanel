@@ -1,8 +1,8 @@
 package bastion
 
 import (
+	"strings"
 	"testing"
-	"time"
 
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 
@@ -14,9 +14,9 @@ import (
 // 放在测试文件里而不是生产代码里，是因为它只服务断言 —— golangci 的 unused
 // 不把「只有测试引用」当使用，留在 command_guard.go 会被判未使用。
 func drainAudit() {
-	for len(auditQueue) > 0 {
-		time.Sleep(time.Millisecond)
-	}
+	// 等审计队列「真正落库」（含已出队未写完的在途记录），避免协程与测试
+	// 库 / 临时目录生命周期交叉。
+	auditInFlight.Wait()
 }
 
 // newGuardedLive 建立一个带守卫的在线会话（规则表由调用方先写好）。
@@ -47,7 +47,7 @@ func TestCommandGuardRejectsForbidden(t *testing.T) {
 	seedRule(t, "rm -rf")
 	g := NewCommandGuard(live)
 
-	if rejected := g.Reject([]byte("rm -rf /tmp/x\r")); rejected == "" {
+	if rejected := g.Reject([]byte("rm -rf /tmp/x\r")); strings.Compare(rejected, "") == 0 {
 		t.Fatal("命中规则应被拦截")
 	}
 	drainAudit()
@@ -58,7 +58,7 @@ func TestCommandGuardAllowsNormal(t *testing.T) {
 	seedRule(t, "rm -rf")
 	g := NewCommandGuard(live)
 
-	if rejected := g.Reject([]byte("ls -l\r")); rejected != "" {
+	if rejected := g.Reject([]byte("ls -l\r")); strings.Compare(rejected, "") != 0 {
 		t.Fatalf("普通命令不应被拦截: %q", rejected)
 	}
 }
@@ -68,7 +68,7 @@ func TestCommandGuardRejectsSubstringVariant(t *testing.T) {
 	seedRule(t, "rm -rf")
 	g := NewCommandGuard(live)
 
-	if rejected := g.Reject([]byte("sudo rm -rf /tmp/x\r")); rejected == "" {
+	if rejected := g.Reject([]byte("sudo rm -rf /tmp/x\r")); strings.Compare(rejected, "") == 0 {
 		t.Fatal("子串命中同样应拦截（sudo rm -rf）")
 	}
 }
@@ -80,12 +80,12 @@ func TestCommandGuardSkipsFullScreen(t *testing.T) {
 
 	// 模拟进入 vim（备用屏幕）：此后按键不当作命令
 	live.WriteOutput([]byte("\x1b[?1049h"))
-	if rejected := g.Reject([]byte("rm -rf /tmp/x\r")); rejected != "" {
+	if rejected := g.Reject([]byte("rm -rf /tmp/x\r")); strings.Compare(rejected, "") != 0 {
 		t.Fatalf("全屏程序内不应拦截: %q", rejected)
 	}
 	// 退出全屏后恢复拦截
 	live.WriteOutput([]byte("\x1b[?1049l"))
-	if rejected := g.Reject([]byte("rm -rf /tmp/x\r")); rejected == "" {
+	if rejected := g.Reject([]byte("rm -rf /tmp/x\r")); strings.Compare(rejected, "") == 0 {
 		t.Fatal("退出全屏后应恢复拦截")
 	}
 	drainAudit()
@@ -94,13 +94,13 @@ func TestCommandGuardSkipsFullScreen(t *testing.T) {
 func TestCommandGuardRecordsEntered(t *testing.T) {
 	live := newGuardedLive(t)
 	g := NewCommandGuard(live)
-	if rejected := g.Reject([]byte("uptime\r")); rejected != "" {
+	if rejected := g.Reject([]byte("uptime\r")); strings.Compare(rejected, "") != 0 {
 		t.Fatalf("普通命令不应拦截: %q", rejected)
 	}
 	drainAudit() // 等审计队列排空，避免协程与测试库生命周期交叉
 	// 审计异步落库，这里只验证记录模型构造正确
 	m := g.hitModel(auditEntry{line: "uptime", kind: auditEntered})
-	if m == nil || m.Blocked || m.Command != "uptime" || m.SessionId != live.SessionID {
+	if m == nil || m.Blocked || strings.Compare(m.Command, "uptime") != 0 || strings.Compare(m.SessionId, live.SessionID) != 0 {
 		t.Fatalf("审计记录构造不正确: %#v", m)
 	}
 }
@@ -120,7 +120,7 @@ func TestCommandGuardHitModelTruncates(t *testing.T) {
 
 func TestCommandGuardNilSafe(t *testing.T) {
 	var g *CommandGuard
-	if rejected := g.Reject([]byte("rm -rf /\r")); rejected != "" {
+	if rejected := g.Reject([]byte("rm -rf /\r")); strings.Compare(rejected, "") != 0 {
 		t.Fatalf("nil 守卫应放行: %q", rejected)
 	}
 	if m := g.hitModel(auditEntry{line: "x"}); m != nil {

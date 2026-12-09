@@ -45,17 +45,17 @@ func TestProjectEnvFilesDedupe(t *testing.T) {
 		Services:   map[string]string{},
 	}
 	got := projectEnvFiles(src)
-	if len(got) != 1 || filepath.Base(got[0]) != ".env" {
+	if len(got) != 1 || strings.Compare(filepath.Base(got[0]), ".env") != 0 {
 		t.Fatalf(`应只返回一份 .env: %v`, got)
 	}
 }
 
 func TestSourceArchiveBaseSanitizes(t *testing.T) {
 	got := sourceArchiveBase(&composeSource{Project: `my shop/proj`, Services: map[string]string{}})
-	if got != `my-shop-proj` {
+	if strings.Compare(got, `my-shop-proj`) != 0 {
 		t.Fatalf(`项目名安全化错误: %s`, got)
 	}
-	if empty := sourceArchiveBase(&composeSource{Services: map[string]string{}}); empty != `gopanel-compose` {
+	if empty := sourceArchiveBase(&composeSource{Services: map[string]string{}}); strings.Compare(empty, `gopanel-compose`) != 0 {
 		t.Fatalf(`缺省名错误: %s`, empty)
 	}
 }
@@ -67,10 +67,10 @@ func TestProjectGroupKeySeparatesProjects(t *testing.T) {
 			composeLabelService: `web`,
 		})
 	}
-	if projectGroupKey(mk(`shop`)) == projectGroupKey(mk(`blog`)) {
+	if strings.Compare(projectGroupKey(mk(`shop`)), projectGroupKey(mk(`blog`))) == 0 {
 		t.Fatalf(`不同项目不应同组`)
 	}
-	if projectGroupKey(mk(`shop`)) != projectGroupKey(mk(`shop`)) {
+	if strings.Compare(projectGroupKey(mk(`shop`)), projectGroupKey(mk(`shop`))) != 0 {
 		t.Fatalf(`同项目应同组`)
 	}
 	// 无编排标签的容器各自成组
@@ -97,7 +97,7 @@ func TestWriteComposeProjectEntryPacksYmlAndEnv(t *testing.T) {
 		t.Fatalf(`项目原文导出应成功`)
 	}
 	files := z.finish(t)
-	if len(covered) != 1 || covered[0] != "shop-web-1" {
+	if len(covered) != 1 || strings.Compare(covered[0], "shop-web-1") != 0 {
 		t.Fatalf(`覆盖容器记录错误: %v`, covered)
 	}
 	if _, ok := files["compose/shop/shop-docker-compose.yml"]; !ok {
@@ -130,7 +130,7 @@ func TestFullExportGroupsSameProjectOnce(t *testing.T) {
 	}
 	web := composeContainer(t, "shop-web-1", mergeLabels(labels, composeLabelService, `web`))
 	db := composeContainer(t, "shop-db-1", mergeLabels(labels, composeLabelService, `db`))
-	if projectGroupKey(web) != projectGroupKey(db) {
+	if strings.Compare(projectGroupKey(web), projectGroupKey(db)) != 0 {
 		t.Fatalf(`同项目容器应归为一组`)
 	}
 	// 同项目两个容器只应产生一份编排文件 + 一份 .env

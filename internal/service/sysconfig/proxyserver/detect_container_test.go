@@ -4,6 +4,7 @@ package proxyserver
 // 容器列表经 servicemgr.Svc.SetListFn 注入，不触达真实 Docker 守护进程。
 
 import (
+	"strings"
 	"testing"
 
 	proxyserverdata "cnb.cool/liumou178/GoPanel/internal/model/proxyserver"
@@ -34,8 +35,8 @@ func TestContainerStatuses(t *testing.T) {
 	if !ok || !resty.Installed || !resty.Running {
 		t.Fatalf("运行中的 openresty 容器应命中并判定运行中: %+v", resty)
 	}
-	if resty.RunMode != servicemgrdata.ModeDocker || resty.Container == nil ||
-		resty.Container.Name != `openresty` {
+	if strings.Compare(resty.RunMode, servicemgrdata.ModeDocker) != 0 || resty.Container == nil ||
+		strings.Compare(resty.Container.Name, `openresty`) != 0 {
 		t.Fatalf("容器形态字段不符: %+v", resty)
 	}
 	caddy, ok := got[`caddy`]

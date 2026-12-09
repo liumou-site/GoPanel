@@ -24,7 +24,7 @@ func TestNormalizeRegistryURL(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, scheme := normalizeRegistryURL(tc.input)
-			if got != tc.want || scheme != tc.scheme {
+			if strings.Compare(got, tc.want) != 0 || strings.Compare(scheme, tc.scheme) != 0 {
 				t.Errorf("normalizeRegistryURL(%q) = (%q, %q), want (%q, %q)",
 					tc.input, got, scheme, tc.want, tc.scheme)
 			}
@@ -38,7 +38,7 @@ func TestValidateRegistryInput(t *testing.T) {
 		if err := validateRegistryInput(in); err != nil {
 			t.Fatalf("validateRegistryInput() err = %v", err)
 		}
-		if in.Protocol != registrydata.ProtocolHTTPS || in.URL != `reg.example.com` {
+		if strings.Compare(in.Protocol, registrydata.ProtocolHTTPS) != 0 || strings.Compare(in.URL, `reg.example.com`) != 0 {
 			t.Errorf("归一化结果 = %+v", in)
 		}
 	})
@@ -47,7 +47,7 @@ func TestValidateRegistryInput(t *testing.T) {
 		if err := validateRegistryInput(in); err != nil {
 			t.Fatalf("validateRegistryInput() err = %v", err)
 		}
-		if in.Protocol != registrydata.ProtocolHTTP {
+		if strings.Compare(in.Protocol, registrydata.ProtocolHTTP) != 0 {
 			t.Errorf("Protocol = %q, want http", in.Protocol)
 		}
 	})
@@ -99,7 +99,7 @@ func TestValidateRegistryInput(t *testing.T) {
 		if err := validateRegistryInput(in); err != nil {
 			t.Fatalf("validateRegistryInput() err = %v", err)
 		}
-		if in.Username != `` || in.Password != `` {
+		if strings.Compare(in.Username, ``) != 0 || strings.Compare(in.Password, ``) != 0 {
 			t.Errorf("关闭认证应清除凭据, got %+v", in)
 		}
 	})

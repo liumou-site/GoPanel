@@ -18,7 +18,7 @@ func TestSM2InteropWithSMCrypto(t *testing.T) {
 		t.Skip(`node 不可用，跳过跨库互操作验证`)
 	}
 	smCrypto := smCryptoModulePath(t)
-	if smCrypto == `` {
+	if strings.Compare(smCrypto, ``) == 0 {
 		t.Skip(`sm-crypto 未安装，跳过跨库互操作验证`)
 	}
 
@@ -42,7 +42,7 @@ console.log(cipher);
 		t.Fatalf(`node 执行失败: %v`, err)
 	}
 	cipherHex := strings.TrimSpace(string(out))
-	if cipherHex == `` {
+	if strings.Compare(cipherHex, ``) == 0 {
 		t.Fatalf(`node 未输出密文`)
 	}
 
@@ -50,7 +50,7 @@ console.log(cipher);
 	if err != nil {
 		t.Fatalf(`sm-crypto 密文解密失败: %v`, err)
 	}
-	if got != password {
+	if strings.Compare(got, password) != 0 {
 		t.Fatalf(`密码不一致: got %q want %q`, got, password)
 	}
 }

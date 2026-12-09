@@ -26,7 +26,7 @@ import (
 // @Success 200 {object} response.Body "操作成功"
 // @Router /config-sync/files [get]
 func (h *Handler) ConfigFileList(c *gin.Context) {
-	if strings.TrimSpace(c.Query(`kind`)) == `all` {
+	if strings.EqualFold(strings.TrimSpace(c.Query(`kind`)), `all`) {
 		response.OK(c, h.fileListAll())
 		return
 	}
@@ -45,11 +45,11 @@ func (h *Handler) fileListAll() *configsyncdata.ConfigFileListResult {
 	result := &configsyncdata.ConfigFileListResult{Kind: `all`, List: []*configsyncdata.ConfigFileInfo{}}
 	seen := map[string]bool{}
 	for _, t := range webserver.Targets() {
-		if !t.Installed || t.ConfDir == `` {
+		if !t.Installed || strings.Compare(t.ConfDir, ``) == 0 {
 			continue
 		}
 		label := t.DisplayName
-		if t.RunMode == servicemgrdata.ModeDocker {
+		if strings.EqualFold(t.RunMode, servicemgrdata.ModeDocker) {
 			label += `（容器 ` + t.Container + `）`
 		}
 		sub := h.svc.ConfigFileListForTarget(t.Key, t.Kind, label, []string{t.ConfDir})
@@ -68,7 +68,7 @@ func (h *Handler) fileListAll() *configsyncdata.ConfigFileListResult {
 // targetDirs 解析目标键的目录白名单（站点目录）；目标不存在返回 nil。
 func targetDirs(targetKey string) (kind string, dirs []string) {
 	t := webserver.ResolveTarget(strings.TrimSpace(targetKey))
-	if t == nil || t.ConfDir == `` {
+	if t == nil || strings.Compare(t.ConfDir, ``) == 0 {
 		return ``, nil
 	}
 	return t.Kind, []string{t.ConfDir}
@@ -88,7 +88,7 @@ func targetDirs(targetKey string) (kind string, dirs []string) {
 // @Router /config-sync/file [get]
 func (h *Handler) ConfigFileRead(c *gin.Context) {
 	targetKind, dirs := targetDirs(c.Query(`target`))
-	if targetKind != `` {
+	if strings.Compare(targetKind, ``) != 0 {
 		content, err := h.svc.ConfigFileReadForTarget(targetKind, c.Query("path"), dirs)
 		switch {
 		case err == nil:
@@ -129,9 +129,9 @@ func (h *Handler) ConfigFileSave(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if strings.TrimSpace(req.Target) != `` {
+	if strings.Compare(strings.TrimSpace(req.Target), ``) != 0 {
 		targetKind, dirs := targetDirs(req.Target)
-		if targetKind == `` {
+		if strings.Compare(targetKind, ``) == 0 {
 			response.BadRequest(c, "落盘目标不存在或已卸载")
 			return
 		}

@@ -95,7 +95,7 @@ func NewProviderFromAccount(cred *dnsaccount.Credentials) (Provider, error) {
 func splitRecordName(fullName, zone string) (rr string) {
 	fullName = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fullName)), `.`)
 	zone = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(zone)), `.`)
-	if zone == `` || fullName == zone {
+	if strings.Compare(zone, ``) == 0 || strings.Compare(fullName, zone) == 0 {
 		return `@`
 	}
 	return strings.TrimSuffix(fullName, `.`+zone)

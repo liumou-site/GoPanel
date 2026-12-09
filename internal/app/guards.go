@@ -13,6 +13,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	"go.uber.org/zap"
 
@@ -68,7 +69,7 @@ func applyWhitelistGuards(cfg *config.Config) error {
 // effectiveConfigFile 生效的配置文件绝对路径（提示语与热加载监听都用它）。
 func effectiveConfigFile(cfg *config.Config) string {
 	configFile := cfg.ConfigFile
-	if configFile == `` {
+	if strings.Compare(configFile, ``) == 0 {
 		configFile = config.EtcConfigFile
 	}
 	if cfg.ConfigFound {
@@ -84,7 +85,7 @@ func protectedConfigFile(cfg *config.Config) string {
 	if !cfg.ConfigFound {
 		return ``
 	}
-	if cfg.ConfigFile == `` {
+	if strings.Compare(cfg.ConfigFile, ``) == 0 {
 		return config.EtcConfigFile
 	}
 	return effectiveConfigFile(cfg)

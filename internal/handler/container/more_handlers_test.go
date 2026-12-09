@@ -243,7 +243,7 @@ func TestSplitIDs(t *testing.T) {
 		t.Fatalf("splitIDs = %v，期望 %v", got, want)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if strings.Compare(got[i], want[i]) != 0 {
 			t.Errorf("splitIDs[%d] = %q，期望 %q", i, got[i], want[i])
 		}
 	}

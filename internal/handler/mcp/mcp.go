@@ -75,7 +75,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // Handle 处理一次 JSON-RPC 调用（无状态：不维护会话与 SSE）。
 func (h *Handler) Handle(c *gin.Context) {
 	uid, keyID := h.authIdentity(c)
-	if uid == `` {
+	if strings.Compare(uid, ``) == 0 {
 		writeRPC(c, http.StatusUnauthorized, &rpcResponse{Error: &rpcError{
 			Code: errAuthNeeded, Message: `API Key 无效、未启用或来源 IP 不在白名单`,
 		}})
@@ -92,7 +92,7 @@ func (h *Handler) Handle(c *gin.Context) {
 		c.Status(http.StatusAccepted)
 		return
 	}
-	if req.JSONRPC != `` && req.JSONRPC != `2.0` {
+	if strings.Compare(req.JSONRPC, ``) != 0 && strings.Compare(req.JSONRPC, `2.0`) != 0 {
 		writeRPC(c, http.StatusOK, &rpcResponse{ID: req.ID, Error: &rpcError{
 			Code: errInvalid, Message: `jsonrpc 字段必须为 "2.0"`,
 		}})
@@ -132,17 +132,17 @@ func (h *Handler) dispatch(uid, keyID, method string, params json.RawMessage) (a
 // 上下文（会话 / Bearer 令牌 / API Key 均已通过统一认证链），仅当 MCP 被
 // 单独挂载时才回退到自己校验 API Key。
 func (h *Handler) authIdentity(c *gin.Context) (uid, keyID string) {
-	if uid := c.GetString(middleware.CtxUserID); uid != `` {
+	if uid := c.GetString(middleware.CtxUserID); strings.Compare(uid, ``) != 0 {
 		return uid, c.GetString(middleware.CtxAPIKeyID)
 	}
 	key := strings.TrimSpace(c.GetHeader(apikey.HeaderName))
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		auth := c.GetHeader(`Authorization`)
 		if len(auth) > 7 && strings.EqualFold(auth[:7], `Bearer `) {
 			key = strings.TrimSpace(auth[7:])
 		}
 	}
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return ``, ``
 	}
 	identity, ok := apikey.VerifyIdentity(key, c.ClientIP())

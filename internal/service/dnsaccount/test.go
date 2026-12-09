@@ -78,7 +78,7 @@ func (s *Service) resolveTestCredentials(in *TestInput) (*Credentials, error) {
 		provider, accessKey, region string
 		accessSecret, apiToken      string
 	)
-	if in.Uuid != `` {
+	if strings.Compare(in.Uuid, ``) != 0 {
 		m, err := s.load(in.Uuid)
 		if err != nil {
 			return nil, err
@@ -94,19 +94,19 @@ func (s *Service) resolveTestCredentials(in *TestInput) (*Credentials, error) {
 			return nil, err2
 		}
 	}
-	if p := strings.ToLower(strings.TrimSpace(in.Provider)); p != `` {
+	if p := strings.ToLower(strings.TrimSpace(in.Provider)); strings.Compare(p, ``) != 0 {
 		provider = p
 	}
-	if in.AccessKey != `` {
+	if strings.Compare(in.AccessKey, ``) != 0 {
 		accessKey = strings.TrimSpace(in.AccessKey)
 	}
-	if in.AccessSecret != `` {
+	if strings.Compare(in.AccessSecret, ``) != 0 {
 		accessSecret = strings.TrimSpace(in.AccessSecret)
 	}
-	if in.APIToken != `` {
+	if strings.Compare(in.APIToken, ``) != 0 {
 		apiToken = strings.TrimSpace(in.APIToken)
 	}
-	if in.Region != `` {
+	if strings.Compare(in.Region, ``) != 0 {
 		region = strings.TrimSpace(in.Region)
 	}
 	if !dnsaccountdata.ValidProvider(provider) {

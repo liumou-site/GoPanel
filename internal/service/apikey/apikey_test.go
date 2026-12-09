@@ -2,6 +2,7 @@ package apikey
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,7 +86,7 @@ func TestVerifyRequiresEnabledKeyAndWhitelist(t *testing.T) {
 
 func TestNormalizeWhitelistDedupes(t *testing.T) {
 	got := normalizeWhitelist([]string{` 1.2.3.4 `, `1.2.3.4`, ``, `10.0.0.0/8`})
-	if len(got) != 2 || got[0] != `1.2.3.4` || got[1] != `10.0.0.0/8` {
+	if len(got) != 2 || strings.Compare(got[0], `1.2.3.4`) != 0 || strings.Compare(got[1], `10.0.0.0/8`) != 0 {
 		t.Fatalf(`去重结果不符: %v`, got)
 	}
 }
@@ -109,7 +110,7 @@ func TestSnapshotIsolatedFromCache(t *testing.T) {
 	first.Keys[0].Key = `gpk_tampered`
 
 	second := snapshot()
-	if second.Keys[0].Whitelist[0] != `192.0.2.1` || second.Keys[0].Key != `gpk_seed` {
+	if strings.Compare(second.Keys[0].Whitelist[0], `192.0.2.1`) != 0 || strings.Compare(second.Keys[0].Key, `gpk_seed`) != 0 {
 		t.Fatalf(`修改快照污染了缓存：%+v`, second.Keys[0])
 	}
 }

@@ -29,25 +29,25 @@ func (r *Repo) List(params *operationlog.ListParams) ([]*ngingdata.OperationLog,
 		return nil, nil, err
 	}
 	query := dbx.Model(&ngingdata.OperationLog{})
-	if params.Category != `` {
+	if strings.Compare(params.Category, ``) != 0 {
 		query = query.Where(`category`, params.Category)
 	}
-	if params.Action != `` {
+	if strings.Compare(params.Action, ``) != 0 {
 		query = query.Where(`action`, params.Action)
 	}
-	if params.Username != `` {
+	if strings.Compare(params.Username, ``) != 0 {
 		query = query.Where(`username`, params.Username)
 	}
-	if params.IP != `` {
+	if strings.Compare(params.IP, ``) != 0 {
 		query = query.Where(`ip_address`, params.IP)
 	}
-	if params.Success != `` {
+	if strings.Compare(params.Success, ``) != 0 {
 		query = query.Where(`success`, params.Success)
 	}
-	if params.Day != `` {
+	if strings.Compare(params.Day, ``) != 0 {
 		query = query.Where(`day`, params.Day)
 	}
-	if params.Path != `` {
+	if strings.Compare(params.Path, ``) != 0 {
 		// 路径关键字：% 与 _ 是 LIKE 通配符，用户输入里出现就转义，
 		// 否则搜 "/api/a_b" 会把 "/api/axb" 一起捞出来。
 		// SQLite 的 LIKE 默认无转义字符（MySQL / PostgreSQL 默认为 \），
@@ -82,7 +82,7 @@ func (r *Repo) DeleteBefore(t time.Time, category string) (int64, error) {
 		return 0, err
 	}
 	query := dbx.Where(`created < ?`, t.Unix())
-	if category != `` {
+	if strings.Compare(category, ``) != 0 {
 		query = query.Where(`category`, category)
 	}
 	result := query.Delete(&ngingdata.OperationLog{})

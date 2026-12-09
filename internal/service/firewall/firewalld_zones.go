@@ -34,7 +34,7 @@ func parseFirewalldZones(out string, permanent bool) []*firewalldata.Rule {
 	collecting := false
 	for _, raw := range strings.Split(out, "\n") {
 		line := strings.TrimSpace(raw)
-		if line == `` {
+		if strings.Compare(line, ``) == 0 {
 			continue
 		}
 		// rich rules 的续行条目：以 `rule ` 开头的规则文本（可能含引号内的 `:`）
@@ -52,7 +52,7 @@ func parseFirewalldZones(out string, permanent bool) []*firewalldata.Rule {
 			continue
 		}
 		key, value := splitZoneField(line)
-		if zone == `` {
+		if strings.Compare(zone, ``) == 0 {
 			continue
 		}
 		switch key {
@@ -64,8 +64,8 @@ func parseFirewalldZones(out string, permanent bool) []*firewalldata.Rule {
 			rules = append(rules, zoneSourceRules(zone, value, permanent)...)
 		case `rich rules`:
 			// 值可能紧跟冒号，也可能在后续缩进行
-			collecting = value == ``
-			if value == `` {
+			collecting = strings.Compare(value, ``) == 0
+			if strings.Compare(value, ``) == 0 {
 				continue
 			}
 			rich, rejectKeys := zoneRichRules(zone, value, permanent)
@@ -148,7 +148,7 @@ func zoneRichRules(zone, value string, permanent bool) ([]*firewalldata.Rule, []
 		if rule == nil {
 			continue
 		}
-		if rule.Action != string(ActionAllow) {
+		if strings.Compare(rule.Action, string(ActionAllow)) != 0 {
 			rejected = append(rejected, rule.Protocol+`/`+rule.Port)
 		}
 		out = append(out, firewalldRule(zone, permanent, rule))

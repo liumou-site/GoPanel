@@ -5,6 +5,8 @@
 // 地址池与 ip6tables」。读与写各成一处，改联动规则时不必翻整份配置文件。
 package container
 
+import "strings"
+
 // readDockerIPv6 读 daemon.json 里的 IPv6 相关字段。
 //
 // `enable-ipv6` 缺省时跟随 `ipv6`：Docker 自身的默认行为就是这样，面板不对
@@ -50,7 +52,7 @@ func writeDockerIPv6(merged map[string]any, in *DaemonConfig) {
 		delete(merged, `fixed-cidr-v6`)
 		delete(merged, `ip6tables`)
 	} else {
-		if in.FixedCIDRv6 != `` {
+		if strings.Compare(in.FixedCIDRv6, ``) != 0 {
 			merged[`fixed-cidr-v6`] = in.FixedCIDRv6
 		} else {
 			delete(merged, `fixed-cidr-v6`)

@@ -98,16 +98,16 @@ type ChangeAccessParams struct {
 func (e *mysqlExec) ChangeAccess(p ChangeAccessParams) error {
 	username, password := p.Username, p.Password
 	oldPermission, newPermission, database := p.OldPermission, p.NewPermission, p.Database
-	if username == `root` {
+	if strings.Compare(username, `root`) == 0 {
 		oldPermission = `%`
 		database = `*`
 		password = e.password
 	}
-	if newPermission != oldPermission {
+	if strings.Compare(newPermission, oldPermission) != 0 {
 		if err := e.DropUserByPermission(username, oldPermission); err != nil {
 			return err
 		}
-		if username == `root` {
+		if strings.Compare(username, `root`) == 0 {
 			return nil
 		}
 	}

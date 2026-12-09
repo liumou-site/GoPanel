@@ -33,7 +33,7 @@ func validatePolicyCreate(req *routedata.PolicyCreateRequest) error {
 	if err != nil {
 		return err
 	}
-	if from == `all` && to == `all` && strings.TrimSpace(req.FwMark) == `` {
+	if strings.Compare(from, `all`) == 0 && strings.Compare(to, `all`) == 0 && strings.Compare(strings.TrimSpace(req.FwMark), ``) == 0 {
 		return fmt.Errorf(`%w: 源地址、目标地址、防火墙标记至少填写一项`, ErrInvalidInput)
 	}
 	req.Family = normalizeFamily(req.Family)

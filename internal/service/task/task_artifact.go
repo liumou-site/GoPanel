@@ -4,6 +4,7 @@ package task
 
 import (
 	"os"
+	"strings"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
@@ -17,7 +18,7 @@ import (
 // 文件已被清理时保持 0，前端据此隐藏下载入口。
 func fillArtifactExpiry(rows ...*taskdata.Task) {
 	for _, m := range rows {
-		if m == nil || m.ArtifactPath == `` {
+		if m == nil || strings.Compare(m.ArtifactPath, ``) == 0 {
 			continue
 		}
 		if expires := imageexport.ExpiresAt(m.ArtifactPath); !expires.IsZero() {
@@ -28,7 +29,7 @@ func fillArtifactExpiry(rows ...*taskdata.Task) {
 
 // removeArtifact 删除任务产物（不存在不算错误）。
 func removeArtifact(m *taskdata.Task) {
-	if m == nil || m.ArtifactPath == `` {
+	if m == nil || strings.Compare(m.ArtifactPath, ``) == 0 {
 		return
 	}
 	if !imageexport.Contains(m.ArtifactPath) {

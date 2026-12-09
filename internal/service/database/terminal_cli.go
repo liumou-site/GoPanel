@@ -31,7 +31,7 @@ var hostCliCandidates = map[string][]string{
 // hostCliPath 返回宿主机上可用的客户端路径（探测不到返回空）。
 func hostCliPath(dbType string) string {
 	for _, p := range hostCliCandidates[dbType] {
-		if gcsexec.LookPath(p) != `` {
+		if strings.Compare(gcsexec.LookPath(p), ``) != 0 {
 			return gcsexec.LookPath(p)
 		}
 	}
@@ -51,11 +51,11 @@ type hostConn struct {
 // applyHostCli 为宿主机 PTY 通道填充客户端启动参数（客户端缺失时留空 = 只给 Shell）。
 func applyHostCli(p *terminalParams, item *database.Database, dbType, pass string) {
 	cli := hostCliPath(dbType)
-	if cli == `` {
+	if strings.Compare(cli, ``) == 0 {
 		return
 	}
 	host := item.Address
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		host = `127.0.0.1`
 	}
 	port := item.Port
@@ -83,16 +83,16 @@ func applyHostCliArgs(p *terminalParams, c hostConn) {
 	switch c.dbType {
 	case database.TypeMySQL:
 		args := mysqlConnArgs(c.host, c.port, c.user)
-		if c.initial != `` {
+		if strings.Compare(c.initial, ``) != 0 {
 			args = append(args, c.initial)
 		}
 		p.CliArgs = args
-		if c.pass != `` {
+		if strings.Compare(c.pass, ``) != 0 {
 			p.CliEnv = []string{`MYSQL_PWD=` + c.pass}
 		}
 	case database.TypePostgresql:
 		args := []string{`-h`, c.host, `-p`, fmt.Sprintf(`%d`, c.port), `-U`, c.user}
-		if c.initial != `` {
+		if strings.Compare(c.initial, ``) != 0 {
 			args = append(args, `-d`, c.initial)
 		}
 		p.CliArgs = args
@@ -104,14 +104,14 @@ func applyHostCliArgs(p *terminalParams, c hostConn) {
 		}
 	case database.TypeRedis:
 		p.CliArgs = []string{`-h`, c.host, `-p`, fmt.Sprintf(`%d`, c.port)}
-		if c.pass != `` {
+		if strings.Compare(c.pass, ``) != 0 {
 			p.CliEnv = []string{`REDISCLI_AUTH=` + c.pass}
 		}
 	case database.TypeMongodb:
 		// 认证交给临时 .mongorc.js（mongosh 启动即执行），argv 只带地址与账号：
 		// --password 后面跟空值会让 mongosh 停在密码提示上，索性不给这个参数
 		args := []string{`--host`, c.host, `--port`, fmt.Sprintf(`%d`, c.port)}
-		if c.user != `` {
+		if strings.Compare(c.user, ``) != 0 {
 			args = append(args, `--username`, c.user,
 				`--authenticationDatabase`, authDatabase(c.initial))
 			p.CliFile = mongoRCFile(c.user, c.pass, authDatabase(c.initial))
@@ -123,7 +123,7 @@ func applyHostCliArgs(p *terminalParams, c hostConn) {
 
 // authDatabase MongoDB 认证库（初始库为空时退 admin）。
 func authDatabase(initial string) string {
-	if strings.TrimSpace(initial) == `` {
+	if strings.Compare(strings.TrimSpace(initial), ``) == 0 {
 		return `admin`
 	}
 	return initial
@@ -132,7 +132,7 @@ func authDatabase(initial string) string {
 // pgPassFile 生成 PG 密钥文件内容（*.pgpass 的 5 段格式，密码内的 : 与 \ 需转义）。
 // 返回的 Path 为空表示「路径待定」（容器内需先探明 HOME）。
 func pgPassFile(c pgConn) *cliConfigFile {
-	if c.pass == `` {
+	if strings.Compare(c.pass, ``) == 0 {
 		return nil
 	}
 	esc := func(v string) string {
@@ -140,7 +140,7 @@ func pgPassFile(c pgConn) *cliConfigFile {
 		return strings.ReplaceAll(v, `:`, `\:`)
 	}
 	dbName := c.db
-	if strings.TrimSpace(dbName) == `` {
+	if strings.Compare(strings.TrimSpace(dbName), ``) == 0 {
 		dbName = `postgres`
 	}
 	line := strings.Join([]string{esc(c.host), fmt.Sprintf(`%d`, c.port), esc(dbName), esc(c.user), esc(c.pass)}, `:`) + "\n"

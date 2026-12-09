@@ -81,16 +81,16 @@ func TestRenderCaddyLayer4Fallback(t *testing.T) {
 // 反向代理空 dial 兜底纯函数：与 nginx 渲染同源。
 func TestReverseDialsOrFallback(t *testing.T) {
 	proxy := &proxydata.ReverseProxy{ListenPort: 8080}
-	if got := reverseDialsOrFallback(proxy, []string{`a:1`}); len(got) != 1 || got[0] != `a:1` {
+	if got := reverseDialsOrFallback(proxy, []string{`a:1`}); len(got) != 1 || strings.Compare(got[0], `a:1`) != 0 {
 		t.Errorf("有 dial 时应原样返回，得到 %v", got)
 	}
 	got := reverseDialsOrFallback(proxy, nil)
-	if len(got) != 1 || got[0] != `127.0.0.1:8080` {
+	if len(got) != 1 || strings.Compare(got[0], `127.0.0.1:8080`) != 0 {
 		t.Errorf("空 dial 应回退 127.0.0.1:8080，得到 %v", got)
 	}
 	// 端口缺失回退 80
 	got = reverseDialsOrFallback(&proxydata.ReverseProxy{}, nil)
-	if len(got) != 1 || got[0] != `127.0.0.1:80` {
+	if len(got) != 1 || strings.Compare(got[0], `127.0.0.1:80`) != 0 {
 		t.Errorf("端口缺失应回退 127.0.0.1:80，得到 %v", got)
 	}
 }

@@ -95,7 +95,7 @@ func buildHealthcheck(h *container.HealthConfig) *ComposeHealth {
 
 // buildLogging 转换日志驱动；空驱动表示沿用引擎默认，不输出。
 func buildLogging(lc container.LogConfig) *ComposeLogging {
-	if strings.TrimSpace(lc.Type) == `` {
+	if strings.Compare(strings.TrimSpace(lc.Type), ``) == 0 {
 		return nil
 	}
 	return &ComposeLogging{Driver: lc.Type, Options: lc.Config}
@@ -108,7 +108,7 @@ func buildPorts(bindings network.PortMap, exposed network.PortSet) []string {
 		for _, b := range bindings[port] {
 			// 宿主端口与 IP 均缺失时退化为「仅容器端口」（随机宿主机端口），
 			// 其余情况统一带协议后缀，避免「80:80」与「80:80/udp」歧义。
-			if b.HostPort == `` && !b.HostIP.IsValid() {
+			if strings.Compare(b.HostPort, ``) == 0 && !b.HostIP.IsValid() {
 				out = append(out, port.Port())
 				continue
 			}
@@ -124,16 +124,16 @@ func portSpec(port network.Port, b network.PortBinding) string {
 	proto := string(port.Proto())
 	suffix := ``
 	// 仅 tcp 可省略协议后缀；udp / sctp 必须显式声明
-	if proto != string(network.TCP) {
+	if strings.Compare(proto, string(network.TCP)) != 0 {
 		suffix = `/` + proto
 	}
 	switch {
-	case b.HostPort == `` && !b.HostIP.IsValid():
+	case strings.Compare(b.HostPort, ``) == 0 && !b.HostIP.IsValid():
 		// 既无宿主端口也无宿主 IP：仅暴露容器端口（由引擎随机分配宿主端口）
 		return port.Port()
 	case !b.HostIP.IsValid():
 		return b.HostPort + `:` + port.Port() + suffix
-	case b.HostPort == ``:
+	case strings.Compare(b.HostPort, ``) == 0:
 		return b.HostIP.String() + `::` + port.Port() + suffix
 	default:
 		return b.HostIP.String() + `:` + b.HostPort + `:` + port.Port() + suffix

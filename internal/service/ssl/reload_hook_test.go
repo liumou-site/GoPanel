@@ -3,6 +3,7 @@ package ssl
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
@@ -51,7 +52,7 @@ func TestReloadHookInvokedOnRenew(t *testing.T) {
 	if _, err := svc.RenewACME(context.Background(), row.Uuid, nil); err != nil {
 		t.Fatalf(`同步续期失败: %v`, err)
 	}
-	if len(called) != 1 || called[0] != row.Uuid {
+	if len(called) != 1 || strings.Compare(called[0], row.Uuid) != 0 {
 		t.Fatalf(`同步续期后应调用一次重载钩子（证书 %s），得到 %v`, row.Uuid, called)
 	}
 
@@ -60,10 +61,10 @@ func TestReloadHookInvokedOnRenew(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`创建续期任务失败: %v`, err)
 	}
-	if m := waitTask(t, taskID); m.Status != taskdata.StatusSuccess {
+	if m := waitTask(t, taskID); strings.Compare(m.Status, taskdata.StatusSuccess) != 0 {
 		t.Fatalf(`续期任务应成功: %s / %s`, m.Status, m.ErrorMsg)
 	}
-	if len(called) != 2 || called[1] != row.Uuid {
+	if len(called) != 2 || strings.Compare(called[1], row.Uuid) != 0 {
 		t.Fatalf(`任务化续期后应再调用一次重载钩子，得到 %v`, called)
 	}
 
@@ -77,7 +78,7 @@ func TestReloadHookInvokedOnRenew(t *testing.T) {
 	if _, err := svc.Renew(internalView.Uuid, nil); err != nil {
 		t.Fatalf(`私有证书续期失败: %v`, err)
 	}
-	if len(called) != 3 || called[2] != internalView.Uuid {
+	if len(called) != 3 || strings.Compare(called[2], internalView.Uuid) != 0 {
 		t.Fatalf(`私有证书续期后应再调用一次重载钩子，得到 %v`, called)
 	}
 

@@ -114,7 +114,7 @@ func checkLink(opt Options, prior []desktopdata.Check) desktopdata.Check {
 	check.Status = checkStatusFail
 	check.Message = `画面链路不通：` + outcome.reason
 	check.Hint = outcome.hint
-	if check.Hint == `` {
+	if strings.Compare(check.Hint, ``) == 0 {
 		check.Hint = linkHint(opt)
 	}
 	return check
@@ -122,13 +122,13 @@ func checkLink(opt Options, prior []desktopdata.Check) desktopdata.Check {
 
 // linkUnverified 判断前四项里是否已有一项让「真实握手」失去意义。
 func linkUnverified(prior []desktopdata.Check) (string, bool) {
-	if check := checkOf(prior, `guacd`); check == nil || check.Status != checkStatusOK {
+	if check := checkOf(prior, `guacd`); check == nil || strings.Compare(check.Status, checkStatusOK) != 0 {
 		return `远程桌面网关不可用，画面链路未验证`, true
 	}
-	if check := checkOf(prior, `vnc`); check == nil || check.Status == checkStatusFail {
+	if check := checkOf(prior, `vnc`); check == nil || strings.Compare(check.Status, checkStatusFail) == 0 {
 		return `采集端不可用，画面链路未验证`, true
 	}
-	if check := checkOf(prior, `vnc`); check != nil && check.Status == checkStatusWarn {
+	if check := checkOf(prior, `vnc`); check != nil && strings.Compare(check.Status, checkStatusWarn) == 0 {
 		return `采集端尚未监听（连接时由面板拉起），画面链路未验证`, true
 	}
 	return ``, false
@@ -137,7 +137,7 @@ func linkUnverified(prior []desktopdata.Check) (string, bool) {
 // checkOf 按 key 取前四项里的一项（取不到返回 nil）。
 func checkOf(checks []desktopdata.Check, key string) *desktopdata.Check {
 	for i := range checks {
-		if checks[i].Key == key {
+		if strings.Compare(checks[i].Key, key) == 0 {
 			return &checks[i]
 		}
 	}
@@ -228,7 +228,7 @@ func diagnoseLinkFailure(opt Options, reason string) linkOutcome {
 // 起了桥接网络的 guacd，一切都"正常"，只有画面出不来。
 func linkHint(opt Options) string {
 	target := opt.guacdVNCAddr()
-	if hostIsLoopback(target) && opt.vncBindHost() == `` {
+	if hostIsLoopback(target) && strings.Compare(opt.vncBindHost(), ``) == 0 {
 		return `guacd 若跑在 docker 容器里，容器内的 127.0.0.1 指向容器自身：` +
 			`用 --network host 重跑 guacd，或把 [desktop] vnc_addr_for_guacd 设为容器可达的宿主地址` +
 			`（如 172.17.0.1:5900；Kylin/Podman 常为 10.88.0.1:5900）后重启面板，` +

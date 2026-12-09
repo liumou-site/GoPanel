@@ -38,7 +38,7 @@ func (s *Service) Restart(action string) error {
 // firstNonEmpty 返回首个非空字符串
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
-		if strings.TrimSpace(v) != `` {
+		if strings.Compare(strings.TrimSpace(v), ``) != 0 {
 			return strings.TrimSpace(v)
 		}
 	}

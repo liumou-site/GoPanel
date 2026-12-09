@@ -7,6 +7,7 @@ package bastion
 
 import (
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -23,7 +24,7 @@ func NewSessionRegistry() *SessionRegistry {
 
 // Add 注册会话（同号覆盖）。
 func (r *SessionRegistry) Add(s *LiveSession) {
-	if s == nil || s.SessionID == `` {
+	if s == nil || strings.Compare(s.SessionID, ``) == 0 {
 		return
 	}
 	r.mu.Lock()

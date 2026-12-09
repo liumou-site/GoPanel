@@ -2,6 +2,7 @@ package systemcheck
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -23,7 +24,7 @@ func fakeProbe(mounts []mountEntry) *probe {
 // withFstab 让 probe 返回指定 fstab 内容。
 func withFstab(p *probe, text string) *probe {
 	p.ReadFile = func(path string) (string, error) {
-		if path == `/etc/fstab` {
+		if strings.Compare(path, `/etc/fstab`) == 0 {
 			return text, nil
 		}
 		return ``, errors.New(`not found`)
@@ -35,7 +36,7 @@ func withFstab(p *probe, text string) *probe {
 func withPVE(p *probe) *probe {
 	inner := p.ReadFile
 	p.ReadFile = func(path string) (string, error) {
-		if path == `/etc/pve/.version` {
+		if strings.Compare(path, `/etc/pve/.version`) == 0 {
 			return `8.2.2`, nil
 		}
 		if inner != nil {
@@ -56,10 +57,10 @@ broken line
 	if len(entries) != 2 {
 		t.Fatalf(`期望解析出 2 条有效挂载项，实际 %d`, len(entries))
 	}
-	if entries[0].Spec != `UUID=abc-123` || entries[0].Mount != `/` || entries[0].Line != 2 {
+	if strings.Compare(entries[0].Spec, `UUID=abc-123`) != 0 || strings.Compare(entries[0].Mount, `/`) != 0 || entries[0].Line != 2 {
 		t.Fatalf(`第一条解析错误: %+v`, entries[0])
 	}
-	if entries[1].Options != `defaults,noatime` || entries[1].Line != 3 {
+	if strings.Compare(entries[1].Options, `defaults,noatime`) != 0 || entries[1].Line != 3 {
 		t.Fatalf(`第二条解析错误: %+v`, entries[1])
 	}
 }
@@ -72,7 +73,7 @@ func TestNormalizeMount(t *testing.T) {
 		`//data//`: `/data`,
 	}
 	for in, want := range cases {
-		if got := normalizeMount(in); got != want {
+		if got := normalizeMount(in); strings.Compare(got, want) != 0 {
 			t.Fatalf(`normalizeMount(%q) = %q，期望 %q`, in, got, want)
 		}
 	}
@@ -88,10 +89,10 @@ func TestCheckFstabReportsMissingEntry(t *testing.T) {
 	items := checkFstab(p)
 	var found bool
 	for _, item := range items {
-		if item.Target == `/data` && item.Level == LevelWarning {
+		if strings.Compare(item.Target, `/data`) == 0 && strings.Compare(item.Level, LevelWarning) == 0 {
 			found = true
 		}
-		if item.Target == `/run` {
+		if strings.Compare(item.Target, `/run`) == 0 {
 			t.Fatalf(`tmpfs 不应参与挂载持久化判定: %+v`, item)
 		}
 	}
@@ -107,7 +108,7 @@ func TestCheckFstabMatchesByDevice(t *testing.T) {
 	}), `/dev/vdb1 /data xfs defaults 0 2
 `)
 	for _, item := range checkFstab(p) {
-		if item.Level != LevelOK {
+		if strings.Compare(item.Level, LevelOK) != 0 {
 			t.Fatalf(`设备已声明却报问题: %+v`, item)
 		}
 	}
@@ -122,7 +123,7 @@ func TestCheckFstabReportsStaleEntry(t *testing.T) {
 	items := checkFstab(p)
 	var stale bool
 	for _, item := range items {
-		if item.Target == `/backup` && item.Level == LevelWarning {
+		if strings.Compare(item.Target, `/backup`) == 0 && strings.Compare(item.Level, LevelWarning) == 0 {
 			stale = true
 		}
 	}
@@ -138,7 +139,7 @@ func TestCheckFstabNoautoIgnored(t *testing.T) {
 /dev/sdc1 /mnt/usb ext4 noauto 0 0
 `)
 	for _, item := range checkFstab(p) {
-		if item.Target == `/mnt/usb` {
+		if strings.Compare(item.Target, `/mnt/usb`) == 0 {
 			t.Fatalf(`noauto 条目不应告警: %+v`, item)
 		}
 	}
@@ -148,7 +149,7 @@ func TestCheckFstabMissingFile(t *testing.T) {
 	p := fakeProbe([]mountEntry{{Device: `/dev/vda1`, Source: `/dev/vda1`, Path: `/`, FSType: `ext4`}})
 	p.ReadFile = func(string) (string, error) { return ``, errors.New(`no such file`) }
 	items := checkFstab(p)
-	if len(items) != 1 || items[0].Level != LevelWarning {
+	if len(items) != 1 || strings.Compare(items[0].Level, LevelWarning) != 0 {
 		t.Fatalf(`缺少 fstab 时应报 warning，实际 %+v`, items)
 	}
 }
@@ -164,13 +165,13 @@ func TestCheckFstabSkipsPVEClusterMounts(t *testing.T) {
 `))
 	items := checkFstab(p)
 	for _, item := range items {
-		if item.Target == `/etc/pve` || item.Target == `/var/lib/lxcfs` {
+		if strings.Compare(item.Target, `/etc/pve`) == 0 || strings.Compare(item.Target, `/var/lib/lxcfs`) == 0 {
 			t.Fatalf(`PVE 服务托管的挂载不应要求写 fstab: %+v`, item)
 		}
 	}
 	var vzReported bool
 	for _, item := range items {
-		if item.Target == `/var/lib/vz` {
+		if strings.Compare(item.Target, `/var/lib/vz`) == 0 {
 			vzReported = true
 		}
 	}
@@ -188,7 +189,7 @@ func TestCheckFstabKeepsUserFuseMount(t *testing.T) {
 `)
 	var found bool
 	for _, item := range checkFstab(p) {
-		if item.Target == `/mnt/rclone` {
+		if strings.Compare(item.Target, `/mnt/rclone`) == 0 {
 			found = true
 		}
 	}

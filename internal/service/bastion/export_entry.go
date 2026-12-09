@@ -50,7 +50,7 @@ func newExportEntry(row *bastiondata.Host, opts *ExportOptions) *exportEntry {
 
 // loadCredentials 按勾选解密凭据；解密失败时降级为「不导出凭据」并给出告警
 func (e *exportEntry) loadCredentials(row *bastiondata.Host, opts *ExportOptions) {
-	if opts.IncludePassword && row.Password != `` {
+	if opts.IncludePassword && strings.Compare(row.Password, ``) != 0 {
 		pwd, err := DecryptCredential(row.Password)
 		if err != nil {
 			e.Warnings = append(e.Warnings, e.Name+`：密码解密失败，已跳过导出该条凭据`)
@@ -58,7 +58,7 @@ func (e *exportEntry) loadCredentials(row *bastiondata.Host, opts *ExportOptions
 			e.Password = pwd
 		}
 	}
-	if opts.IncludePrivateKey && row.PrivateKey != `` {
+	if opts.IncludePrivateKey && strings.Compare(row.PrivateKey, ``) != 0 {
 		key, err := DecryptCredential(row.PrivateKey)
 		if err != nil {
 			e.Warnings = append(e.Warnings, e.Name+`：私钥解密失败，已跳过导出该条凭据`)
@@ -66,7 +66,7 @@ func (e *exportEntry) loadCredentials(row *bastiondata.Host, opts *ExportOptions
 			e.PrivateKey = key
 		}
 	}
-	if opts.IncludePassphrase && row.Passphrase != `` {
+	if opts.IncludePassphrase && strings.Compare(row.Passphrase, ``) != 0 {
 		pass, err := DecryptCredential(row.Passphrase)
 		if err != nil {
 			e.Warnings = append(e.Warnings, e.Name+`：私钥口令解密失败，已跳过导出该条凭据`)
@@ -74,7 +74,7 @@ func (e *exportEntry) loadCredentials(row *bastiondata.Host, opts *ExportOptions
 			e.Passphrase = pass
 		}
 	}
-	if e.Password == `` && e.PrivateKey == `` {
+	if strings.Compare(e.Password, ``) == 0 && strings.Compare(e.PrivateKey, ``) == 0 {
 		e.Warnings = append(e.Warnings, e.Name+`：面板中未保存凭据，导出内容不含登录凭据`)
 	}
 }
@@ -89,25 +89,25 @@ func (e *exportEntry) writeSSHConfig(buf *strings.Builder) {
 	if e.Port > 0 {
 		buf.WriteString(`    Port ` + strconv.Itoa(e.Port) + "\n")
 	}
-	if e.Username != `` {
+	if strings.Compare(e.Username, ``) != 0 {
 		buf.WriteString(`    User ` + e.Username + "\n")
 	}
-	if e.Password != `` {
+	if strings.Compare(e.Password, ``) != 0 {
 		// ssh 命令行客户端无密码字段，此处写注释，供 sshpass 等工具或人工转换使用
 		buf.WriteString(`    # Password ` + e.Password + "\n")
 	}
-	if e.privateKeyPath != `` {
+	if strings.Compare(e.privateKeyPath, ``) != 0 {
 		// 私钥单独成文件，配置块内仅写路径，保持 ssh_config 合法
 		buf.WriteString(`    IdentityFile ` + e.privateKeyPath + "\n")
 	}
-	if e.Passphrase != `` {
+	if strings.Compare(e.Passphrase, ``) != 0 {
 		// 私钥口令同样不是 ssh_config 字段，写注释提示人工确认
 		buf.WriteString(`    # Passphrase ` + e.Passphrase + "\n")
 	}
-	if e.Group != `` {
+	if strings.Compare(e.Group, ``) != 0 {
 		buf.WriteString(`    # Group ` + e.Group + "\n")
 	}
-	if e.Remark != `` {
+	if strings.Compare(e.Remark, ``) != 0 {
 		buf.WriteString(`    # Remark ` + e.Remark + "\n")
 	}
 }
@@ -117,16 +117,16 @@ func (e *exportEntry) writeSSHConfig(buf *strings.Builder) {
 // 备注可能含空格，因此放在最后并原样输出（再次导入时会被合并为一个字段）。
 func (e *exportEntry) inventoryLine() string {
 	fields := []string{exportAddressByHost(e.Host, e.Port)}
-	if e.Username != `` {
+	if strings.Compare(e.Username, ``) != 0 {
 		fields = append(fields, e.Username)
 	}
-	if e.Name != `` && e.Name != e.Host {
+	if strings.Compare(e.Name, ``) != 0 && strings.Compare(e.Name, e.Host) != 0 {
 		fields = append(fields, e.Name)
 	}
-	if e.Group != `` {
+	if strings.Compare(e.Group, ``) != 0 {
 		fields = append(fields, e.Group)
 	}
-	if e.Remark != `` {
+	if strings.Compare(e.Remark, ``) != 0 {
 		fields = append(fields, e.Remark)
 	}
 	return strings.Join(fields, ` `)
@@ -146,7 +146,7 @@ func exportAddress(row *bastiondata.Host) string {
 
 // exportDisplayName 导出用的主机名称（缺省回退地址）
 func exportDisplayName(row *bastiondata.Host) string {
-	if name := strings.TrimSpace(row.Name); name != `` {
+	if name := strings.TrimSpace(row.Name); strings.Compare(name, ``) != 0 {
 		return name
 	}
 	return strings.TrimSpace(row.Host)
@@ -167,7 +167,7 @@ func exportKeyFileName(name string) string {
 		}
 		return r
 	}, name)
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		key = `id_ed25519`
 	}
 	return `id_` + key

@@ -29,7 +29,7 @@ func TestPermissionHintText(t *testing.T) {
 	if got := permissionHintText(errors.New("no colon")); !strings.Contains(got, "CAP_NET_ADMIN") {
 		t.Errorf("无冒号应给通用提示，实际 %q", got)
 	}
-	if got := permissionHintText(errors.New("ctx: 缺少能力")); got != "缺少能力" {
+	if got := permissionHintText(errors.New("ctx: 缺少能力")); strings.Compare(got, "缺少能力") != 0 {
 		t.Errorf("应取冒号后说明，实际 %q", got)
 	}
 }

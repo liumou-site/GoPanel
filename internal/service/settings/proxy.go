@@ -57,7 +57,7 @@ func ProxyGet() settingsdata.ProxySettings {
 // loadProxySettings 从 KV 读取配置；无记录 / 解析失败回退默认值。
 func loadProxySettings() *settingsdata.ProxySettings {
 	raw, ok, err := kvrepo.New().GetValue(proxyKVType, proxyKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return defaultProxySettings()
 	}
 	cfg := defaultProxySettings()
@@ -72,7 +72,7 @@ func loadProxySettings() *settingsdata.ProxySettings {
 func ProxySave(enabled bool, raw string) (settingsdata.ProxySettings, error) {
 	addr := strings.TrimSpace(raw)
 	if enabled {
-		if addr == `` {
+		if strings.Compare(addr, ``) == 0 {
 			return settingsdata.ProxySettings{}, errors.New(`启用代理时必须填写代理地址`)
 		}
 		if _, err := httpx.ParseProxyURL(addr); err != nil {
@@ -102,13 +102,13 @@ func ProxySave(enabled bool, raw string) (settingsdata.ProxySettings, error) {
 // 留空则测已保存且启用的配置；都没有时报「未配置」。
 func ProxyTest(req *settingsdata.ProxyTestRequest) settingsdata.ProxyTestResult {
 	addr := strings.TrimSpace(req.Address)
-	if addr == `` {
+	if strings.Compare(addr, ``) == 0 {
 		if cfg := ProxyGet(); cfg.Enabled {
 			addr = strings.TrimSpace(cfg.Address)
 		}
 	}
 	result := settingsdata.ProxyTestResult{Proxy: addr}
-	if addr == `` {
+	if strings.Compare(addr, ``) == 0 {
 		result.Error = `未配置代理地址`
 		return result
 	}

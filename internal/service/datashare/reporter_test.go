@@ -94,21 +94,21 @@ func testApps() []statdata.ReportApp {
 func TestBuildPayload(t *testing.T) {
 	r := newTestReporter(testApps)
 	payload := r.buildPayload(`install-1234`, statdata.EventInstall)
-	if payload.InstallID != `install-1234` || payload.Event != statdata.EventInstall {
+	if strings.Compare(payload.InstallID, `install-1234`) != 0 || strings.Compare(payload.Event, statdata.EventInstall) != 0 {
 		t.Fatalf("载荷标识/事件不符: %+v", payload)
 	}
-	if payload.AppKey != DefaultAppKey {
+	if strings.Compare(payload.AppKey, DefaultAppKey) != 0 {
 		t.Fatalf("AppKey 应为 %s，实际 %s", DefaultAppKey, payload.AppKey)
 	}
 	// 运行时事实直接映射 runtime 包的值
-	if payload.OS != runtimeGOOS() || payload.Arch != runtimeGOARCH() {
+	if strings.Compare(payload.OS, runtimeGOOS()) != 0 || strings.Compare(payload.Arch, runtimeGOARCH()) != 0 {
 		t.Fatalf("os/arch 应映射 runtime 值: %+v", payload)
 	}
 	// 版本等构建期事实来自装配层注入的 buildInfo（测试进程未注入时为空，字段映射正确即可）
-	if payload.Version != buildInfo.Version || payload.Channel != buildInfo.Channel || payload.Package != buildInfo.Package {
+	if strings.Compare(payload.Version, buildInfo.Version) != 0 || strings.Compare(payload.Channel, buildInfo.Channel) != 0 || strings.Compare(payload.Package, buildInfo.Package) != 0 {
 		t.Fatalf("构建期事实应与注入的 buildInfo 一致: %+v vs %+v", payload, buildInfo)
 	}
-	if len(payload.Apps) != 2 || payload.Apps[0].Ident != `Redis` {
+	if len(payload.Apps) != 2 || strings.Compare(payload.Apps[0].Ident, `Redis`) != 0 {
 		t.Fatalf("应用清单应来自注入来源: %+v", payload.Apps)
 	}
 
@@ -140,14 +140,14 @@ func TestReportNowSuccess(t *testing.T) {
 	if !r.ReportNow(t.Context(), statdata.EventUpgrade) {
 		t.Fatalf("上报应成功")
 	}
-	if captured.body.InstallID != strings.Repeat(`a`, 32) || captured.body.Event != statdata.EventUpgrade {
+	if strings.Compare(captured.body.InstallID, strings.Repeat(`a`, 32)) != 0 || strings.Compare(captured.body.Event, statdata.EventUpgrade) != 0 {
 		t.Fatalf("到达统计端的载荷不符: %+v", captured.body)
 	}
 	if got := captured.header.Get(`User-Agent`); !strings.HasPrefix(got, `GoPanel/`) {
 		t.Fatalf("User-Agent 应为 GoPanel/ 前缀，实际 %q", got)
 	}
 	status := r.Status()
-	if status.LastReportAt == 0 || status.LastError != `` || !status.RankEnabled {
+	if status.LastReportAt == 0 || strings.Compare(status.LastError, ``) != 0 || !status.RankEnabled {
 		t.Fatalf("成功后状态应转好: %+v", status)
 	}
 }
@@ -171,7 +171,7 @@ func TestReportNowServerReject(t *testing.T) {
 		t.Fatal("统计端 500 时上报应判定失败")
 	}
 	status := r.Status()
-	if status.LastReportAt != 0 || status.LastError == `` {
+	if status.LastReportAt != 0 || strings.Compare(status.LastError, ``) == 0 {
 		t.Fatalf("失败后应留下错误状态: %+v", status)
 	}
 	if !strings.Contains(status.LastError, `500`) {
@@ -199,7 +199,7 @@ func TestReportNowConnFailure(t *testing.T) {
 	if r.ReportNow(t.Context(), statdata.EventHeartbeat) {
 		t.Fatal("连接失败应判定为未上报")
 	}
-	if status := r.Status(); status.LastError == `` {
+	if status := r.Status(); strings.Compare(status.LastError, ``) == 0 {
 		t.Fatalf("连接失败应留下错误状态: %+v", status)
 	}
 }

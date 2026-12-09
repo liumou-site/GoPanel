@@ -1,6 +1,9 @@
 package notify
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidLevel(t *testing.T) {
 	cases := []struct {
@@ -76,7 +79,7 @@ func TestNormalizeIsIdempotent(t *testing.T) {
 }
 
 func TestMessageTableName(t *testing.T) {
-	if got := (Message{}).TableName(); got != "panel_notify_message" {
+	if got := (Message{}).TableName(); strings.Compare(got, "panel_notify_message") != 0 {
 		t.Fatalf("TableName() = %q，期望 panel_notify_message", got)
 	}
 }

@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -14,7 +15,7 @@ func TestEnvDBDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
-	if cfg.DB.Database != "gopanel_db" {
+	if strings.Compare(cfg.DB.Database, "gopanel_db") != 0 {
 		t.Fatalf("GOPANEL_DB_DATABASE 未生效: %q", cfg.DB.Database)
 	}
 }
@@ -28,7 +29,7 @@ func TestEnvDBDatabaseSQLitePath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
-	if cfg.DB.Database != "/data/gopanel.db" {
+	if strings.Compare(cfg.DB.Database, "/data/gopanel.db") != 0 {
 		t.Fatalf("SQLite 数据文件未生效: %q", cfg.DB.Database)
 	}
 }
@@ -52,7 +53,7 @@ func TestEnvSysEnv(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
-	if cfg.Sys.Env != "dev" {
+	if strings.Compare(cfg.Sys.Env, "dev") != 0 {
 		t.Fatalf("GOPANEL_SYS_ENV 未生效: %q", cfg.Sys.Env)
 	}
 }
@@ -67,7 +68,7 @@ func TestEnvBaseURLToSiteURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
-	if cfg.Server.SiteURL != "https://panel.example.com" {
+	if strings.Compare(cfg.Server.SiteURL, "https://panel.example.com") != 0 {
 		t.Fatalf("GOPANEL_BASE_URL 未落到 server.site_url: %q", cfg.Server.SiteURL)
 	}
 	if cfg.Server.Port != 18080 {

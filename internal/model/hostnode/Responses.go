@@ -1,6 +1,8 @@
 // Responses.go 主机节点域的读操作响应体（出参）。
 package hostnode
 
+import "strings"
+
 // ApplyResult 接入申请受理结果（POST /api/agent/apply 响应）。
 type ApplyResult struct {
 	Uuid   string `json:"uuid"`   // 申请 ID（子节点凭它 + secret 轮询审批结果）
@@ -115,7 +117,7 @@ func NewView(m *HostNode) *View {
 		Arch:           m.Arch,
 		LastCheckAt:    m.LastCheckAt,
 		Remark:         m.Remark,
-		HasAPIKey:      m.ApiKey != ``,
+		HasAPIKey:      strings.Compare(m.ApiKey, ``) != 0,
 		LatestVersion:  m.LatestVersion,
 		Upgradable:     m.Upgradable,
 		UpgradeCheckAt: m.UpgradeCheckAt,

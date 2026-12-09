@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 )
 
 var (
@@ -72,7 +73,7 @@ func (s *failoverSpool) rewindRequest(req *http.Request) {
 	if s == nil || req.Body == nil {
 		return
 	}
-	if s.path != `` {
+	if strings.Compare(s.path, ``) != 0 {
 		req.Body = reopenBody(s.path)
 		req.GetBody = func() (io.ReadCloser, error) { return os.Open(s.path) }
 		req.ContentLength = s.fileSize
@@ -103,7 +104,7 @@ func (s *failoverSpool) close() {
 		return
 	}
 	s.closed = true
-	if s.path != `` {
+	if strings.Compare(s.path, ``) != 0 {
 		_ = os.Remove(s.path)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,11 +16,11 @@ import (
 // TestParseGithubMirrorList 纯文本逐行与 JSON 数组两种来源都支持。
 func TestParseGithubMirrorList(t *testing.T) {
 	plain := parseGithubMirrorList("# comment\n[github]\nhttps://a.example/\n\nhttps://b.example/\n")
-	if len(plain) != 2 || plain[0] != `https://a.example/` {
+	if len(plain) != 2 || strings.Compare(plain[0], `https://a.example/`) != 0 {
 		t.Errorf("纯文本解析错误: %v", plain)
 	}
 	jsonList := parseGithubMirrorList(`[{"url":"https://c.example/"},{"prefix":"https://d.example/"}]`)
-	if len(jsonList) != 2 || jsonList[0] != `https://c.example/` {
+	if len(jsonList) != 2 || strings.Compare(jsonList[0], `https://c.example/`) != 0 {
 		t.Errorf("JSON 对象数组解析错误: %v", jsonList)
 	}
 }
@@ -57,11 +58,11 @@ func TestGithubMirrorCache(t *testing.T) {
 	githubMirrorCache[key] = githubMirrorCacheEntry{Results: want, ProbedAt: time.Now(), TTL: time.Minute}
 	githubMirrorCacheMu.Unlock()
 	got := cachedGithubMirrors(key, time.Minute)
-	if len(got) != 1 || got[0].Prefix != want[0].Prefix {
+	if len(got) != 1 || strings.Compare(got[0].Prefix, want[0].Prefix) != 0 {
 		t.Fatalf("缓存命中失败: %v", got)
 	}
 	got[0].Prefix = `changed`
-	if cachedGithubMirrors(key, time.Minute)[0].Prefix != want[0].Prefix {
+	if strings.Compare(cachedGithubMirrors(key, time.Minute)[0].Prefix, want[0].Prefix) != 0 {
 		t.Fatal(`缓存应返回副本，避免被调用方改写`)
 	}
 	if cachedGithubMirrors(key, 0) != nil {

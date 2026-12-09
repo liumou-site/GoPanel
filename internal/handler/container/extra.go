@@ -64,7 +64,7 @@ func (h *Handler) ContainerStats(c *gin.Context) {
 // @Router /manager/container/container_size [get]
 func (h *Handler) ContainerSize(c *gin.Context) {
 	id := strings.TrimSpace(c.Query("id"))
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
@@ -83,7 +83,7 @@ func splitIDs(raw []string) []string {
 	for _, item := range raw {
 		for _, part := range strings.Split(item, `,`) {
 			part = strings.TrimSpace(part)
-			if part == `` || seen[part] {
+			if strings.Compare(part, ``) == 0 || seen[part] {
 				continue
 			}
 			seen[part] = true
@@ -110,7 +110,7 @@ func (h *Handler) TerminalTicket(c *gin.Context) {
 		return
 	}
 	container := strings.TrimSpace(req.Container)
-	if container == `` {
+	if strings.Compare(container, ``) == 0 {
 		response.BadRequest(c, "container 参数不能为空")
 		return
 	}

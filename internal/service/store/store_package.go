@@ -21,7 +21,7 @@ const storePackageMetaFile = `package.meta`
 // storePackageSelectFormat 按 types 声明顺序选择第一个本机可用的包格式。
 func storePackageSelectFormat(types []string) (string, error) {
 	for _, format := range types {
-		if gcsexec.LookPath(storePackageManager(format)) != `` {
+		if strings.Compare(gcsexec.LookPath(storePackageManager(format)), ``) != 0 {
 			return format, nil
 		}
 	}
@@ -39,7 +39,7 @@ func storePackageRequireRoot() error {
 
 // storePackageInstallArgs 本地安装包命令（不经 shell，参数数组直传）。
 func storePackageInstallArgs(format, file string) []string {
-	if format == PackageFormatRpm {
+	if strings.Compare(format, PackageFormatRpm) == 0 {
 		return []string{`rpm`, `-Uvh`, file}
 	}
 	return []string{`dpkg`, `-i`, file}
@@ -47,7 +47,7 @@ func storePackageInstallArgs(format, file string) []string {
 
 // storePackageUninstallArgs 卸载命令（保留包自带 unit 与配置文件）。
 func storePackageUninstallArgs(format, name string) []string {
-	if format == PackageFormatRpm {
+	if strings.Compare(format, PackageFormatRpm) == 0 {
 		return []string{`rpm`, `-e`, name}
 	}
 	return []string{`dpkg`, `-r`, name}
@@ -55,7 +55,7 @@ func storePackageUninstallArgs(format, name string) []string {
 
 // storePackageVersionArgs 版本查询命令。
 func storePackageVersionArgs(format, name string) []string {
-	if format == PackageFormatRpm {
+	if strings.Compare(format, PackageFormatRpm) == 0 {
 		return []string{`rpm`, `-q`, `--qf`, `%{VERSION}-%{RELEASE}`, name}
 	}
 	return []string{`dpkg-query`, `-W`, `-f=${Version}`, name}
@@ -81,7 +81,7 @@ func storePackageRun(ctx context.Context, r *tasksvc.Runner, argv []string) erro
 		return fmt.Errorf(`%s 失败: %s`, strings.Join(argv, ` `),
 			firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
 	}
-	if out := strings.TrimSpace(res.Output); out != `` && r != nil {
+	if out := strings.TrimSpace(res.Output); strings.Compare(out, ``) != 0 && r != nil {
 		for _, line := range splitStoreLogLines(out) {
 			r.Logf(`%s`, line)
 		}
@@ -126,10 +126,10 @@ func storePackageReadMeta(workDir string) *StorePackagePlan {
 // storePackageCurrentVersion 查询已安装包版本；查询失败返回空串（不阻断状态探测）。
 // 用 gcsexec 直连执行，调用方无需构造 Runner（状态探测常在 HTTP 请求线程）。
 func storePackageCurrentVersion(format, name string) string {
-	if format == `` || name == `` {
+	if strings.Compare(format, ``) == 0 || strings.Compare(name, ``) == 0 {
 		return ``
 	}
-	if gcsexec.LookPath(storePackageManager(format)) == `` {
+	if strings.Compare(gcsexec.LookPath(storePackageManager(format)), ``) == 0 {
 		return ``
 	}
 	argv := storePackageVersionArgs(format, name)

@@ -42,7 +42,7 @@ type registryAuthInfo struct {
 // 端点为空时按默认引擎处理，兼容尚未传入端点的旧调用方。
 func (s *Service) registryAuthForImageAt(endpoint, image string) (*registryAuthInfo, error) {
 	resolved := strings.TrimSpace(endpoint)
-	if resolved == `` {
+	if strings.Compare(resolved, ``) == 0 {
 		var err error
 		resolved, _, err = ResolveEndpoint()
 		if err != nil {
@@ -77,7 +77,7 @@ func registryHostForImage(image string) (string, bool) {
 	if !ok {
 		return ``, false
 	}
-	if ref.host == `` {
+	if strings.Compare(ref.host, ``) == 0 {
 		return dockerHubHost, true
 	}
 	return canonicalRegistryHost(ref.host), true
@@ -112,7 +112,7 @@ func canonicalRegistryHost(raw string) string {
 func registryHostMatches(registryURL, imageHost string) bool {
 	a := canonicalRegistryHost(registryURL)
 	b := canonicalRegistryHost(imageHost)
-	if a == b {
+	if strings.Compare(a, b) == 0 {
 		return true
 	}
 	if isDockerHubHost(a) && isDockerHubHost(b) {

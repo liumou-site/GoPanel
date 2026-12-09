@@ -19,17 +19,17 @@ const dialTimeout = 10 * time.Second
 func authMethods(cred *Credentials) ([]ssh.AuthMethod, error) {
 	switch cred.AuthType {
 	case `password`:
-		if cred.Password == `` {
+		if strings.Compare(cred.Password, ``) == 0 {
 			return nil, fmt.Errorf(`%w: 密码认证缺少密码`, ErrCredentialMissing)
 		}
 		return []ssh.AuthMethod{ssh.Password(cred.Password)}, nil
 	case `key`:
-		if cred.PrivateKey == `` {
+		if strings.Compare(cred.PrivateKey, ``) == 0 {
 			return nil, fmt.Errorf(`%w: 私钥认证缺少私钥`, ErrCredentialMissing)
 		}
 		var signer ssh.Signer
 		var err error
-		if cred.Passphrase != `` {
+		if strings.Compare(cred.Passphrase, ``) != 0 {
 			signer, err = ssh.ParsePrivateKeyWithPassphrase([]byte(cred.PrivateKey), []byte(cred.Passphrase))
 		} else {
 			signer, err = ssh.ParsePrivateKey([]byte(cred.PrivateKey))
@@ -58,7 +58,7 @@ func sshClientConfig(cred *Credentials) (*ssh.ClientConfig, error) {
 		return nil, err
 	}
 	user := cred.Username
-	if user == `` {
+	if strings.Compare(user, ``) == 0 {
 		user = `root`
 	}
 	return &ssh.ClientConfig{
@@ -120,7 +120,7 @@ func CheckConnectivity(cred *Credentials) (*CheckResult, error) {
 		return nil, fmt.Errorf(`%w: 执行探活命令失败: %v`, ErrDialFailed, runErr)
 	}
 	message := strings.TrimSpace(string(out))
-	if message == `` {
+	if strings.Compare(message, ``) == 0 {
 		message = `连接成功`
 	}
 	return &CheckResult{Status: `online`, Message: message}, nil

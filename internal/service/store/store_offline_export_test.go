@@ -16,25 +16,25 @@ import (
 // TestStoreExportBaseName 导出文件名公共段：净化非法字符并按规范拼接
 func TestStoreExportBaseName(t *testing.T) {
 	base := storeExportBaseName(`nginx-app`, `1.2.3`)
-	if base != `gopanel-nginx-app-1.2.3-`+HostArch() {
+	if strings.Compare(base, `gopanel-nginx-app-1.2.3-`+HostArch()) != 0 {
 		t.Fatalf(`基础文件名不符预期: %s`, base)
 	}
 	// 版本号里的 + 与空格折叠为 _，首尾符号修剪
 	dirty := storeExportBaseName(`my.app`, `1.0.0+build 2`)
-	if dirty != `gopanel-my.app-1.0.0_build_2-`+HostArch() {
+	if strings.Compare(dirty, `gopanel-my.app-1.0.0_build_2-`+HostArch()) != 0 {
 		t.Fatalf(`非法字符未净化: %s`, dirty)
 	}
 	if strings.ContainsAny(dirty, `+ `) {
 		t.Fatalf(`文件名含非法字符: %s`, dirty)
 	}
 	// 单文件组合包的规范后缀与包内条目名（与离线归档落盘规范一致）
-	if storeExportPackageName(base) != base+`-offline.tar.gz` {
+	if strings.Compare(storeExportPackageName(base), base+`-offline.tar.gz`) != 0 {
 		t.Fatalf(`组合包文件名不符预期: %s`, storeExportPackageName(base))
 	}
-	if storeExportArchiveEntryName(StoreTypeDocker) != storeOfflineDockerArchiveGzName {
+	if strings.Compare(storeExportArchiveEntryName(StoreTypeDocker), storeOfflineDockerArchiveGzName) != 0 {
 		t.Fatalf(`docker 包内条目名不符预期: %s`, storeExportArchiveEntryName(StoreTypeDocker))
 	}
-	if storeExportArchiveEntryName(StoreTypeBinary) != storeOfflineBinaryArchiveName {
+	if strings.Compare(storeExportArchiveEntryName(StoreTypeBinary), storeOfflineBinaryArchiveName) != 0 {
 		t.Fatalf(`binary 包内条目名不符预期: %s`, storeExportArchiveEntryName(StoreTypeBinary))
 	}
 }
@@ -88,26 +88,26 @@ arch = ["amd64", "arm64", "riscv64"]
 		workDir: workDir,
 	}
 	exported := s.exportSpec(src)
-	if got := strings.Join(exported.Arch, `,`); got != HostArch() {
+	if got := strings.Join(exported.Arch, `,`); strings.Compare(got, HostArch()) != 0 {
 		t.Errorf(`导出架构应仅保留当前宿主机架构（%s），实际：%s`, HostArch(), got)
 	}
-	if got := strings.Join(exported.Types, `,`); got != `docker` {
+	if got := strings.Join(exported.Types, `,`); strings.Compare(got, `docker`) != 0 {
 		t.Errorf(`导出类型应单一化，实际：%s`, got)
 	}
-	if exported.Version != `2.1.0` {
+	if strings.Compare(exported.Version, `2.1.0`) != 0 {
 		t.Errorf(`导出版本应取实际安装版本，实际：%s`, exported.Version)
 	}
-	if exported.Channels[0].Image != `registry.example.com/demo:1.27` {
+	if strings.Compare(exported.Channels[0].Image, `registry.example.com/demo:1.27`) != 0 {
 		t.Errorf(`渠道镜像应固化为 .env 渲染值，实际：%s`, exported.Channels[0].Image)
 	}
 	for _, opt := range exported.Options {
 		switch opt.Key {
 		case `TAG`:
-			if opt.Default != `1.27` {
+			if strings.Compare(opt.Default, `1.27`) != 0 {
 				t.Errorf(`镜像参数 TAG 应固化为实际值 1.27，实际：%v`, opt.Default)
 			}
 		case `OTHER`:
-			if opt.Default != `orig` {
+			if strings.Compare(opt.Default, `orig`) != 0 {
 				t.Errorf(`非镜像参数 OTHER 应保持应用描述默认值，实际：%v`, opt.Default)
 			}
 		}
@@ -121,10 +121,10 @@ arch = ["amd64", "arm64", "riscv64"]
 	if err != nil {
 		t.Fatalf(`导出描述无法解析（%v）\n%s`, err, string(out))
 	}
-	if got := strings.Join(re.Arch, `,`); got != HostArch() {
+	if got := strings.Join(re.Arch, `,`); strings.Compare(got, HostArch()) != 0 {
 		t.Errorf(`回读架构不符预期: %s`, got)
 	}
-	if re.Channels[0].Image != `registry.example.com/demo:1.27` {
+	if strings.Compare(re.Channels[0].Image, `registry.example.com/demo:1.27`) != 0 {
 		t.Errorf(`回读渠道镜像不符预期: %s`, re.Channels[0].Image)
 	}
 }
@@ -158,10 +158,10 @@ ExecStart=/usr/local/bin/demo
 
 	// binary 形态导出：compose 必须丢弃，[binary] 保留
 	binExported := s.exportSpec(&storeExportSource{spec: spec, typ: StoreTypeBinary, version: `2.0.0`})
-	if binExported.Compose != `` {
+	if strings.Compare(binExported.Compose, ``) != 0 {
 		t.Errorf(`binary 导出应丢弃 compose 模板，实际仍携带`)
 	}
-	if binExported.Binary == nil || binExported.Binary.BinaryPath != `demo` {
+	if binExported.Binary == nil || strings.Compare(binExported.Binary.BinaryPath, `demo`) != 0 {
 		t.Errorf(`binary 导出应保留 [binary] 段: %+v`, binExported.Binary)
 	}
 	binOut, err := binExported.MarshalTOML()
@@ -170,7 +170,7 @@ ExecStart=/usr/local/bin/demo
 	}
 	if re, err := ParseStoreApp(binOut); err != nil {
 		t.Fatalf(`binary 导出配置无法解析（%v）\n%s`, err, string(binOut))
-	} else if re.Type != `binary` {
+	} else if strings.Compare(re.Type, `binary`) != 0 {
 		t.Errorf(`回读类型不符预期: %s`, re.Type)
 	}
 
@@ -179,7 +179,7 @@ ExecStart=/usr/local/bin/demo
 	if dockerExported.Binary != nil {
 		t.Errorf(`docker 导出应丢弃 [binary] 段，实际仍携带: %+v`, dockerExported.Binary)
 	}
-	if dockerExported.Compose == `` {
+	if strings.Compare(dockerExported.Compose, ``) == 0 {
 		t.Errorf(`docker 导出应保留 compose 模板`)
 	}
 	dockerOut, err := dockerExported.MarshalTOML()
@@ -188,7 +188,7 @@ ExecStart=/usr/local/bin/demo
 	}
 	if re, err := ParseStoreApp(dockerOut); err != nil {
 		t.Fatalf(`docker 导出配置无法解析（%v）\n%s`, err, string(dockerOut))
-	} else if re.Type != `docker` {
+	} else if strings.Compare(re.Type, `docker`) != 0 {
 		t.Errorf(`回读类型不符预期: %s`, re.Type)
 	}
 }
@@ -210,7 +210,7 @@ func TestStoreImageTemplateKeys(t *testing.T) {
 
 // TestStoreExportTarWorkDir 工作目录打包：排除变量文件、保留相对路径与权限
 func TestStoreExportTarWorkDir(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
 		t.Skip("Windows 无可执行权限位语义（目标环境 Linux），Windows 下跳过")
 	}
 	workDir := t.TempDir()
@@ -244,7 +244,7 @@ func TestStoreExportTarWorkDir(t *testing.T) {
 	for _, want := range []string{`bin`, `bin/demo`, `README.md`, `bin/sub`, `bin/sub/nested`} {
 		found := false
 		for _, e := range entries {
-			if e == want {
+			if strings.Compare(e, want) == 0 {
 				found = true
 				break
 			}
@@ -255,7 +255,7 @@ func TestStoreExportTarWorkDir(t *testing.T) {
 	}
 	for _, banned := range []string{`.env`, `.env.example`} {
 		for _, e := range entries {
-			if e == banned {
+			if strings.Compare(e, banned) == 0 {
 				t.Errorf(`变量文件不应进入导出归档：%s`, e)
 			}
 		}
@@ -344,7 +344,7 @@ default = true
 	exported := (&StoreService{}).exportSpec(&storeExportSource{
 		spec: spec, typ: StoreTypeDocker, version: `1.4.2`, workDir: workDir,
 	})
-	if got := exported.Channels[0].Image; got != `registry.example.com/demo:1.4.2` {
+	if got := exported.Channels[0].Image; strings.Compare(got, `registry.example.com/demo:1.4.2`) != 0 {
 		t.Fatalf(`缺 STORE_IMAGE_TAG 时应按 CHANNEL_IMAGE 的 tag 补齐，实际：%s`, got)
 	}
 }

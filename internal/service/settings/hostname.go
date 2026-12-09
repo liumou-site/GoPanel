@@ -32,7 +32,7 @@ func HostnameGet() *settingsdata.HostnameInfo {
 		Static:    staticName,
 		Transient: transient,
 		Pretty:    hostnamePretty(),
-		Applied:   staticName != `` && strings.EqualFold(staticName, transient),
+		Applied:   strings.Compare(staticName, ``) != 0 && strings.EqualFold(staticName, transient),
 		Warnings:  []string{},
 	}
 	return info
@@ -47,7 +47,7 @@ func HostnameSet(name string) (*settingsdata.HostnameInfo, error) {
 	old := readStaticHostname()
 	warnings := []string{}
 	applied := false
-	if sysLookPath(`hostnamectl`) != `` {
+	if strings.Compare(sysLookPath(`hostnamectl`), ``) != 0 {
 		if _, err := sysRun(`hostnamectl`, `set-hostname`, name); err == nil {
 			applied = true
 		}
@@ -60,7 +60,7 @@ func HostnameSet(name string) (*settingsdata.HostnameInfo, error) {
 			warnings = append(warnings, `静态主机名已写入，但设置内核瞬态主机名失败（重启后生效）：`+err.Error())
 		}
 	}
-	if old != `` && !strings.EqualFold(old, name) {
+	if strings.Compare(old, ``) != 0 && !strings.EqualFold(old, name) {
 		if msg, changed := updateEtcHosts(old, name); changed {
 			warnings = append(warnings, msg)
 		}
@@ -73,7 +73,7 @@ func HostnameSet(name string) (*settingsdata.HostnameInfo, error) {
 // ValidateHostname 校验主机名：单个 label（≤63）或 FQDN（总长 ≤253）。
 func ValidateHostname(name string) error {
 	name = strings.TrimSuffix(strings.TrimSpace(name), `.`)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return fmt.Errorf(`主机名不能为空`)
 	}
 	if len(name) > 253 {
@@ -98,7 +98,7 @@ func readStaticHostname() string {
 
 // hostnamePretty 取 pretty 主机名（hostnamectl 不可用返回空）。
 func hostnamePretty() string {
-	if sysLookPath(`hostnamectl`) == `` {
+	if strings.Compare(sysLookPath(`hostnamectl`), ``) == 0 {
 		return ``
 	}
 	out, err := sysRun(`hostnamectl`, `--pretty`)
@@ -119,7 +119,7 @@ func updateEtcHosts(old, current string) (string, bool) {
 	changed := false
 	for i, line := range lines {
 		fields := strings.Fields(line)
-		if len(fields) >= 2 && fields[0] == `127.0.1.1` && slices.Contains(fields[1:], old) {
+		if len(fields) >= 2 && strings.Compare(fields[0], `127.0.1.1`) == 0 && slices.Contains(fields[1:], old) {
 			lines[i] = strings.Replace(line, old, current, 1)
 			changed = true
 		}

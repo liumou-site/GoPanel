@@ -83,7 +83,7 @@ func CertProviders() []*dnsaccountdata.CertProviderItem { return dnsaccountdata.
 
 // initConnStatus 连接状态为空时回退「未检测」
 func initConnStatus(v string) string {
-	if v == `` {
+	if strings.Compare(v, ``) == 0 {
 		return dnsaccountdata.ConnStatusUnknown
 	}
 	return v
@@ -91,7 +91,7 @@ func initConnStatus(v string) string {
 
 // initCertProvider 证书平台为空时回退标准 ACME
 func initCertProvider(v string) string {
-	if v == `` {
+	if strings.Compare(v, ``) == 0 {
 		return dnsaccountdata.CertProviderACME
 	}
 	return v
@@ -115,8 +115,8 @@ func NewView(m *dnsaccountdata.Account) *View {
 		Region:           m.Region,
 		Remark:           m.Remark,
 		Enabled:          m.Enabled,
-		HasSecret:        m.AccessSecret != ``,
-		HasToken:         m.APIToken != ``,
+		HasSecret:        strings.Compare(m.AccessSecret, ``) != 0,
+		HasToken:         strings.Compare(m.APIToken, ``) != 0,
 		SecretMask:       MaskTail(m.AccessSecret, 0),
 		TokenMask:        MaskTail(m.APIToken, 4),
 		ConnStatus:       initConnStatus(m.ConnStatus),
@@ -181,7 +181,7 @@ func Providers() []*dnsaccountdata.ProviderView { // #nosec G101 -- 厂商元数
 
 // MaskTail 脱敏：保留前若干位，其余以 * 代替（长度不足时全掩码）
 func MaskTail(value string, keep int) string {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return ``
 	}
 	if keep <= 0 || len(value) <= keep {

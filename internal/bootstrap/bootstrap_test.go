@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -12,10 +13,10 @@ func TestVersionBuildsFromLdflagsOrEnv(t *testing.T) {
 	t.Setenv(EnvCommit, "")
 	t.Setenv(EnvBuildTime, "")
 	t.Setenv(EnvPackage, "")
-	if got := Version(); got != "0.13.5" {
-		t.Fatalf("默认版本 = %q, want 0.13.5", got)
+	if got := Version(); strings.Compare(got, "0.13.7") != 0 {
+		t.Fatalf("默认版本 = %q, want 0.13.7", got)
 	}
-	if got := Package(); got != "free" {
+	if got := Package(); strings.Compare(got, "free") != 0 {
 		t.Fatalf("默认发行包 = %q, want free", got)
 	}
 
@@ -24,16 +25,16 @@ func TestVersionBuildsFromLdflagsOrEnv(t *testing.T) {
 	t.Setenv(EnvPackage, "pro")
 	t.Setenv(EnvCommit, "abc1234")
 	t.Setenv(EnvBuildTime, "2026-09-17T00:00:00Z")
-	if got := Version(); got != "v5.4.0" {
+	if got := Version(); strings.Compare(got, "v5.4.0") != 0 {
 		t.Fatalf("环境变量未覆盖版本: %q", got)
 	}
-	if got := Package(); got != "pro" {
+	if got := Package(); strings.Compare(got, "pro") != 0 {
 		t.Fatalf("环境变量未覆盖发行包: %q", got)
 	}
-	if got := Commit(); got != "abc1234" {
+	if got := Commit(); strings.Compare(got, "abc1234") != 0 {
 		t.Fatalf("未读取提交哈希: %q", got)
 	}
-	if got := BuildTime(); got != "2026-09-17T00:00:00Z" {
+	if got := BuildTime(); strings.Compare(got, "2026-09-17T00:00:00Z") != 0 {
 		t.Fatalf("未读取构建时间: %q", got)
 	}
 }
@@ -45,7 +46,7 @@ func TestApplyAndSnapshot(t *testing.T) {
 	Apply()
 
 	info := Snapshot()
-	if info.Version != "v9.9.9" || info.Package != "pro" {
+	if strings.Compare(info.Version, "v9.9.9") != 0 || strings.Compare(info.Package, "pro") != 0 {
 		t.Fatalf("快照未反映最终构建信息: %+v", info)
 	}
 }
@@ -59,16 +60,16 @@ func TestDefaultsWhenNothingInjected(t *testing.T) {
 		t.Setenv(key, "")
 	}
 	t.Setenv("GOPANEL_DB_PASSWORD", "")
-	if got := Version(); got != "0.13.5" {
-		t.Fatalf("默认版本 = %q, want 0.13.5", got)
+	if got := Version(); strings.Compare(got, "0.13.7") != 0 {
+		t.Fatalf("默认版本 = %q, want 0.13.7", got)
 	}
-	if got := Commit(); got != "unknown" {
+	if got := Commit(); strings.Compare(got, "unknown") != 0 {
 		t.Fatalf("默认提交 = %q, want unknown", got)
 	}
-	if got := BuildTime(); got != "unknown" {
+	if got := BuildTime(); strings.Compare(got, "unknown") != 0 {
 		t.Fatalf("默认构建时间 = %q, want unknown", got)
 	}
-	if got := Package(); got != "free" {
+	if got := Package(); strings.Compare(got, "free") != 0 {
 		t.Fatalf("默认发行包 = %q, want free", got)
 	}
 }
@@ -79,16 +80,16 @@ func TestEnvValuesAreTrimmed(t *testing.T) {
 	t.Setenv(EnvCommit, " abc1234 ")
 	t.Setenv(EnvBuildTime, " 2026-09-17T00:00:00Z ")
 	t.Setenv(EnvPackage, " pro ")
-	if got := Version(); got != "v5.4.1" {
+	if got := Version(); strings.Compare(got, "v5.4.1") != 0 {
 		t.Fatalf("版本未去空白: %q", got)
 	}
-	if got := Commit(); got != "abc1234" {
+	if got := Commit(); strings.Compare(got, "abc1234") != 0 {
 		t.Fatalf("提交未去空白: %q", got)
 	}
-	if got := BuildTime(); got != "2026-09-17T00:00:00Z" {
+	if got := BuildTime(); strings.Compare(got, "2026-09-17T00:00:00Z") != 0 {
 		t.Fatalf("构建时间未去空白: %q", got)
 	}
-	if got := Package(); got != "pro" {
+	if got := Package(); strings.Compare(got, "pro") != 0 {
 		t.Fatalf("发行包未去空白: %q", got)
 	}
 }
@@ -120,13 +121,13 @@ func TestBuildDateFallbacks(t *testing.T) {
 	// 老构建场景：未注入 BuildDate，从 BuildTime 取日期部分
 	t.Setenv(EnvBuildDate, "")
 	t.Setenv(EnvBuildTime, "2026-09-30T07:19:46Z")
-	if got := BuildDate(); got != "2026-09-30" {
+	if got := BuildDate(); strings.Compare(got, "2026-09-30") != 0 {
 		t.Fatalf("应从 BuildTime 取日期部分 2026-09-30，实际 %q", got)
 	}
 
 	// 环境变量优先
 	t.Setenv(EnvBuildDate, " 2026-10-01 ")
-	if got := BuildDate(); got != "2026-10-01" {
+	if got := BuildDate(); strings.Compare(got, "2026-10-01") != 0 {
 		t.Fatalf("环境变量应优先，实际 %q", got)
 	}
 }
@@ -134,9 +135,9 @@ func TestBuildDateFallbacks(t *testing.T) {
 // 注入变量的默认值必须与 build 结构体保持一致：build 是 gvt 版本集合的锚点，
 // 注入变量才是 ldflags 的目标（-X 只能改写字面量初始化的包级字符串变量）。
 func TestInjectedDefaultsMatchStruct(t *testing.T) {
-	if defaults.Version != buildVersion || defaults.Commit != buildCommit ||
-		defaults.BuildTime != buildTime || defaults.BuildDate != buildDate ||
-		defaults.Package != buildPackage {
+	if strings.Compare(defaults.Version, buildVersion) != 0 || strings.Compare(defaults.Commit, buildCommit) != 0 ||
+		strings.Compare(defaults.BuildTime, buildTime) != 0 || strings.Compare(defaults.BuildDate, buildDate) != 0 ||
+		strings.Compare(defaults.Package, buildPackage) != 0 {
 		t.Fatalf("注入变量默认值与 build 结构体不一致: %+v", defaults)
 	}
 	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(buildVersion) {

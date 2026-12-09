@@ -1,6 +1,7 @@
 package upstream
 
 import (
+	"strings"
 	"testing"
 
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
@@ -24,7 +25,7 @@ func TestNodeDial(t *testing.T) {
 		{`IPv6`, upstreamdata.Node{Address: `::1`, Port: 80}, `[::1]:80`},
 	}
 	for _, tc := range cases {
-		if got := tc.node.Dial(); got != tc.want {
+		if got := tc.node.Dial(); strings.Compare(got, tc.want) != 0 {
 			t.Errorf(`%s: Dial() = %q, want %q`, tc.name, got, tc.want)
 		}
 	}
@@ -33,12 +34,12 @@ func TestNodeDial(t *testing.T) {
 func TestNodeApplyDefaults(t *testing.T) {
 	m := &upstreamdata.Node{}
 	m.ApplyDefaults()
-	if m.Status != `enabled` || m.Online != `off` {
+	if strings.Compare(m.Status, `enabled`) != 0 || strings.Compare(m.Online, `off`) != 0 {
 		t.Fatalf(`节点默认值不符: %+v`, m)
 	}
 	bind := &upstreamdata.NodeBind{Weight: 0, Backup: ``}
 	bind.ApplyDefaults()
-	if bind.Weight != 1 || bind.Backup != `off` {
+	if bind.Weight != 1 || strings.Compare(bind.Backup, `off`) != 0 {
 		t.Fatalf(`绑定默认值不符: %+v`, bind)
 	}
 }

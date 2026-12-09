@@ -8,6 +8,8 @@
 package service
 
 import (
+	"strings"
+
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
@@ -21,5 +23,5 @@ func isOfficialStoreRepo(repo *storedata.Repo) bool {
 	if repo == nil {
 		return false
 	}
-	return repo.Official == `1` || repo.Key == OfficialStoreKey
+	return strings.Compare(repo.Official, `1`) == 0 || strings.Compare(repo.Key, OfficialStoreKey) == 0
 }

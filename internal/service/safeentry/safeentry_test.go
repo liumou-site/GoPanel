@@ -2,6 +2,7 @@ package safeentry
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ func TestGenerateSafeEntryPath(t *testing.T) {
 		t.Fatalf("生成路径长度应在 6-32 位: %q", p)
 	}
 	for reserved := range safeEntryReservedPaths() {
-		if p == reserved {
+		if strings.Compare(p, reserved) == 0 {
 			t.Fatalf("生成路径不应与保留路径冲突: %q", p)
 		}
 	}
@@ -46,7 +47,7 @@ func TestNormalizeSafeEntryPath(t *testing.T) {
 			t.Errorf("NormalizeSafeEntryPath(%q) err=%v, 期望 err=%v", c.in, err, c.err)
 			continue
 		}
-		if !c.err && got != c.want {
+		if !c.err && strings.Compare(got, c.want) != 0 {
 			t.Errorf("NormalizeSafeEntryPath(%q) = %q, 期望 %q", c.in, got, c.want)
 		}
 	}
@@ -135,7 +136,7 @@ func TestSafeEntryCacheReloadsExternalWrite(t *testing.T) {
 	if SafeEntry.Enabled() {
 		t.Fatal("TTL 到期后应回读 KV 并读到「已关闭」")
 	}
-	if got := SafeEntry.Path(); got != `abcdefghjk` {
+	if got := SafeEntry.Path(); strings.Compare(got, `abcdefghjk`) != 0 {
 		t.Fatalf("回读后的路径应来自 KV，实际 %q", got)
 	}
 }

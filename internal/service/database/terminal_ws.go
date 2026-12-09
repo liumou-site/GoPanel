@@ -10,6 +10,7 @@ package database
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -96,9 +97,9 @@ type terminalAttachResult struct {
 // resolveTerminalSession 按票据里的会话号附着；会话不存在/已结束/跨实例时
 // 自动新建一个（前端会从首帧拿到新 ID），保证重连永远有可用终端。
 func resolveTerminalSession(params *terminalParams, sessionID string, size terminalSize) (*terminalAttachResult, error) {
-	if sessionID != `` {
+	if strings.Compare(sessionID, ``) != 0 {
 		if live, ok := terminalSessions.Get(sessionID); ok &&
-			live != nil && live.InstanceUuid == params.Uuid && !live.IsClosed() {
+			live != nil && strings.Compare(live.InstanceUuid, params.Uuid) == 0 && !live.IsClosed() {
 			replay, out := live.Attach()
 			_ = live.Resize(size)
 			return &terminalAttachResult{live: live, replay: replay, out: out}, nil
@@ -202,7 +203,7 @@ func pumpTerminalWS(p terminalPumpParams) {
 // closeReason 会话结束原因，写进 WS 关闭帧 reason 供前端区分
 // 「管理员强制关闭」（不再自动重连）与「PTY 正常退出」（可重连新会话）。
 func closeReason(live *terminalLive) string {
-	if reason := live.CloseReason(); reason != `` {
+	if reason := live.CloseReason(); strings.Compare(reason, ``) != 0 {
 		return reason
 	}
 	return `closed`

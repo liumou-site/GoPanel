@@ -53,7 +53,7 @@ func ResetEndpointResolutionCache() {
 func resolveEndpointCached() (string, string, error) {
 	env := os.Getenv(`DOCKER_HOST`)
 	resolveMu.Lock()
-	if env == resolveEnvKey && time.Since(resolveCachedAt) < resolveCacheTTL {
+	if strings.Compare(env, resolveEnvKey) == 0 && time.Since(resolveCachedAt) < resolveCacheTTL {
 		defer resolveMu.Unlock()
 		return resolveEndpoint, resolveKind, resolveErr
 	}
@@ -72,7 +72,7 @@ func resolveEndpointCached() (string, string, error) {
 // 未显式选择时：本机仅 1 个引擎自动采用，≥2 个引擎返回错误要求先选择
 // （不静默默认 Docker），0 个回退默认值。
 func ResolveEndpoint() (string, string, error) {
-	if host := strings.TrimSpace(os.Getenv(`DOCKER_HOST`)); host != `` {
+	if host := strings.TrimSpace(os.Getenv(`DOCKER_HOST`)); strings.Compare(host, ``) != 0 {
 		clean, err := containersettings.ValidateRuntimeEndpoint(host)
 		if err != nil {
 			return ``, ``, err
@@ -85,11 +85,11 @@ func ResolveEndpoint() (string, string, error) {
 		return ``, ``, err
 	}
 	kind := strings.ToLower(strings.TrimSpace(cfg.Kind))
-	if kind == `` {
+	if strings.Compare(kind, ``) == 0 {
 		kind = containersettings.DetectRuntimeKind(clean)
 	}
 	if cfg.UserSelected {
-		if issue := containersettings.RuntimeEndpointIssue(clean, kind); issue != `` {
+		if issue := containersettings.RuntimeEndpointIssue(clean, kind); strings.Compare(issue, ``) != 0 {
 			return ``, ``, fmt.Errorf(`默认容器引擎不可用：%s，请在「应用管理 → 容器管理 → 引擎」重新选择`, issue)
 		}
 		return clean, kind, nil
@@ -129,10 +129,9 @@ func NewClientAt(endpoint string) (*client.Client, error) {
 	return newClientAt(endpoint)
 }
 
-// newClientAt 按给定端点构造 moby 客户端（保留 API 版本协商以兼容老引擎）。
+// newClientAt 按给定端点构造 moby 客户端（API 版本协商已由客户端默认开启）。
 func newClientAt(endpoint string) (*client.Client, error) {
-	return client.New(client.WithHost(endpoint), client.WithTLSClientConfigFromEnv(),
-		client.WithAPIVersionNegotiation())
+	return client.New(client.WithHost(endpoint), client.WithTLSClientConfigFromEnv())
 }
 
 // Probe 返回一次引擎探测的结果；endpoint 为空表示探测当前生效端点。
@@ -141,7 +140,7 @@ func newClientAt(endpoint string) (*client.Client, error) {
 func Probe(endpoint string) settingsdata.RuntimeProbe {
 	resolved := endpoint
 	var kind string
-	if strings.TrimSpace(resolved) == `` {
+	if strings.Compare(strings.TrimSpace(resolved), ``) == 0 {
 		cur, k, err := ResolveEndpoint()
 		if err != nil {
 			return settingsdata.RuntimeProbe{Reachable: false, Message: err.Error()}
@@ -181,13 +180,13 @@ func Probe(endpoint string) settingsdata.RuntimeProbe {
 	if info, ierr := cli.Info(ctx, client.InfoOptions{}); ierr == nil {
 		name := strings.ToLower(info.Info.Name)
 		osName := strings.ToLower(info.Info.OperatingSystem)
-		if name == `lxc` || osName == `lxc` {
+		if strings.Compare(name, `lxc`) == 0 || strings.Compare(osName, `lxc`) == 0 {
 			out.Kind = settingsdata.KindLXC
-		} else if name == `nerdctl` || osName == `containerd` {
+		} else if strings.Compare(name, `nerdctl`) == 0 || strings.Compare(osName, `containerd`) == 0 {
 			out.Kind = settingsdata.KindNerdctl
-		} else if name == `kiri` || osName == `kiri` || info.Info.DefaultRuntime == `kiri` {
+		} else if strings.Compare(name, `kiri`) == 0 || strings.Compare(osName, `kiri`) == 0 || strings.Compare(info.Info.DefaultRuntime, `kiri`) == 0 {
 			out.Kind = settingsdata.KindKiri
-		} else if out.Kind != settingsdata.KindKiri &&
+		} else if strings.Compare(out.Kind, settingsdata.KindKiri) != 0 &&
 			(strings.Contains(name, `podman`) || strings.Contains(osName, `podman`)) {
 			out.Kind = settingsdata.KindPodman
 		}

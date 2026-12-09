@@ -27,7 +27,7 @@ func TestDummyInstallArgv(t *testing.T) {
 			continue
 		}
 		for i := range want {
-			if got[i] != want[i] {
+			if strings.Compare(got[i], want[i]) != 0 {
 				t.Errorf("%s argv[%d] = %q，期望 %q", pm, i, got[i], want[i])
 			}
 		}
@@ -98,7 +98,7 @@ func TestGreeterInstallArgv(t *testing.T) {
 		}
 		found := false
 		for _, arg := range argv {
-			if arg == `lightdm-gtk-greeter` {
+			if strings.Compare(arg, `lightdm-gtk-greeter`) == 0 {
 				found = true
 			}
 		}

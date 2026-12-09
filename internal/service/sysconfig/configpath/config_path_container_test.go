@@ -4,6 +4,7 @@ package configpath
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -53,11 +54,11 @@ func TestContainerDetectPath(t *testing.T) {
 	}})
 
 	got, ok := DetectPath(ServerKindOpenResty, PathKindConfig)
-	if !ok || got != confDir {
+	if !ok || strings.Compare(got, confDir) != 0 {
 		t.Fatalf("配置目录应映射为主配置所在目录 %s，实际 %s（ok=%v）", confDir, got, ok)
 	}
 	got, ok = DetectPath(ServerKindOpenResty, PathKindHTML)
-	if !ok || got != htmlDir {
+	if !ok || strings.Compare(got, htmlDir) != 0 {
 		t.Fatalf("站点目录应映射为 html 挂载源 %s，实际 %s（ok=%v）", htmlDir, got, ok)
 	}
 }
@@ -88,7 +89,7 @@ func TestContainerDetectWinsOverHost(t *testing.T) {
 	// 直接断言容器候选排在原生候选之前且命中（原生候选在此用例中不可控，
 	// 这里验证 containerDirCandidates 的首位是容器映射路径）
 	cands := containerDirCandidates(ServerKindOpenResty, PathKindConfig)
-	if len(cands) == 0 || cands[0] != confDir {
+	if len(cands) == 0 || strings.Compare(cands[0], confDir) != 0 {
 		t.Fatalf("容器候选首位应为主配置映射目录 %s，实际 %v", confDir, cands)
 	}
 }
@@ -118,14 +119,14 @@ func TestContainerProbeStoppedFollowsMode(t *testing.T) {
 	}})
 	st := servicemgr.Svc.StatusWithSelection(ServerKindOpenResty, ``)
 	cands := containerDirCandidates(ServerKindOpenResty, PathKindConfig)
-	inContainer := st != nil && st.RunMode == servicemgrdata.ModeDocker
+	inContainer := st != nil && strings.Compare(st.RunMode, servicemgrdata.ModeDocker) == 0
 	if inContainer && len(cands) == 0 {
 		t.Fatal("servicemgr 判定容器形态时应有容器候选")
 	}
 	if !inContainer && len(cands) != 0 {
 		t.Fatalf("servicemgr 判定原生形态时不应有容器候选，实际 %v", cands)
 	}
-	if inContainer && (len(cands) != 1 || cands[0] != siteDir) {
+	if inContainer && (len(cands) != 1 || strings.Compare(cands[0], siteDir) != 0) {
 		t.Fatalf("站点目录映射应进入候选 %s，实际 %v", siteDir, cands)
 	}
 }
@@ -145,13 +146,13 @@ func TestMountToHostSubPath(t *testing.T) {
 		{Type: `bind`, Source: `/host/www`, Destination: `/www`},
 		{Type: `bind`, Source: `/host/apps/conf/nginx.conf`, Destination: `/usr/local/openresty/nginx/conf/nginx.conf`},
 	}
-	if got := mountToHost(mounts, `/www/sites/a/index`); got != `/host/www/sites/a/index` {
+	if got := mountToHost(mounts, `/www/sites/a/index`); strings.Compare(got, `/host/www/sites/a/index`) != 0 {
 		t.Fatalf("子路径应按前缀拼接，实际 %s", got)
 	}
-	if got := mountToHost(mounts, `/usr/local/openresty/nginx/conf/nginx.conf`); got != `/host/apps/conf/nginx.conf` {
+	if got := mountToHost(mounts, `/usr/local/openresty/nginx/conf/nginx.conf`); strings.Compare(got, `/host/apps/conf/nginx.conf`) != 0 {
 		t.Fatalf("单文件挂载应映射到源文件，实际 %s", got)
 	}
-	if got := mountToHost(mounts, `/etc/nginx`); got != `` {
+	if got := mountToHost(mounts, `/etc/nginx`); strings.Compare(got, ``) != 0 {
 		t.Fatalf("无挂载覆盖应返回空，实际 %s", got)
 	}
 }

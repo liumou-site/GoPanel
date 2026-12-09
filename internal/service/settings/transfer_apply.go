@@ -61,21 +61,21 @@ func transferValidateLoginBg(bg *settingsdata.TransferLoginBg) (string, error) {
 	if bg == nil {
 		return ``, nil
 	}
-	if settingsdata.NormalizeLoginBgSource(bg.Source) == settingsdata.LoginBgSourceUpload {
-		if strings.TrimSpace(bg.File) == `` {
+	if strings.Compare(settingsdata.NormalizeLoginBgSource(bg.Source), settingsdata.LoginBgSourceUpload) == 0 {
+		if strings.Compare(strings.TrimSpace(bg.File), ``) == 0 {
 			return ``, fmt.Errorf(`登录背景为本地上传却缺少文件名`)
 		}
 		currentBg := LoginBgSettingsGet()
 		if currentBg == nil {
 			currentBg = &settingsdata.LoginBgSettings{}
 		}
-		if currentBg.File != bg.File || !LoginBgFileExists(bg.File) {
+		if strings.Compare(currentBg.File, bg.File) != 0 || !LoginBgFileExists(bg.File) {
 			return `本机没有这个背景图文件（配置包不含图片），请在「登录背景」页重新上传`, nil
 		}
 		return ``, nil
 	}
 	url := strings.TrimSpace(bg.URL)
-	if url == `` {
+	if strings.Compare(url, ``) == 0 {
 		if bg.Enabled {
 			return ``, fmt.Errorf(`启用登录背景时外链地址不能为空`)
 		}

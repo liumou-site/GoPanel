@@ -2,6 +2,8 @@
 package file
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
@@ -57,7 +59,7 @@ func (h *Handler) List(c *gin.Context) {
 // @Router /manager/file/content [get]
 func (h *Handler) ReadContent(c *gin.Context) {
 	path := c.Query(`path`)
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		response.BadRequest(c, "path 参数不能为空")
 		return
 	}
@@ -100,7 +102,7 @@ func (h *Handler) Usage(c *gin.Context) {
 // @Router /manager/file/locate [get]
 func (h *Handler) Locate(c *gin.Context) {
 	abs := c.Query(`abs`)
-	if abs == `` {
+	if strings.Compare(abs, ``) == 0 {
 		response.BadRequest(c, "abs 参数不能为空")
 		return
 	}

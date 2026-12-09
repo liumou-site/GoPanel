@@ -63,7 +63,7 @@ func TestTunnelIdentify(t *testing.T) {
 	if err != nil {
 		t.Fatalf("正确 Key 应通过: %v", err)
 	}
-	if identity.Uuid != uuid || identity.Address != `http://10.0.0.2:12395` {
+	if strings.Compare(identity.Uuid, uuid) != 0 || strings.Compare(identity.Address, `http://10.0.0.2:12395`) != 0 {
 		t.Fatalf("身份不符: %+v", identity)
 	}
 
@@ -109,7 +109,7 @@ func TestCheckEntityPrefersTunnel(t *testing.T) {
 	reg, child := newTunnelPairFor(t, uuid)
 	svc.SetTunnels(reg)
 	child.SetRequestHandler(func(_ context.Context, req *nd.Req) *nd.Resp {
-		if req.Path != `/api/agent/status` {
+		if strings.Compare(req.Path, `/api/agent/status`) != 0 {
 			return &nd.Resp{Id: req.Id, Code: http.StatusNotFound}
 		}
 		return &nd.Resp{
@@ -127,14 +127,14 @@ func TestCheckEntityPrefersTunnel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("探测不应报本机错误: %v", err)
 	}
-	if status != hostnodedata.StatusOnline || reason != `` {
+	if strings.Compare(status, hostnodedata.StatusOnline) != 0 || strings.Compare(reason, ``) != 0 {
 		t.Fatalf("隧道在线时探测应为 online，实际 %s（%s）", status, reason)
 	}
 	updated, err := svc.loadEntity(uuid)
 	if err != nil {
 		t.Fatalf("回读节点失败: %v", err)
 	}
-	if updated.Version != `v9.9.9` || updated.OS != `linux` {
+	if strings.Compare(updated.Version, `v9.9.9`) != 0 || strings.Compare(updated.OS, `linux`) != 0 {
 		t.Fatalf("版本/系统应来自隧道回包，实际 %s / %s", updated.Version, updated.OS)
 	}
 
@@ -144,7 +144,7 @@ func TestCheckEntityPrefersTunnel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("失去隧道后探测不应报本机错误: %v", err)
 	}
-	if status != hostnodedata.StatusOffline || !strings.Contains(reason, `节点不可达`) {
+	if strings.Compare(status, hostnodedata.StatusOffline) != 0 || !strings.Contains(reason, `节点不可达`) {
 		t.Fatalf("无隧道且地址不可达应为 offline，实际 %s（%s）", status, reason)
 	}
 }
@@ -157,11 +157,11 @@ func TestCheckEntityFallsBackToDirect(t *testing.T) {
 
 	wantKey := ``
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != `/api/agent/status` {
+		if strings.Compare(r.URL.Path, `/api/agent/status`) != 0 {
 			http.NotFound(w, r)
 			return
 		}
-		if r.Header.Get(`X-Node-API-Key`) != wantKey {
+		if strings.Compare(r.Header.Get(`X-Node-API-Key`), wantKey) != 0 {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -180,14 +180,14 @@ func TestCheckEntityFallsBackToDirect(t *testing.T) {
 	if err != nil {
 		t.Fatalf("探测失败: %v", err)
 	}
-	if status != hostnodedata.StatusOnline || reason != `` {
+	if strings.Compare(status, hostnodedata.StatusOnline) != 0 || strings.Compare(reason, ``) != 0 {
 		t.Fatalf("直连可达时应为 online，实际 %s（%s）", status, reason)
 	}
 	updated, err := svc.loadEntity(uuid)
 	if err != nil {
 		t.Fatalf("回读节点失败: %v", err)
 	}
-	if updated.Version != `v1.0.1` {
+	if strings.Compare(updated.Version, `v1.0.1`) != 0 {
 		t.Fatalf("版本应来自直连回包，实际 %s", updated.Version)
 	}
 }

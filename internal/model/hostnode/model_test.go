@@ -1,6 +1,9 @@
 package hostnode
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestHostNodeApplyDefaults(t *testing.T) {
 	cases := []struct {
@@ -19,7 +22,7 @@ func TestHostNodeApplyDefaults(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m := tc.in
 			m.ApplyDefaults()
-			if m.Status != tc.wantSt || m.Address != tc.wantURL {
+			if strings.Compare(m.Status, tc.wantSt) != 0 || strings.Compare(m.Address, tc.wantURL) != 0 {
 				t.Fatalf("结果 = %+v，期望 status=%q address=%q", m, tc.wantSt, tc.wantURL)
 			}
 		})
@@ -39,7 +42,7 @@ func TestStringsHasPrefix(t *testing.T) {
 }
 
 func TestHostNodeTableName(t *testing.T) {
-	if got := (HostNode{}).TableName(); got != "host_node" {
+	if got := (HostNode{}).TableName(); strings.Compare(got, "host_node") != 0 {
 		t.Fatalf("TableName = %q", got)
 	}
 }

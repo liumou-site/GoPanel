@@ -24,7 +24,7 @@ func injectStoreVolumes(composeText string, mounts []StoreMount) (string, error)
 	for _, m := range mounts {
 		container := strings.TrimSpace(m.Container)
 		host := strings.TrimSpace(m.Host)
-		if container != `` && host != `` {
+		if strings.Compare(container, ``) != 0 && strings.Compare(host, ``) != 0 {
 			byContainer[container] = m
 		}
 	}
@@ -72,13 +72,13 @@ func storeShortVolume(entry string) (container, flags string, ok bool) {
 		return ``, ``, false
 	}
 	host := strings.TrimSpace(entry[:idx])
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		return ``, ``, false
 	}
 	rest := entry[idx+1:]
 	container, flagPart, hasFlags := strings.Cut(rest, `:`)
 	container = strings.TrimSpace(container)
-	if container == `` {
+	if strings.Compare(container, ``) == 0 {
 		return ``, ``, false
 	}
 	if hasFlags {
@@ -95,11 +95,11 @@ func storeVolumeFlags(flags string, readOnly bool) string {
 		return flags
 	}
 	for _, f := range strings.Split(flags, `,`) {
-		if strings.TrimSpace(f) == `ro` {
+		if strings.Compare(strings.TrimSpace(f), `ro`) == 0 {
 			return flags
 		}
 	}
-	if flags == `` {
+	if strings.Compare(flags, ``) == 0 {
 		return `ro`
 	}
 	return flags + `,ro`
@@ -111,14 +111,14 @@ func storeVolumeEntry(host, container, flags string) any {
 	if strings.Contains(host, `:`) {
 		entry := map[string]any{`type`: `bind`, `source`: host, `target`: container}
 		for _, f := range strings.Split(flags, `,`) {
-			if strings.TrimSpace(f) == `ro` {
+			if strings.Compare(strings.TrimSpace(f), `ro`) == 0 {
 				entry[`read_only`] = true
 				break
 			}
 		}
 		return entry
 	}
-	if flags != `` {
+	if strings.Compare(flags, ``) != 0 {
 		return host + `:` + container + `:` + flags
 	}
 	return host + `:` + container
@@ -187,7 +187,7 @@ func appendMissingVolumes(first map[string]any, mounts []StoreMount, existing ma
 	added := false
 	for _, m := range mounts {
 		container, host := strings.TrimSpace(m.Container), strings.TrimSpace(m.Host)
-		if container == `` || host == `` {
+		if strings.Compare(container, ``) == 0 || strings.Compare(host, ``) == 0 {
 			continue
 		}
 		if _, exists := existing[container]; exists {

@@ -17,7 +17,7 @@ import (
 // （提示里说明「未找到客户端，已进入 Shell」）。
 func (s *Service) TerminalProbe(uuid string) (*database.DBTerminalProbe, error) {
 	item, err := s.repo.GetBy(&database.QueryRequest{Uuid: uuid})
-	if err != nil || item.Uuid == `` {
+	if err != nil || strings.Compare(item.Uuid, ``) == 0 {
 		return nil, ErrNotFound
 	}
 	dbType := database.NormalizeType(item.Type)
@@ -27,11 +27,11 @@ func (s *Service) TerminalProbe(uuid string) (*database.DBTerminalProbe, error) 
 		out.Message = `该数据库类型暂不支持终端`
 		return out, nil
 	}
-	if item.From == database.FromLocal {
+	if strings.Compare(item.From, database.FromLocal) == 0 {
 		out.Cli = containerCliName(dbType)
 		return out, nil
 	}
-	if cli := hostCliPath(dbType); cli != `` {
+	if cli := hostCliPath(dbType); strings.Compare(cli, ``) != 0 {
 		out.Cli = cli
 		return out, nil
 	}
@@ -45,7 +45,7 @@ func (s *Service) TerminalProbe(uuid string) (*database.DBTerminalProbe, error) 
 // 属于别的实例时静默降级为新建会话（前端从首帧 session 控制消息拿新 ID）。
 func (s *Service) IssueTerminal(uuid string, req *database.DBTerminalTicketRequest) (*database.DBTerminalTicket, error) {
 	item, err := s.repo.GetBy(&database.QueryRequest{Uuid: uuid})
-	if err != nil || item.Uuid == `` {
+	if err != nil || strings.Compare(item.Uuid, ``) == 0 {
 		return nil, ErrNotFound
 	}
 	dbType := database.NormalizeType(item.Type)
@@ -56,9 +56,9 @@ func (s *Service) IssueTerminal(uuid string, req *database.DBTerminalTicketReque
 	if req != nil {
 		sessionID = strings.TrimSpace(req.SessionID)
 	}
-	if sessionID != `` {
+	if strings.Compare(sessionID, ``) != 0 {
 		live, ok := terminalSessions.Get(sessionID)
-		if !ok || live == nil || live.InstanceUuid != item.Uuid || live.IsClosed() {
+		if !ok || live == nil || strings.Compare(live.InstanceUuid, item.Uuid) != 0 || live.IsClosed() {
 			sessionID = ``
 		}
 	}

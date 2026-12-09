@@ -30,7 +30,7 @@ func TestTaskReplaceLog(t *testing.T) {
 		t.Fatalf(`创建任务: %v`, err)
 	}
 	m := waitDone(t, 3*time.Second, svc, id)
-	if m.Status != taskdata.StatusSuccess {
+	if strings.Compare(m.Status, taskdata.StatusSuccess) != 0 {
 		t.Fatalf(`任务应成功: %s %s`, m.Status, m.ErrorMsg)
 	}
 	if strings.Contains(m.Logs, `10.0%`) || strings.Contains(m.Logs, `50.0%`) || strings.Contains(m.Logs, `1.0%`) {

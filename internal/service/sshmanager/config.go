@@ -87,7 +87,7 @@ func (c *sshdConfig) parse() {
 // parseLine 解析单行配置：返回指令名与值；非指令行返回 false
 func parseLine(line string) (keyword, value string, ok bool) {
 	trimmed := strings.TrimSpace(line)
-	if trimmed == `` || strings.HasPrefix(trimmed, `#`) {
+	if strings.Compare(trimmed, ``) == 0 || strings.HasPrefix(trimmed, `#`) {
 		return ``, ``, false
 	}
 	// 指令名与值以空白分隔
@@ -193,7 +193,7 @@ func unquote(v string) string {
 func (c *sshdConfig) firstPort() string {
 	ports := c.findAll(`Port`)
 	for _, p := range ports {
-		if v := unquote(p.Value); v != `` {
+		if v := unquote(p.Value); strings.Compare(v, ``) != 0 {
 			if _, err := strconv.Atoi(v); err == nil {
 				return v
 			}
@@ -215,7 +215,7 @@ func (c *sshdConfig) userNames(keyword string) []string { //nolint:unused // 仅
 	for _, d := range c.findAll(keyword) {
 		for _, field := range splitFields(d.Value) {
 			user, _, _ := splitUserAt(field)
-			if user == `` || seen[user] {
+			if strings.Compare(user, ``) == 0 || seen[user] {
 				continue
 			}
 			seen[user] = true

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
 )
@@ -38,7 +39,7 @@ func checkSystem(opt Options) desktopdata.Check {
 			Message: `远程桌面已在配置中关闭（[desktop] enabled = false）`,
 			Hint:    `在 config.toml 的 [desktop] 段设置 enabled = true 后重启面板`}
 	}
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		return desktopdata.Check{Key: `system`, Label: `运行环境`, Status: checkStatusFail,
 			Message: fmt.Sprintf(`当前系统 %s 不支持远程桌面（仅 Linux）`, runtime.GOOS)}
 	}
@@ -79,7 +80,7 @@ func checkVNC(opt Options, session string) desktopdata.Check {
 	probeAddr := opt.vncProbeAddr()
 	if vncReachable(probeAddr) {
 		message := fmt.Sprintf(`VNC 服务已在监听（%s），将直接复用`, probeAddr)
-		if session == sessionWayland {
+		if strings.Compare(session, sessionWayland) == 0 {
 			message = fmt.Sprintf(`已检测到 Wayland 采集端（%s），将直接复用`, probeAddr)
 		}
 		return desktopdata.Check{Key: `vnc`, Label: `屏幕采集`, Status: checkStatusOK, Message: message}
@@ -90,7 +91,7 @@ func checkVNC(opt Options, session string) desktopdata.Check {
 			Hint:    `请确认该地址的 VNC 服务已启动，或把 [desktop] vnc_addr 改为本机地址`}
 	}
 	// Wayland：采集端必须在图形会话内运行，面板无法以 root 代为拉起
-	if session == sessionWayland {
+	if strings.Compare(session, sessionWayland) == 0 {
 		return desktopdata.Check{Key: `vnc`, Label: `屏幕采集`, Status: checkStatusFail,
 			Message: fmt.Sprintf(`Wayland 会话需要外部采集端，%s 未监听`, opt.VNCAddr),
 			Hint:    waylandHint()}

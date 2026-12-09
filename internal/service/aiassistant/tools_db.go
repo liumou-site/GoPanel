@@ -90,7 +90,7 @@ func sanitizeSQL(raw string) (string, error) {
 	stmt := strings.TrimSpace(dbCommentBlk.ReplaceAllString(dbCommentLine.ReplaceAllString(raw, ``), ``))
 	stmt = strings.TrimSuffix(stmt, `;`)
 	stmt = strings.TrimSpace(stmt)
-	if stmt == `` {
+	if strings.Compare(stmt, ``) == 0 {
 		return ``, fmt.Errorf(`SQL 不能为空`)
 	}
 	if strings.Contains(stmt, `;`) {

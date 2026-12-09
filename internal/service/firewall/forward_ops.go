@@ -24,7 +24,7 @@ import (
 // root；只有「监听特权端口（<1024）」或「写 systemd unit」才要求 root。
 // 权限不足时直接拒绝，不让用户看到半吊子状态。
 func (s *ForwardService) ensureWritable(m *firewalldata.PortForwardRecord) error {
-	needRoot := m.PersistMode == firewalldata.PersistSystemd
+	needRoot := strings.Compare(m.PersistMode, firewalldata.PersistSystemd) == 0
 	if port, err := strconv.Atoi(strings.TrimSpace(m.SrcPort)); err == nil && port > 0 && port < 1024 {
 		needRoot = true
 	}
@@ -88,7 +88,7 @@ func (s *ForwardService) List(page *firewalldata.ForwardPageQuery) ([]*firewalld
 // toView 把 DB 记录合成为响应视图（status 由运行态探测实时得出）。
 func (s *ForwardService) toView(m *firewalldata.PortForwardRecord) *firewalldata.PortForward {
 	dstIP := strings.TrimSpace(m.DstIP)
-	if dstIP == `` {
+	if strings.Compare(dstIP, ``) == 0 {
 		dstIP = `127.0.0.1`
 	}
 	view := &firewalldata.PortForward{
@@ -111,7 +111,7 @@ func (s *ForwardService) toView(m *firewalldata.PortForwardRecord) *firewalldata
 		view.Status = firewalldata.ForwardStopped
 	case s.ruleRunning(m):
 		view.Status = firewalldata.ForwardRunning
-	case strings.TrimSpace(m.LastError) != ``:
+	case strings.Compare(strings.TrimSpace(m.LastError), ``) != 0:
 		view.Status = firewalldata.ForwardError
 	default:
 		view.Status = firewalldata.ForwardStopped
@@ -160,7 +160,7 @@ func (s *ForwardService) Add(opt *firewalldata.PortForwardOption) error {
 		return err
 	}
 	// uuid 由 Create 回调生成，systemd 模式的 unit 名此时才能确定
-	if record.PersistMode == firewalldata.PersistSystemd {
+	if strings.Compare(record.PersistMode, firewalldata.PersistSystemd) == 0 {
 		record.UnitName = systemdUnitName(record.Uuid)
 		if err := s.repoLocked().Update(record); err != nil {
 			return err

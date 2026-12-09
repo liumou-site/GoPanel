@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -66,7 +67,7 @@ func TestProbePortScheme(t *testing.T) {
 	}))
 	defer httpSrv.Close()
 	httpPort := portFromAddr(t, httpSrv.Listener.Addr())
-	if got := probePortScheme(`127.0.0.1`, httpPort); got != `http` {
+	if got := probePortScheme(`127.0.0.1`, httpPort); strings.Compare(got, `http`) != 0 {
 		t.Errorf(`明文端口 %d：got %q，want http`, httpPort, got)
 	}
 
@@ -76,7 +77,7 @@ func TestProbePortScheme(t *testing.T) {
 	}))
 	defer httpsSrv.Close()
 	httpsPort := portFromAddr(t, httpsSrv.Listener.Addr())
-	if got := probePortScheme(`127.0.0.1`, httpsPort); got != `https` {
+	if got := probePortScheme(`127.0.0.1`, httpsPort); strings.Compare(got, `https`) != 0 {
 		t.Errorf(`TLS 端口 %d：got %q，want https`, httpsPort, got)
 	}
 
@@ -87,7 +88,7 @@ func TestProbePortScheme(t *testing.T) {
 	}
 	closedPort := portFromAddr(t, ln.Addr())
 	_ = ln.Close()
-	if got := probePortScheme(`127.0.0.1`, closedPort); got != `` {
+	if got := probePortScheme(`127.0.0.1`, closedPort); strings.Compare(got, ``) != 0 {
 		t.Errorf(`未监听端口 %d：got %q，want 空`, closedPort, got)
 	}
 }

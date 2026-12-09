@@ -92,7 +92,7 @@ func mergeDesktopConfig(path string, values map[string]string, preserveExisting 
 		out = appendMissingKeys(out, seen, values)
 	} else {
 		// 不存在 [desktop] 段：末尾追加
-		if n := len(out); n > 0 && strings.TrimSpace(out[n-1]) != `` {
+		if n := len(out); n > 0 && strings.Compare(strings.TrimSpace(out[n-1]), ``) != 0 {
 			out = append(out, ``)
 		}
 		out = append(out, `[desktop]`)
@@ -107,7 +107,7 @@ func mergeDesktopConfig(path string, values map[string]string, preserveExisting 
 
 // managedKeyInLine 解析段内 `key = value` 行，若是本次要写的键则返回小写键名。
 func managedKeyInLine(line string, values map[string]string) (string, bool) {
-	if line == `` || strings.HasPrefix(line, `#`) {
+	if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 		return ``, false
 	}
 	eq := strings.Index(line, `=`)
@@ -180,7 +180,7 @@ func writeConfigAtomic(path, content string, mode os.FileMode) error {
 // applyDesktopConfig 重新加载配置文件并热注入运行参数，规避「改完必须重启面板」。
 func applyDesktopConfig() {
 	path := currentConfigFile()
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return
 	}
 	cfg, err := config.Load(path)

@@ -34,7 +34,7 @@ type FullExportResult struct {
 // containerName 取容器名（优先第一名，缺失时回退短 ID）。
 func containerName(names []string, id string) string {
 	for _, n := range names {
-		if trimmed := strings.TrimPrefix(n, `/`); trimmed != `` {
+		if trimmed := strings.TrimPrefix(n, `/`); strings.Compare(trimmed, ``) != 0 {
 			return trimmed
 		}
 	}
@@ -61,7 +61,7 @@ func sanitizeServiceKey(name string) string {
 		}
 	}
 	key := strings.Trim(sb.String(), `-`)
-	if key == `` {
+	if strings.Compare(key, ``) == 0 {
 		return `container`
 	}
 	return key

@@ -53,11 +53,11 @@ func (s *Service) CreatePrivateKey(p CreatePrivateKeyParams) (*sshdata.PrivateKe
 // reservePrivateKeyName 校验 / 生成私钥文件名并确认不冲突（显式命名冲突时报错）。
 func (s *Service) reservePrivateKeyName(home, name, autoBase string) (string, error) {
 	name = strings.TrimSpace(name)
-	if name != `` && !validPrivateKeyName(name) {
+	if strings.Compare(name, ``) != 0 && !validPrivateKeyName(name) {
 		return ``, fmt.Errorf(`%w: 非法的私钥名称 %q（仅允许字母数字与 _ - .，且避开功能性文件名）`, ErrInvalidInput, name)
 	}
 	dir := s.sshDirOf(home)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return s.freePrivateKeyName(dir, autoBase), nil
 	}
 	if _, err := os.Lstat(filepath.Join(dir, name)); err == nil {

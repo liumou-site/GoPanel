@@ -104,7 +104,7 @@ func downloadMessage(size int64, verified bool) string {
 func (s *Service) beginDownload() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.progress.Status == statusDownloading || s.progress.Status == statusReplacing {
+	if strings.Compare(s.progress.Status, statusDownloading) == 0 || strings.Compare(s.progress.Status, statusReplacing) == 0 {
 		return false
 	}
 	s.progress = upgradedata.Progress{
@@ -120,10 +120,10 @@ func (s *Service) beginDownload() bool {
 // 落地的是**解压后的裸二进制**：ApplyPending 只需把它 rename 到程序位置，
 // 与压缩包形态解耦（压缩只发生在传输环节）。
 func (s *Service) download(url, target string) (*DownloadResult, error) {
-	if strings.TrimSpace(url) == `` {
+	if strings.Compare(strings.TrimSpace(url), ``) == 0 {
 		return nil, fmt.Errorf(`下载地址为空`)
 	}
-	if s.method() != MethodBinary {
+	if strings.Compare(s.method(), MethodBinary) != 0 {
 		return nil, fmt.Errorf(`当前部署方式不支持在线升级，请按提示使用其它方式`)
 	}
 	version := versionFromURL(url)

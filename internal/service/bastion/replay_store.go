@@ -40,7 +40,7 @@ func (s *LocalReplayStore) Root() string { return s.root }
 
 // Create 创建 <root>/<日期>/<sessionID>.cast
 func (s *LocalReplayStore) Create(sessionID string, at time.Time) (io.WriteCloser, string, error) {
-	if s.root == `` {
+	if strings.Compare(s.root, ``) == 0 {
 		return nil, ``, fmt.Errorf(`录制根目录未配置`)
 	}
 	name, err := safeSessionFileName(sessionID)
@@ -85,11 +85,11 @@ func (s *LocalReplayStore) Delete(rel string) error {
 
 // resolve 把相对路径解析为绝对路径，并拦截越权路径。
 func (s *LocalReplayStore) resolve(rel string) (string, error) {
-	if s.root == `` {
+	if strings.Compare(s.root, ``) == 0 {
 		return ``, fmt.Errorf(`录制根目录未配置`)
 	}
 	clean := strings.TrimSpace(rel)
-	if clean == `` {
+	if strings.Compare(clean, ``) == 0 {
 		return ``, fmt.Errorf(`录制路径为空`)
 	}
 	clean = filepath.ToSlash(clean)
@@ -97,7 +97,7 @@ func (s *LocalReplayStore) resolve(rel string) (string, error) {
 	if strings.HasPrefix(clean, `/`) || strings.Contains(clean, `..`) {
 		return ``, fmt.Errorf(`非法的录制路径`)
 	}
-	if path.Clean(clean) != clean {
+	if strings.Compare(path.Clean(clean), clean) != 0 {
 		return ``, fmt.Errorf(`非法的录制路径`)
 	}
 	return filepath.Join(s.root, filepath.FromSlash(clean)), nil
@@ -106,7 +106,7 @@ func (s *LocalReplayStore) resolve(rel string) (string, error) {
 // safeSessionFileName 校验会话号并拼出文件名（会话号只允许 hex/字母数字与短横线）。
 func safeSessionFileName(sessionID string) (string, error) {
 	id := strings.TrimSpace(sessionID)
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return ``, fmt.Errorf(`会话号为空`)
 	}
 	for _, ch := range id {

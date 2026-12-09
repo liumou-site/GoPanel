@@ -90,7 +90,7 @@ func storeOfflineInspectDockerArchive(archivePath, archiveName, ident string) ([
 		}
 		for _, ref := range refs {
 			ref = strings.TrimSpace(ref)
-			if ref == `` || seen[ref] {
+			if strings.Compare(ref, ``) == 0 || seen[ref] {
 				continue
 			}
 			seen[ref] = true
@@ -132,11 +132,11 @@ func storeOfflineListBinaryArchive(archivePath string) ([]string, error) {
 			return nil, fmt.Errorf(`读取压缩包内容失败: %v`, nextErr)
 		}
 		raw := strings.TrimSpace(hdr.Name)
-		if raw == `` {
+		if strings.Compare(raw, ``) == 0 {
 			continue
 		}
 		clean := strings.TrimSuffix(strings.TrimPrefix(strings.ReplaceAll(raw, `\`, `/`), `./`), `/`)
-		if clean == `` || strings.HasPrefix(clean, `/`) || strings.Contains(clean, `../`) {
+		if strings.Compare(clean, ``) == 0 || strings.HasPrefix(clean, `/`) || strings.Contains(clean, `../`) {
 			return nil, fmt.Errorf(`压缩包包含危险路径条目（%s），已拒绝。请使用正规发布产物重新打包`, raw)
 		}
 		entries = append(entries, clean)
@@ -152,11 +152,11 @@ func storeOfflineListBinaryArchive(archivePath string) ([]string, error) {
 // 视为未命中，由安装步骤的存在性校验兜底报错。
 func storeOfflineEntryExists(entries []string, binaryPath string) bool {
 	target := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(binaryPath), `./`), `/`)
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		return false
 	}
 	for _, entry := range entries {
-		if entry == target {
+		if strings.Compare(entry, target) == 0 {
 			return true
 		}
 	}

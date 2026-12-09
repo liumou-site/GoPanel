@@ -97,7 +97,7 @@ func IssueMetricsTicket() (string, int64, error) {
 // consumeMetricsTicket 核销票据（单次有效）。
 func consumeMetricsTicket(token string) error {
 	token = strings.TrimSpace(token)
-	if token == `` {
+	if strings.Compare(token, ``) == 0 {
 		return ErrMetricsTicketInvalid
 	}
 	metricsTicketMu.Lock()

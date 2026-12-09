@@ -13,6 +13,7 @@ package requestid
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -35,7 +36,7 @@ func Generate() string {
 func Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		rid := c.GetHeader(RequestIDHeader)
-		if rid == `` {
+		if strings.Compare(rid, ``) == 0 {
 			rid = Generate()
 		}
 		c.Set(RequestIDContextKey, rid)

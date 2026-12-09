@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -81,7 +82,7 @@ func TestResolveStoreRemoteURL(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := resolveStoreRemoteURL(c.base, c.branch, c.rel); got != c.want {
+			if got := resolveStoreRemoteURL(c.base, c.branch, c.rel); strings.Compare(got, c.want) != 0 {
 				t.Fatalf("地址换算不符:\n got %s\nwant %s", got, c.want)
 			}
 		})
@@ -93,19 +94,19 @@ func TestOfficialStoreURLIndexable(t *testing.T) {
 	repo := &storedata.Repo{URL: OfficialStoreURL, Branch: OfficialStoreBranch}
 	repo.ApplyDefaults()
 
-	if repo.Branch != OfficialStoreBranch {
+	if strings.Compare(repo.Branch, OfficialStoreBranch) != 0 {
 		t.Fatalf("官方商店分支被默认值覆盖: %s", repo.Branch)
 	}
 	indexURL := repo.IndexURL()
-	if indexURL != OfficialStoreURL+`/index.toml` {
+	if strings.Compare(indexURL, OfficialStoreURL+`/index.toml`) != 0 {
 		t.Fatalf("索引地址不符: %s", indexURL)
 	}
 	wantIndex := OfficialStoreURL + `/-/git/raw/` + OfficialStoreBranch + `/index.toml`
-	if got := resolveStoreRemoteURL(indexURL, repo.Branch, ``); got != wantIndex {
+	if got := resolveStoreRemoteURL(indexURL, repo.Branch, ``); strings.Compare(got, wantIndex) != 0 {
 		t.Fatalf("索引原始内容地址不符:\n got %s\nwant %s", got, wantIndex)
 	}
 	wantApp := OfficialStoreURL + `/-/git/raw/` + OfficialStoreBranch + `/apps/dbx.toml`
-	if got := resolveStoreRemoteURL(indexURL, repo.Branch, `apps/dbx.toml`); got != wantApp {
+	if got := resolveStoreRemoteURL(indexURL, repo.Branch, `apps/dbx.toml`); strings.Compare(got, wantApp) != 0 {
 		t.Fatalf("应用原始内容地址不符:\n got %s\nwant %s", got, wantApp)
 	}
 }

@@ -58,7 +58,7 @@ func normalizeStoreChannels(raw []channelRaw, opt storeChannelOptions) []StoreCh
 		}
 		seen[name] = true
 		label := StoreChannelLabel(name)
-		if custom := strings.TrimSpace(item.Label); custom != `` {
+		if custom := strings.TrimSpace(item.Label); strings.Compare(custom, ``) != 0 {
 			label = custom
 		}
 		out = append(out, StoreChannel{
@@ -113,7 +113,7 @@ func DefaultStoreChannel(spec *StoreAppSpec) StoreChannel {
 func ResolveStoreChannel(spec *StoreAppSpec, name string) StoreChannel {
 	normalized := strings.ToLower(strings.TrimSpace(name))
 	for _, ch := range spec.Channels {
-		if ch.Name == normalized {
+		if strings.Compare(ch.Name, normalized) == 0 {
 			return ch
 		}
 	}
@@ -123,11 +123,11 @@ func ResolveStoreChannel(spec *StoreAppSpec, name string) StoreChannel {
 // CheckStoreChannel 校验安装时选择的渠道（空值表示使用缺省渠道）
 func CheckStoreChannel(spec *StoreAppSpec, name string) error {
 	normalized := strings.ToLower(strings.TrimSpace(name))
-	if normalized == `` {
+	if strings.Compare(normalized, ``) == 0 {
 		return nil
 	}
 	for _, ch := range spec.Channels {
-		if ch.Name == normalized {
+		if strings.Compare(ch.Name, normalized) == 0 {
 			return nil
 		}
 	}
@@ -164,7 +164,7 @@ func renderStoreChannelImage(template string, vars map[string]string) string {
 	rendered := template
 	for i := 0; i < storeChannelRenderRounds; i++ {
 		next := RenderStoreTemplate(rendered, vars)
-		if next == rendered {
+		if strings.Compare(next, rendered) == 0 {
 			break
 		}
 		rendered = next
@@ -187,7 +187,7 @@ func normalizeStoreArch(raw []string) []string {
 	seen := map[string]bool{}
 	for _, item := range raw {
 		value := strings.ToLower(strings.TrimSpace(item))
-		if value == `` {
+		if strings.Compare(value, ``) == 0 {
 			continue
 		}
 		arch := value
@@ -213,7 +213,7 @@ func CheckStoreArch(spec *StoreAppSpec) error {
 	}
 	host := HostArch()
 	for _, arch := range spec.Arch {
-		if arch == host {
+		if strings.Compare(arch, host) == 0 {
 			return nil
 		}
 	}
@@ -233,13 +233,13 @@ func wrapStoreList(items []string) string {
 // unwrapStoreList 解析「,a,b,」形式的列表（兼容不带前后逗号的旧写法）
 func unwrapStoreList(value string) []string { //nolint:unused // 仅供单元测试使用
 	trimmed := strings.Trim(strings.TrimSpace(value), `,`)
-	if trimmed == `` {
+	if strings.Compare(trimmed, ``) == 0 {
 		return nil
 	}
 	parts := strings.Split(trimmed, `,`)
 	out := make([]string, 0, len(parts))
 	for _, item := range parts {
-		if item = strings.TrimSpace(item); item != `` {
+		if item = strings.TrimSpace(item); strings.Compare(item, ``) != 0 {
 			out = append(out, item)
 		}
 	}

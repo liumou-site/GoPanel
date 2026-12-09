@@ -74,7 +74,7 @@ func sntpQuery(server string, timeout time.Duration) (*sntpResult, error) {
 // splitNTPHost 拆分 host[:port]（缺省端口 123），返回 host 与端口字符串。
 func splitNTPHost(server string) (string, string, error) {
 	server = strings.TrimSpace(server)
-	if server == `` {
+	if strings.Compare(server, ``) == 0 {
 		return ``, ``, fmt.Errorf(`NTP 服务器不能为空`)
 	}
 	if !strings.Contains(server, `:`) {
@@ -84,10 +84,10 @@ func splitNTPHost(server string) (string, string, error) {
 		return server, `123`, nil
 	}
 	host, port, err := net.SplitHostPort(server)
-	if err != nil || host == `` {
+	if err != nil || strings.Compare(host, ``) == 0 {
 		return ``, ``, fmt.Errorf(`NTP 服务器地址不合法：%s`, server)
 	}
-	if port == `` {
+	if strings.Compare(port, ``) == 0 {
 		port = `123`
 	}
 	if n, perr := strconv.Atoi(port); perr != nil || n <= 0 || n > 65535 {
@@ -105,15 +105,15 @@ func validNTPHost(host string) bool {
 		return true
 	}
 	host = strings.TrimSuffix(host, `.`)
-	if host == `` || len(host) > 253 {
+	if strings.Compare(host, ``) == 0 || len(host) > 253 {
 		return false
 	}
 	for _, label := range strings.Split(host, `.`) {
-		if label == `` || len(label) > 63 {
+		if strings.Compare(label, ``) == 0 || len(label) > 63 {
 			return false
 		}
 		for _, r := range label {
-			if !('a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' || '0' <= r && r <= '9' || r == '-' || r == '_') {
+			if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' && r != '_' {
 				return false
 			}
 		}

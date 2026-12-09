@@ -38,14 +38,16 @@ func (r *CommandRule) Normalize() {
 	r.Cmd = strings.TrimSpace(r.Cmd)
 	r.Remark = strings.TrimSpace(r.Remark)
 	r.Match = strings.TrimSpace(r.Match)
-	if r.Match == `` {
+	if strings.Compare(r.Match, ``) == 0 {
 		r.Match = MatchContains
 	}
 	r.Action = `block`
 }
 
 // ValidMatch 匹配方式是否合法
-func ValidMatch(v string) bool { return v == MatchContains || v == MatchRegex }
+func ValidMatch(v string) bool {
+	return strings.Compare(v, MatchContains) == 0 || strings.Compare(v, MatchRegex) == 0
+}
 
 // Touch 写入时间戳
 func (r *CommandRule) Touch(now uint) {

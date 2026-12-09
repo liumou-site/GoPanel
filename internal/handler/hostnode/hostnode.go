@@ -6,6 +6,7 @@ package hostnode
 
 import (
 	"errors"
+	"strings"
 
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
 
@@ -194,7 +195,7 @@ func (h *Handler) Check(c *gin.Context) {
 	// 探到在线就顺手补采一个性能样本（异步，不拖慢这次响应）：
 	// 刚接入或刚重启的节点，用户点一次「检查」即可让监控曲线立刻有点可看，
 	// 不必干等下一个采样周期。
-	if status == hostnodedata.StatusOnline {
+	if strings.EqualFold(status, hostnodedata.StatusOnline) {
 		h.svc.SampleAsync(uuid)
 	}
 	response.OK(c, hostnodedata.StatusResult{Status: status})

@@ -47,7 +47,7 @@ func CommandLine(name string, args ...string) string {
 
 // quoteArg 需要时给参数加单引号（内部的单引号按 shell 习惯处理）
 func quoteArg(s string) string {
-	if s == `` {
+	if strings.Compare(s, ``) == 0 {
 		return `''`
 	}
 	if !strings.ContainsAny(s, " \t\n\"'\\$&|;<>()*?[]#~`") {
@@ -58,13 +58,13 @@ func quoteArg(s string) string {
 
 // splitLines 命令输出按行切分（去 CRLF、去尾部空白、跳过空行）
 func splitLines(out string) []string {
-	if out == `` {
+	if strings.Compare(out, ``) == 0 {
 		return nil
 	}
 	lines := strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
 	result := make([]string, 0, len(lines))
 	for _, line := range lines {
-		if line = strings.TrimRight(line, " \t"); line != `` {
+		if line = strings.TrimRight(line, " \t"); strings.Compare(line, ``) != 0 {
 			result = append(result, line)
 		}
 	}

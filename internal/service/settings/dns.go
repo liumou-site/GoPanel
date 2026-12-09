@@ -59,7 +59,7 @@ func DnsSettingsGet() *settingsdata.DnsSettings {
 // loadDnsSettings 从 KV 读取配置；无记录 / 解析失败回退默认值。
 func loadDnsSettings() *settingsdata.DnsSettings {
 	raw, ok, err := kvrepo.New().GetValue(dnsKVType, dnsKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return defaultDnsSettings()
 	}
 	cfg := defaultDnsSettings()
@@ -101,7 +101,7 @@ func NormalizeServers(servers []string) ([]string, error) {
 	out := make([]string, 0, len(servers))
 	for _, raw := range servers {
 		s := strings.TrimSpace(raw)
-		if s == `` {
+		if strings.Compare(s, ``) == 0 {
 			continue
 		}
 		ip := net.ParseIP(s)

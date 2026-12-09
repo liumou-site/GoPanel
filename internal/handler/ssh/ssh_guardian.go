@@ -133,7 +133,7 @@ func (h *Handler) GuardianRestart(c *gin.Context) {
 // @Router /ssh/guardian/logs [get]
 func (h *Handler) GuardianLogs(c *gin.Context) {
 	lines := 100
-	if raw := c.Query("lines"); raw != `` {
+	if raw := c.Query("lines"); strings.Compare(raw, ``) != 0 {
 		if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil {
 			lines = n
 		}
@@ -143,7 +143,7 @@ func (h *Handler) GuardianLogs(c *gin.Context) {
 		guardianFail(c, "读取 SSH 守护日志失败", err)
 		return
 	}
-	if logs == `` {
+	if strings.Compare(logs, ``) == 0 {
 		logs = `(暂无日志)`
 	}
 	response.OK(c, gin.H{"logs": logs})

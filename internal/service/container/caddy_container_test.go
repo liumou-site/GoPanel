@@ -20,7 +20,7 @@ type sumContainerParams struct {
 // sumContainer 构造容器列表项；project 非空时自动打 compose project 标签。
 func sumContainer(p *sumContainerParams) container.Summary {
 	id, name, image, labels, project := p.id, p.name, p.image, p.labels, p.project
-	if project != `` {
+	if strings.Compare(project, ``) != 0 {
 		if labels == nil {
 			labels = map[string]string{}
 		}
@@ -49,11 +49,11 @@ func TestPickCaddyExplicit(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`pickCaddy 返回错误: %v`, err)
 	}
-	if got.ID != `c2` || got.Name != `prod-caddy-1` || got.MatchVia != matchExplicit {
+	if strings.Compare(got.ID, `c2`) != 0 || strings.Compare(got.Name, `prod-caddy-1`) != 0 || strings.Compare(got.MatchVia, matchExplicit) != 0 {
 		t.Fatalf(`精确指定结果不符: %+v`, got)
 	}
 	// 精确指定忽略 project 参数
-	if got.Project != `test` {
+	if strings.Compare(got.Project, `test`) != 0 {
 		t.Fatalf(`精确指定不应受 project 影响: %+v`, got)
 	}
 }
@@ -80,7 +80,7 @@ func TestPickCaddyByLabel(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`pickCaddy 返回错误: %v`, err)
 	}
-	if got.ID != `c1` || got.MatchVia != matchLabel {
+	if strings.Compare(got.ID, `c1`) != 0 || strings.Compare(got.MatchVia, matchLabel) != 0 {
 		t.Fatalf(`标签匹配结果不符: %+v`, got)
 	}
 }

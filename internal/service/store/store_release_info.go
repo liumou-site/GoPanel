@@ -59,7 +59,7 @@ var storeReleaseMetaFetcher = fetchStoreReleaseMetaByTag
 // 「平台没有该 Release」不算错误，返回 Found=false 的元信息。
 func storeAppReleaseMeta(app *storedata.App, tag string) (*storeReleaseMeta, error) {
 	tag = strings.TrimSpace(tag)
-	if app == nil || tag == `` {
+	if app == nil || strings.Compare(tag, ``) == 0 {
 		return nil, fmt.Errorf(`缺少应用或 tag，无法获取发布信息`)
 	}
 	target, err := parseStoreRepoTarget(storeAppRepoURL(app))

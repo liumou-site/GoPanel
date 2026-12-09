@@ -59,7 +59,7 @@ func TestParseStoreAppChannelsAndArch(t *testing.T) {
 	for _, ch := range spec.Channels {
 		if ch.Default {
 			defaults++
-			if ch.Name != StoreChannelStable {
+			if strings.Compare(ch.Name, StoreChannelStable) != 0 {
 				t.Fatalf("缺省渠道应为 stable: %+v", ch)
 			}
 		}
@@ -68,7 +68,7 @@ func TestParseStoreAppChannelsAndArch(t *testing.T) {
 		t.Fatalf("缺省渠道应唯一，实际 %d 个", defaults)
 	}
 	// 未自定义 label 的渠道取内置中文名
-	if got := ResolveStoreChannel(spec, StoreChannelDev).Label; got != `开发版` {
+	if got := ResolveStoreChannel(spec, StoreChannelDev).Label; strings.Compare(got, `开发版`) != 0 {
 		t.Fatalf("渠道内置中文名不符: %s", got)
 	}
 	// 架构：别名归一（x86_64 → amd64）+ 去重；未知取值原样保留，避免误判为不限架构
@@ -77,7 +77,7 @@ func TestParseStoreAppChannelsAndArch(t *testing.T) {
 		t.Fatalf("架构归一异常: %+v", spec.Arch)
 	}
 	for i, arch := range want {
-		if spec.Arch[i] != arch {
+		if strings.Compare(spec.Arch[i], arch) != 0 {
 			t.Fatalf("架构归一异常: %+v", spec.Arch)
 		}
 	}
@@ -104,7 +104,7 @@ func TestNormalizeStoreChannelsFallback(t *testing.T) {
 		t.Fatalf("未声明渠道应回退单渠道: %+v", spec.Channels)
 	}
 	channel := spec.Channels[0]
-	if channel.Name != StoreChannelStable || !channel.Default || channel.Label != `稳定版` {
+	if strings.Compare(channel.Name, StoreChannelStable) != 0 || !channel.Default || strings.Compare(channel.Label, `稳定版`) != 0 {
 		t.Fatalf("回退渠道不符: %+v", channel)
 	}
 }
@@ -118,18 +118,18 @@ func TestApplyStoreChannelVars(t *testing.T) {
 	vars, _ := BuildStoreVars(spec, nil, nil)
 
 	stable := ApplyStoreChannelVars(spec, ``, vars)
-	if stable.Name != StoreChannelStable {
+	if strings.Compare(stable.Name, StoreChannelStable) != 0 {
 		t.Fatalf("空渠道应取缺省渠道: %+v", stable)
 	}
-	if vars[storeVarChannelImage] != `demo/demo:latest` {
+	if strings.Compare(vars[storeVarChannelImage], `demo/demo:latest`) != 0 {
 		t.Fatalf("缺省渠道镜像渲染异常: %s", vars[storeVarChannelImage])
 	}
-	if vars[storeVarChannelLabel] != `稳定版` {
+	if strings.Compare(vars[storeVarChannelLabel], `稳定版`) != 0 {
 		t.Fatalf("缺省渠道标签异常: %s", vars[storeVarChannelLabel])
 	}
 
 	dev := ApplyStoreChannelVars(spec, `dev`, vars)
-	if dev.Name != StoreChannelDev || vars[storeVarChannelImage] != `demo/demo:edge` {
+	if strings.Compare(dev.Name, StoreChannelDev) != 0 || strings.Compare(vars[storeVarChannelImage], `demo/demo:edge`) != 0 {
 		t.Fatalf("开发版渠道渲染异常: %+v %s", dev, vars[storeVarChannelImage])
 	}
 }
@@ -190,10 +190,10 @@ func TestBuildInstallPlanGate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("生成安装计划失败: %v", err)
 	}
-	if plan.Vars[storeVarChannelImage] != `demo/demo:latest` {
+	if strings.Compare(plan.Vars[storeVarChannelImage], `demo/demo:latest`) != 0 {
 		t.Fatalf("缺省渠道镜像不符: %s", plan.Vars[storeVarChannelImage])
 	}
-	if plan.Vars[storeVarChannel] != StoreChannelStable {
+	if strings.Compare(plan.Vars[storeVarChannel], StoreChannelStable) != 0 {
 		t.Fatalf("缺省渠道变量不符: %s", plan.Vars[storeVarChannel])
 	}
 
@@ -201,7 +201,7 @@ func TestBuildInstallPlanGate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("按开发版生成安装计划失败: %v", err)
 	}
-	if devPlan.Vars[storeVarChannelImage] != `demo/demo:edge` {
+	if strings.Compare(devPlan.Vars[storeVarChannelImage], `demo/demo:edge`) != 0 {
 		t.Fatalf("开发版镜像不符: %s", devPlan.Vars[storeVarChannelImage])
 	}
 
@@ -217,17 +217,17 @@ func TestBuildInstallPlanGate(t *testing.T) {
 
 // TestWrapStoreList 逗号包围列表编解码（避免 arm 误命中 arm64）
 func TestWrapStoreList(t *testing.T) {
-	if got := wrapStoreList(nil); got != `` {
+	if got := wrapStoreList(nil); strings.Compare(got, ``) != 0 {
 		t.Fatalf("空列表应返回空串: %q", got)
 	}
-	if got := wrapStoreList([]string{`amd64`, `arm64`}); got != `,amd64,arm64,` {
+	if got := wrapStoreList([]string{`amd64`, `arm64`}); strings.Compare(got, `,amd64,arm64,`) != 0 {
 		t.Fatalf("编码不符: %s", got)
 	}
 	list := unwrapStoreList(`,amd64,arm64,`)
-	if len(list) != 2 || list[0] != `amd64` || list[1] != `arm64` {
+	if len(list) != 2 || strings.Compare(list[0], `amd64`) != 0 || strings.Compare(list[1], `arm64`) != 0 {
 		t.Fatalf("解码不符: %+v", list)
 	}
-	if got := unwrapStoreList(`amd64`); len(got) != 1 || got[0] != `amd64` {
+	if got := unwrapStoreList(`amd64`); len(got) != 1 || strings.Compare(got[0], `amd64`) != 0 {
 		t.Fatalf("兼容无逗号写法失败: %+v", got)
 	}
 }

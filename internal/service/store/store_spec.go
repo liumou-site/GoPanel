@@ -127,7 +127,7 @@ func FileSchemaName() string { return `app.toml` }
 // HasType 报告应用是否支持指定部署类型（docker / binary / package）。
 func (s *StoreAppSpec) HasType(typ string) bool {
 	for _, t := range s.Types {
-		if t == typ {
+		if strings.Compare(t, typ) == 0 {
 			return true
 		}
 	}
@@ -137,7 +137,7 @@ func (s *StoreAppSpec) HasType(typ string) bool {
 // resolveStoreInstallType 解析本次安装的部署类型：requested 为空取应用主类型
 // （兼容既有无类型参数的调用）；非空必须落在应用声明的类型范围内，否则报错。
 func resolveStoreInstallType(spec *StoreAppSpec, requested string) (string, error) {
-	if strings.TrimSpace(requested) == `` {
+	if strings.Compare(strings.TrimSpace(requested), ``) == 0 {
 		return spec.Type, nil
 	}
 	if !spec.HasType(requested) {
@@ -212,7 +212,7 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	} else if raw.Package != nil {
 		return nil, fmt.Errorf(`应用声明了 [package] 段但 type 不含 package，请在 app.toml 顶层声明 type = "package" 或加入 package 到 type 数组`)
 	}
-	if spec.Compose != `` && !spec.HasType(StoreTypeDocker) {
+	if strings.Compare(spec.Compose, ``) != 0 && !spec.HasType(StoreTypeDocker) {
 		return nil, fmt.Errorf(`应用提供了 compose 模板但 type 不含 docker，请声明 type = "docker" 或 type = ["docker", "binary", "package"] 等含 docker 的类型`)
 	}
 	networks, err := normalizeStoreNetworks(raw.Networks)
@@ -246,15 +246,15 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 			return nil, err
 		}
 	}
-	if spec.Schema == `` {
+	if strings.Compare(spec.Schema, ``) == 0 {
 		spec.Schema = StoreSpecSchema
 	}
-	if spec.Name == `` {
+	if strings.Compare(spec.Name, ``) == 0 {
 		spec.Name = spec.Ident
 	}
 	// 图标缺省时按对外地址推导 favicon：官网（产品站）优先，其次主页。
 	// 这一项只在描述未声明 icon 时生效，不会覆盖作者显式声明的图标。
-	if spec.Icon == `` {
+	if strings.Compare(spec.Icon, ``) == 0 {
 		spec.Icon = faviconFromURL(firstNonEmptyURL(spec.Website, spec.Homepage))
 	}
 	spec.Permissions = normalizeStorePermissions(raw.Permissions)

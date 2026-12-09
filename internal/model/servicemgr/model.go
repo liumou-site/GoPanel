@@ -44,7 +44,7 @@ func (e *Entry) ValidAction(action string) bool {
 // 主配置路径支持 * 通配（如 PostgreSQL 的多版本配置目录）。
 func (e *Entry) AllowsPath(path string) bool {
 	for _, f := range e.ConfigFiles {
-		if f.Path == path {
+		if strings.Compare(f.Path, path) == 0 {
 			return true
 		}
 		if strings.Contains(f.Path, `*`) {
@@ -65,19 +65,19 @@ func (e *Entry) AllowsPath(path string) bool {
 // 先做 Clean 消解 `..`（防路径穿越），再归一两侧尾部斜杠
 // （`/etc/nginx` 与 `/etc/nginx/` 视为同一目录）。
 func PathWithinMount(path, base string) bool {
-	if path != `` {
+	if strings.Compare(path, ``) != 0 {
 		path = posix.Clean(filepath.ToSlash(path))
 	}
-	if path != `/` {
+	if strings.Compare(path, `/`) != 0 {
 		path = strings.TrimSuffix(path, `/`)
 	}
-	if base != `/` {
+	if strings.Compare(base, `/`) != 0 {
 		base = strings.TrimSuffix(base, `/`)
 	}
-	if path == base {
+	if strings.Compare(path, base) == 0 {
 		return true
 	}
-	return len(path) > len(base)+1 && path[:len(base)+1] == base+`/`
+	return len(path) > len(base)+1 && strings.Compare(path[:len(base)+1], base+`/`) == 0
 }
 
 // HostToLogical 按容器挂载把宿主机路径映射回容器内逻辑路径（最长 Source
@@ -85,13 +85,13 @@ func PathWithinMount(path, base string) bool {
 // 渲染进容器配置的路径（如 WAF 规则文件）统一用此换算。
 func HostToLogical(mounts []MountInfo, hostPath string) string {
 	hostPath = filepath.ToSlash(filepath.Clean(strings.TrimSpace(hostPath)))
-	if hostPath == `` || hostPath == `.` {
+	if strings.Compare(hostPath, ``) == 0 || strings.Compare(hostPath, `.`) == 0 {
 		return ``
 	}
 	best := -1
 	for i := range mounts {
 		m := &mounts[i]
-		if (m.Type != `bind` && m.Type != `volume`) || m.Destination == `` || m.Source == `` {
+		if (strings.Compare(m.Type, `bind`) != 0 && strings.Compare(m.Type, `volume`) != 0) || strings.Compare(m.Destination, ``) == 0 || strings.Compare(m.Source, ``) == 0 {
 			continue
 		}
 		source := strings.TrimSuffix(m.Source, `/`)

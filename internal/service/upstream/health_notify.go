@@ -43,16 +43,16 @@ func buildUpstreamAlert(up *upstreamdata.Upstream, result *UpstreamCheckResult, 
 	}
 	var offline, recovered []string
 	for _, check := range result.Nodes {
-		if check.Online == `` {
+		if strings.Compare(check.Online, ``) == 0 {
 			continue // 跳过未探测的节点（地址形式不支持等）
 		}
 		node := pre[check.NodeUuid]
-		if node == nil || node.LastCheckAt == 0 || node.Online == check.Online {
+		if node == nil || node.LastCheckAt == 0 || strings.Compare(node.Online, check.Online) == 0 {
 			continue
 		}
 		item := check.Name + `（` + check.Dial + `）`
-		if check.Online == `off` {
-			if check.Error != `` {
+		if strings.Compare(check.Online, `off`) == 0 {
+			if strings.Compare(check.Error, ``) != 0 {
 				item += `：` + check.Error
 			}
 			offline = append(offline, item)
@@ -61,16 +61,16 @@ func buildUpstreamAlert(up *upstreamdata.Upstream, result *UpstreamCheckResult, 
 		}
 	}
 	// 组整体状态变化优先
-	if up.Online != result.Online {
+	if strings.Compare(up.Online, result.Online) != 0 {
 		onlineCount := 0
 		for _, check := range result.Nodes {
-			if check.Online == `on` {
+			if strings.Compare(check.Online, `on`) == 0 {
 				onlineCount++
 			}
 		}
-		if result.Online == `off` {
+		if strings.Compare(result.Online, `off`) == 0 {
 			detail := strings.Join(offline, `；`)
-			if detail == `` {
+			if strings.Compare(detail, ``) == 0 {
 				detail = `全部启用节点探测失败`
 			}
 			return upstreamAlert{

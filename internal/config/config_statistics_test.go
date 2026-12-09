@@ -1,7 +1,10 @@
 // config_statistics_test.go 安装统计配置：默认值与校验口径。
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestStatisticsDefaults 统计配置默认值：数据共享开、统计端关、官方上报地址、独立端口。
 func TestStatisticsDefaults(t *testing.T) {
@@ -31,7 +34,7 @@ func TestStatisticsRemoteURLValidation(t *testing.T) {
 		if err := cfg.Validate(); err != nil {
 			t.Fatalf("地址 %q 应通过校验: %v", c.url, err)
 		}
-		if cfg.Statistics.RemoteURL != c.want {
+		if strings.Compare(cfg.Statistics.RemoteURL, c.want) != 0 {
 			t.Fatalf("地址 %q 规范化后应为 %q，实际 %q", c.url, c.want, cfg.Statistics.RemoteURL)
 		}
 	}

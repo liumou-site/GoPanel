@@ -1,6 +1,9 @@
 package nging
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // nging_* 中仍在使用的表名是数据库契约，逐个钉住防止迁移时误改；
 // 旧任务/旧配置/旧角色/第三方登录表已被启动迁移清理，不再有模型。
@@ -17,7 +20,7 @@ func TestTableNames(t *testing.T) {
 		{"OperationLog", (OperationLog{}).TableName(), "nging_operation_log"},
 	}
 	for _, tc := range cases {
-		if tc.got != tc.want {
+		if strings.Compare(tc.got, tc.want) != 0 {
 			t.Errorf("%s.TableName() = %q，期望 %q", tc.name, tc.got, tc.want)
 		}
 	}

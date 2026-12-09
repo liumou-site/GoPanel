@@ -18,7 +18,7 @@ func espKeyItems(p *probe, mounts []mountEntry) []*Item {
 	items := make([]*Item, 0, 2)
 	for _, m := range mounts {
 		part, ok := classifySpecial(m)
-		if !ok || part.Kind != `efi` {
+		if !ok || strings.Compare(part.Kind, `efi`) != 0 {
 			continue
 		}
 		dir, err := p.ReadDir(m.Path + `/EFI`)
@@ -60,7 +60,7 @@ func readFstabEntries(p *probe) []*fstabEntry {
 func findFstabEntry(entries []*fstabEntry, mount string, m mountEntry) *fstabEntry {
 	key := normalizeMount(mount)
 	for _, entry := range entries {
-		if normalizeMount(entry.Mount) == key {
+		if strings.Compare(normalizeMount(entry.Mount), key) == 0 {
 			return entry
 		}
 	}
@@ -81,7 +81,7 @@ func parseOptions(raw string) map[string]bool {
 	options := make(map[string]bool, 6)
 	for _, field := range strings.Split(raw, `,`) {
 		field = strings.TrimSpace(field)
-		if field == `` {
+		if strings.Compare(field, ``) == 0 {
 			continue
 		}
 		if idx := strings.IndexByte(field, '='); idx > 0 {
@@ -96,7 +96,7 @@ func parseOptions(raw string) map[string]bool {
 // optionText fstab 第 4 列为空时给出可读占位（空字符串在报告里看不出含义）。
 func optionText(raw string) string {
 	raw = strings.TrimSpace(raw)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return `defaults（按内核默认）`
 	}
 	return raw

@@ -22,9 +22,9 @@ const DefaultTestTimeout = 10 * time.Second
 // 返回 HTTP 状态码与总耗时；err 为 nil 且状态码 < 400 即视为成功。
 func ProxyTest(addr, target string, timeout time.Duration) (int, time.Duration, error) {
 	addr = strings.TrimSpace(addr)
-	if addr == `` {
+	if strings.Compare(addr, ``) == 0 {
 		addr = CurrentProxyURL()
-		if addr == `` {
+		if strings.Compare(addr, ``) == 0 {
 			return 0, 0, errors.New(`未配置代理地址`)
 		}
 	}
@@ -33,7 +33,7 @@ func ProxyTest(addr, target string, timeout time.Duration) (int, time.Duration, 
 		return 0, 0, err
 	}
 	target = strings.TrimSpace(target)
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		target = DefaultTestTarget
 	}
 	if !strings.Contains(target, `://`) {

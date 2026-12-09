@@ -12,22 +12,22 @@ import (
 func TestParseJobLine(t *testing.T) {
 	// 用户型：5 段 + 命令
 	job := parseJobLine(SourceTypeUser, `0 5 * * * /usr/bin/backup --full`)
-	if job == nil || job.Schedule != `0 5 * * *` || job.Command != `/usr/bin/backup --full` || !job.Enabled {
+	if job == nil || strings.Compare(job.Schedule, `0 5 * * *`) != 0 || strings.Compare(job.Command, `/usr/bin/backup --full`) != 0 || !job.Enabled {
 		t.Fatalf("用户型解析异常: %+v", job)
 	}
 	// 用户型 @ 形式
 	job = parseJobLine(SourceTypeUser, `@daily /usr/bin/cleanup`)
-	if job == nil || job.Schedule != `@daily` || job.Command != `/usr/bin/cleanup` {
+	if job == nil || strings.Compare(job.Schedule, `@daily`) != 0 || strings.Compare(job.Command, `/usr/bin/cleanup`) != 0 {
 		t.Fatalf("@ 形式解析异常: %+v", job)
 	}
 	// 系统型：user + 5 段 + 命令
 	job = parseJobLine(SourceTypeSystem, `17 * * * * root cd / && run-parts --report /etc/cron.hourly`)
-	if job == nil || job.User != `root` || job.Schedule != `17 * * * *` || job.Command != `cd / && run-parts --report /etc/cron.hourly` {
+	if job == nil || strings.Compare(job.User, `root`) != 0 || strings.Compare(job.Schedule, `17 * * * *`) != 0 || strings.Compare(job.Command, `cd / && run-parts --report /etc/cron.hourly`) != 0 {
 		t.Fatalf("系统型解析异常: %+v", job)
 	}
 	// 系统型 @ 形式（带 user）
 	job = parseJobLine(SourceTypeCronD, `@reboot root /usr/bin/init-thing`)
-	if job == nil || job.User != `root` || job.Schedule != `@reboot` {
+	if job == nil || strings.Compare(job.User, `root`) != 0 || strings.Compare(job.Schedule, `@reboot`) != 0 {
 		t.Fatalf("系统 @ 形式解析异常: %+v", job)
 	}
 	// 禁用任务（行首注释）
@@ -76,7 +76,7 @@ func TestParseJobLine(t *testing.T) {
 func TestParseJobLineSkipsProseButKeepsDisabledTask(t *testing.T) {
 	// 紧邻任务的普通注释不会被当成任务；真正的注释任务仍保留 enabled=false
 	disabled := parseJobLine(SourceTypeCronD, `# 0 5 * * * root /usr/bin/backup`)
-	if disabled == nil || disabled.Enabled || disabled.Schedule != `0 5 * * *` || disabled.User != `root` {
+	if disabled == nil || disabled.Enabled || strings.Compare(disabled.Schedule, `0 5 * * *`) != 0 || strings.Compare(disabled.User, `root`) != 0 {
 		t.Fatalf("合法禁用任务解析异常: %+v", disabled)
 	}
 }
@@ -127,12 +127,12 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 func TestRenderJobLine(t *testing.T) {
 	// 用户型
 	line, err := renderJobLine(SourceTypeUser, &CronJob{Schedule: `0 5 * * *`, Command: `run.sh`, Enabled: true})
-	if err != nil || line != `0 5 * * * run.sh` {
+	if err != nil || strings.Compare(line, `0 5 * * * run.sh`) != 0 {
 		t.Fatalf("用户型渲染异常: %q %v", line, err)
 	}
 	// 禁用 = 注释
 	line, _ = renderJobLine(SourceTypeUser, &CronJob{Schedule: `@reboot`, Command: `init`, Enabled: false})
-	if line != `# @reboot init` {
+	if strings.Compare(line, `# @reboot init`) != 0 {
 		t.Fatalf("禁用渲染异常: %q", line)
 	}
 	// 系统型必须带 user
@@ -183,10 +183,10 @@ func TestSourcePathAndNames(t *testing.T) {
 	if !validCronUserName(`www-data`) || validCronUserName(`..`) {
 		t.Fatal("用户名校验异常")
 	}
-	if spoolUserOf(`/var/spool/cron/crontabs/root`) != `root` {
+	if strings.Compare(spoolUserOf(`/var/spool/cron/crontabs/root`), `root`) != 0 {
 		t.Fatal("spool 属主解析异常")
 	}
-	if sourceTypeOf(`/etc/crontab`) != SourceTypeSystem {
+	if strings.Compare(sourceTypeOf(`/etc/crontab`), SourceTypeSystem) != 0 {
 		t.Fatal("/etc/crontab 类型判定异常")
 	}
 }

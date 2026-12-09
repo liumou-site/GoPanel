@@ -9,13 +9,14 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strings"
 	"time"
 )
 
 // waitDisplay 轮询目标显示的 X11 socket 是否出现（lightdm 拉起会话后会创建）。
 func waitDisplay(ctx context.Context, display string, timeout time.Duration) error {
 	path := displaySocketPath(display)
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		return fmt.Errorf(`无法推导显示 %s 的 socket 路径`, display)
 	}
 	deadline := time.Now().Add(timeout)

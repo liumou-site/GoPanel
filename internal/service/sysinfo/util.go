@@ -52,7 +52,7 @@ func output(name string, args ...string) string {
 
 // commandExists 判断可执行文件是否存在
 func commandExists(name string) bool {
-	return gcsexec.LookPath(name) != ``
+	return strings.Compare(gcsexec.LookPath(name), ``) != 0
 }
 
 // round2 保留两位小数（避免前端展示过长浮点数）

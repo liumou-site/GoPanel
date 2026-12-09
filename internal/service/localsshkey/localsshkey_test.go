@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
@@ -31,7 +32,7 @@ func writeKeyPair(t *testing.T, dir, name, comment string) ssh.PublicKey {
 		t.Fatalf("构造公钥失败: %v", err)
 	}
 	pubLine := string(ssh.MarshalAuthorizedKey(sshPub))
-	if comment != `` {
+	if strings.Compare(comment, ``) != 0 {
 		pubLine = pubLine[:len(pubLine)-1] + ` ` + comment + "\n"
 	}
 	if err := os.WriteFile(filepath.Join(dir, name+`.pub`), []byte(pubLine), 0o644); err != nil {
@@ -70,13 +71,13 @@ func TestListFiltersNonKeys(t *testing.T) {
 		t.Fatalf("应只识别出 1 个私钥，实际 %+v", res)
 	}
 	key := res.List[0]
-	if key.Name != `id_ed25519` || !key.HasPub || key.Encrypted {
+	if strings.Compare(key.Name, `id_ed25519`) != 0 || !key.HasPub || key.Encrypted {
 		t.Fatalf("私钥档案不符预期: %+v", key)
 	}
-	if key.Type != ssh.KeyAlgoED25519 || key.Fingerprint == `` || key.Comment != `me@test` {
+	if strings.Compare(key.Type, ssh.KeyAlgoED25519) != 0 || strings.Compare(key.Fingerprint, ``) == 0 || strings.Compare(key.Comment, `me@test`) != 0 {
 		t.Fatalf("算法/指纹/备注解析错误: %+v", key)
 	}
-	if want := filepath.Join(`/home`, `tester`, `.ssh`, `id_ed25519`); key.Path != want {
+	if want := filepath.Join(`/home`, `tester`, `.ssh`, `id_ed25519`); strings.Compare(key.Path, want) != 0 {
 		t.Fatalf("路径应为目标环境绝对路径 %s，实际 %s", want, key.Path)
 	}
 }
@@ -87,7 +88,7 @@ func TestListMissingDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("目录不存在不应报错: %v", err)
 	}
-	if res.CanRead || res.Total != 0 || res.Hint == `` {
+	if res.CanRead || res.Total != 0 || strings.Compare(res.Hint, ``) == 0 {
 		t.Fatalf("应返回空列表并给出提示: %+v", res)
 	}
 }
@@ -99,14 +100,14 @@ func TestReadPrivateKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取失败: %v", err)
 	}
-	if detail.PrivateKey == `` || detail.PublicKey == `` {
+	if strings.Compare(detail.PrivateKey, ``) == 0 || strings.Compare(detail.PublicKey, ``) == 0 {
 		t.Fatal("应返回私钥与同名公钥内容")
 	}
 	signer, err := ssh.ParsePrivateKey([]byte(detail.PrivateKey))
 	if err != nil {
 		t.Fatalf("读出的私钥应可解析: %v", err)
 	}
-	if signer.PublicKey().Type() != pub.Type() {
+	if strings.Compare(signer.PublicKey().Type(), pub.Type()) != 0 {
 		t.Fatal("读出的私钥与公钥算法不一致")
 	}
 }

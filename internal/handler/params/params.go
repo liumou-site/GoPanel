@@ -8,6 +8,7 @@ package params
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -18,7 +19,7 @@ import (
 // 解析失败（缺失、非数字、含尾随字符、溢出）时写入 400 响应并返回 false。
 func ID(c *gin.Context, name string) (uint, bool) {
 	raw := c.Param(name)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		raw = c.Query(name)
 	}
 	n, err := strconv.ParseUint(raw, 10, 64)
@@ -33,10 +34,10 @@ func ID(c *gin.Context, name string) (uint, bool) {
 // 缺失或为空时写入 400 响应并返回 false（资源标识必填）。
 func Uuid(c *gin.Context, name string) (string, bool) {
 	raw := c.Param(name)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		raw = c.Query(name)
 	}
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		response.BadRequest(c, `参数错误：`+name+` 不能为空`)
 		return ``, false
 	}
@@ -47,7 +48,7 @@ func Uuid(c *gin.Context, name string) (string, bool) {
 // 用于 page / size 这类「非法即回退默认值」的分页参数。
 func Int(c *gin.Context, name string, defaultValue int) int {
 	raw := c.Query(name)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return defaultValue
 	}
 	n, err := strconv.Atoi(raw)
@@ -61,7 +62,7 @@ func Int(c *gin.Context, name string, defaultValue int) int {
 // 解析失败时写入 400 并返回 (nil,false)。
 func UintPtr(c *gin.Context, name string) (*uint, bool) {
 	raw := c.Query(name)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return nil, true
 	}
 	n, err := strconv.ParseUint(raw, 10, 64)

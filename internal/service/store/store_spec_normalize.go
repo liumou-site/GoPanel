@@ -25,11 +25,11 @@ func normalizeStoreHealthChecks(raw []healthCheckRaw) []StoreHealthCheck {
 	seen := map[string]bool{}
 	for _, item := range raw {
 		service := strings.TrimSpace(item.Service)
-		if service == `` || seen[service] {
+		if strings.Compare(service, ``) == 0 || seen[service] {
 			continue
 		}
 		typ := strings.ToLower(strings.TrimSpace(item.Type))
-		if typ == `` {
+		if strings.Compare(typ, ``) == 0 {
 			typ = `http`
 		}
 		port := strings.TrimSpace(storeOwnerKeyOfAny(item.Port))
@@ -47,11 +47,11 @@ func normalizeStoreHealthChecks(raw []healthCheckRaw) []StoreHealthCheck {
 		}
 		switch typ {
 		case `cmd`:
-			if hc.Command == `` {
+			if strings.Compare(hc.Command, ``) == 0 {
 				continue // cmd 缺命令：声明无效，丢弃
 			}
 		case `http`:
-			if hc.Port == `` {
+			if strings.Compare(hc.Port, ``) == 0 {
 				continue // http 缺端口：声明无效，丢弃
 			}
 		default:
@@ -98,18 +98,18 @@ func normalizePorts(raw []portRaw) []StorePort {
 	out := make([]StorePort, 0, len(raw))
 	for _, p := range raw {
 		container := strings.TrimSpace(p.Container)
-		if container == `` {
+		if strings.Compare(container, ``) == 0 {
 			continue
 		}
 		proto := strings.ToLower(strings.TrimSpace(p.Protocol))
-		if proto == `` {
+		if strings.Compare(proto, ``) == 0 {
 			proto = `tcp`
 		}
 		typ := strings.ToLower(strings.TrimSpace(p.Type))
-		if typ == `` && proto == `udp` {
+		if strings.Compare(typ, ``) == 0 && strings.Compare(proto, `udp`) == 0 {
 			typ = `udp` // UDP 发布端口（如 DNS）没有 Web 跳转语义
 		}
-		if typ != `http` && typ != `https` && typ != `udp` {
+		if strings.Compare(typ, `http`) != 0 && strings.Compare(typ, `https`) != 0 && strings.Compare(typ, `udp`) != 0 {
 			typ = `tcp`
 		}
 		out = append(out, StorePort{
@@ -126,7 +126,7 @@ func normalizePorts(raw []portRaw) []StorePort {
 // faviconFromURL 从应用主页推导默认图标地址
 func faviconFromURL(homepage string) string {
 	u, err := url.Parse(homepage)
-	if err != nil || u.Host == `` {
+	if err != nil || strings.Compare(u.Host, ``) == 0 {
 		return ``
 	}
 	return u.Scheme + `://` + u.Host + `/favicon.ico`
@@ -135,7 +135,7 @@ func faviconFromURL(homepage string) string {
 // normalizeStoreCategory 规范化分类名（空值归入「其他」）
 func normalizeStoreCategory(v string) string {
 	v = strings.TrimSpace(v)
-	if v == `` {
+	if strings.Compare(v, ``) == 0 {
 		return `其他`
 	}
 	return v
@@ -159,7 +159,7 @@ const storeBinaryVersionArgMaxLen = 64
 // 非空必须是单个安全 token（不含空白 / 引号 / shell 元字符），长度不超过上限。
 func normalizeStoreBinaryVersionArg(raw string) (string, error) {
 	arg := strings.TrimSpace(raw)
-	if arg == `` {
+	if strings.Compare(arg, ``) == 0 {
 		return ``, nil
 	}
 	if len(arg) > storeBinaryVersionArgMaxLen {
@@ -190,13 +190,13 @@ func normalizeStoreBinary(raw *binaryRaw) (*StoreBinary, error) {
 		Unit:       strings.TrimSpace(raw.Unit),
 		VersionArg: versionArg,
 	}
-	if bin.URL == `` {
+	if strings.Compare(bin.URL, ``) == 0 {
 		return nil, fmt.Errorf(`二进制应用必须声明下载地址（[binary] url）`)
 	}
 	if !strings.HasSuffix(strings.ToLower(bin.URL), `.tar.gz`) {
 		return nil, fmt.Errorf(`二进制应用仅支持 .tar.gz 格式的压缩包（当前：%s）`, bin.URL)
 	}
-	if bin.BinaryPath == `` {
+	if strings.Compare(bin.BinaryPath, ``) == 0 {
 		return nil, fmt.Errorf(`二进制应用必须声明解压后需要用到的二进制文件路径（[binary] binary_path）`)
 	}
 	// ${ARCH} 占位符（按主机架构解析，见 storeBinaryResolveArch）在路径里合法：
@@ -206,7 +206,7 @@ func normalizeStoreBinary(raw *binaryRaw) (*StoreBinary, error) {
 	if !storeBinaryPathRe.MatchString(strings.ReplaceAll(bin.BinaryPath, `${ARCH}`, `arch`)) {
 		return nil, fmt.Errorf(`[binary] binary_path 必须是安全相对路径（仅字母数字 . _ - 与单级子目录，禁止 ../ 与空白；支持 ${ARCH} 架构占位符）：%s`, bin.BinaryPath)
 	}
-	if bin.Unit == `` {
+	if strings.Compare(bin.Unit, ``) == 0 {
 		return nil, fmt.Errorf(`二进制应用必须附上自己的 systemd 单元配置（[binary] unit）`)
 	}
 	if !strings.Contains(bin.Unit, `[Service]`) {

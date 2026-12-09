@@ -14,14 +14,14 @@ import (
 
 func createFromRemote(ctx context.Context, name string, image ImageEntry, mirror string) error {
 	server := strings.TrimSpace(image.Server)
-	if mirror != `` {
+	if strings.Compare(mirror, ``) != 0 {
 		_, normalizedServer, err := normalizePullMirror(mirror)
 		if err != nil {
 			return err
 		}
 		server = normalizedServer
 	}
-	if server == `` {
+	if strings.Compare(server, ``) == 0 {
 		server = `mirrors.sdu.edu.cn/lxc-images`
 	}
 	args := []string{
@@ -118,7 +118,7 @@ func containerExists(name string) (bool, error) {
 		return false, fmt.Errorf(`读取 LXC 容器列表失败: %w`, err)
 	}
 	for _, item := range names {
-		if item == name {
+		if strings.Compare(item, name) == 0 {
 			return true, nil
 		}
 	}

@@ -39,7 +39,7 @@ type ContainerEgressStatus struct {
 // SetContainerEgress 开启或关闭指定容器的主动出站隔离。
 func (s *Service) SetContainerEgress(ref string, blocked bool) (*ContainerEgressStatus, error) {
 	ref = strings.TrimSpace(ref)
-	if ref == "" {
+	if strings.Compare(ref, "") == 0 {
 		return nil, fmt.Errorf(`容器标识不能为空`)
 	}
 	target, inspect, err := s.inspectEgressContainer(ref)
@@ -51,7 +51,7 @@ func (s *Service) SetContainerEgress(ref string, blocked bool) (*ContainerEgress
 	}
 	engine := defaultEgressEngine(target.Kind)
 	name := egressContainerName(inspect)
-	if name == "" {
+	if strings.Compare(name, "") == 0 {
 		return nil, fmt.Errorf(`无法识别容器名称`)
 	}
 	pid := inspectPID(inspect)
@@ -119,7 +119,7 @@ func (s *Service) FillContainerEgress(items []ContainerItem) {
 	}
 	blocked := make(map[string]struct{}, len(policies))
 	for _, p := range policies {
-		if p.ContainerName == "" {
+		if strings.Compare(p.ContainerName, "") == 0 {
 			continue
 		}
 		blocked[egressPolicyKey(p.Engine, p.ContainerName)] = struct{}{}
@@ -148,7 +148,7 @@ func (s *Service) ReconcileContainerEgress() {
 	}
 	active := make(map[string]struct{}, len(policies))
 	for _, p := range policies {
-		if p.RuleTag != "" {
+		if strings.Compare(p.RuleTag, "") != 0 {
 			active[p.RuleTag] = struct{}{}
 		}
 	}
@@ -161,7 +161,7 @@ func (s *Service) ReconcileContainerEgress() {
 }
 
 func (s *Service) reconcileOneEgress(policy containerdata.EgressPolicy) {
-	if policy.ContainerName == "" {
+	if strings.Compare(policy.ContainerName, "") == 0 {
 		return
 	}
 	target, inspect, err := s.inspectEgressContainerInEngine(policy.Engine, egressPolicyRef(policy))

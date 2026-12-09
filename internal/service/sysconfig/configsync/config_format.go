@@ -37,7 +37,7 @@ func DetectConfigFormat(content string) ConfigFormat {
 func looksLikeNginx(content string) bool {
 	for _, raw := range strings.Split(content, "\n") {
 		line := strings.TrimSpace(stripInlineComment(raw))
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		word := firstWord(line)
@@ -95,7 +95,7 @@ func logicalDirectives(content string) []string {
 	out := make([]string, 0, len(lines))
 	for _, raw := range lines {
 		line := strings.TrimSpace(raw)
-		if line == `` || strings.HasPrefix(line, `#`) {
+		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
 			continue
 		}
 		out = append(out, line)

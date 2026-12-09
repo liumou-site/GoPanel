@@ -98,12 +98,12 @@ func parseGoMod(path string) ([]dep, error) {
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		switch {
-		case line == "", strings.HasPrefix(line, "//"):
+		case strings.Compare(line, "") == 0, strings.HasPrefix(line, "//"):
 			continue
 		case strings.HasPrefix(line, "require ("):
 			inBlock = true
 			continue
-		case inBlock && line == ")":
+		case inBlock && strings.Compare(line, ")") == 0:
 			inBlock = false
 			continue
 		case strings.HasPrefix(line, "require "):

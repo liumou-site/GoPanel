@@ -12,7 +12,7 @@ import (
 // TestInstructionEncode 编码格式：元素为 `LEN.VALUE`，`,` 分隔，`;` 结束。
 func TestInstructionEncode(t *testing.T) {
 	encoded := string(NewInstruction(`select`, `vnc`).Encode())
-	if want := `6.select,3.vnc;`; encoded != want {
+	if want := `6.select,3.vnc;`; strings.Compare(encoded, want) != 0 {
 		t.Fatalf(`编码结果 = %q, want %q`, encoded, want)
 	}
 }
@@ -21,7 +21,7 @@ func TestInstructionEncode(t *testing.T) {
 func TestInstructionEncodeMultiByte(t *testing.T) {
 	encoded := string(NewInstruction(`name`, `桌面`).Encode())
 	// "桌面" 为 6 字节
-	if want := `4.name,6.桌面;`; encoded != want {
+	if want := `4.name,6.桌面;`; strings.Compare(encoded, want) != 0 {
 		t.Fatalf(`编码结果 = %q, want %q`, encoded, want)
 	}
 }
@@ -29,7 +29,7 @@ func TestInstructionEncodeMultiByte(t *testing.T) {
 // TestInstructionEncodeEmptyElement 空元素编码为 `0.`。
 func TestInstructionEncodeEmptyElement(t *testing.T) {
 	encoded := string(NewInstruction(`connect`, ``, `5900`).Encode())
-	if want := `7.connect,0.,4.5900;`; encoded != want {
+	if want := `7.connect,0.,4.5900;`; strings.Compare(encoded, want) != 0 {
 		t.Fatalf(`编码结果 = %q, want %q`, encoded, want)
 	}
 }
@@ -42,7 +42,7 @@ func TestInstructionDecode(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`解析失败: %v`, err)
 	}
-	if instruction.Opcode != `blob` {
+	if strings.Compare(instruction.Opcode, `blob`) != 0 {
 		t.Fatalf(`Opcode = %q, want blob`, instruction.Opcode)
 	}
 	want := []string{`3`, `a,b;c=d;e&f`, `xy`}
@@ -50,7 +50,7 @@ func TestInstructionDecode(t *testing.T) {
 		t.Fatalf(`Args = %v, want %v`, instruction.Args, want)
 	}
 	for i, value := range want {
-		if instruction.Args[i] != value {
+		if strings.Compare(instruction.Args[i], value) != 0 {
 			t.Fatalf(`Args[%d] = %q, want %q`, i, instruction.Args[i], value)
 		}
 	}
@@ -63,8 +63,8 @@ func TestInstructionDecodeChunked(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`跨块解析失败: %v`, err)
 	}
-	if instruction.Opcode != `size` || len(instruction.Args) != 2 ||
-		instruction.Args[0] != `1280` || instruction.Args[1] != `800` {
+	if strings.Compare(instruction.Opcode, `size`) != 0 || len(instruction.Args) != 2 ||
+		strings.Compare(instruction.Args[0], `1280`) != 0 || strings.Compare(instruction.Args[1], `800`) != 0 {
 		t.Fatalf(`解析结果异常: %+v`, instruction)
 	}
 }
@@ -72,11 +72,11 @@ func TestInstructionDecodeChunked(t *testing.T) {
 // TestInstructionDecodeMultiple 一次缓冲区含多条指令时逐条读出。
 func TestInstructionDecodeMultiple(t *testing.T) {
 	reader := newInstructionReader(strings.NewReader(`3.nop;3.key,2.65,1.1;`))
-	if instruction, err := reader.Read(); err != nil || instruction.Opcode != `nop` {
+	if instruction, err := reader.Read(); err != nil || strings.Compare(instruction.Opcode, `nop`) != 0 {
 		t.Fatalf(`第一条指令 = %+v, err = %v`, instruction, err)
 	}
 	instruction, err := reader.Read()
-	if err != nil || instruction.Opcode != `key` || len(instruction.Args) != 2 {
+	if err != nil || strings.Compare(instruction.Opcode, `key`) != 0 || len(instruction.Args) != 2 {
 		t.Fatalf(`第二条指令 = %+v, err = %v`, instruction, err)
 	}
 }

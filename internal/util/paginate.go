@@ -33,7 +33,7 @@ func Paginate[T any](db *gorm.DB, params *pagination.Params, rows *[]*T) (*Page,
 	if params.Size > 0 {
 		p.Pages = int((total + int64(params.Size) - 1) / int64(params.Size))
 	}
-	if params.Order != "" {
+	if strings.Compare(params.Order, "") != 0 {
 		db = OrderClause(db, params.Order)
 	}
 	if params.Page > 0 && params.Size > 0 {

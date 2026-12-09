@@ -23,7 +23,7 @@ import (
 // Issue 用面板私有 CA 签发新证书（私钥一并落库托管）。
 func (s *Service) Issue(in *Input) (*certificatedata.SSLCertView, error) {
 	normalizeInput(in)
-	if in.Name == `` || len(in.Domains) == 0 {
+	if strings.Compare(in.Name, ``) == 0 || len(in.Domains) == 0 {
 		return nil, ErrInvalidInput
 	}
 	exists, err := certificateRepo.Count(&certificatedata.QueryRequest{Name: &in.Name})
@@ -67,11 +67,11 @@ func (s *Service) Renew(uuid string, domains []string) (*certificatedata.SSLCert
 		}
 		return nil, err
 	}
-	if m.Source == certificatedata.CertSourceACME {
+	if strings.Compare(m.Source, certificatedata.CertSourceACME) == 0 {
 		// 云平台证书走 ACME 续期（DNS-01）
 		return s.RenewACME(context.Background(), m.Uuid, domains)
 	}
-	if m.Source != certificatedata.CertSourceInternal {
+	if strings.Compare(m.Source, certificatedata.CertSourceInternal) != 0 {
 		return nil, fmt.Errorf(`%w: 手工导入的证书不支持面板续期`, ErrInvalidInput)
 	}
 	if len(domains) > 0 {
@@ -100,10 +100,10 @@ func (s *Service) Update(uuid string, in *Input) (*certificatedata.SSLCertView, 
 		return nil, err
 	}
 	normalizeInput(in)
-	if in.Name == `` {
+	if strings.Compare(in.Name, ``) == 0 {
 		return nil, ErrInvalidInput
 	}
-	if in.Name != m.Name {
+	if strings.Compare(in.Name, m.Name) != 0 {
 		exists, err := certificateRepo.Count(&certificatedata.QueryRequest{Name: &in.Name})
 		if err != nil {
 			return nil, err
@@ -114,26 +114,26 @@ func (s *Service) Update(uuid string, in *Input) (*certificatedata.SSLCertView, 
 	}
 	m.Name = in.Name
 	m.Remark = in.Remark
-	if in.AutoRenew != `` {
+	if strings.Compare(in.AutoRenew, ``) != 0 {
 		m.AutoRenew = in.AutoRenew
 	}
-	if m.Source == certificatedata.CertSourceACME {
-		if in.CA != `` {
+	if strings.Compare(m.Source, certificatedata.CertSourceACME) == 0 {
+		if strings.Compare(in.CA, ``) != 0 {
 			m.CA = strings.ToLower(strings.TrimSpace(in.CA))
 		}
 		m.CAEndpoint = strings.TrimSpace(in.CAEndpoint)
 		m.ACMEEmail = strings.TrimSpace(in.ACMEEmail)
-		if in.DNSAccountUuid != `` {
+		if strings.Compare(in.DNSAccountUuid, ``) != 0 {
 			m.DNSAccountUuid = in.DNSAccountUuid
 		}
 	}
 	changedDomains := false
 	if len(in.Domains) > 0 {
 		normalized := strings.Join(in.Domains, `,`)
-		changedDomains = normalized != m.Domains
+		changedDomains = strings.Compare(normalized, m.Domains) != 0
 		m.Domains = normalized
 	}
-	if m.Source == certificatedata.CertSourceInternal && changedDomains {
+	if strings.Compare(m.Source, certificatedata.CertSourceInternal) == 0 && changedDomains {
 		// 私有 CA 证书：域名变更必须重新签发，否则 SAN 与配置不符
 		if err := signInto(m, m.Serial, leafValidityDays); err != nil {
 			return nil, err

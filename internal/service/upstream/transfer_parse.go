@@ -46,7 +46,7 @@ func parseImportRecords(records [][]string) ([]*importInput, *upstreamdata.Impor
 
 	appendNode := func(in *importInput, row importRow, line int) {
 		node := parseNode(row)
-		if reason := validateNode(node); reason != `` {
+		if reason := validateNode(node); strings.Compare(reason, ``) != 0 {
 			result.Failed = append(result.Failed, upstreamdata.ImportFailedRow{Row: line, Reason: reason})
 			return
 		}
@@ -60,20 +60,20 @@ func parseImportRecords(records [][]string) ([]*importInput, *upstreamdata.Impor
 			continue
 		}
 		name := row.at(0)
-		if name == `` && current != nil {
+		if strings.Compare(name, ``) == 0 && current != nil {
 			appendNode(current, row, line)
 			continue
 		}
 		// 新组：校验组字段
 		in, reason := parseGroup(row, line)
-		if reason != `` {
+		if strings.Compare(reason, ``) != 0 {
 			result.Failed = append(result.Failed, upstreamdata.ImportFailedRow{Row: line, Reason: reason})
 			current = nil
 			continue
 		}
 		current = in
 		inputs = append(inputs, current)
-		if node := row.at(10); node != `` {
+		if node := row.at(10); strings.Compare(node, ``) != 0 {
 			appendNode(current, row, line)
 		}
 	}
@@ -84,7 +84,7 @@ func parseImportRecords(records [][]string) ([]*importInput, *upstreamdata.Impor
 // isEmptyRow 整行全空（忽略行尾空串差异）。
 func isEmptyRow(row importRow) bool {
 	for _, cell := range row {
-		if strings.TrimSpace(cell) != `` {
+		if strings.Compare(strings.TrimSpace(cell), ``) != 0 {
 			return false
 		}
 	}
@@ -94,11 +94,11 @@ func isEmptyRow(row importRow) bool {
 // parseGroup 解析并校验组字段（前 9 列），非法返回原因文本。
 func parseGroup(row importRow, line int) (*importInput, string) {
 	name := row.at(0)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return nil, fmt.Sprintf(`第 %d 行：上游名称为空（新组首行必须填写上游名称）`, line)
 	}
 	protocol := strings.ToLower(row.at(1))
-	if protocol == `` {
+	if strings.Compare(protocol, ``) == 0 {
 		protocol = `http`
 	}
 	if !transferProtocols[protocol] {
@@ -140,7 +140,7 @@ func parseNode(row importRow) importNodeRow {
 
 // validateNode 节点字段校验（地址必填、端口范围、开关与状态取值）。
 func validateNode(node importNodeRow) string {
-	if strings.TrimSpace(node.Address) == `` {
+	if strings.Compare(strings.TrimSpace(node.Address), ``) == 0 {
 		return fmt.Sprintf(`节点 %q：节点地址为空`, node.Name)
 	}
 	if node.Port < 0 || node.Port > 65535 {
@@ -167,7 +167,7 @@ func atoiDefault(s string) int {
 // firstNonEmpty 返回首个非空值。
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
-		if strings.TrimSpace(v) != `` {
+		if strings.Compare(strings.TrimSpace(v), ``) != 0 {
 			return v
 		}
 	}

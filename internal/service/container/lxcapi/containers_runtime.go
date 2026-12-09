@@ -19,7 +19,7 @@ import (
 func handleLogs(w http.ResponseWriter, r *http.Request, name string) {
 	cfg := readContainerConfig(name)
 	paths := []string{}
-	if v := cfg.values[`lxc.log.file`]; v != `` {
+	if v := cfg.values[`lxc.log.file`]; strings.Compare(v, ``) != 0 {
 		paths = append(paths, v)
 	}
 	paths = append(paths,
@@ -47,7 +47,7 @@ func handleLogs(w http.ResponseWriter, r *http.Request, name string) {
 		frameLogTail(file, tail, w)
 		return
 	}
-	if r.URL.Query().Get(`follow`) == `1` || r.URL.Query().Get(`follow`) == `true` {
+	if strings.Compare(r.URL.Query().Get(`follow`), `1`) == 0 || strings.Compare(r.URL.Query().Get(`follow`), `true`) == 0 {
 		followLog(w, r.Context(), file)
 		return
 	}
@@ -108,7 +108,7 @@ func handleStats(w http.ResponseWriter, name string) {
 	cpuSeconds := 0.0
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
-		if line == `` {
+		if strings.Compare(line, ``) == 0 {
 			continue
 		}
 		lower := strings.ToLower(line)

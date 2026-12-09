@@ -69,7 +69,7 @@ func extractPackage(pkgPath, assetName string) (string, error) {
 		if err != nil {
 			return ``, fmt.Errorf(`读取升级包失败: %w`, err)
 		}
-		if !isRegularFile(header) || filepath.Base(header.Name) != want {
+		if !isRegularFile(header) || strings.Compare(filepath.Base(header.Name), want) != 0 {
 			continue
 		}
 		out, writeErr := copyEntry(dir, header, reader)
@@ -152,7 +152,7 @@ func verifyDownloaded(path string, size int64) error {
 func versionFromURL(url string) string {
 	parts := strings.Split(url, `/`)
 	for i, part := range parts {
-		if part == `download` && i+1 < len(parts) {
+		if strings.Compare(part, `download`) == 0 && i+1 < len(parts) {
 			return Normalize(parts[i+1])
 		}
 	}

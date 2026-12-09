@@ -60,7 +60,7 @@ const (
 
 // ValidCertSource 校验证书来源取值
 func ValidCertSource(v string) bool {
-	return v == CertSourceInternal || v == CertSourceManual || v == CertSourceACME
+	return strings.Compare(v, CertSourceInternal) == 0 || strings.Compare(v, CertSourceManual) == 0 || strings.Compare(v, CertSourceACME) == 0
 }
 
 // ApplyDefaults 新建证书时的默认值规范化
@@ -68,30 +68,30 @@ func (m *Certificate) ApplyDefaults() {
 	m.Name = strings.TrimSpace(m.Name)
 	m.Domains = NormalizeDomains(m.Domains)
 	m.Source = strings.ToLower(strings.TrimSpace(m.Source))
-	if m.Source == `` {
+	if strings.Compare(m.Source, ``) == 0 {
 		m.Source = CertSourceInternal
 	}
-	if m.AutoRenew == `` {
+	if strings.Compare(m.AutoRenew, ``) == 0 {
 		m.AutoRenew = `on`
 	}
-	if m.KeyType == `` {
+	if strings.Compare(m.KeyType, ``) == 0 {
 		m.KeyType = `2048`
 	}
-	if m.Source == CertSourceACME && m.CA == `` {
+	if strings.EqualFold(m.Source, CertSourceACME) && strings.Compare(m.CA, ``) == 0 {
 		m.CA = LetsEncrypt
 	}
 }
 
 // DomainList 证书覆盖域名的切片形式
 func (m *Certificate) DomainList() []string {
-	if strings.TrimSpace(m.Domains) == `` {
+	if strings.Compare(strings.TrimSpace(m.Domains), ``) == 0 {
 		return []string{}
 	}
 	parts := strings.Split(m.Domains, `,`)
 	out := make([]string, 0, len(parts))
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
-		if part != `` {
+		if strings.Compare(part, ``) != 0 {
 			out = append(out, part)
 		}
 	}
@@ -101,12 +101,12 @@ func (m *Certificate) DomainList() []string {
 // MatchesDomain 判断证书是否覆盖指定域名（支持 *.example.com 通配）
 func (m *Certificate) MatchesDomain(domain string) bool {
 	domain = strings.ToLower(strings.TrimSpace(domain))
-	if domain == `` {
+	if strings.Compare(domain, ``) == 0 {
 		return true
 	}
 	for _, item := range m.DomainList() {
 		item = strings.ToLower(item)
-		if item == domain {
+		if strings.EqualFold(item, domain) {
 			return true
 		}
 		if strings.HasPrefix(item, `*.`) {
@@ -142,7 +142,7 @@ func NormalizeDomains(raw string) string {
 	out := make([]string, 0, len(fields))
 	for _, field := range fields {
 		host := strings.ToLower(strings.TrimSpace(field))
-		if host == `` || seen[host] {
+		if strings.Compare(host, ``) == 0 || seen[host] {
 			continue
 		}
 		seen[host] = true

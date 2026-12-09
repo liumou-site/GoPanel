@@ -28,7 +28,7 @@ func LocalKeyList(userName string) (*localsshkey.ListResult, error) {
 //   - 私钥文件不可读 / 不是私钥文件时返回可读错误。
 func resolveLocalKey(in *HostInput) error {
 	name := strings.TrimSpace(in.LocalKeyName)
-	if name == `` {
+	if strings.Compare(name, ``) == 0 {
 		return nil
 	}
 	detail, err := localsshkey.NewService().Read(localKeyUser(in), name)
@@ -42,7 +42,7 @@ func resolveLocalKey(in *HostInput) error {
 		return fmt.Errorf(`%w: 读取本机私钥失败: %v`, ErrInvalidInput, err)
 	}
 	in.PrivateKey = strings.TrimSpace(detail.PrivateKey)
-	if detail.Key.Encrypted && strings.TrimSpace(in.Passphrase) == `` {
+	if detail.Key.Encrypted && strings.Compare(strings.TrimSpace(in.Passphrase), ``) == 0 {
 		return fmt.Errorf(`%w: 本机私钥 %s 设置了口令，请填写私钥口令`, ErrCredentialMissing, name)
 	}
 	return nil
@@ -53,7 +53,7 @@ func resolveLocalKey(in *HostInput) error {
 // 之所以回落到主机登录用户，是因为「免密」通常是同账号互信：
 // 用 root 免密登录远端，本机私钥就在 root 的 ~/.ssh 下。
 func localKeyUser(in *HostInput) string {
-	if u := strings.TrimSpace(in.LocalKeyUser); u != `` {
+	if u := strings.TrimSpace(in.LocalKeyUser); strings.Compare(u, ``) != 0 {
 		return u
 	}
 	return strings.TrimSpace(in.Username)

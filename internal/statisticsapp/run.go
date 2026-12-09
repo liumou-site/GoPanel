@@ -135,10 +135,10 @@ func run(opts Options) int {
 // 解析出的命令行参数，最后按存在性选 /etc/gopanel/config.toml 或工作目录 config/config.toml。
 func resolveConfigFile(cliValue string) string {
 	path := strings.TrimSpace(cliValue)
-	if value := strings.TrimSpace(os.Getenv(config.EnvConfigFile)); value != `` {
+	if value := strings.TrimSpace(os.Getenv(config.EnvConfigFile)); strings.Compare(value, ``) != 0 {
 		path = value
 	}
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		switch {
 		case fileExists(config.EtcConfigFile):
 			path = config.EtcConfigFile
@@ -148,7 +148,7 @@ func resolveConfigFile(cliValue string) string {
 			path = config.EtcConfigFile
 		}
 	}
-	if filepath.Ext(path) == `` {
+	if strings.Compare(filepath.Ext(path), ``) == 0 {
 		// #nosec G703 -- 配置文件路径来自运维显式指定的 CLI 参数 / GOPANEL_CONFIG，
 		// 不是外部请求可控输入；这里按设计允许指向任意目录下的配置文件。
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
@@ -166,13 +166,13 @@ func fileExists(path string) bool {
 
 // applyLogConfig 应用配置文件 [log] 段（环境变量优先，与面板入口同口径）。
 func applyLogConfig(cfg config.LogConfig) {
-	if os.Getenv(logger.EnvLogDir) == `` && cfg.Dir != `` {
+	if strings.Compare(os.Getenv(logger.EnvLogDir), ``) == 0 && strings.Compare(cfg.Dir, ``) != 0 {
 		logger.SetLogDir(cfg.Dir)
 	}
-	if os.Getenv(logger.EnvLogLevel) == `` && cfg.Level != `` {
+	if strings.Compare(os.Getenv(logger.EnvLogLevel), ``) == 0 && strings.Compare(cfg.Level, ``) != 0 {
 		logger.SetLevel(cfg.Level)
 	}
-	if os.Getenv(logger.EnvLogFileLevel) == `` && cfg.FileLevel != `` {
+	if strings.Compare(os.Getenv(logger.EnvLogFileLevel), ``) == 0 && strings.Compare(cfg.FileLevel, ``) != 0 {
 		logger.SetFileLevel(cfg.FileLevel)
 	}
 	if cfg.MaxSizeMB > 0 {
@@ -186,11 +186,11 @@ func applyLogConfig(cfg config.LogConfig) {
 // 不一定存在；显式绝对路径（编排里用 /app/data/gopanel.db）同样受益。
 func ensureSQLiteDir(cfg config.DB) {
 	driver, err := config.NormalizeDBType(cfg.Type)
-	if err != nil || driver != config.DriverSQLite {
+	if err != nil || strings.Compare(driver, config.DriverSQLite) != 0 {
 		return
 	}
 	dir := filepath.Dir(strings.TrimSpace(cfg.Database))
-	if dir == `` || dir == `.` {
+	if strings.Compare(dir, ``) == 0 || strings.Compare(dir, `.`) == 0 {
 		return
 	}
 	if err := os.MkdirAll(dir, 0o750); err != nil {

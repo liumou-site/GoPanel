@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -52,7 +53,7 @@ func TestParseRequireLine(t *testing.T) {
 			if !ok {
 				return
 			}
-			if d.module != c.wantModule {
+			if strings.Compare(d.module, c.wantModule) != 0 {
 				t.Fatalf("module = %q, want %q", d.module, c.wantModule)
 			}
 			if d.indirect != c.wantIndir {

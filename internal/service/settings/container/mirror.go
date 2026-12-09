@@ -83,7 +83,7 @@ func cloneImageMirrorSettings(cfg *settingsdata.ImageMirrorSettings) settingsdat
 // loadImageMirrorSettings 从 KV 读取配置；无记录 / 解析失败回退默认值。
 func loadImageMirrorSettings() *settingsdata.ImageMirrorSettings {
 	raw, ok, err := kvrepo.New().GetValue(imageMirrorKVType, imageMirrorKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+	if err != nil || !ok || strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return defaultImageMirrorSettings()
 	}
 	cfg := defaultImageMirrorSettings()
@@ -133,7 +133,7 @@ func saveImageMirrorSettings(mirrors []string, custom bool) (settingsdata.ImageM
 func NormalizeImageMirrorPool(items []string) ([]string, error) {
 	filled := 0
 	for _, raw := range items {
-		if strings.TrimSpace(raw) != `` {
+		if strings.Compare(strings.TrimSpace(raw), ``) != 0 {
 			filled++
 		}
 	}
@@ -143,7 +143,7 @@ func NormalizeImageMirrorPool(items []string) ([]string, error) {
 	out := make([]string, 0, filled)
 	seen := make(map[string]struct{}, filled)
 	for _, raw := range items {
-		if strings.TrimSpace(raw) == `` {
+		if strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 			continue
 		}
 		mirror, err := ValidateImageMirror(raw)
@@ -175,7 +175,7 @@ func NormalizeImageMirrorPool(items []string) ([]string, error) {
 // 解析不出主机时返回空串（交由校验报错，而不是在这里抛解析细节）。
 func NormalizeImageMirror(raw string) string {
 	text := strings.TrimSpace(raw)
-	if text == `` {
+	if strings.Compare(text, ``) == 0 {
 		return ``
 	}
 	// 协议相对写法先补 scheme，否则 URL 解析拿不到主机
@@ -187,7 +187,7 @@ func NormalizeImageMirror(raw string) string {
 		text = `http://` + text
 	}
 	parsed, err := url.Parse(text)
-	if err != nil || parsed.Host == `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 {
 		return ``
 	}
 	// 只认主机与端口：/v1、/library 这类路径不属于镜像站地址
@@ -196,18 +196,18 @@ func NormalizeImageMirror(raw string) string {
 
 // ValidateImageMirror 校验并归一化镜像站地址（留空表示不启用镜像站）。
 func ValidateImageMirror(raw string) (string, error) {
-	if strings.TrimSpace(raw) == `` {
+	if strings.Compare(strings.TrimSpace(raw), ``) == 0 {
 		return ``, nil
 	}
 	if len(strings.TrimSpace(raw)) > MaxImageMirrorLen {
 		return ``, fmt.Errorf(`镜像站地址过长（最多 %d 字符）`, MaxImageMirrorLen)
 	}
 	mirror := NormalizeImageMirror(raw)
-	if mirror == `` {
+	if strings.Compare(mirror, ``) == 0 {
 		return ``, fmt.Errorf(`镜像站地址不合法（需如 docker.1ms.run 或 https://docker.1ms.run）: %s`, strings.TrimSpace(raw))
 	}
 	// none 是拉取覆盖参数里的「直连」哨兵值，不能当作镜像站保存
-	if mirror == imageMirrorReservedDirect {
+	if strings.Compare(mirror, imageMirrorReservedDirect) == 0 {
 		return ``, fmt.Errorf(`镜像站地址不能使用保留值 %q`, mirror)
 	}
 	if err := validateImageMirrorHost(mirror); err != nil {
@@ -219,11 +219,11 @@ func ValidateImageMirror(raw string) (string, error) {
 // validateImageMirrorHost 校验归一化后的主机[:端口]：主机名逐段合法、端口在 1-65535。
 func validateImageMirrorHost(hostPort string) error {
 	parsed, err := url.Parse(`http://` + hostPort)
-	if err != nil || parsed.Host == `` {
+	if err != nil || strings.Compare(parsed.Host, ``) == 0 {
 		return fmt.Errorf(`镜像站地址不合法: %s`, hostPort)
 	}
 	host := parsed.Hostname()
-	if host == `` {
+	if strings.Compare(host, ``) == 0 {
 		return fmt.Errorf(`镜像站地址缺少主机名: %s`, hostPort)
 	}
 	if ip := net.ParseIP(host); ip == nil {
@@ -231,7 +231,7 @@ func validateImageMirrorHost(hostPort string) error {
 			return fmt.Errorf(`镜像站主机名过长（最多 253 字符）: %s`, host)
 		}
 		for _, label := range strings.Split(host, `.`) {
-			if label == `` || len(label) > 63 {
+			if strings.Compare(label, ``) == 0 || len(label) > 63 {
 				return fmt.Errorf(`镜像站主机名不合法: %s`, host)
 			}
 			if strings.HasPrefix(label, `-`) || strings.HasSuffix(label, `-`) {
@@ -245,7 +245,7 @@ func validateImageMirrorHost(hostPort string) error {
 			}
 		}
 	}
-	if port := parsed.Port(); port != `` {
+	if port := parsed.Port(); strings.Compare(port, ``) != 0 {
 		value, perr := strconv.Atoi(port)
 		if perr != nil || value < 1 || value > 65535 {
 			return fmt.Errorf(`镜像站端口不合法（需 1-65535）: %s`, hostPort)

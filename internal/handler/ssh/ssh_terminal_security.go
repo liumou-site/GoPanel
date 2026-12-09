@@ -24,11 +24,11 @@ import (
 // terminalSession 安全码门禁的会话标识：优先登录用户 ID（同一次登录的所有
 // 终端操作共享一个免输窗口），回退到 Bearer / Cookie 令牌（如 API Key 调用）。
 func terminalSession(c *gin.Context) string {
-	if uid := strings.TrimSpace(c.GetString(middleware.CtxUserID)); uid != `` {
+	if uid := strings.TrimSpace(c.GetString(middleware.CtxUserID)); strings.Compare(uid, ``) != 0 {
 		return `user:` + uid
 	}
 	auth := strings.TrimSpace(c.GetHeader(`Authorization`))
-	if auth != `` {
+	if strings.Compare(auth, ``) != 0 {
 		return `auth:` + strings.TrimPrefix(strings.TrimPrefix(auth, `Bearer `), `bearer `)
 	}
 	if cookie, err := c.Request.Cookie(`gopanel-admin-token`); err == nil {
@@ -41,7 +41,7 @@ func terminalSession(c *gin.Context) string {
 // 按两者组合计数，避免同一会话换 IP、或同一 IP 换会话就重置计数。
 func terminalAttemptKey(c *gin.Context) string {
 	session := terminalSession(c)
-	if session == `` {
+	if strings.Compare(session, ``) == 0 {
 		session = `anonymous`
 	}
 	return session + `@` + c.ClientIP()
@@ -67,7 +67,7 @@ func terminalSecurityGate(c *gin.Context, code string) bool {
 		return false
 	}
 	code = strings.TrimSpace(code)
-	if code == `` {
+	if strings.Compare(code, ``) == 0 {
 		response.Error(c, http.StatusForbidden,
 			fmt.Sprintf(`当前 IP %s 不在宿主机终端白名单内，请输入宿主机终端安全码`, c.ClientIP()))
 		return false

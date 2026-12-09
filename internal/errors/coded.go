@@ -10,7 +10,10 @@
 // 的双重能力，且原始原因用 %w 包在底层，日志里仍能看到 Docker 的原话。
 package errors
 
-import "errors"
+import (
+	"errors"
+	"strings"
+)
 
 // Error 带业务错误码的错误。
 //
@@ -34,7 +37,7 @@ type Error struct {
 // 用户」这件事。原始原因仍挂在错误链上（Unwrap），日志与 errors.Is 都拿得到。
 func (e *Error) Error() string {
 	msg := e.Message
-	if msg == `` {
+	if strings.Compare(msg, ``) == 0 {
 		msg = e.Code.Describe()
 	}
 	return string(e.Code) + `: ` + msg
@@ -60,7 +63,7 @@ func (e *Error) Unwrap() error { return e.Cause }
 func (e *Error) Is(target error) bool {
 	var other *Error
 	if asCodedPlain(target, &other) && other != nil {
-		return other.Code == e.Code
+		return strings.Compare(string(other.Code), string(e.Code)) == 0
 	}
 	return false
 }

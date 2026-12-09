@@ -108,7 +108,7 @@ func hasCapability(bit int) bool {
 // capBitSet 判断十六进制位图中第 bit 位是否为 1。
 func capBitSet(hex string, bit int) bool {
 	hex = strings.TrimSpace(strings.ToLower(hex))
-	if hex == `` {
+	if strings.Compare(hex, ``) == 0 {
 		return false
 	}
 	// 十六进制逐位展开到低位：定位 bit 所在的 nibble 与位偏移

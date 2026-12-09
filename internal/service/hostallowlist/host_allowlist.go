@@ -206,7 +206,7 @@ func normalizeEntries(hosts []string) ([]string, error) {
 // 第二返回值 false 表示规范化后为空（非法条目）。
 func NormalizeHost(input string) (string, bool) {
 	s := strings.TrimSpace(input)
-	if s == `` {
+	if strings.Compare(s, ``) == 0 {
 		return ``, false
 	}
 	// 去协议前缀
@@ -239,7 +239,7 @@ func NormalizeHost(input string) (string, bool) {
 	} else {
 		s = strings.ToLower(s)
 	}
-	if s == `` {
+	if strings.Compare(s, ``) == 0 {
 		return ``, false
 	}
 	return s, true
@@ -247,7 +247,7 @@ func NormalizeHost(input string) (string, bool) {
 
 // isLoopbackHost 判断规范化后的主机是否为回环地址（127.0.0.0/8、::1、localhost）。
 func isLoopbackHost(host string) bool {
-	if host == `localhost` {
+	if strings.Compare(host, `localhost`) == 0 {
 		return true
 	}
 	ip := net.ParseIP(host)
@@ -284,5 +284,5 @@ func matchHost(host, entry string) bool {
 		suffix := entry[1:] // ".xx.com"
 		return strings.HasSuffix(host, suffix) && len(host) > len(suffix)
 	}
-	return host == entry
+	return strings.Compare(host, entry) == 0
 }

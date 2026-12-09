@@ -95,7 +95,7 @@ func buildLoopCtx() (*loopCtx, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`读取守护配置失败: %w`, err)
 	}
-	if cfg == nil || cfg.Service.Interval <= 0 || cfg.Paths.Source == `` {
+	if cfg == nil || cfg.Service.Interval <= 0 || strings.Compare(cfg.Paths.Source, ``) == 0 {
 		return nil, errors.New(`守护配置不完整，请重新开启守护`)
 	}
 	isDefault := sshguardlib.IsDefault(true, false)

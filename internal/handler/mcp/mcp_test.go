@@ -72,7 +72,7 @@ func postRPC(call rpcCall) (*httptest.ResponseRecorder, map[string]any) {
 	}
 	req := httptest.NewRequest(http.MethodPost, `/api/mcp`, bytes.NewReader(body))
 	req.RemoteAddr = `127.0.0.1:12345`
-	if call.key != `` {
+	if strings.Compare(call.key, ``) != 0 {
 		req.Header.Set(`X-API-Key`, call.key)
 	}
 	rec := httptest.NewRecorder()

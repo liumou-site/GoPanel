@@ -71,7 +71,7 @@ func TestSaveUploadWithChecksum(t *testing.T) {
 	if err != nil {
 		t.Fatalf("摘要匹配应上传成功: %v", err)
 	}
-	if result.SHA256 != sha256File(pendingFilePath()) {
+	if strings.Compare(result.SHA256, sha256File(pendingFilePath())) != 0 {
 		t.Fatal("SHA256 应为落盘裸二进制的摘要")
 	}
 	if got, _ := os.ReadFile(pendingFilePath()); !bytes.Equal(got, elf) {
@@ -97,12 +97,12 @@ func TestSaveUploadWithChecksum(t *testing.T) {
 
 // TestResolveAssetName 上传文件名为空 / 为「.」时按本机平台推断附件名
 func TestResolveAssetName(t *testing.T) {
-	if got := resolveAssetName(`GoPanel-linux-amd64.tar.gz`, `linux`, `amd64`); got != `GoPanel-linux-amd64.tar.gz` {
+	if got := resolveAssetName(`GoPanel-linux-amd64.tar.gz`, `linux`, `amd64`); strings.Compare(got, `GoPanel-linux-amd64.tar.gz`) != 0 {
 		t.Fatalf("应保留上传文件名, got %q", got)
 	}
 	want := AssetName(`linux`, `amd64`)
 	for _, in := range []string{``, `   `, `.`} {
-		if got := resolveAssetName(in, `linux`, `amd64`); got != want {
+		if got := resolveAssetName(in, `linux`, `amd64`); strings.Compare(got, want) != 0 {
 			t.Fatalf("resolveAssetName(%q) = %q, 期望 %q", in, got, want)
 		}
 	}

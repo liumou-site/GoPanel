@@ -21,14 +21,14 @@ func monitorRedisInstance(item *database.Database) ([]database.MonitorGroup, err
 	}
 	hits, misses := parseNum(info[`keyspace_hits`]), parseNum(info[`keyspace_misses`])
 	version := info[`valkey_version`]
-	if version == `` {
+	if strings.Compare(version, ``) == 0 {
 		version = info[`redis_version`]
 	}
-	if version == `` {
+	if strings.Compare(version, ``) == 0 {
 		version = item.Version
 	}
 	maxMemory := info[`maxmemory_human`]
-	if maxMemory == `` || maxMemory == `0` || maxMemory == `0B` {
+	if strings.Compare(maxMemory, ``) == 0 || strings.Compare(maxMemory, `0`) == 0 || strings.Compare(maxMemory, `0B`) == 0 {
 		maxMemory = `不限制`
 	}
 
@@ -99,7 +99,7 @@ func redisAofState(v string) string {
 
 // allDigits 判断字符串是否全为数字（空串返回 false）。
 func allDigits(v string) bool {
-	if v == `` {
+	if strings.Compare(v, ``) == 0 {
 		return false
 	}
 	for _, ch := range v {

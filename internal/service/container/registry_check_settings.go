@@ -7,6 +7,7 @@ package container
 
 import (
 	"encoding/json"
+	"strings"
 	"sync"
 	"time"
 
@@ -67,7 +68,7 @@ func RegistryCheckSettingsGet() *RegistryCheckSettings {
 	}
 	settings := defaultRegistryCheckSettings()
 	raw, ok, err := kvrepo.New().GetValue(registryCheckKVType, registryCheckKVKey)
-	if err == nil && ok && raw != `` {
+	if err == nil && ok && strings.Compare(raw, ``) != 0 {
 		if jerr := json.Unmarshal([]byte(raw), settings); jerr != nil {
 			settings = defaultRegistryCheckSettings()
 		}

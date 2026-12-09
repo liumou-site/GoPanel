@@ -2,6 +2,7 @@ package configpath
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -34,7 +35,7 @@ func TestServerAndPathKinds(t *testing.T) {
 }
 
 func TestPathKeyAndClassify(t *testing.T) {
-	if got := PathKey(ServerKindNginx, PathKindConfig); got != "nginx.config" {
+	if got := PathKey(ServerKindNginx, PathKindConfig); strings.Compare(got, "nginx.config") != 0 {
 		t.Fatalf("PathKey = %q", got)
 	}
 	// classifyByFileName：按扩展名归属服务类型（以 .conf 结尾 → nginx，其余 → caddy）
@@ -49,7 +50,7 @@ func TestPathKeyAndClassify(t *testing.T) {
 		"nginx":          ServerKindCaddy,
 	}
 	for name, want := range cases {
-		if got := classifyByFileName(name); got != want {
+		if got := classifyByFileName(name); strings.Compare(got, want) != 0 {
 			t.Errorf("classifyByFileName(%q) = %q, 期望 %q", name, got, want)
 		}
 	}
@@ -59,7 +60,7 @@ func TestDefaultPathsContainNginxAndCaddy(t *testing.T) {
 	defs := defaultPaths()
 	for _, kind := range ServerKinds() {
 		for _, pk := range PathKinds() {
-			if defs[PathKey(kind, pk)] == "" {
+			if strings.Compare(defs[PathKey(kind, pk)], "") == 0 {
 				t.Errorf("默认路径缺少 %s.%s", kind, pk)
 			}
 		}
@@ -76,13 +77,13 @@ func TestSaveAndEffectivePaths(t *testing.T) {
 		t.Fatalf("保存失败: %v", err)
 	}
 	eff := EffectivePaths()
-	if eff.Nginx.ConfigDir == "" || eff.Caddy.ConfigDir == "" {
+	if strings.Compare(eff.Nginx.ConfigDir, "") == 0 || strings.Compare(eff.Caddy.ConfigDir, "") == 0 {
 		t.Fatalf("生效路径不应为空: %+v", eff)
 	}
 	if err := ResetConfigPaths(); err != nil {
 		t.Fatalf("重置失败: %v", err)
 	}
-	if got := CustomPath(ServerKindNginx, PathKindConfig); got != "" {
+	if got := CustomPath(ServerKindNginx, PathKindConfig); strings.Compare(got, "") != 0 {
 		t.Fatalf("重置后自定义路径应为空: %q", got)
 	}
 }

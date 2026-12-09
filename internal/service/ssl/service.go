@@ -7,6 +7,7 @@ package ssl
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 )
@@ -95,7 +96,7 @@ func NewView(m *certificatedata.Certificate) *certificatedata.SSLCertView {
 		Updated:        m.Updated,
 		Expired:        m.Expired(),
 		ExpiresIn:      m.ExpiringIn(),
-		SelfSigned:     m.Source == certificatedata.CertSourceInternal,
+		SelfSigned:     strings.EqualFold(m.Source, certificatedata.CertSourceInternal),
 		CA:             m.CA,
 		CAName:         certificatedata.CAName(m.CA),
 		CAEndpoint:     m.CAEndpoint,
@@ -103,7 +104,7 @@ func NewView(m *certificatedata.Certificate) *certificatedata.SSLCertView {
 		ACMEEmail:      m.ACMEEmail,
 		LastRenewed:    m.LastRenewed,
 		LastError:      m.LastError,
-		AutoRenewable:  m.Source == certificatedata.CertSourceACME && m.AutoRenew == `on` && m.DNSAccountUuid != ``,
+		AutoRenewable:  strings.EqualFold(m.Source, certificatedata.CertSourceACME) && strings.EqualFold(m.AutoRenew, `on`) && strings.Compare(m.DNSAccountUuid, ``) != 0,
 		RenewNodeLabel: RenewNodeLabel(),
 	}
 }

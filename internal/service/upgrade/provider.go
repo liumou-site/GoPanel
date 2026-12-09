@@ -102,10 +102,10 @@ func sdkClient(base, token string) (*cnb.Client, error) {
 	// 站点侧/镜像基址可能不带尾斜杠，SDK 要求带 —— 统一补齐。
 	u, err := url.Parse(strings.TrimRight(base, `/`) + `/`)
 	if err != nil {
-		return nil, fmt.Errorf(`Releases 基址无效 %q: %w`, base, err)
+		return nil, fmt.Errorf(`releases 基址无效 %q: %w`, base, err)
 	}
 	c.BaseURL = u
-	if strings.TrimSpace(token) != `` {
+	if strings.Compare(strings.TrimSpace(token), ``) != 0 {
 		c = c.WithAuthToken(token)
 	}
 	return c, nil
@@ -115,7 +115,7 @@ func sdkClient(base, token string) (*cnb.Client, error) {
 // token 为空时按匿名请求站点侧接口（公开仓库无需认证）；非空时带令牌走 OpenAPI。
 func fetchReleaseList(endpoints Endpoints, token string) ([]apiRelease, error) {
 	base, repo := endpoints.WebHost, endpoints.RepoSlug
-	if strings.TrimSpace(token) != `` {
+	if strings.Compare(strings.TrimSpace(token), ``) != 0 {
 		base = endpoints.APIHost
 	}
 	client, err := sdkClient(base, token)
@@ -158,7 +158,7 @@ const sdkAccept = `application/vnd.cnb.api+json`
 type acceptJSON struct{}
 
 func (acceptJSON) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.Header.Get(`Accept`) == sdkAccept {
+	if strings.Compare(req.Header.Get(`Accept`), sdkAccept) == 0 {
 		req.Header.Set(`Accept`, `application/json`)
 	}
 	return httpx.Base().RoundTrip(req)
@@ -171,7 +171,7 @@ func (acceptJSON) RoundTrip(req *http.Request) (*http.Response, error) {
 //	         维护分支的热修复发布可能晚于开发分支的预发布版本，
 //	         而开发通道应始终跟踪版本号最高的构建
 func parseReleaseAPIResponse(releases []apiRelease, channel string) (ReleaseInfo, error) {
-	if channel == ChannelDev {
+	if strings.Compare(channel, ChannelDev) == 0 {
 		return latestDevRelease(releases)
 	}
 	for _, release := range releases {
@@ -180,7 +180,7 @@ func parseReleaseAPIResponse(releases []apiRelease, channel string) (ReleaseInfo
 		}
 		tag := strings.TrimSpace(release.TagName)
 		version := Normalize(tag)
-		if version == `` {
+		if strings.Compare(version, ``) == 0 {
 			continue
 		}
 		return ReleaseInfo{
@@ -202,10 +202,10 @@ func latestDevRelease(releases []apiRelease) (ReleaseInfo, error) {
 		}
 		tag := strings.TrimSpace(release.TagName)
 		version := Normalize(tag)
-		if version == `` {
+		if strings.Compare(version, ``) == 0 {
 			continue
 		}
-		if best.Version == `` || preferVersion(version, best.Version, true) {
+		if strings.Compare(best.Version, ``) == 0 || preferVersion(version, best.Version, true) {
 			best = ReleaseInfo{
 				Version:     version,
 				Tag:         tag,
@@ -214,7 +214,7 @@ func latestDevRelease(releases []apiRelease) (ReleaseInfo, error) {
 			}
 		}
 	}
-	if best.Version == `` {
+	if strings.Compare(best.Version, ``) == 0 {
 		return ReleaseInfo{}, fmt.Errorf(`暂无发布版本`)
 	}
 	return best, nil

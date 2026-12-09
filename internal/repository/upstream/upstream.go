@@ -6,6 +6,7 @@ package upstream
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
@@ -131,34 +132,34 @@ func buildUpstreamQuery(db *gorm.DB, query *upstreamdata.QueryRequest) *gorm.DB 
 	if query == nil {
 		return db
 	}
-	if query.Uuid != `` {
+	if strings.Compare(query.Uuid, ``) != 0 {
 		db = db.Where(`uuid = ?`, query.Uuid)
 	}
 	if query.ID != nil {
 		db = db.Where(`id = ?`, *query.ID)
 	}
-	if query.Name != nil && *query.Name != `` {
+	if query.Name != nil && strings.Compare(*query.Name, ``) != 0 {
 		db = db.Where(`name = ?`, *query.Name)
 	}
-	if query.Status != nil && *query.Status != `` {
+	if query.Status != nil && strings.Compare(*query.Status, ``) != 0 {
 		db = db.Where(`status = ?`, *query.Status)
 	}
-	if query.Online != nil && *query.Online != `` {
+	if query.Online != nil && strings.Compare(*query.Online, ``) != 0 {
 		db = db.Where(`online = ?`, *query.Online)
 	}
-	if query.Protocol != nil && *query.Protocol != `` {
+	if query.Protocol != nil && strings.Compare(*query.Protocol, ``) != 0 {
 		db = db.Where(`protocol = ?`, *query.Protocol)
 	}
 	if len(query.Uuids) > 0 {
 		db = db.Where(`uuid IN ?`, query.Uuids)
 	}
-	if query.AppIdent != nil && *query.AppIdent != `` {
+	if query.AppIdent != nil && strings.Compare(*query.AppIdent, ``) != 0 {
 		db = db.Where(`app_ident = ?`, *query.AppIdent)
 	}
-	if query.LikeName != `` {
+	if strings.Compare(query.LikeName, ``) != 0 {
 		db = db.Where(`name LIKE ?`, `%`+query.LikeName+`%`)
 	}
-	if query.LikeNode != `` {
+	if strings.Compare(query.LikeNode, ``) != 0 {
 		like := `%` + query.LikeNode + `%`
 		// 节点是全局资源：经绑定关系（upstream_node_bind）反查引用该节点的上游
 		db = db.Where(`uuid IN (SELECT b.upstream_uuid FROM upstream_node_bind b

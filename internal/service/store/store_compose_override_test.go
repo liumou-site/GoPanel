@@ -42,7 +42,7 @@ func TestBuildInstallPlanUsesUserCompose(t *testing.T) {
 	if err != nil {
 		t.Fatalf("生成安装计划失败: %v", err)
 	}
-	if plan.Compose != edited {
+	if strings.Compare(plan.Compose, edited) != 0 {
 		t.Fatalf("计划未采用用户编辑的编排文件:\n%s", plan.Compose)
 	}
 	if !plan.Edited {
@@ -92,7 +92,7 @@ func TestBuildInstallPlanEnvContent(t *testing.T) {
 	if !strings.HasSuffix(plan.EnvFile, envfile.FileName) {
 		t.Fatalf(".env 应落在应用根目录，实际 %s", plan.EnvFile)
 	}
-	if plan.EnvContent == `` {
+	if strings.Compare(plan.EnvContent, ``) == 0 {
 		t.Fatal("计划应返回 .env 明文预览内容")
 	}
 	for _, want := range []string{`port=9090`, `STORE_APP_IDENT=demo`} {
@@ -101,7 +101,7 @@ func TestBuildInstallPlanEnvContent(t *testing.T) {
 %s`, want, plan.EnvContent)
 		}
 	}
-	if plan.ExampleFile != filepath.Join(filepath.Dir(plan.EnvFile), envfile.ExampleFileName) {
+	if strings.Compare(plan.ExampleFile, filepath.Join(filepath.Dir(plan.EnvFile), envfile.ExampleFileName)) != 0 {
 		t.Errorf(`脱敏模板应与 .env 同目录，实际 %s`, plan.ExampleFile)
 	}
 }

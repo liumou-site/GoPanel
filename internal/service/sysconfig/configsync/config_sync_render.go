@@ -20,7 +20,7 @@ func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dia
 	// 状态标记：导出文件自带 status 指纹，导入/导出可据此识别"仅状态变更"的文件
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 	sb.WriteString(domain + " {\n")
-	if proxy.SslEnabled == `on` || proxy.Protocol == `https` {
+	if strings.Compare(proxy.SslEnabled, `on`) == 0 || strings.Compare(proxy.Protocol, `https`) == 0 {
 		sb.WriteString(s.tlsLine(proxy))
 	}
 	// 无上游后端（站点尚未绑定上游）时回退本机端口，保证 reverse_proxy 参数完整；
@@ -28,7 +28,7 @@ func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dia
 	// （nginx 渲染同口径回退 127.0.0.1:<端口>，两侧行为保持一致）。
 	dialList := strings.Join(reverseDialsOrFallback(proxy, dials), " ")
 	policy := caddyLoadBalancePolicy(proxy.LoadBalance)
-	if proxy.PathPrefix() != `/` {
+	if strings.Compare(proxy.PathPrefix(), `/`) != 0 {
 		// 注意：Caddyfile 的 handle_path 参数本身即带通配（/api*），不要再补 *
 		fmt.Fprintf(&sb, "\thandle_path %s {\n", proxy.PathPrefix())
 		sb.WriteString("\t\treverse_proxy " + dialList + policy + "\n")
@@ -48,21 +48,21 @@ func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 	sb.WriteString(domain + " {\n")
-	if proxy.SslEnabled == `on` || proxy.Protocol == `https` {
+	if strings.Compare(proxy.SslEnabled, `on`) == 0 || strings.Compare(proxy.Protocol, `https`) == 0 {
 		sb.WriteString(s.tlsLine(proxy))
 	}
 	root := strings.TrimSpace(proxy.SiteDir)
-	if root == `` {
+	if strings.Compare(root, ``) == 0 {
 		root = `/www/wwwroot/` + proxy.Name
 	}
 	fmt.Fprintf(&sb, "\troot * %s\n", quoteCaddyToken(root))
 	// 默认文档：file_server 原生按 index.html/index.htm 顺序查找；
 	// 面板自定义默认文档（逗号分隔）转换为 try_files 保证顺序。
-	if idx := strings.TrimSpace(proxy.IndexFiles); idx != `` {
+	if idx := strings.TrimSpace(proxy.IndexFiles); strings.Compare(idx, ``) != 0 {
 		fields := strings.FieldsFunc(idx, func(r rune) bool { return r == ',' || r == ' ' })
 		ordered := make([]string, 0, len(fields))
 		for _, f := range fields {
-			if f != `` {
+			if strings.Compare(f, ``) != 0 {
 				ordered = append(ordered, f)
 			}
 		}
@@ -93,11 +93,11 @@ func (s *ConfigSyncService) renderLayer4(proxy *proxydata.ReverseProxy) string {
 		listen = 1
 	}
 	target := strings.TrimSpace(proxy.ProxyTarget)
-	if target == `` {
+	if strings.Compare(target, ``) == 0 {
 		target = `127.0.0.1:1`
 	}
 	proto := strings.TrimSpace(proxy.ProxyProtocol)
-	if proto == `` {
+	if strings.Compare(proto, ``) == 0 {
 		proto = `tcp`
 	}
 	fmt.Fprintf(&sb, ":%d {\n", listen)
@@ -116,7 +116,7 @@ func (s *ConfigSyncService) renderLayer4(proxy *proxydata.ReverseProxy) string {
 //  2. 未引用托管证书但已启用 SSL：走 Caddy 内置 CA 自签（tls internal）；
 //  3. 其余情况不输出 tls。
 func (s *ConfigSyncService) tlsLine(proxy *proxydata.ReverseProxy) string {
-	if proxy.SslCertUuid != `` {
+	if strings.Compare(proxy.SslCertUuid, ``) != 0 {
 		certFile, keyFile, err := sslsvc.WriteSiteFiles(proxy.SslCertUuid)
 		if err != nil {
 			logger.Error(`引用证书不可用，回退 Caddy 内置自签`,

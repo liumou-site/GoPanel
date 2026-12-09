@@ -42,7 +42,7 @@ func TestSocatArgs(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := strings.Join(socatArgs(tc.spec), ` `)
-			if got != tc.want {
+			if strings.Compare(got, tc.want) != 0 {
 				t.Fatalf("socatArgs() = %q, want %q", got, tc.want)
 			}
 		})
@@ -137,7 +137,7 @@ func TestPrecheckForwardDuplicate(t *testing.T) {
 // TestSocatForwardLive 端到端：起 socat 转发到本地 HTTP 服务，验证代理可达，
 // 再停止并确认源端口被释放。缺 socat 或非 Linux 时跳过（CI 常无 socat）。
 func TestSocatForwardLive(t *testing.T) {
-	if runtime.GOOS != `linux` {
+	if strings.Compare(runtime.GOOS, `linux`) != 0 {
 		t.Skipf("socat 进程生命周期用例仅在 Linux 运行，%s 平台跳过", runtime.GOOS)
 	}
 	svc := &ForwardService{}
@@ -175,7 +175,7 @@ func TestSocatForwardLive(t *testing.T) {
 	body := make([]byte, 4)
 	_, _ = resp.Body.Read(body)
 	_ = resp.Body.Close()
-	if string(body) != `pong` {
+	if strings.Compare(string(body), `pong`) != 0 {
 		t.Fatalf("转发内容不符，实际 %q", string(body))
 	}
 

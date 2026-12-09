@@ -7,6 +7,7 @@ package service
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -85,7 +86,7 @@ func TestSyncRepoDoesNotQueryAppVersionTags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("查询应用失败: %v", err)
 	}
-	if app.Version != `2.0.0` {
+	if strings.Compare(app.Version, `2.0.0`) != 0 {
 		t.Fatalf("同步落库版本应保持清单注册版本，实际 %q", app.Version)
 	}
 }
@@ -129,7 +130,7 @@ func TestSyncRepoAppFailureDoesNotBlockOthers(t *testing.T) {
 	if err != nil || app == nil {
 		t.Fatalf("正常应用应已落库: app=%v err=%v", app, err)
 	}
-	if app.Version != `1.2.3` {
+	if strings.Compare(app.Version, `1.2.3`) != 0 {
 		t.Fatalf("正常应用版本异常: %q", app.Version)
 	}
 }

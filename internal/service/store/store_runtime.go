@@ -60,14 +60,14 @@ func parseStoreComposePs(out string) (string, []storeComposePort) {
 	ports := []storeComposePort{}
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
-		if line == `` {
+		if strings.Compare(line, ``) == 0 {
 			continue
 		}
 		item := storeComposePsItem{}
 		if err := json.Unmarshal([]byte(line), &item); err != nil {
 			continue
 		}
-		if item.State == `running` {
+		if strings.Compare(item.State, `running`) == 0 {
 			running++
 			switch item.Health {
 			case `unhealthy`:
@@ -102,7 +102,7 @@ func resolveStorePortViews(pubs []storeComposePort, containerTypes map[string]st
 	out := make([]storedata.PortView, 0, len(pubs))
 	for _, pub := range pubs {
 		typ := containerTypes[strconv.Itoa(pub.Target)]
-		if typ != `http` && typ != `https` && typ != `udp` {
+		if strings.Compare(typ, `http`) != 0 && strings.Compare(typ, `https`) != 0 && strings.Compare(typ, `udp`) != 0 {
 			typ = `tcp`
 		}
 		out = append(out, storedata.PortView{Port: pub.Published, Type: typ})
@@ -116,7 +116,7 @@ func resolveStorePortViews(pubs []storeComposePort, containerTypes map[string]st
 // 探测失败返回 unknown（列表不因单应用探测失败而整体报错）。
 // containerTypes 为该应用的「容器端口 → 访问类型」映射（来自应用描述 [[ports]]）。
 func probeStoreRuntime(workDir string, containerTypes map[string]string) (string, []storedata.PortView) {
-	if meta := storePackageReadMeta(workDir); meta.Service != `` {
+	if meta := storePackageReadMeta(workDir); strings.Compare(meta.Service, ``) != 0 {
 		return storeSystemdActive(storePackageUnit(meta.Service)), nil
 	}
 	if _, err := os.Stat(filepath.Join(workDir, `compose.yaml`)); err != nil {
@@ -164,7 +164,7 @@ func fillInstalledBinaryViews(views []*storedata.InstalledView) {
 		spec := specs[view.RepoKey+`/`+view.Ident]
 		// 端口声明 + .env 是静态事实，与运行状态无关：服务 failed / activating
 		//（重启退避）时跳转按钮同样应可见；仅编排缺失（目录没了）跳过
-		if spec == nil || view.RunState == `missing` {
+		if spec == nil || strings.Compare(view.RunState, `missing`) == 0 {
 			continue
 		}
 		env := storeBinaryEnvVars(view.WorkDir)
@@ -202,10 +202,10 @@ func storeBinaryPortViews(ports []StorePort, env map[string]string) []storedata.
 		}
 		typ := p.Type
 		// 协议 udp 且未声明访问类型时按 udp 处理（与 StorePort 的约定一致）
-		if typ == `` && strings.EqualFold(strings.TrimSpace(p.Protocol), `udp`) {
+		if strings.Compare(typ, ``) == 0 && strings.EqualFold(strings.TrimSpace(p.Protocol), `udp`) {
 			typ = `udp`
 		}
-		if typ != `http` && typ != `https` && typ != `udp` {
+		if strings.Compare(typ, `http`) != 0 && strings.Compare(typ, `https`) != 0 && strings.Compare(typ, `udp`) != 0 {
 			typ = `tcp`
 		}
 		out = append(out, storedata.PortView{Port: port, Type: typ})
@@ -230,7 +230,7 @@ func (s *StoreService) storePortTypeMaps() map[string]map[string]string {
 		}
 		m := make(map[string]string, len(spec.Ports))
 		for _, p := range spec.Ports {
-			if p.Container == `` {
+			if strings.Compare(p.Container, ``) == 0 {
 				continue
 			}
 			// 同一容器端口可能多协议发布（如 443 同时暴露 https TCP 与
@@ -239,15 +239,15 @@ func (s *StoreService) storePortTypeMaps() map[string]map[string]string {
 			case `https`:
 				m[p.Container] = `https`
 			case `http`:
-				if m[p.Container] != `https` {
+				if strings.Compare(m[p.Container], `https`) != 0 {
 					m[p.Container] = `http`
 				}
 			case `udp`:
-				if m[p.Container] != `https` && m[p.Container] != `http` {
+				if strings.Compare(m[p.Container], `https`) != 0 && strings.Compare(m[p.Container], `http`) != 0 {
 					m[p.Container] = `udp`
 				}
 			default:
-				if m[p.Container] == `` {
+				if strings.Compare(m[p.Container], ``) == 0 {
 					m[p.Container] = `tcp`
 				}
 			}

@@ -42,7 +42,7 @@ func TestBoolQuery(t *testing.T) {
 func TestQueryParams(t *testing.T) {
 	c := fileContext(t, "/api/file?path=/tmp&keyword=log&sort_by=size&desc=1&show_hidden=yes")
 	p := queryParams(c)
-	if p.Path != "/tmp" || p.Keyword != "log" || p.SortBy != "size" || !p.Desc || !p.ShowHidden {
+	if strings.Compare(p.Path, "/tmp") != 0 || strings.Compare(p.Keyword, "log") != 0 || strings.Compare(p.SortBy, "size") != 0 || !p.Desc || !p.ShowHidden {
 		t.Fatalf("queryParams() = %+v", p)
 	}
 }
@@ -76,7 +76,7 @@ func TestBind(t *testing.T) {
 	var body struct {
 		Path string `json:"path"`
 	}
-	if !bind(c, &body) || body.Path != "/tmp" {
+	if !bind(c, &body) || strings.Compare(body.Path, "/tmp") != 0 {
 		t.Fatalf("合法 JSON 应绑定成功，实际 %+v", body)
 	}
 

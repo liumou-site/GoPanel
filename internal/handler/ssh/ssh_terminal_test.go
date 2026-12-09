@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -42,7 +43,7 @@ func TestTerminalRoutesRegistered(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatalf(`票据响应解析失败: %v`, err)
 		}
-		if body.Code != 200 || body.Data.Ticket == `` {
+		if body.Code != 200 || strings.Compare(body.Data.Ticket, ``) == 0 {
 			t.Fatalf(`票据响应异常: %s`, rec.Body.String())
 		}
 	}

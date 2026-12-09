@@ -2,6 +2,7 @@ package backupplan
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
@@ -53,7 +54,7 @@ func TestBackupPlanCRUD(t *testing.T) {
 
 	// GetBy / 不存在
 	got, err := repo.GetBy(on.Id)
-	if err != nil || got.Name != "daily" {
+	if err != nil || strings.Compare(got.Name, "daily") != 0 {
 		t.Fatalf("GetBy 异常: %v %+v", err, got)
 	}
 	if _, err := repo.GetBy(9999); err != berrors.ErrNotFound {
@@ -66,7 +67,7 @@ func TestBackupPlanCRUD(t *testing.T) {
 		t.Fatalf("List 异常: %d %v", len(all), err)
 	}
 	enabled, err := repo.ListEnabled()
-	if err != nil || len(enabled) != 1 || enabled[0].Name != "daily" {
+	if err != nil || len(enabled) != 1 || strings.Compare(enabled[0].Name, "daily") != 0 {
 		t.Fatalf("ListEnabled 异常: %d %v", len(enabled), err)
 	}
 
@@ -93,7 +94,7 @@ func TestBackupPlanCRUD(t *testing.T) {
 		t.Fatalf("UpdateRunState 失败: %v", err)
 	}
 	got, _ = repo.GetBy(on.Id)
-	if got.LastRunAt != 1000 || got.LastStatus != backupdata.StatusFailed || got.LastMessage != "disk full" || got.NextRunAt != 86400 {
+	if got.LastRunAt != 1000 || strings.Compare(got.LastStatus, backupdata.StatusFailed) != 0 || strings.Compare(got.LastMessage, "disk full") != 0 || got.NextRunAt != 86400 {
 		t.Fatalf("UpdateRunState 未生效: %+v", got)
 	}
 

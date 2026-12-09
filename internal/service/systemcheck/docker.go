@@ -71,7 +71,7 @@ func dockerInstalled(p *probe) bool {
 	if p.LookPath(`docker`) {
 		return true
 	}
-	return strings.TrimSpace(p.Run(`docker`, `info`)) != ``
+	return strings.Compare(strings.TrimSpace(p.Run(`docker`, `info`)), ``) != 0
 }
 
 // loadDaemonConfig 读并解析 daemon.json。
@@ -81,7 +81,7 @@ func dockerInstalled(p *probe) bool {
 func loadDaemonConfig(p *probe) (daemonConfig, *Item) {
 	var cfg daemonConfig
 	text, err := p.ReadFile(dockerDaemonFile)
-	if err != nil || strings.TrimSpace(text) == `` {
+	if err != nil || strings.Compare(strings.TrimSpace(text), ``) == 0 {
 		return cfg, nil
 	}
 	if err := json.NewDecoder(bytes.NewBufferString(text)).Decode(&cfg); err != nil {
@@ -103,10 +103,10 @@ func loadDaemonConfig(p *probe) (daemonConfig, *Item) {
 // socket，拿不到时不影响结论；拿到时以它为准（配置改了没重载时它说的是实话）。
 func dockerRootDir(p *probe, cfg daemonConfig) string {
 	root := strings.TrimSpace(cfg.DataRoot)
-	if root == `` {
+	if strings.Compare(root, ``) == 0 {
 		root = dockerDefaultRoot
 	}
-	if live := strings.TrimSpace(p.Run(`docker`, `info`, `--format`, `{{.DockerRootDir}}`)); live != `` {
+	if live := strings.TrimSpace(p.Run(`docker`, `info`, `--format`, `{{.DockerRootDir}}`)); strings.Compare(live, ``) != 0 {
 		root = live
 	}
 	return normalizeMount(root)
@@ -133,7 +133,7 @@ func dockerRootItem(root string, mounts []mountEntry) *Item {
 			Target:   root,
 		}
 	}
-	if normalizeMount(holder.Path) == `/` {
+	if strings.Compare(normalizeMount(holder.Path), `/`) == 0 {
 		return &Item{
 			Category: CategoryDocker,
 			Level:    LevelWarning,
@@ -182,13 +182,13 @@ func dockerUsageItem(p *probe, root string) *Item {
 			used := (stat.Blocks - stat.BlocksFree) * stat.BlockSize
 			pct := percent(used, stat.Blocks*stat.BlockSize)
 			detail += fmt.Sprintf(`；所在分区 %s 已用 %.1f%%`, normalizeMount(holder.Path), pct)
-			if pct >= DiskWarnPercent && level != LevelWarning {
+			if pct >= DiskWarnPercent && strings.Compare(level, LevelWarning) != 0 {
 				level = LevelWarning
 				advice = `Docker 数据所在分区使用率偏高，先清镜像与容器日志，必要时迁移 data-root`
 			}
 		}
 	}
-	if level != LevelOK {
+	if strings.Compare(level, LevelOK) != 0 {
 		return &Item{Category: CategoryDocker, Level: level, Title: fmt.Sprintf(`Docker 数据目录占用 %s`, humanBytes(size)), Detail: detail, Target: root, Advice: advice}
 	}
 	return &Item{Category: CategoryDocker, Level: LevelOK, Title: fmt.Sprintf(`Docker 数据目录占用正常（%s）`, humanBytes(size)), Detail: detail, Target: root}
@@ -201,7 +201,7 @@ func dockerUsageItem(p *probe, root string) *Item {
 func countDataPartitions(mounts []mountEntry) int {
 	count := 0
 	for _, m := range mounts {
-		if pseudoFS[m.FSType] || isPseudoDevice(m.Source) || m.FSType == `swap` {
+		if pseudoFS[m.FSType] || isPseudoDevice(m.Source) || strings.Compare(m.FSType, `swap`) == 0 {
 			continue
 		}
 		switch strings.ToLower(normalizeMount(m.Path)) {
@@ -219,7 +219,7 @@ func countDataPartitions(mounts []mountEntry) int {
 // 都不匹配返回 false，让调用方按「判定不了」处理，而不是当成根分区误报。
 func mountOfPath(target string, mounts []mountEntry) (mountEntry, bool) {
 	probePath := normalizeMount(target)
-	for probePath != `` && probePath != `.` && probePath != `/` {
+	for strings.Compare(probePath, ``) != 0 && strings.Compare(probePath, `.`) != 0 && strings.Compare(probePath, `/`) != 0 {
 		var best mountEntry
 		bestLen := -1
 		for _, m := range mounts {
@@ -235,7 +235,7 @@ func mountOfPath(target string, mounts []mountEntry) (mountEntry, bool) {
 		probePath = normalizeMount(path.Dir(probePath))
 	}
 	for _, m := range mounts {
-		if normalizeMount(m.Path) == `/` {
+		if strings.Compare(normalizeMount(m.Path), `/`) == 0 {
 			return m, true
 		}
 	}
@@ -243,10 +243,10 @@ func mountOfPath(target string, mounts []mountEntry) (mountEntry, bool) {
 }
 
 func pathWithin(p, mount string) bool {
-	if mount == `/` {
+	if strings.Compare(mount, `/`) == 0 {
 		return strings.HasPrefix(p, `/`)
 	}
-	return p == mount || strings.HasPrefix(p, mount+`/`)
+	return strings.Compare(p, mount) == 0 || strings.HasPrefix(p, mount+`/`)
 }
 
 // parseDuBytes 解析 `du -sb` 输出的首列字节数（拿不到返回错误）。

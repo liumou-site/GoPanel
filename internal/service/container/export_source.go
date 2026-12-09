@@ -59,12 +59,12 @@ func sourceLabel(labels map[string]string, key string) string {
 	if len(labels) == 0 {
 		return ``
 	}
-	if v := strings.TrimSpace(labels[key]); v != `` {
+	if v := strings.TrimSpace(labels[key]); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	// 部分客户端写的是短前缀 compose.project
 	short := strings.TrimPrefix(key, `com.docker.`)
-	if v := strings.TrimSpace(labels[short]); v != `` {
+	if v := strings.TrimSpace(labels[short]); strings.Compare(v, ``) != 0 {
 		return v
 	}
 	return ``
@@ -80,7 +80,7 @@ func containerComposeSource(labels map[string]string) *composeSource {
 	src.WorkingDir = sourceLabel(labels, composeLabelWorkingDir)
 	svc := sourceLabel(labels, composeLabelService)
 	// oneoff（compose run 产生的临时容器）不算常驻服务
-	if src.Project == `` || svc == `` || isOneoff(labels) {
+	if strings.Compare(src.Project, ``) == 0 || strings.Compare(svc, ``) == 0 || isOneoff(labels) {
 		return src
 	}
 	src.FromCompose = true
@@ -90,20 +90,20 @@ func containerComposeSource(labels map[string]string) *composeSource {
 // isOneoff 判断是否为 docker compose run 产生的一次性容器。
 func isOneoff(labels map[string]string) bool {
 	v := strings.ToLower(sourceLabel(labels, composeLabelOneoff))
-	return v == `true` || v == `1`
+	return strings.Compare(v, `true`) == 0 || strings.Compare(v, `1`) == 0
 }
 
 // configFileCandidates 汇总标签里的原始编排文件路径 + 工作目录下的常规文件名。
 func configFileCandidates(labels map[string]string, workingDir string) []string {
 	out := []string{}
-	if raw := sourceLabel(labels, composeLabelConfigFiles); raw != `` {
+	if raw := sourceLabel(labels, composeLabelConfigFiles); strings.Compare(raw, ``) != 0 {
 		for _, item := range strings.Split(raw, `,`) {
-			if p := strings.TrimSpace(item); p != `` {
+			if p := strings.TrimSpace(item); strings.Compare(p, ``) != 0 {
 				out = append(out, normalizeComposePath(p))
 			}
 		}
 	}
-	if workingDir != `` {
+	if strings.Compare(workingDir, ``) != 0 {
 		for _, name := range composeFileNameCandidates {
 			out = append(out, normalizeComposePath(filepath.Join(workingDir, name)))
 		}
@@ -130,7 +130,7 @@ func (s *Service) resolveComposeSource(c *container.InspectResponse) *composeSou
 	}
 	name := strings.TrimPrefix(c.Name, `/`)
 	src.Services[name] = sourceLabel(c.Config.Labels, composeLabelService)
-	if src.WorkingDir == `` {
+	if strings.Compare(src.WorkingDir, ``) == 0 {
 		src.WorkingDir = workingDirFromConfigFiles(c.Config.Labels)
 	}
 	for _, path := range configFileCandidates(c.Config.Labels, src.WorkingDir) {
@@ -144,11 +144,11 @@ func (s *Service) resolveComposeSource(c *container.InspectResponse) *composeSou
 // workingDirFromConfigFiles 标签缺 working_dir 时，用编排文件所在目录兜底。
 func workingDirFromConfigFiles(labels map[string]string) string {
 	raw := sourceLabel(labels, composeLabelConfigFiles)
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return ``
 	}
 	first := strings.TrimSpace(strings.Split(raw, `,`)[0])
-	if first == `` {
+	if strings.Compare(first, ``) == 0 {
 		return ``
 	}
 	return filepath.Dir(first)
@@ -165,7 +165,7 @@ func dedupeStrings(in []string) []string {
 	seen := map[string]bool{}
 	out := make([]string, 0, len(in))
 	for _, v := range in {
-		if v == `` || seen[v] {
+		if strings.Compare(v, ``) == 0 || seen[v] {
 			continue
 		}
 		seen[v] = true
@@ -178,7 +178,7 @@ func dedupeStrings(in []string) []string {
 // compose 的变量插值依赖它，脱离 .env 的编排文件往往无法重建。
 func projectEnvFiles(src *composeSource) []string {
 	dirs := []string{}
-	if src.WorkingDir != `` {
+	if strings.Compare(src.WorkingDir, ``) != 0 {
 		dirs = append(dirs, src.WorkingDir)
 	}
 	for _, f := range src.Files {

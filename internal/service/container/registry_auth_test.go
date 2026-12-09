@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
@@ -43,7 +44,7 @@ func TestRegistryHostForImage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		host, ok := registryHostForImage(tt.image)
-		if ok != tt.ok || host != tt.host {
+		if ok != tt.ok || strings.Compare(host, tt.host) != 0 {
 			t.Fatalf(`registryHostForImage(%q) = (%q,%v)，期望 (%q,%v)`, tt.image, host, ok, tt.host, tt.ok)
 		}
 	}
@@ -75,14 +76,14 @@ func TestRegistryAuthMatchesCNBCredential(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`解析凭据失败: %v`, err)
 	}
-	if info == nil || info.encoded == `` {
+	if info == nil || strings.Compare(info.encoded, ``) == 0 {
 		t.Fatal(`CNB 私有镜像未匹配到凭据`)
 	}
 	cfg, err := decodeRegistryAuthForTest(info.encoded)
 	if err != nil {
 		t.Fatalf(`解码 AuthConfig 失败: %v`, err)
 	}
-	if cfg.Username != `liumou_site` || cfg.Password != `cnb-registry-token` || cfg.ServerAddress != `docker.cnb.cool` {
+	if strings.Compare(cfg.Username, `liumou_site`) != 0 || strings.Compare(cfg.Password, `cnb-registry-token`) != 0 || strings.Compare(cfg.ServerAddress, `docker.cnb.cool`) != 0 {
 		t.Fatalf(`AuthConfig 内容不符: %+v`, cfg)
 	}
 	if !shouldSendAuthToRef(info, `docker.cnb.cool/liumou_site/fgw/bastionhost/bastionhost:dev`) {
@@ -120,7 +121,7 @@ func TestPullImageSendsRegistryAuthHeader(t *testing.T) {
 	engine := newFakeEngine(t)
 	encoded := `encoded-registry-auth`
 	engine.handle(`POST`, `/images/create`, func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get(registrytypes.AuthHeader); got != encoded {
+		if got := r.Header.Get(registrytypes.AuthHeader); strings.Compare(got, encoded) != 0 {
 			t.Errorf(`X-Registry-Auth = %q，期望 %q`, got, encoded)
 		}
 		w.Header().Set(`Content-Type`, `application/json`)

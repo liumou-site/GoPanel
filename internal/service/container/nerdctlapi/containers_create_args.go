@@ -12,15 +12,15 @@ import (
 // buildCreateArgs 按 Docker 创建页字段生成 nerdctl create 参数。
 func buildCreateArgs(body *container.CreateRequest, name string) []string {
 	args := []string{`create`}
-	if name != `` {
+	if strings.Compare(name, ``) != 0 {
 		args = append(args, `--name`, name)
 	}
 	args = appendConfigArgs(args, body.Config)
 	if body.HostConfig != nil {
 		args = appendHostConfigArgs(args, body.HostConfig)
 	}
-	args = append(args, body.Config.Image)
-	return append(args, body.Config.Cmd...)
+	args = append(args, body.Image)
+	return append(args, body.Cmd...)
 }
 
 // appendConfigArgs 追加容器基础配置参数。
@@ -31,13 +31,13 @@ func appendConfigArgs(args []string, cfg *container.Config) []string {
 	for k, v := range cfg.Labels {
 		args = append(args, `--label`, k+`=`+v)
 	}
-	if cfg.Hostname != `` {
+	if strings.Compare(cfg.Hostname, ``) != 0 {
 		args = append(args, `-h`, cfg.Hostname)
 	}
-	if cfg.User != `` {
+	if strings.Compare(cfg.User, ``) != 0 {
 		args = append(args, `-u`, cfg.User)
 	}
-	if cfg.WorkingDir != `` {
+	if strings.Compare(cfg.WorkingDir, ``) != 0 {
 		args = append(args, `-w`, cfg.WorkingDir)
 	}
 	if cfg.Tty {
@@ -65,10 +65,10 @@ func appendHostConfigArgs(args []string, hc *container.HostConfig) []string {
 		args = append(args, `--mount`, mountArg)
 	}
 	args = appendPortArgs(args, hc.PortBindings)
-	if hc.RestartPolicy.Name != `` {
+	if strings.Compare(string(hc.RestartPolicy.Name), ``) != 0 {
 		args = append(args, `--restart`, string(hc.RestartPolicy.Name))
 	}
-	if hc.NetworkMode != `` && hc.NetworkMode != `default` {
+	if strings.Compare(string(hc.NetworkMode), ``) != 0 && strings.Compare(string(hc.NetworkMode), `default`) != 0 {
 		args = append(args, `--network`, string(hc.NetworkMode))
 	}
 	if hc.Privileged {
@@ -86,10 +86,10 @@ func appendHostConfigArgs(args []string, hc *container.HostConfig) []string {
 	if hc.AutoRemove {
 		args = append(args, `--rm`)
 	}
-	if hc.PidMode != `` {
+	if strings.Compare(string(hc.PidMode), ``) != 0 {
 		args = append(args, `--pid`, string(hc.PidMode))
 	}
-	if hc.IpcMode != `` {
+	if strings.Compare(string(hc.IpcMode), ``) != 0 {
 		args = append(args, `--ipc`, string(hc.IpcMode))
 	}
 	return appendResourceArgs(args, hc)
@@ -104,10 +104,10 @@ func appendPortArgs(args []string, ports network.PortMap) []string {
 		}
 		for _, b := range bindings {
 			host := b.HostPort
-			if b.HostIP.IsValid() && b.HostIP.String() != `0.0.0.0` {
+			if b.HostIP.IsValid() && strings.Compare(b.HostIP.String(), `0.0.0.0`) != 0 {
 				host = b.HostIP.String() + `:` + host
 			}
-			if host == `` {
+			if strings.Compare(host, ``) == 0 {
 				args = append(args, `-p`, port.Port()+`/`+string(port.Proto()))
 			} else {
 				args = append(args, `-p`, host+`:`+port.Port()+`/`+string(port.Proto()))
@@ -119,11 +119,11 @@ func appendPortArgs(args []string, ports network.PortMap) []string {
 
 // appendResourceArgs 追加内存、CPU、DNS、hosts 和共享内存参数。
 func appendResourceArgs(args []string, hc *container.HostConfig) []string {
-	if hc.Resources.Memory > 0 {
-		args = append(args, `-m`, strconv.FormatInt(hc.Resources.Memory, 10))
+	if hc.Memory > 0 {
+		args = append(args, `-m`, strconv.FormatInt(hc.Memory, 10))
 	}
-	if hc.Resources.NanoCPUs > 0 {
-		args = append(args, `--cpus`, strconv.FormatFloat(float64(hc.Resources.NanoCPUs)/1e9, 'f', -1, 64))
+	if hc.NanoCPUs > 0 {
+		args = append(args, `--cpus`, strconv.FormatFloat(float64(hc.NanoCPUs)/1e9, 'f', -1, 64))
 	}
 	for _, d := range hc.DNS {
 		args = append(args, `--dns`, d.String())

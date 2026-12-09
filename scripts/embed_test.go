@@ -24,10 +24,10 @@ func TestSetupScript(t *testing.T) {
 		if err != nil {
 			t.Fatalf("SetupScript(%s) 意外失败: %v", tc.kind, err)
 		}
-		if name != tc.wantName {
+		if strings.Compare(name, tc.wantName) != 0 {
 			t.Errorf("SetupScript(%s) 文件名 = %q，期望 %q", tc.kind, name, tc.wantName)
 		}
-		if content == `` {
+		if strings.Compare(content, ``) == 0 {
 			t.Errorf("SetupScript(%s) 内容为空（嵌入产物缺失）", tc.kind)
 		}
 		if !strings.HasPrefix(content, `#!`) {

@@ -41,7 +41,7 @@ var cronShortcuts = map[string]struct{}{
 // 逐字段校验取值范围、名称、区间与步长，避免把说明性注释误判为禁用任务。
 func validCronSchedule(schedule string) bool {
 	schedule = strings.TrimSpace(schedule)
-	if schedule == `` {
+	if strings.Compare(schedule, ``) == 0 {
 		return false
 	}
 	lower := strings.ToLower(schedule)
@@ -63,7 +63,7 @@ func validCronSchedule(schedule string) bool {
 
 // validCronField 校验一个逗号分隔的字段。
 func validCronField(field string, spec cronFieldSpec) bool {
-	if field == `` {
+	if strings.Compare(field, ``) == 0 {
 		return false
 	}
 	for _, item := range strings.Split(field, `,`) {
@@ -76,7 +76,7 @@ func validCronField(field string, spec cronFieldSpec) bool {
 
 // validCronItem 校验一个区间项，支持 *、?、单值、a-b、*/n、a-b/n 与 a/n。
 func validCronItem(item string, spec cronFieldSpec) bool {
-	if item == `` {
+	if strings.Compare(item, ``) == 0 {
 		return false
 	}
 	parts := strings.Split(item, `/`)
@@ -90,7 +90,7 @@ func validCronItem(item string, spec cronFieldSpec) bool {
 		}
 	}
 	base := parts[0]
-	if base == `*` || base == `?` {
+	if strings.Compare(base, `*`) == 0 || strings.Compare(base, `?`) == 0 {
 		return true
 	}
 	if strings.Contains(base, `?`) {

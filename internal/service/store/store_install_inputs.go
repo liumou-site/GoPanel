@@ -18,11 +18,11 @@ func storePendingVersion(app *storedata.App, req *StoreApplyRequest) string {
 	if app == nil {
 		return ``
 	}
-	if tag := strings.TrimSpace(req.Version); tag != `` {
+	if tag := strings.TrimSpace(req.Version); strings.Compare(tag, ``) != 0 {
 		return tag
 	}
 	if spec, err := ParseStoreApp([]byte(app.Spec)); err == nil {
-		if rolling := storeChannelRollingTag(spec, req.Channel); rolling != `` {
+		if rolling := storeChannelRollingTag(spec, req.Channel); strings.Compare(rolling, ``) != 0 {
 			return rolling
 		}
 	}
@@ -60,7 +60,7 @@ func resolveInstallInputs(
 		version, versionWarnings = resolved, resolvedWarnings
 	}
 	warnings := append([]string{}, versionWarnings...)
-	if spec.Compose == `` {
+	if strings.Compare(spec.Compose, ``) == 0 {
 		warnings = append(warnings, `该应用未提供 compose 模板，安装后需手动补充编排文件`)
 	}
 	// AI 平台账户绑定：校验已验证账户并生成注入变量（预览与执行共用同一路径）
@@ -81,22 +81,22 @@ func resolveInstallInputs(
 	}
 	// 渠道滚动标签（开发版 dev 等）：安装记录版本直接取该标签 ——
 	// 这类标签不是版本形，无法从镜像地址反推，且开发版本就不跟随平台版本 tag
-	if rolling := storeChannelRollingTag(spec, req.Channel); rolling != `` {
+	if rolling := storeChannelRollingTag(spec, req.Channel); strings.Compare(rolling, ``) != 0 {
 		version = rolling
 	}
 	// 未显式选择 tag 时：从最终渠道镜像提取版本形 tag 作为安装版本
 	// （商店描述 version 与实际镜像脱节时展示实际版本，如自定义 PG_VERSION=18）；
 	// 与描述版本不同时同步覆盖 STORE_APP_VERSION，模板引用与安装记录保持一致
-	if version == `` {
-		if imageVersion := storeImageVersionTag(vars[storeVarChannelImage]); imageVersion != `` {
+	if strings.Compare(version, ``) == 0 {
+		if imageVersion := storeImageVersionTag(vars[storeVarChannelImage]); strings.Compare(imageVersion, ``) != 0 {
 			version = imageVersion
-			if version != spec.Version {
+			if strings.Compare(version, spec.Version) != 0 {
 				vars[builtinStoreVarPrefix+`APP_VERSION`] = version
 			}
 		}
 	}
 	// PostgreSQL 18+ 数据目录布局变更检测：旧挂载会导致容器拒绝启动
-	if warning := storePostgresDataDirWarning(spec, vars); warning != `` {
+	if warning := storePostgresDataDirWarning(spec, vars); strings.Compare(warning, ``) != 0 {
 		warnings = append(warnings, warning)
 	}
 	return &installInputs{version: version, vars: vars, aiRes: aiRes, warnings: warnings}, nil

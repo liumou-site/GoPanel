@@ -40,6 +40,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
+	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -206,6 +207,7 @@ func TestStatisticsSiteE2E(t *testing.T) {
 		}
 	})
 	store.SetDefault(db)
+	settings.ResetStoreSettingsCacheForTest()
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}

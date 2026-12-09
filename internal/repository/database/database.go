@@ -7,6 +7,7 @@ package database
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	dbmodel "cnb.cool/liumou178/GoPanel/internal/model/database"
@@ -120,7 +121,7 @@ func (r *Repo) ListAll(dbType string) ([]*dbmodel.Database, error) {
 		return nil, err
 	}
 	db := dbx.Model(&dbmodel.Database{})
-	if dbType != `` {
+	if strings.Compare(dbType, ``) != 0 {
 		db = db.Where(`type = ?`, dbType)
 	}
 	rows := []*dbmodel.Database{}
@@ -139,19 +140,19 @@ func buildDatabaseQuery(db *gorm.DB, query *dbmodel.QueryRequest) *gorm.DB {
 	if query.Id != 0 {
 		tx = tx.Where(`id = ?`, query.Id)
 	}
-	if query.Uuid != `` {
+	if strings.Compare(query.Uuid, ``) != 0 {
 		tx = tx.Where(`uuid = ?`, query.Uuid)
 	}
-	if query.Type != `` {
+	if strings.Compare(query.Type, ``) != 0 {
 		tx = tx.Where(`type = ?`, query.Type)
 	}
-	if query.From != `` {
+	if strings.Compare(query.From, ``) != 0 {
 		tx = tx.Where(`from = ?`, query.From)
 	}
-	if query.Name != `` {
+	if strings.Compare(query.Name, ``) != 0 {
 		tx = tx.Where(`name = ?`, query.Name)
 	}
-	if query.Keyword != `` {
+	if strings.Compare(query.Keyword, ``) != 0 {
 		like := `%` + query.Keyword + `%`
 		tx = tx.Where(`name LIKE ? OR address LIKE ?`, like, like)
 	}

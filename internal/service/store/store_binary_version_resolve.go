@@ -15,11 +15,11 @@ import (
 // 会 404）。只替换数字核心、保留每处 v 前缀风格，ReplaceAll 覆盖多次出现。
 // 与 ${ARCH} 同口径：只在安装计划里解析，应用描述原文保持模板不变。
 func storeBinaryResolveVersion(value, specVersion, tagVersion string) string {
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return value
 	}
 	effective := specVersion
-	if tagVersion != `` {
+	if strings.Compare(tagVersion, ``) != 0 {
 		effective = tagVersion
 	}
 	if strings.Contains(value, `${STORE_APP_VERSION}`) {
@@ -29,7 +29,7 @@ func storeBinaryResolveVersion(value, specVersion, tagVersion string) string {
 	// 非版本 tag 拼出 vlatest 畸形地址；未选 tag 时原样返回，行为向后兼容。
 	base := strings.TrimPrefix(strings.TrimSpace(tagVersion), `v`)
 	specBase := strings.TrimPrefix(specVersion, `v`)
-	if !storeBinaryVersionLike(base) || specBase == `` || base == specBase {
+	if !storeBinaryVersionLike(base) || strings.Compare(specBase, ``) == 0 || strings.Compare(base, specBase) == 0 {
 		return value
 	}
 	// 通用版本段改写（其余出现处保留各自前缀风格）。按边界匹配，不能
@@ -52,12 +52,12 @@ var storeReleaseDownloadTagRe = regexp.MustCompile(`(/releases/download/)([^/]+)
 // 只有该段的核心号等于目标版本（带 / 不带 v 都认）时才换，避免误伤 latest 等滚动 tag。
 func rewriteStoreReleaseDownloadTag(value, base, tagVersion string) string {
 	tagVersion = strings.TrimSpace(tagVersion)
-	if tagVersion == `` || base == `` {
+	if strings.Compare(tagVersion, ``) == 0 || strings.Compare(base, ``) == 0 {
 		return value
 	}
 	return storeReleaseDownloadTagRe.ReplaceAllStringFunc(value, func(match string) string {
 		parts := storeReleaseDownloadTagRe.FindStringSubmatch(match)
-		if len(parts) != 4 || strings.TrimPrefix(parts[2], `v`) != base {
+		if len(parts) != 4 || strings.Compare(strings.TrimPrefix(parts[2], `v`), base) != 0 {
 			return match
 		}
 		return parts[1] + tagVersion + parts[3]
@@ -68,7 +68,7 @@ func rewriteStoreReleaseDownloadTag(value, base, tagVersion string) string {
 // 数字/字母/点（前面允许 v/V 前缀），避免把 1.2 从 1.2.3、11.2 中误替换。
 // 保留下载地址中每处原有前缀风格（v1.2 仍为 v1.3，1.2 仍为 1.3）。
 func replaceStoreVersionCore(value, old, new string) string {
-	if old == `` {
+	if strings.Compare(old, ``) == 0 {
 		return value
 	}
 	var b strings.Builder

@@ -10,6 +10,7 @@ package desktop
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
@@ -80,7 +81,7 @@ func stepRunSetupScript(ctx context.Context, r *tasksvc.Runner, req desktopdata.
 // componentInstalled 从预检计划里取某组件已装状态。
 func componentInstalled(plan *desktopdata.SetupPlan, key string) bool {
 	for _, c := range plan.Components {
-		if c.Key == key {
+		if strings.Compare(c.Key, key) == 0 {
 			return c.Installed
 		}
 	}
@@ -162,7 +163,7 @@ func stepEnableServices(ctx context.Context, r *tasksvc.Runner) error {
 // stepWriteConfig 合并写入 [desktop] 并热应用。
 func stepWriteConfig(_ context.Context, r *tasksvc.Runner) error {
 	path := currentConfigFile()
-	if path == `` {
+	if strings.Compare(path, ``) == 0 {
 		r.Logf(`⚠ 未检测到面板配置文件（容器 / 环境变量形态），跳过写配置`)
 		r.Logf(`请改用 GOPANEL_DESKTOP_* 环境变量或手动编辑配置后重启面板`)
 		return nil

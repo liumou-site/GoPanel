@@ -107,11 +107,11 @@ func (c *Captcha) VerifyDetail(id, answer string) VerifyResult {
 		return VerifyUnavailable
 	}
 	answer = strings.TrimSpace(answer)
-	if strings.TrimSpace(id) == `` || answer == `` {
+	if strings.Compare(strings.TrimSpace(id), ``) == 0 || strings.Compare(answer, ``) == 0 {
 		return VerifyNoCode
 	}
 	want := c.store.Get(id, true)
-	if want == `` {
+	if strings.Compare(want, ``) == 0 {
 		return VerifyExpired
 	}
 	// 库内默认校验用 EqualFold（字符集换字母时大小写不敏感），这里保持同一口径

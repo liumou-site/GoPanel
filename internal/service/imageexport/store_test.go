@@ -3,6 +3,7 @@ package imageexport
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -19,7 +20,7 @@ func TestValidateDirCreatesAndProbes(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`validateDir: %v`, err)
 	}
-	if got != filepath.Clean(dir) {
+	if strings.Compare(got, filepath.Clean(dir)) != 0 {
 		t.Fatalf(`got %q want %q`, got, filepath.Clean(dir))
 	}
 	if info, err := os.Stat(dir); err != nil || info.IsDir() == false {
@@ -77,7 +78,7 @@ func TestFinalizeReadOnly(t *testing.T) {
 		t.Fatalf(`perm=%o want 400`, info.Mode().Perm())
 	}
 	raw, err := os.ReadFile(path) // #nosec G304 -- 测试自制文件
-	if err != nil || string(raw) != `tar-content` {
+	if err != nil || strings.Compare(string(raw), `tar-content`) != 0 {
 		t.Fatalf(`只读文件内容异常: %v`, err)
 	}
 }

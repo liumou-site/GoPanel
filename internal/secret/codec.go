@@ -63,15 +63,15 @@ var ErrDecrypt = errors.New(`凭据解密失败（密钥不匹配或密文已损
 
 // Encrypt 加密凭据明文；空字符串原样返回（表示「未设置」）。
 func Encrypt(plain, context string) (string, error) {
-	if plain == `` {
+	if strings.Compare(plain, ``) == 0 {
 		return ``, nil
 	}
 	ctx := strings.TrimSpace(context)
-	if ctx == `` {
+	if strings.Compare(ctx, ``) == 0 {
 		return ``, fmt.Errorf(`%w: 未指定密钥派生上下文`, ErrDecrypt)
 	}
 	material, keyID := ActiveKey()
-	if material == `` || keyID == `` {
+	if strings.Compare(material, ``) == 0 || strings.Compare(keyID, ``) == 0 {
 		return ``, fmt.Errorf(`%w: 主密钥不可用（请配置 %s 或确保密钥文件可写）`, ErrDecrypt, EnvKey)
 	}
 	sealed, err := sealGCM(deriveKeyFrom(material, ctx), []byte(plain))
@@ -83,7 +83,7 @@ func Encrypt(plain, context string) (string, error) {
 
 // Decrypt 解密凭据；空字符串原样返回（表示「未设置」），其余必须是当前格式密文。
 func Decrypt(stored, context string) (string, error) {
-	if stored == `` {
+	if strings.Compare(stored, ``) == 0 {
 		return ``, nil
 	}
 	if !strings.HasPrefix(stored, cipherPrefix) {
@@ -96,11 +96,11 @@ func Decrypt(stored, context string) (string, error) {
 // 这里不按其它 context 试探——域分离是硬边界，用途串了就该失败。
 func openCipher(stored, context string) (string, error) {
 	ctx := strings.TrimSpace(context)
-	if ctx == `` {
+	if strings.Compare(ctx, ``) == 0 {
 		return ``, fmt.Errorf(`%w: 未指定密钥派生上下文`, ErrDecrypt)
 	}
 	keyID, body := splitCipher(stored)
-	if keyID == `` || body == `` {
+	if strings.Compare(keyID, ``) == 0 || strings.Compare(body, ``) == 0 {
 		return ``, fmt.Errorf(`%w: 密文格式非法`, ErrDecrypt)
 	}
 	material, ok := KeyMaterial(keyID)

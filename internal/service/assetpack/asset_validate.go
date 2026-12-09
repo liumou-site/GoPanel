@@ -5,6 +5,7 @@ package assetpack
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
 	"cnb.cool/liumou178/GoPanel/internal/store"
@@ -12,7 +13,7 @@ import (
 
 // decode 解析各分区原始 JSON 为切片，返回 key → []*T 的反射值。
 func (s *Service) decode(pkg *assetpack.Package) (map[string]reflect.Value, error) {
-	if pkg == nil || pkg.Kind != assetpack.PackageKind {
+	if pkg == nil || strings.Compare(pkg.Kind, assetpack.PackageKind) != 0 {
 		return nil, ErrInvalidPackage
 	}
 	result := map[string]reflect.Value{}
@@ -64,7 +65,7 @@ func (s *Service) report(decoded map[string]reflect.Value, dbSets map[string]map
 	pkg *assetpack.Package) *assetpack.Report {
 	report := s.check(decoded, dbSets)
 	report.Scope = assetpack.ScopeAssets
-	if pkg.Database != nil && pkg.Database.TmpPath != `` {
+	if pkg.Database != nil && strings.Compare(pkg.Database.TmpPath, ``) != 0 {
 		report.Scope = assetpack.ScopeFull
 	}
 	return report
@@ -77,7 +78,7 @@ func collectIssues(report *assetpack.Report, sec section, rows reflect.Value, se
 	for _, ref := range sec.refs {
 		for i := 0; i < rows.Len(); i++ {
 			val := stringField(rows.Index(i), ref.field)
-			if val == `` {
+			if strings.Compare(val, ``) == 0 {
 				continue // 允许空引用
 			}
 			if sets.has(ref.target, val) {

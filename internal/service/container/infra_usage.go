@@ -70,13 +70,13 @@ func buildInfraIndex(items []container.Summary) *infraIndex {
 		state := string(c.State)
 		if c.NetworkSettings != nil && networkEndpointActive(state) {
 			for netName := range c.NetworkSettings.Networks {
-				if netName != `` {
+				if strings.Compare(netName, ``) != 0 {
 					idx.networkCounts[netName]++
 				}
 			}
 		}
 		for _, m := range c.Mounts {
-			if m.Type != mount.TypeVolume || m.Name == `` {
+			if strings.Compare(string(m.Type), string(mount.TypeVolume)) != 0 || strings.Compare(m.Name, ``) == 0 {
 				continue
 			}
 			idx.volumeRefs[m.Name] = append(idx.volumeRefs[m.Name], VolumeContainer{

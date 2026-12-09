@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
@@ -43,7 +44,7 @@ func (s *Service) PullImageUpdateTaskAt(endpoint, id string) (string, error) {
 		return ``, err
 	}
 	tag := pickUpdateTag(inspect.RepoTags)
-	if tag == `` {
+	if strings.Compare(tag, ``) == 0 {
 		return ``, errors.New(`镜像无标签（<none>），无法从仓库拉取更新`)
 	}
 	tc := &imageUpdateContext{svc: s, tag: tag, oldID: inspect.ID, endpoint: target.Endpoint}
@@ -85,7 +86,7 @@ func (tc *imageUpdateContext) stepPull(ctx context.Context, r *tasksvc.Runner) e
 	}
 	// 「有没有更新」只说可核实的部分：镜像 ID 变没变 + 引擎原文。
 	// 变没变是事实，是否「最新版本」由引擎的 "Image is up to date" 自己说。
-	if inspect.ID == tc.oldID {
+	if strings.Compare(inspect.ID, tc.oldID) == 0 {
 		r.Logf(`镜像 ID 未变化：%s（引擎判定无更新，原文见上方 Status 行）`, shortImageID(inspect.ID))
 		r.SetResult(`%s 镜像 ID 未变化（%s），引擎未返回新的镜像层`, tc.tag, shortImageID(inspect.ID))
 		return nil

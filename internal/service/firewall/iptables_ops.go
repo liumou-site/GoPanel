@@ -31,7 +31,7 @@ import (
 // 存进持久化配置，重启后仍在；用户显式选择「仅本次运行」时只下发运行期规则。
 func (b *iptablesBackend) Add(opt *CreateRuleOption) error {
 	chain := `INPUT`
-	if Direction(opt.Direction) == DirectionOut {
+	if strings.Compare(string(Direction(opt.Direction)), string(DirectionOut)) == 0 {
 		chain = `OUTPUT`
 	}
 	args := buildIptablesArgs(chain, opt)
@@ -70,19 +70,19 @@ func (b *iptablesBackend) persistRules() error {
 // buildIptablesArgs 组装 iptables 追加规则参数
 func buildIptablesArgs(chain string, opt *CreateRuleOption) []string {
 	args := []string{`-A`, chain}
-	if opt.Protocol != `` && opt.Protocol != `any` {
+	if strings.Compare(opt.Protocol, ``) != 0 && strings.Compare(opt.Protocol, `any`) != 0 {
 		args = append(args, `-p`, opt.Protocol)
 	}
-	if opt.Source != `` {
+	if strings.Compare(opt.Source, ``) != 0 {
 		args = append(args, `-s`, opt.Source)
 	}
-	if opt.Dest != `` {
+	if strings.Compare(opt.Dest, ``) != 0 {
 		args = append(args, `-d`, opt.Dest)
 	}
 	if len(args) <= 2 {
 		return nil
 	}
-	if opt.Port != `` {
+	if strings.Compare(opt.Port, ``) != 0 {
 		args = append(args, `--dport`, opt.Port)
 	}
 	return append(args, `-j`, iptablesTarget(opt.Action))

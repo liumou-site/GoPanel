@@ -5,7 +5,11 @@ package servicemgr
 // 新增服务只需在此追加条目（服务名、候选 unit、候选二进制、版本命令参数、
 // 配置文件、站点目录、容器镜像关键字），状态查询/配置探测/生命周期操作零改动。
 
-import servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+import (
+	"strings"
+
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+)
 
 // catalog 服务清单（按展示顺序）
 var catalog = []*servicemgrdata.Entry{
@@ -188,7 +192,7 @@ func DatabaseEntries() []string {
 // IsDatabaseEntry 服务名是否为数据库类条目
 func IsDatabaseEntry(name string) bool {
 	for _, n := range databaseEntries {
-		if n == name {
+		if strings.Compare(n, name) == 0 {
 			return true
 		}
 	}
@@ -198,7 +202,7 @@ func IsDatabaseEntry(name string) bool {
 // findEntry 按名称查找清单条目
 func findEntry(name string) *servicemgrdata.Entry {
 	for _, e := range catalog {
-		if e.Name == name {
+		if strings.Compare(e.Name, name) == 0 {
 			return e
 		}
 	}

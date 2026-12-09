@@ -2,6 +2,7 @@ package storerepo
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -53,13 +54,13 @@ func TestStoreRepoLifecycle(t *testing.T) {
 	// 按名称过滤
 	name := "官方仓库"
 	byName, err := repo.GetBy(&storedata.RepoQueryRequest{Name: &name})
-	if err != nil || byName == nil || byName.URL != "https://example.com/repo1.git" {
+	if err != nil || byName == nil || strings.Compare(byName.URL, "https://example.com/repo1.git") != 0 {
 		t.Fatalf("按名称查询异常: %+v %v", byName, err)
 	}
 
 	// 启用列表
 	enabled, err := repo.ListEnabled()
-	if err != nil || len(enabled) != 1 || enabled[0].Name != "官方仓库" {
+	if err != nil || len(enabled) != 1 || strings.Compare(enabled[0].Name, "官方仓库") != 0 {
 		t.Fatalf("启用列表异常: %d %v", len(enabled), err)
 	}
 

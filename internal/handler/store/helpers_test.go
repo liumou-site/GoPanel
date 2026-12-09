@@ -36,7 +36,7 @@ func TestOptQuery(t *testing.T) {
 			t.Errorf("optQuery(%q) = %v，期望 %v", tc.query, got, tc.want)
 			continue
 		}
-		if got != nil && *got != *tc.want {
+		if got != nil && strings.Compare(*got, *tc.want) != 0 {
 			t.Errorf("optQuery(%q) = %q，期望 %q", tc.query, *got, *tc.want)
 		}
 	}

@@ -26,7 +26,7 @@ func TestNormalizePullStrategy(t *testing.T) {
 		`round-robin`: ``,
 	}
 	for in, want := range cases {
-		if got := NormalizePullStrategy(in); got != want {
+		if got := NormalizePullStrategy(in); strings.Compare(got, want) != 0 {
 			t.Errorf("NormalizePullStrategy(%q) = %q，期望 %q", in, got, want)
 		}
 	}
@@ -34,10 +34,10 @@ func TestNormalizePullStrategy(t *testing.T) {
 
 // TestValidatePullStrategy 合法值归一化返回，非法值报错。
 func TestValidatePullStrategy(t *testing.T) {
-	if got, err := ValidatePullStrategy(`serial`); err != nil || got != PullStrategySerial {
+	if got, err := ValidatePullStrategy(`serial`); err != nil || strings.Compare(got, PullStrategySerial) != 0 {
 		t.Errorf("ValidatePullStrategy(serial) = %q %v", got, err)
 	}
-	if got, err := ValidatePullStrategy(``); err != nil || got != PullStrategyParallel {
+	if got, err := ValidatePullStrategy(``); err != nil || strings.Compare(got, PullStrategyParallel) != 0 {
 		t.Errorf("空值应归一化为默认并行，实际 %q %v", got, err)
 	}
 	if _, err := ValidatePullStrategy(`bogus`); err == nil {
@@ -56,16 +56,16 @@ func TestPullStrategySaveGet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PullStrategySave 不应报错: %v", err)
 	}
-	if cfg.Strategy != PullStrategySerial {
+	if strings.Compare(cfg.Strategy, PullStrategySerial) != 0 {
 		t.Errorf("保存结果 = %+v", cfg)
 	}
-	if got := PullStrategyGet(); got.Strategy != PullStrategySerial {
+	if got := PullStrategyGet(); strings.Compare(got.Strategy, PullStrategySerial) != 0 {
 		t.Errorf("缓存读取异常: %+v", got)
 	}
 
 	// 重置后从 KV 重载
 	resetPullStrategyCache()
-	if got := PullStrategyGet(); got.Strategy != PullStrategySerial {
+	if got := PullStrategyGet(); strings.Compare(got.Strategy, PullStrategySerial) != 0 {
 		t.Errorf("KV 重载异常: %+v", got)
 	}
 
@@ -79,7 +79,7 @@ func TestPullStrategySaveGet(t *testing.T) {
 		t.Fatalf("写 KV 失败: %v", err)
 	}
 	resetPullStrategyCache()
-	if got := PullStrategyGet(); got.Strategy != PullStrategyParallel {
+	if got := PullStrategyGet(); strings.Compare(got.Strategy, PullStrategyParallel) != 0 {
 		t.Errorf("坏 JSON 应回退默认并行，实际 %+v", got)
 	}
 }

@@ -52,7 +52,7 @@ func NewSessionService() *SessionService { return &SessionService{} }
 
 // Open 建立会话：生成会话号 → 落库（online）→ 注册到内存注册表。
 func (s *SessionService) Open(in *SessionOpenInput) (*LiveSession, error) {
-	if in == nil || in.HostUuid == `` {
+	if in == nil || strings.Compare(in.HostUuid, ``) == 0 {
 		return nil, ErrInvalidInput
 	}
 	sessionID, err := newSessionID()
@@ -88,7 +88,7 @@ func (s *SessionService) Open(in *SessionOpenInput) (*LiveSession, error) {
 // 幂等：重复结束同一条记录不报错；会话记录不存在时返回 ErrSessionNotFound。
 func (s *SessionService) Finish(sessionID, closeBy, errMsg string) error {
 	id := strings.TrimSpace(sessionID)
-	if id == `` {
+	if strings.Compare(id, ``) == 0 {
 		return ErrInvalidInput
 	}
 	live := onlineSessions.Remove(id)

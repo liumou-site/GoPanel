@@ -26,10 +26,10 @@ func CheckAndReload(target *Target) error {
 //     给出挂载提示而不是编造一个无效路径。
 func (t *Target) HostToLogical(hostPath string) string {
 	hostPath = filepath.ToSlash(filepath.Clean(strings.TrimSpace(hostPath)))
-	if hostPath == `` {
+	if strings.Compare(hostPath, ``) == 0 {
 		return ``
 	}
-	if t.RunMode != servicemgrdata.ModeDocker {
+	if strings.Compare(t.RunMode, servicemgrdata.ModeDocker) != 0 {
 		return hostPath
 	}
 	return hostToLogical(t.Mounts, hostPath)

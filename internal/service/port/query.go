@@ -15,7 +15,7 @@ func Filter(list []*ListeningPort, q *Query) []*ListeningPort {
 	expose := strings.ToLower(strings.TrimSpace(q.Expose))
 	firewall := strings.ToLower(strings.TrimSpace(q.Firewall))
 	user := strings.TrimSpace(q.User)
-	if protocol == `` && keyword == `` && expose == `` && firewall == `` && user == `` {
+	if strings.Compare(protocol, ``) == 0 && strings.Compare(keyword, ``) == 0 && strings.Compare(expose, ``) == 0 && strings.Compare(firewall, ``) == 0 && strings.Compare(user, ``) == 0 {
 		return list
 	}
 	out := make([]*ListeningPort, 0, len(list))
@@ -23,19 +23,19 @@ func Filter(list []*ListeningPort, q *Query) []*ListeningPort {
 		if item == nil {
 			continue
 		}
-		if protocol != `` && strings.ToLower(item.Protocol) != protocol {
+		if strings.Compare(protocol, ``) != 0 && !strings.EqualFold(item.Protocol, protocol) {
 			continue
 		}
-		if expose != `` && !matchExpose(item, expose) {
+		if strings.Compare(expose, ``) != 0 && !matchExpose(item, expose) {
 			continue
 		}
-		if firewall != `` && !matchFirewall(item, firewall) {
+		if strings.Compare(firewall, ``) != 0 && !matchFirewall(item, firewall) {
 			continue
 		}
-		if user != `` && !matchUser(item, user) {
+		if strings.Compare(user, ``) != 0 && !matchUser(item, user) {
 			continue
 		}
-		if keyword != `` && !matchKeyword(item, keyword) {
+		if strings.Compare(keyword, ``) != 0 && !matchKeyword(item, keyword) {
 			continue
 		}
 		out = append(out, item)
@@ -63,7 +63,7 @@ func matchFirewall(item *ListeningPort, firewall string) bool {
 	case `unprotected`:
 		return !item.FirewallOK
 	case fwAllowed, fwDenied, fwUnknown, fwDisabled, fwNone:
-		return item.Firewall == firewall
+		return strings.Compare(item.Firewall, firewall) == 0
 	}
 	return true
 }

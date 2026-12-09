@@ -42,7 +42,7 @@ func TestRootLoginSubsetOfGlobalLogin(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`读取全局登录方式失败: %v`, err)
 	}
-	if global.Mode != sshdata.LoginModePassword || !global.Password || !global.PublicKey {
+	if strings.Compare(string(global.Mode), string(sshdata.LoginModePassword)) != 0 || !global.Password || !global.PublicKey {
 		t.Fatalf(`默认全局登录方式不符合预期: %+v`, global)
 	}
 	if global.Explicit != true {
@@ -53,7 +53,7 @@ func TestRootLoginSubsetOfGlobalLogin(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`读取 root 登录权限失败: %v`, err)
 	}
-	if root.GlobalMode != sshdata.LoginModePassword || root.Inconsistent {
+	if strings.Compare(string(root.GlobalMode), string(sshdata.LoginModePassword)) != 0 || root.Inconsistent {
 		t.Fatalf(`允许密码模式下 root 不应冲突: %+v`, root)
 	}
 	if len(root.Options) != 3 {
@@ -69,7 +69,7 @@ func TestRootLoginSubsetOfGlobalLogin(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`切换为仅密钥登录失败: %v`, err)
 	}
-	if !adjusted || rootValue != sshdata.RootLoginProhibitPassword {
+	if !adjusted || strings.Compare(string(rootValue), string(sshdata.RootLoginProhibitPassword)) != 0 {
 		t.Fatalf(`switch key-only 应把 root=yes 同步降为 prohibit-password，got adjusted=%v value=%s`, adjusted, rootValue)
 	}
 	if !strings.HasSuffix(backup, `.gopanel.bak`) {
@@ -87,7 +87,7 @@ func TestRootLoginSubsetOfGlobalLogin(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`重新读取 root 登录权限失败: %v`, err)
 	}
-	if root.GlobalMode != sshdata.LoginModeKeyOnly || root.Value != sshdata.RootLoginProhibitPassword {
+	if strings.Compare(string(root.GlobalMode), string(sshdata.LoginModeKeyOnly)) != 0 || strings.Compare(string(root.Value), string(sshdata.RootLoginProhibitPassword)) != 0 {
 		t.Fatalf(`仅密钥模式下 root 应为 prohibit-password，got %+v`, root)
 	}
 	if root.Inconsistent {
@@ -122,7 +122,7 @@ func TestRootLoginReportsInconsistentLegacyConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`读取全局登录方式失败: %v`, err)
 	}
-	if global.Mode != sshdata.LoginModeKeyOnly || !global.Inconsistent {
+	if strings.Compare(string(global.Mode), string(sshdata.LoginModeKeyOnly)) != 0 || !global.Inconsistent {
 		t.Fatalf(`存量 key-only + root=yes 应报告冲突: %+v`, global)
 	}
 
@@ -130,7 +130,7 @@ func TestRootLoginReportsInconsistentLegacyConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`读取 root 登录权限失败: %v`, err)
 	}
-	if !root.Inconsistent || root.Value != sshdata.RootLoginYes {
+	if !root.Inconsistent || strings.Compare(string(root.Value), string(sshdata.RootLoginYes)) != 0 {
 		t.Fatalf(`存量冲突配置应保留原值并标记 inconsistent: %+v`, root)
 	}
 	if opt := findRootOption(root.Options, string(sshdata.RootLoginYes)); opt == nil || !opt.Disabled {
@@ -157,7 +157,7 @@ func TestGlobalLoginDefaultsToPasswordWhenUnset(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`读取全局登录方式失败: %v`, err)
 	}
-	if global.Mode != sshdata.LoginModePassword || global.Explicit {
+	if strings.Compare(string(global.Mode), string(sshdata.LoginModePassword)) != 0 || global.Explicit {
 		t.Fatalf(`未显式配置 PasswordAuthentication 时应默认允许密码且 explicit=false: %+v`, global)
 	}
 	if !global.Password {
@@ -167,7 +167,7 @@ func TestGlobalLoginDefaultsToPasswordWhenUnset(t *testing.T) {
 
 func findRootOption(options []sshdata.RootLoginOption, value string) *sshdata.RootLoginOption {
 	for i := range options {
-		if options[i].Value == value {
+		if strings.Compare(options[i].Value, value) == 0 {
 			return &options[i]
 		}
 	}

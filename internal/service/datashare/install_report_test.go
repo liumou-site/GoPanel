@@ -9,6 +9,7 @@ package datashare
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,16 +50,16 @@ func TestReportInstallSendsMinimalStatus(t *testing.T) {
 	waitReportCount(t, cap, 1)
 
 	req := cap.body
-	if req.Event != statdata.EventInstall {
+	if strings.Compare(req.Event, statdata.EventInstall) != 0 {
 		t.Fatalf("事件应为 install，实际 %q", req.Event)
 	}
-	if req.InstallID != fp {
+	if strings.Compare(req.InstallID, fp) != 0 {
 		t.Fatalf("InstallID 应为注入的硬件指纹: %q", req.InstallID)
 	}
-	if req.Version != "9.9.9" || req.Channel != "stable" || req.Package != "free" {
+	if strings.Compare(req.Version, "9.9.9") != 0 || strings.Compare(req.Channel, "stable") != 0 || strings.Compare(req.Package, "free") != 0 {
 		t.Fatalf("版本事实未按注入值上报: %+v", req)
 	}
-	if req.OS == `` || req.Arch == `` {
+	if strings.Compare(req.OS, ``) == 0 || strings.Compare(req.Arch, ``) == 0 {
 		t.Fatalf("系统 / 架构事实缺失: %+v", req)
 	}
 	if len(req.Apps) != 0 {

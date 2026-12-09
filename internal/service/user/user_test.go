@@ -2,6 +2,7 @@ package user
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	userrepo "cnb.cool/liumou178/GoPanel/internal/repository/user"
@@ -40,7 +41,7 @@ func TestUserService(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Info 失败: %v", err)
 	}
-	if info.Username != "admin" || info.ID == 0 || info.Name != "admin" {
+	if strings.Compare(info.Username, "admin") != 0 || info.ID == 0 || strings.Compare(info.Name, "admin") != 0 {
 		t.Fatalf("Info 内容异常: %+v", info)
 	}
 	// 用户不存在

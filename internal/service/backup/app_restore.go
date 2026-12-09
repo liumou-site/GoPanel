@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
@@ -83,7 +84,7 @@ func (s *Service) restoreAppPackage(rec *backupdata.BackupRecord) error {
 func (s *Service) restoreManifestDatabases(manifest *AppManifest, extractDir string) error {
 	for i := range manifest.Databases {
 		db := &manifest.Databases[i]
-		if db.FileName == `` {
+		if strings.Compare(db.FileName, ``) == 0 {
 			continue
 		}
 		// db.FileName 来自包内清单（不可信输入）：限制在解包目录内，

@@ -24,7 +24,7 @@ func fetchDevReleaseMeta(endpoints Endpoints, token, assetName string) (ReleaseM
 	if err == nil {
 		return parseDevReleaseMeta(releases, assetName), nil
 	}
-	if strings.TrimSpace(token) == `` {
+	if strings.Compare(strings.TrimSpace(token), ``) == 0 {
 		return ReleaseMeta{}, err
 	}
 	logger.UpgradeInfo(`公开 Releases 接口不可用，改用带令牌的 OpenAPI`, zap.Error(err))
@@ -38,7 +38,7 @@ func fetchDevReleaseMeta(endpoints Endpoints, token, assetName string) (ReleaseM
 // parseDevReleaseMeta 从发布列表中定位 dev 发布并解析其时间判据（纯函数，便于单测）
 func parseDevReleaseMeta(releases []apiRelease, assetName string) ReleaseMeta {
 	for _, release := range releases {
-		if strings.ToLower(strings.TrimSpace(release.TagName)) != devReleaseTag {
+		if strings.Compare(strings.ToLower(strings.TrimSpace(release.TagName)), devReleaseTag) != 0 {
 			continue
 		}
 		meta := ReleaseMeta{Tag: devReleaseTag, Body: strings.TrimSpace(release.Body)}
@@ -98,7 +98,7 @@ func assetTime(release apiRelease, assetName string) time.Time {
 // parseReleaseTime 解析 Releases 接口的 RFC3339 时间戳（空值/非法返回零值）
 func parseReleaseTime(value string) time.Time {
 	value = strings.TrimSpace(value)
-	if value == `` {
+	if strings.Compare(value, ``) == 0 {
 		return time.Time{}
 	}
 	at, err := time.Parse(time.RFC3339, value)
@@ -175,7 +175,7 @@ func fetchDevBuildBaseVersion(assetURL string) (string, bool) {
 // （允许 . - + 与字母后缀，如 0.11.31 / 0.11.31-beta），拒绝 dev、HTML 错误页等。
 func normalizeBuildBaseVersion(value string) (string, bool) {
 	value = strings.TrimPrefix(strings.TrimSpace(value), `v`)
-	if value == `` || len(value) > 64 {
+	if strings.Compare(value, ``) == 0 || len(value) > 64 {
 		return ``, false
 	}
 	if value[0] < '0' || value[0] > '9' {

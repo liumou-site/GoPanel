@@ -60,18 +60,18 @@ func planStoreMounts(mounts []StoreMount, workDir string) ([]StoreMountPlan, []s
 	for _, mount := range mounts {
 		uidRaw := strings.TrimSpace(mount.UID)
 		gidRaw := strings.TrimSpace(mount.GID)
-		if uidRaw == `` && gidRaw == `` {
+		if strings.Compare(uidRaw, ``) == 0 && strings.Compare(gidRaw, ``) == 0 {
 			continue // 未声明属主 / 属组：目录保留面板用户属主（容器以 root 运行等场景）
 		}
 		host := strings.TrimSpace(mount.Host)
-		if host == `` {
+		if strings.Compare(host, ``) == 0 {
 			continue
 		}
 		abs := filepath.IsAbs(host)
 		dir := filepath.Clean(host)
 		if !abs {
 			dir = filepath.Clean(filepath.Join(workDir, host))
-			if rel, err := filepath.Rel(workDir, dir); err != nil || rel == `..` || strings.HasPrefix(rel, `..`+string(os.PathSeparator)) {
+			if rel, err := filepath.Rel(workDir, dir); err != nil || strings.Compare(rel, `..`) == 0 || strings.HasPrefix(rel, `..`+string(os.PathSeparator)) {
 				skipped = append(skipped, fmt.Sprintf(`挂载 %s 超出应用目录范围，已忽略`, host))
 				continue
 			}
@@ -97,7 +97,7 @@ func planStoreMounts(mounts []StoreMount, workDir string) ([]StoreMountPlan, []s
 // resolveStoreOwnerID 把属主声明解析为数字 uid：纯数字返回自身，英文名称在
 // 面板所在宿主机按用户名解析。空串返回 (-1, true) 表示不调整属主。
 func resolveStoreOwnerID(raw string) (int, bool) {
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return -1, true
 	}
 	if isStoreDigits(raw) {
@@ -121,7 +121,7 @@ func resolveStoreOwnerID(raw string) (int, bool) {
 // resolveStoreGroupID 把属组声明解析为数字 gid：纯数字返回自身，英文名称在
 // 面板所在宿主机按组名解析。空串返回 (-1, true) 表示不调整属组。
 func resolveStoreGroupID(raw string) (int, bool) {
-	if raw == `` {
+	if strings.Compare(raw, ``) == 0 {
 		return -1, true
 	}
 	if isStoreDigits(raw) {
@@ -144,7 +144,7 @@ func resolveStoreGroupID(raw string) (int, bool) {
 
 // storeOwnerPair 展示「属主:属组」文本（属组缺省时与属主一致）
 func storeOwnerPair(uid, gid string) string {
-	if gid == `` {
+	if strings.Compare(gid, ``) == 0 {
 		return uid + `:` + uid
 	}
 	return uid + `:` + gid

@@ -94,14 +94,14 @@ func (s *Service) containerTargets() ([]RuntimeTarget, error) {
 
 // extraRuntimeTargets 除默认端点外，本机其他可连引擎（普通用户的 rootless 引擎）。
 func extraRuntimeTargets(primary string) []RuntimeTarget {
-	if strings.TrimSpace(os.Getenv(`DOCKER_HOST`)) != `` {
+	if strings.Compare(strings.TrimSpace(os.Getenv(`DOCKER_HOST`)), ``) != 0 {
 		return nil // 显式 DOCKER_HOST：定向调试，不聚合
 	}
 	cfg := containersettings.RuntimeGet()
 	candidates := containersettings.AvailableEngines(cfg.Endpoint)
 	out := make([]RuntimeTarget, 0, len(candidates))
 	for _, candidate := range candidates {
-		if candidate.Endpoint == primary {
+		if strings.Compare(candidate.Endpoint, primary) == 0 {
 			continue
 		}
 		out = append(out, RuntimeTarget{
@@ -159,7 +159,7 @@ func (s *Service) listContainersForDisplay(all bool, status, engine string) ([]C
 // 显式 engine 优先，按类型精确匹配；未指定时使用设置里的 visible_engines。
 func filterRuntimeTargetsForDisplay(targets []RuntimeTarget, engine string) []RuntimeTarget {
 	engine = strings.ToLower(strings.TrimSpace(engine))
-	if engine != `` {
+	if strings.Compare(engine, ``) != 0 {
 		out := make([]RuntimeTarget, 0, len(targets))
 		for _, target := range targets {
 			if strings.EqualFold(target.Kind, engine) {
@@ -257,7 +257,7 @@ func listContainersAt(target RuntimeTarget, all bool, status string) ([]Containe
 	}
 	defer func() { _ = cli.Close() }()
 	opts := client.ContainerListOptions{All: all}
-	if status != `` {
+	if strings.Compare(status, ``) != 0 {
 		opts.Filters = client.Filters{}.Add(`status`, status)
 	}
 	response, err := cli.ContainerList(ctx, opts)

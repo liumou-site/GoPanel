@@ -7,6 +7,7 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -49,10 +50,10 @@ func TestRouteStatusAndList(t *testing.T) {
 	if st.Data.Permission == nil {
 		t.Fatalf("status 必须带权限结论: %s", rec.Body.String())
 	}
-	if st.Data.Permission.Hint == `` || st.Data.Permission.Reason == `` {
+	if strings.Compare(st.Data.Permission.Hint, ``) == 0 || strings.Compare(st.Data.Permission.Reason, ``) == 0 {
 		t.Errorf("权限结论应给出原因与补齐方式: %s", rec.Body.String())
 	}
-	if st.Data.Message == `` {
+	if strings.Compare(st.Data.Message, ``) == 0 {
 		t.Errorf("status 应给出状态说明: %s", rec.Body.String())
 	}
 	// 不支持时（无 iproute2）必须显式告知，而不是静默返回空状态

@@ -28,7 +28,7 @@ import (
 func rewriteChannelImageTag(image, tag string) (string, bool) {
 	ref := strings.TrimSpace(image)
 	tag = strings.TrimSpace(tag)
-	if ref == `` || tag == `` {
+	if strings.Compare(ref, ``) == 0 || strings.Compare(tag, ``) == 0 {
 		return image, false
 	}
 	if strings.ContainsAny(ref, `@${}`) {
@@ -38,10 +38,10 @@ func rewriteChannelImageTag(image, tag string) (string, bool) {
 		return image, false
 	}
 	current := storeImageTagOf(ref)
-	if current == tag {
+	if strings.Compare(current, tag) == 0 {
 		return image, false
 	}
-	if current == `` {
+	if strings.Compare(current, ``) == 0 {
 		return ref + `:` + tag, true
 	}
 	// current 是地址末尾的 tag 段（不含 /），去掉它再拼新标签；
@@ -53,7 +53,7 @@ func rewriteChannelImageTag(image, tag string) (string, bool) {
 // 渠道滚动标签优先（开发版 dev 等），其次选定的安装版本。
 // 两者都没有（平台版本列表不可用、用户也没填）时返回空串 —— 此时没有依据改写。
 func storeChannelImageTarget(spec *StoreAppSpec, channel, version string) string {
-	if rolling := storeChannelRollingTag(spec, channel); rolling != `` {
+	if rolling := storeChannelRollingTag(spec, channel); strings.Compare(rolling, ``) != 0 {
 		return rolling
 	}
 	return strings.TrimSpace(version)

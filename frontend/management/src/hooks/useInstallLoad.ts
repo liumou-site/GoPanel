@@ -20,6 +20,7 @@ export function useInstallLoad(opts: {
   setStep: (s: number) => void;
   setTaskId: (id: string) => void;
   setPermissionsConfirmed: (v: boolean) => void;
+  setNetwork: (n: string) => void;
   loadMountDefaults: (volumes?: StoreAppItem["volumes"]) => void;
   loadPortDefaults: (ports?: StoreAppItem["ports"]) => void;
   loadDatabaseFormDefaults: (
@@ -43,6 +44,7 @@ export function useInstallLoad(opts: {
     setStep,
     setTaskId,
     setPermissionsConfirmed,
+    setNetwork,
     loadMountDefaults,
     loadPortDefaults,
     loadDatabaseFormDefaults,
@@ -89,6 +91,8 @@ export function useInstallLoad(opts: {
         // 端口与防火墙：以应用声明回填，防火墙默认放行；特殊权限确认每次重置
         loadPortDefaults(data.ports);
         setPermissionsConfirmed(false);
+        // 网络选择每次重置为「引擎默认网络」
+        setNetwork("");
         // 应用声明了数据库需求：按组填充关联表单默认值并拉取可选实例
         if (data.databases && data.databases.length > 0) {
           loadDatabaseFormDefaults(data.ident, data.databases);
