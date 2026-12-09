@@ -55,7 +55,13 @@ func initUserPodman(u *user.User, runtimeDir string) error {
 			return fmt.Errorf(`宿主机未安装 podman（PATH 中找不到可执行文件），请先安装 podman 后重试：%v`, lookErr)
 		}
 		socketUnit, serviceUnit := userInitPodmanUnitPaths(u)
-		created, unitErr := ensurePodmanUserUnits(u, socketUnit, serviceUnit, runtimeDir, binary)
+		created, unitErr := ensurePodmanUserUnits(podmanUserUnitsParams{
+			User:        u,
+			SocketPath:  socketUnit,
+			ServicePath: serviceUnit,
+			RuntimeDir:  runtimeDir,
+			Binary:      binary,
+		})
 		if unitErr != nil {
 			return fmt.Errorf(`生成 podman 用户级 systemd 单元失败：%v`, unitErr)
 		}
@@ -83,15 +89,25 @@ func podmanUserUnitPaths(u *user.User) (string, string) {
 	return filepath.Join(dir, `podman.socket`), filepath.Join(dir, `podman.service`)
 }
 
+// podmanUserUnitsParams 生成用户级 Podman 单元所需的上下文（参数超过 4 个，
+// 按仓库规范收敛为结构体）。
+type podmanUserUnitsParams struct {
+	User        *user.User // 目标用户（单元落到该用户的 ~/.config/systemd/user）
+	SocketPath  string     // podman.socket 落盘路径
+	ServicePath string     // podman.service 落盘路径
+	RuntimeDir  string     // 用户运行时目录（XDG_RUNTIME_DIR）
+	Binary      string     // podman 可执行文件绝对路径
+}
+
 // ensurePodmanUserUnits 仅在单元缺失时落盘，返回本次是否新建了文件。
-func ensurePodmanUserUnits(u *user.User, socketPath, servicePath, runtimeDir, binary string) (bool, error) {
-	socketContent := fmt.Sprintf(podmanUserSocketUnitTemplate, filepath.Join(runtimeDir, `podman`, `podman.sock`))
-	serviceContent := fmt.Sprintf(podmanUserServiceUnitTemplate, binary)
-	createdSocket, err := ensureUserUnit(u, socketPath, socketContent)
+func ensurePodmanUserUnits(p podmanUserUnitsParams) (bool, error) {
+	socketContent := fmt.Sprintf(podmanUserSocketUnitTemplate, filepath.Join(p.RuntimeDir, `podman`, `podman.sock`))
+	serviceContent := fmt.Sprintf(podmanUserServiceUnitTemplate, p.Binary)
+	createdSocket, err := ensureUserUnit(p.User, p.SocketPath, socketContent)
 	if err != nil {
 		return false, err
 	}
-	createdService, err := ensureUserUnit(u, servicePath, serviceContent)
+	createdService, err := ensureUserUnit(p.User, p.ServicePath, serviceContent)
 	if err != nil {
 		return false, err
 	}
