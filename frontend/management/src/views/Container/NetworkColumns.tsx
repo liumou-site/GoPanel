@@ -3,6 +3,7 @@ import { Button, Popconfirm, Space, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { DockerNetworkItem } from "@/types/container/response";
 import { usageNumber } from "./detailShared";
+import { ownerLabel } from "./ContainersColumns";
 
 /** 内置网络提示：bridge/host/none 属系统占用，改配置与删除都会被引擎拒绝 */
 const BUILTIN_TIP = "Docker 内置网络不可修改或删除";
@@ -45,6 +46,16 @@ export function NetworkColumns(opts: {
           </Tooltip>
           {r.builtin ? <Tag>内置</Tag> : null}
         </Space>
+      ),
+    },
+    {
+      title: "归属",
+      key: "engine",
+      width: 150,
+      render: (_, r) => (
+        <Tooltip title={r.endpoint}>
+          <Tag>{ownerLabel(r.engine, r.owner)}</Tag>
+        </Tooltip>
       ),
     },
     { title: "驱动", dataIndex: "driver", key: "driver", width: 90 },

@@ -98,7 +98,14 @@ export default function CleanInfraModal({
     }
     setCleaning(true);
     try {
-      const { task_id } = await cleanDockerInfra(kind, selected);
+      // 网络 / 卷候选已按引擎聚合：把端点编码进标识，任务才能删到对应引擎。
+      const payload = isContainer
+        ? selected
+        : selected.map((id) => {
+            const row = rows.find((item) => item.id === id);
+            return row?.endpoint ? `${row.endpoint}::${id}` : id;
+          });
+      const { task_id } = await cleanDockerInfra(kind, payload);
       message.info("已创建清理任务：在后台执行，可查看实时进度");
       onTaskCreated(task_id, `清理${label} [${selected.length} 个]`);
       onCancel();

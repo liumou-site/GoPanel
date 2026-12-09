@@ -234,9 +234,13 @@ export function ContainersColumns(opts: {
                 终端
               </Button>
             )}
-            <Button size="small" onClick={() => onLogs(r)}>
-              日志
-            </Button>
+            {/* LXC 系统容器没有容器级 stdout/stderr 日志（/var/log/lxc 仅有
+                lxc 自身启动日志），日志入口对 LXC 不可用，直接不展示 */}
+            {r.engine !== "lxc" && (
+              <Button size="small" onClick={() => onLogs(r)}>
+                日志
+              </Button>
+            )}
             <Dropdown
               menu={{ items: menuItems }}
               trigger={["click"]}

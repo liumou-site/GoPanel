@@ -8,7 +8,7 @@ import {
   SearchOutlined,
   SyncOutlined,
 } from "@ant-design/icons";
-import { useEngineFilterOptions } from "./engineFilterOptions";
+import EngineFilterSelect from "./EngineFilterSelect";
 
 export default function ImagesToolbar(props: {
   name: string;
@@ -27,15 +27,12 @@ export default function ImagesToolbar(props: {
   /** LXC 模式下隐藏 Docker 专属筛选与操作，仅保留引擎切换 */
   lxcMode?: boolean;
 }) {
-  const engineOptions = useEngineFilterOptions();
   if (props.lxcMode) {
     return (
       <Space className="docker-filter-bar" wrap>
-        <Select
+        <EngineFilterSelect
           value={props.engine}
-          style={{ width: 140 }}
           onChange={props.onEngineChange}
-          options={engineOptions}
         />
         <span className="text-secondary">
           LXC 镜像使用独立管理入口，Docker 拉取 / 上传 / 清理操作已隐藏
@@ -53,11 +50,9 @@ export default function ImagesToolbar(props: {
         onPressEnter={props.onSearch}
         style={{ width: 220 }}
       />
-      <Select
+      <EngineFilterSelect
         value={props.engine}
-        style={{ width: 140 }}
         onChange={props.onEngineChange}
-        options={engineOptions}
       />
       <Select
         value={props.dangling}

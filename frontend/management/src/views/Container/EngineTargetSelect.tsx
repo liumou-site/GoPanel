@@ -1,6 +1,6 @@
 /** 容器写操作的目标引擎选择：只列本机存在、当前用户可连且未受限的引擎。
  *
- * 容器列表是跨引擎聚合的，但创建容器 / 导入镜像必须落到一个明确的引擎，
+ * 容器列表可跨引擎聚合查看，但创建容器 / 导入镜像必须落到一个明确的引擎，
  * 否则镜像会载入到默认 Docker 而用户以为进了普通用户的 Podman。留空表示
  * 继续使用系统设置里的默认引擎。
  */
@@ -56,8 +56,7 @@ export default function EngineTargetSelect({
       onChange={(next: string | undefined) => onChange?.(next)}
       disabled={disabled}
       allowClear
-      showSearch
-      optionFilterProp="label"
+      showSearch={{ optionFilterProp: "label" }}
       placeholder={placeholder}
       options={engines.map((engine) => ({
         value: engine.endpoint,

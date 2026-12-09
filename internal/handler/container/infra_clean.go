@@ -18,12 +18,23 @@ import (
 // @Tags container
 // @Produce json
 // @Param kind query string true "container / network / volume"
+// @Param engine query string false "引擎类型筛选（网络 / 卷聚合时生效）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/infra_clean [get]
 func (h *Handler) InfraClean(c *gin.Context) {
 	kind := c.Query("kind")
 	if !isCleanKind(kind) {
 		response.BadRequest(c, "kind 参数不合法")
+		return
+	}
+	if kind == containersvc.CleanKindNetwork || kind == containersvc.CleanKindVolume {
+		rows, degraded, err := h.svc.ListCleanInfraAggregated(kind, c.Query("engine"))
+		if err != nil {
+			_ = c.Error(err)
+			response.ServerError(c, "查询可清理资源失败")
+			return
+		}
+		response.OK(c, containersvc.CleanInfraListResult{Items: rows, Degraded: degraded})
 		return
 	}
 	rows, err := h.svc.ListCleanInfra(kind)

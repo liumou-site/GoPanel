@@ -220,6 +220,12 @@ export interface DockerNetworkDetail {
   containers: DockerNetworkContainer[];
   /** 下行数据：子网地址分配状态 */
   subnet_stats: DockerNetworkSubnetStatus[];
+  /** 下行数据：所属引擎类型 */
+  engine?: string;
+  /** 下行数据：端点所属宿主用户 */
+  owner?: string;
+  /** 下行数据：所属引擎端点 */
+  endpoint?: string;
 }
 
 /** 正在使用某个卷的容器 */
@@ -260,4 +266,10 @@ export interface DockerVolumeDetail {
   ref_count: number;
   /** 下行数据：占用空间（字节，未统计时为 -1） */
   size: number;
+  /** 下行数据：所属引擎类型 */
+  engine?: string;
+  /** 下行数据：端点所属宿主用户 */
+  owner?: string;
+  /** 下行数据：所属引擎端点 */
+  endpoint?: string;
 }

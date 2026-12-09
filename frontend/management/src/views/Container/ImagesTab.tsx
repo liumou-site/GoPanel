@@ -1,6 +1,6 @@
 /** Docker 镜像标签页：列表筛选 + 拉取 + 上传导入 + 清理 + 删除 + 更新检测/拉取 + 详情 */
 import { reportError } from "@/utils/error";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Table, message } from "antd";
 import {
   checkDockerImageUpdates,
@@ -18,23 +18,26 @@ import type {
 import { ImagesColumns } from "./ImagesColumns";
 import ImagesToolbar from "./ImagesToolbar";
 import LXCImagesTab from "./LXCImagesTab";
-import ImageDetailDrawer from "./ImageDetailDrawer";
-import CleanImagesModal from "./CleanImagesModal";
-import UploadImageModal from "./UploadImageModal";
-import PullImageModal from "./PullImageModal";
-import TaskProgressModal from "./TaskProgressModal";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import { useListPagination } from "./listPagination";
+import ImagesTabModals from "./ImagesTabModals";
+import { canSyncImage, useImageSync } from "./useImageSync";
+import ImagesSyncPanel from "./ImagesSyncPanel";
 import "./container.css";
 
-export default function ImagesTab() {
+export default function ImagesTab({
+  defaultEngine = "",
+}: {
+  /** 当前纳管引擎类型：列表筛选默认跟随它，引擎切换后自动同步重置 */
+  defaultEngine?: string;
+} = {}) {
   const [rows, setRows] = useState<DockerImageItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
   // 悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签 / 空=全部
   const [dangling, setDangling] = useState<string>("");
-  // 引擎归属筛选：留空聚合全部 Docker API 兼容引擎
-  const [engine, setEngine] = useState<string>("");
+  // 引擎归属筛选：默认跟随当前纳管引擎，留空为「全部引擎」聚合视图
+  const [engine, setEngine] = useState<string>(defaultEngine || "");
   const [pullOpen, setPullOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
@@ -83,11 +86,27 @@ export default function ImagesTab() {
 
   // 拉取更新 / 清理镜像的后台任务：弹窗 → 进度弹窗轮询（关闭后刷新列表）
   const updateTask = useBackgroundTask(load);
+  // 跨引擎同步：仅多 Docker 兼容引擎时可用，使用独立任务进度。
+  const sync = useImageSync(load);
 
   useEffect(() => {
     load("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // 当前纳管引擎切换后（含商店纳管等未走引擎 Tab 的路径），列表默认范围
+  // 跟随新引擎重置并重新拉取；用户手动改过的筛选在下一次切换前保留。
+  const engineSynced = useRef(false);
+  useEffect(() => {
+    const kind = defaultEngine || "";
+    if (!engineSynced.current) {
+      engineSynced.current = true;
+      return;
+    }
+    setEngine(kind);
+    resetPage();
+    load(name, dangling, kind);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultEngine]);
 
   /** 聚合列表里镜像 ID 可能跨引擎重复，行键必须带 endpoint。 */
   const imageKey = (r: DockerImageItem) => `${r.endpoint || ""}::${r.id}`;
@@ -184,6 +203,8 @@ export default function ImagesTab() {
     onRemove: removeImage,
     onUpdate: startUpdate,
     onExport: startExport,
+    onSync: (r) => sync.openFor([r]),
+    canSync: sync.hasMultiple,
     updates,
   });
 
@@ -224,6 +245,14 @@ export default function ImagesTab() {
       ) : (
         <Table
           rowKey={imageKey}
+          rowSelection={{
+            selectedRowKeys: sync.selected.map(imageKey),
+            onChange: (_, records) =>
+              sync.setSelected(records as DockerImageItem[]),
+            getCheckboxProps: (record) => ({
+              disabled: !canSyncImage(record),
+            }),
+          }}
           loading={loading}
           columns={columns}
           dataSource={rows}
@@ -231,44 +260,31 @@ export default function ImagesTab() {
           pagination={pagination(rows.length)}
         />
       )}
-      <ImageDetailDrawer
-        open={detailOpen}
+      <ImagesTabModals
         detail={detail}
-        loading={detailLoading}
-        onClose={() => setDetailOpen(false)}
-      />
-      <PullImageModal
-        open={pullOpen}
-        onCancel={() => setPullOpen(false)}
-        onTaskCreated={updateTask.open}
-      />
-      <UploadImageModal
-        open={importOpen}
-        onCancel={() => setImportOpen(false)}
-        onDone={() => {
+        detailOpen={detailOpen}
+        detailLoading={detailLoading}
+        onCloseDetail={() => setDetailOpen(false)}
+        pullOpen={pullOpen}
+        onClosePull={() => setPullOpen(false)}
+        importOpen={importOpen}
+        onCloseImport={() => setImportOpen(false)}
+        onImported={() => {
           setImportOpen(false);
           load();
         }}
-      />
-      <CleanImagesModal
-        open={cleanOpen}
-        onCancel={() => setCleanOpen(false)}
+        cleanOpen={cleanOpen}
+        onCloseClean={() => setCleanOpen(false)}
         onTaskCreated={updateTask.open}
-      />
-      <TaskProgressModal
-        taskId={updateTask.task?.taskId ?? null}
-        title={updateTask.task?.title ?? ""}
-        onClose={updateTask.close}
-      />
-      <TaskProgressModal
-        taskId={exportTask?.id ?? null}
-        title={exportTask?.title ?? ""}
-        onClose={() => {
+        updateTask={updateTask.task}
+        onCloseUpdateTask={updateTask.close}
+        exportTask={exportTask}
+        onCloseExportTask={() => {
           setExportTask(null);
-          // 导出成功关闭后刷新一次列表（任务状态无变化，但不影响本地镜像）
           load();
         }}
       />
+      <ImagesSyncPanel sync={sync} />
     </div>
   );
 }

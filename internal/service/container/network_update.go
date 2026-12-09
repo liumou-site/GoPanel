@@ -65,13 +65,22 @@ type networkDraft struct {
 // 「参数不合法」这类本可提前发现的失败。若窗口内重建仍失败，网络已被删除，此时
 // 的错误信息要让人知道现状（而不是一句 error），见下方分支。
 func (s *Service) UpdateNetwork(ref string, in *NetworkUpdateInput) (*NetworkUpdateResult, error) {
+	return s.UpdateNetworkAt(``, ref, in)
+}
+
+// UpdateNetworkAt 在指定引擎端点上更新网络；endpoint 为空时使用默认引擎。
+func (s *Service) UpdateNetworkAt(endpoint, ref string, in *NetworkUpdateInput) (*NetworkUpdateResult, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == `` {
 		return nil, fmt.Errorf(`网络不能为空`)
 	}
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return nil, err
 	}

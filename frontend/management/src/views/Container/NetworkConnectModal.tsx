@@ -10,6 +10,7 @@ import { isIPv4, isIPv6 } from "@/utils/netLiteral";
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
   networkId: string; /** 目标网络 ID（必填） */
+  endpoint?: string; /** 目标网络所属引擎端点 */
   onCancel: () => void; /** 取消回调（必填） */
   onDone: () => void; /** 连接成功回调（父组件刷新详情）（必填） */
 }
@@ -35,6 +36,7 @@ function addressRule(family: "ipv4" | "ipv6") {
 export default function NetworkConnectModal({
   open,
   networkId,
+  endpoint,
   onCancel,
   onDone,
 }: Props) {
@@ -54,15 +56,19 @@ export default function NetworkConnectModal({
     const v = await form.validateFields();
     setSubmitting(true);
     try {
-      await connectDockerNetwork(networkId, {
-        container: v.container,
-        ipv4_address: v.ipv4_address,
-        ipv6_address: v.ipv6_address,
-        aliases: (v.aliases_text ?? "")
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-      });
+      await connectDockerNetwork(
+        networkId,
+        {
+          container: v.container,
+          ipv4_address: v.ipv4_address,
+          ipv6_address: v.ipv6_address,
+          aliases: (v.aliases_text ?? "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+        },
+        endpoint,
+      );
       message.success("容器已接入网络");
       onDone();
       onCancel();

@@ -10,6 +10,8 @@ export interface DockerVolumeCreateInput {
   options?: { key: string; value: string }[];
   /** 标签（KEY=VALUE） */
   labels?: { key: string; value: string }[];
+  /** 目标引擎端点；留空为默认引擎 */
+  endpoint?: string;
 }
 
 /** 创建卷结果 */

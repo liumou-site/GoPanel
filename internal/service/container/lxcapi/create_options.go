@@ -79,6 +79,18 @@ const (
 
 var hostnamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
+// containerNameMaxLen 容器名长度上限（与服务层容器校验一致，防误粘超长名）。
+const containerNameMaxLen = 128
+
+// containerNamePattern 容器名约束（与服务层一致）：字母数字开头，仅含字母数字 _ . -。
+var containerNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
+
+// validContainerName 容器名合法性校验，create 与桥端点 rename 共用
+// （纵深防御：unix socket 桥可被本机进程直调，不能只依赖上层 handler 校验）。
+func validContainerName(name string) bool {
+	return name != `` && len(name) <= containerNameMaxLen && containerNamePattern.MatchString(name)
+}
+
 // normalized 返回补齐默认值后的参数副本。
 func (o CreateContainerOptions) normalized() CreateContainerOptions {
 	out := o
@@ -119,11 +131,8 @@ func evenOr(n, def int) int {
 
 // validate 做不依赖宿主机状态的参数校验；依赖宿主机的检查放在 preflight。
 func (o CreateContainerOptions) validate() error {
-	if !validImagePart(o.Name) {
-		return fmt.Errorf(`容器名非法（仅字母数字 . _ -，且不能为 . / ..）`)
-	}
-	if strings.Contains(o.Name, `..`) {
-		return fmt.Errorf(`容器名不能包含连续的点`)
+	if !validContainerName(o.Name) {
+		return fmt.Errorf(`容器名非法（字母数字开头，仅含字母数字 _ . -，最长 %d 字符）`, containerNameMaxLen)
 	}
 	if !hostnamePattern.MatchString(o.Hostname) {
 		return fmt.Errorf(`主机名 %q 非法：只允许小写字母、数字与连字符，且以字母或数字开头结尾`, o.Hostname)

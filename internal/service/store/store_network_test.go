@@ -237,8 +237,7 @@ func TestInjectStoreNetworksOfficialAllServices(t *testing.T) {
     network_mode: host
 `
 	nets := renderStoreNetworks([]StoreNetwork{{
-		Name: OfficialStoreNetworkName, Subnet: OfficialStoreNetworkSubnet,
-		Gateway: OfficialStoreNetworkGateway, Official: true,
+		Name: OfficialStoreNetworkName, Official: true,
 	}}, nil)
 	out, warnings, err := injectStoreNetworks(compose, nets)
 	if err != nil {

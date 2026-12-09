@@ -20,6 +20,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 	registryrepo "cnb.cool/liumou178/GoPanel/internal/repository/registry"
 	"cnb.cool/liumou178/GoPanel/internal/secret"
+	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 
 	"github.com/moby/moby/client"
 )
@@ -28,16 +29,59 @@ import (
 const registryPingTimeout = 10 * time.Second
 
 // CheckRegistry 检测仓库的网络访问与登录认证，并写回最近检测结果。
+// 绑定了多个引擎时逐个校验登录，结果聚合成单状态（失败信息列出各引擎）。
 func (s *Service) CheckRegistry(id uint) (*RegistryItem, error) {
-	repo := registryrepo.New()
-	m, err := repo.GetBy(&registrydata.QueryRequest{Id: id})
+	m, endpoints, bound, err := s.registryCheckTargets(id)
 	if err != nil {
 		return nil, err
 	}
+	return s.checkRegistryAtTargets(m, endpoints, bound)
+}
+
+// CheckRegistryAt 只检测指定引擎端点；端点为空时等同 CheckRegistry。
+func (s *Service) CheckRegistryAt(id uint, endpoint string) (*RegistryItem, error) {
+	m, endpoints, bound, err := s.registryCheckTargets(id)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(endpoint) != `` {
+		endpoints = []string{endpoint}
+	}
+	return s.checkRegistryAtTargets(m, endpoints, bound)
+}
+
+// registryCheckTargets 取仓库、绑定关系与待检测端点：绑定为空时只测默认引擎。
+func (s *Service) registryCheckTargets(id uint) (*registrydata.Registry, []string, []string, error) {
+	repo := registryrepo.New()
+	m, err := repo.GetBy(&registrydata.QueryRequest{Id: id})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	bindings, err := registryrepo.NewEngineBind().ListByRegistryIDs([]uint{id})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return m, registryBoundEndpoints(bindings[id]), bindings[id], nil
+}
+
+// registryBoundEndpoints 绑定为空时回落到当前默认引擎，保证旧仓库仍可检测。
+func registryBoundEndpoints(bound []string) []string {
+	if len(bound) > 0 {
+		return bound
+	}
+	defaultEndpoint, _, err := ResolveEndpoint()
+	if err != nil || defaultEndpoint == `` {
+		return []string{}
+	}
+	return []string{defaultEndpoint}
+}
+
+// checkRegistryAtTargets 执行一次检测并回写结果。
+func (s *Service) checkRegistryAtTargets(m *registrydata.Registry, endpoints, bound []string) (*RegistryItem, error) {
 	networkStatus, networkMessage := probeRegistryNetwork(m.Protocol, m.URL)
-	authStatus, authMessage := s.checkRegistryAuth(m, networkStatus)
-	if err := repo.UpdateCheckStatus(&registrydata.UpdateCheckStatusParams{
-		Id:             id,
+	authStatus, authMessage := s.checkRegistryAuth(m, networkStatus, endpoints)
+	if err := registryrepo.New().UpdateCheckStatus(&registrydata.UpdateCheckStatusParams{
+		Id:             m.Id,
 		NetworkStatus:  networkStatus,
 		NetworkMessage: networkMessage,
 		AuthStatus:     authStatus,
@@ -47,14 +91,26 @@ func (s *Service) CheckRegistry(id uint) (*RegistryItem, error) {
 	}
 	m.NetworkStatus, m.NetworkMessage = networkStatus, networkMessage
 	m.AuthStatus, m.AuthMessage = authStatus, authMessage
-	return newRegistryItem(m), nil
+	item := newRegistryItem(m)
+	item.Engines = bound
+	return item, nil
 }
 
 // TestRegistry 测试未保存（或编辑中）的仓库配置；不写数据库、不落凭据。
 //
 // id 仅用于编辑场景：密码留空时复用该仓库已保存的密文密码。
 func (s *Service) TestRegistry(id uint, in *RegistryInput) (*RegistryTestResult, error) {
+	return s.TestRegistryAt(id, in, ``)
+}
+
+// TestRegistryAt 测试未保存配置在指定引擎上的登录；endpoint 为空时测试所有
+// 表单绑定的引擎（未绑定则测试默认引擎）。
+func (s *Service) TestRegistryAt(id uint, in *RegistryInput, endpoint string) (*RegistryTestResult, error) {
 	if err := normalizeRegistryEndpoint(in); err != nil {
+		return nil, err
+	}
+	engines, err := normalizeRegistryEngines(in.Engines)
+	if err != nil {
 		return nil, err
 	}
 	password, err := s.registryProbePassword(id, in)
@@ -62,15 +118,16 @@ func (s *Service) TestRegistry(id uint, in *RegistryInput) (*RegistryTestResult,
 		return nil, err
 	}
 	networkStatus, networkMessage := probeRegistryNetwork(in.Protocol, in.URL)
-	authStatus := registrydata.StatusNotRequired
-	authMessage := `匿名仓库，无需登录`
-	if in.Auth {
-		if networkStatus != registrydata.StatusSuccess {
-			authStatus, authMessage = registrydata.StatusFail, `网络访问失败，未执行登录认证`
-		} else {
-			authStatus, authMessage = registryAuthResult(s.registryLoginCredentials(in.URL, in.Username, password))
-		}
+	endpoints := registryBoundEndpoints(engines)
+	if strings.TrimSpace(endpoint) != `` {
+		endpoints = []string{endpoint}
 	}
+	authStatus, authMessage := registryAuthResults(registryAuthResultsParams{
+		auth: in.Auth, username: in.Username, endpoints: endpoints, networkStatus: networkStatus,
+		login: func(target string) string {
+			return s.registryLoginCredentialsAt(target, in.URL, in.Username, password)
+		},
+	})
 	return &RegistryTestResult{
 		NetworkStatus:  networkStatus,
 		NetworkMessage: networkMessage,
@@ -106,29 +163,68 @@ func (s *Service) registryProbePassword(id uint, in *RegistryInput) (string, err
 }
 
 // checkRegistryAuth 认证仓库的登录检测；网络不可达时不调用 daemon /auth。
-func (s *Service) checkRegistryAuth(m *registrydata.Registry, networkStatus string) (string, string) {
+func (s *Service) checkRegistryAuth(m *registrydata.Registry, networkStatus string, endpoints []string) (string, string) {
 	if !m.Auth {
-		return registrydata.StatusNotRequired, `匿名仓库，无需登录`
-	}
-	if strings.TrimSpace(m.Username) == `` {
-		return registrydata.StatusFail, `仓库用户名缺失，请重新编辑保存`
+		return registryAuthResults(registryAuthResultsParams{
+			auth: false, endpoints: endpoints, networkStatus: networkStatus,
+		})
 	}
 	password, err := secret.Decrypt(m.Password, secret.ContextRegistryCredential)
 	if err != nil || password == `` {
 		return registrydata.StatusFail, `仓库密码缺失或解密失败，请重新编辑保存`
 	}
-	if networkStatus != registrydata.StatusSuccess {
-		return registrydata.StatusFail, `网络访问失败，未执行登录认证`
-	}
-	return registryAuthResult(s.registryLoginCredentials(m.URL, m.Username, password))
+	return registryAuthResults(registryAuthResultsParams{
+		auth: true, username: m.Username, endpoints: endpoints, networkStatus: networkStatus,
+		login: func(target string) string {
+			return s.registryLoginCredentialsAt(target, m.URL, m.Username, password)
+		},
+	})
 }
 
-// registryAuthResult 把登录校验的返回消息转成状态与说明。
-func registryAuthResult(message string) (string, string) {
-	if message == `` {
-		return registrydata.StatusSuccess, `登录认证通过`
+// registryAuthResultsParams 逐引擎登录校验的入参。
+type registryAuthResultsParams struct {
+	auth          bool
+	username      string
+	endpoints     []string
+	networkStatus string
+	login         func(string) string
+}
+
+// registryAuthResults 汇总各引擎的登录校验：全部通过才算成功，失败信息逐条列出。
+func registryAuthResults(in registryAuthResultsParams) (string, string) {
+	if !in.auth {
+		return registrydata.StatusNotRequired, `匿名仓库，无需登录`
 	}
-	return registrydata.StatusFail, message
+	if strings.TrimSpace(in.username) == `` {
+		return registrydata.StatusFail, `仓库用户名缺失，请重新编辑保存`
+	}
+	if in.networkStatus != registrydata.StatusSuccess {
+		return registrydata.StatusFail, `网络访问失败，未执行登录认证`
+	}
+	if len(in.endpoints) == 0 {
+		return registrydata.StatusFail, `没有可用的 Docker 兼容引擎，未执行登录认证`
+	}
+	failures := make([]string, 0, len(in.endpoints))
+	for _, endpoint := range in.endpoints {
+		if message := in.login(endpoint); message != `` {
+			failures = append(failures, registryEndpointLabel(endpoint)+`: `+message)
+		}
+	}
+	if len(failures) == 0 {
+		return registrydata.StatusSuccess,
+			fmt.Sprintf(`登录认证通过（%d 个引擎）`, len(in.endpoints))
+	}
+	return registrydata.StatusFail, strings.Join(failures, `；`)
+}
+
+// registryEndpointLabel 用引擎类型 + 端点标识一次检测的目标，便于排障。
+func registryEndpointLabel(endpoint string) string {
+	kind := containersettings.DetectRuntimeKind(endpoint)
+	label := containersettings.KindLabel(kind)
+	if strings.TrimSpace(label) == `` {
+		label = kind
+	}
+	return label + `(` + endpoint + `)`
 }
 
 // CheckAllRegistries 检测全部镜像仓库；返回成功 / 失败数量。
@@ -158,8 +254,8 @@ func (s *Service) CheckAllRegistries() (int, int) {
 //
 // 注意：/auth 只校验，不会持久化到 daemon 的 config.json；真正拉取时
 // 仍需由 registry_auth.go 生成 X-Registry-Auth 头，两者缺一不可。
-func (s *Service) registryLoginCredentials(url, username, password string) string {
-	cli, err := s.Client()
+func (s *Service) registryLoginCredentialsAt(endpoint, url, username, password string) string {
+	cli, err := NewClientAt(endpoint)
 	if err != nil {
 		return `连接 Docker 引擎失败: ` + err.Error()
 	}

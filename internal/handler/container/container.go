@@ -123,6 +123,7 @@ func (h *Handler) registerImageRoutes(g *gin.RouterGroup) {
 	g.GET(`image_update_check`, h.ImageUpdateCheck)
 	g.POST(`image_update`, h.ImageUpdate)
 	g.POST(`image_pull`, h.ImagePull)
+	g.POST(`image_sync`, h.ImageSync)
 	g.GET(`image_clean`, h.ImageClean)
 	g.POST(`image_clean`, h.ImageCleanSubmit)
 	g.POST(`build_cache_prune`, h.BuildCachePrune)

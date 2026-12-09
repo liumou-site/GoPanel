@@ -58,6 +58,7 @@ export default function RegistryEditModal({
         auth: target.auth,
         username: target.username,
         password: "",
+        engines: target.engines ?? [],
       });
     } else {
       form.setFieldsValue({
@@ -67,6 +68,7 @@ export default function RegistryEditModal({
         auth: false,
         username: "",
         password: "",
+        engines: [],
       });
     }
   }, [open, target, form]);

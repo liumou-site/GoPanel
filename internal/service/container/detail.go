@@ -193,6 +193,11 @@ type NetworkDetail struct {
 	Labels      []string              `json:"labels"`       // 标签（KEY=VALUE）
 	Containers  []NetworkContainer    `json:"containers"`   // 已连接的容器
 	SubnetStats []NetworkSubnetStatus `json:"subnet_stats"` // 子网地址分配状态
+
+	// 归属信息：多引擎列表按行 endpoint 打开详情后，写操作要回到同一引擎。
+	Engine   string `json:"engine,omitempty"`
+	Owner    string `json:"owner,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
 }
 
 // NetworkDetail 读取单个网络详情（ref 可为 ID 或名称）。
@@ -218,5 +223,9 @@ func (s *Service) NetworkDetailAt(endpoint, ref string) (*NetworkDetail, error) 
 		logger.Error(`查询网络详情失败`, zap.String(`ref`, ref), zap.Error(err))
 		return nil, err
 	}
-	return buildNetworkDetail(&res.Network), nil
+	detail := buildNetworkDetail(&res.Network)
+	detail.Engine = target.Kind
+	detail.Owner = target.Owner
+	detail.Endpoint = target.Endpoint
+	return detail, nil
 }

@@ -38,6 +38,8 @@ export interface LXCImageEntry {
   storage?: string;
   /** 本地归档文件名（远程缓存为空） */
   file?: string;
+  /** 镜像文件的宿主机绝对路径 */
+  path?: string;
   build?: string;
   server?: string;
   size: number;

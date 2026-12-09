@@ -49,6 +49,14 @@ func TestRegistryHostForImage(t *testing.T) {
 	}
 }
 
+// authFromRowsForTest 未绑定仓库在默认端点上的凭据匹配（原 registryAuthFromRows 的测试入口）。
+func authFromRowsForTest(image string, rows []*registrydata.Registry) (*registryAuthInfo, error) {
+	const defaultEndpoint = `unix:///var/run/docker.sock`
+	return registryAuthFromRowsAt(registryAuthRowsParams{
+		image: image, endpoint: defaultEndpoint, defaultEndpoint: defaultEndpoint, rows: rows,
+	})
+}
+
 func TestRegistryAuthMatchesCNBCredential(t *testing.T) {
 	t.Setenv(secret.EnvKey, `registry-auth-test-master-key`)
 	stored, err := secret.Encrypt(`cnb-registry-token`, secret.ContextRegistryCredential)
@@ -63,7 +71,7 @@ func TestRegistryAuthMatchesCNBCredential(t *testing.T) {
 		Username: `liumou_site`,
 		Password: stored,
 	}}
-	info, err := registryAuthFromRows(`docker.cnb.cool/liumou_site/fgw/bastionhost/bastionhost:dev`, rows)
+	info, err := authFromRowsForTest(`docker.cnb.cool/liumou_site/fgw/bastionhost/bastionhost:dev`, rows)
 	if err != nil {
 		t.Fatalf(`解析凭据失败: %v`, err)
 	}
@@ -89,21 +97,21 @@ func TestRegistryAuthSkipsAnonymousAndRejectsBrokenPassword(t *testing.T) {
 	anonymous := []*registrydata.Registry{{
 		Name: `public`, URL: `docker.cnb.cool`, Auth: false,
 	}}
-	if info, err := registryAuthFromRows(`docker.cnb.cool/a/b:1`, anonymous); err != nil || info != nil {
+	if info, err := authFromRowsForTest(`docker.cnb.cool/a/b:1`, anonymous); err != nil || info != nil {
 		t.Fatalf(`匿名仓库不应生成凭据: info=%+v err=%v`, info, err)
 	}
 
 	broken := []*registrydata.Registry{{
 		Name: `broken`, URL: `docker.cnb.cool`, Auth: true, Username: `u`, Password: `not-cipher`,
 	}}
-	if _, err := registryAuthFromRows(`docker.cnb.cool/a/b:1`, broken); err == nil {
+	if _, err := authFromRowsForTest(`docker.cnb.cool/a/b:1`, broken); err == nil {
 		t.Fatal(`损坏密码应返回明确错误`)
 	}
 
 	differentHost := []*registrydata.Registry{{
 		Name: `other`, URL: `registry.example.com`, Auth: true, Username: `u`, Password: `x`,
 	}}
-	if info, err := registryAuthFromRows(`docker.cnb.cool/a/b:1`, differentHost); err != nil || info != nil {
+	if info, err := authFromRowsForTest(`docker.cnb.cool/a/b:1`, differentHost); err != nil || info != nil {
 		t.Fatalf(`不同仓库 host 不应匹配: info=%+v err=%v`, info, err)
 	}
 }

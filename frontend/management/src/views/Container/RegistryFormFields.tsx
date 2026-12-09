@@ -1,6 +1,7 @@
 /** 镜像仓库连接参数表单（新增 / 编辑共用）。 */
 import { Form, Input, Radio, Switch, Typography } from "antd";
 import type { DockerRegistryInput } from "@/types/container/registry";
+import EngineBindSelect from "./EngineBindSelect";
 
 export interface FormValues {
   name: string;
@@ -9,6 +10,7 @@ export interface FormValues {
   auth: boolean;
   username?: string;
   password?: string;
+  engines?: string[];
 }
 
 interface Props {
@@ -26,6 +28,7 @@ export function toRegistryInput(values: FormValues): DockerRegistryInput {
     auth: values.auth,
     username: values.auth ? values.username?.trim() || "" : "",
     password: values.password || "",
+    engines: values.engines ?? [],
   };
 }
 
@@ -61,6 +64,13 @@ export default function RegistryFormFields({
         }
       >
         <Input maxLength={255} placeholder="registry.example.com:5000" />
+      </Form.Item>
+      <Form.Item
+        name="engines"
+        label="绑定引擎"
+        extra="凭据只对绑定的引擎生效；不选表示仅默认引擎。可绑定多个 Docker 兼容引擎"
+      >
+        <EngineBindSelect />
       </Form.Item>
       <Form.Item name="protocol" label="协议">
         <Radio.Group

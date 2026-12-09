@@ -6,6 +6,7 @@
 package container
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	"cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // maxLXCImageArchiveBytes 本地 LXC rootfs 归档上传上限（2 GiB）。
@@ -142,15 +144,17 @@ func (h *Handler) LxcImages(c *gin.Context) {
 	response.OK(c, items)
 }
 
-// LxcImagePull 从镜像站拉取 LXC 镜像到本地缓存。
+// LxcImagePull 从镜像站拉取 LXC 镜像到本地缓存（后台任务）。
 //
 // @Summary 拉取 LXC 镜像
-// @Description 下载 rootfs 与元数据到 /var/cache/lxc/download，不创建容器
+// @Description 创建「拉取 LXC 镜像」后台任务并立即返回 task_id；下载 rootfs 与元数据到 /var/cache/lxc/download，不创建容器，过程输出见任务日志
 // @Tags container
 // @Accept json
 // @Produce json
 // @Param body body lxcapi.PullImageOptions true "镜像参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Body "镜像参数非法"
+// @Failure 409 {object} response.Body "同一镜像已有拉取任务进行中"
 // @Router /manager/container/lxc_image_pull [post]
 func (h *Handler) LxcImagePull(c *gin.Context) {
 	if !requireLXCImages(c) {
@@ -161,15 +165,15 @@ func (h *Handler) LxcImagePull(c *gin.Context) {
 		response.BadRequest(c, `请求体非法: `+err.Error())
 		return
 	}
-	if strings.TrimSpace(req.Mirror) == `` {
-		req.Mirror = containersettings.LXCMirrorGet().Mirror
-	}
-	item, err := lxcapi.PullImage(c.Request.Context(), req)
-	if err != nil {
+	taskID, err := h.svc.LXCPullImageTask(req)
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{`task_id`: taskID})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, `该镜像已有拉取任务进行中，请等待其完成`)
+	default:
 		response.BadRequest(c, err.Error())
-		return
 	}
-	response.OK(c, item)
 }
 
 // LxcImageImport 上传本地 rootfs 归档作为 LXC 镜像。

@@ -89,6 +89,10 @@ func CreateContainer(ctx context.Context, opt CreateContainerOptions) (CreateCon
 		addStep(StepConfig, `写入容器配置`, StepFailed, err.Error())
 		return result, err
 	}
+	// 记录来源镜像，供列表 / 详情展示；写失败只影响展示，不阻断创建。
+	if err := writeImageMeta(o.Name, image); err != nil {
+		result.Warnings = append(result.Warnings, `记录镜像元数据失败: `+err.Error())
+	}
 	addStep(StepConfig, `写入容器配置`, StepDone, configDigest(o))
 
 	netDetail := `无网络`

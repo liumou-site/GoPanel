@@ -16,10 +16,14 @@ export function createDockerVolume(input: DockerVolumeCreateInput) {
 }
 
 /** 删除卷（被容器占用时由引擎拒绝；force=true 强制删除，数据一并丢失） */
-export function removeDockerVolume(name: string, force = false) {
+export function removeDockerVolume(
+  name: string,
+  force = false,
+  endpoint?: string,
+) {
   return request<void>({
     url: "/manager/container/volume_remove",
     method: "POST",
-    params: { name, force },
+    params: { name, force, endpoint },
   });
 }

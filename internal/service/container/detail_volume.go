@@ -33,6 +33,11 @@ type VolumeDetail struct {
 	Containers []VolumeContainer `json:"containers"` // 正在使用该卷的容器
 	RefCount   int64             `json:"ref_count"`  // 引用容器数（未统计时为 -1）
 	Size       int64             `json:"size"`       // 占用空间（字节，未统计时为 -1）
+
+	// 归属信息：多引擎列表按行 endpoint 打开详情后，写操作要回到同一引擎。
+	Engine   string `json:"engine,omitempty"`
+	Owner    string `json:"owner,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
 }
 
 // VolumeDetail 读取单个卷详情（ref 为卷名）。
@@ -70,6 +75,9 @@ func (s *Service) VolumeDetailAt(endpoint, ref string) (*VolumeDetail, error) {
 		applyVolumeUsage(detail, usage.Volumes.Items)
 	}
 	detail.Containers = volumeContainers(ctx, cli, detail)
+	detail.Engine = target.Kind
+	detail.Owner = target.Owner
+	detail.Endpoint = target.Endpoint
 	return detail, nil
 }
 

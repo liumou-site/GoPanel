@@ -8991,6 +8991,12 @@ const docTemplate = `{
                         "description": "本次拉取的镜像源：空=跟随系统设置，none=直连，否则为镜像加速地址（https://host[:port]）",
                         "name": "mirror",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；留空为默认引擎",
+                        "name": "endpoint",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -9043,6 +9049,52 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_sync": {
+            "post": {
+                "description": "创建镜像同步后台任务并立即返回 task_id；源引擎 ImageSave 经流式管道直接交给目标引擎 ImageLoad，不落盘、不经镜像仓库",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "同步镜像到其它引擎",
+                "parameters": [
+                    {
+                        "description": "镜像列表与源 / 目标引擎端点",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.SyncImagesOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法 / 源与目标相同 / 非 Docker 兼容引擎",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同一批镜像已有同步任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9222,6 +9274,12 @@ const docTemplate = `{
                         "name": "kind",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "引擎类型筛选（网络 / 卷聚合时生效）",
+                        "name": "engine",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -9595,7 +9653,7 @@ const docTemplate = `{
         },
         "/manager/container/lxc_image_pull": {
             "post": {
-                "description": "下载 rootfs 与元数据到 /var/cache/lxc/download，不创建容器",
+                "description": "创建「拉取 LXC 镜像」后台任务并立即返回 task_id；下载 rootfs 与元数据到 /var/cache/lxc/download，不创建容器，过程输出见任务日志",
                 "consumes": [
                     "application/json"
                 ],
@@ -9619,7 +9677,19 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "镜像参数非法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同一镜像已有拉取任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -10143,7 +10213,7 @@ const docTemplate = `{
         },
         "/manager/container/networks": {
             "get": {
-                "description": "返回 Docker 网络列表（含子网、IPv4/IPv6 开关、内置标识与已接入容器数；容器数统计不可用时为 -1）",
+                "description": "聚合全部 Docker 兼容引擎的网络列表（含子网、归属引擎与已接入容器数）；degraded 列出本轮不可达引擎",
                 "produces": [
                     "application/json"
                 ],
@@ -10154,8 +10224,14 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "目标引擎端点；留空使用当前默认引擎",
+                        "description": "目标引擎端点；留空时聚合全部 Docker 兼容引擎",
                         "name": "endpoint",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "引擎类型筛选：docker/kiri/podman/nerdctl；留空为设置中的可见引擎",
+                        "name": "engine",
                         "in": "query"
                     }
                 ],
@@ -10694,7 +10770,7 @@ const docTemplate = `{
         },
         "/manager/container/volumes": {
             "get": {
-                "description": "返回 Docker 数据卷列表（含创建时间、标签、占用空间与引用容器数；用量取自 system df，统计不可用时为 -1）",
+                "description": "聚合全部 Docker 兼容引擎的卷列表（含归属引擎、占用空间与引用容器数）；degraded 列出本轮不可达引擎",
                 "produces": [
                     "application/json"
                 ],
@@ -10705,8 +10781,14 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "目标引擎端点；留空使用当前默认引擎",
+                        "description": "目标引擎端点；留空时聚合全部 Docker 兼容引擎",
                         "name": "endpoint",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "引擎类型筛选：docker/kiri/podman/nerdctl；留空为设置中的可见引擎",
+                        "name": "engine",
                         "in": "query"
                     }
                 ],
@@ -20717,6 +20799,26 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "container.SyncImagesOptions": {
+            "type": "object",
+            "properties": {
+                "fromEndpoint": {
+                    "description": "源引擎端点",
+                    "type": "string"
+                },
+                "images": {
+                    "description": "镜像引用或 ID（须有标签，见步骤校验）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "toEndpoint": {
+                    "description": "目标引擎端点",
+                    "type": "string"
                 }
             }
         },

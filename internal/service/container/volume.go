@@ -59,18 +59,27 @@ func volumeCreateOptions(in *VolumeCreateInput) (string, string, map[string]stri
 	return name, driver, kvToMap(in.Options), nil
 }
 
-// CreateVolume 创建命名卷。
+// CreateVolume 在默认引擎上创建命名卷。
 //
 // 引擎对「同名创建」是幂等返回已有卷（不报错），用户会误以为新建成功，
 // 因此这里先用 inspect 做一次重名前置校验。
 func (s *Service) CreateVolume(in *VolumeCreateInput) (*VolumeCreateResult, error) {
+	return s.CreateVolumeAt(``, in)
+}
+
+// CreateVolumeAt 在指定引擎端点上创建命名卷；endpoint 为空时使用默认引擎。
+func (s *Service) CreateVolumeAt(endpoint string, in *VolumeCreateInput) (*VolumeCreateResult, error) {
 	name, driver, opts, err := volumeCreateOptions(in)
 	if err != nil {
 		return nil, berrors.New(berrors.CodeInvalidInput, err.Error())
 	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return nil, err
 	}

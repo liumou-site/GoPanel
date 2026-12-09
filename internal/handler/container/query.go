@@ -6,6 +6,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	"cnb.cool/liumou178/GoPanel/internal/response"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
 // intQuery 读取整型查询参数（非法或缺失返回 def）。
@@ -183,37 +184,39 @@ func (h *Handler) ImageRemove(c *gin.Context) {
 // Networks 网络列表。
 //
 // @Summary 网络列表
-// @Description 返回 Docker 网络列表（含子网、IPv4/IPv6 开关、内置标识与已接入容器数；容器数统计不可用时为 -1）
+// @Description 聚合全部 Docker 兼容引擎的网络列表（含子网、归属引擎与已接入容器数）；degraded 列出本轮不可达引擎
 // @Tags container
 // @Produce json
-// @Param endpoint query string false "目标引擎端点；留空使用当前默认引擎"
+// @Param endpoint query string false "目标引擎端点；留空时聚合全部 Docker 兼容引擎"
+// @Param engine query string false "引擎类型筛选：docker/kiri/podman/nerdctl；留空为设置中的可见引擎"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/networks [get]
 func (h *Handler) Networks(c *gin.Context) {
-	rows, err := h.svc.ListNetworksAt(c.Query("endpoint"))
+	rows, degraded, err := h.svc.ListNetworksAggregated(c.Query("endpoint"), c.Query("engine"))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询网络列表失败："+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.OK(c, containersvc.NetworkListResult{Items: rows, Degraded: degraded})
 }
 
 // Volumes 卷列表。
 //
 // @Summary 卷列表
-// @Description 返回 Docker 数据卷列表（含创建时间、标签、占用空间与引用容器数；用量取自 system df，统计不可用时为 -1）
+// @Description 聚合全部 Docker 兼容引擎的卷列表（含归属引擎、占用空间与引用容器数）；degraded 列出本轮不可达引擎
 // @Tags container
 // @Produce json
-// @Param endpoint query string false "目标引擎端点；留空使用当前默认引擎"
+// @Param endpoint query string false "目标引擎端点；留空时聚合全部 Docker 兼容引擎"
+// @Param engine query string false "引擎类型筛选：docker/kiri/podman/nerdctl；留空为设置中的可见引擎"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/volumes [get]
 func (h *Handler) Volumes(c *gin.Context) {
-	rows, err := h.svc.ListVolumesAt(c.Query("endpoint"))
+	rows, degraded, err := h.svc.ListVolumesAggregated(c.Query("endpoint"), c.Query("engine"))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询卷列表失败："+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.OK(c, containersvc.VolumeListResult{Items: rows, Degraded: degraded})
 }

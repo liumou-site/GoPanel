@@ -32,7 +32,9 @@ type ImageEntry struct {
 	// Storage 本地文件来源目录的可读名称（面板目录 / PVE 模板缓存 / 自定义目录）。
 	Storage string `json:"storage,omitempty"`
 	// File 本地归档文件名（远程缓存为空）。
-	File    string `json:"file,omitempty"`
+	File string `json:"file,omitempty"`
+	// Path 镜像文件的宿主机绝对路径（本地归档 / 远程缓存 rootfs）。
+	Path    string `json:"path,omitempty"`
 	Size    int64  `json:"size"`
 	Created int64  `json:"created"`
 

@@ -32,6 +32,7 @@ export default function NetworkTab() {
   const [keyword, setKeyword] = useState("");
   const [applied, setApplied] = useState("");
   const [driver, setDriver] = useState<string>();
+  const [engine, setEngine] = useState<string>();
   // 受控分页：antd 默认在总数较小时隐藏「每页条数」选择器（ISSUE #262）
   const { resetPage, pagination } = useListPagination("个网络");
 
@@ -53,13 +54,13 @@ export default function NetworkTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await getDockerNetworks());
+      setRows(await getDockerNetworks({ engine }));
     } catch (err) {
       message.error(reportError(err, "加载网络列表失败"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [engine]);
 
   // 清理任务（后台执行）：弹窗 → 进度弹窗轮询（关闭后刷新列表）
   const cleanTask = useBackgroundTask(load);
@@ -98,7 +99,7 @@ export default function NetworkTab() {
     setDetail(null);
     setDetailLoading(true);
     try {
-      setDetail(await getDockerNetworkDetail(r.id));
+      setDetail(await getDockerNetworkDetail(r.id, r.endpoint));
     } catch (err) {
       message.error(reportError(err, "加载网络详情失败"));
       setDetailOpen(false);
@@ -111,9 +112,14 @@ export default function NetworkTab() {
   const disconnectContainer = async (container: DockerNetworkContainer) => {
     if (!detail) return;
     try {
-      await disconnectDockerNetwork(detail.id, container.id, true);
+      await disconnectDockerNetwork(
+        detail.id,
+        container.id,
+        true,
+        detail.endpoint,
+      );
       message.success(`容器 ${container.name || container.id} 已断开`);
-      setDetail(await getDockerNetworkDetail(detail.id));
+      setDetail(await getDockerNetworkDetail(detail.id, detail.endpoint));
       load();
     } catch (err) {
       message.error(reportError(err, "断开网络失败"));
@@ -123,7 +129,7 @@ export default function NetworkTab() {
   /** 打开更新配置弹窗（先取详情，字段全部按原值预填） */
   const openUpdate = async (r: DockerNetworkItem) => {
     try {
-      setUpdateTarget(await getDockerNetworkDetail(r.id));
+      setUpdateTarget(await getDockerNetworkDetail(r.id, r.endpoint));
     } catch (err) {
       message.error(reportError(err, "加载网络详情失败"));
     }
@@ -132,7 +138,7 @@ export default function NetworkTab() {
   /** 删除网络（被容器占用时后端会拒绝，弹出原因） */
   const removeNetwork = async (r: DockerNetworkItem) => {
     try {
-      await removeDockerNetwork(r.id);
+      await removeDockerNetwork(r.id, r.endpoint);
       message.success(`网络 ${r.name} 已删除`);
       load();
     } catch (err) {
@@ -144,6 +150,11 @@ export default function NetworkTab() {
     <div>
       <EngineScopeTip />
       <NetworkToolbar
+        engine={engine}
+        onEngineChange={(v) => {
+          setEngine(v);
+          resetPage();
+        }}
         keyword={keyword}
         onKeywordChange={setKeyword}
         driver={driver}
@@ -161,7 +172,7 @@ export default function NetworkTab() {
         onClean={() => setCleanOpen(true)}
       />
       <Table
-        rowKey="id"
+        rowKey={(r) => `${r.endpoint ?? ""}::${r.id}`}
         columns={NetworkColumns({
           onView: showDetail,
           onEdit: openUpdate,
@@ -214,11 +225,12 @@ export default function NetworkTab() {
       <NetworkConnectModal
         open={connectTarget !== null}
         networkId={connectTarget?.id ?? ""}
+        endpoint={connectTarget?.endpoint}
         onCancel={() => setConnectTarget(null)}
         onDone={() => {
           // 连接后容器列表变化：抽屉开着时按当前网络 ID 重载详情
           if (detailOpen && detail) {
-            getDockerNetworkDetail(detail.id)
+            getDockerNetworkDetail(detail.id, detail.endpoint)
               .then(setDetail)
               .catch((err) =>
                 message.error(reportError(err, "刷新网络详情失败")),

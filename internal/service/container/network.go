@@ -43,8 +43,13 @@ type NetworkCreateResult struct {
 	Warning []string `json:"warning"` // Docker 返回的告警
 }
 
-// CreateNetwork 创建网络：校验并组装参数后直连引擎创建（创建本身很快，不任务化）。
+// CreateNetwork 创建网络：在默认引擎上创建（创建本身很快，不任务化）。
 func (s *Service) CreateNetwork(in *NetworkCreateInput) (*NetworkCreateResult, error) {
+	return s.CreateNetworkAt(``, in)
+}
+
+// CreateNetworkAt 在指定引擎端点上创建网络；endpoint 为空时使用默认引擎。
+func (s *Service) CreateNetworkAt(endpoint string, in *NetworkCreateInput) (*NetworkCreateResult, error) {
 	opts, err := buildNetworkCreateOptions(in)
 	if err != nil {
 		return nil, err
@@ -57,7 +62,11 @@ func (s *Service) CreateNetwork(in *NetworkCreateInput) (*NetworkCreateResult, e
 	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return nil, err
 	}
@@ -110,8 +119,13 @@ type NetworkConnectInput struct {
 	Aliases     []string `json:"aliases"`      // 网络内别名
 }
 
-// ConnectNetwork 把容器接入网络（可指定静态地址与别名）。
+// ConnectNetwork 把容器接入默认引擎上的网络（可指定静态地址与别名）。
 func (s *Service) ConnectNetwork(ref string, in *NetworkConnectInput) error {
+	return s.ConnectNetworkAt(``, ref, in)
+}
+
+// ConnectNetworkAt 在指定引擎端点上把容器接入网络。
+func (s *Service) ConnectNetworkAt(endpoint, ref string, in *NetworkConnectInput) error {
 	if strings.TrimSpace(ref) == `` {
 		return fmt.Errorf(`网络不能为空`)
 	}
@@ -124,7 +138,11 @@ func (s *Service) ConnectNetwork(ref string, in *NetworkConnectInput) error {
 	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return err
 	}
@@ -140,8 +158,13 @@ func (s *Service) ConnectNetwork(ref string, in *NetworkConnectInput) error {
 	return nil
 }
 
-// DisconnectNetwork 把容器从网络断开（force 为 true 时强制断开）。
+// DisconnectNetwork 把容器从默认引擎上的网络断开（force 为 true 时强制断开）。
 func (s *Service) DisconnectNetwork(ref, container string, force bool) error {
+	return s.DisconnectNetworkAt(``, ref, container, force)
+}
+
+// DisconnectNetworkAt 在指定引擎端点上断开容器与网络的连接。
+func (s *Service) DisconnectNetworkAt(endpoint, ref, container string, force bool) error {
 	if strings.TrimSpace(ref) == `` {
 		return fmt.Errorf(`网络不能为空`)
 	}
@@ -150,7 +173,11 @@ func (s *Service) DisconnectNetwork(ref, container string, force bool) error {
 	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return err
 	}

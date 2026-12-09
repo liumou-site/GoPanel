@@ -34,7 +34,7 @@ func (h *Handler) NetworkCreate(c *gin.Context) {
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
-	res, err := h.svc.CreateNetwork(&req)
+	res, err := h.svc.CreateNetworkAt(c.Query(`endpoint`), &req)
 	if err != nil {
 		infraError(c, err, "创建网络")
 		return
@@ -96,7 +96,7 @@ func (h *Handler) NetworkConnect(c *gin.Context) {
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
-	if err := h.svc.ConnectNetwork(id, &req); err != nil {
+	if err := h.svc.ConnectNetworkAt(c.Query(`endpoint`), id, &req); err != nil {
 		infraError(c, err, "连接容器到网络")
 		return
 	}
@@ -130,7 +130,7 @@ func (h *Handler) NetworkDisconnect(c *gin.Context) {
 		return
 	}
 	force := c.Query("force") == `true`
-	if err := h.svc.DisconnectNetwork(id, container, force); err != nil {
+	if err := h.svc.DisconnectNetworkAt(c.Query(`endpoint`), id, container, force); err != nil {
 		infraError(c, err, "断开容器与网络")
 		return
 	}
@@ -167,7 +167,7 @@ func (h *Handler) NetworkUpdate(c *gin.Context) {
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
-	res, err := h.svc.UpdateNetwork(id, &req)
+	res, err := h.svc.UpdateNetworkAt(c.Query(`endpoint`), id, &req)
 	if err != nil {
 		infraError(c, err, "更新网络")
 		return

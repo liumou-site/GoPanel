@@ -37,7 +37,9 @@ func pullImageWithKiriPolicy(ctx context.Context, cli *client.Client, target pul
 	if !ok {
 		return err
 	}
-	if currentRuntimeKind() != settingsdata.KindKiri {
+	// 按本次拉取实际连接的引擎判断，而不是默认引擎：聚合列表里对
+	// Kiri 端点拉取时，即使默认引擎是 Docker 也要走兼容策略。
+	if containersettings.DetectRuntimeKind(cli.DaemonHost()) != settingsdata.KindKiri {
 		return err
 	}
 	policy := containersettings.KiriSecurityPolicyGet()
@@ -90,13 +92,4 @@ func kiriRedirectHost(err error) (string, bool) {
 		return ``, false
 	}
 	return u.Host, true
-}
-
-// currentRuntimeKind 读取当前生效引擎类型；解析失败时返回空串（不做任何放宽）。
-func currentRuntimeKind() string {
-	_, kind, err := resolveEndpointCached()
-	if err != nil {
-		return ``
-	}
-	return kind
 }

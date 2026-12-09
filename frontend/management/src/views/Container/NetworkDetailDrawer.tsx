@@ -136,6 +136,10 @@ export default function NetworkDetailDrawer({
             <Descriptions.Item label="名称" span={2}>
               {detail.name}
             </Descriptions.Item>
+            <Descriptions.Item label="归属引擎" span={2}>
+              {detail.engine || "docker"}
+              {detail.endpoint ? ` · ${detail.endpoint}` : ""}
+            </Descriptions.Item>
             <Descriptions.Item label="网络 ID" span={2}>
               <Text copyable>{detail.id}</Text>
             </Descriptions.Item>

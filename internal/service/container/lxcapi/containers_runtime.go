@@ -3,16 +3,12 @@ package lxcapi
 import (
 	"bufio"
 	"context"
-	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/moby/moby/api/types/container"
@@ -142,121 +138,4 @@ func handleStats(w http.ResponseWriter, name string) {
 			SystemUsage: 1,
 		},
 	})
-}
-
-var (
-	execMu  sync.Mutex
-	execIDs = map[string]execSpec{}
-	execSeq = 0
-)
-
-type execSpec struct {
-	name string
-	cmd  []string
-	tty  bool
-}
-
-func handleExecCreate(w http.ResponseWriter, r *http.Request, name string) {
-	var body struct {
-		Cmd []string `json:"Cmd"`
-		Tty bool     `json:"Tty"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeDockerError(w, http.StatusBadRequest, `exec 请求体非法`)
-		return
-	}
-	execMu.Lock()
-	execSeq++
-	id := fmt.Sprintf(`lxc-exec-%d-%d`, time.Now().UnixNano(), execSeq)
-	execIDs[id] = execSpec{name: name, cmd: body.Cmd, tty: body.Tty}
-	execMu.Unlock()
-	writeJSON(w, http.StatusCreated, map[string]string{`Id`: id})
-}
-
-func handleExecSub(w http.ResponseWriter, r *http.Request, rest string) {
-	parts := strings.SplitN(strings.Trim(rest, `/`), `/`, 2)
-	if len(parts) != 2 {
-		writeDockerError(w, http.StatusNotFound, `exec 路径非法`)
-		return
-	}
-	switch parts[1] {
-	case `start`:
-		handleExecStart(w, r, parts[0])
-	case `json`:
-		writeJSON(w, http.StatusOK, container.ExecInspectResponse{ContainerID: parts[0]})
-	case `resize`:
-		w.WriteHeader(http.StatusOK)
-	default:
-		writeDockerError(w, http.StatusNotFound, `未知 exec 操作`)
-	}
-}
-
-func handleExecStart(w http.ResponseWriter, r *http.Request, execID string) {
-	execMu.Lock()
-	spec, ok := execIDs[execID]
-	delete(execIDs, execID)
-	execMu.Unlock()
-	if !ok || spec.name == `` {
-		writeDockerError(w, http.StatusNotFound, `exec 实例不存在或已过期`)
-		return
-	}
-	name := spec.name
-	var body struct {
-		Detach bool     `json:"Detach"`
-		Tty    bool     `json:"Tty"`
-		Cmd    []string `json:"Cmd"`
-	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
-	cmd := body.Cmd
-	if len(cmd) == 0 {
-		cmd = spec.cmd
-	}
-	if len(cmd) == 0 {
-		cmd = []string{`sh`}
-	}
-	tty := body.Tty || spec.tty
-	args := append([]string{`-P`, lxcPath(), `-n`, name, `--`}, cmd...)
-	// #nosec G204 G702 -- exec.Command 直接调用固定 lxc-attach，不经过 shell。
-	c := exec.Command(`lxc-attach`, args...)
-	if body.Detach {
-		if err := c.Start(); err != nil {
-			writeDockerError(w, http.StatusInternalServerError, `启动 LXC exec 失败: `+err.Error())
-			return
-		}
-		_ = c.Process.Release()
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	hj, ok := w.(http.Hijacker)
-	if !ok {
-		writeDockerError(w, http.StatusInternalServerError, `当前连接不支持 Hijack`)
-		return
-	}
-	conn, _, err := hj.Hijack()
-	if err != nil {
-		return
-	}
-	defer func() { _ = conn.Close() }()
-	if tty {
-		c.Stdin, c.Stdout, c.Stderr = conn, conn, conn
-		if err := c.Start(); err != nil {
-			_, _ = conn.Write([]byte(err.Error()))
-			return
-		}
-		_ = c.Wait()
-		return
-	}
-	bw := newFrameWriter(conn)
-	stdout, _ := c.StdoutPipe()
-	stderr, _ := c.StderrPipe()
-	if err := c.Start(); err != nil {
-		_, _ = conn.Write([]byte(err.Error()))
-		return
-	}
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() { defer wg.Done(); _, _ = io.Copy(bw, stdout) }()
-	go func() { defer wg.Done(); _, _ = io.Copy(bw, stderr) }()
-	_ = c.Wait()
-	wg.Wait()
 }

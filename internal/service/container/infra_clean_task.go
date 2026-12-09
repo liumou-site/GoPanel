@@ -50,11 +50,23 @@ func (s *Service) resolveCleanInfra(ids []string) []CleanInfraItem {
 	items := make([]CleanInfraItem, 0, len(ids))
 	for _, id := range ids {
 		id = strings.TrimSpace(id)
-		if id == `` || seen[id] {
+		if id == `` {
 			continue
 		}
-		seen[id] = true
-		items = append(items, CleanInfraItem{ID: id, Name: id, SizeBytes: -1})
+		endpoint := ``
+		// 聚合列表提交的标识形如「端点::资源标识」；纯标识（旧前端）保持默认引擎。
+		if idx := strings.LastIndex(id, `::`); idx > 0 {
+			endpoint, id = id[:idx], strings.TrimSpace(id[idx+2:])
+		}
+		if id == `` {
+			continue
+		}
+		key := endpoint + `::` + id
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		items = append(items, CleanInfraItem{ID: id, Name: id, Endpoint: endpoint, SizeBytes: -1})
 	}
 	return items
 }
@@ -111,7 +123,7 @@ func (tc *infraCleanScope) deleteAll(ctx context.Context, r *tasksvc.Runner) err
 		r.Logf(`（%d/%d）删除%s %s`, i+1, total, cleanKindLabel(tc.kind), it.Name)
 		// 引擎侧动作也进任务记录（容器 / 网络 / 卷各自的删除端点）
 		r.Command(infraRemoveCommand(tc.kind, it.ID))
-		if err := tc.svc.RemoveInfra(tc.kind, it.ID); err != nil {
+		if err := tc.svc.RemoveInfraAt(it.Endpoint, tc.kind, it.ID); err != nil {
 			tc.failed++
 			r.Logf(`⚠ 删除失败 %s：%s`, it.Name, err.Error())
 			continue

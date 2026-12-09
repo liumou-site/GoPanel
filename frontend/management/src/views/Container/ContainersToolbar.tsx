@@ -12,7 +12,7 @@ import { reportError } from "@/utils/error";
 import { downloadBlob } from "@/utils/format";
 import { exportAllDockerContainers } from "@/api/container";
 import CleanInfraModal from "./CleanInfraModals";
-import { useEngineFilterOptions } from "./engineFilterOptions";
+import EngineFilterSelect from "./EngineFilterSelect";
 
 /** 容器状态选项（docker state 语义） */
 const CONTAINER_STATES = [
@@ -73,7 +73,6 @@ export default function ContainersToolbar({
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
-  const engineOptions = useEngineFilterOptions();
 
   const handleExportAll = async () => {
     setExporting(true);
@@ -107,12 +106,7 @@ export default function ContainersToolbar({
         allowClear
         options={CONTAINER_STATES}
       />
-      <Select
-        value={engine || ""}
-        onChange={onEngineChange}
-        style={{ width: 140 }}
-        options={engineOptions}
-      />
+      <EngineFilterSelect value={engine} onChange={onEngineChange} />
       <Button onClick={onSearch}>查询</Button>
       <Button onClick={onToggleAll}>
         {showAll ? "仅显示运行中" : "显示全部"}

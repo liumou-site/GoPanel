@@ -8,6 +8,7 @@ import { gatewayForSubnet } from "@/utils/netSubnet";
 import { parseKVText } from "./kvText";
 import { SubnetFields } from "./NetworkSubnetFields";
 import { useDaemonIPv6 } from "./useDaemonIPv6";
+import EngineTargetSelect from "./EngineTargetSelect";
 
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
@@ -27,6 +28,7 @@ interface FormValues {
   ipv6_gateway?: string;
   options_text?: string;
   labels_text?: string;
+  endpoint?: string;
 }
 
 const DRIVER_OPTIONS = [
@@ -87,6 +89,7 @@ export default function NetworkCreateModal({
         ipv6_gateway: v.ipv6_gateway,
         options: parseKVText(v.options_text),
         labels: parseKVText(v.labels_text),
+        endpoint: v.endpoint,
       };
       const res = await createDockerNetwork(input);
       message.success(`网络 ${res.name} 已创建`);
@@ -144,6 +147,13 @@ export default function NetworkCreateModal({
             ]}
           >
             <Input placeholder="例如 app-net" maxLength={128} allowClear />
+          </Form.Item>
+          <Form.Item
+            name="endpoint"
+            label="目标引擎"
+            extra="留空表示当前默认引擎"
+          >
+            <EngineTargetSelect open={open} />
           </Form.Item>
           <Form.Item name="driver" label="驱动">
             <Select options={DRIVER_OPTIONS} />

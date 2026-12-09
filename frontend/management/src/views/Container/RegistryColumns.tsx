@@ -57,6 +57,25 @@ export function buildRegistryColumns({
         ),
     },
     {
+      title: "绑定引擎",
+      dataIndex: "engines",
+      width: 180,
+      render: (engines: string[] | undefined) =>
+        engines?.length ? (
+          <Space size={2} wrap>
+            {engines.map((endpoint) => (
+              <Tooltip key={endpoint} title={endpoint}>
+                <Tag>{endpoint.split("/").slice(-1)[0] || endpoint}</Tag>
+              </Tooltip>
+            ))}
+          </Space>
+        ) : (
+          <Tooltip title="凭据只对当前默认引擎生效">
+            <Tag>仅默认引擎</Tag>
+          </Tooltip>
+        ),
+    },
+    {
       title: "访问状态",
       dataIndex: "network_status",
       width: 120,

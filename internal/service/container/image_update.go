@@ -102,7 +102,7 @@ func (s *Service) CheckImagesUpdateAt(endpoint string, ids []string) ([]ImageUpd
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			auth, aerr := s.registryAuthForImage(tg.tag)
+			auth, aerr := s.registryAuthForImageAt(engineTarget.Endpoint, tg.tag)
 			if aerr != nil {
 				results[i] = ImageUpdateCheck{ID: tg.id, Ref: tg.tag, Reason: aerr.Error(), Engine: engineTarget.Kind, Owner: engineTarget.Owner, Endpoint: engineTarget.Endpoint}
 				return
@@ -151,7 +151,7 @@ func (s *Service) CheckImageRefUpdateContext(ctx context.Context, ref string) (I
 		return ImageUpdateCheck{}, err
 	}
 	defer func() { _ = cli.Close() }()
-	auth, err := s.registryAuthForImage(ref)
+	auth, err := s.registryAuthForImageAt(``, ref)
 	if err != nil {
 		return ImageUpdateCheck{}, err
 	}

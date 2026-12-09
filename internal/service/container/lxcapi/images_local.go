@@ -169,6 +169,6 @@ func bareLocalImage(root localImageRootSpec, path, name string, info os.FileInfo
 		ID: `local/` + root.Key + `/` + name, Name: `lxc/local:` + name,
 		Dist: `local`, Release: name, Arch: `rootfs`, Variant: `default`,
 		Source: `local`, Storage: root.Label, File: filepath.Base(path),
-		Size: info.Size(), Created: info.ModTime().Unix(), archive: path,
+		Path: path, Size: info.Size(), Created: info.ModTime().Unix(), archive: path,
 	}
 }

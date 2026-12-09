@@ -6,8 +6,11 @@ import {
   ReloadOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
+import EngineFilterSelect from "./EngineFilterSelect";
 
 interface Props {
+  engine?: string;
+  onEngineChange?: (value: string) => void;
   keyword: string; /** 搜索框当前值（必填） */
   onKeywordChange: (value: string) => void; /** 搜索框变更回调（必填） */
   driver?: string; /** 驱动筛选值（可选） */
@@ -20,6 +23,8 @@ interface Props {
 }
 
 export default function NetworkToolbar({
+  engine,
+  onEngineChange,
   keyword,
   onKeywordChange,
   driver,
@@ -41,6 +46,7 @@ export default function NetworkToolbar({
         allowClear
         style={{ width: 240 }}
       />
+      <EngineFilterSelect value={engine} onChange={onEngineChange} />
       <Select
         placeholder="驱动"
         value={driver}

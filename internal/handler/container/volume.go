@@ -30,7 +30,7 @@ func (h *Handler) VolumeCreate(c *gin.Context) {
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
-	res, err := h.svc.CreateVolume(&req)
+	res, err := h.svc.CreateVolumeAt(c.Query(`endpoint`), &req)
 	if err != nil {
 		infraError(c, err, "创建卷")
 		return

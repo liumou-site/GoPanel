@@ -28,29 +28,44 @@ type PullImageOptions struct {
 	Variant string `json:"variant,omitempty"`
 	// Mirror 完整镜像站地址（https://host/path）；空时用默认山东大学镜像。
 	Mirror string `json:"mirror,omitempty"`
+	// Logf 过程输出通道（任务模式指向任务日志）；不序列化。
+	Logf func(format string, args ...any) `json:"-"`
 }
 
 type lxcIndexEntry struct {
 	Dist, Release, Arch, Variant, Build, URL string
 }
 
-// PullImage 下载镜像索引并填充 LXC 本地缓存，返回缓存镜像条目。
-func PullImage(ctx context.Context, opt PullImageOptions) (ImageEntry, error) {
+// NormalizePullImageOptions 校验收敛拉取参数：检查 dist/release/arch/variant
+// 合法性并补默认 variant，供任务创建前预检与 PullImage 共用。
+func NormalizePullImageOptions(opt PullImageOptions) (PullImageOptions, error) {
 	for _, part := range []string{opt.Dist, opt.Release, opt.Arch} {
 		if !validImagePart(part) {
-			return ImageEntry{}, fmt.Errorf(`镜像参数非法（仅字母数字 . _ -）: %q`, part)
+			return PullImageOptions{}, fmt.Errorf(`镜像参数非法（仅字母数字 . _ -）: %q`, part)
 		}
 	}
 	if opt.Variant == `` {
 		opt.Variant = `default`
 	}
 	if !validImagePart(opt.Variant) {
-		return ImageEntry{}, fmt.Errorf(`variant 非法: %q`, opt.Variant)
+		return PullImageOptions{}, fmt.Errorf(`variant 非法: %q`, opt.Variant)
 	}
+	return opt, nil
+}
+
+// PullImage 下载镜像索引并填充 LXC 本地缓存，返回缓存镜像条目。
+func PullImage(ctx context.Context, opt PullImageOptions) (ImageEntry, error) {
+	norm, err := NormalizePullImageOptions(opt)
+	if err != nil {
+		return ImageEntry{}, err
+	}
+	opt = norm
+	p := pullLogger{ctx: ctx, logf: opt.Logf}
 	mirror, server, err := normalizePullMirror(opt.Mirror)
 	if err != nil {
 		return ImageEntry{}, err
 	}
+	p.log(`解析镜像站：%s`, mirror)
 	index, err := fetchIndex(ctx, mirror)
 	if err != nil {
 		return ImageEntry{}, err
@@ -59,6 +74,7 @@ func PullImage(ctx context.Context, opt PullImageOptions) (ImageEntry, error) {
 	if !ok {
 		return ImageEntry{}, fmt.Errorf(`镜像站没有匹配的镜像: %s %s %s %s`, opt.Dist, opt.Release, opt.Arch, opt.Variant)
 	}
+	p.log(`匹配镜像 %s %s %s %s（构建 %s）`, opt.Dist, opt.Release, opt.Arch, opt.Variant, item.Build)
 
 	final := remoteImageDir(opt.Dist, opt.Release, opt.Arch, opt.Variant)
 	tmp := final + `.tmp-` + strconv.FormatInt(time.Now().UnixNano(), 10)
@@ -67,18 +83,38 @@ func PullImage(ctx context.Context, opt PullImageOptions) (ImageEntry, error) {
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 
-	rootfsURL := mirror + `/` + strings.TrimPrefix(item.URL, `/`) + `/rootfs.tar.xz`
-	metaURL := mirror + `/` + strings.TrimPrefix(item.URL, `/`) + `/meta.tar.xz`
-	if err := downloadToFile(ctx, rootfsURL, filepath.Join(tmp, `rootfs.tar.xz`)); err != nil {
-		return ImageEntry{}, fmt.Errorf(`下载 rootfs 失败: %w`, err)
-	}
-	if err := downloadToFile(ctx, metaURL, filepath.Join(tmp, `meta.tar.xz`)); err != nil {
-		return ImageEntry{}, fmt.Errorf(`下载镜像元数据失败: %w`, err)
-	}
-	if err := extractMetaArchive(ctx, filepath.Join(tmp, `meta.tar.xz`), tmp); err != nil {
+	baseURL := mirror + `/` + strings.TrimPrefix(item.URL, `/`)
+	sums, err := fetchSHA256SUMS(ctx, mirror, item.URL)
+	if err != nil {
 		return ImageEntry{}, err
 	}
-	_ = os.Remove(filepath.Join(tmp, `meta.tar.xz`))
+	if sums == nil {
+		p.log(`⚠ 镜像站未提供 SHA256SUMS，跳过完整性校验`)
+	} else {
+		p.log(`已获取 SHA256SUMS（%d 项），下载后逐项校验`, len(sums))
+	}
+
+	rootfsURL := baseURL + `/rootfs.tar.xz`
+	metaURL := baseURL + `/meta.tar.xz`
+	rootfsPath := filepath.Join(tmp, `rootfs.tar.xz`)
+	metaPath := filepath.Join(tmp, `meta.tar.xz`)
+	if err := downloadToFile(p, rootfsURL, rootfsPath); err != nil {
+		return ImageEntry{}, fmt.Errorf(`下载 rootfs 失败: %w`, err)
+	}
+	if err := verifyDownloaded(p, rootfsPath, sums); err != nil {
+		return ImageEntry{}, fmt.Errorf(`rootfs 完整性校验失败: %w`, err)
+	}
+	if err := downloadToFile(p, metaURL, metaPath); err != nil {
+		return ImageEntry{}, fmt.Errorf(`下载镜像元数据失败: %w`, err)
+	}
+	if err := verifyDownloaded(p, metaPath, sums); err != nil {
+		return ImageEntry{}, fmt.Errorf(`镜像元数据完整性校验失败: %w`, err)
+	}
+	p.log(`解包镜像元数据…`)
+	if err := extractMetaArchive(ctx, metaPath, tmp); err != nil {
+		return ImageEntry{}, err
+	}
+	_ = os.Remove(metaPath)
 	// #nosec G306 -- 缓存元数据仅面板进程可读，0640 保留组读权限。
 	if err := os.WriteFile(filepath.Join(tmp, `build_id`), []byte(item.Build), 0o640); err != nil {
 		return ImageEntry{}, fmt.Errorf(`写入镜像版本失败: %w`, err)
@@ -95,6 +131,7 @@ func PullImage(ctx context.Context, opt PullImageOptions) (ImageEntry, error) {
 	if err := os.Rename(tmp, final); err != nil {
 		return ImageEntry{}, fmt.Errorf(`写入镜像缓存失败: %w`, err)
 	}
+	p.log(`✔ 拉取完成，镜像已写入缓存 %s`, final)
 	return readRemoteImage(opt.Dist, opt.Release, opt.Arch, opt.Variant)
 }
 
@@ -122,7 +159,7 @@ func normalizePullMirror(raw string) (string, string, error) {
 }
 
 func fetchIndex(ctx context.Context, mirror string) ([]lxcIndexEntry, error) {
-	client := &http.Client{Timeout: 20 * time.Minute}
+	client := pullHTTPClient()
 	var lastErr error
 	for _, suffix := range []string{`/meta/1.0/index-system.7`, `/meta/1.0/index-system`} {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, mirror+suffix, nil)
@@ -176,32 +213,6 @@ func findIndexEntry(items []lxcIndexEntry, opt PullImageOptions) (lxcIndexEntry,
 		}
 	}
 	return lxcIndexEntry{}, false
-}
-
-func downloadToFile(ctx context.Context, rawURL, dst string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set(`User-Agent`, `lxc/5.0.2 compat:7`)
-	resp, err := (&http.Client{Timeout: 20 * time.Minute}).Do(req)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf(`HTTP %d: %s`, resp.StatusCode, rawURL)
-	}
-	// #nosec G304 -- dst 由缓存目录和固定文件名组成，不接受任意用户路径。
-	f, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	if _, err = io.Copy(f, resp.Body); err != nil {
-		_ = f.Close()
-		return err
-	}
-	return f.Close()
 }
 
 func extractMetaArchive(ctx context.Context, archive, dst string) error {

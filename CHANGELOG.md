@@ -1,5 +1,29 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-12-09 容器资源按引擎归属：仓库绑定、网络/卷聚合与镜像同步
+
+1. 镜像仓库新增「绑定引擎」多选（endpoint 维度，可绑定多个 Docker 兼容引擎）：凭据只对绑定引擎生效，未绑定时仅默认引擎生效；网络探测一次、登录校验逐引擎执行并聚合成单状态，失败信息列出各引擎原因。拉取、更新检测与手动拉取链路均按目标端点注入凭据；Kiri 跳转放行按本次拉取的引擎判断，不再误用默认引擎。
+2. 网络与卷列表聚合本机全部 Docker 兼容引擎，每条带引擎 / 所属用户 / 端点归属并支持按引擎筛选；详情回填归属，创建 / 删除 / 接入 / 断开 / 更新 / 清理全部按行端点路由，避免多引擎同名资源互相串台。
+3. 镜像页新增跨引擎「同步」：仅存在多个 Docker 兼容引擎时显示（行内 + 多选批量），单选目标引擎后创建后台任务；源端 `ImageSave` 经 `io.Pipe` 直接喂给目标端 `ImageLoad`，不经仓库、不落盘。无标签镜像禁用；目标同名 tag 覆盖并在弹窗与任务日志提示悬空风险。
+4. 前端抽出 `EngineFilterSelect`、`EngineBindSelect`、`useDockerCompatibleEngines` 等共用组件；镜像页拆分弹窗与同步面板以满足行数门禁。
+5. 验证：`go build ./...`、`go vet ./...`、`go test ./...`、管理端 `typecheck` / `lint` / `format:check` 通过；新增绑定仓储、按引擎凭据匹配、双引擎聚合与 save/load 路由单测。
+
+### 2026-12-09 面板默认自定义网络按引擎分网段（Docker 172.1 / Kiri 172.2 / Podman 172.3）
+
+1. `gopanel-net` 的网段改为运行期按当前引擎解析：Docker `172.1.0.0/16`、Kiri `172.2.0.0/16`、Podman `172.3.0.0/16`（未知引擎与 nerdctl 适配桥回落到 Docker 段）。三个引擎各占一段，避免同一台机器上引擎之间互相冲突，同时避开 Docker 给自定义网络自动分配的 `172.17`-`172.31` 与应用作者常用的 `172.30`。
+2. 官方应用描述里的 `[[networks]]` 不再写死 `subnet` / `gateway`，只声明网络名与 `external`；切换引擎后已同步的描述无需重写，创建网络时取当前引擎的网段与网关。
+3. 存量 `gopanel-net` 若仍是面板写过的旧网段（`10.99.0.0/16`、`172.30.0.0/16` 或其它引擎的段），安装 / 升级前自动删除并按当前引擎重建；网络仍被容器占用时本次沿用旧网段并在任务日志提示，不阻断安装。用户自建的其它网段不删不改。
+4. 文档同步更新 `docs/store/spec.md`、`docs/store/contributing.md`、`docs/store/README.md`；新增引擎映射、旧网段识别与幂等补写单测。
+5. 验证：`go build ./...`、`go vet ./internal/service/store/`、`go test ./internal/service/store/` 通过。
+
+### 2026-12-09 LXC 镜像拉取改为后台任务，容器页与仪表盘重构
+
+1. LXC 模板镜像拉取由同步 HTTP 请求改为后台任务：新增任务类型 `lxc` 与操作 `lxc_image_pull`，接口立即返回 `task_id`，索引解析、下载进度、解包与写缓存的输出经任务中心实时展示；同一镜像已有拉取任务时返回 409 防重入。
+2. 拉取链路补齐 SHA256SUMS 校验（rootfs / meta 校验和不匹配拒绝写缓存）与 HTTPS→HTTP 降级拦截；下载与进度输出从 `images_pull.go` 拆出，新增容器镜像元数据（`.gopanel-image`）用于列表 / 详情展示来源镜像，老容器逐级回退。
+3. 新增 LXC 容器 exec 适配（hijack 升级、PTY resize、非 TTY 多路复用帧）；TTY 用例在宿主机没有 `/dev/ptmx` 时自动跳过，不把环境缺失当成失败。
+4. 管理端容器页拆分为 `ContainersTab` + `ContainersTabModals` + `useContainerTabState`，LXC 镜像弹窗改为任务轮询；仪表盘主机资源卡片支持一张卡并排多个表盘（如内存 + 交换分区）；任务类型标签新增「LXC 容器」。
+5. 验证：`go build ./...`、`go vet ./...`、`go test ./...` 通过；模块版本号同步为 backend `0.13.5`、management `0.14.4`、statistics `0.2.43`。
+
 ### 2026-12-08 应用商店新增原生安装包（deb / rpm）部署类型
 
 1. 商店新增第三部署形态 `type = "package"`：`[package]` 的 `types` 必须显式声明（仅 rpm / deb），并为每种声明的格式提供 `deb_url` / `rpm_url`；安装按声明顺序选本机首个可用包管理器（dpkg / rpm），执行 `dpkg -i` / `rpm -Uvh` 本地安装，服务由安装包自带 systemd 单元管理，面板不写 unit、不注入 .env。

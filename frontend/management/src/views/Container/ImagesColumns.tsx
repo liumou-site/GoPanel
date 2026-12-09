@@ -52,10 +52,13 @@ export function ImagesColumns(opts: {
   onRemove: (r: DockerImageItem) => void;
   onUpdate: (r: DockerImageItem) => void;
   onExport: (r: DockerImageItem) => void;
+  onSync?: (r: DockerImageItem) => void;
+  canSync?: boolean;
   /** 更新检测结果（endpoint + 镜像 ID → 检测条目，未检测时缺省） */
   updates?: Record<string, DockerImageUpdateCheck>;
 }): ColumnsType<DockerImageItem> {
-  const { onView, onRemove, onUpdate, onExport, updates } = opts;
+  const { onView, onRemove, onUpdate, onExport, onSync, canSync, updates } =
+    opts;
   return [
     {
       title: "标签",
@@ -119,7 +122,7 @@ export function ImagesColumns(opts: {
     {
       title: "操作",
       key: "actions",
-      width: 225,
+      width: 300,
       render: (_, r) => (
         <>
           <Tooltip title="后台导出为 tar；完成后可在任务中心下载，默认保留 24 小时">
@@ -143,6 +146,26 @@ export function ImagesColumns(opts: {
               更新
             </Button>
           </Tooltip>
+          {onSync && (
+            <Tooltip
+              title={
+                !canSync
+                  ? "需要存在多个 Docker 兼容引擎"
+                  : r.tags?.length
+                    ? "导出并加载到其它 Docker 兼容引擎（后台任务）"
+                    : "无标签镜像不支持同步"
+              }
+            >
+              <Button
+                size="small"
+                disabled={!canSync || !r.tags?.length}
+                onClick={() => onSync(r)}
+                style={{ marginLeft: 8 }}
+              >
+                同步
+              </Button>
+            </Tooltip>
+          )}
           <Popconfirm title="确认删除该镜像？" onConfirm={() => onRemove(r)}>
             <Button size="small" danger style={{ marginLeft: 8 }}>
               删除

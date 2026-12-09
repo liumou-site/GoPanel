@@ -6,6 +6,7 @@ import type {
   DockerImageCleanItem,
   DockerInfraCleanItem,
   DockerInfraCleanKind,
+  DockerInfraCleanListResult,
 } from "@/types/container/response";
 
 /**
@@ -35,14 +36,19 @@ export function cleanDockerImages(ids: string[], mode?: "untagged" | "unused") {
 }
 
 /** 查询可清理网络 / 卷候选：kind 为 network（未使用网络）或 volume（未使用卷） */
-export function getDockerInfraCleanCandidates(
+export async function getDockerInfraCleanCandidates(
   kind: DockerInfraCleanKind,
+  engine?: string,
 ): Promise<DockerInfraCleanItem[]> {
-  return request<DockerInfraCleanItem[]>({
+  // 网络 / 卷的后端响应已改为聚合形状 {items, degraded}；容器仍是数组。
+  const res = await request<
+    DockerInfraCleanListResult | DockerInfraCleanItem[]
+  >({
     url: "/manager/container/infra_clean",
     method: "GET",
-    params: { kind },
+    params: { kind, engine },
   });
+  return Array.isArray(res) ? res : (res.items ?? []);
 }
 
 /**

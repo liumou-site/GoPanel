@@ -6,8 +6,11 @@ import {
   ReloadOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
+import EngineFilterSelect from "./EngineFilterSelect";
 
 interface Props {
+  engine?: string;
+  onEngineChange?: (value: string) => void;
   keyword: string; /** 搜索框当前值（必填） */
   onKeywordChange: (value: string) => void; /** 搜索框变更回调（必填） */
   onSearch: () => void; /** 提交搜索回调（必填） */
@@ -17,6 +20,8 @@ interface Props {
 }
 
 export default function VolumeToolbar({
+  engine,
+  onEngineChange,
   keyword,
   onKeywordChange,
   onSearch,
@@ -35,6 +40,7 @@ export default function VolumeToolbar({
         allowClear
         style={{ width: 240 }}
       />
+      <EngineFilterSelect value={engine} onChange={onEngineChange} />
       <Button onClick={onSearch}>查询</Button>
       <Button icon={<ReloadOutlined />} onClick={onRefresh}>
         刷新

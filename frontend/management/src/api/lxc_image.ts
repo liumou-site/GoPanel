@@ -66,9 +66,9 @@ export function syncLXCImageIndex(mirror?: string) {
   });
 }
 
-/** 从镜像站拉取 LXC 镜像到本地缓存 */
+/** 从镜像站拉取 LXC 镜像（创建后台任务，过程输出见任务日志） */
 export function pullLXCImage(data: LXCPullImageOptions) {
-  return request<LXCImageEntry>({
+  return request<{ task_id: string }>({
     url: "/manager/container/lxc_image_pull",
     method: "POST",
     data,

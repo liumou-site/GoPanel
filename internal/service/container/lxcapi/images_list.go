@@ -70,7 +70,7 @@ func readRemoteImage(dist, release, arch, variant string) (ImageEntry, error) {
 		ID:   strings.Join([]string{dist, release, arch, variant}, `/`),
 		Name: `lxc/` + dist + `:` + release, Dist: dist, Release: release,
 		Arch: arch, Variant: variant, Source: `remote`, Build: build,
-		Server: server, Size: info.Size(), Created: created,
+		Server: server, Path: rootfs, Size: info.Size(), Created: created,
 	}, nil
 }
 
@@ -124,18 +124,24 @@ func readLocalImage(name string) (ImageEntry, error) {
 		return ImageEntry{}, err
 	}
 	archive := filepath.Join(dir, filepath.Base(meta.Archive))
-	if _, err := os.Stat(archive); err != nil {
+	info, err := os.Stat(archive)
+	if err != nil {
 		return ImageEntry{}, err
 	}
 	file := filepath.Base(meta.Original)
 	if file == `` {
 		file = filepath.Base(archive)
 	}
+	size := meta.Size
+	// 老的 meta.json 可能没记大小，以实际归档文件为准，避免列表显示「-」。
+	if size <= 0 {
+		size = info.Size()
+	}
 	return ImageEntry{
 		ID: `local/` + name, Name: `lxc/local:` + name, Dist: `local`,
 		Release: name, Arch: `rootfs`, Variant: `default`, Source: `local`,
-		Storage: localManagedLabel, File: file,
-		Size: meta.Size, Created: meta.Created, archive: archive,
+		Storage: localManagedLabel, File: file, Path: archive,
+		Size: size, Created: meta.Created, archive: archive,
 	}, nil
 }
 

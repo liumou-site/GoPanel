@@ -9,11 +9,12 @@
 //   - 用户从商店拉下来的描述存在本地库里，规范变了不会自己重写；标记 official
 //     让面板认得出「这条是上一版面板补的」，升级时替换——手写声明永远不会被覆盖。
 //
-// 网段选 10.99.0.0/16：Docker 给默认 bridge / compose 网络优先分配
-// 172.17-172.31 与 192.168 段，落在 10.99 可避开这些自动分配；同时不占用
-// 应用作者常用的 172.30（NNIPMS 等应用会自行声明该网段）。实际创建时若
-// 宿主机已占用该网段，运行期会回退到 Docker 自动分配（见
-// store_network_official_runtime.go），不阻断安装。
+// 网段按引擎分开，统一落在 172 段：同一台宿主机可能同时运行 Docker / Kiri /
+// Podman，三个引擎的默认网络各占一段才不会互相冲突；172.1-172.3 也避开了
+// Docker 给自定义网络自动分配的 172.17-172.31，以及应用作者常用的 172.30。
+// 网段在运行期按当前引擎解析（见 store_network_official_runtime.go），描述里
+// 只写网络名，切引擎后不需要重写已同步的描述。实际创建时若宿主机已占用该
+// 网段，运行期会回退到引擎自动分配，不阻断安装。
 package service
 
 import (
@@ -21,26 +22,64 @@ import (
 	"fmt"
 	"strings"
 
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
+
 	"github.com/pelletier/go-toml/v2"
 )
 
 // 官方商店应用默认自定义网络的取值
 const (
-	OfficialStoreNetworkName    = `gopanel-net`
-	OfficialStoreNetworkSubnet  = `10.99.0.0/16`
-	OfficialStoreNetworkGateway = `10.99.0.1`
-	// officialStoreNetworkLegacySubnet 早期面板补写过的网段：与 172.30 应用
-	// 自定义网络冲突，已迁移到 10.99；同步旧描述时仍要认出并替换，避免同一条
-	// 默认网络被追加两次。
-	officialStoreNetworkLegacySubnet = `172.30.0.0/16`
+	OfficialStoreNetworkName = `gopanel-net`
+
+	// 各引擎下的固定网段与网关：Docker 172.1、Kiri 172.2、Podman 172.3。
+	officialStoreNetworkDockerSubnet  = `172.1.0.0/16`
+	officialStoreNetworkDockerGateway = `172.1.0.1`
+	officialStoreNetworkKiriSubnet    = `172.2.0.0/16`
+	officialStoreNetworkKiriGateway   = `172.2.0.1`
+	officialStoreNetworkPodmanSubnet  = `172.3.0.0/16`
+	officialStoreNetworkPodmanGateway = `172.3.0.1`
+
+	// officialStoreNetworkLegacySubnet 上一版面板补写过的 10.99 网段。
+	officialStoreNetworkLegacySubnet = `10.99.0.0/16`
+	// officialStoreNetworkOldestSubnet 更早一版面板补写过的 172.30 网段
+	// （与应用作者常用的 172.30 冲突，已迁移）；同步旧描述时仍要认出并替换，
+	// 避免同一条默认网络被追加两次。
+	officialStoreNetworkOldestSubnet = `172.30.0.0/16`
 )
+
+// officialStoreNetworkRange 返回当前引擎下 gopanel-net 的固定网段与网关。
+// 未指定引擎或无法识别（nerdctl 适配桥等）时按 Docker 处理，保证总有确定的
+// 172 段可用。
+func officialStoreNetworkRange(kind string) (subnet, gateway string) {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case settingsdata.KindKiri:
+		return officialStoreNetworkKiriSubnet, officialStoreNetworkKiriGateway
+	case settingsdata.KindPodman:
+		return officialStoreNetworkPodmanSubnet, officialStoreNetworkPodmanGateway
+	default:
+		return officialStoreNetworkDockerSubnet, officialStoreNetworkDockerGateway
+	}
+}
+
+// isOfficialStoreNetworkSubnet 判断子网是否为面板给 gopanel-net 写过的取值
+// （各引擎现值与两个历史网段）；其它子网视为用户自建，不删不改。
+func isOfficialStoreNetworkSubnet(subnet string) bool {
+	switch subnet {
+	case officialStoreNetworkDockerSubnet, officialStoreNetworkKiriSubnet,
+		officialStoreNetworkPodmanSubnet, officialStoreNetworkLegacySubnet,
+		officialStoreNetworkOldestSubnet:
+		return true
+	}
+	return false
+}
 
 // officialStoreNetworkNote 在应用描述里说明这条声明的来历（用户可见，
 // 免得以后有人对着一段「凭空出现」的 [[networks]] 猜了半天）
 const officialStoreNetworkNote = `# ── 面板补写的默认自定义网络（规范：商店应用默认使用 gopanel 自定义网络）──
-# 网络名 gopanel-net / 子网 10.99.0.0/16：` + "`docker network ls`" + ` 里可直接认出，
-# 网段避开 Docker 默认分配池与应用作者常用的 172.30；网段被占用时面板会
-# 自动改用 Docker 空闲地址池，安装不受影响。
+# 网络名 gopanel-net，网段按引擎固定：Docker 172.1.0.0/16、Kiri 172.2.0.0/16、
+# Podman 172.3.0.0/16；三段错开避免同一台机器上的引擎互相冲突，也不占用
+# Docker 自动分配的 172.17-172.31 与应用作者常用的 172.30。
+# 网段被宿主机占用时面板会改用引擎空闲地址池，安装不受影响。
 # 应用作者在自己的描述里声明了 [[networks]] 时以作者的为准，面板不会覆盖。`
 
 // applyOfficialStoreNetwork 为官方商店应用的 TOML 描述补写默认自定义网络。
@@ -59,10 +98,10 @@ func applyOfficialStoreNetwork(raw []byte, official bool) []byte {
 		return raw
 	}
 	nets, _ := doc[`networks`].([]any)
+	// 不写死网段：gopanel-net 的网段按当前引擎解析（Docker 172.1 / Kiri 172.2 /
+	// Podman 172.3），描述里只声明网络名，切引擎后无需重写已同步的描述。
 	net := map[string]any{
 		`name`:     OfficialStoreNetworkName,
-		`subnet`:   OfficialStoreNetworkSubnet,
-		`gateway`:  OfficialStoreNetworkGateway,
 		`external`: true,
 		`official`: true,
 	}
@@ -99,14 +138,14 @@ func isOfficialNetworkEntry(entry map[string]any) bool {
 	if flag, ok := entry[`official`].(bool); ok && flag {
 		return true
 	}
-	// 老描述（补写机制上线前）没有 official 标记，按名字与子网认：
-	// 这个组合只有面板自己会写，认错也不会伤到应用作者的声明
+	// 老描述（补写机制上线前）没有 official 标记，按名字 + 面板写过的子网认：
+	// 只有这个组合才可能是面板自己写的，用户自建的 gopanel-net 不在此列。
 	name, _ := entry[`name`].(string)
+	if strings.TrimSpace(name) != OfficialStoreNetworkName {
+		return false
+	}
 	subnet, _ := entry[`subnet`].(string)
-	name = strings.TrimSpace(name)
-	subnet = strings.TrimSpace(subnet)
-	return name == OfficialStoreNetworkName &&
-		(subnet == OfficialStoreNetworkSubnet || subnet == officialStoreNetworkLegacySubnet)
+	return isOfficialStoreNetworkSubnet(strings.TrimSpace(subnet))
 }
 
 // renderOfficialStoreTOML 把描述文档编码回 TOML，并把说明注释插在 networks 段前。
@@ -135,5 +174,6 @@ func renderOfficialStoreTOML(doc map[string]any, note string) []byte {
 
 // officialStoreNetworkNoteOf 生成网络声明的可读说明（同步日志用）。
 func officialStoreNetworkNoteOf() string {
-	return fmt.Sprintf(`%s（%s）`, OfficialStoreNetworkName, OfficialStoreNetworkSubnet)
+	subnet, _ := officialStoreNetworkRange(storeOfficialNetworkKind())
+	return fmt.Sprintf(`%s（%s，按当前引擎）`, OfficialStoreNetworkName, subnet)
 }

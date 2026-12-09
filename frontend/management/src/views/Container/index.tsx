@@ -172,6 +172,7 @@ export default function ManagerDocker() {
                 canCreate={canCreate}
                 canExport={canExport}
                 canClean={canClean}
+                defaultEngine={runtime?.kind || ""}
               />
             ),
           },
@@ -183,7 +184,12 @@ export default function ManagerDocker() {
                 {
                   key: "images",
                   label: "镜像",
-                  children: <ImagesTab key={`images-${engineRevision}`} />,
+                  children: (
+                    <ImagesTab
+                      key={`images-${engineRevision}`}
+                      defaultEngine={runtime?.kind || ""}
+                    />
+                  ),
                 },
                 {
                   key: "registry",

@@ -35,6 +35,8 @@ export interface DockerRegistryItem {
   created: number;
   /** 更新时间（Unix 秒） */
   updated: number;
+  /** 绑定的 Docker 兼容引擎端点；空数组表示仅默认引擎 */
+  engines: string[];
 }
 
 /** 镜像仓库分页列表 */
@@ -59,11 +61,15 @@ export interface DockerRegistryInput {
   username?: string;
   /** 密码；新增时 auth 启用必填，编辑留空表示保持不变 */
   password?: string;
+  /** 绑定的 Docker 兼容引擎端点；留空表示仅默认引擎 */
+  engines?: string[];
 }
 
 /** 连接测试入参：编辑场景带 id，密码留空时后端复用已保存凭据 */
 export interface DockerRegistryTestInput extends DockerRegistryInput {
   id?: number;
+  /** 只测试指定引擎端点；留空测试表单绑定的全部引擎 */
+  endpoint?: string;
 }
 
 /** 未保存仓库配置的连接测试结果 */

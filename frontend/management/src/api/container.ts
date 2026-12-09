@@ -18,10 +18,13 @@ import type {
   DockerContainerSize,
   DockerImageImportResult,
   DockerImageItem,
+  DockerImageSyncResult,
   DockerImageUpdateCheck,
   DockerNetworkItem,
+  DockerNetworkListResult,
   DockerTerminalTicket,
   DockerVolumeItem,
+  DockerVolumeListResult,
 } from "@/types/container/response";
 
 /** 引擎概览与配置导出分别在 container_info / container_export（本文件原样转出，导入路径不变） */
@@ -150,11 +153,34 @@ export function checkDockerImageUpdates(id?: string, endpoint?: string) {
  * 手动拉取镜像（创建后台任务，返回 task_id 供弹窗 / 任务中心轮询）。
  * 按引用拉取，本地有没有都行；配置了镜像站时经其加速，拉完自动改回正式引用。
  */
-export function pullDockerImage(image: string, mirror?: string) {
+export function pullDockerImage(
+  image: string,
+  mirror?: string,
+  endpoint?: string,
+) {
   return request<{ task_id: string }>({
     url: "/manager/container/image_pull",
     method: "POST",
-    params: { image, mirror: mirror || undefined },
+    params: { image, mirror: mirror || undefined, endpoint },
+  });
+}
+
+/**
+ * 同步镜像到其它 Docker 兼容引擎（源端 save → 目标端 load 后台任务）。
+ */
+export function syncDockerImages(input: {
+  images: string[];
+  fromEndpoint: string;
+  toEndpoint: string;
+}): Promise<DockerImageSyncResult> {
+  return request<DockerImageSyncResult>({
+    url: "/manager/container/image_sync",
+    method: "POST",
+    data: {
+      images: input.images,
+      from_endpoint: input.fromEndpoint,
+      to_endpoint: input.toEndpoint,
+    },
   });
 }
 
@@ -179,38 +205,48 @@ export function updateDockerImage(id: string, endpoint?: string) {
   });
 }
 
-export function getDockerNetworks(endpoint?: string) {
-  return request<DockerNetworkItem[]>({
+/** 网络列表：兼容旧的 endpoint 字符串入参；后端聚合多引擎后返回 items + degraded */
+export async function getDockerNetworks(
+  query?: string | { endpoint?: string; engine?: string },
+): Promise<DockerNetworkItem[]> {
+  const params = typeof query === "string" ? { endpoint: query } : query;
+  const res = await request<DockerNetworkListResult | DockerNetworkItem[]>({
     url: "/manager/container/networks",
     method: "GET",
-    params: endpoint ? { endpoint } : undefined,
+    params,
   });
+  return Array.isArray(res) ? res : (res.items ?? []);
 }
 
 /** 卷列表（含占用空间与引用容器数，后端需调用 system df，超时放宽） */
-export function getDockerVolumes() {
-  return request<DockerVolumeItem[]>({
+export async function getDockerVolumes(query?: {
+  endpoint?: string;
+  engine?: string;
+}): Promise<DockerVolumeItem[]> {
+  const res = await request<DockerVolumeListResult | DockerVolumeItem[]>({
     url: "/manager/container/volumes",
     method: "GET",
+    params: query,
     timeout: 60000,
   });
+  return Array.isArray(res) ? res : (res.items ?? []);
 }
 
 /** 网络详情（列表点击名称后展开详情抽屉） */
-export function getDockerNetworkDetail(id: string) {
+export function getDockerNetworkDetail(id: string, endpoint?: string) {
   return request<DockerNetworkDetail>({
     url: "/manager/container/network_detail",
     method: "GET",
-    params: { id },
+    params: { id, endpoint },
   });
 }
 
 /** 卷详情（含用量与正在使用该卷的容器，后端需调用 system df，超时放宽） */
-export function getDockerVolumeDetail(name: string) {
+export function getDockerVolumeDetail(name: string, endpoint?: string) {
   return request<DockerVolumeDetail>({
     url: "/manager/container/volume_detail",
     method: "GET",
-    params: { name },
+    params: { name, endpoint },
     timeout: 60000,
   });
 }

@@ -19,11 +19,11 @@ export function createDockerNetwork(input: DockerNetworkCreateInput) {
 }
 
 /** 删除网络（被容器占用时由引擎拒绝） */
-export function removeDockerNetwork(id: string) {
+export function removeDockerNetwork(id: string, endpoint?: string) {
   return request<void>({
     url: "/manager/container/network_remove",
     method: "POST",
-    params: { id },
+    params: { id, endpoint },
   });
 }
 
@@ -31,11 +31,12 @@ export function removeDockerNetwork(id: string) {
 export function connectDockerNetwork(
   id: string,
   input: DockerNetworkConnectInput,
+  endpoint?: string,
 ) {
   return request<void>({
     url: "/manager/container/network_connect",
     method: "POST",
-    params: { id },
+    params: { id, endpoint },
     data: input,
   });
 }
@@ -45,11 +46,12 @@ export function disconnectDockerNetwork(
   id: string,
   container: string,
   force = false,
+  endpoint?: string,
 ) {
   return request<void>({
     url: "/manager/container/network_disconnect",
     method: "POST",
-    params: { id, container, force },
+    params: { id, container, force, endpoint },
   });
 }
 
@@ -57,11 +59,12 @@ export function disconnectDockerNetwork(
 export function updateDockerNetwork(
   id: string,
   input: DockerNetworkUpdateInput,
+  endpoint?: string,
 ) {
   return request<DockerNetworkUpdateResult>({
     url: "/manager/container/network_update",
     method: "POST",
-    params: { id },
+    params: { id, endpoint },
     data: input,
   });
 }

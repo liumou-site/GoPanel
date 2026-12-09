@@ -84,6 +84,10 @@ export default function VolumeDetailDrawer({
             <Descriptions.Item label="名称" span={2}>
               <Text copyable>{detail.name}</Text>
             </Descriptions.Item>
+            <Descriptions.Item label="归属引擎" span={2}>
+              {detail.engine || "docker"}
+              {detail.endpoint ? ` · ${detail.endpoint}` : ""}
+            </Descriptions.Item>
             <Descriptions.Item label="驱动">
               {detail.driver || "-"}
             </Descriptions.Item>

@@ -5,6 +5,7 @@ import { createDockerVolume } from "@/api/container_volume";
 import type { DockerVolumeCreateInput } from "@/types/container/volume";
 import { reportError } from "@/utils/error";
 import { parseKVText } from "./kvText";
+import EngineTargetSelect from "./EngineTargetSelect";
 
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
@@ -17,6 +18,7 @@ interface FormValues {
   driver?: string;
   options_text?: string;
   labels_text?: string;
+  endpoint?: string;
 }
 
 /** 常见卷驱动（其余可手填，需宿主机已安装对应插件） */
@@ -44,6 +46,7 @@ export default function VolumeCreateModal({
         driver: v.driver?.trim() || undefined,
         options: parseKVText(v.options_text),
         labels: parseKVText(v.labels_text),
+        endpoint: v.endpoint,
       };
       const res = await createDockerVolume(input);
       message.success(`卷 ${res.name} 已创建`);
@@ -84,6 +87,13 @@ export default function VolumeCreateModal({
           ]}
         >
           <Input placeholder="例如 app_data" maxLength={255} allowClear />
+        </Form.Item>
+        <Form.Item
+          name="endpoint"
+          label="目标引擎"
+          extra="留空表示当前默认引擎"
+        >
+          <EngineTargetSelect open={open} />
         </Form.Item>
         <Form.Item
           name="driver"

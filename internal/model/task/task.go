@@ -72,6 +72,8 @@ const (
 	TypeBackup = `backup`
 	// TypeDesktop 宿主机远程桌面（一键快捷配置等）
 	TypeDesktop = `desktop`
+	// TypeLXC LXC 容器管理（模板镜像拉取等）
+	TypeLXC = `lxc`
 )
 
 // 任务操作（operate）
@@ -92,6 +94,8 @@ const (
 	OperateImageUpdate = `image_update`
 	// OperateImagePull 手动拉取镜像（按引用拉取，本地有没有都行）
 	OperateImagePull = `image_pull`
+	// OperateImageSync 镜像跨引擎同步（源引擎 save → 目标引擎 load）
+	OperateImageSync = `image_sync`
 	// OperateServiceInstall 宿主机服务在线安装
 	OperateServiceInstall = `service_install`
 	// OperateContainerCreate 创建容器（镜像检查/拉取 + 创建 + 启动）
@@ -118,6 +122,8 @@ const (
 	OperateDesktopSetup = `desktop_setup`
 	// OperateTimeSyncTest NTP 服务器连通性测试（后台查询，结果见任务摘要）
 	OperateTimeSyncTest = `time_sync_test`
+	// OperateLXCImagePull 拉取 LXC 模板镜像（下载 rootfs 与元数据到 LXC 缓存）
+	OperateLXCImagePull = `lxc_image_pull`
 )
 
 // InstallTaskRunning 安装任务进行中的状态值（安装记录 status 字段）：

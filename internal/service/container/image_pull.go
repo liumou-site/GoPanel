@@ -56,12 +56,13 @@ func (s *Service) pullViaMirror(ctx context.Context, cli *client.Client, image s
 // pullViaMirrorParams 一次拉取的入参（镜像源覆盖见 mirrorOverrideDirect
 // 上方的取值说明）。
 type pullViaMirrorParams struct {
-	ctx    context.Context
-	cli    *client.Client
-	image  string
-	runner *tasksvc.Runner
-	mirror string            // 本次拉取的镜像源覆盖：空=跟随系统设置 / none=直连 / URL
-	auth   *registryAuthInfo // 匹配到的仓库凭据；由 pullViaMirrorP 解析，调用方可留空
+	ctx      context.Context
+	cli      *client.Client
+	image    string
+	runner   *tasksvc.Runner
+	mirror   string            // 本次拉取的镜像源覆盖：空=跟随系统设置 / none=直连 / URL
+	endpoint string            // 目标引擎端点；留空时取 cli 实际连接的端点
+	auth     *registryAuthInfo // 匹配到的仓库凭据；由 pullViaMirrorP 解析，调用方可留空
 }
 
 // pullViaMirrorP 同 pullViaMirror，但允许本次拉取覆盖镜像源：拉取按钮的
@@ -73,11 +74,16 @@ type pullViaMirrorParams struct {
 // 指定了地址）仍然只走该站点，尊重明确选择。
 func (s *Service) pullViaMirrorP(p pullViaMirrorParams) (retErr error) {
 	requested := strings.TrimSpace(p.mirror)
+	// 凭据必须按真正执行拉取的引擎匹配：绑定引擎的仓库只对绑定端点生效，
+	// 未绑定的只对默认引擎生效。cli.DaemonHost 是本次拉取的权威端点。
+	if strings.TrimSpace(p.endpoint) == `` {
+		p.endpoint = strings.TrimSpace(p.cli.DaemonHost())
+	}
 	// 先按镜像 host 找面板托管的仓库凭据，并在真正拉取前调用 daemon
 	// /auth 做一次登录校验；Docker daemon 不持久化 /auth 结果，随后
 	// ImagePull 仍要带同一份 X-Registry-Auth（见 registry_auth.go）。
 	if p.auth == nil {
-		auth, err := s.registryAuthForImage(p.image)
+		auth, err := s.registryAuthForImageAt(p.endpoint, p.image)
 		if err != nil {
 			return err
 		}

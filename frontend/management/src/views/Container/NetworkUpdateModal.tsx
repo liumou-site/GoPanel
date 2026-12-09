@@ -115,7 +115,11 @@ export default function NetworkUpdateModal({
     };
     setSubmitting(true);
     try {
-      const res = await updateDockerNetwork(detail?.id ?? "", payload);
+      const res = await updateDockerNetwork(
+        detail?.id ?? "",
+        payload,
+        detail?.endpoint,
+      );
       message.success(
         res.changed
           ? `网络 ${res.name} 已更新（已重建，请重新接入容器）`

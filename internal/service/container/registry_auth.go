@@ -19,10 +19,7 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
 	registryrepo "cnb.cool/liumou178/GoPanel/internal/repository/registry"
-	"cnb.cool/liumou178/GoPanel/internal/secret"
 
-	authconfig "github.com/moby/moby/api/pkg/authconfig"
-	registrytypes "github.com/moby/moby/api/types/registry"
 	"github.com/moby/moby/client"
 	"go.uber.org/zap"
 )
@@ -39,62 +36,42 @@ type registryAuthInfo struct {
 	registryID uint   // 仓库主键，便于排障关联
 }
 
-// registryAuthForImage 查询与镜像 host 匹配的仓库凭据。
+// registryAuthForImageAt 按目标引擎端点查询凭据。
 //
-// 未匹配、匿名仓库、密码未配置时返回 (nil, nil)；匹配到认证仓库但
-// 密码无法解密 / 用户名为空时返回错误，让拉取在发起前就给出可操作提示，
-// 而不是把问题留给引擎的 unauthorized。
-func (s *Service) registryAuthForImage(image string) (*registryAuthInfo, error) {
+// 未绑定任何引擎的仓库只对默认引擎生效；绑定了端点的仓库只对绑定引擎生效。
+// 端点为空时按默认引擎处理，兼容尚未传入端点的旧调用方。
+func (s *Service) registryAuthForImageAt(endpoint, image string) (*registryAuthInfo, error) {
+	resolved := strings.TrimSpace(endpoint)
+	if resolved == `` {
+		var err error
+		resolved, _, err = ResolveEndpoint()
+		if err != nil {
+			return nil, nil
+		}
+	}
 	rows, err := registryrepo.New().List(nil)
 	if err != nil {
-		// 数据库尚未就绪时不影响公共镜像拉取；私有镜像会由引擎报未授权，
-		// 把真正的数据库错误留给检测 / 设置页面展示。
 		return nil, nil
 	}
-	return registryAuthFromRows(image, rows)
-}
-
-// registryAuthFromRows 纯函数版本，便于单测覆盖 host 匹配与解密分支。
-func registryAuthFromRows(image string, rows []*registrydata.Registry) (*registryAuthInfo, error) {
-	host, ok := registryHostForImage(image)
-	if !ok {
-		return nil, nil
-	}
+	ids := make([]uint, 0, len(rows))
 	for _, m := range rows {
-		if m == nil || !m.Auth {
-			continue
-		}
-		if !registryHostMatches(m.URL, host) {
-			continue
-		}
-		if strings.TrimSpace(m.Username) == `` {
-			return nil, fmt.Errorf(`镜像仓库 %s 启用认证但用户名为空，请重新编辑保存`, m.URL)
-		}
-		password, derr := secret.Decrypt(m.Password, secret.ContextRegistryCredential)
-		if derr != nil || password == `` {
-			return nil, fmt.Errorf(`镜像仓库 %s 的密码缺失或解密失败，请重新编辑保存`, m.URL)
-		}
-		encoded, eerr := authconfig.Encode(registrytypes.AuthConfig{
-			Username:      m.Username,
-			Password:      password,
-			ServerAddress: m.URL,
-		})
-		if eerr != nil {
-			return nil, fmt.Errorf(`构造镜像仓库 %s 认证信息失败: %w`, m.URL, eerr)
-		}
-		return &registryAuthInfo{
-			encoded:    encoded,
-			server:     m.URL,
-			username:   m.Username,
-			password:   password,
-			registryID: m.Id,
-		}, nil
+		ids = append(ids, m.Id)
 	}
-	return nil, nil
+	bindings, err := registryrepo.NewEngineBind().ListByRegistryIDs(ids)
+	if err != nil {
+		return nil, nil
+	}
+	defaultEndpoint, _, err := ResolveEndpoint()
+	if err != nil {
+		defaultEndpoint = ``
+	}
+	return registryAuthFromRowsAt(registryAuthRowsParams{
+		image: image, endpoint: resolved, defaultEndpoint: defaultEndpoint,
+		rows: rows, bindings: bindings,
+	})
 }
 
-// registryHostForImage 从镜像引用中取 registry host；Docker Hub 省略写法
-// 统一归一到 docker.io，供仓库表匹配。
+// registryAuthRowsParams 按端点匹配凭据的入参。
 func registryHostForImage(image string) (string, bool) {
 	ref, ok := parseImageRef(strings.TrimSpace(image))
 	if !ok {

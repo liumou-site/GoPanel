@@ -31,6 +31,7 @@ func handleContainerList(w http.ResponseWriter, r *http.Request) {
 func summaryOf(name string) container.Summary {
 	_, running, paused, _ := containerState(name)
 	cfg := readContainerConfig(name)
+	imgName, imgID := imageInfo(name, cfg)
 	state := container.StateExited
 	if running {
 		state = container.StateRunning
@@ -46,8 +47,8 @@ func summaryOf(name string) container.Summary {
 	return container.Summary{
 		ID:      name,
 		Names:   []string{`/` + name},
-		Image:   cfg.imageName(),
-		ImageID: `lxc:` + cfg.imageName(),
+		Image:   imgName,
+		ImageID: imageIDText(imgName, imgID),
 		Created: created,
 		State:   state,
 		Status:  statusText(state),
@@ -114,19 +115,20 @@ func inspectOf(name string) container.InspectResponse {
 	if v := cfg.values[`lxc.init.cmd`]; v != `` {
 		env = append(env, `LXC_INIT_CMD=`+v)
 	}
+	imgName, imgID := imageInfo(name, cfg)
 	return container.InspectResponse{
 		ID:       name,
 		Created:  created.Format(time.RFC3339Nano),
 		Path:     `/sbin/init`,
 		State:    state,
-		Image:    `lxc:` + cfg.imageName(),
+		Image:    imageIDText(imgName, imgID),
 		Name:     `/` + name,
 		Driver:   `lxc`,
 		Platform: `linux`,
 		Mounts:   mountPoints(cfg),
 		Config: &container.Config{
 			Hostname: cfg.values[`lxc.uts.name`],
-			Image:    cfg.imageName(),
+			Image:    imgName,
 			Labels: map[string]string{
 				`lxc.name`:     name,
 				`lxc.template`: cfg.values[`lxc.template`],

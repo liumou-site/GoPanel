@@ -137,7 +137,8 @@ func (h *Handler) RegistryRemove(c *gin.Context) {
 // @Router /manager/container/registry_test [post]
 func (h *Handler) RegistryTest(c *gin.Context) {
 	in := &struct {
-		Id uint `json:"id"` // 编辑目标主键；新增时留空
+		Id       uint   `json:"id"`       // 编辑目标主键；新增时留空
+		Endpoint string `json:"endpoint"` // 只测试指定引擎；留空测试表单绑定的全部引擎
 		containersvc.RegistryInput
 	}{}
 	if err := c.ShouldBindJSON(in); err != nil {
@@ -145,7 +146,7 @@ func (h *Handler) RegistryTest(c *gin.Context) {
 		response.BadRequest(c, `参数错误`)
 		return
 	}
-	result, err := h.svc.TestRegistry(in.Id, &in.RegistryInput)
+	result, err := h.svc.TestRegistryAt(in.Id, &in.RegistryInput, in.Endpoint)
 	if err != nil {
 		registryRespondError(c, err, `测试`)
 		return
@@ -165,14 +166,15 @@ func (h *Handler) RegistryTest(c *gin.Context) {
 // @Router /manager/container/registry_check [post]
 func (h *Handler) RegistryCheck(c *gin.Context) {
 	in := &struct {
-		Id uint `json:"id"` // 仓库主键
+		Id       uint   `json:"id"`       // 仓库主键
+		Endpoint string `json:"endpoint"` // 只检测指定引擎；留空检测全部绑定引擎
 	}{}
 	if err := c.ShouldBindJSON(in); err != nil {
 		_ = c.Error(err)
 		response.BadRequest(c, `参数错误`)
 		return
 	}
-	item, err := h.svc.CheckRegistry(in.Id)
+	item, err := h.svc.CheckRegistryAt(in.Id, in.Endpoint)
 	if err != nil {
 		registryRespondError(c, err, `检测`)
 		return

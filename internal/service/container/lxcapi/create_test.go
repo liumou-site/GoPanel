@@ -32,6 +32,8 @@ func TestCreateOptionsValidate(t *testing.T) {
 		want string
 	}{
 		{`非法容器名`, CreateContainerOptions{Name: `bad name`, Hostname: `x`}, `容器名非法`},
+		{`容器名以符号开头`, CreateContainerOptions{Name: `-bad`, Hostname: `x`}, `容器名非法`},
+		{`容器名超长`, CreateContainerOptions{Name: strings.Repeat(`a`, 129), Hostname: `x`}, `容器名非法`},
 		{`非法主机名`, CreateContainerOptions{Name: `ok`, Hostname: `Bad_Host`}, `主机名`},
 		{`静态缺网关`, CreateContainerOptions{Name: `ok`, Hostname: `ok`,
 			Network: &NetworkOptions{Mode: NetModeStatic, IP: `10.0.0.5/24`}}, `必须同时填写`},

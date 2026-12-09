@@ -185,7 +185,7 @@ export default function RegistryTab() {
         loading={loading}
         columns={columns}
         dataSource={rows}
-        scroll={{ x: 1250 }}
+        scroll={{ x: 1430 }}
         pagination={{
           current: page,
           pageSize,

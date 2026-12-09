@@ -225,17 +225,6 @@ func readContainerConfig(name string) containerConfig {
 	return cfg
 }
 
-// imageName 从 config 中猜测一个可展示的“镜像/模板”名。
-func (c containerConfig) imageName() string {
-	if v := c.values[`lxc.image`]; v != `` {
-		return v
-	}
-	if v := c.values[`lxc.template`]; v != `` {
-		return v
-	}
-	return `lxc`
-}
-
 // memoryLimit 读取 cgroup 内存限制；LXC 的配置键随 cgroup 版本不同。
 func (c containerConfig) memoryLimit() int64 {
 	for _, key := range []string{`lxc.cgroup2.memory.max`, `lxc.cgroup.memory.limit_in_bytes`} {

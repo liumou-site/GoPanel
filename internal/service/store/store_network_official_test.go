@@ -25,8 +25,8 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 			t.Fatalf("应解析出 1 条网络声明: %+v", spec.Networks)
 		}
 		net := spec.Networks[0]
-		if net.Name != OfficialStoreNetworkName || net.Subnet != OfficialStoreNetworkSubnet {
-			t.Fatalf("网络取值不符: %+v", net)
+		if net.Name != OfficialStoreNetworkName || net.Subnet != `` {
+			t.Fatalf("网络取值不符（网段由运行期按引擎解析，描述里不写死）: %+v", net)
 		}
 		if !net.Official {
 			t.Fatalf("补写的声明应带 official 标记: %+v", net)
@@ -73,7 +73,7 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 
 	t.Run(`作者补了自定义网络时移除旧默认网络`, func(t *testing.T) {
 		mixed := base + "\n[[networks]]\nname = \"app-net\"\nsubnet = \"10.201.0.0/24\"\n" +
-			"\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"" + OfficialStoreNetworkSubnet + "\"\nofficial = true\n"
+			"\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"" + officialStoreNetworkDockerSubnet + "\"\nofficial = true\n"
 		patched := applyOfficialStoreNetwork([]byte(mixed), true)
 		spec, err := ParseStoreApp(patched)
 		if err != nil {
@@ -91,13 +91,13 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 		if err != nil {
 			t.Fatalf("解析失败: %v", err)
 		}
-		if len(spec.Networks) != 1 || spec.Networks[0].Subnet != OfficialStoreNetworkSubnet {
-			t.Fatalf("旧官方声明应被替换为新取值: %+v", spec.Networks)
+		if len(spec.Networks) != 1 || spec.Networks[0].Subnet != `` {
+			t.Fatalf("旧官方声明应被替换为不带固定网段的当前声明: %+v", spec.Networks)
 		}
 	})
 
 	t.Run(`按名字与子网认出早期无标记的声明`, func(t *testing.T) {
-		old := base + "\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"" + OfficialStoreNetworkSubnet + "\"\n"
+		old := base + "\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"" + officialStoreNetworkLegacySubnet + "\"\n"
 		patched := applyOfficialStoreNetwork([]byte(old), true)
 		spec, err := ParseStoreApp(patched)
 		if err != nil {
@@ -109,14 +109,29 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 	})
 
 	t.Run(`认出旧网段的早期声明并替换`, func(t *testing.T) {
-		old := base + "\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"" + officialStoreNetworkLegacySubnet + "\"\n"
+		old := base + "\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"" + officialStoreNetworkOldestSubnet + "\"\n"
 		patched := applyOfficialStoreNetwork([]byte(old), true)
 		spec, err := ParseStoreApp(patched)
 		if err != nil {
 			t.Fatalf("解析失败: %v", err)
 		}
-		if len(spec.Networks) != 1 || spec.Networks[0].Subnet != OfficialStoreNetworkSubnet {
+		if len(spec.Networks) != 1 || spec.Networks[0].Subnet != `` {
 			t.Fatalf("旧网段声明应被替换: %+v", spec.Networks)
+		}
+	})
+
+	t.Run(`用户自建的同名网络不被当成官方声明`, func(t *testing.T) {
+		// 没有 official 标记、子网也不是面板写过的取值：作者自己的 gopanel-net，
+		// 补写时不能被删掉或改写。
+		custom := base + "\n[[networks]]\nname = \"gopanel-net\"\nsubnet = \"10.201.0.0/24\"\n"
+		patched := applyOfficialStoreNetwork([]byte(custom), true)
+		spec, err := ParseStoreApp(patched)
+		if err != nil {
+			t.Fatalf("解析失败: %v", err)
+		}
+		if len(spec.Networks) != 1 || spec.Networks[0].Subnet != `10.201.0.0/24` ||
+			spec.Networks[0].Official {
+			t.Fatalf("作者自建网络应原样保留: %+v", spec.Networks)
 		}
 	})
 
@@ -143,4 +158,48 @@ func TestApplyOfficialStoreNetwork(t *testing.T) {
 			t.Fatalf("原有字段丢失:\n%s", patched)
 		}
 	})
+}
+
+// TestOfficialStoreNetworkRange 按引擎分配网段：Docker 172.1、Kiri 172.2、
+// Podman 172.3，未知引擎回落到 Docker 段。
+func TestOfficialStoreNetworkRange(t *testing.T) {
+	cases := []struct {
+		name    string
+		kind    string
+		subnet  string
+		gateway string
+	}{
+		{name: `docker`, kind: `docker`, subnet: `172.1.0.0/16`, gateway: `172.1.0.1`},
+		{name: `kiri`, kind: `kiri`, subnet: `172.2.0.0/16`, gateway: `172.2.0.1`},
+		{name: `podman`, kind: `podman`, subnet: `172.3.0.0/16`, gateway: `172.3.0.1`},
+		{name: `大小写与空白`, kind: ` Kiri `, subnet: `172.2.0.0/16`, gateway: `172.2.0.1`},
+		{name: `未知引擎按 docker`, kind: `nerdctl`, subnet: `172.1.0.0/16`, gateway: `172.1.0.1`},
+		{name: `空引擎按 docker`, kind: ``, subnet: `172.1.0.0/16`, gateway: `172.1.0.1`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			subnet, gateway := officialStoreNetworkRange(tc.kind)
+			if subnet != tc.subnet || gateway != tc.gateway {
+				t.Fatalf("引擎 %q 应为 %s / %s，实际 %s / %s",
+					tc.kind, tc.subnet, tc.gateway, subnet, gateway)
+			}
+		})
+	}
+}
+
+// TestIsOfficialStoreNetworkSubnet 只有面板写过的子网参与迁移，其它视为用户自建。
+func TestIsOfficialStoreNetworkSubnet(t *testing.T) {
+	for _, subnet := range []string{
+		`172.1.0.0/16`, `172.2.0.0/16`, `172.3.0.0/16`,
+		`10.99.0.0/16`, `172.30.0.0/16`,
+	} {
+		if !isOfficialStoreNetworkSubnet(subnet) {
+			t.Fatalf("%s 应为面板写过的网段", subnet)
+		}
+	}
+	for _, subnet := range []string{``, `172.17.0.0/16`, `10.201.0.0/24`} {
+		if isOfficialStoreNetworkSubnet(subnet) {
+			t.Fatalf("%s 不应被当成面板网段", subnet)
+		}
+	}
 }

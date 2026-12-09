@@ -1,7 +1,18 @@
-/** LXC 专属镜像页：镜像加速 + 缓存 / 本地镜像列表 + 拉取 / 上传 / 创建容器。 */
-import { Button, Popconfirm, Space, Table, Tag, Tooltip, message } from "antd";
+/** LXC 专属镜像页：镜像加速 + 本地镜像列表（默认视图）+ 拉取 / 上传 / 创建容器；在线镜像索引点击弹出。 */
+import {
+  Button,
+  Modal,
+  Popconfirm,
+  Space,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+  message,
+} from "antd";
 import {
   CloudDownloadOutlined,
+  CloudServerOutlined,
   CloudUploadOutlined,
   PlusOutlined,
   ReloadOutlined,
@@ -14,12 +25,14 @@ import type {
   LXCPullImageOptions,
 } from "@/types/container/lxc_image";
 import { reportError } from "@/utils/error";
+import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import { useListPagination } from "./listPagination";
 import LXCMirrorCard from "./LXCMirrorCard";
 import { LXCIndexPanel } from "./LXCIndexPanel";
 import { LXCPullModal } from "./LXCImageModals";
 import { LXCCreateModal } from "./LXCCreateModal";
 import { LXCUploadModal } from "./LXCUploadModal";
+import TaskProgressModal from "./TaskProgressModal";
 
 const formatSize = (bytes: number) => {
   if (!bytes) return "-";
@@ -46,6 +59,8 @@ export default function LXCImagesTab({
   const [pullInitial, setPullInitial] = useState<LXCPullImageOptions | null>(
     null,
   );
+  // 在线镜像索引弹窗：默认只显示本地镜像列表，索引由用户主动点击弹出
+  const [indexOpen, setIndexOpen] = useState(false);
   const { resetPage, pagination } = useListPagination("个 LXC 镜像");
 
   const load = useCallback(async () => {
@@ -63,6 +78,9 @@ export default function LXCImagesTab({
       setLoading(false);
     }
   }, []);
+
+  // 拉取镜像的后台任务：进度弹窗轮询过程输出，关闭后刷新列表
+  const pullTask = useBackgroundTask(load);
 
   useEffect(() => {
     void load();
@@ -109,18 +127,34 @@ export default function LXCImagesTab({
         >
           上传本地镜像
         </Button>
+        <Button
+          icon={<CloudServerOutlined />}
+          onClick={() => setIndexOpen(true)}
+        >
+          在线镜像索引
+        </Button>
         <span className="text-secondary">
           远程镜像来自 LXC download 缓存；本地上传保存为 local/&lt;名称&gt;；
           PVE 模板缓存 / 自定义目录中的归档文件会直接列出
         </span>
       </Space>
-      <LXCIndexPanel
-        mirror={mirror?.mirror || ""}
-        onPull={(target) => {
-          setPullInitial(target);
-          setPullOpen(true);
-        }}
-      />
+      <Modal
+        open={indexOpen}
+        title="在线镜像索引"
+        width={1080}
+        footer={null}
+        destroyOnHidden
+        onCancel={() => setIndexOpen(false)}
+      >
+        <LXCIndexPanel
+          mirror={mirror?.mirror || ""}
+          onPull={(target) => {
+            setIndexOpen(false);
+            setPullInitial(target);
+            setPullOpen(true);
+          }}
+        />
+      </Modal>
       <Table<LXCImageEntry>
         rowKey="id"
         loading={loading}
@@ -142,6 +176,22 @@ export default function LXCImagesTab({
                 )}
               </Space>
             ),
+          },
+          {
+            title: "绝对路径",
+            dataIndex: "path",
+            width: 300,
+            render: (path: string, row) =>
+              path ? (
+                <Typography.Text
+                  copyable={{ text: path }}
+                  style={{ fontSize: 12 }}
+                >
+                  {path}
+                </Typography.Text>
+              ) : (
+                <span className="text-secondary">{row.file || "-"}</span>
+              ),
           },
           {
             title: "来源",
@@ -225,7 +275,12 @@ export default function LXCImagesTab({
           setPullOpen(false);
           setPullInitial(null);
         }}
-        onDone={() => void load()}
+        onTaskCreated={pullTask.open}
+      />
+      <TaskProgressModal
+        taskId={pullTask.task?.taskId ?? null}
+        title={pullTask.task?.title ?? ""}
+        onClose={pullTask.close}
       />
       <LXCUploadModal
         open={uploadOpen}

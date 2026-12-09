@@ -7,7 +7,11 @@ import (
 	"strings"
 
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
+	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
+
+// registryMaxEngines 单个仓库最多绑定的引擎数（防止表单误提交撑爆列表）。
+const registryMaxEngines = 16
 
 // validateRegistryInput 校验入参并原地归一化（地址剥离协议、名称去空白）。
 func validateRegistryInput(in *RegistryInput) error {
@@ -15,7 +19,38 @@ func validateRegistryInput(in *RegistryInput) error {
 	if in.Name == `` || len(in.Name) > 100 {
 		return fmt.Errorf(`%w: 名称不能为空且不超过 100 字符`, ErrRegistryInvalidInput)
 	}
+	engines, err := normalizeRegistryEngines(in.Engines)
+	if err != nil {
+		return err
+	}
+	in.Engines = engines
 	return normalizeRegistryEndpoint(in)
+}
+
+// normalizeRegistryEngines 归一化绑定的引擎端点：去空白、校验地址、去重、
+// 拒绝 LXC（不是 Docker 兼容引擎）。不校验在线状态，暂时离线的引擎也允许
+// 绑定，检测时再分别报告。
+func normalizeRegistryEngines(items []string) ([]string, error) {
+	out := make([]string, 0, len(items))
+	seen := make(map[string]bool, len(items))
+	for _, raw := range items {
+		item, err := containersettings.ValidateRuntimeEndpoint(raw)
+		if err != nil || item == `` {
+			return nil, fmt.Errorf(`%w: 绑定引擎地址不合法: %s`, ErrRegistryInvalidInput, strings.TrimSpace(raw))
+		}
+		kind := containersettings.DetectRuntimeKind(item)
+		if !IsDockerCompatibleKind(kind) {
+			return nil, fmt.Errorf(`%w: 引擎 %s 不是 Docker 兼容引擎`, ErrRegistryInvalidInput, item)
+		}
+		if !seen[item] {
+			seen[item] = true
+			out = append(out, item)
+		}
+		if len(out) > registryMaxEngines {
+			return nil, fmt.Errorf(`%w: 单个仓库最多绑定 %d 个引擎`, ErrRegistryInvalidInput, registryMaxEngines)
+		}
+	}
+	return out, nil
 }
 
 // normalizeRegistryEndpoint 归一化并校验仓库地址 / 协议 / 认证字段；

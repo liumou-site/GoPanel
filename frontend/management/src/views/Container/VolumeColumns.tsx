@@ -3,6 +3,7 @@ import { Button, Popconfirm, Space, Tag, Tooltip, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { DockerVolumeItem } from "@/types/container/response";
 import { detailTime, formatBytes, usageNumber } from "./detailShared";
+import { ownerLabel } from "./ContainersColumns";
 
 const { Text } = Typography;
 
@@ -87,6 +88,16 @@ export function VolumeColumns(opts: {
           >
             {v}
           </Button>
+        </Tooltip>
+      ),
+    },
+    {
+      title: "归属",
+      key: "engine",
+      width: 150,
+      render: (_, r) => (
+        <Tooltip title={r.endpoint}>
+          <Tag>{ownerLabel(r.engine, r.owner)}</Tag>
         </Tooltip>
       ),
     },

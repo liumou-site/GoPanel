@@ -157,11 +157,27 @@ func handleRename(w http.ResponseWriter, r *http.Request, name string) {
 	var body struct {
 		Name string `json:"name"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Name) == `` {
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeDockerError(w, http.StatusBadRequest, `新容器名不能为空`)
 		return
 	}
-	if _, err := runLXCTimeout(`copy`, 60*time.Second, `-n`, name, `-N`, body.Name, `-R`); err != nil {
+	newName := strings.TrimSpace(body.Name)
+	if newName == `` {
+		writeDockerError(w, http.StatusBadRequest, `新容器名不能为空`)
+		return
+	}
+	// 桥端点可被本机进程直调，名称合法性与服务层同规则校验（纵深防御）。
+	if !validContainerName(newName) {
+		writeDockerError(w, http.StatusBadRequest,
+			`新容器名不合法（字母数字开头，仅含字母数字 _ . -，最长 `+strconv.Itoa(containerNameMaxLen)+` 字符）`)
+		return
+	}
+	// 重名提前拦截，引擎报错不直观（与服务层 RenameContainer 行为一致）。
+	if exists, err := containerExists(newName); err == nil && exists {
+		writeDockerError(w, http.StatusConflict, `容器名 `+newName+` 已被占用`)
+		return
+	}
+	if _, err := runLXCTimeout(`copy`, 60*time.Second, `-n`, name, `-N`, newName, `-R`); err != nil {
 		writeDockerError(w, http.StatusInternalServerError, `重命名 LXC 容器失败: `+err.Error())
 		return
 	}

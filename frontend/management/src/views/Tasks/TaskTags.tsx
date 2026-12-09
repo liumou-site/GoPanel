@@ -26,6 +26,7 @@ export const TYPE_NAMES: Record<string, string> = {
   upgrade: "面板升级",
   certificate: "证书签发",
   docker: "容器管理",
+  lxc: "LXC 容器",
   data: "数据备份",
   backup: "备份中心",
 };

@@ -37,6 +37,17 @@ type CleanInfraItem struct {
 	Mountpoint string `json:"mountpoint,omitempty"` // 宿主机挂载点（仅卷）
 	Image      string `json:"image,omitempty"`      // 镜像（仅容器）
 	Status     string `json:"status,omitempty"`     // 容器状态（仅容器，exited / created / dead）
+
+	// 归属信息：聚合清理候选按行 endpoint 提交，删除时回到同一引擎。
+	Engine   string `json:"engine,omitempty"`
+	Owner    string `json:"owner,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
+}
+
+// CleanInfraListResult 聚合清理候选：degraded 为本轮不可达的引擎端点。
+type CleanInfraListResult struct {
+	Items    []CleanInfraItem `json:"items"`
+	Degraded []DegradedTarget `json:"degraded,omitempty"`
 }
 
 // InfraCleanResult 网络 / 卷批量清理结果。
@@ -64,12 +75,53 @@ func (s *Service) ListCleanInfra(kind string) ([]CleanInfraItem, error) {
 	return listCleanNetworks(ctx, cli)
 }
 
+// ListCleanInfraAggregated 聚合全部 Docker 兼容引擎的网络 / 卷清理候选。
+func (s *Service) ListCleanInfraAggregated(kind, engine string) ([]CleanInfraItem, []DegradedTarget, error) {
+	return aggregateInfraTargets(infraAggregateParams[CleanInfraItem]{svc: s, engine: engine, collect: listCleanInfraAtTarget(kind), mark: markCleanInfraTarget})
+}
+
+// listCleanInfraAtTarget 把清理候选查询适配成聚合器的单端点采集函数。
+func listCleanInfraAtTarget(kind string) func(EngineTarget) ([]CleanInfraItem, error) {
+	return func(target EngineTarget) ([]CleanInfraItem, error) {
+		ctx, cancel := withTimeout(queryTimeout)
+		defer cancel()
+		cli, err := target.client()
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = cli.Close() }()
+		if kind == CleanKindVolume {
+			return listCleanVolumes(ctx, cli)
+		}
+		if kind == CleanKindContainer {
+			return listCleanContainers(ctx, cli)
+		}
+		return listCleanNetworks(ctx, cli)
+	}
+}
+
+// markCleanInfraTarget 给清理候选打归属，供任务按行 endpoint 删除。
+func markCleanInfraTarget(item *CleanInfraItem, target EngineTarget) {
+	item.Engine = target.Kind
+	item.Owner = target.Owner
+	item.Endpoint = target.Endpoint
+}
+
 // RemoveInfra 删除单个网络 / 卷 / 停止容器（容器/网络按 ID，卷按名称）。
 // 容器不带 force：运行中 / 暂停中的容器由引擎拒绝，避免误删在用容器。
 func (s *Service) RemoveInfra(kind, id string) error {
+	return s.RemoveInfraAt(``, kind, id)
+}
+
+// RemoveInfraAt 在指定引擎端点上删除资源；endpoint 为空时使用默认引擎。
+func (s *Service) RemoveInfraAt(endpoint, kind, id string) error {
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return err
 	}

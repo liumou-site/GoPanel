@@ -5,14 +5,14 @@ import { pullLXCImage } from "@/api/lxc_image";
 import { reportError } from "@/utils/error";
 import type { LXCPullImageOptions } from "@/types/container/lxc_image";
 
-/** 从镜像站拉取镜像到 LXC 缓存 */
+/** 从镜像站拉取镜像到 LXC 缓存（后台任务，过程输出见任务进度弹窗） */
 export function LXCPullModal({
   open,
   mirror,
   allowCreate = true,
   initial,
   onClose,
-  onDone,
+  onTaskCreated,
 }: {
   open: boolean;
   mirror: string;
@@ -20,7 +20,8 @@ export function LXCPullModal({
   /** 从索引选择的行，用于预填发行版/版本/架构/变体 */
   initial?: LXCPullImageOptions | null;
   onClose: () => void;
-  onDone: () => void;
+  /** 拉取任务创建成功后回调（打开任务进度弹窗） */
+  onTaskCreated: (taskId: string, title: string) => void;
 }) {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
@@ -40,12 +41,14 @@ export function LXCPullModal({
     const values = await form.validateFields();
     setLoading(true);
     try {
-      const item = await pullLXCImage(values);
-      message.success(`镜像已缓存：${item.id}`);
-      onDone();
+      const { task_id } = await pullLXCImage(values);
+      onTaskCreated(
+        task_id,
+        `拉取 LXC 镜像：${values.dist} ${values.release} ${values.arch}`,
+      );
       onClose();
     } catch (err) {
-      message.error(reportError(err, "拉取 LXC 镜像失败"));
+      message.error(reportError(err, "创建 LXC 镜像拉取任务失败"));
     } finally {
       setLoading(false);
     }

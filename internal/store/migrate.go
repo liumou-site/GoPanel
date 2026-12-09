@@ -86,6 +86,8 @@ func migrateModels() []tabler {
 		// 节点性能时序样本（60 秒 × 7 天保留窗口，见 model/hostnode.Metric.go）
 		&hostnodedata.NodeMetric{},
 		&registrydata.Registry{},
+		// 镜像仓库与 Docker 兼容引擎的绑定（endpoint 维度）
+		&registrydata.RegistryEngine{},
 		// 容器主动出站隔离策略（规则在 DOCKER-USER，本表只存用户意图）
 		&containerdata.EgressPolicy{},
 		&bastiondata.Host{},

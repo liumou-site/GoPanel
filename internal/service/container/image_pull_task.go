@@ -34,9 +34,10 @@ const imageRefInvalidChars = " \t\r\n\"'\\`$&|;<>()[]{}!^*"
 
 // taskStepPullImageContext 手动拉取任务步骤间的共享数据。
 type taskStepPullImageContext struct {
-	svc    *Service
-	image  string
-	mirror string // 本次拉取的镜像源覆盖（空=跟随系统设置 / none=直连 / URL）
+	svc      *Service
+	image    string
+	mirror   string // 本次拉取的镜像源覆盖（空=跟随系统设置 / none=直连 / URL）
+	endpoint string // 目标引擎端点；留空时取默认引擎
 }
 
 // PullImageTask 创建「拉取镜像」后台任务并返回任务 ID（弹窗 / 任务中心轮询）。
@@ -45,6 +46,11 @@ type taskStepPullImageContext struct {
 // 入参先做纯校验：引用不能为空、不能超长、不能含非法字符 —— 这些在任务外
 // 拦掉，用户改了立刻知道原因，不用等任务起跑再失败。
 func (s *Service) PullImageTask(image, mirror string) (string, error) {
+	return s.PullImageTaskAt(``, image, mirror)
+}
+
+// PullImageTaskAt 在指定引擎端点上创建拉取任务；端点留空时使用默认引擎。
+func (s *Service) PullImageTaskAt(endpoint, image, mirror string) (string, error) {
 	image, err := normalizePullImageRef(image)
 	if err != nil {
 		return ``, err
@@ -53,12 +59,16 @@ func (s *Service) PullImageTask(image, mirror string) (string, error) {
 	if err != nil {
 		return ``, err
 	}
-	tc := &taskStepPullImageContext{svc: s, image: image, mirror: mirror}
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		return ``, err
+	}
+	tc := &taskStepPullImageContext{svc: s, image: image, mirror: mirror, endpoint: target.Endpoint}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
 		Type:         taskdata.TypeDocker,
 		Operate:      taskdata.OperateImagePull,
 		Name:         fmt.Sprintf(`拉取镜像 [%s]`, image),
-		ResourceUuid: image, // 同一引用防重复拉起
+		ResourceUuid: target.Endpoint + `#` + image, // 同引用不同引擎互不阻塞
 	}, tasksvc.Step{Name: `拉取镜像`, Fn: tc.stepPull})
 }
 
@@ -112,13 +122,18 @@ func normalizePullMirror(raw string) (string, error) {
 // stepPull 拉取镜像（逐层实时进度）。经镜像站拉取时的拼接与临时标签清理
 // 全在 pullViaMirror 内完成；本地已有该引用时 docker pull 自带增量。
 func (tc *taskStepPullImageContext) stepPull(ctx context.Context, r *tasksvc.Runner) error {
-	cli, err := tc.svc.Client()
+	target, err := resolveEngineTarget(tc.endpoint)
+	if err != nil {
+		return err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = cli.Close() }()
 	if err := tc.svc.pullViaMirrorP(pullViaMirrorParams{
 		ctx: ctx, cli: cli, image: tc.image, runner: r, mirror: tc.mirror,
+		endpoint: target.Endpoint,
 	}); err != nil {
 		// 拉取失败但本地已有该镜像：沿用本地镜像（与更新 / 编排口径一致）。
 		// 结论只陈述「本次拉取没成功、继续用本地这份」这个可核实的事实，

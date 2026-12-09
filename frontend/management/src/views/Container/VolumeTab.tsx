@@ -32,6 +32,7 @@ export default function VolumeTab() {
   // 搜索：keyword 是输入框实时值，applied 是点查询 / 回车后生效的值
   const [keyword, setKeyword] = useState("");
   const [applied, setApplied] = useState("");
+  const [engine, setEngine] = useState<string>();
   // 受控分页：antd 默认在总数较小时隐藏「每页条数」选择器（ISSUE #262）
   const { resetPage, pagination } = useListPagination("个卷");
 
@@ -50,13 +51,13 @@ export default function VolumeTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await getDockerVolumes());
+      setRows(await getDockerVolumes({ engine }));
     } catch (err) {
       message.error(reportError(err, "加载卷列表失败"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [engine]);
 
   // 清理候选直接取列表里已标「未使用」的卷：点清理不再重扫引擎（列表本来
   // 就是按容器挂载关系判定的，重扫只会多等一次且可能与列表状态打架）
@@ -72,6 +73,9 @@ export default function VolumeTab() {
           created: 0,
           size_bytes: r.size_bytes,
           mountpoint: r.mountpoint,
+          engine: r.engine,
+          owner: r.owner,
+          endpoint: r.endpoint,
         })),
     [rows],
   );
@@ -100,7 +104,7 @@ export default function VolumeTab() {
     setDetail(null);
     setDetailLoading(true);
     try {
-      setDetail(await getDockerVolumeDetail(r.name));
+      setDetail(await getDockerVolumeDetail(r.name, r.endpoint));
     } catch (err) {
       message.error(reportError(err, "加载卷详情失败"));
       setDetailOpen(false);
@@ -127,9 +131,10 @@ export default function VolumeTab() {
   /** 删除卷（使用中的卷由用户显式确认强制删除，数据会一并丢失） */
   const removeVolume = async (r: DockerVolumeItem, force: boolean) => {
     try {
-      await removeDockerVolume(r.name, force);
+      await removeDockerVolume(r.name, force, r.endpoint);
       message.success(`卷 ${r.name} 已删除`);
-      if (detail?.name === r.name) setDetailOpen(false);
+      if (detail?.name === r.name && detail?.endpoint === r.endpoint)
+        setDetailOpen(false);
       load();
     } catch (err) {
       message.error(reportError(err, "删除卷失败"));
@@ -140,6 +145,11 @@ export default function VolumeTab() {
     <div>
       <EngineScopeTip />
       <VolumeToolbar
+        engine={engine}
+        onEngineChange={(v) => {
+          setEngine(v);
+          resetPage();
+        }}
         keyword={keyword}
         onKeywordChange={setKeyword}
         onSearch={() => {
@@ -151,7 +161,7 @@ export default function VolumeTab() {
         onClean={() => setCleanOpen(true)}
       />
       <Table
-        rowKey="name"
+        rowKey={(r) => `${r.endpoint ?? ""}::${r.name}`}
         columns={VolumeColumns({ onView: showDetail, onRemove: removeVolume })}
         dataSource={visible}
         loading={loading}
