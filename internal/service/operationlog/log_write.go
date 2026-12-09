@@ -246,26 +246,6 @@ func (s *Service) build(e *Entry) *ngingdata.OperationLog {
 	return m
 }
 
-// resolveUsername 把鉴权上下文里的用户 ID 解析为用户名。
-//
-// 面板的会话 / 令牌都以用户名为 ID 签发（auth.SessionUserID），多数情况
-// 原样返回；解析失败（如 API Key 通道的标识）就保留原值，宁可记一个陌生
-// 标识，也不要丢掉这条审计记录。
-func (s *Service) resolveUsername(id string) string {
-	id = strings.TrimSpace(id)
-	if strings.Compare(id, ``) == 0 {
-		return ``
-	}
-	if s.users == nil {
-		return truncate(id, 60)
-	}
-	u, err := s.users.GetByUsername(id)
-	if err != nil || u == nil {
-		return truncate(id, 60)
-	}
-	return truncate(u.Username, 60)
-}
-
 // successFlag 状态码 → Y/N（2xx/3xx 视为成功，401/403/429 等一律记失败）。
 func successFlag(status int) string {
 	if status >= 200 && status < 400 {

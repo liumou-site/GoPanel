@@ -11,6 +11,7 @@
 package frontend
 
 import (
+	"io"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -90,9 +91,7 @@ func New(p Params) gin.HandlerFunc {
 		}
 
 		// 1) 尝试直接提供静态文件
-		if data, err := fs.ReadFile(assets, name); err == nil {
-			c.Header("Cache-Control", cachePolicyFor(name))
-			c.Data(http.StatusOK, contentType(name), data)
+		if serveAsset(c, assets, name, cachePolicyFor(name)) {
 			return
 		}
 
@@ -106,14 +105,41 @@ func New(p Params) gin.HandlerFunc {
 		}
 
 		// 3) 回退到 index.html（SPA 前端路由），同样不缓存
-		indexData, err := fs.ReadFile(assets, "index.html")
-		if err != nil {
+		if !serveAsset(c, assets, "index.html", cacheEntry) {
 			c.Status(http.StatusNotFound)
-			return
 		}
-		c.Header("Cache-Control", cacheEntry)
-		c.Data(http.StatusOK, "text/html; charset=utf-8", indexData)
 	}
+}
+
+// serveAsset 以流式方式输出产物文件（不把整文件读进内存）。
+//
+// 用 http.ServeContent 而不是 c.Data：它按 io.ReadSeeker 分块写出，
+// 并负责 Range / If-Modified-Since / HEAD——大体积 JS（单文件可到 500KB+）
+// 在高并发下不会形成「每请求一份 []byte」的内存峰值。
+// 目标不是常规文件（目录 / 自定义 FS）时退回读取整文件，保持行为一致。
+func serveAsset(c *gin.Context, assets fs.FS, name, cachePolicy string) bool {
+	file, err := assets.Open(name)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil || info.IsDir() {
+		return false
+	}
+	c.Header("Cache-Control", cachePolicy)
+	c.Header("Content-Type", contentType(name))
+	if seeker, ok := file.(io.ReadSeeker); ok {
+		http.ServeContent(c.Writer, c.Request, name, info.ModTime(), seeker)
+		return true
+	}
+	data, err := io.ReadAll(file)
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return true
+	}
+	c.Data(http.StatusOK, contentType(name), data)
+	return true
 }
 
 // cleanPath 把请求路径规范化为 FS 内相对路径（越界片段一律丢弃）。

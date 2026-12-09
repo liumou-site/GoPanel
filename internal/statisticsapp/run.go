@@ -84,6 +84,7 @@ func run(opts Options) int {
 			zap.String(`hint`, "检查配置文件语法与 db.type 取值（sqlite / mysql / mariadb / postgres），"+
 				"或改用环境变量 GOPANEL_DB_TYPE 等配置"),
 		)
+		logStartupEnv()
 		return 1
 	}
 	applyLogConfig(cfg.Log)
@@ -104,7 +105,8 @@ func run(opts Options) int {
 	db, err := store.Open(cfg.DB)
 	if err != nil {
 		logger.DBInitError(`连接数据库失败`, zap.String(`db`, cfg.DB.Summary()), zap.Error(err),
-			zap.String(`hint`, "sqlite 检查 GOPANEL_DB_DATABASE 所在目录是否可写；外部库检查 host / port / 网络与 GOPANEL_DB_RETRY"))
+			zap.String(`hint`, "sqlite 检查 GOPANEL_DB_DATABASE 所在目录是否可写；外部库检查 host / port / 库名 / 网络与 GOPANEL_DB_RETRY"))
+		logStartupEnv()
 		return 1
 	}
 	store.SetDefault(db)

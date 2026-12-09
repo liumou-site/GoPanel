@@ -3,15 +3,18 @@
  * 仅支持标题 / 列表 / 引用 / 粗体 / 行内代码 / 围栏代码块；
  * gopanel-cmd 围栏渲染为占位提示（命令由下方审批卡片展示，不暴露原始 JSON）。
  */
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 interface Props {
   text: string;
 }
 
-export default function MarkdownView({ text }: Props) {
+/** memo：历史消息内容不变时不重新解析 Markdown（流式回答只更新当前一条） */
+function MarkdownView({ text }: Props) {
   return <div className="ai-md">{renderBlocks(text)}</div>;
 }
+
+export default memo(MarkdownView);
 
 function renderBlocks(text: string): ReactNode[] {
   const blocks: ReactNode[] = [];

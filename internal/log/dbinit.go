@@ -14,7 +14,6 @@ package logger
 // 文件不可用时自动降级（明细仅主日志），绝不阻断启动。
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -53,13 +52,14 @@ func DBInitLogger() *zap.Logger {
 	}
 	p := dbInitLogPath()
 	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
-		fmt.Fprintln(os.Stderr, `logger: 创建日志目录 `+filepath.Dir(p)+` 失败（`+err.Error()+`），数据库初始化日志仅终端输出`)
+		noteLogChainIssue(`创建数据库初始化日志目录 ` + filepath.Dir(p) + ` 失败（` + err.Error() + `），专用日志仅终端输出`)
+		flushLogChainIssues(Logger)
 		return nil
 	}
 	// 覆盖语义：清空旧内容并丢弃可能残留的句柄，重新打开后再挂 logger
 	closeFileWriterTarget(p)
 	if err := os.Truncate(p, 0); err != nil && !os.IsNotExist(err) {
-		fmt.Fprintln(os.Stderr, `logger: 清空数据库初始化日志 `+p+` 失败（`+err.Error()+`），将在原文件后追加`)
+		noteLogChainIssue(`清空数据库初始化日志 ` + p + ` 失败（` + err.Error() + `），将在原文件后追加`)
 	}
 	target := openFileWriterTarget(p)
 	if target == nil {

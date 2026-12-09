@@ -37,6 +37,8 @@ func NewStatisticsSite(opts StatisticsSiteOptions) *gin.Engine {
 	e := gin.New()
 	e.Use(middleware.AccessLog(), middleware.PanicRecovery())
 	e.Use(middleware.SecureHeaders())
+	// 统计页是公网单包（含 ECharts），压缩是首屏体积的主要收益点
+	e.Use(middleware.Compress())
 	e.Use(requestid.Middleware())
 
 	site := statsSiteAssets(opts)

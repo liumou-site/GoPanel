@@ -52,6 +52,9 @@ func New(cfg *config.Config, opts ...Option) *Server {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	e := gin.New()
+	// multipart 解析的内存上限：超出部分落临时文件（默认 32MB，收紧以降低内存峰值）。
+	// 真正的请求体总量由 middleware.BodyLimit 兜底。
+	e.MaxMultipartMemory = 8 << 20
 	// 信任代理配置：默认不信任任何代理头——X-Forwarded-For 可被任意伪造，
 	// 若信任它则 IP 白名单与登录失败锁定都能被伪造头绕过，ClientIP 一律
 	// 取对端地址；反向代理部署时通过 GOPANEL_TRUSTED_PROXIES 指定可信
@@ -74,6 +77,10 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	e.Use(middleware.AccessLog(), middleware.PanicRecovery())
 	// 安全响应头（nosniff / 防框架 / HSTS 等）
 	e.Use(middleware.SecureHeaders())
+	// 请求体上限：JSON/表单 8MB，multipart 4GB（单文件上限仍由业务层约束）
+	e.Use(middleware.BodyLimit(middleware.DefaultJSONBodyLimit, middleware.DefaultMultipartBodyLimit))
+	// 响应压缩（gzip）：SPA 产物与 JSON 接口在远端访问时的主要带宽开销
+	e.Use(middleware.Compress())
 	// 请求追踪：每个请求透传或生成 X-Request-ID（响应头回传 + 注入标准信封 request_id）
 	e.Use(requestid.Middleware())
 	e.Use(middleware.ErrorLog())

@@ -93,6 +93,11 @@ export default function TaskProgress({
       }
     };
     const poll = async () => {
+      // 页面不可见时跳过本轮请求，但保留轮询链（回到前台后自动继续）
+      if (document.hidden) {
+        timer = setTimeout(poll, POLL_INTERVAL);
+        return;
+      }
       try {
         const detail = await getTaskDetail(taskId);
         if (stopped) {

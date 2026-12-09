@@ -26,6 +26,14 @@ import (
 // RateLimitPerMinute 单 IP 每分钟允许的上报次数（心跳约每小时一次，20 倍余量）。
 const RateLimitPerMinute = 30
 
+// maxReportBytes 单次上报请求体上限：上报内容是几十个字段的 JSON，
+// 64KB 已远超实际需要；公网无鉴权接口必须先挡住超大请求体。
+const maxReportBytes = 64 << 10
+
+// msgServiceUnavailable 公网接口的 5xx 文案：不回显内部错误（SQL / 文件路径），
+// 根因由 c.Error 挂进错误链，由访问日志记录。
+const msgServiceUnavailable = "统计服务暂不可用"
+
 // Handler 统计端路由处理器。
 type Handler struct {
 	svc *statsvc.Service // 统计业务服务
@@ -68,6 +76,8 @@ func (h *Handler) Report(c *gin.Context) {
 		return
 	}
 	req := &statdata.ReportRequest{}
+	// 请求体上限必须在解析前生效：否则超大 JSON 会先被读进内存再判定
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxReportBytes)
 	if err := c.ShouldBindJSON(req); err != nil {
 		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
@@ -96,7 +106,7 @@ func (h *Handler) Overview(c *gin.Context) {
 	data, err := h.svc.Overview()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, err.Error())
+		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
 	response.OK(c, data)
@@ -116,7 +126,7 @@ func (h *Handler) Versions(c *gin.Context) {
 	data, err := h.svc.PagedVersions(queryInt(c, `page`), queryInt(c, `page_size`))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, err.Error())
+		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
 	response.OK(c, data)
@@ -136,7 +146,7 @@ func (h *Handler) Archs(c *gin.Context) {
 	data, err := h.svc.PagedArchs(queryInt(c, `page`), queryInt(c, `page_size`))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, err.Error())
+		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
 	response.OK(c, data)
@@ -156,7 +166,7 @@ func (h *Handler) Apps(c *gin.Context) {
 	data, err := h.svc.PagedApps(queryInt(c, `page`), queryInt(c, `page_size`))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, err.Error())
+		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
 	response.OK(c, data)
@@ -176,7 +186,7 @@ func (h *Handler) AppCounts(c *gin.Context) {
 	data, err := h.svc.AppInstallCounts(idents)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, err.Error())
+		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
 	response.OK(c, data)
@@ -195,7 +205,7 @@ func (h *Handler) Trend(c *gin.Context) {
 	data, err := h.svc.Trend(queryInt(c, `days`))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, err.Error())
+		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
 	response.OK(c, data)

@@ -25,6 +25,7 @@ import (
 // 排障时确认「跑的是哪个版本、什么平台」只看首行即可。
 func logStartupConfig(cfg *config.Config) {
 	info := bootstrap.Snapshot()
+	logStatus := logger.Status()
 	logger.DBInit("服务启动自检",
 		zap.String("version", info.Version),
 		zap.String("package", info.Package),
@@ -38,7 +39,10 @@ func logStartupConfig(cfg *config.Config) {
 		zap.String("addr", fmt.Sprintf(":%d", cfg.Server.Port)),
 		zap.String("db", cfg.DB.Summary()),
 		zap.String("env", cfg.Sys.Env),
-		zap.String("log_dir", logger.Dir()),
+		zap.String("log_output", logStatus.Output),
+		zap.String("log_dir", logStatus.Dir),
+		zap.String("log_file", logStatus.FilePath),
+		zap.Bool("log_file_active", logStatus.FileReady),
 		zap.Int("log_max_size_mb", logger.FileMaxSizeMB()),
 	)
 }

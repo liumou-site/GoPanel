@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { message } from "antd";
 import { executeAiCommand, streamAiChat } from "@/api/ai";
-import { resolveCrumbs } from "@/components/AppLayout/nav";
 import type {
   AiChatMessage,
   AiContextItem,
@@ -17,6 +16,7 @@ import type {
 } from "@/types/ai";
 import { reportError } from "@/utils/error";
 import {
+  applyCommandStatus,
   loadAutoContext,
   loadMessages,
   newId,
@@ -26,6 +26,8 @@ import {
   type AiCommandStatus,
   type AiMessage,
 } from "./aiSession";
+import { buildPageContext } from "./pageContext";
+import { useDeltaBuffer } from "./useDeltaBuffer";
 
 export type {
   AiAssistantState,
@@ -52,12 +54,8 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
     saveMessages(messages);
   }, [messages]);
 
-  const setAutoContext = useCallback((enabled: boolean) => {
-    setAutoContextState(enabled);
-    saveAutoContext(enabled);
-  }, []);
-
-  const appendText = useCallback((id: string, text: string) => {
+  /** commitDelta 把合批后的增量真正写进对应消息 */
+  const commitDelta = useCallback((id: string, text: string) => {
     setMessages((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, content: item.content + text } : item,
@@ -65,18 +63,18 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
     );
   }, []);
 
+  // SSE 增量合批（逐 token setState 会让 Markdown 反复重解析，见 useDeltaBuffer）
+  const { append: appendText, flush: flushPending } =
+    useDeltaBuffer(commitDelta);
+
+  const setAutoContext = useCallback((enabled: boolean) => {
+    setAutoContextState(enabled);
+    saveAutoContext(enabled);
+  }, []);
+
   const setCommandStatus = useCallback(
     (id: string, status: AiCommandStatus, result?: AiExecResult) => {
-      setMessages((prev) =>
-        prev.map((item) => ({
-          ...item,
-          commands: item.commands.map((cmd) =>
-            cmd.suggestion.approval_id === id
-              ? { ...cmd, status, result: result ?? cmd.result }
-              : cmd,
-          ),
-        })),
-      );
+      setMessages((prev) => applyCommandStatus(prev, id, status, result));
     },
     [],
   );
@@ -87,6 +85,9 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
         appendText(assistantId, event.text);
         return;
       }
+      // 非增量事件（工具行 / 命令卡片 / 结束 / 错误）必须先落盘已累积的文本，
+      // 否则出现「命令卡片跑到答案前面」这种顺序错乱
+      flushPending();
       if (event.type === "tool") {
         // 工具执行进度行（引用块样式，与错误行区分开由 Markdown 渲染弱化）
         appendText(
@@ -135,13 +136,15 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
         ),
       );
     },
-    [appendText, setCommandStatus],
+    [appendText, setCommandStatus, flushPending],
   );
 
   const send = useCallback(
     async (text: string) => {
       const content = text.trim();
       if (!content || sendingRef.current) return;
+      // 先落盘未合并的增量，保证历史消息包含完整上下文
+      flushPending();
       const userMessage: AiMessage = {
         id: newId(),
         role: "user",
@@ -187,6 +190,7 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
           appendText(assistantId, `\n\n> ${reportError(err, "对话失败")}`);
         }
       } finally {
+        flushPending();
         setMessages((prev) =>
           prev.map((item) =>
             item.id === assistantId ? { ...item, streaming: false } : item,
@@ -197,7 +201,14 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
         setSending(false);
       }
     },
-    [activeId, appendText, handleEvent, autoContext, location.pathname],
+    [
+      activeId,
+      appendText,
+      handleEvent,
+      autoContext,
+      location.pathname,
+      flushPending,
+    ],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
@@ -282,16 +293,5 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
     setAutoContext,
     approve,
     ignore,
-  };
-}
-
-/** 当前页面对应的菜单路径，便于助手理解「这个站点 / 这台机器」指的是哪里。 */
-function buildPageContext(pathname: string): AiContextItem {
-  const crumbs = resolveCrumbs(pathname);
-  return {
-    kind: "page",
-    label: "当前页面",
-    content:
-      crumbs.length > 0 ? `${crumbs.join(" / ")}（${pathname}）` : pathname,
   };
 }

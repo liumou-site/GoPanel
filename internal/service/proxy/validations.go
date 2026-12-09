@@ -3,6 +3,7 @@ package proxy
 
 import (
 	"errors"
+	"regexp"
 	"strings"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
@@ -124,6 +125,9 @@ func validateSite(m *proxydata.ReverseProxy) error {
 	if strings.Compare(m.Type, ``) != 0 && !proxydata.ValidSiteType(m.Type) {
 		return berrors.ErrInvalidInput
 	}
+	if err := validateConfigFields(m); err != nil {
+		return err
+	}
 	switch m.Type {
 	case proxydata.SiteTypeStatic:
 		if len(strings.TrimSpace(m.SiteDir)) == 0 {
@@ -142,4 +146,57 @@ func validateSite(m *proxydata.ReverseProxy) error {
 		}
 	}
 	return nil
+}
+
+// 站点字段会原样写进 Web 服务配置（nginx server_name / location / root /
+// proxy_pass）。这些字段一旦带换行或配置分隔符就能注入任意指令（例如
+// 注入 `root /` 绕过文件管理器白名单读取宿主机文件），因此在业务入口
+// 统一拒绝，渲染层再兜一层。
+var (
+	// configUnsafeChars 配置语法符号与控制字符（含 CR/LF/TAB）。
+	configUnsafeChars = []string{"\r", "\n", "\t", "\x00", ";", "{", "}", `"`, `'`, "#", "`"}
+	// domainPattern 合法主机名：字母/数字开头结尾，中间允许字母数字与 ._-，
+	// 允许 *. 通配前缀（与 nginx server_name 的常用写法对齐）。
+	domainPattern = regexp.MustCompile(`^(\*\.)?[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$`)
+)
+
+// validateConfigFields 校验会进入配置模板的站点字段。
+func validateConfigFields(m *proxydata.ReverseProxy) error {
+	if !validDomainList(m.Domain) {
+		return berrors.ErrInvalidInput
+	}
+	for _, value := range []string{m.Name, m.Path, m.SiteDir, m.ProxyTarget, m.IndexFiles, m.AuthRealm} {
+		if containsUnsafeConfigChars(value) {
+			return berrors.ErrInvalidInput
+		}
+	}
+	return nil
+}
+
+// validDomainList 域名允许逗号 / 空格分隔多个；空表示不绑定域名。
+func validDomainList(raw string) bool {
+	// 先按原始串拒绝控制字符：先切分再校验会让 `a.com\nroot /;` 这类
+	// 「换行 + 注入」被拆成看似合法的两段而漏过。
+	if containsUnsafeConfigChars(raw) {
+		return false
+	}
+	fields := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ' '
+	})
+	for _, item := range fields {
+		if !domainPattern.MatchString(item) {
+			return false
+		}
+	}
+	return true
+}
+
+// containsUnsafeConfigChars 判断字段是否含控制字符或配置语法符号。
+func containsUnsafeConfigChars(value string) bool {
+	for _, bad := range configUnsafeChars {
+		if strings.Contains(value, bad) {
+			return true
+		}
+	}
+	return false
 }

@@ -5,7 +5,7 @@
  * 节点的网站并行拉取后合并，前端按节点筛选、按页切片；写操作必须先切到具体节点。
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { message } from "antd";
 import {
   addProxy,
@@ -41,6 +41,32 @@ const emptyFilters: ProxyFilters = {
   target: undefined,
 };
 
+/** 综合视图下每个节点单页拉取条数（后端分页在跨节点场景下没有意义，前端合并后再切片） */
+const NODE_PAGE_SIZE = 200;
+/** 综合视图下单节点最多翻页数：防止误配成超大站点列表时把浏览器拖死 */
+const NODE_MAX_PAGES = 5;
+
+/** fetchNodeRows 拉取单个节点的全部站点（自动翻页，超过上限时标记截断）。 */
+async function fetchNodeRows(
+  uuid: string,
+  params: Record<string, unknown>,
+): Promise<{ rows: ProxyItem[]; truncated: boolean }> {
+  const rows: ProxyItem[] = [];
+  let total = 0;
+  for (let page = 1; page <= NODE_MAX_PAGES; page++) {
+    const res = await getProxyListAt(uuid, {
+      ...params,
+      page,
+      size: NODE_PAGE_SIZE,
+    });
+    const list = res.list || [];
+    rows.push(...list);
+    total = res.total || rows.length;
+    if (rows.length >= total || list.length === 0) break;
+  }
+  return { rows, truncated: rows.length < total };
+}
+
 export function useProxy() {
   const { nodes, isAll } = useNode();
   const [data, setData] = useState<ProxyItem[]>([]);
@@ -53,6 +79,8 @@ export function useProxy() {
   const [allRows, setAllRows] = useState<ProxyItem[]>([]);
   /** 综合视图的节点筛选项（空=全部节点） */
   const [nodeFilter, setNodeFilter] = useState<string | undefined>();
+  /** 截断提示只弹一次（每次刷新都弹会打扰正常操作） */
+  const truncatedWarned = useRef(false);
 
   const load = useCallback(
     async (p = page, ps = pageSize, f = filters) => {
@@ -68,33 +96,44 @@ export function useProxy() {
         if (isAll) {
           // 综合视图：本机 + 各受管节点并行拉取后合并；单节点失败不影响整体
           const [local, ...remotes] = await Promise.all([
-            getProxyListAt(``, { ...params, page: 1, size: 200 }),
+            fetchNodeRows(``, params),
             ...nodes.map(async (node) => {
               try {
-                const res = await getProxyListAt(node.uuid, {
-                  ...params,
-                  page: 1,
-                  size: 200,
-                });
-                return (res.list || []).map((item) => ({
-                  ...item,
-                  node_uuid: node.uuid,
-                  node_name: node.name,
-                }));
+                const res = await fetchNodeRows(node.uuid, params);
+                return {
+                  ...res,
+                  rows: res.rows.map((item) => ({
+                    ...item,
+                    node_uuid: node.uuid,
+                    node_name: node.name,
+                  })),
+                };
               } catch {
-                return [] as ProxyItem[];
+                return { rows: [] as ProxyItem[], truncated: false };
               }
             }),
           ]);
-          setAllRows([
+          const merged = [
             // 综合视图下：本机即主节点，「主节点」行与各子节点行并列展示
-            ...(local.list || []).map((item) => ({
+            ...local.rows.map((item) => ({
               ...item,
               node_uuid: ``,
               node_name: "主节点",
             })),
-            ...remotes.flat(),
-          ]);
+            ...remotes.flatMap((item) => item.rows),
+          ];
+          setAllRows(merged);
+          if (!local.truncated && remotes.every((item) => !item.truncated)) {
+            return;
+          }
+          // 单节点超过翻页上限：明确提示，避免把「看到的就是全部」当成事实
+          // （只在首次触达上限时提示一次，避免每次刷新都弹）
+          if (!truncatedWarned.current) {
+            truncatedWarned.current = true;
+            message.warning(
+              `部分节点的站点数量超过 ${NODE_PAGE_SIZE * NODE_MAX_PAGES} 条，列表已截断`,
+            );
+          }
           return;
         }
         const res = await getProxyList({ ...params, page: p, size: ps });
@@ -142,9 +181,10 @@ export function useProxy() {
     (p: number, ps: number) => {
       setPage(p);
       setPageSize(ps);
-      load(p, ps);
+      // 综合视图已在本地持有全量合并结果，翻页只做切片，不再重新拉取所有节点
+      if (!isAll) load(p, ps);
     },
-    [load],
+    [load, isAll],
   );
 
   /** 拉取代理详情（查看抽屉） */

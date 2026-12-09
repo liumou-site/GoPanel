@@ -6,18 +6,7 @@
     <link rel="icon" type="image/x-icon" href="favicon.ico?v=2" />
     <title>GoPanel 安装统计</title>
     <meta name="description" content="GoPanel 安装统计：安装次数、升级次数、版本分布与应用安装排行" />
-    <script>
-      // 首屏前同步主题，避免 React 挂载时闪一下白/黑（与 ThemeContext 同一套逻辑）
-      try {
-        var saved = localStorage.getItem("gopanel-statistics-theme");
-        var dark = saved
-          ? saved === "dark"
-          : window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
-      } catch (e) {
-        document.documentElement.dataset.theme = "dark";
-      }
-    </script>
+    <script src="%BASE_URL%theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

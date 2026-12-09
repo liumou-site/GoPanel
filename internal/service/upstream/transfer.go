@@ -42,22 +42,28 @@ func (s *Service) ExportRows() ([][]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 节点视图一次批装（绑定 + 节点两条 SQL），避免逐行 Get 造成 N+1
+	uuids := make([]string, 0, len(rows))
+	for _, item := range rows {
+		uuids = append(uuids, item.Uuid)
+	}
+	views, err := s.NodeViewsBatch(uuids)
+	if err != nil {
+		return nil, err
+	}
 	out := [][]string{transferHeaders}
 	for _, item := range rows {
-		detail, err := s.Get(item.Uuid)
-		if err != nil {
-			return nil, err
-		}
-		for i := range detail.Nodes {
-			node := detail.Nodes[i]
+		nodes := views[item.Uuid]
+		for i := range nodes {
+			node := nodes[i]
 			// 组字段仅写在每组首行；后续行留空，导入时沿用上一组
 			group := []string{"", "", "", "", "", "", "", "", ""}
 			if i == 0 {
 				group = []string{
-					detail.Name, detail.Protocol,
-					strconv.Itoa(detail.Weight), strconv.Itoa(detail.MaxFails),
-					strconv.Itoa(detail.FailTimeout), detail.HealthCheck,
-					detail.HealthPath, detail.Status, detail.Remark,
+					item.Name, item.Protocol,
+					strconv.Itoa(item.Weight), strconv.Itoa(item.MaxFails),
+					strconv.Itoa(item.FailTimeout), item.HealthCheck,
+					item.HealthPath, item.Status, item.Remark,
 				}
 			}
 			out = append(out, append(group,
@@ -66,12 +72,12 @@ func (s *Service) ExportRows() ([][]string, error) {
 			))
 		}
 		// 无节点的上游也导出一行（节点列留空），保证导出/导入行数守恒
-		if len(detail.Nodes) == 0 {
+		if len(nodes) == 0 {
 			out = append(out, []string{
-				detail.Name, detail.Protocol,
-				strconv.Itoa(detail.Weight), strconv.Itoa(detail.MaxFails),
-				strconv.Itoa(detail.FailTimeout), detail.HealthCheck,
-				detail.HealthPath, detail.Status, detail.Remark,
+				item.Name, item.Protocol,
+				strconv.Itoa(item.Weight), strconv.Itoa(item.MaxFails),
+				strconv.Itoa(item.FailTimeout), item.HealthCheck,
+				item.HealthPath, item.Status, item.Remark,
 				``, ``, ``, ``, ``, ``,
 			})
 		}

@@ -68,7 +68,14 @@ export default function ChatPanel({ chat, configured, onOpenConfig }: Props) {
           </div>
         )}
         {chat.messages.map((item) => (
-          <MessageItem key={item.id} message={item} chat={chat} />
+          <MessageItem
+            key={item.id}
+            message={item}
+            sending={chat.sending}
+            onApprove={chat.approve}
+            onIgnore={chat.ignore}
+            onSend={chat.send}
+          />
         ))}
       </div>
       <ContextPicker

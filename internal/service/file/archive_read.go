@@ -25,6 +25,10 @@ import (
 // maxExtractBytes 单次解压的总字节上限（默认 8GB，防止解压炸弹写满磁盘）。
 const maxExtractBytes = int64(8) << 30
 
+// maxExtractEntries 单次解压的条目数上限：总量上限挡不住「几百万个空文件」
+// 这类 inode 炸弹（占用的是目录项而不是字节），单独加一条条目数限制。
+const maxExtractEntries = 200000
+
 // readArchive 按格式解压到目标目录。
 func readArchive(format, archiveAbs, targetAbs string) error {
 	if err := os.MkdirAll(targetAbs, 0o750); err != nil {
@@ -45,6 +49,9 @@ func readZipArchive(archiveAbs, targetAbs string) error {
 		return err
 	}
 	defer func() { _ = zr.Close() }()
+	if len(zr.File) > maxExtractEntries {
+		return fmt.Errorf(`归档条目过多（上限 %d 个）`, maxExtractEntries)
+	}
 	var total int64
 	for _, file := range zr.File {
 		dest, err := safeExtractPath(targetAbs, file.Name)
@@ -151,6 +158,7 @@ func (e errReader) Read([]byte) (int, error) { return 0, e.err }
 func untarStream(reader io.Reader, targetAbs string) error {
 	tr := tar.NewReader(reader)
 	var total int64
+	entries := 0
 	for {
 		header, err := tr.Next()
 		if err == io.EOF {
@@ -158,6 +166,10 @@ func untarStream(reader io.Reader, targetAbs string) error {
 		}
 		if err != nil {
 			return err
+		}
+		entries++
+		if entries > maxExtractEntries {
+			return fmt.Errorf(`归档条目过多（上限 %d 个）`, maxExtractEntries)
 		}
 		dest, err := safeExtractPath(targetAbs, header.Name)
 		if err != nil {

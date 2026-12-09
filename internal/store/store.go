@@ -10,6 +10,7 @@ package store
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/glebarez/sqlite"
@@ -32,6 +33,17 @@ import (
 // 连接参数取自环境变量，未设置时使用内置默认值（见 pool.go / retry.go）。
 // 返回的错误包含数据库类型与脱敏后的连接目标，便于直接定位配置问题。
 func Open(cfg config.DB) (*gorm.DB, error) {
+	// 外部库没有库名时不能进重试循环：空 dbname 会让 PostgreSQL 驱动把
+	// 连接串里的下一个参数（sslmode）当成库名，报出的却是 TLS 错误或
+	// `database "sslmode=disable" does not exist`，把配置问题伪装成网络 /
+	// 证书问题。这里直接拒绝，错误里点名环境变量。
+	driver, err := config.NormalizeDBType(cfg.Type)
+	if err != nil {
+		return nil, err
+	}
+	if driver != config.DriverSQLite && strings.TrimSpace(cfg.Database) == "" {
+		return nil, fmt.Errorf(`数据库名称为空（db.database / GOPANEL_DB_DATABASE）：外部数据库必须指定库名`)
+	}
 	dial, err := dialector(cfg)
 	if err != nil {
 		return nil, err
@@ -45,7 +57,9 @@ func Open(cfg config.DB) (*gorm.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := applyPool(db); err != nil {
+	// SQLite 文件库先切 WAL（读写互不阻塞），再按驱动配置连接池
+	ensureSQLiteJournal(db, cfg)
+	if err := applyPool(db, cfg); err != nil {
 		return nil, err
 	}
 	if err := registerUUIDCallback(db); err != nil {

@@ -6,6 +6,7 @@
 package logger
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,6 +19,8 @@ const (
 	defaultLogDir = `/var/log/gopanel`
 	// fallbackLogDir 默认目录不可写时的回退目录（相对工作目录，开发态 / 非 root）
 	fallbackLogDir = `data/logs`
+	// tempLogDirName 容器里 /app/logs 与 /app/data 都是 root 属主挂载时，最后可写的临时目录
+	tempLogDirName = `gopanel-logs`
 	// defaultLogFile 主日志文件名
 	defaultLogFile = `gopanel.log`
 	// defaultFileMaxSizeMB 单日志文件默认上限（MB），可经配置文件 [log].max_size_mb 修改
@@ -40,7 +43,8 @@ var (
 var logDirMu sync.Mutex
 
 // logDir 日志目录解析（带缓存，失效后自动重新探测）：
-// SetLogDir 显式值 > 环境变量 GOPANEL_LOG_DIR > /var/log/gopanel（不可写回退 data/logs）。
+// SetLogDir 显式值 > 环境变量 GOPANEL_LOG_DIR > /var/log/gopanel（不可写回退 data/logs；
+// 仍不可写时落到系统临时目录 gopanel-logs，保证容器里至少还有文件日志）。
 // 目标目录创建失败时回退 fallbackLogDir，保证日志始终有落点。
 func logDir() string {
 	logDirMu.Lock()
@@ -68,15 +72,57 @@ func resolveLogDir() string {
 	}
 	candidates = append(candidates, defaultLogDir)
 	for _, dir := range candidates {
-		// #nosec G703 -- 路径来自固定候选目录清单（配置项 / /var/log/gopanel / data/logs）
-		if err := os.MkdirAll(dir, 0o750); err == nil {
+		if err := ensureWritableLogDir(dir); err == nil {
 			return dir
+		} else {
+			noteLogChainIssue(`日志目录 ` + dir + ` 不可用（` + err.Error() + `），尝试下一候选`)
 		}
-		fmt.Fprintln(os.Stderr, `logger: 日志目录 `+dir+` 不可用，尝试下一候选`)
 	}
-	fmt.Fprintln(os.Stderr, `logger: 全部日志目录候选不可用，回退 `+fallbackLogDir)
-	_ = os.MkdirAll(fallbackLogDir, 0o750)
+	noteLogChainIssue(`全部日志目录候选不可用，回退 ` + fallbackLogDir)
+	if err := ensureWritableLogDir(fallbackLogDir); err != nil {
+		noteLogChainIssue(`回退日志目录 ` + fallbackLogDir + ` 仍不可写（` + err.Error() + `），尝试临时目录`)
+		tmp := filepath.Join(os.TempDir(), tempLogDirName)
+		if tmpErr := ensureWritableLogDir(tmp); tmpErr != nil {
+			noteLogChainIssue(`临时日志目录 ` + tmp + ` 仍不可写（` + tmpErr.Error() + `），文件日志将降级为控制台`)
+			return fallbackLogDir
+		}
+		noteLogChainIssue(`日志写入临时目录 ` + tmp + `（重启后丢失，请修正 GOPANEL_LOG_DIR 属主）`)
+		return tmp
+	}
 	return fallbackLogDir
+}
+
+// ensureWritableLogDir 创建目录并实际探测写权限。
+//
+// 只调用 MkdirAll 不够：目录已存在时 MkdirAll 直接返回 nil，即便属主是 root、
+// 当前进程无权写入；随后打开日志文件才失败，日志链路已经断掉。容器里把
+// /app/logs 挂成 root 属主、进程以非 root 运行就是典型现场。这里用临时文件
+// 做真实写入探测，失败即回退下一候选。
+func ensureWritableLogDir(dir string) error {
+	// #nosec G703 -- 路径来自固定候选目录清单（配置项 / /var/log/gopanel / data/logs）
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		if os.IsPermission(err) {
+			return errors.New(`目录不可写（权限不足）`)
+		}
+		return err
+	}
+	f, err := os.CreateTemp(dir, `.gopanel-writecheck-*`)
+	if err != nil {
+		// 不把临时文件名放进错误：随机后缀会让「同一权限问题」在 Init/Reload
+		// 两次探测时被当成不同告警，重复刷屏。
+		if os.IsPermission(err) {
+			return errors.New(`目录不可写（权限不足）`)
+		}
+		return fmt.Errorf(`目录不可写: %w`, err)
+	}
+	name := f.Name()
+	closeErr := f.Close()
+	// #nosec G703 -- name 是 os.CreateTemp 在已校验目录里生成的临时文件，不是外部输入
+	_ = os.Remove(name)
+	if closeErr != nil {
+		return closeErr
+	}
+	return nil
 }
 
 // logFilePath 日志文件完整路径

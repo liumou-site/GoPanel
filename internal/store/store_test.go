@@ -20,6 +20,20 @@ func TestOpenRejectsUnsupportedType(t *testing.T) {
 	}
 }
 
+// 外部库缺少库名时立即失败：不要进入重试循环，更不能让驱动把
+// sslmode 之类的后续参数误解析成库名（统计端启动日志里的
+// `database "sslmode=disable" does not exist` 就是这条链路）。
+func TestOpenRejectsEmptyExternalDatabase(t *testing.T) {
+	t.Setenv("GOPANEL_DB_RETRY", "9")
+	_, err := Open(config.DB{Type: "postgres", Host: "127.0.0.1:5432", User: "u"})
+	if err == nil {
+		t.Fatal("外部库缺少库名应直接报错")
+	}
+	if !strings.Contains(err.Error(), "GOPANEL_DB_DATABASE") || !strings.Contains(err.Error(), "库名") {
+		t.Fatalf("错误信息应点名缺库名与对应环境变量: %v", err)
+	}
+}
+
 // SQLite 连接可用：覆盖「空类型回退默认」之外的实际建连路径
 func TestOpenSQLite(t *testing.T) {
 	db, err := Open(config.DB{Type: "sqlite", Database: t.TempDir() + "/gopanel.db"})

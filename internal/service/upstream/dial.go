@@ -44,6 +44,42 @@ func (s *Service) DialJoined(upstreamUuids []string) (map[string]string, error) 
 	return out, nil
 }
 
+// NodeViewsBatch 批量装配多个上游的节点视图（两次查询：绑定 + 节点）。
+// 供导出等「一次要全部上游明细」的场景使用，避免逐上游 N+1。
+func (s *Service) NodeViewsBatch(upstreamUuids []string) (map[string][]upstreamdata.NodeView, error) {
+	result := make(map[string][]upstreamdata.NodeView, len(upstreamUuids))
+	if len(upstreamUuids) == 0 {
+		return result, nil
+	}
+	bindMap, err := s.bind.ListByUpstreamUuids(upstreamUuids)
+	if err != nil {
+		return nil, err
+	}
+	nodeUuids := make([]string, 0, len(upstreamUuids)*2)
+	for _, binds := range bindMap {
+		for _, b := range binds {
+			nodeUuids = append(nodeUuids, b.NodeUuid)
+		}
+	}
+	nodeMap, err := s.node.ListByUuids(nodeUuids)
+	if err != nil {
+		return nil, err
+	}
+	for _, uuid := range upstreamUuids {
+		binds := bindMap[uuid]
+		views := make([]upstreamdata.NodeView, 0, len(binds))
+		for _, b := range binds {
+			node, ok := nodeMap[b.NodeUuid]
+			if !ok {
+				continue // 节点已被删除：孤儿绑定跳过
+			}
+			views = append(views, upstreamdata.NodeView{Node: *node, Weight: b.Weight, Backup: b.Backup})
+		}
+		result[uuid] = views
+	}
+	return result, nil
+}
+
 // nodeViews 上游绑定的节点视图（节点字段 + 绑定权重/备用）。
 func (s *Service) nodeViews(upstreamUuid string) ([]upstreamdata.NodeView, error) {
 	bindMap, err := s.bind.ListByUpstreamUuids([]string{upstreamUuid})

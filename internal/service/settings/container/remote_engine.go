@@ -102,7 +102,10 @@ func RemoteEngineRemove(endpoint string) error {
 // IsRemoteEndpoint 端点是否为 tcp 远程地址。
 func IsRemoteEndpoint(endpoint string) bool {
 	parsed, err := url.Parse(strings.TrimSpace(endpoint))
-	return err == nil && strings.EqualFold(parsed.Scheme, `tcp`)
+	if err != nil || parsed == nil {
+		return false
+	}
+	return strings.EqualFold(parsed.Scheme, `tcp`)
 }
 
 // RemoteEngineHost 从 tcp 端点取主机部分，供表格「归属」列展示。

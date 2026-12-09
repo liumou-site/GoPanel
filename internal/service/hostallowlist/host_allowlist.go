@@ -40,11 +40,17 @@ type Config struct {
 }
 
 var (
-	mu       sync.RWMutex
-	cache    Config
-	loaded   bool
-	loadOnce sync.Once
+	mu      sync.RWMutex
+	cache   Config
+	loaded  bool
+	lastTry time.Time // 最近一次加载尝试时间（失败后退避，避免每请求打库）
 )
+
+// loadRetryInterval 首次加载失败后的重试间隔。
+//
+// 不能用 sync.Once：数据库未就绪时第一次尝试就失败，Once 已被消费，
+// 白名单会在整个进程生命周期内保持「未加载 = 放行」的 fail-open 状态。
+const loadRetryInterval = 3 * time.Second
 
 // ExemptPrefixes 白名单放行前缀。
 //
@@ -103,7 +109,7 @@ func ResetCacheForTest() {
 	mu.Lock()
 	cache = Config{}
 	loaded = false
-	loadOnce = sync.Once{}
+	lastTry = time.Time{}
 	mu.Unlock()
 }
 
@@ -149,19 +155,6 @@ func (s *Service) IsExemptPath(path string) bool {
 }
 
 // ---- 内部实现 ----
-
-// ensureLoaded 首次访问时从 KV 加载配置；失败保持未加载（退化为未启用放行）。
-func ensureLoaded() {
-	mu.RLock()
-	l := loaded
-	mu.RUnlock()
-	if l {
-		return
-	}
-	loadOnce.Do(func() {
-		Svc.Reload()
-	})
-}
 
 // loadConfig 从 KV 读取配置；无记录或解析失败时返回默认（未启用）配置。
 func loadConfig() (Config, error) {

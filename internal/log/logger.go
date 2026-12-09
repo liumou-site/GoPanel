@@ -17,7 +17,6 @@
 package logger
 
 import (
-	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -70,7 +69,7 @@ func Init() {
 	if v := os.Getenv(EnvLogLevel); strings.Compare(v, ``) != 0 {
 		if err := lvl.UnmarshalText([]byte(v)); err != nil {
 			// 无效取值时回退 info，并在 stderr 给出可见提示
-			fmt.Fprintln(os.Stderr, `logger: 无效的 `+EnvLogLevel+` 值 `+v+`，回退为 info`)
+			noteLogChainIssue(`无效的 ` + EnvLogLevel + ` 值 ` + v + `，回退为 info`)
 		}
 	}
 	SetLevelAtomic(lvl)
@@ -78,7 +77,7 @@ func Init() {
 	flvl := zap.NewAtomicLevelAt(zap.DebugLevel)
 	if v := os.Getenv(EnvLogFileLevel); strings.Compare(v, ``) != 0 {
 		if err := flvl.UnmarshalText([]byte(v)); err != nil {
-			fmt.Fprintln(os.Stderr, `logger: 无效的 `+EnvLogFileLevel+` 值 `+v+`，回退为 debug`)
+			noteLogChainIssue(`无效的 ` + EnvLogFileLevel + ` 值 ` + v + `，回退为 debug`)
 		}
 	}
 	fileLevel = flvl
@@ -92,8 +91,7 @@ func Init() {
 	ResetSSHGuardian() // ssh-guardian.log 追加语义：同 upgrade.log
 	ResetService()     // service.log 追加语义：同 upgrade.log
 	lastMode = parseOutput(os.Getenv(EnvLogOutput))
-	Logger = newLogger(lastMode)
-	zap.ReplaceGlobals(Logger)
+	activateLogger(newLogger(lastMode))
 }
 
 // SetOutput 按最终日志配置重建输出目标（console / file / all，见 parseOutput）。
@@ -105,8 +103,7 @@ func SetOutput(mode string) {
 		return
 	}
 	lastMode = parseOutput(mode)
-	Logger = newLogger(lastMode)
-	zap.ReplaceGlobals(Logger)
+	activateLogger(newLogger(lastMode))
 }
 
 // Reload 按「当前输出模式 + 日志目录 + 文件上限」重建全部输出：
@@ -123,8 +120,7 @@ func Reload() {
 		rotatingFile = nil
 	}
 	invalidateLogDir() // 重新探测目录（可能因 SetLogDir 变化）
-	Logger = newLogger(lastMode)
-	zap.ReplaceGlobals(Logger)
+	activateLogger(newLogger(lastMode))
 }
 
 // newLogger 按输出模式构建 logger；文件目标不可用时自动降级为控制台。
@@ -140,6 +136,11 @@ func newLogger(mode outputMode) *zap.Logger {
 	case outputFile:
 		if core, ok := fileCore(makeCore); ok {
 			cores = append(cores, core)
+		} else {
+			// 文件输出不可用（目录只读 / 属主不对 / 磁盘满）时不能变成
+			// 零 core 的静默 logger：降级控制台，至少让容器日志还能看到
+			// 「日志链路断了」以及后续启动结果。
+			cores = append(cores, makeCore(zapcore.AddSync(os.Stdout), level))
 		}
 	default: // console,file
 		cores = append(cores, makeCore(zapcore.AddSync(os.Stdout), level))

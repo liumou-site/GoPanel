@@ -38,7 +38,7 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	group := safeFileName(proxy.Name) + `_backend`
 	sb.WriteString("upstream " + group + " {\n")
 	for _, dial := range dials {
-		fmt.Fprintf(&sb, "\tserver %s;\n", dial)
+		fmt.Fprintf(&sb, "\tserver %s;\n", safeConfigValue(dial))
 	}
 	switch proxy.LoadBalance {
 	case `ip_hash`:
@@ -55,12 +55,12 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	} else {
 		fmt.Fprintf(&sb, "\tlisten %d;\n", port)
 	}
-	if d := strings.TrimSpace(proxy.Domain); strings.Compare(d, ``) != 0 {
+	if d := safeConfigValue(strings.TrimSpace(proxy.Domain)); strings.Compare(d, ``) != 0 {
 		fmt.Fprintf(&sb, "\tserver_name %s;\n", d)
 	} else {
 		sb.WriteString("\tserver_name _;\n")
 	}
-	loc := strings.TrimSpace(proxy.Path)
+	loc := safeConfigValue(strings.TrimSpace(proxy.Path))
 	if strings.Compare(loc, ``) == 0 {
 		loc = `/`
 	}
@@ -110,6 +110,22 @@ func quoteNginxToken(v string) string {
 	return v
 }
 
+// safeConfigValue 渲染前的最后一道防线：字段已由业务层校验，这里再把控制
+// 字符与配置分隔符替换为下划线，避免从磁盘同步 / 历史数据带进来的脏值
+// 破坏配置结构或注入额外指令。
+func safeConfigValue(v string) string {
+	return strings.Map(func(r rune) rune {
+		switch r {
+		case '\r', '\n', '\t', ';', '{', '}', '"', '\'', '#', '`':
+			return '_'
+		}
+		if r < 0x20 || r == 0x7f {
+			return '_'
+		}
+		return r
+	}, v)
+}
+
 // renderNginxStaticSite 渲染静态网站的 nginx server 块（root + index）。
 func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy, target RenderTarget) string {
 	var sb strings.Builder
@@ -126,17 +142,17 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 	} else {
 		fmt.Fprintf(&sb, "\tlisten %d;\n", port)
 	}
-	if d := strings.TrimSpace(proxy.Domain); strings.Compare(d, ``) != 0 {
+	if d := safeConfigValue(strings.TrimSpace(proxy.Domain)); strings.Compare(d, ``) != 0 {
 		fmt.Fprintf(&sb, "\tserver_name %s;\n", d)
 	} else {
 		sb.WriteString("\tserver_name _;\n")
 	}
-	root := strings.TrimSpace(proxy.SiteDir)
+	root := safeConfigValue(strings.TrimSpace(proxy.SiteDir))
 	if strings.Compare(root, ``) == 0 {
-		root = `/www/wwwroot/` + proxy.Name
+		root = `/www/wwwroot/` + safeFileName(proxy.Name)
 	}
 	fmt.Fprintf(&sb, "\troot %s;\n", root)
-	if idx := strings.TrimSpace(proxy.IndexFiles); strings.Compare(idx, ``) != 0 {
+	if idx := safeConfigValue(strings.TrimSpace(proxy.IndexFiles)); strings.Compare(idx, ``) != 0 {
 		fields := strings.FieldsFunc(idx, func(r rune) bool { return r == ',' || r == ' ' })
 		ordered := make([]string, 0, len(fields))
 		for _, f := range fields {
@@ -162,16 +178,16 @@ func (s *ConfigSyncService) renderNginxStream(proxy *proxydata.ReverseProxy) str
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 	sb.WriteString("# 四层代理：需 nginx 编译启用 --with-stream，且本文件需放入 stream 生效目录\n")
-	target := strings.TrimSpace(proxy.ProxyTarget)
+	target := safeConfigValue(strings.TrimSpace(proxy.ProxyTarget))
 	if strings.Compare(target, ``) == 0 {
 		target = `127.0.0.1:1`
 	}
 	sb.WriteString("stream {\n")
 	sb.WriteString("\tserver {\n")
 	if proxy.ListenPort > 0 {
-		fmt.Fprintf(&sb, "\t\tlisten %d %s;\n", proxy.ListenPort, proxy.ProxyProtocol)
+		fmt.Fprintf(&sb, "\t\tlisten %d %s;\n", proxy.ListenPort, safeConfigValue(proxy.ProxyProtocol))
 	} else {
-		fmt.Fprintf(&sb, "\t\tlisten 1 %s;\n", proxy.ProxyProtocol)
+		fmt.Fprintf(&sb, "\t\tlisten 1 %s;\n", safeConfigValue(proxy.ProxyProtocol))
 	}
 	fmt.Fprintf(&sb, "\t\tproxy_pass %s;\n", target)
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t\t"))

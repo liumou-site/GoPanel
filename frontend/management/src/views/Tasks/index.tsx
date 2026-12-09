@@ -59,7 +59,10 @@ export default function ManagerTasks() {
   // 存在运行中任务时自动刷新当前页；全部结束后停止
   useEffect(() => {
     if (!rows.some((r) => r.status === "running")) return;
-    const timer = setInterval(() => void load(), 3000);
+    const timer = setInterval(() => {
+      // 页面在后台时不轮询，避免无意义的请求与状态更新
+      if (!document.hidden) void load();
+    }, 3000);
     return () => clearInterval(timer);
   }, [rows, load]);
 

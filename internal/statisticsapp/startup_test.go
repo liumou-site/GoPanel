@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // TestAssetsSource 启动自检里的资源来源判定：磁盘优先、嵌入兜底、缺失要点名成 missing
@@ -32,4 +34,75 @@ func TestAssetsSource(t *testing.T) {
 			t.Fatalf("无资源时应报告 missing，实际 %q", got)
 		}
 	})
+}
+
+// 启动自检必须把日志链路状态写进 db-init.log：容器里日志文件打不开时，
+// 只看「统计端启动自检」就能知道文件日志是否已降级，不用再翻裸 stderr。
+func TestStartupReportIncludesLogChainStatus(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(logger.EnvLogDir, dir)
+	t.Setenv(logger.EnvLogOutput, `console,file`)
+	logger.SetLogDir(dir)
+	InitForTest(t)
+	defer logger.SetLogDir(``)
+	defer logger.Close()
+	defer logger.CloseDBInit()
+
+	logStartupReport(startupReport{
+		Version: `test`, Commit: `deadbeef`, ConfigFile: `config.toml`,
+		ConfigFound: false, Port: 12396, DBSummary: `type=postgres host=db:5432`,
+		Assets: `embed`,
+	})
+	logger.SyncDBInit()
+
+	content := readStatisticsFile(t, filepath.Join(dir, `db-init.log`))
+	for _, want := range []string{
+		`"log_output":"console,file"`,
+		`"log_dir":"` + dir + `"`,
+		`"log_file":"` + filepath.Join(dir, `gopanel.log`) + `"`,
+		`"log_file_active":true`,
+	} {
+		if !strings.Contains(content, want) {
+			t.Fatalf(`db-init.log 缺少日志链路字段 %s: %s`, want, content)
+		}
+	}
+}
+
+// 环境变量自检要能看到 GOPANEL_DB_DATABASE 未设置，而不是只给一个空库名摘要。
+func TestStartupEnvSnapshotMarksUnsetDatabase(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(logger.EnvLogDir, dir)
+	t.Setenv(logger.EnvLogOutput, `file`)
+	t.Setenv(`GOPANEL_DB_DATABASE`, ``)
+	logger.SetLogDir(dir)
+	InitForTest(t)
+	defer logger.SetLogDir(``)
+	defer logger.Close()
+	defer logger.CloseDBInit()
+
+	logStartupEnv()
+	logger.SyncDBInit()
+
+	content := readStatisticsFile(t, filepath.Join(dir, `db-init.log`))
+	if !strings.Contains(content, `"GOPANEL_DB_DATABASE":"(unset)"`) {
+		t.Fatalf(`自检未标记 GOPANEL_DB_DATABASE 未设置: %s`, content)
+	}
+}
+
+func InitForTest(t *testing.T) {
+	t.Helper()
+	logger.Init()
+	t.Cleanup(func() {
+		logger.Close()
+		logger.CloseDBInit()
+	})
+}
+
+func readStatisticsFile(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf(`读取 %s 失败: %v`, path, err)
+	}
+	return string(data)
 }

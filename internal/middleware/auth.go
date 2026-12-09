@@ -26,14 +26,26 @@ const (
 )
 
 // Session 把 scs 会话管理器接入 gin（LoadAndSave 包装）。
+//
+// 非 /api 路径（SPA 静态产物与前端路由）不使用登录态：跳过会话装载，
+// 首屏数十个产物请求因此不再产生 scs 的锁与内存分配开销。
 func Session(sm *auth.SessionManager) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if !isAPIPath(c.Request.URL.Path) {
+			c.Next()
+			return
+		}
 		next := sm.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			c.Request = r
 			c.Next()
 		}))
 		next.ServeHTTP(c.Writer, c.Request)
 	}
+}
+
+// isAPIPath 判断请求是否属于登录态接口域（/api 与 /api/...）。
+func isAPIPath(path string) bool {
+	return path == `/api` || strings.HasPrefix(path, `/api/`)
 }
 
 // AuthRequired 登录校验：未登录返回 401。

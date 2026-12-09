@@ -2,6 +2,7 @@
 package middleware
 
 import (
+	"crypto/subtle"
 	"net/http"
 
 	"encoding/base64"
@@ -117,7 +118,7 @@ func EntranceGuard() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		if strings.Compare(entranceFromRequest(c), want) != 0 {
+		if !secureEqual(entranceFromRequest(c), want) {
 			// 只记「以什么形式携带」，不记入口内容：安全入口是进面板的唯一口令
 			// 路径，把请求里带的明文写进日志文件等于让口令落到磁盘上。
 			reason := fmt.Sprintf(`安全入口校验失败：请求%s`, entranceCarrier(c))
@@ -129,6 +130,11 @@ func EntranceGuard() gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+// secureEqual 常数时间比较安全入口（入口路径等价口令，按字节比较会泄漏前缀）。
+func secureEqual(got, want string) bool {
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
 }
 
 // entranceCarrier 描述请求以何种形式携带安全入口（只回形式，不回内容）。

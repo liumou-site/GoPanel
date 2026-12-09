@@ -1,15 +1,15 @@
 /** 命令审批卡片：展示命令全文/目录/原因/风险，用户逐条二次确认后才执行 */
 import { App, Button, Collapse, Tag } from "antd";
 import { CheckOutlined, CloseOutlined, SendOutlined } from "@ant-design/icons";
-import type {
-  AiCommandState,
-  AiCommandStatus,
-  AiAssistantState,
-} from "./useAiAssistant";
+import type { AiCommandState, AiCommandStatus } from "./useAiAssistant";
 
 interface Props {
   state: AiCommandState;
-  chat: AiAssistantState;
+  /** 是否有对话正在进行（「继续分析」按钮禁用条件） */
+  sending: boolean;
+  onApprove: (approvalId: string) => Promise<void>;
+  onIgnore: (approvalId: string) => void;
+  onSend: (text: string) => Promise<void>;
 }
 
 const statusMeta: Record<AiCommandStatus, { label: string; color: string }> = {
@@ -27,7 +27,13 @@ const riskColors: Record<string, string> = {
   high: "red",
 };
 
-export default function CommandApprovalCard({ state, chat }: Props) {
+export default function CommandApprovalCard({
+  state,
+  sending,
+  onApprove,
+  onIgnore,
+  onSend,
+}: Props) {
   const { suggestion, status, result } = state;
   const meta = statusMeta[status];
   // 静态 Modal.confirm 不在 React 树内、拿不到 ConfigProvider 主题，
@@ -50,12 +56,12 @@ export default function CommandApprovalCard({ state, chat }: Props) {
       okText: "确认执行",
       okButtonProps: { danger: suggestion.risk === "high" },
       cancelText: "取消",
-      onOk: () => chat.approve(suggestion.approval_id),
+      onOk: () => onApprove(suggestion.approval_id),
     });
 
   const fillBack = () => {
     const output = result?.output || result?.message || "无输出";
-    void chat.send(
+    void onSend(
       `命令 \`${suggestion.cmd}\` 的执行结果为「${meta.label}」：\n\`\`\`\n${output}\n\`\`\`\n请根据结果继续分析并给出下一步建议。`,
     );
   };
@@ -87,7 +93,7 @@ export default function CommandApprovalCard({ state, chat }: Props) {
           <Button
             size="small"
             icon={<CloseOutlined />}
-            onClick={() => chat.ignore(suggestion.approval_id)}
+            onClick={() => onIgnore(suggestion.approval_id)}
           >
             忽略
           </Button>
@@ -111,7 +117,7 @@ export default function CommandApprovalCard({ state, chat }: Props) {
           type="link"
           size="small"
           icon={<SendOutlined />}
-          disabled={chat.sending}
+          disabled={sending}
           onClick={fillBack}
         >
           让助手继续分析

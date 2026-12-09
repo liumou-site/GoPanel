@@ -48,8 +48,10 @@ go build -o GoPanel-statistics ./cmd/statistics
 镜像**以普通用户运行**（`USER gopanel`，uid/gid 默认 1000，基础镜像来自组织制品库
 `docker.cnb.cool/liumou_site/docker/alpine:latest`）：不需要任何特权，也就没有 root 身份。
 因此部署时 bind mount 的宿主机目录属主必须与运行身份一致（`chown -R 1000:1000`），
-否则会以「数据库 / 日志目录不可写」启动失败；uid 不同时用 `GOPANEL_UID` / `GOPANEL_GID`
-覆盖，详见 `docker-compose/README.md`「非 root 运行与目录属主」。
+否则 SQLite 建库等数据写入会失败；日志目录会先做真实写权限探测并自动回退，
+仍不可写时输出「日志链路降级」告警，不因日志问题中断统计服务。
+uid 不同时用 `GOPANEL_UID` / `GOPANEL_GID` 覆盖，详见 `docker-compose/README.md`
+「非 root 运行与目录属主」。
 
 统计端仍使用与面板相同的配置结构，只需要数据库和统计端口：
 
@@ -84,6 +86,7 @@ port = 12396           # 统计端监听端口
 | 端口是否在监听 | `HTTP 服务已监听 addr=0.0.0.0:12396`；绑定失败会打 `HTTP 监听失败` 并带原因（端口被占用 / 无权限） |
 | 数据库通不通 | `数据库就绪 open=…migrate=…` 耗时；失败为 `连接数据库失败`（带排查 hint）与 `数据库迁移失败` |
 | 统计页 404 但接口正常 | 自检里 `assets=missing` —— 镜像没嵌入前端产物 |
+| 文件日志是否真的落盘 | 自检里 `log_output` / `log_dir` / `log_file` / `log_file_active`；`log_file_active=false` 时搜 `日志链路降级` |
 
 ```bash
 docker compose -f docker-compose.sqlite.yml logs -f statistics   # 实时日志（stdout）
@@ -97,6 +100,15 @@ curl -s http://127.0.0.1:12396/healthz                            # 探活（返
 
 > 容器内日志目录由 `GOPANEL_LOG_DIR` 指定（镜像默认 `/app/logs`），
 > `GOPANEL_LOG_OUTPUT=console,file` 表示同时输出到 stdout 与文件。
+>
+> 日志目录会做**真实写权限探测**（不再只看 `mkdir` 是否成功）：目录存在但属主不对时，
+> 自动依次回退 `data/logs`、系统临时目录 `gopanel-logs`，并把原因写进 `日志链路降级`
+> 告警与启动自检。宿主机 `./data/statistics-<变体>/logs/gopanel.log` 没有新内容时，
+> 先看自检里的 `log_dir` 是否已经回退。
+>
+> 外部库报 `database "sslmode=disable" does not exist` 或 TLS 错误时，优先检查
+> `GOPANEL_DB_DATABASE` 是否为空：空库名会让驱动把后续连接参数误当成库名。
+> 新版会在建连前直接报「数据库名称为空」，并追加环境变量自检（未设置的显示 `(unset)`）。
 > **镜像架构注意**：统计端镜像当前只发布 `linux/arm64`，amd64 主机上容器会以
 > `exec format error` 立即退出，表现正是「没有任何日志、也访问不了」；
 > 在 amd64 上自建镜像的办法见 `docker-compose/README.md` 常见问题。

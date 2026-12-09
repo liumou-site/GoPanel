@@ -18,6 +18,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"cnb.cool/liumou178/GoPanel/internal/config"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
@@ -52,6 +53,7 @@ func assetsSource(embedded fs.FS, dir string) string {
 
 // logStartupReport 输出启动自检（双写主日志与 db-init.log）。
 func logStartupReport(r startupReport) {
+	logStatus := logger.Status()
 	logger.DBInit(`统计端启动自检`,
 		zap.String(`version`, r.Version),
 		zap.String(`commit`, r.Commit),
@@ -60,6 +62,24 @@ func logStartupReport(r startupReport) {
 		zap.Int(`port`, r.Port),
 		zap.String(`db`, r.DBSummary),
 		zap.String(`assets`, r.Assets),
+		zap.String(`log_output`, logStatus.Output),
+		zap.String(`log_dir`, logStatus.Dir),
+		zap.String(`log_file`, logStatus.FilePath),
+		zap.Bool(`log_file_active`, logStatus.FileReady),
+	)
+}
+
+// logStartupEnv 输出统计端启动环境变量自检（未设置显式标记，敏感值脱敏）。
+// 统计端容器排障时最常见的断点不是「配置写错」，而是「变量没传进来」；
+// 把 unset 与脱敏后的实际值一次写全，才能和启动自检里的空字段对上。
+func logStartupEnv() {
+	snapshot := config.EnvSnapshot()
+	vars := make(map[string]string, len(snapshot))
+	for _, item := range snapshot {
+		vars[item.Key] = item.Value
+	}
+	logger.DBInit(`统计端启动环境变量自检（未设置的显示 (unset)，敏感值已脱敏）`,
+		zap.Any(`vars`, vars),
 	)
 }
 

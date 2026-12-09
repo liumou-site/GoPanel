@@ -191,7 +191,8 @@ func newBrokenEngine(t *testing.T) *gin.Engine {
 	return e
 }
 
-// TestQueryHandlersServerError 数据库不可用时查询接口返回 500，且响应带原因。
+// TestQueryHandlersServerError 数据库不可用时查询接口返回 500，但不向公网
+// 回显内部错误（SQL / 文件路径只进日志，响应统一为通用文案）。
 func TestQueryHandlersServerError(t *testing.T) {
 	e := newBrokenEngine(t)
 	for _, path := range []string{
@@ -207,8 +208,11 @@ func TestQueryHandlersServerError(t *testing.T) {
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("%s 应返回 500，实际 %d: %s", path, rec.Code, rec.Body.String())
 		}
-		if !bytes.Contains(rec.Body.Bytes(), []byte(`失败`)) {
-			t.Fatalf("%s 的 500 响应应说明失败原因: %s", path, rec.Body.String())
+		if bytes.Contains(rec.Body.Bytes(), []byte(`sql:`)) || bytes.Contains(rec.Body.Bytes(), []byte(`SELECT`)) {
+			t.Fatalf("%s 的 500 响应不应回显内部错误: %s", path, rec.Body.String())
+		}
+		if !bytes.Contains(rec.Body.Bytes(), []byte(msgServiceUnavailable)) {
+			t.Fatalf("%s 的 500 响应应为通用文案: %s", path, rec.Body.String())
 		}
 	}
 }

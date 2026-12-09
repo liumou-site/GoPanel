@@ -24,7 +24,8 @@ func IPWhitelist() gin.HandlerFunc {
 			return
 		}
 		if !ipwhitelist.IsLoaded() {
-			ipwhitelist.Reload()
+			// 带退避的懒加载：数据库故障时不会每个请求都去查一次
+			ipwhitelist.ReloadIfNeeded()
 		}
 		if ipwhitelist.IsAllowed(c.ClientIP()) {
 			c.Next()

@@ -26,6 +26,18 @@ var dangerRules = []struct {
 	{regexp.MustCompile(`(?i)\bmv\s+/(\s|$)|\brm\s+-[a-z]*\s+/etc\b`), `禁止移动或删除系统根目录/配置目录`},
 	{regexp.MustCompile(`(?i)\b(tee|cat)\s*>\s*/etc/(shadow|passwd|sudoers)`), `禁止覆盖系统账号配置`},
 	{regexp.MustCompile(`(?i)\b(iptables|nft)\s+(-F|--flush|flush\s+ruleset)`), `禁止一键清空防火墙规则`},
+	// 以下规则针对「用解释器 / 元命令绕过上面按字面匹配的规则」：正则黑名单本身
+	// 不是安全边界，但在直控模式（跳过逐条审批）下必须把明显的绕过通道堵死。
+	{regexp.MustCompile(`(?i)\b(sh|bash|zsh|dash|ksh)\s+(-\S+\s+)*-c\b`), `禁止用 shell -c 间接执行命令`},
+	{regexp.MustCompile(`(?i)\beval\b`), `禁止使用 eval`},
+	{regexp.MustCompile(`(?i)(^|[\s;&|])\.\s+/|(^|[\s;&|])source\s+/`), `禁止加载外部脚本`},
+	{regexp.MustCompile(`(?i)\bxargs\b`), `禁止使用 xargs 批量执行`},
+	{regexp.MustCompile(`(?i)\bfind\b[^\n|;]*-delete\b`), `禁止用 find -delete 批量删除`},
+	{regexp.MustCompile(`(?i)\b(python[0-9.]*|perl|ruby|node|php)\s+-(c|e|r)\b`), `禁止用解释器执行内联代码`},
+	{regexp.MustCompile(`(?i)\bcrontab\s+-[er]\b`), `禁止改动计划任务`},
+	{regexp.MustCompile(`(?i)\b(userdel|groupdel|passwd)\b`), `禁止改动系统账号`},
+	{regexp.MustCompile(`(?i)\bkill\s+(-9\s+)?1\b`), `禁止向 1 号进程发送信号`},
+	{regexp.MustCompile(`(?i)\bmv\s+/etc\b|>\s*/etc/(shadow|passwd|sudoers)`), `禁止改动系统配置目录`},
 }
 
 // GuardCommand 检查命令是否命中危险规则；返回是否拦截与原因。

@@ -9,8 +9,6 @@
 package logger
 
 import (
-	"fmt"
-	"os"
 	"sync"
 
 	"go.uber.org/zap/zapcore"
@@ -34,17 +32,22 @@ type fileWriterTarget struct {
 // 目录或文件不可用时返回 nil，调用方应降级为「仅终端输出」。
 func openFileWriterTarget(path string) *fileWriterTarget {
 	fileTargetsMu.Lock()
-	defer fileTargetsMu.Unlock()
 	if t, ok := fileTargets[path]; ok {
+		fileTargetsMu.Unlock()
 		return t
 	}
 	w, err := NewRotatingFileWriter(path, fileMaxSize)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, `logger: 打开日志文件 `+path+` 失败（`+err.Error()+`），仅保留控制台输出`)
+		noteLogChainIssue(`打开日志文件 ` + path + ` 失败（` + err.Error() + `），仅保留控制台输出`)
+		fileTargetsMu.Unlock()
+		// 日志器已就绪时立刻补记；启动早期则先排队，由 activateLogger 统一写出
+		flushLogChainIssues(Logger)
 		return nil
 	}
 	t := &fileWriterTarget{mu: &sync.Mutex{}, writer: w, logPath: path}
 	fileTargets[path] = t
+	fileTargetsMu.Unlock()
+	flushLogChainIssues(Logger)
 	return t
 }
 

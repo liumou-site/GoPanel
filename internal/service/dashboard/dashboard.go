@@ -6,6 +6,7 @@
 package dashboard
 
 import (
+	"fmt"
 	"sync"
 	"time"
 
@@ -40,6 +41,11 @@ type Service struct {
 	mu       sync.Mutex
 	cached   *dashboarddata.Summary
 	cachedAt time.Time
+	// inflight 正在采集时非 nil：并发请求等待同一次采集，避免缓存过期瞬间
+	// 每个卡片各跑一遍二十余次 COUNT。
+	inflight chan struct{}
+	// lastErr 最近一次采集失败的原因（等待方据此返回，而不是无限重试）
+	lastErr error
 }
 
 // New 创建仪表盘统计服务。
@@ -52,23 +58,46 @@ func New() *Service { return &Service{} }
 // 不阻断其余统计——Docker 是可选能力，首页不应因它整体报错。
 //
 // 结果带 30 秒缓存：首页多卡片可能同时请求，避免重复跑十余次 COUNT。
+// 缓存过期瞬间用 inflight 合并并发采集（single-flight），失败最多再等一轮。
 func (s *Service) Summary() (*dashboarddata.Summary, error) {
-	s.mu.Lock()
-	if s.cached != nil && time.Since(s.cachedAt) < summaryCacheTTL {
-		out := *s.cached
+	for attempt := 0; attempt < 2; attempt++ {
+		s.mu.Lock()
+		if s.cached != nil && time.Since(s.cachedAt) < summaryCacheTTL {
+			out := *s.cached
+			s.mu.Unlock()
+			return &out, nil
+		}
+		if s.inflight == nil {
+			done := make(chan struct{})
+			s.inflight = done
+			s.mu.Unlock()
+			summary, err := s.collectSummary()
+			s.mu.Lock()
+			if err == nil {
+				s.cached, s.cachedAt = summary, time.Now()
+			}
+			s.lastErr = err
+			s.inflight = nil
+			close(done)
+			s.mu.Unlock()
+			if err != nil {
+				return nil, err
+			}
+			out := *summary
+			return &out, nil
+		}
+		// 已有请求在采集：等它结束后重新判定（命中缓存则直接返回）
+		done := s.inflight
 		s.mu.Unlock()
-		return &out, nil
-	}
-	s.mu.Unlock()
-	summary, err := s.collectSummary()
-	if err != nil {
-		return nil, err
+		<-done
 	}
 	s.mu.Lock()
-	s.cached, s.cachedAt = summary, time.Now()
+	err := s.lastErr
 	s.mu.Unlock()
-	out := *summary
-	return &out, nil
+	if err == nil {
+		err = fmt.Errorf(`仪表盘统计暂不可用`)
+	}
+	return nil, err
 }
 
 // summaryCacheTTL 首页汇总缓存时长。

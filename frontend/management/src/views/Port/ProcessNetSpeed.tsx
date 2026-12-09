@@ -62,7 +62,9 @@ export default function ProcessNetSpeed() {
 
   useEffect(() => {
     load(false);
-    timerRef.current = window.setInterval(() => load(true), REFRESH_INTERVAL);
+    timerRef.current = window.setInterval(() => {
+      if (!document.hidden) load(true);
+    }, REFRESH_INTERVAL);
     return () => {
       if (timerRef.current !== null) {
         window.clearInterval(timerRef.current);

@@ -138,8 +138,8 @@ docker compose -f docker-compose.mysql.yml down
 容器内没有可登录的 root 身份，也不需要任何特权（只监听 12396）。由此带来一条部署前提：
 
 - **bind mount 的宿主机目录属主必须是 `GOPANEL_UID:GOPANEL_GID`**（默认 `1000:1000`），
-  否则 SQLite 建库与日志落盘都会失败——日志里分别是 `连接数据库失败` / `数据库迁移失败`
-  与 `创建日志目录 … 失败`；
+  否则 SQLite 建库会失败（`连接数据库失败` / `数据库迁移失败`）；日志目录会做真实写权限
+  探测，自动回退到 `/app/data/logs` 或 `/tmp/gopanel-logs`，并输出 `日志链路降级` 告警；
 - 首次部署按「快速开始」里的 `mkdir -p` + `chown -R 1000:1000` 处理即可；
 - 宿主机的用户 uid 不是 1000（如某些云主机默认 1000 被占用）时，用 `.env` 覆盖：
 
@@ -168,13 +168,16 @@ docker compose -f docker-compose.mysql.yml exec statistics sh -c 'ls -ld /app/da
 
 | 日志 | 含义 |
 | --- | --- |
-| `统计端启动自检` | 版本 / 配置文件是否存在 / 监听端口 / 数据库摘要（脱敏）/ `assets`（`embed`、`disk:…` 或 `missing`） |
+| `统计端启动自检` | 版本 / 配置文件是否存在 / 监听端口 / 数据库摘要（脱敏）/ `assets`（`embed`、`disk:…` 或 `missing`）/ 日志链路（`log_output`、`log_dir`、`log_file`、`log_file_active`） |
 | `数据库就绪` | 建连与迁移耗时（`open=…` / `migrate=…`）；外部库连不上时这段最费时间 |
 | `HTTP 服务已监听` | 进程真正开始接受连接（`addr=0.0.0.0:12396`）——没有这一行就说明没绑上端口 |
 | `HTTP 监听失败` | 端口被占用 / 无权限绑定，日志里带原因与提示 |
 | `连接数据库失败` / `数据库迁移失败` | 启动中断（退出码非 0，`restart: unless-stopped` 会重试），日志带排查 hint |
+| `日志链路降级` | 日志目录 / 文件不可写，已自动回退；`detail` 带原路径与失败原因 |
+| `统计端启动环境变量自检` | 启动失败时列出 `GOPANEL_DB_*` 等变量，未设置的显示 `(unset)`，密码脱敏 |
 
-落盘位置（容器内 `/app/logs`，宿主机 `./data/statistics-<变体>/logs`）：
+落盘位置（正常情况下容器内 `/app/logs`，宿主机 `./data/statistics-<变体>/logs`；
+属主不对时会自动回退到 `/app/data/logs` 或 `/tmp/gopanel-logs`，以启动自检的 `log_dir` 为准）：
 
 - `gopanel.log`：主日志（info 起，含启动自检、监听地址、访问日志与错误）
 - `db-init.log`：每次启动覆盖写，数据库初始化全过程（首个失败原因在最前面）

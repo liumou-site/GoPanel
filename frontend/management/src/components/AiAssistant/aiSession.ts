@@ -89,6 +89,29 @@ export function loadMessages(): AiMessage[] {
   }
 }
 
+/** 把某条命令的状态写回消息列表；未持有该命令的消息保持原对象引用（配合 memo）。 */
+export function applyCommandStatus(
+  messages: AiMessage[],
+  approvalId: string,
+  status: AiCommandStatus,
+  result?: AiExecResult,
+): AiMessage[] {
+  return messages.map((item) => {
+    const matched = item.commands.some(
+      (cmd) => cmd.suggestion.approval_id === approvalId,
+    );
+    if (!matched) return item;
+    return {
+      ...item,
+      commands: item.commands.map((cmd) =>
+        cmd.suggestion.approval_id === approvalId
+          ? { ...cmd, status, result: result ?? cmd.result }
+          : cmd,
+      ),
+    };
+  });
+}
+
 export function saveMessages(messages: AiMessage[]): void {
   try {
     const plain = messages

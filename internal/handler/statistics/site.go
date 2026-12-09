@@ -9,6 +9,7 @@
 package statistics
 
 import (
+	"io"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -69,16 +70,47 @@ func (a *Site) Available() bool {
 	return err == nil
 }
 
-// read 读取资源：磁盘目录优先（仅当目录真实存在），其次嵌入产物。
-func (a *Site) read(name string) ([]byte, error) {
+// open 打开资源：磁盘目录优先（仅当目录真实存在），其次嵌入产物。
+func (a *Site) open(name string) (fs.File, error) {
 	if strings.Compare(a.dir, ``) != 0 {
 		if info, err := os.Stat(a.dir); err == nil && info.IsDir() {
-			if data, rerr := os.ReadFile(filepath.Join(a.dir, filepath.FromSlash(name))); rerr == nil {
-				return data, nil
+			if file, oerr := os.DirFS(a.dir).Open(name); oerr == nil {
+				return file, nil
 			}
 		}
 	}
-	return fs.ReadFile(a.embed, name)
+	return a.embed.Open(name)
+}
+
+// serve 以流式方式输出文件（ServeContent 负责 Range / If-Modified-Since / HEAD，
+// 避免把单文件 500KB+ 的产物整份读进内存）；命中返回 true。
+// 第二个返回值用于「首页读不到」时把真实原因（缺产物 / 目录不可读）写进日志。
+func (a *Site) serve(c *gin.Context, name, cachePolicy string) (bool, error) {
+	file, err := a.open(name)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil {
+		return false, err
+	}
+	if info.IsDir() {
+		return false, nil
+	}
+	c.Header(`Cache-Control`, cachePolicy)
+	c.Header(`Content-Type`, siteContentType(name))
+	if seeker, ok := file.(io.ReadSeeker); ok {
+		http.ServeContent(c.Writer, c.Request, name, info.ModTime(), seeker)
+		return true, nil
+	}
+	data, err := io.ReadAll(file)
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return true, nil
+	}
+	c.Data(http.StatusOK, siteContentType(name), data)
+	return true, nil
 }
 
 // Handler 统计站 SPA 处理器（未命中静态文件时回退 index.html）。
@@ -88,9 +120,7 @@ func (a *Site) Handler() gin.HandlerFunc {
 		if strings.Compare(name, ``) == 0 {
 			name = `index.html`
 		}
-		if data, err := a.read(name); err == nil {
-			c.Header(`Cache-Control`, siteCachePolicy(name))
-			c.Data(http.StatusOK, siteContentType(name), data)
+		if served, _ := a.serve(c, name, siteCachePolicy(name)); served {
 			return
 		}
 		// 带静态扩展名却不存在 → 404（绝不回退 HTML，否则浏览器报 MIME 错误掩盖真实原因）
@@ -98,16 +128,14 @@ func (a *Site) Handler() gin.HandlerFunc {
 			c.Status(http.StatusNotFound)
 			return
 		}
-		index, err := a.read(`index.html`)
-		if err != nil {
+		if served, indexErr := a.serve(c, `index.html`, siteCacheEntry); served {
+			return
+		} else if indexErr != nil {
 			// 首页都读不到 = 产物缺失或目录不可读：这条 404 是部署问题，
 			// 但它是请求路径上的高频分支，只记一次（避免刷屏掩盖真正的错误）
-			a.warnMissingIndexOnce(err)
-			c.Status(http.StatusNotFound)
-			return
+			a.warnMissingIndexOnce(indexErr)
 		}
-		c.Header(`Cache-Control`, siteCacheEntry)
-		c.Data(http.StatusOK, `text/html; charset=utf-8`, index)
+		c.Status(http.StatusNotFound)
 	}
 }
 

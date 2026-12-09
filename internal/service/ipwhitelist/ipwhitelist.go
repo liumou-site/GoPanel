@@ -9,6 +9,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"time"
 
 	log "cnb.cool/liumou178/GoPanel/internal/log"
 	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
@@ -34,10 +35,14 @@ type ipRule struct {
 }
 
 var (
-	mu     sync.RWMutex
-	rules  []ipRule
-	loaded bool
+	mu      sync.RWMutex
+	rules   []ipRule
+	loaded  bool
+	lastTry time.Time // 最近一次加载尝试时间（失败后退避，避免每请求打库）
 )
+
+// loadRetryInterval 加载失败后的重试间隔：数据库故障期间不能每个请求都去试一次。
+const loadRetryInterval = 3 * time.Second
 
 // ExemptPrefixes 白名单放行前缀：仅健康检查（无敏感信息，供负载均衡与
 // 监控探活）。白名单非空时其余全部路径——含登录页、静态资源与业务接口——
@@ -75,6 +80,9 @@ func SaveEntries(entries []Entry) error {
 
 // Reload 从 KV 重新加载白名单到内存缓存。
 func Reload() {
+	mu.Lock()
+	lastTry = time.Now()
+	mu.Unlock()
 	entries, err := LoadEntries()
 	if err != nil {
 		log.Warn("ip_whitelist 加载失败（数据库可能尚未连接）", zap.Error(err))
@@ -84,6 +92,17 @@ func Reload() {
 	rules = parseRules(entries)
 	loaded = true
 	mu.Unlock()
+}
+
+// ReloadIfNeeded 未加载时按固定间隔重试（中间件热路径调用，避免每请求查库）。
+func ReloadIfNeeded() {
+	mu.RLock()
+	ready, last := loaded, lastTry
+	mu.RUnlock()
+	if ready || time.Since(last) < loadRetryInterval {
+		return
+	}
+	Reload()
 }
 
 // parseRules 把条目解析为内存规则。

@@ -5,6 +5,10 @@
 //   - X-Content-Type-Options: nosniff      防 MIME 嗅探
 //   - X-Frame-Options: DENY                防点击劫持（iframe 嵌套）
 //   - Content-Security-Policy: frame-ancestors 'none'  现代浏览器同效防护
+//   - Content-Security-Policy: script-src 'self'       只允许加载本站脚本，
+//     把「注入脚本 / 恶意第三方脚本」这条 XSS 路径直接堵死（令牌存在
+//     localStorage，脚本执行面必须收缩）；SPA 产物全部是外部 module script，
+//     没有内联脚本，因此不需要 'unsafe-inline'
 //   - Referrer-Policy: strict-origin-when-cross-origin  减少 referer 泄漏
 //   - Strict-Transport-Security: max-age=31536000       仅 HTTPS 请求时下发，
 //     强制后续访问走 HTTPS（反向代理终止 TLS 时按 X-Forwarded-Proto 判定）
@@ -26,7 +30,7 @@ func SecureHeaders() gin.HandlerFunc {
 		h := c.Writer.Header()
 		h.Set(`X-Content-Type-Options`, `nosniff`)
 		h.Set(`X-Frame-Options`, `DENY`)
-		h.Set(`Content-Security-Policy`, `frame-ancestors 'none'`)
+		h.Set(`Content-Security-Policy`, `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; script-src 'self'`)
 		h.Set(`Referrer-Policy`, `strict-origin-when-cross-origin`)
 		if isHTTPS(c.Request) {
 			h.Set(`Strict-Transport-Security`, `max-age=31536000`)

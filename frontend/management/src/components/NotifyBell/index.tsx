@@ -49,6 +49,8 @@ export default function NotifyBell() {
 
   /** 拉取未读数（失败静默：轮询失败不应打扰用户） */
   const refreshUnread = useCallback(() => {
+    // 页面在后台时不轮询未读数
+    if (document.hidden) return;
     getNotifyUnread()
       .then((r) => setUnread(r.count))
       .catch(() => undefined);

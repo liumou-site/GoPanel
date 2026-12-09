@@ -26,7 +26,7 @@ func (q *QueryRequest) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	if q.Size == 0 {
+	if q.Size <= 0 {
 		q.Size = 20
 	}
 }

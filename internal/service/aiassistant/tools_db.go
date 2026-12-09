@@ -25,9 +25,15 @@ var (
 	dbCommentBlk  = regexp.MustCompile(`(?s)/\*.*?\*/`)
 	// dbForbidden 查询中绝对不允许出现的写文件 / 跨库 / 敏感函数模式。
 	dbForbidden = regexp.MustCompile(
-		`(?i)\binto\s+(outfile|dumpfile)\b|\bload_file\s*\(|\bpg_read_file\b|\bpg_ls_dir\b|\blo_import\b|\blo_export\b|\bdblink\s*\(|\bfopen\s*\(|\breadfile\s*\(`)
+		`(?i)\binto\s+(outfile|dumpfile)\b|\bload_file\s*\(|\bload_extension\s*\(|\bpg_read_file\b|\bpg_ls_dir\b|\blo_import\b|\blo_export\b|\bdblink\s*\(|\bfopen\s*\(|\breadfile\s*\(`)
 	// dbSelectPrefix 合法查询前缀（去注释、去空白后）。
 	dbSelectPrefix = regexp.MustCompile(`(?i)^(select|with|explain)\b`)
+	// dbDMLKeyword 数据修改类关键字：SQLite / MySQL / PostgreSQL 都允许
+	// `WITH ... DELETE/UPDATE/INSERT`，只校验首个关键字会让「只读」形同虚设，
+	// 因此 WITH 前缀的语句里出现这些关键字一律拒绝。
+	dbDMLKeyword = regexp.MustCompile(`(?i)\b(insert|update|delete|replace|merge|truncate|drop|alter|create|attach|detach|pragma|vacuum|reindex|grant|revoke)\b`)
+	// dbWithPrefix WITH 前缀（需要追加 DML 关键字检查的语句形态）。
+	dbWithPrefix = regexp.MustCompile(`(?i)^with\b`)
 	// dbHasLimit 已带 LIMIT 的查询不再追加上限（交给行数上限兜底）。
 	dbHasLimit = regexp.MustCompile(`(?i)\blimit\s+\d`)
 )
@@ -98,6 +104,11 @@ func sanitizeSQL(raw string) (string, error) {
 	}
 	if !dbSelectPrefix.MatchString(stmt) {
 		return ``, fmt.Errorf(`仅允许 SELECT / WITH / EXPLAIN 只读查询`)
+	}
+	// WITH 只是「允许的前缀」，不保证内部一定还是查询：WITH ... DELETE 在
+	// SQLite / MySQL / PostgreSQL 里都合法且会真正删数据，必须按语句级拒绝。
+	if dbWithPrefix.MatchString(stmt) && dbDMLKeyword.MatchString(stmt) {
+		return ``, fmt.Errorf(`仅允许只读查询：语句包含数据修改关键字`)
 	}
 	if dbForbidden.MatchString(stmt) {
 		return ``, fmt.Errorf(`查询包含被禁止的函数或子句`)
