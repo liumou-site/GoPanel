@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from "react";
 import {
+  ApiOutlined,
   ApartmentOutlined,
   AppstoreAddOutlined,
   AppstoreOutlined,
@@ -131,7 +132,27 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       toLabel: "数据库管理",
     },
     {
-      title: "Docker 容器",
+      title: "容器引擎",
+      value: summary.container_engines,
+      icon: <ApiOutlined />,
+      color: "var(--success)",
+      to: "/manager/container?tab=engine",
+      toLabel: "容器管理 · 引擎",
+      sub: joinStatusParts([
+        {
+          text: `可用 ${summary.container_engines_up}`,
+          color: "var(--success)",
+          count: summary.container_engines_up,
+        },
+        {
+          text: `异常 ${summary.container_engines - summary.container_engines_up}`,
+          color: "var(--danger)",
+          count: summary.container_engines - summary.container_engines_up,
+        },
+      ]),
+    },
+    {
+      title: "容器",
       value: dockerUp ? summary.docker_running : "-",
       suffix: dockerUp ? (
         <span style={{ fontSize: 14 }}>/ {summary.docker_containers}</span>
@@ -142,7 +163,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       toLabel: "容器管理 · 容器",
     },
     {
-      title: "Docker 镜像",
+      title: "镜像",
       value: dockerUp ? summary.docker_images : "-",
       icon: <CodeSandboxOutlined />,
       color: "var(--accent-2)",

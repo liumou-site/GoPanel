@@ -83,13 +83,17 @@ export interface DashboardSummary {
   ai_accounts_ok: number;
   /** 连接检测异常的 AI 账户数（health_status=failed） */
   ai_accounts_fail: number;
-  /** Docker 引擎是否可用（不可用时 Docker 数值为 0） */
+  /** 纳管的容器引擎数量 */
+  container_engines: number;
+  /** 采集成功的容器引擎数量 */
+  container_engines_up: number;
+  /** 是否至少有一个容器引擎可用（全部不可用时容器数值为 0） */
   docker_available: boolean;
-  /** Docker 容器总数 */
+  /** 全部引擎容器总数 */
   docker_containers: number;
-  /** Docker 运行中容器数 */
+  /** 全部引擎运行中容器数 */
   docker_running: number;
-  /** Docker 镜像数量 */
+  /** 全部引擎镜像数量 */
   docker_images: number;
 }
 

@@ -30,6 +30,8 @@ const NUMERIC_KEYS = [
   "ai_accounts",
   "ai_accounts_ok",
   "ai_accounts_fail",
+  "container_engines",
+  "container_engines_up",
   "docker_containers",
   "docker_running",
   "docker_images",

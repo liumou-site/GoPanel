@@ -48,7 +48,7 @@ func New() *Service { return &Service{} }
 // Summary 统计首页各业务资源数量。
 //
 // 数据库资源任一统计失败即整体返回错误，避免首页展示误导性数据；
-// Docker 引擎未安装或不可达时单独降级（Available=false，数值为 0），
+// 容器引擎未安装或全部不可达时单独降级（Available=false，数值为 0），
 // 不阻断其余统计——Docker 是可选能力，首页不应因它整体报错。
 //
 // 结果带 30 秒缓存：首页多卡片可能同时请求，避免重复跑十余次 COUNT。
@@ -159,14 +159,19 @@ func fillAIStats(out *dashboarddata.Summary) error {
 	return nil
 }
 
-// fillDockerStats 补充 Docker 容器 / 镜像统计；引擎不可用时置 Available=false。
+// fillDockerStats 补充全部容器引擎的容器 / 镜像合计；全部不可用时置 Available=false。
+//
+// 单个引擎失败在容器服务内部降级，这里只关心最终合计；端点集合不可用
+// （未安装引擎 / 配置错误）时首页容器数据置零，不阻断其余统计。
 func (s *Service) fillDockerStats(out *dashboarddata.Summary) {
-	counts, err := containersvc.Svc.Counts()
+	counts, err := containersvc.Svc.AggregateCounts()
 	if err != nil {
-		logger.Warn(`查询 Docker 资源统计失败，首页 Docker 数据置零`, zap.Error(err))
+		logger.Warn(`查询容器引擎统计失败，首页容器数据置零`, zap.Error(err))
 		return
 	}
-	out.DockerAvailable = true
+	out.ContainerEngines = int64(counts.Engines)
+	out.ContainerEnginesUp = int64(counts.Available)
+	out.DockerAvailable = counts.Available > 0
 	out.DockerContainers = int64(counts.Containers)
 	out.DockerRunning = int64(counts.ContainersRunning)
 	out.DockerImages = int64(counts.Images)
