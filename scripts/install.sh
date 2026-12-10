@@ -573,6 +573,40 @@ if [ ! -f "$EXTRACTED" ]; then
 fi
 chmod +x "$EXTRACTED"
 mv -f "$EXTRACTED" "$TARGET"
+
+# relabel_binary 把主程序标记为 SELinux 标准可执行文件类型 bin_t。
+# 背景：安装包先解到临时目录再 mv 到安装目录，mv 是 rename，会保留临时目录的
+# SELinux 上下文（实测为 unlabeled_t）；管理员 shell（unconfined_t）能直接运行，
+# 但 systemd（init_t）会因 execute 被 AVC 拒绝而报 203/EXEC，且 unit 日志里
+# 看不到具体 errno。只有 getenforce 存在且非 Disabled 时才处理。
+relabel_binary() {
+	local target="$1" mode label
+	command -v restorecon >/dev/null 2>&1 || return 0
+	mode=$(getenforce 2>/dev/null || true)
+	case "$mode" in
+		Enforcing|Permissive) ;;
+		*) return 0 ;;
+	esac
+	# 持久化规则：升级 / 重装 / 手动 restorecon -R 之后仍能保持 bin_t。
+	# 已存在同名规则时 -a 会失败，回退 -m 更新；两者都失败也不阻断安装。
+	if command -v semanage >/dev/null 2>&1; then
+		if ! semanage fcontext -a -t bin_t "$target" >/dev/null 2>&1; then
+			semanage fcontext -m -t bin_t "$target" >/dev/null 2>&1 || true
+		fi
+	fi
+	restorecon -v "$target" >/dev/null 2>&1 || true
+	label=$(ls -Z "$target" 2>/dev/null | awk '{print $1}')
+	case "$label" in
+		*:bin_t:*) return 0 ;;
+	esac
+	# semanage 不可用 / 策略里没有 /opt 规则时的立即生效兜底
+	if command -v chcon >/dev/null 2>&1 && chcon -t bin_t "$target" >/dev/null 2>&1; then
+		info "已修正 ${target} 的 SELinux 标签为 bin_t"
+		return 0
+	fi
+	warn "无法把 ${target} 标记为 bin_t（当前标签 ${label:-未知}）；SELinux 开启时服务可能报 203/EXEC"
+}
+relabel_binary "$TARGET"
 info "已安装：${TARGET}"
 
 # ---------- 5.5 初始化运行时目录与默认配置（默认 sqlite，无需外部数据库） ----------
