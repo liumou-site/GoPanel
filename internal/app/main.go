@@ -1,15 +1,5 @@
 // GoPanel 启动编排（gin 版）。
 //
-// 用法：
-//
-//	gopanel                             # 配置文件默认 /etc/gopanel/config.toml，缺失时由环境变量驱动
-//	gopanel -c /etc/gopanel/config.toml # 指定配置文件
-//	gopanel -p=8080                     # 临时指定监听端口（调试用，不落盘）
-//	gopanel -version                    # 输出版本
-//	gopanel -upgrade                    # 检查更新并下载升级包（重启后生效）
-//	gopanel -node-join=<地址> -node-token=<令牌>  # 把本机注册为某主节点的子节点
-//	gopanel uninstall                   # 卸载系统服务（等价 -uninstall，子命令写法）
-//
 // 职责边界：传参解析在仓库根 main.go（入口 = 传参 + 调用本包启动编排，
 // 详见根 main.go / cli_flags.go 头注释）；本文件是启动编排的唯一实现
 // （run / runCommandModes / selfcheck 同包），只接收解析结果 Options。
@@ -151,6 +141,11 @@ func run(opts Options) int {
 	// 主配置固定 /etc/gopanel/config.toml：缺失时在此生成（版本 / 服务管理等
 	// 子命令同样受益——装完即有配置，-install 打印的访问地址能取到 HTTPS 协议头）
 	confFile := ensureMainConfig(resolveConfigFile(opts.Config))
+	// 配置路径先固定为绝对路径：下面会按 install_dir 切换工作目录，相对路径
+	// （如开发态 config/config.toml）必须在原目录下解析，否则会读到另一份配置。
+	confFile = absoluteConfigPath(confFile)
+	// 安装目录来自配置：提前锚定工作目录，任意目录启动都读写同一份 data/...
+	prepareInstallDir(confFile)
 	if handled, code := runCommandModes(opts, confFile); handled {
 		return code
 	}

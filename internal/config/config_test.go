@@ -169,3 +169,37 @@ func TestConfigSummary(t *testing.T) {
 		t.Fatal("配置文件不存在时 ConfigFound 应为 false")
 	}
 }
+
+// install_dir 是顶层键：配置文件可读取，环境变量优先，相对路径拒绝启动
+func TestLoadInstallDir(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	want := filepath.Join(dir, `install`)
+	content := "install_dir = \"" + want + string(filepath.Separator) + `"`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(EnvInstallDir, "")
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("加载 install_dir 失败: %v", err)
+	}
+	if strings.Compare(cfg.InstallDir, want) != 0 {
+		t.Fatalf("install_dir = %q, want %q", cfg.InstallDir, want)
+	}
+
+	envDir := t.TempDir()
+	t.Setenv(EnvInstallDir, envDir)
+	cfg, err = Load(path)
+	if err != nil {
+		t.Fatalf("环境变量覆盖失败: %v", err)
+	}
+	if strings.Compare(cfg.InstallDir, envDir) != 0 {
+		t.Fatalf("GOPANEL_INSTALL_DIR 未生效: %q", cfg.InstallDir)
+	}
+
+	t.Setenv(EnvInstallDir, `relative/install`)
+	if _, err := Load(path); err == nil {
+		t.Fatal("相对的 install_dir 应被拒绝")
+	}
+}

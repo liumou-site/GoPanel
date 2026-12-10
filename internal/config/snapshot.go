@@ -9,8 +9,8 @@ import (
 
 // Summary 返回配置摘要（登录口令等敏感字段脱敏），用于启动自检日志。
 func (c *Config) Summary() string {
-	return fmt.Sprintf("config=%s server.port=%d db[%s] sys.env=%s",
-		c.ConfigFile, c.Server.Port, c.DB.Summary(), c.Sys.Env)
+	return fmt.Sprintf("config=%s install_dir=%s server.port=%d db[%s] sys.env=%s",
+		c.ConfigFile, c.InstallDir, c.Server.Port, c.DB.Summary(), c.Sys.Env)
 }
 
 // EnvKeys 启动自检列表：所有参与启动的环境变量（未设置时也会列出）。
@@ -18,6 +18,7 @@ func (c *Config) Summary() string {
 var EnvKeys = []string{
 	EnvSysEnv,
 	EnvConfigFile,
+	EnvInstallDir,
 	EnvServerPort,
 	"GOPANEL_DB_TYPE", "GOPANEL_DB_HOST", "GOPANEL_DB_PORT",
 	"GOPANEL_DB_USER", "GOPANEL_DB_PASSWORD", EnvDBDatabase,

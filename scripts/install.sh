@@ -616,6 +616,28 @@ apply_port_to_config() {
 	info "监听端口已写入配置：port = ${PANEL_PORT}（${cfg}）"
 }
 
+# apply_install_dir_to_config 把本次安装目录落到顶层 install_dir 键：
+#   - 已有 install_dir → 原位更新（重装换了 -d 时跟着变）；
+#   - 没有该键 → 插到第一个 [section] 之前（保持顶层键位置）；
+#   - 文件里没有任何段 → 追加到末尾。
+# 主程序启动时按该键切换工作目录，所有 data/... 相对路径都以此为准，
+# 因此从任意目录执行 gopanel 都读写同一份数据。
+apply_install_dir_to_config() {
+	local cfg="$1" escaped section_line
+	escaped=$(printf '%s' "$INSTALL_DIR" | sed 's/[\\&|]/\\&/g')
+	if grep -qE '^[[:space:]]*install_dir[[:space:]]*=' "$cfg" 2>/dev/null; then
+		sed -i "s|^[[:space:]]*install_dir[[:space:]]*=.*|install_dir = \"${escaped}\"|" "$cfg"
+	else
+		section_line=$(grep -nE '^[[:space:]]*\[' "$cfg" 2>/dev/null | head -1 | cut -d: -f1)
+		if [ -n "$section_line" ]; then
+			sed -i "${section_line}i install_dir = \"${escaped}\"\n" "$cfg"
+		else
+			printf '\ninstall_dir = "%s"\n' "$INSTALL_DIR" >> "$cfg"
+		fi
+	fi
+	info "安装目录已写入配置：install_dir = ${INSTALL_DIR}（${cfg}）"
+}
+
 if [ ! -f "$CFG_FILE" ]; then
 	# 数据文件写绝对路径：sqlite 的相对路径相对「工作目录」解析，
 	# systemd 服务有 WorkingDirectory 兜底，但手动在任意目录执行
@@ -625,6 +647,9 @@ if [ ! -f "$CFG_FILE" ]; then
 # GoPanel 安装配置（由 install.sh 生成）
 # 取值优先级：环境变量 > 命令行参数 > 本文件 > 内置默认值
 # （例外：端口为 显式传参 > 环境变量 > 本文件，命令行 -p/--port 用于临时调试）
+
+# 应用安装目录：所有 data/... 相对路径的基准，主程序启动时自动切到该目录
+install_dir = "${INSTALL_DIR}"
 
 [server]
 port = ${PANEL_PORT}         # 监听端口（默认 12395，可由 install.sh -p/--port 指定）
@@ -651,6 +676,9 @@ EOF
 	info "已生成默认配置（sqlite，数据文件 ${DB_FILE}，HTTPS 默认开启，监听端口 ${PANEL_PORT}）：${CFG_FILE}"
 else
 	info "保留已有配置：${CFG_FILE}"
+	# 安装目录是本次安装的客观事实：重装换了 -d 必须同步更新，否则主程序
+	# 会切到旧目录读写数据。其余业务配置保持不变。
+	apply_install_dir_to_config "$CFG_FILE"
 	# 升级/重装改端口：仅在用户显式指定 -p/--port 时覆盖旧端口；
 	# 未显式指定时保持「保留已有配置」原则，绝不改写
 	if [ "$PANEL_PORT_SET" = "1" ]; then

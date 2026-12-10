@@ -2,9 +2,11 @@
 //
 // 基于 cnb.cool/liuyi178/library/glsm 实现 systemd 服务注册：
 //   - 服务名 gopanel，unit 文件 /etc/systemd/system/gopanel.service；
-//   - ExecStart 固定使用全局命令软链 /usr/bin/gopanel（见 serviceExecPath），
-//     二进制无论落在安装目录（install.sh）还是 Go bin（go install），unit 都不变，
-//     升级只替换软链目标或重装二进制，重启服务即运行新版本；
+//   - ExecStart 固定使用二进制真实路径（见 realBinaryPath），不经过命令软链：
+//     软链缺失 / 断链 / 指向别处时 unit 不受影响（systemd 报 203/EXEC 的常见
+//     根因就是 ExecStart 指向的软链不可用）；升级替换二进制后重启服务即运行
+//     新版本；全局命令软链 /usr/bin/gopanel 仍会创建，但只作为 `gopanel` 命令
+//     入口，不参与服务启动；
 //   - WorkingDirectory 指向二进制真实所在目录（配置 / sqlite 数据均相对该目录）；
 //   - 安装 = 写 unit + daemon-reload + enable（开机自启）+ start（幂等：
 //     服务已存在时先清理重建，升级 / 重装场景复用同一条命令）。
@@ -41,7 +43,7 @@ import (
 const serviceName = "gopanel"
 
 // commandLink 全局命令软链路径（与 install.sh 的 LINK_NAME 默认值一致）。
-// systemd unit 的 ExecStart 固定使用该路径，兼容脚本安装与 go install 两种落位。
+// 仅作为 `gopanel` 命令入口；unit 的 ExecStart 不使用它（固定用二进制真实路径）。
 const commandLink = "/usr/bin/gopanel"
 
 // serviceUnitPath systemd unit 文件路径（仅用于展示与残留核查，不参与写入）。
@@ -76,11 +78,11 @@ func realBinaryPath() (string, error) {
 
 // ensureCommandLink 确保全局命令软链 /usr/bin/gopanel 指向当前二进制：
 // 已是指向本程序的软链则不动；不存在则创建；指向别处或被普通文件占用时保留现状
-// （ExecStart 回退真实路径，不破坏用户已有命令）。
+// （软链只影响命令行 `gopanel` 入口，不影响服务启动，不破坏用户已有命令）。
 func ensureCommandLink(realExe string) {
 	if info, err := os.Lstat(commandLink); err == nil {
 		if info.Mode()&os.ModeSymlink == 0 {
-			fmt.Fprintf(os.Stderr, "警告: %s 已存在且不是软链，保持不动（ExecStart 将使用真实路径）\n", commandLink)
+			fmt.Fprintf(os.Stderr, "警告: %s 已存在且不是软链，保持不动（不影响服务启动）\n", commandLink)
 			return
 		}
 		if target, err := os.Readlink(commandLink); err == nil {
@@ -92,28 +94,14 @@ func ensureCommandLink(realExe string) {
 		_ = os.Remove(commandLink)
 	}
 	if err := os.Symlink(realExe, commandLink); err != nil {
-		fmt.Fprintf(os.Stderr, "警告: 创建命令软链失败: %v（ExecStart 将使用真实路径）\n", err)
+		fmt.Fprintf(os.Stderr, "警告: 创建命令软链失败: %v（不影响服务启动）\n", err)
 		return
 	}
 	_, _ = fmt.Fprintf(os.Stdout, "已创建命令软链：%s -> %s\n", commandLink, realExe)
 }
 
-// serviceExecPath systemd ExecStart 使用的程序路径：
-// 软链 /usr/bin/gopanel 存在且指向本程序时固定使用软链（升级 / 重装后 unit 无需
-// 改动，go install 与脚本安装两种落位一致）；否则回退二进制真实路径。
-func serviceExecPath(realExe string) string {
-	if info, err := os.Lstat(commandLink); err == nil && info.Mode()&os.ModeSymlink != 0 {
-		if target, err := os.Readlink(commandLink); err == nil {
-			if abs, err := filepath.Abs(target); err == nil && strings.Compare(abs, realExe) == 0 {
-				return commandLink
-			}
-		}
-	}
-	return realExe
-}
-
-// newService 构造 glsm 服务实例：ExecStart=命令软链（见 serviceExecPath），
-// WorkingDir=二进制真实所在目录，PIDFile=标准运行时 PID 文件
+// newService 构造 glsm 服务实例：ExecStart=二进制真实路径（不走软链，
+// 见文件头注释），WorkingDir=二进制真实所在目录，PIDFile=标准运行时 PID 文件
 // （/run/gopanel.pid，进程启动时自写、优雅退出时清除，见 pidfile.go；
 // Type=simple 下 systemd 不依赖它追踪主进程，声明是为给监控 / 运维脚本
 // 提供标准定位入口，路径与进程实际写入保持一致）。
@@ -123,7 +111,7 @@ func newService() (*glsm.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	svc, err := glsm.NewService(serviceName, "GoPanel Management Panel", serviceExecPath(exe), "")
+	svc, err := glsm.NewService(serviceName, "GoPanel Management Panel", exe, "")
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +185,7 @@ func serviceInstall() int {
 		logger.ServiceError("安装系统服务失败：写 unit", zap.Error(err))
 		return 1
 	}
-	execPath := serviceExecPath(realExe)
+	execPath := realExe
 	_, _ = fmt.Fprintf(os.Stdout, "已注册服务 %s.service（ExecStart=%s，工作目录 %s）\n", serviceName, execPath, svc.WorkingDir)
 	logger.ServiceInfo("服务 unit 已写入",
 		zap.String("service", serviceName),

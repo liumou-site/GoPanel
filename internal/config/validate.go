@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/url"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -18,6 +19,9 @@ import (
 // 数据库类型不再要求必填：空值按 DefaultDBType（sqlite）处理，
 // 既能被环境变量 GOPANEL_DB_TYPE 驱动，也支持无配置文件启动。
 func (c *Config) Validate() error {
+	if err := validateInstallDir(c); err != nil {
+		return err
+	}
 	normalized, err := NormalizeDBType(c.DB.Type)
 	if err != nil {
 		return err
@@ -38,6 +42,22 @@ func (c *Config) Validate() error {
 		return err
 	}
 	return validateStatistics(&c.Statistics)
+}
+
+// validateInstallDir 校验并规范化应用安装目录：留空表示沿用进程当前工作目录
+// （开发态 / 无配置文件形态）；显式配置必须是绝对路径——相对路径会随启动目录
+// 漂移，与「任意目录启动效果一致」的目标相悖，故直接拒绝启动。
+func validateInstallDir(c *Config) error {
+	dir := strings.TrimSpace(c.InstallDir)
+	if strings.Compare(dir, "") == 0 {
+		c.InstallDir = ""
+		return nil
+	}
+	if !filepath.IsAbs(dir) {
+		return fmt.Errorf("install_dir 必须是绝对路径: %q", dir)
+	}
+	c.InstallDir = filepath.Clean(dir)
+	return nil
 }
 
 // validateStatistics 补齐安装统计的默认值并校验上报地址。

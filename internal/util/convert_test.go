@@ -2,6 +2,8 @@ package util
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -161,5 +163,26 @@ func TestWithinPanelWorkDir(t *testing.T) {
 	}
 	if WithinPanelWorkDir("/etc/passwd") {
 		t.Fatalf("外部路径不应判定为内部")
+	}
+}
+
+// 启动期注入的 install_dir 优先于 cwd；清空后恢复按 cwd 解析
+func TestSetPanelWorkDir(t *testing.T) {
+	t.Cleanup(func() { SetPanelWorkDir("") })
+	dir := t.TempDir()
+	SetPanelWorkDir(dir)
+	if strings.Compare(PanelWorkDir(), filepath.Clean(dir)) != 0 {
+		t.Fatalf("注入后 PanelWorkDir = %q, want %q", PanelWorkDir(), dir)
+	}
+	if !WithinPanelWorkDir(filepath.Join(dir, `data`)) {
+		t.Fatal("注入目录下的数据子目录应判定为面板内部")
+	}
+	SetPanelWorkDir("")
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Compare(PanelWorkDir(), filepath.Clean(wd)) != 0 {
+		t.Fatalf("清空后 PanelWorkDir = %q, want cwd %q", PanelWorkDir(), wd)
 	}
 }

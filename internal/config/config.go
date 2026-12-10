@@ -62,6 +62,10 @@ const (
 
 // Config 全局配置（对应 config.toml 结构）
 type Config struct {
+	// InstallDir 应用安装目录（绝对路径）：所有 data/... 相对路径的基准。
+	// 启动时切换到该目录并把工作目录锚定到这里，保证从任意目录启动效果一致；
+	// 留空表示沿用进程当前工作目录（开发态 / 无配置文件形态）。
+	InstallDir string `mapstructure:"install_dir"`
 	// Server HTTP 服务相关配置（监听端口、站点端口）
 	Server Server `mapstructure:"server"`
 	// DB 数据库连接配置（类型/账号/地址/库名/前缀等）

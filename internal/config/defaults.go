@@ -14,11 +14,17 @@ import (
 	"strings"
 )
 
-// defaultConfigTemplate 默认主配置模板（%d = 监听端口，%s = sqlite 数据文件路径）。
-// 与 scripts/install.sh 生成的配置保持同源：HTTPS 默认开启、默认 sqlite。
+// defaultConfigTemplate 默认主配置模板（第一个 %s = 安装目录，%d = 监听端口，
+// 第二个 %s = sqlite 数据文件路径）。
+// 与 scripts/install.sh 生成的配置保持同源：HTTPS 默认开启、默认 sqlite、
+// 安装目录与数据文件均写绝对路径（不受启动工作目录影响）。
 const defaultConfigTemplate = `# GoPanel 主配置（首次运行自动生成；手工编辑后重启面板生效）
 # 取值优先级：环境变量（GOPANEL_*）> 命令行参数 > 本文件 > 内置默认值
 # 布尔开关显式写 false 才会关闭
+
+# 应用安装目录（绝对路径）：所有 data/... 相对路径以此为基准，启动时自动
+# 切换到该目录；留空则沿用启动时的当前工作目录
+install_dir = "%s"
 
 [server]
 port = %d
@@ -43,10 +49,11 @@ env = "prod"
 `
 
 // WriteDefaultConfig 配置文件缺失时按模板生成默认主配置（幂等：已存在不覆盖）。
-// sqliteFile 写入 [db].database；为空时用内置相对路径默认值——调用方一般传
-// 安装目录 data/gopanel.db 绝对路径，避免排障命令在任意工作目录读错库文件。
+// installDir 写入顶层 install_dir，sqliteFile 写入 [db].database；两者为空时分别
+// 留空 / 用内置相对路径默认值——调用方一般传可执行文件真实所在目录与其下的
+// data/gopanel.db 绝对路径，避免任意工作目录启动读错库文件与数据目录。
 // 文件权限 0600：配置改用 mysql / postgres 时会写入数据库口令，不对外开放读。
-func WriteDefaultConfig(path, sqliteFile string) error {
+func WriteDefaultConfig(path, sqliteFile, installDir string) error {
 	if defaultConfigFileExists(path) {
 		return nil
 	}
@@ -58,7 +65,7 @@ func WriteDefaultConfig(path, sqliteFile string) error {
 	if strings.Compare(sqliteFile, "") == 0 {
 		sqliteFile = DefaultSQLiteFile
 	}
-	content := fmt.Sprintf(defaultConfigTemplate, DefaultPort, sqliteFile)
+	content := fmt.Sprintf(defaultConfigTemplate, installDir, DefaultPort, sqliteFile)
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		return fmt.Errorf("写入默认配置 %s 失败: %w", path, err)
 	}

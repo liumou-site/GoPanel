@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // resolveConfigFile 解析最终使用的配置文件路径：环境变量优先，其次命令行参数。
@@ -94,19 +95,21 @@ func ensureMainConfig(path string) string {
 	return path
 }
 
-// writeDefaultConfigFor 组装 sqlite 绝对路径后生成默认配置。
-// 数据文件写「可执行文件真实所在目录」的 data/gopanel.db（软链解析后的安装目录），
-// 任意工作目录启动都读写同一个库；运行期数据目录一并就位（store 层建库依赖目录存在）。
+// writeDefaultConfigFor 组装安装目录与 sqlite 绝对路径后生成默认配置。
+// 两者都取「可执行文件真实所在目录」（软链解析后的安装目录）：install_dir 让
+// 任意工作目录启动都切到同一处，数据文件写其下的 data/gopanel.db；运行期数据
+// 目录一并就位（store 层建库依赖目录存在）。
 func writeDefaultConfigFor(path string) error {
+	dir := executableDirProbe()
 	sqliteFile := ""
-	if dir := executableDirProbe(); strings.Compare(dir, "") != 0 {
+	if strings.Compare(dir, "") != 0 {
 		sqliteFile = filepath.Join(dir, `data`, `gopanel.db`)
 		if err := os.MkdirAll(filepath.Dir(sqliteFile), 0o755); err != nil { // #nosec G301 -- 数据目录沿用安装约定 0755，服务账号需可读写
 			// 数据目录创建失败不阻断配置生成：路径留空时按内置相对默认值写入
 			sqliteFile = ""
 		}
 	}
-	return defaultConfigWriteProbe(path, sqliteFile)
+	return defaultConfigWriteProbe(path, sqliteFile, dir)
 }
 
 // executableDirProbe 可执行文件真实所在目录探测（软链解析后，即安装目录；
@@ -122,6 +125,59 @@ var executableDirProbe = func() string {
 	return filepath.Dir(exe)
 }
 
+// absoluteConfigPath 把配置文件路径固定为绝对路径：启动期会切到安装目录，
+// 相对路径必须先按原工作目录解析，否则 chdir 之后会指向另一份配置文件。
+func absoluteConfigPath(path string) string {
+	if strings.Compare(path, "") == 0 || filepath.IsAbs(path) {
+		return path
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return path
+	}
+	return abs
+}
+
+// prepareInstallDir 在日志 / 数据库 / 排障命令之前加载配置并锚定安装目录。
+// 配置加载失败时不切换，交给后续 applyStartupConfig 按原有路径输出完整错误
+// 与自检信息（此时日志链路已就绪）。
+func prepareInstallDir(confFile string) {
+	cfg, err := config.Load(confFile)
+	if err != nil {
+		return
+	}
+	if err := applyInstallDir(cfg); err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+	}
+}
+
+// applyInstallDir 按配置的安装目录锚定进程：切换到该目录，并注入给
+// util.PanelWorkDir，使 TLS 证书、compose、文件管理边界等按安装目录定位。
+// 代码中大量 data/... 相对路径（日志、密钥、SSL、上传等）也因 chdir 落到同一处，
+// 从任意目录启动都得到一致效果。
+//
+// 配置未写 install_dir 时保持原有 cwd 语义（开发态 / 无配置文件形态）；
+// 路径非法或目录不存在时不切换，错误由调用方输出，避免带病运行。
+func applyInstallDir(cfg *config.Config) error {
+	dir := ""
+	if cfg != nil {
+		dir = strings.TrimSpace(cfg.InstallDir)
+	}
+	if strings.Compare(dir, "") == 0 {
+		util.SetPanelWorkDir("")
+		return nil
+	}
+	if !filepath.IsAbs(dir) {
+		return fmt.Errorf("install_dir 必须是绝对路径: %q", dir)
+	}
+	dir = filepath.Clean(dir)
+	if err := os.Chdir(dir); err != nil {
+		return fmt.Errorf("切换到安装目录 %s 失败: %w", dir, err)
+	}
+	util.SetPanelWorkDir(dir)
+	return nil
+}
+
 // anchorSQLitePath 排障命令（-se / -sr / -rp）的 SQLite 相对路径重锚，使命令
 // 在任意工作目录下都读写服务正在使用的同一个库。
 //
@@ -132,8 +188,8 @@ var executableDirProbe = func() string {
 // 「unable to open database file: out of memory (14)」（SQLITE_CANTOPEN）。
 //
 // 规则：绝对路径 / 当前目录下已存在 → 维持原样（开发态、已 cd 到安装目录）；
-// 否则按「可执行文件真实所在目录」（软链解析后的安装目录）重锚，
-// 避免向当前目录散落一个新的空库文件（会被误判为「数据丢了」）。
+// 否则优先按配置里的 install_dir 重锚，未配置时再退到「可执行文件真实所在目录」
+// （软链解析后的安装目录），避免向当前目录散落一个新的空库文件（会被误判为「数据丢了」）。
 func anchorSQLitePath(cfg *config.Config) {
 	if cfg == nil {
 		return
@@ -150,7 +206,10 @@ func anchorSQLitePath(cfg *config.Config) {
 	if _, err := os.Stat(path); err == nil {
 		return
 	}
-	dir := executableDirProbe()
+	dir := strings.TrimSpace(cfg.InstallDir)
+	if strings.Compare(dir, "") == 0 || !filepath.IsAbs(dir) {
+		dir = executableDirProbe()
+	}
 	if strings.Compare(dir, "") == 0 {
 		return
 	}

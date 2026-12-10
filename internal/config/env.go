@@ -15,6 +15,8 @@ import (
 const (
 	// EnvServerPort server.port 的唯一环境变量名
 	EnvServerPort = "GOPANEL_SERVER_PORT"
+	// EnvInstallDir install_dir 的唯一环境变量名（应用安装目录，绝对路径）
+	EnvInstallDir = "GOPANEL_INSTALL_DIR"
 	// EnvSysEnv sys.env 的唯一环境变量名（运行模式 prod / dev）
 	EnvSysEnv = "GOPANEL_SYS_ENV"
 
@@ -65,7 +67,7 @@ const (
 // 环境变量别名在 applyEnvOverrides 中接线：applyEnvAliases 的键名写入顺序
 // 决定最终优先级，故此处刻意只做声明，不在此处读取。
 var _ = []string{
-	EnvServerPort, EnvSysEnv, EnvBaseURL,
+	EnvServerPort, EnvInstallDir, EnvSysEnv, EnvBaseURL,
 	EnvServerTLSEnable, EnvServerCookieSecure,
 	EnvDBDatabase, EnvDBPort, EnvDBDebug,
 	EnvDBMaxIdle, EnvDBMaxOpen, EnvDBConnectTimeout, EnvDBRetry, EnvDBRetryInterval,

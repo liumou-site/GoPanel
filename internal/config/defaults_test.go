@@ -11,12 +11,16 @@ import (
 func TestWriteDefaultConfigAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "gopanel", "config.toml")
 	dbFile := filepath.Join(t.TempDir(), "data", "gopanel.db")
-	if err := WriteDefaultConfig(path, dbFile); err != nil {
+	installDir := t.TempDir()
+	if err := WriteDefaultConfig(path, dbFile, installDir); err != nil {
 		t.Fatalf("生成默认配置失败: %v", err)
 	}
 	cfg, err := Load(path)
 	if err != nil {
 		t.Fatalf("加载默认配置失败: %v", err)
+	}
+	if strings.Compare(cfg.InstallDir, installDir) != 0 {
+		t.Fatalf("安装目录 = %q, want %q", cfg.InstallDir, installDir)
 	}
 	if !cfg.Server.TLSEnable {
 		t.Fatal("默认配置应开启 HTTPS（tls_enable = true）")
@@ -79,7 +83,7 @@ func TestWriteDefaultConfigIdempotent(t *testing.T) {
 	if err := os.WriteFile(path, []byte("# custom"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := WriteDefaultConfig(path, ""); err != nil {
+	if err := WriteDefaultConfig(path, "", ""); err != nil {
 		t.Fatalf("重复生成不应报错: %v", err)
 	}
 	data, err := os.ReadFile(path)

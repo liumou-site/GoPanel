@@ -39,8 +39,8 @@ func resolveConfigFile(cliValue string) string {
 	return path
 }
 
-// anchorSQLitePath 把相对 SQLite 路径重锚到可执行文件所在目录（安装目录），
-// 保证在任意 cwd 执行命令都读写服务同一个库。
+// anchorSQLitePath 把相对 SQLite 路径重锚到配置里的安装目录（install_dir），
+// 未配置时退回可执行文件所在目录，保证在任意 cwd 执行命令都读写服务同一个库。
 func anchorSQLitePath(cfg *config.Config) {
 	if cfg == nil {
 		return
@@ -57,14 +57,18 @@ func anchorSQLitePath(cfg *config.Config) {
 	if fileExists(path) {
 		return
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return
+	dir := strings.TrimSpace(cfg.InstallDir)
+	if strings.Compare(dir, "") == 0 || !filepath.IsAbs(dir) {
+		exe, err := os.Executable()
+		if err != nil {
+			return
+		}
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = resolved
+		}
+		dir = filepath.Dir(exe)
 	}
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved
-	}
-	cfg.DB.Database = filepath.Join(filepath.Dir(exe), path)
+	cfg.DB.Database = filepath.Join(dir, path)
 }
 
 // fileExists 判断路径是否存在且为普通文件。

@@ -26,6 +26,7 @@ var envBindings = []struct {
 	key string
 }{
 	{[]string{EnvSysEnv}, "sys.env"},
+	{[]string{EnvInstallDir}, "install_dir"},
 	{[]string{EnvServerPort}, "server.port"},
 	// 站点访问地址：域名 / 反代部署时安装完成后的打印地址取它，
 	// 不再用「网卡 IP + 端口」硬凑（那种地址在反代场景一律不通）

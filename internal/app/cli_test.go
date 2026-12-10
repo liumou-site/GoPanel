@@ -11,6 +11,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // cli_test.go 配置文件路径解析测试（对应 configfile.go 的 resolveConfigFile）。
@@ -86,7 +87,7 @@ func TestEnsureMainConfigExisting(t *testing.T) {
 	}
 	calls := 0
 	origin := defaultConfigWriteProbe
-	defaultConfigWriteProbe = func(p, db string) error { calls++; return nil }
+	defaultConfigWriteProbe = func(p, db, dir string) error { calls++; return nil }
 	t.Cleanup(func() { defaultConfigWriteProbe = origin })
 	if got := ensureMainConfig(path); strings.Compare(got, path) != 0 {
 		t.Fatalf("已有配置应原样返回: %q", got)
@@ -118,6 +119,13 @@ func TestEnsureMainConfigMissing(t *testing.T) {
 	if !strings.Contains(string(data), wantDB) {
 		t.Fatalf("生成的配置应包含 sqlite 绝对路径 %s\n实际内容:\n%s", wantDB, data)
 	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Compare(cfg.InstallDir, installDir) != 0 {
+		t.Fatalf("生成的配置应包含安装目录 %s，实际 %q", installDir, cfg.InstallDir)
+	}
 }
 
 // TestEnsureMainConfigEtcFallback /etc 不可写时回退安装目录相对路径
@@ -128,7 +136,7 @@ func TestEnsureMainConfigEtcFallback(t *testing.T) {
 	configExistsProbe = func(string) bool { return false }
 	t.Cleanup(func() { configExistsProbe = originExists })
 	origin := defaultConfigWriteProbe
-	defaultConfigWriteProbe = func(p, db string) error {
+	defaultConfigWriteProbe = func(p, db, dir string) error {
 		wrote = append(wrote, p)
 		if strings.Compare(p, config.EtcConfigFile) == 0 {
 			return fmt.Errorf("permission denied")
@@ -148,7 +156,7 @@ func TestEnsureMainConfigEtcFallback(t *testing.T) {
 // TestEnsureMainConfigAllFail 全部落点不可写时维持原路径（由 Load 走环境变量驱动）
 func TestEnsureMainConfigAllFail(t *testing.T) {
 	origin := defaultConfigWriteProbe
-	defaultConfigWriteProbe = func(p, db string) error { return fmt.Errorf("permission denied") }
+	defaultConfigWriteProbe = func(p, db, dir string) error { return fmt.Errorf("permission denied") }
 	t.Cleanup(func() { defaultConfigWriteProbe = origin })
 
 	if got := ensureMainConfig(config.EtcConfigFile); strings.Compare(got, config.EtcConfigFile) != 0 {
@@ -347,4 +355,96 @@ func TestAnchorSQLitePath(t *testing.T) {
 			t.Fatalf("非 sqlite 类型不应改写，实际 %s", cfg.DB.Database)
 		}
 	})
+
+	t.Run(`配置了 install_dir 时优先按它重锚`, func(t *testing.T) {
+		withWorkDir(t, t.TempDir()) // 独立 cwd：前面的子测试已在原 cwd 放过库文件
+		configuredDir := t.TempDir()
+		dbInConfigured := filepath.Join(configuredDir, `data`, `gopanel.db`)
+		if err := os.MkdirAll(filepath.Dir(dbInConfigured), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(dbInConfigured, []byte(`x`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg := &config.Config{InstallDir: configuredDir}
+		cfg.DB.Type = `sqlite`
+		cfg.DB.Database = `data/gopanel.db`
+		anchorSQLitePath(cfg)
+		if strings.Compare(cfg.DB.Database, dbInConfigured) != 0 {
+			t.Fatalf("应按 install_dir 重锚到 %s，实际 %s", dbInConfigured, cfg.DB.Database)
+		}
+	})
+}
+
+// ---------- 安装目录锚定（applyInstallDir / absoluteConfigPath） ----------
+
+// TestApplyInstallDir 配置的 install_dir 生效：进程 cwd 与 PanelWorkDir 都指向它，
+// 从而让所有相对 data/... 路径与启动目录解耦。
+func TestApplyInstallDir(t *testing.T) {
+	origin, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	installDir := t.TempDir()
+	t.Cleanup(func() {
+		_ = os.Chdir(origin)
+		util.SetPanelWorkDir("")
+	})
+	if err := applyInstallDir(&config.Config{InstallDir: installDir}); err != nil {
+		t.Fatalf("锚定安装目录失败: %v", err)
+	}
+	got, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Compare(got, installDir) != 0 {
+		t.Fatalf("进程工作目录 = %q, want %q", got, installDir)
+	}
+	if strings.Compare(util.PanelWorkDir(), installDir) != 0 {
+		t.Fatalf("PanelWorkDir = %q, want %q", util.PanelWorkDir(), installDir)
+	}
+}
+
+// 未配置 install_dir 时保持原工作目录（开发态 / 无配置文件形态）
+func TestApplyInstallDirEmptyKeepsWorkDir(t *testing.T) {
+	workDir := t.TempDir()
+	withWorkDir(t, workDir)
+	t.Cleanup(func() { util.SetPanelWorkDir("") })
+	util.SetPanelWorkDir("")
+	if err := applyInstallDir(&config.Config{}); err != nil {
+		t.Fatalf("空安装目录不应报错: %v", err)
+	}
+	got, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Compare(got, workDir) != 0 {
+		t.Fatalf("工作目录被意外改写: %q, want %q", got, workDir)
+	}
+}
+
+// 相对路径与不存在的目录必须报错，避免静默切到错误位置散落数据
+func TestApplyInstallDirRejectsBadPath(t *testing.T) {
+	for _, dir := range []string{`relative/dir`, filepath.Join(t.TempDir(), `missing`)} {
+		if err := applyInstallDir(&config.Config{InstallDir: dir}); err == nil {
+			t.Fatalf("install_dir = %q 应报错", dir)
+		}
+	}
+}
+
+// 配置文件相对路径在切目录前固定为绝对路径
+func TestAbsoluteConfigPath(t *testing.T) {
+	withWorkDir(t, t.TempDir())
+	got := absoluteConfigPath(config.DefaultConfigFile)
+	if !filepath.IsAbs(got) {
+		t.Fatalf("相对配置路径应转绝对: %q", got)
+	}
+	wantSuffix := filepath.Join(`config`, `config.toml`)
+	if !strings.HasSuffix(got, wantSuffix) {
+		t.Fatalf("绝对路径 = %q, 应以 %q 结尾", got, wantSuffix)
+	}
+	abs := config.EtcConfigFile
+	if strings.Compare(absoluteConfigPath(abs), abs) != 0 {
+		t.Fatalf("已是绝对路径不应改写: %q", abs)
+	}
 }
