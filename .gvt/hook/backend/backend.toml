@@ -27,23 +27,16 @@ disable_gowork = false
 
 [format]
 # 格式化检查 / Format check
-# Go 格式化检查：优先使用 goimports（若已安装），否则回退到 gofmt。
-# 通过 gofmt -l . / goimports -l . 列出未格式化文件，有输出则阻断提交。
-# auto_fix = true 时，检查失败会自动执行 gofmt -w . / goimports -w . 格式化，然后阻断提交提示重新暂存。
-# 无需配置 command/args，由钩子内部自动选择工具执行。
-# Go format check: prefers goimports (if installed), falls back to gofmt.
-# Runs gofmt -l . / goimports -l . to list unformatted files; any output blocks the commit.
-# When auto_fix = true, automatically runs gofmt -w . / goimports -w . on failure, then blocks the commit for re-staging.
-# No command/args needed — the hook auto-selects the tool.
-# 示例 / Example:
-#   enabled = true
-#   auto_fix = true
-# 是否启用 / Enabled
-enabled = true
-
-# 检查失败后自动修复，然后阻断提交（提示重新暂存并提交）
-# Auto-fix on check failure, then block the commit (prompt to re-stage and re-commit)
-auto_fix = true
+# ⚠ 本项在 gvt 1.10.33 里写死 `goimports -l .`（无 command/args/exclude_dirs 可配），
+#   会递归遍历整个仓库。本仓库 frontend/management 有 367M 前端产物（含 node_modules），
+#   实测这一项单独耗时 5 分多钟，且与下面 [goimports] 重复。
+#   因此关闭本项，改用 [goimports] 显式检查 git 追踪的 *.go 文件——
+#   goimports 是 gofmt 的超集，格式化 + import 分组两项都覆盖，检查能力不降级。
+# This check is hardcoded to `goimports -l .` in gvt 1.10.33 (no configurable
+# paths/excludes). It walks the whole tree; frontend/management alone is 367M,
+# making this single check take ~5 minutes. Disabled in favour of [goimports]
+# below, which checks only tracked *.go files (goimports covers gofmt as well).
+enabled = false
 
 [line_count]
 # 单文件行数检查 / Line count check
@@ -453,15 +446,20 @@ mem_cap_percent = 80
 min_available_memory_gb = 8
 
 [goimports]
-# goimports 导入分组检查 / goimports
-# goimports 导入分组检查：列出未整理的 import 分组；auto_fix = true 时自动修复后阻断提交。
-# goimports: list unformatted import grouping; auto_fix=true auto-fixes then blocks the commit.
+# goimports 格式化 + 导入分组检查 / goimports formatting & import grouping
+# 只检查本次暂存的 *.go（含新文件）：显式给出文件列表，避免递归扫描
+# frontend/management 的 367M 前端产物与 node_modules；无暂存 Go 文件时本地直接
+# 跳过（没改 Go 代码就没有可检查的内容），CI / 检查容器里回退全量保证覆盖。
+# 实测全量检查受 goimports 逐文件解析 import 拖累约 4 分钟，暂存文件通常几秒。
+# -z + xargs -0 兼容含空格路径，xargs 自动分批不受 ARG_MAX 限制。
 # 工具未安装时判为失败 / Fails if not installed. 安装：go install golang.org/x/tools/cmd/goimports@latest
-# 默认关闭，按需开启 / Disabled by default, enable as needed:
-#   enabled = true
-#   auto_fix = true
-# 是否启用 / Enabled
 enabled = true
+command = "sh"
+args = ["-c", "if [ -n \"$(git diff --cached --name-only --diff-filter=ACMR -- '*.go')\" ]; then git diff --cached --name-only --diff-filter=ACMR -z -- '*.go' | xargs -0 -r goimports -l; elif [ -n \"${CI:-}\" ] || [ -n \"${GVT_AGENT_ENV:-}\" ]; then git ls-files -z '*.go' | xargs -0 -r goimports -l; fi"]
+# 与原先 [format] 一致：修复后仍阻断提交，提示重新暂存
+auto_fix = true
+fix_command = "sh"
+fix_args = ["-c", "if [ -n \"$(git diff --cached --name-only --diff-filter=ACMR -- '*.go')\" ]; then git diff --cached --name-only --diff-filter=ACMR -z -- '*.go' | xargs -0 -r goimports -w; elif [ -n \"${CI:-}\" ] || [ -n \"${GVT_AGENT_ENV:-}\" ]; then git ls-files -z '*.go' | xargs -0 -r goimports -w; fi"]
 # 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
 # 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
 # 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
