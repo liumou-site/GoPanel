@@ -50,7 +50,6 @@ export default function InstallDrawer({
     installType,
     setInstallType,
     step,
-    setStep,
     network,
     setNetwork,
     compose,
@@ -94,6 +93,7 @@ export default function InstallDrawer({
     advancedGroups,
     channelList,
     handlePreview,
+    handleNetworkNext,
     handleBackStep,
     handleApply,
     taskId,
@@ -139,7 +139,7 @@ export default function InstallDrawer({
           onPreview={handlePreview}
           onBack={handleBackStep}
           onApply={handleApply}
-          onNextStep={() => setStep(STEP_COMPOSE)}
+          onNextStep={handleNetworkNext}
         />
       }
     >

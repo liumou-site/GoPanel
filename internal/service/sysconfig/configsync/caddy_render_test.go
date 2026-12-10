@@ -176,3 +176,33 @@ func TestRenderCaddyAutoSsl(t *testing.T) {
 		t.Errorf("应以域名地址建站（Caddy 自动 HTTPS），输出:\n%s", out)
 	}
 }
+
+// docker 形态的 Caddy 固定监听容器内 80/443（宿主端口由 compose 映射），
+// 站点地址不能写宿主端口，否则容器内监听一个未发布端口、站点对外不可达。
+func TestCaddyDockerSiteAddress(t *testing.T) {
+	docker := RenderTarget{Kind: `caddy`, RunMode: servicemgrdata.ModeDocker}
+	native := RenderTarget{Kind: `caddy`, RunMode: servicemgrdata.ModeNative}
+
+	httpSite := &proxydata.ReverseProxy{Domain: `a.com`, ListenPort: 18082}
+	if got := caddySiteAddress(httpSite, docker); strings.Compare(got, `http://a.com`) != 0 {
+		t.Errorf(`docker HTTP 站点应渲染为 http://a.com，得到 %q`, got)
+	}
+	if got := caddySiteAddress(httpSite, native); strings.Compare(got, `a.com:18082`) != 0 {
+		t.Errorf(`native 站点应保留宿主端口，得到 %q`, got)
+	}
+
+	httpsSite := &proxydata.ReverseProxy{Domain: `a.com`, ListenPort: 18442, SslEnabled: `on`}
+	if got := caddySiteAddress(httpsSite, docker); strings.Compare(got, `a.com`) != 0 {
+		t.Errorf(`docker HTTPS 站点应渲染为裸域名（:443），得到 %q`, got)
+	}
+
+	noDomain := &proxydata.ReverseProxy{ListenPort: 18082}
+	if got := caddySiteAddress(noDomain, docker); strings.Compare(got, `:80`) != 0 {
+		t.Errorf(`docker 无域名 HTTP 站点应渲染为 :80，得到 %q`, got)
+	}
+
+	explicit := &proxydata.ReverseProxy{Domain: `a.com:9999`, ListenPort: 18082}
+	if got := caddySiteAddress(explicit, docker); strings.Compare(got, `a.com:9999`) != 0 {
+		t.Errorf(`用户显式端口应原样保留，得到 %q`, got)
+	}
+}

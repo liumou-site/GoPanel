@@ -44,7 +44,7 @@ func TestSplitEmbeddedBlocks(t *testing.T) {
 	if len(fragments) != 3 {
 		t.Fatalf(`片段数量异常: %v`, fragments)
 	}
-	for _, name := range []string{`example.com.caddyfile`, `8080.caddyfile`, `api.example.com.caddyfile`} {
+	for _, name := range []string{`example.com.caddyfile`, `default-8080.caddyfile`, `api.example.com.caddyfile`} {
 		if _, ok := fragments[name]; !ok {
 			t.Fatalf(`缺少片段 %s: %v`, name, fragments)
 		}

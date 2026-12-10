@@ -205,8 +205,39 @@ func TestCheckCertMountTolerant(t *testing.T) {
 	if err := checkCertMount(`nginx@native`, ``); err != nil {
 		t.Fatalf(`未引用证书不应拦截: %v`, err)
 	}
-	// 探测不到的目标：容忍（与 checkSiteTarget 同口径）
-	if err := checkCertMount(`nginx@docker:nonexistent`, `some-uuid`); err != nil {
+	// 探测不到的目标：容忍（与 checkSiteTarget 同口径）。
+	// 用不存在的服务类型构造 key —— docker:容器名 在容器不存在时会回退到
+	// 「该类型默认容器」，装了同类型容器时就不再是「探测不到」。
+	if err := checkCertMount(`nonexistentkind@docker:nonexistent`, `some-uuid`); err != nil {
 		t.Fatalf(`探测不到目标不应误拦: %v`, err)
+	}
+}
+
+// 四层代理的目标能力判定：nginx 家族缺 stream 上下文、Caddy 缺 layer4 模块，
+// 两者都要在建站前给出可执行的整改方向，而不是等 nginx -t 失败后回滚。
+func TestLayer4UnsupportedReason(t *testing.T) {
+	nginx := &websvcsrv.Target{Kind: `nginx`, DisplayName: `NGINX`}
+	err := layer4UnsupportedReason(nginx)
+	if err == nil {
+		t.Fatal("nginx 目标不应支持四层代理")
+	}
+	if !strings.Contains(err.Error(), `stream`) {
+		t.Errorf("nginx 提示应指出 stream 上下文缺失，实际: %v", err)
+	}
+
+	caddy := &websvcsrv.Target{Kind: `caddy`, DisplayName: `Caddy`}
+	err = layer4UnsupportedReason(caddy)
+	if err == nil {
+		t.Fatal("官方 Caddy 目标不应支持四层代理")
+	}
+	if !strings.Contains(err.Error(), `layer4`) {
+		t.Errorf("caddy 提示应指出 layer4 模块缺失，实际: %v", err)
+	}
+
+	// 非四层站点不受该判定影响
+	for _, typ := range []proxydata.SiteType{proxydata.SiteTypeReverse, proxydata.SiteTypeStatic, proxydata.SiteTypeSub} {
+		if err := checkLayer4Support(&proxydata.ReverseProxy{Type: typ}, `nginx@native`); err != nil {
+			t.Errorf("%s 站点不应被四层校验拦截: %v", typ, err)
+		}
 	}
 }

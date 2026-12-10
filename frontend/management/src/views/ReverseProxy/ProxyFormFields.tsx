@@ -29,7 +29,11 @@ const TYPE_OPTIONS = [
 function targetWarning(targets: WebServerTarget[]): string | undefined {
   const bad = targets.filter((t) => !t.running || !t.writable);
   if (bad.length === 0) return undefined;
-  const names = Array.from(new Set(bad.map((t) => t.display_name))).join("、");
+  // 用带形态/容器名的展示名：宿主机 NGINX 与容器 NGINX 同名，
+  // 只写 display_name 会和上方「可落盘目标」里可用状态矛盾。
+  const names = Array.from(
+    new Set(bad.map((t) => webServerTargetLabel(t))),
+  ).join("、");
   return `${names} 当前不可用（未运行或配置目录不可写），选中后会被拦截，请先启动服务`;
 }
 

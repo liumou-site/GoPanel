@@ -178,6 +178,41 @@ func checkSslAuto(m *proxydata.ReverseProxy, targetKey string) error {
 	return nil
 }
 
+// checkLayer4Support 校验四层代理（TCP/UDP）目标的 L4 能力。
+//
+// 四层配置必须落在 Web 服务主配置的 stream 上下文里：nginx 家族的站点配置
+// 统一写进 conf.d，而 conf.d 由主配置的 http {} 包含 —— 把渲染出的
+// `stream { ... }` 写进去必然 "stream directive is not allowed here"，
+// 只能等 nginx -t 失败后才回滚，用户看到的是没有整改方向的「配置检查未通过」。
+// Caddy 走 layer4（mholt/caddy-l4）扩展，官方镜像未编译该模块。
+//
+// 因此建站前按目标类型直接拦下：判据来自目标探测结果，探测不到时按容忍规则
+// 放行，由写盘阶段的报错兜底（与 checkSiteTarget 同口径）。
+func checkLayer4Support(m *proxydata.ReverseProxy, targetKey string) error {
+	if m.Type != proxydata.SiteTypeTCP {
+		return nil
+	}
+	target := websvcsrv.ResolveTarget(targetKey)
+	if target == nil {
+		return nil
+	}
+	return layer4UnsupportedReason(target)
+}
+
+// layer4UnsupportedReason 按目标类型产出四层代理不支持的原因（纯函数，便于单测）。
+// 返回 nil 表示该目标具备 L4 能力。
+func layer4UnsupportedReason(target *websvcsrv.Target) error {
+	if strings.EqualFold(target.Kind, `caddy`) {
+		return berrors.New(berrors.CodeSiteL4Unsupported,
+			fmt.Sprintf(`四层代理需要带 layer4 模块（caddy-l4）的 Caddy，%s 为官方镜像未编译该模块，写入后无法加载。`+
+				`请改用 HTTP 类站点（反向代理 / 静态网站 / 子网站），或换用自行编译含 layer4 的 Caddy 目标`, target.DisplayName))
+	}
+	return berrors.New(berrors.CodeSiteL4Unsupported,
+		fmt.Sprintf(`四层代理在 %s 上要求主配置存在 stream 上下文，而站点配置写入的 conf.d 位于 http 上下文内，`+
+			`写入后会因 "stream directive is not allowed here" 无法加载。`+
+			`请改用 HTTP 类站点（反向代理 / 静态网站 / 子网站）`, target.DisplayName))
+}
+
 // loopbackDial 判定 dial（host:port）的主机部分是否为回环地址。
 func loopbackDial(dial string) bool {
 	host, _, err := net.SplitHostPort(strings.TrimSpace(dial))

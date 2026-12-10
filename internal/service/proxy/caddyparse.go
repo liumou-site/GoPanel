@@ -168,6 +168,8 @@ func parseCaddyKey(key string) (host, port string) {
 }
 
 // sanitizeCaddyName 站点地址转安全的片段文件名主体（保留点号便于辨识域名）。
+// 端口型地址（`:80`）没有主机名，按 `default-<端口>` 命名：直接用端口号当
+// 站点名会在列表里出现「80」这种无从辨认的记录。
 func sanitizeCaddyName(key string) string {
 	key = strings.TrimSpace(key)
 	key = strings.TrimPrefix(key, `https://`)
@@ -175,7 +177,12 @@ func sanitizeCaddyName(key string) string {
 	if i := strings.Index(key, `/`); i >= 0 {
 		key = key[:i]
 	}
-	key = strings.TrimPrefix(key, `:`)
+	if port := strings.TrimPrefix(key, `:`); strings.Compare(port, key) != 0 {
+		if strings.Compare(strings.TrimSpace(port), ``) == 0 {
+			return `default`
+		}
+		return `default-` + port
+	}
 	var b strings.Builder
 	for _, r := range key {
 		switch {

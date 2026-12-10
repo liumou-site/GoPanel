@@ -126,6 +126,9 @@ func (s *Service) checkSitePrerequisites(m *proxydata.ReverseProxy, targetKey st
 	if err := checkSslAuto(m, targetKey); err != nil {
 		return err
 	}
+	if err := checkLayer4Support(m, targetKey); err != nil {
+		return err
+	}
 	// 自动签发不引用面板证书，跳过证书挂载预检
 	if !m.SslAuto.IsOn() {
 		if err := checkCertMount(targetKey, m.SslCertUuid); err != nil {

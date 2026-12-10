@@ -86,6 +86,8 @@ const (
 	CodeSiteSslAutoUnsupported ErrorCode = `SITE.SSL.AUTO_UNSUPPORTED`
 	// CodeSiteSslAutoNoDomain 自动签发需要站点域名（ACME 按域名申请证书），仅监听端口无法签发。
 	CodeSiteSslAutoNoDomain ErrorCode = `SITE.SSL.AUTO_NO_DOMAIN`
+	// CodeSiteL4Unsupported 目标 Web 服务不具备四层代理能力（缺 stream 上下文 / layer4 模块）。
+	CodeSiteL4Unsupported ErrorCode = `SITE.L4.UNSUPPORTED`
 	// CodeSiteApplyFailed 站点配置生成、写盘、检查或重载失败。
 	CodeSiteApplyFailed ErrorCode = `SITE.APPLY.FAILED`
 
@@ -144,6 +146,7 @@ var codeDescriptions = map[ErrorCode]string{
 	CodeSiteUpstreamUnreachable: `目标容器为非 host 网络，上游节点的回环地址在容器内不可达，请改用容器可达地址或 host 网络`,
 	CodeSiteSslAutoUnsupported:  `Caddy 自动签发仅支持 Caddy 部署目标，nginx / openresty 请引用面板托管证书`,
 	CodeSiteSslAutoNoDomain:     `Caddy 自动签发需要填写站点域名（按域名申请公网证书），仅监听端口无法签发`,
+	CodeSiteL4Unsupported:       `当前部署目标不支持四层代理（TCP/UDP），请改用 HTTP 类站点或更换支持 L4 的网关`,
 	CodeSiteApplyFailed:         `站点配置写盘或重载失败，请按 request_id 查看服务端日志`,
 
 	CodeDatabaseContainerNotFound:   `本机容器不存在，请检查容器名或改选其它实例来源`,

@@ -57,6 +57,7 @@ export default function InstallDrawerActions({
         <Button onClick={onBack}>上一步</Button>
         <Button
           type="primary"
+          loading={planning}
           disabled={engineBlocked}
           title={
             engineBlocked

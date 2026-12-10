@@ -1,5 +1,5 @@
 /** 配置预览步骤（自 ProxyForm.tsx 拆分）：NGINX/Caddy 切换、加载、下载 */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, message, Segmented } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import { previewProxyConfig } from "@/api/proxy";
@@ -60,6 +60,13 @@ export default function ProxyPreviewStep({
     setPreviewType(kind);
     loadPreview(kind);
   };
+
+  // 进入预览步骤立刻渲染一次：只在切换 Tab 时加载会让默认 Tab 恒显示
+  // 「暂无配置内容」，用户必须先点一次分段控件才看得到配置。
+  useEffect(() => {
+    void loadPreview(previewType);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅挂载时按默认类型加载一次
+  }, []);
 
   const handleDownload = () => {
     if (!preview?.content) return;

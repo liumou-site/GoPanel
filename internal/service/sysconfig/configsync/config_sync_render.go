@@ -3,9 +3,11 @@ package configsync
 
 import (
 	"fmt"
+	"net"
 	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/model/enum"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 
@@ -14,7 +16,7 @@ import (
 
 // renderReverseSite 渲染 Caddy HTTP 站点块（反向代理 / 子网站）。
 func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, error) {
-	domain := proxy.DisplayDomain()
+	domain := caddySiteAddress(proxy, target)
 	var sb strings.Builder
 	// 状态标记：导出文件自带 status 指纹，导入/导出可据此识别"仅状态变更"的文件
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
@@ -45,10 +47,45 @@ func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dia
 	return sb.String(), nil
 }
 
+// caddySiteAddress 渲染 Caddy 站点地址。
+//
+// Caddy 镜像固定监听容器内 80 / 443，宿主端口由 compose 的 ports 映射
+// （例如 18082:80 / 18442:443）。把宿主端口写进站点块，Caddy 会在容器内
+// 监听一个没发布的端口，站点从宿主机访问一律不通 —— 因此 docker 目标统一
+// 按容器内端口渲染：纯 HTTP 站点带 http:// 前缀（:80），启用 SSL 的站点
+// 不带前缀（:443 自动 HTTPS）。用户显式在域名里写了端口时以用户为准。
+func caddySiteAddress(proxy *proxydata.ReverseProxy, target RenderTarget) string {
+	domain := proxy.DisplayDomain()
+	if target.RunMode != servicemgrdata.ModeDocker {
+		return domain
+	}
+	https := proxy.SslEnabled.IsOn() || proxy.Protocol == proxydata.SiteProtocolHTTPS
+	host := strings.TrimSpace(proxy.Domain)
+	if strings.Compare(host, ``) == 0 {
+		if https {
+			return `:443`
+		}
+		return `:80`
+	}
+	if caddyHostHasPort(host) {
+		return domain // 用户显式指定端口：按填写生效
+	}
+	if https {
+		return host
+	}
+	return `http://` + host
+}
+
+// caddyHostHasPort 判断站点域名是否已显式带端口（IPv6 形如 [::1]:8080）。
+func caddyHostHasPort(host string) bool {
+	_, _, err := net.SplitHostPort(strings.TrimSpace(host))
+	return err == nil
+}
+
 // renderStatic 渲染静态网站（root + file_server）。docker 目标的 root 必须写
 // 容器内逻辑路径，否则 Caddy 在容器里读不到宿主机上的站点目录。
 func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy, target RenderTarget) (string, error) {
-	domain := proxy.DisplayDomain()
+	domain := caddySiteAddress(proxy, target)
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 	sb.WriteString(domain + " {\n")
