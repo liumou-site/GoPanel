@@ -38,6 +38,7 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 		Arch:         s.Arch,
 		Dev:          s.DevEnabled,
 		DevTag:       s.DevTag,
+		EngineMirror: s.EngineMirror,
 	}
 	if s.Binary != nil {
 		out.Binary = &exportBinary{

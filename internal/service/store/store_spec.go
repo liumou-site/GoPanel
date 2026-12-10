@@ -60,6 +60,7 @@ type StoreAppSpec struct {
 	Databases    []*StoreDatabase   // 数据库关联声明（按组；空表示无需数据库）
 	AI           *StoreAI           // AI 平台账户绑定声明（[ai]；空表示应用不需要 AI 能力）
 	Permissions  StorePermissions   // 应用声明的特殊权限（安装时展示风险提示并要求确认）
+	EngineMirror string             // 安装后需初始化镜像加速的容器引擎（podman / kiri；空=不处理）
 	Raw          []byte             // 原始 TOML 内容
 }
 
@@ -257,7 +258,9 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	if strings.Compare(spec.Icon, ``) == 0 {
 		spec.Icon = faviconFromURL(firstNonEmptyURL(spec.Website, spec.Homepage))
 	}
-	spec.Permissions = normalizeStorePermissions(raw.Permissions)
+	if err := applyStoreExtraSpec(raw, spec); err != nil {
+		return nil, err
+	}
 	spec.UpdatedAt = parseStoreUpdated(spec.Updated)
 	if spec.OpenSource {
 		// 开源应用必须附上可识别的项目地址，否则面板无法自动获取版本 tag

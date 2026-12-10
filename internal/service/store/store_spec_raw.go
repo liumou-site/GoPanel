@@ -40,6 +40,7 @@ type appFileRaw struct {
 	Databases    []appDatabaseRaw             `toml:"databases"`     // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
 	AI           *appAIRaw                    `toml:"ai"`            // AI 平台账户绑定声明（安装时选择已验证账户）
 	Permissions  *permissionRaw               `toml:"permissions"`   // 特殊权限声明（ipam-go 等：host 网络 / 能力 / 宿主机系统文件）
+	EngineMirror string                       `toml:"engine_mirror"` // 安装后需初始化镜像加速的容器引擎：podman / kiri（空=不处理）
 	Meta         map[string]map[string]string `toml:"meta"`          // 扩展元数据
 }
 

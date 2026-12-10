@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
@@ -34,17 +35,22 @@ func (s *StoreService) binaryTaskSteps(tc *storeTaskContext) []tasksvc.Step {
 			{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
 		}
 	}
-	return []tasksvc.Step{
+	steps := []tasksvc.Step{
 		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
 		{Name: `检查端口占用`, Fn: s.taskStepPortCheck(tc)},
 		{Name: `落盘环境变量文件`, Fn: s.taskStepBinaryEnv(tc)},
 		{Name: `下载并解压归档`, Fn: s.taskStepBinaryDownload(tc)},
 		{Name: `配置可执行文件`, Fn: s.taskStepBinaryConfigure(tc)},
-		{Name: `写入 systemd 单元`, Fn: s.taskStepBinaryUnit(tc)},
-		{Name: `启动服务`, Fn: s.taskStepBinaryStart(tc)},
-		{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},
-		{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
 	}
+	if tc.spec != nil && strings.Compare(tc.spec.EngineMirror, ``) != 0 {
+		steps = append(steps, tasksvc.Step{Name: `初始化容器引擎`, Fn: s.taskStepEngineMirror(tc)})
+	}
+	return append(steps,
+		tasksvc.Step{Name: `写入 systemd 单元`, Fn: s.taskStepBinaryUnit(tc)},
+		tasksvc.Step{Name: `启动服务`, Fn: s.taskStepBinaryStart(tc)},
+		tasksvc.Step{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},
+		tasksvc.Step{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
+	)
 }
 
 // taskStepBinaryEnv 创建应用工作目录并落盘 .env 与 .env.example（不写 compose）

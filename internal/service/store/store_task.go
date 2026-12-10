@@ -53,6 +53,7 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 		return ``, terr
 	}
 	tc.req.Type = typ
+	tc.spec = spec
 	// 安装任务启动前再校验一次引擎：预览与点击安装之间用户可能切换了引擎。
 	if strings.Compare(typ, StoreTypeDocker) == 0 {
 		if err := checkStoreDockerEngine(); err != nil {

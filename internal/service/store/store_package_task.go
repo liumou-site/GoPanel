@@ -23,16 +23,21 @@ func (s *StoreService) packageTaskSteps(tc *storeTaskContext) []tasksvc.Step {
 			{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
 		}
 	}
-	return []tasksvc.Step{
+	steps := []tasksvc.Step{
 		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
 		{Name: `检查端口占用`, Fn: s.taskStepPortCheck(tc)},
 		{Name: `落盘环境变量文件`, Fn: s.taskStepBinaryEnv(tc)},
 		{Name: `下载安装包`, Fn: s.taskStepPackageDownload(tc)},
 		{Name: `安装原生包`, Fn: s.taskStepPackageInstall(tc)},
-		{Name: `启动服务`, Fn: s.taskStepPackageStart(tc)},
-		{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},
-		{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
 	}
+	if tc.spec != nil && strings.Compare(tc.spec.EngineMirror, ``) != 0 {
+		steps = append(steps, tasksvc.Step{Name: `初始化镜像加速`, Fn: s.taskStepEngineMirror(tc)})
+	}
+	return append(steps,
+		tasksvc.Step{Name: `启动服务`, Fn: s.taskStepPackageStart(tc)},
+		tasksvc.Step{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},
+		tasksvc.Step{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
+	)
 }
 
 // storePackageUnit 包自带 systemd 单元名（不含后缀时补 .service）。

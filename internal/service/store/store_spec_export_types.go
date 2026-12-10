@@ -44,6 +44,7 @@ type exportSpecFile struct {
 	Databases    []exportDatabase    `toml:"databases,omitempty"`
 	AI           *exportAI           `toml:"ai,omitempty"`
 	Permissions  *exportPermissions  `toml:"permissions,omitempty"`
+	EngineMirror string              `toml:"engine_mirror,omitempty"`
 }
 
 // exportAI [ai] 段输出结构（字段名与 appAIRaw 对应）
