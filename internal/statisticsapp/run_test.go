@@ -150,3 +150,26 @@ func TestSetAssetsIgnoresNil(t *testing.T) {
 		t.Fatal("SetAssets(nil) 不应清空已有产物")
 	}
 }
+
+// TestDBFailureHintMatchesDriver 排查提示必须跟实际驱动一致：
+// PostgreSQL / MySQL 不能出现 sqlite 字样，否则会误导外部库用户。
+func TestDBFailureHintMatchesDriver(t *testing.T) {
+	cases := []struct {
+		dbType string
+		want   string
+		deny   string
+	}{
+		{config.DriverSQLite, `sqlite`, `postgres`},
+		{config.DriverPostgres, `postgres`, `sqlite`},
+		{config.DriverMySQL, `mysql`, `sqlite`},
+	}
+	for _, tc := range cases {
+		got := dbFailureHint(tc.dbType)
+		if !strings.Contains(got, tc.want) || strings.Contains(got, tc.deny) {
+			t.Fatalf("dbFailureHint(%q)=%q，应包含 %q 且不含 %q", tc.dbType, got, tc.want, tc.deny)
+		}
+	}
+	if got := dbFailureHint(config.DriverPostgres); !strings.Contains(got, `GOPANEL_DB_DATABASE`) {
+		t.Fatalf("PostgreSQL hint 应提示设置库名，实际 %q", got)
+	}
+}

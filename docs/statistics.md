@@ -86,6 +86,7 @@ port = 12396           # 统计端监听端口
 | 端口是否在监听 | `HTTP 服务已监听 addr=0.0.0.0:12396`；绑定失败会打 `HTTP 监听失败` 并带原因（端口被占用 / 无权限） |
 | 数据库通不通 | `数据库就绪 open=…migrate=…` 耗时；失败为 `连接数据库失败`（带排查 hint）与 `数据库迁移失败` |
 | 统计页 404 但接口正常 | 自检里 `assets=missing` —— 镜像没嵌入前端产物 |
+| 当前生效配置 | `统计端配置生效`：环境变量与配置文件合并后的 `db_type` / `db_host` / `db_port` / `db_database` / `db_user`（密码仅 `****(len=N)`）、`statistics_port`、日志级别与上限 |
 | 文件日志是否真的落盘 | 自检里 `log_output` / `log_dir` / `log_file` / `log_file_active`；`log_file_active=false` 时搜 `日志链路降级` |
 
 ```bash

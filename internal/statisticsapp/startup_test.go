@@ -7,6 +7,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"cnb.cool/liumou178/GoPanel/internal/config"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
@@ -105,4 +106,43 @@ func readStatisticsFile(t *testing.T, path string) string {
 		t.Fatalf(`读取 %s 失败: %v`, path, err)
 	}
 	return string(data)
+}
+
+// TestStartupConfigViewMasksDBPassword 生效配置自检必须输出最终库名 / 主机 / 端口，
+// 同时密码只保留长度，不能把明文带进日志。
+func TestStartupConfigViewMasksDBPassword(t *testing.T) {
+	cfg := config.Config{
+		ConfigFile:  `/tmp/gopanel/config.toml`,
+		ConfigFound: true,
+		DB: config.DB{
+			Type:     config.DriverPostgres,
+			Host:     `host.docker.internal`,
+			Port:     5432,
+			User:     `gopanel-statistics`,
+			Password: `super-secret-password`,
+			Database: `gopanel_statistics`,
+			Prefix:   `gp_`,
+		},
+		Statistics: config.Statistics{Port: 12396, Share: true, RemoteURL: `https://statistics.example.com`},
+		Log:        config.LogConfig{Dir: `/app/logs`, Level: `info`, FileLevel: `debug`, MaxSizeMB: 20},
+		Sys:        config.Sys{Env: `prod`},
+	}
+	view := startupConfigViewOf(cfg, logger.ChainStatus{Dir: `/app/logs`, Output: `console,file`})
+	if view.DBDatabase != `gopanel_statistics` {
+		t.Fatalf("应输出最终库名，实际 %q", view.DBDatabase)
+	}
+	if view.DBHost != `host.docker.internal` || view.DBPort != `5432` {
+		t.Fatalf("应输出最终主机/端口，实际 %q:%q", view.DBHost, view.DBPort)
+	}
+	if strings.Contains(view.DBPassword, `super-secret-password`) || !strings.HasPrefix(view.DBPassword, `****`) {
+		t.Fatalf("密码必须脱敏，实际 %q", view.DBPassword)
+	}
+	if view.StatisticsPort != 12396 || view.LogOutput != `console,file` {
+		t.Fatalf("统计端口/日志输出未写入快照: %+v", view)
+	}
+
+	cfg.DB.Password = ``
+	if got := startupConfigViewOf(cfg, logger.ChainStatus{Dir: `/app/logs`, Output: `console`}).DBPassword; got != `(empty)` {
+		t.Fatalf("空密码应显示 (empty)，实际 %q", got)
+	}
 }

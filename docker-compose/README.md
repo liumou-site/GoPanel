@@ -174,7 +174,8 @@ docker compose -f docker-compose.mysql.yml exec statistics sh -c 'ls -ld /app/da
 | `HTTP 监听失败` | 端口被占用 / 无权限绑定，日志里带原因与提示 |
 | `连接数据库失败` / `数据库迁移失败` | 启动中断（退出码非 0，`restart: unless-stopped` 会重试），日志带排查 hint |
 | `日志链路降级` | 日志目录 / 文件不可写，已自动回退；`detail` 带原路径与失败原因 |
-| `统计端启动环境变量自检` | 启动失败时列出 `GOPANEL_DB_*` 等变量，未设置的显示 `(unset)`，密码脱敏 |
+| `统计端配置生效` | 环境变量与配置文件合并后的最终 DB 主机 / 端口 / 库名 / 用户（密码仅 `****(len=N)`）、统计端口、日志级别与上限 |
+| `统计端启动环境变量自检` | 仅原始环境变量：未设置的显示 `(unset)`，密码脱敏；用于判断变量是否真正传进容器，生效值看上一行 |
 
 落盘位置（正常情况下容器内 `/app/logs`，宿主机 `./data/statistics-<变体>/logs`；
 属主不对时会自动回退到 `/app/data/logs` 或 `/tmp/gopanel-logs`，以启动自检的 `log_dir` 为准）：

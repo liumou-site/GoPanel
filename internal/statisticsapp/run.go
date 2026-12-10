@@ -64,6 +64,24 @@ func Run(opts Options) {
 	os.Exit(run(opts))
 }
 
+// dbFailureHint 按实际数据库类型生成排查提示。
+//
+// 以前这里是一段写死同时提到 sqlite 和外部库的文案：PostgreSQL 用户看到
+// 「sqlite 检查 …」会误以为自己连错库。数据库类型已经在 cfg.DB.Type 里
+// 归一化，直接按类型给出对应提示。
+func dbFailureHint(dbType string) string {
+	switch dbType {
+	case config.DriverSQLite:
+		return `sqlite 检查 GOPANEL_DB_DATABASE 指向的数据文件目录是否可写`
+	case config.DriverPostgres:
+		return `postgres 检查 host / port / 库名 / 用户 / 密码 / 网络与 GOPANEL_DB_RETRY；库名为空时设置 GOPANEL_DB_DATABASE（如 gopanel_statistics）`
+	case config.DriverMySQL:
+		return `mysql 检查 host / port / 库名 / 用户 / 密码 / 网络与 GOPANEL_DB_RETRY；库名为空时设置 GOPANEL_DB_DATABASE`
+	default:
+		return `检查 host / port / 库名 / 网络与 GOPANEL_DB_RETRY`
+	}
+}
+
 // run 统计端启动流程：日志 → 配置 → 数据库 → HTTP 服务。
 func run(opts Options) int {
 	// 构建期信息（版本 / 发行包 / 提交）供日志与启动报告使用
@@ -101,11 +119,13 @@ func run(opts Options) int {
 		Assets:      assetsSource(spaAssets, assetsDir),
 	})
 
+	logStartupConfig(*cfg)
+
 	openAt := time.Now()
 	db, err := store.Open(cfg.DB)
 	if err != nil {
 		logger.DBInitError(`连接数据库失败`, zap.String(`db`, cfg.DB.Summary()), zap.Error(err),
-			zap.String(`hint`, "sqlite 检查 GOPANEL_DB_DATABASE 所在目录是否可写；外部库检查 host / port / 库名 / 网络与 GOPANEL_DB_RETRY"))
+			zap.String(`hint`, dbFailureHint(cfg.DB.Type)))
 		logStartupEnv()
 		return 1
 	}

@@ -51,6 +51,64 @@ func assetsSource(embedded fs.FS, dir string) string {
 	return `missing`
 }
 
+// startupConfigView 统计端生效配置快照：只保留启动排障需要的字段，
+// 密码只输出长度，绝不打印明文或完整 DSN。
+type startupConfigView struct {
+	ConfigFile          string `json:"config_file"`
+	ConfigExists        bool   `json:"config_exists"`
+	DBType              string `json:"db_type"`
+	DBHost              string `json:"db_host"`
+	DBPort              string `json:"db_port"`
+	DBDatabase          string `json:"db_database"`
+	DBUser              string `json:"db_user"`
+	DBPassword          string `json:"db_password"`
+	DBPrefix            string `json:"db_prefix"`
+	StatisticsPort      int    `json:"statistics_port"`
+	StatisticsShare     bool   `json:"statistics_share"`
+	StatisticsRemoteURL string `json:"statistics_remote_url"`
+	LogDir              string `json:"log_dir"`
+	LogLevel            string `json:"log_level"`
+	LogFileLevel        string `json:"log_file_level"`
+	LogMaxSizeMB        int    `json:"log_max_size_mb"`
+	LogOutput           string `json:"log_output"`
+	SysEnv              string `json:"sys_env"`
+}
+
+// startupConfigViewOf 把 config.Config 的生效值转成可日志输出的快照。
+// 环境变量覆盖已经由 config.Load 合并完成，这里看到的就是最终要用的值。
+func startupConfigViewOf(cfg config.Config, status logger.ChainStatus) startupConfigView {
+	host, port := cfg.DB.DSNHostPort()
+	return startupConfigView{
+		ConfigFile:          cfg.ConfigFile,
+		ConfigExists:        cfg.ConfigFound,
+		DBType:              cfg.DB.Type,
+		DBHost:              host,
+		DBPort:              port,
+		DBDatabase:          cfg.DB.Database,
+		DBUser:              cfg.DB.User,
+		DBPassword:          config.MaskSecret(cfg.DB.Password),
+		DBPrefix:            cfg.DB.Prefix,
+		StatisticsPort:      cfg.Statistics.Port,
+		StatisticsShare:     cfg.Statistics.Share,
+		StatisticsRemoteURL: cfg.Statistics.RemoteURL,
+		LogDir:              status.Dir,
+		LogLevel:            logger.Level(),
+		LogFileLevel:        logger.FileLevel(),
+		LogMaxSizeMB:        logger.FileMaxSizeMB(),
+		LogOutput:           status.Output,
+		SysEnv:              cfg.Sys.Env,
+	}
+}
+
+// logStartupConfig 输出最终生效配置（环境变量 + 配置文件合并后的值）。
+// 只输出环境变量自检时，用户明明设置了 GOPANEL_DB_DATABASE 却只看到 (unset)，
+// 无法判断是变量没传进来、还是被配置文件 / 默认值覆盖；这里给出最终值。
+func logStartupConfig(cfg config.Config) {
+	logger.DBInit(`统计端配置生效（已合并环境变量与配置文件，敏感值已脱敏）`,
+		zap.Any(`config`, startupConfigViewOf(cfg, logger.Status())),
+	)
+}
+
 // logStartupReport 输出启动自检（双写主日志与 db-init.log）。
 func logStartupReport(r startupReport) {
 	logStatus := logger.Status()
@@ -78,7 +136,7 @@ func logStartupEnv() {
 	for _, item := range snapshot {
 		vars[item.Key] = item.Value
 	}
-	logger.DBInit(`统计端启动环境变量自检（未设置的显示 (unset)，敏感值已脱敏）`,
+	logger.DBInit(`统计端启动环境变量自检（仅原始环境变量；未设置显示 (unset)，敏感值已脱敏；最终生效值见上一条配置快照）`,
 		zap.Any(`vars`, vars),
 	)
 }
