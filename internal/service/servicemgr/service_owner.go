@@ -34,7 +34,7 @@ func (s *Service) OwnerEntry(name string, st *servicemgrdata.Status) string {
 		return ``
 	}
 	// 容器形态：镜像决定归属
-	if strings.Compare(st.RunMode, servicemgrdata.ModeDocker) == 0 {
+	if st.RunMode == servicemgrdata.ModeDocker {
 		if st.Container == nil {
 			return entry.Name
 		}

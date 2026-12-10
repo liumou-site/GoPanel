@@ -6,6 +6,13 @@ import { getProxyConfig } from "@/api/proxy";
 import type { ProxyItem } from "@/types/manager/network/proxy";
 import { reportError } from "@/utils/error";
 
+/** 站点记录的目标键（如 caddy@docker:xxx）决定实际引擎；nginx/openresty 同格式 */
+function kindOfRecord(record: ProxyItem | null, defaultType: string): string {
+  const key = record?.deploy_target || "";
+  if (key.length > 0) return key.startsWith("caddy@") ? "caddy" : "nginx";
+  return defaultType === "caddy" ? "caddy" : "nginx";
+}
+
 interface ProxyConfigPreviewProps {
   open: boolean; /** 弹窗是否打开（必填） */
   record: ProxyItem | null; /** 网站记录（必填，null 表示未选中） */
@@ -20,16 +27,14 @@ export default function ProxyConfigPreview({
   defaultType,
   onClose,
 }: ProxyConfigPreviewProps) {
-  const [type, setType] = useState<string>(
-    defaultType === "caddy" ? "caddy" : "nginx",
-  );
+  const [type, setType] = useState<string>(kindOfRecord(record, defaultType));
   const [content, setContent] = useState("");
   const [filename, setFilename] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (open && record) {
-      const initial = defaultType === "caddy" ? "caddy" : "nginx";
+      const initial = kindOfRecord(record, defaultType);
       setType(initial);
       loadConfig(record.uuid, initial);
     }
@@ -38,7 +43,7 @@ export default function ProxyConfigPreview({
   const loadConfig = async (uuid: string, kind: string) => {
     setLoading(true);
     try {
-      const res = await getProxyConfig(uuid, kind);
+      const res = await getProxyConfig(uuid, kind, record?.deploy_target);
       setContent(res.content || "");
       setFilename(res.filename || `${kind}.conf`);
     } catch (err) {

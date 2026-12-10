@@ -4,8 +4,6 @@
 package store
 
 import (
-	"fmt"
-
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -29,7 +27,6 @@ import (
 	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
@@ -41,17 +38,6 @@ type tabler interface{ TableName() string }
 // 日志：开始/结束进主日志；逐表明细进终端与 db-init.log。
 // 任一表迁移失败即返回错误并双写记录失败表。
 func Migrate(db *gorm.DB) error {
-	// 旧表清理必须在建表之前：这些表已无任何业务读写，且与当前 RBAC 表名
-	// 冲突（nging_user_role* 是 webcore 遗留），保留只会让旧数据继续占空间、
-	// 让「新表是否生效」无法从库结构上判断。
-	if err := dropLegacyTables(db); err != nil {
-		logger.DBInitError(`旧表清理失败`, zap.Error(err))
-		return err
-	}
-	if err := dropLegacyColumns(db); err != nil {
-		logger.DBInitError(`旧列清理失败`, zap.Error(err))
-		return err
-	}
 	models := migrateModels()
 	logger.DBInitStart(`数据库迁移开始`, zap.Int(`tables`, len(models)))
 	for _, m := range models {
@@ -144,57 +130,4 @@ func migrateModels() []tabler {
 		&rbacdata.RolePermission{},
 		&rbacdata.UserRole{},
 	}
-}
-
-// legacyTables 启动时清理的历史表（webcore/旧定时任务/旧角色/第三方登录）。
-//
-// 只清理由审计确认「无任何业务读写」的表；nging_user / nging_login_log /
-// nging_operation_log / nging_code_verification / nging_sending_log / nging_kv
-// 仍是当前业务表，不在清理清单内。
-var legacyTables = []string{
-	`nging_config`,
-	// 先删子表再删父表：旧库若保留外键，反序会因约束失败而中断启动。
-	`nging_task_log`,
-	`nging_task`,
-	`nging_task_group`,
-	`nging_user_role_permission`,
-	`nging_user_role`,
-	`nging_user_oauth`,
-}
-
-// dropLegacyColumns 清理仍在使用的表上的历史列。
-//
-// nging_user.role_ids 是 webcore 用逗号字符串存角色 ID 的旧实现；当前 RBAC
-// 已改为 auth_user_role 关联表，该列既无读取也无写入，保留只会让新装/旧库
-// schema 继续分叉。仅删除这一列，不触碰用户主数据。
-func dropLegacyColumns(db *gorm.DB) error {
-	if !db.Migrator().HasColumn(&ngingdata.User{}, `role_ids`) {
-		return nil
-	}
-	// 直接用方言无关的 ALTER TABLE DROP COLUMN，避免 GORM SQLite
-	// recreateTable 在历史列上重复带列导致删不掉。
-	if err := db.Exec(`ALTER TABLE ? DROP COLUMN ?`,
-		clause.Table{Name: ngingdata.User{}.TableName()},
-		clause.Column{Name: `role_ids`},
-	).Error; err != nil {
-		return fmt.Errorf(`删除 nging_user.role_ids 失败: %w`, err)
-	}
-	logger.Warn(`已清理历史列`, zap.String(`table`, `nging_user`), zap.String(`column`, `role_ids`))
-	return nil
-}
-
-// dropLegacyTables 幂等删除历史表；表不存在时跳过。
-func dropLegacyTables(db *gorm.DB) error {
-	for _, table := range legacyTables {
-		if !db.Migrator().HasTable(table) {
-			continue
-		}
-		if err := db.Migrator().DropTable(table); err != nil {
-			logger.DBInitError(`删除历史表失败`, zap.String(`table`, table), zap.Error(err))
-			return fmt.Errorf(`删除历史表 %s 失败: %w`, table, err)
-		}
-		// 数据不可恢复，必须留下完整审计线索（表名 + 动作 + 时间由日志框架补齐）。
-		logger.Warn(`已清理历史表`, zap.String(`table`, table))
-	}
-	return nil
 }

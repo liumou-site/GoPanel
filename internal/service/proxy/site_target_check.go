@@ -18,9 +18,14 @@ package proxy
 
 import (
 	"fmt"
+	"net"
+	"os"
+	"path/filepath"
 	"strings"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 )
 
@@ -56,6 +61,137 @@ func checkSiteTarget(targetKey string) error {
 		return nil // 探测不到：不拦，交给写盘阶段报错（见文件头「容忍规则」）
 	}
 	return targetReadinessError(target)
+}
+
+// checkStaticSiteRoot 校验静态站根目录存在、是目录，且能被目标服务读取。
+// docker 目标必须把宿主路径挂进容器，否则渲染出的 root 在容器里是空路径；
+// 这类问题必须在落库前拦下，不能等 reload 成功后再让用户面对 404。
+func checkStaticSiteRoot(targetKey, siteDir string) error {
+	dir := strings.TrimSpace(siteDir)
+	if err := validateStaticRootDir(dir); err != nil {
+		return err
+	}
+	return checkStaticSiteMount(dir, websvcsrv.ResolveTarget(targetKey))
+}
+
+// validateStaticRootDir 校验目录本身（纯函数式片段，便于单测）。
+func validateStaticRootDir(dir string) error {
+	if strings.Compare(dir, ``) == 0 {
+		return berrors.New(berrors.CodeSiteRootMissing, `静态站点根目录不能为空`)
+	}
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		return berrors.New(berrors.CodeSiteRootMissing,
+			fmt.Sprintf(`静态站点根目录 %s 不存在或不是目录，请先创建目录`, dir))
+	}
+	return nil
+}
+
+// checkStaticSiteMount 校验根目录能被目标容器读取（target 为 nil 时容忍）。
+func checkStaticSiteMount(dir string, target *websvcsrv.Target) error {
+	if target == nil {
+		return nil // 与 checkSiteTarget 同口径：探测不到时不误拦，写盘阶段兜底
+	}
+	if strings.Compare(target.HostToLogical(dir), ``) == 0 {
+		return berrors.New(berrors.CodeSiteRootNotMounted,
+			fmt.Sprintf(`静态站点根目录 %s 未被目标容器挂载，请把目录挂载进 %s 容器后重试`, dir, target.DisplayName))
+	}
+	return nil
+}
+
+// checkCertMount 校验引用证书的文件目录能被目标容器读取（docker 目标）。
+// 证书路径渲染进配置后由网关进程读取，未挂载时容器内必然找不到文件；
+// 与静态站根目录同口径：落库前拦下，而非等配置检查失败回滚。
+func checkCertMount(targetKey, certUuid string) error {
+	if strings.Compare(strings.TrimSpace(certUuid), ``) == 0 {
+		return nil
+	}
+	target := websvcsrv.ResolveTarget(targetKey)
+	if target == nil || !target.RunMode.IsContainer() {
+		return nil // native / 探测不到：不拦
+	}
+	for _, p := range []string{sslsvc.CertPath(certUuid), sslsvc.KeyPath(certUuid)} {
+		abs, err := filepath.Abs(p)
+		if err != nil {
+			continue
+		}
+		if strings.Compare(target.HostToLogical(abs), ``) == 0 {
+			return berrors.New(berrors.CodeSiteCertNotMounted,
+				fmt.Sprintf(`证书文件目录未被目标容器挂载，请把面板 data/ssl 目录挂载进 %s 容器后重试`, target.DisplayName))
+		}
+	}
+	return nil
+}
+
+// checkUpstreamReachability 校验反代上游节点在目标容器内可达。
+// 非 host 网络的网关容器里，127.0.0.1 / ::1 / localhost 指向容器自身回环，
+// 永远到不了宿主机服务——这类站点写盘/重载全绿但运行时 502，必须落库前拦下。
+// host 网络 / native / 探测不到 / 未绑定上游：不拦。
+func (s *Service) checkUpstreamReachability(m *proxydata.ReverseProxy, targetKey string) error {
+	if strings.Compare(m.UpstreamUuid, ``) == 0 {
+		return nil
+	}
+	if m.Type != proxydata.SiteTypeReverse && m.Type != proxydata.SiteTypeSub {
+		return nil
+	}
+	target := websvcsrv.ResolveTarget(targetKey)
+	if target == nil || target.HostNetwork() {
+		return nil
+	}
+	dialMap, err := s.upsvc.DialDetails([]string{m.UpstreamUuid})
+	if err != nil {
+		return nil // 上游查询失败不在此拦，交给引用校验/渲染阶段
+	}
+	detail, ok := dialMap[m.UpstreamUuid]
+	if !ok || detail == nil {
+		return nil
+	}
+	for _, dial := range detail.Dials {
+		if loopbackDial(dial) {
+			return berrors.New(berrors.CodeSiteUpstreamUnreachable,
+				fmt.Sprintf(`上游节点 %s 为回环地址，目标容器（%s）为非 host 网络，容器内无法访问宿主机服务。`+
+					`请改用宿主机局域网 IP / 容器可达地址，或把网关容器改为 host 网络`, dial, target.DisplayName))
+		}
+	}
+	return nil
+}
+
+// checkSslAuto 校验 Caddy 自动签发（ACME）的前置条件：仅 Caddy 目标支持，
+// 且必须有站点域名（ACME 按域名申请证书）。nginx/openresty 无法自动申请，
+// 仅监听端口（无域名）也无法签发——这两类在落库前拦下并给出整改方向。
+func checkSslAuto(m *proxydata.ReverseProxy, targetKey string) error {
+	if !m.SslAuto.IsOn() {
+		return nil
+	}
+	if m.Type == proxydata.SiteTypeTCP {
+		return berrors.New(berrors.CodeSiteSslAutoUnsupported, `TCP/UDP 四层代理不支持 SSL 自动签发`)
+	}
+	if strings.Compare(strings.TrimSpace(m.Domain), ``) == 0 {
+		return berrors.New(berrors.CodeSiteSslAutoNoDomain,
+			`Caddy 自动签发需要填写站点域名（按域名申请公网证书），请先填写域名或改用引用面板证书`)
+	}
+	target := websvcsrv.ResolveTarget(targetKey)
+	if target != nil && !strings.EqualFold(target.Kind, `caddy`) {
+		return berrors.New(berrors.CodeSiteSslAutoUnsupported,
+			fmt.Sprintf(`Caddy 自动签发仅支持 Caddy 部署目标，当前目标 %s 不支持，请改选 Caddy 或引用面板托管证书`, target.DisplayName))
+	}
+	return nil
+}
+
+// loopbackDial 判定 dial（host:port）的主机部分是否为回环地址。
+func loopbackDial(dial string) bool {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(dial))
+	if err != nil {
+		host = strings.TrimSpace(dial)
+	}
+	host = strings.Trim(host, `[]`)
+	if strings.EqualFold(host, `localhost`) {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	return false
 }
 
 // targetReadinessError 把探测结果翻译成预检结论（纯函数，便于单测）。

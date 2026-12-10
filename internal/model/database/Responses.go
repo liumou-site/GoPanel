@@ -1,7 +1,11 @@
 // Responses.go 数据库管理域的读操作响应体（出参）。
 package database
 
-import "time"
+import (
+	"time"
+
+	"cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+)
 
 // DatabaseView 数据库实例视图（密码不回传明文）。
 type DatabaseView struct {
@@ -212,17 +216,17 @@ type ContainerInfo struct {
 
 // HostServiceView 宿主机数据库服务探测结果（纳管入口数据）。
 type HostServiceView struct {
-	Service      string `json:"service"`       // 服务清单名（mysql/mariadb/postgresql/redis/valkey/mongodb）
-	DBType       string `json:"db_type"`       // 建议的数据库类型（valkey 归入 redis）
-	Installed    bool   `json:"installed"`     // 本机是否已安装
-	Running      bool   `json:"running"`       // 是否运行中
-	RunMode      string `json:"run_mode"`      // native=宿主机 systemd / docker=容器
-	Unit         string `json:"unit"`          // systemd unit 名（native 模式）
-	Version      string `json:"version"`       // 检测到的版本
-	Port         int    `json:"port"`          // 建议端口（清单候选值）
-	Listening    bool   `json:"listening"`     // 端口是否在本机监听
-	Adopted      bool   `json:"adopted"`       // 是否已纳管（存在对应实例）
-	InstanceUuid string `json:"instance_uuid"` // 已纳管的实例 UUID（未纳管为空）
+	Service      string             `json:"service"`       // 服务清单名（mysql/mariadb/postgresql/redis/valkey/mongodb）
+	DBType       string             `json:"db_type"`       // 建议的数据库类型（valkey 归入 redis）
+	Installed    bool               `json:"installed"`     // 本机是否已安装
+	Running      bool               `json:"running"`       // 是否运行中
+	RunMode      servicemgr.RunMode `json:"run_mode"`      // native=宿主机 systemd / docker=容器
+	Unit         string             `json:"unit"`          // systemd unit 名（native 模式）
+	Version      string             `json:"version"`       // 检测到的版本
+	Port         int                `json:"port"`          // 建议端口（清单候选值）
+	Listening    bool               `json:"listening"`     // 端口是否在本机监听
+	Adopted      bool               `json:"adopted"`       // 是否已纳管（存在对应实例）
+	InstanceUuid string             `json:"instance_uuid"` // 已纳管的实例 UUID（未纳管为空）
 }
 
 // HostServiceActionView 宿主机服务操作结果。

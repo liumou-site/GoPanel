@@ -119,7 +119,7 @@ func TestContainerProbeStoppedFollowsMode(t *testing.T) {
 	}})
 	st := servicemgr.Svc.StatusWithSelection(ServerKindOpenResty, ``)
 	cands := containerDirCandidates(ServerKindOpenResty, PathKindConfig)
-	inContainer := st != nil && strings.Compare(st.RunMode, servicemgrdata.ModeDocker) == 0
+	inContainer := st != nil && st.RunMode == servicemgrdata.ModeDocker
 	if inContainer && len(cands) == 0 {
 		t.Fatal("servicemgr 判定容器形态时应有容器候选")
 	}

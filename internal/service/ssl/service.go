@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 )
 
 // 业务错误哨兵
@@ -32,17 +33,17 @@ func NewService() *Service { return &Service{} }
 
 // Input 证书提交入参
 type Input struct {
-	Name           string   `json:"name"`             // 证书名称
-	Domains        []string `json:"domains"`          // 域名列表
-	KeyType        string   `json:"key_type"`         // 密钥类型（RSA / ECDSA）
-	Source         string   `json:"source"`           // 证书来源：手工导入 / 私有 CA / ACME
-	AutoRenew      string   `json:"auto_renew"`       // 自动续签开关：on / off
-	ExpireYears    int      `json:"expire_years"`     // 自签证书有效期（年）
-	Remark         string   `json:"remark"`           // 备注
-	CA             string   `json:"ca"`               // 使用的 CA 标识（如 zeroSSL / buypass）
-	CAEndpoint     string   `json:"ca_endpoint"`      // CA API 端点
-	DNSAccountUuid string   `json:"dns_account_uuid"` // DNS 解析账号 UUID（ACME 验证用）
-	ACMEEmail      string   `json:"acme_email"`       // ACME 注册邮箱
+	Name           string      `json:"name"`             // 证书名称
+	Domains        []string    `json:"domains"`          // 域名列表
+	KeyType        string      `json:"key_type"`         // 密钥类型（RSA / ECDSA）
+	Source         string      `json:"source"`           // 证书来源：手工导入 / 私有 CA / ACME
+	AutoRenew      enum.Switch `json:"auto_renew"`       // 自动续签开关
+	ExpireYears    int         `json:"expire_years"`     // 自签证书有效期（年）
+	Remark         string      `json:"remark"`           // 备注
+	CA             string      `json:"ca"`               // 使用的 CA 标识（如 zeroSSL / buypass）
+	CAEndpoint     string      `json:"ca_endpoint"`      // CA API 端点
+	DNSAccountUuid string      `json:"dns_account_uuid"` // DNS 解析账号 UUID（ACME 验证用）
+	ACMEEmail      string      `json:"acme_email"`       // ACME 注册邮箱
 }
 
 // StatusView 证书概览
@@ -104,7 +105,7 @@ func NewView(m *certificatedata.Certificate) *certificatedata.SSLCertView {
 		ACMEEmail:      m.ACMEEmail,
 		LastRenewed:    m.LastRenewed,
 		LastError:      m.LastError,
-		AutoRenewable:  strings.EqualFold(m.Source, certificatedata.CertSourceACME) && strings.EqualFold(m.AutoRenew, `on`) && strings.Compare(m.DNSAccountUuid, ``) != 0,
+		AutoRenewable:  strings.EqualFold(m.Source, certificatedata.CertSourceACME) && m.AutoRenew.IsOn() && strings.Compare(m.DNSAccountUuid, ``) != 0,
 		RenewNodeLabel: RenewNodeLabel(),
 	}
 }

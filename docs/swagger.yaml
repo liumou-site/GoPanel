@@ -472,8 +472,9 @@ definitions:
         description: ACME 注册邮箱
         type: string
       auto_renew:
-        description: 自动续签开关：on / off
-        type: string
+        allOf:
+        - $ref: '#/definitions/enum.Switch'
+        description: 自动续签开关
       ca:
         description: 使用的 CA 标识（如 zeroSSL / buypass）
         type: string
@@ -980,7 +981,7 @@ definitions:
           type: string
         type: array
       security_policy:
-        description: SecurityPolicy 留空表示沿用当前策略；可选 strict / compatible。
+        description: SecurityPolicy 镜像拉取安全策略，必填（strict / compatible）。
         type: string
     type: object
   container.SaveLXCMirrorRequest:
@@ -1003,8 +1004,8 @@ definitions:
         type: string
       visible_engines:
         description: |-
-          VisibleEngines 列表页默认展示的引擎类型；空数组表示全部。
-          nil 表示本次不修改（兼容只提交端点/类型的老客户端）。
+          VisibleEngines 列表页默认展示的引擎类型；空数组（或不提交）表示全部。
+          每次保存都以本次提交为准：不区分「未提交」与「提交空值」。
         items:
           type: string
         type: array
@@ -1647,6 +1648,42 @@ definitions:
         description: 待测试账号 UUID（可选；为空时测试表单凭据）
         type: string
     type: object
+  enum.L4:
+    enum:
+    - tcp
+    - udp
+    - all
+    type: string
+    x-enum-varnames:
+    - TCP
+    - UDP
+    - Both
+  enum.Online:
+    enum:
+    - "on"
+    - "off"
+    - unknown
+    type: string
+    x-enum-varnames:
+    - OnlineOn
+    - OnlineOff
+    - OnlineUnknown
+  enum.Status:
+    enum:
+    - enabled
+    - disabled
+    type: string
+    x-enum-varnames:
+    - Enabled
+    - Disabled
+  enum.Switch:
+    enum:
+    - "on"
+    - "off"
+    type: string
+    x-enum-varnames:
+    - "On"
+    - "Off"
   file.ChmodRequest:
     properties:
       mode:
@@ -2161,6 +2198,18 @@ definitions:
         description: 协议 tcp / udp
         type: string
     type: object
+  proxy.LoadBalance:
+    enum:
+    - round_robin
+    - ip_hash
+    - least_conn
+    - random
+    type: string
+    x-enum-varnames:
+    - LoadBalanceRoundRobin
+    - LoadBalanceIPHash
+    - LoadBalanceLeastConn
+    - LoadBalanceRandom
   proxy.SiteAuthUser:
     properties:
       password:
@@ -2172,11 +2221,32 @@ definitions:
         description: 用户名
         type: string
     type: object
+  proxy.SiteProtocol:
+    enum:
+    - http
+    - https
+    type: string
+    x-enum-varnames:
+    - SiteProtocolHTTP
+    - SiteProtocolHTTPS
+  proxy.SiteType:
+    enum:
+    - reverse
+    - static
+    - sub_site
+    - tcp_udp
+    type: string
+    x-enum-varnames:
+    - SiteTypeReverse
+    - SiteTypeStatic
+    - SiteTypeSub
+    - SiteTypeTCP
   proxy.payload:
     properties:
       auth_enabled:
+        allOf:
+        - $ref: '#/definitions/enum.Switch'
         description: '---- 授权访问（HTTP Basic Auth）----'
-        type: string
       auth_realm:
         description: 认证提示语（浏览器弹窗展示）
         type: string
@@ -2215,8 +2285,9 @@ definitions:
         description: 监听端口
         type: integer
       load_balance:
+        allOf:
+        - $ref: '#/definitions/proxy.LoadBalance'
         description: 负载均衡策略
-        type: string
       name:
         description: 名称
         type: string
@@ -2227,11 +2298,13 @@ definitions:
         description: 路径
         type: string
       protocol:
-        description: 协议（tcp/udp/all）
-        type: string
+        allOf:
+        - $ref: '#/definitions/proxy.SiteProtocol'
+        description: HTTP 协议：http / https
       proxy_protocol:
+        allOf:
+        - $ref: '#/definitions/enum.L4'
         description: '---- TCP/UDP 代理（type=tcp_udp）----'
-        type: string
       proxy_target:
         description: 转发目标 host:port（如 127.0.0.1:3306）
         type: string
@@ -2241,6 +2314,10 @@ definitions:
       site_dir:
         description: '---- 静态网站（type=static）----'
         type: string
+      ssl_auto:
+        allOf:
+        - $ref: '#/definitions/enum.Switch'
+        description: Caddy 自动签发公网证书（ACME；仅 Caddy 目标且需域名）
       ssl_cert_name:
         description: 引用证书名称（列表/详情展示用，不落库）
         type: string
@@ -2248,14 +2325,17 @@ definitions:
         description: 引用托管证书（ssl_certificate.uuid），空=未引用
         type: string
       ssl_enabled:
-        description: 是否启用SSL（on/off）
-        type: string
+        allOf:
+        - $ref: '#/definitions/enum.Switch'
+        description: 是否启用 SSL
       status:
+        allOf:
+        - $ref: '#/definitions/enum.Status'
         description: 状态
-        type: string
       type:
-        description: 网站类型：reverse/static/sub_site/tcp_udp
-        type: string
+        allOf:
+        - $ref: '#/definitions/proxy.SiteType'
+        description: 网站类型
       updated:
         description: 更新时间（Unix 秒）
         type: integer
@@ -4368,8 +4448,9 @@ definitions:
         description: 备注
         type: string
       status:
-        description: 状态（enabled/disabled）
-        type: string
+        allOf:
+        - $ref: '#/definitions/enum.Status'
+        description: 状态
     type: object
   upstream.SaveInput:
     properties:
@@ -4385,8 +4466,9 @@ definitions:
         description: 失败超时时间（秒）
         type: integer
       health_check:
-        description: 是否启用健康检查（on/off）
-        type: string
+        allOf:
+        - $ref: '#/definitions/enum.Switch'
+        description: 是否启用健康检查
       health_path:
         description: 健康检查路径
         type: string
@@ -4403,8 +4485,9 @@ definitions:
         description: 备注
         type: string
       status:
-        description: 状态（enabled/disabled）
-        type: string
+        allOf:
+        - $ref: '#/definitions/enum.Status'
+        description: 状态
       weight:
         description: 默认权重（新建绑定的初始权重）
         type: integer
@@ -4421,8 +4504,9 @@ definitions:
         description: 失败超时时间（秒）
         type: integer
       health_check:
-        description: 是否启用健康检查（on/off）
-        type: string
+        allOf:
+        - $ref: '#/definitions/enum.Switch'
+        description: 是否启用健康检查
       health_path:
         description: 健康检查路径
         type: string
@@ -4439,8 +4523,9 @@ definitions:
         description: 上游组名称
         type: string
       online:
-        description: 整体在线状态（on/off/unknown）
-        type: string
+        allOf:
+        - $ref: '#/definitions/enum.Online'
+        description: 整体在线状态
       protocol:
         description: 后端协议（http/https/grpc/tcp）
         type: string
@@ -4448,8 +4533,9 @@ definitions:
         description: 备注
         type: string
       status:
-        description: 状态（enabled/disabled）
-        type: string
+        allOf:
+        - $ref: '#/definitions/enum.Status'
+        description: 状态
       updated:
         description: 更新时间（Unix 秒）
         type: integer
@@ -13993,7 +14079,7 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 新增反向代理
+      summary: 新增网站
       tags:
       - proxy
   /proxy/{id}:
@@ -14072,21 +14158,25 @@ paths:
           description: 参数错误
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 编辑反向代理
+      summary: 编辑网站
       tags:
       - proxy
   /proxy/{id}/config:
     get:
-      description: 按指定服务类型渲染单个网站的配置内容（不落盘）
+      description: 按指定服务类型渲染单个网站的配置内容（不落盘）；带 deploy_target 时按真实目标渲染
       parameters:
       - description: 代理ID
         in: path
         name: id
         required: true
         type: integer
-      - description: 服务类型：nginx / caddy（默认 caddy）
+      - description: 服务类型：nginx / openresty / caddy（默认 caddy）
         in: query
         name: type
+        type: string
+      - description: 部署目标键（来自 /proxy/targets；提供时按真实目标渲染）
+        in: query
+        name: deploy_target
         type: string
       produces:
       - application/json
@@ -14129,11 +14219,15 @@ paths:
     post:
       consumes:
       - application/json
-      description: 按指定服务类型渲染未落库的站点配置，用于新增/编辑表单的预览步骤
+      description: 按指定服务类型渲染未落库的站点配置；带 deploy_target 时按真实目标渲染
       parameters:
-      - description: 服务类型：nginx / caddy（默认 caddy）
+      - description: 服务类型：nginx / openresty / caddy（默认 caddy）
         in: query
         name: type
+        type: string
+      - description: 部署目标键（来自 /proxy/targets；提供时按真实目标渲染）
+        in: query
+        name: deploy_target
         type: string
       - description: 站点字段（含 upstream_uuid）
         in: body

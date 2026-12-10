@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
+
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
@@ -43,25 +45,25 @@ func reverseDialsOrFallback(proxy *proxydata.ReverseProxy, dials []string) []str
 }
 
 // proxyStatusOf 代理生效状态（渲染与导出指纹共用）
-func proxyStatusOf(proxy *proxydata.ReverseProxy) string {
-	if strings.Compare(proxy.Status, ``) == 0 {
-		return `enabled`
+func proxyStatusOf(proxy *proxydata.ReverseProxy) enum.Status {
+	if len(proxy.Status) == 0 {
+		return enum.Enabled
 	}
 	return proxy.Status
 }
 
 // caddyLoadBalancePolicy 将面板的负载均衡策略映射为 Caddyfile 的 lb_policy 参数
-func caddyLoadBalancePolicy(loadBalance string) string {
+func caddyLoadBalancePolicy(loadBalance proxydata.LoadBalance) string {
 	switch loadBalance {
-	case `ip_hash`:
+	case proxydata.LoadBalanceIPHash:
 		return ` {
 		lb_policy ip_hash
 	}`
-	case `least_conn`:
+	case proxydata.LoadBalanceLeastConn:
 		return ` {
 		lb_policy least_conn
 	}`
-	case `random`:
+	case proxydata.LoadBalanceRandom:
 		return ` {
 		lb_policy random
 	}`

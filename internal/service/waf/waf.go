@@ -205,7 +205,7 @@ func (s *Service) WriteGlobalConf(row *wafdata.WafSetting) error {
 // 原生返回空串（渲染沿用相对路径）；容器返回容器内逻辑根（约定 /waf）。
 func (s *Service) currentWafRoot() string {
 	t := resolveEngineTarget()
-	if t == nil || strings.Compare(t.runMode, servicemgrdata.ModeDocker) != 0 {
+	if t == nil || t.runMode != servicemgrdata.ModeDocker {
 		return ``
 	}
 	return t.logicalDataDir()

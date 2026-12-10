@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 )
 
@@ -118,9 +119,9 @@ func parseGroup(row importRow, line int) (*importInput, string) {
 		Weight:      atoiDefault(row.at(2)),
 		MaxFails:    atoiDefault(row.at(3)),
 		FailTimeout: atoiDefault(row.at(4)),
-		HealthCheck: healthCheck,
+		HealthCheck: enum.Switch(healthCheck),
 		HealthPath:  firstNonEmpty(row.at(6), `/`),
-		Status:      firstNonEmpty(status, `enabled`),
+		Status:      enum.Status(firstNonEmpty(status, `enabled`)),
 		Remark:      row.at(8),
 	}, row: line}
 	return in, ``

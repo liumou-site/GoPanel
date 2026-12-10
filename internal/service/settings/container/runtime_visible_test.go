@@ -17,7 +17,7 @@ func TestRuntimeVisibleEnginesSaveLoad(t *testing.T) {
 	cfg, err := RuntimeSave(settingsdata.SaveRuntimeRequest{
 		Endpoint:       `tcp://127.0.0.1:2375`,
 		Kind:           settingsdata.KindKiri,
-		VisibleEngines: &visible,
+		VisibleEngines: visible,
 	})
 	if err != nil {
 		t.Fatalf("RuntimeSave 不应报错: %v", err)
@@ -34,37 +34,36 @@ func TestRuntimeVisibleEnginesSaveLoad(t *testing.T) {
 	}
 }
 
-// TestRuntimeSaveEmptyVisibleMeansAll 空数组表示展示全部；nil 表示不改动。
-func TestRuntimeSaveEmptyVisibleMeansAll(t *testing.T) {
+// TestRuntimeSaveVisibleOverwrites 每次保存以本次提交为准，不区分未提交与空数组。
+func TestRuntimeSaveVisibleOverwrites(t *testing.T) {
 	newSettingsTestEnv(t)
 
 	visible := []string{settingsdata.KindKiri}
 	if _, err := RuntimeSave(settingsdata.SaveRuntimeRequest{
-		Endpoint: settingsdata.DefaultDockerEndpoint, VisibleEngines: &visible,
+		Endpoint: settingsdata.DefaultDockerEndpoint, VisibleEngines: visible,
 	}); err != nil {
 		t.Fatalf("首次保存失败: %v", err)
 	}
 
-	// 未提交 visible_engines 的老客户端：保留原有范围。
+	// 本次未提交可见引擎：按空数组处理，恢复为展示全部。
 	cfg, err := RuntimeSave(settingsdata.SaveRuntimeRequest{
 		Endpoint: settingsdata.DefaultDockerEndpoint, Kind: settingsdata.KindDocker,
 	})
 	if err != nil {
 		t.Fatalf("二次保存失败: %v", err)
 	}
-	if len(cfg.VisibleEngines) != 1 || strings.Compare(cfg.VisibleEngines[0], settingsdata.KindKiri) != 0 {
-		t.Errorf("未提交 visible_engines 时应保留原值: %+v", cfg.VisibleEngines)
+	if len(cfg.VisibleEngines) != 0 {
+		t.Errorf("未提交 visible_engines 应按展示全部处理: %+v", cfg.VisibleEngines)
 	}
 
-	// 显式空数组：恢复为展示全部。
-	empty := []string{}
+	// 再次显式提交范围。
 	cfg, err = RuntimeSave(settingsdata.SaveRuntimeRequest{
-		Endpoint: settingsdata.DefaultDockerEndpoint, VisibleEngines: &empty,
+		Endpoint: settingsdata.DefaultDockerEndpoint, VisibleEngines: visible,
 	})
 	if err != nil {
 		t.Fatalf("清空可见引擎失败: %v", err)
 	}
-	if len(cfg.VisibleEngines) != 0 {
-		t.Errorf("空数组应表示全部，实际 %+v", cfg.VisibleEngines)
+	if len(cfg.VisibleEngines) != 1 || strings.Compare(cfg.VisibleEngines[0], settingsdata.KindKiri) != 0 {
+		t.Errorf("再次提交后应覆盖为本次范围，实际 %+v", cfg.VisibleEngines)
 	}
 }

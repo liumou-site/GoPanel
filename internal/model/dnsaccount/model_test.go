@@ -49,12 +49,12 @@ func TestValidCertProvider(t *testing.T) {
 func TestAccountApplyDefaults(t *testing.T) {
 	m := &Account{}
 	m.ApplyDefaults()
-	if strings.Compare(m.Enabled, "on") != 0 || strings.Compare(m.CertProvider, CertProviderACME) != 0 || strings.Compare(m.ConnStatus, "unknown") != 0 {
+	if !m.Enabled.IsOn() || strings.Compare(m.CertProvider, CertProviderACME) != 0 || strings.Compare(m.ConnStatus, "unknown") != 0 {
 		t.Fatalf("Account.ApplyDefaults() = %+v", m)
 	}
 	custom := &Account{Enabled: "off", CertProvider: ProviderAliyun, ConnStatus: "ok"}
 	custom.ApplyDefaults()
-	if strings.Compare(custom.Enabled, "off") != 0 || strings.Compare(custom.CertProvider, ProviderAliyun) != 0 || strings.Compare(custom.ConnStatus, "ok") != 0 {
+	if custom.Enabled.IsOn() || strings.Compare(custom.CertProvider, ProviderAliyun) != 0 || strings.Compare(custom.ConnStatus, "ok") != 0 {
 		t.Fatalf("已有值被覆盖：%+v", custom)
 	}
 }

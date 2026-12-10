@@ -95,7 +95,7 @@ func checkDNSAccount(uuid string) error {
 		return berrors.New(berrors.CodeCertDNSAccountNotFound,
 			`所选 DNS 账号不存在或已被删除，请刷新页面重新选择`)
 	}
-	if strings.Compare(account.Enabled, `on`) != 0 {
+	if !account.Enabled.IsOn() {
 		return berrors.New(berrors.CodeCertDNSAccountDisabled,
 			fmt.Sprintf(`DNS 账号「%s」已停用，无法用于 DNS-01 验证。请到「DNS 账号」页启用后再签发`, account.Name))
 	}

@@ -1,10 +1,14 @@
 package configsync
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
+
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 )
 
 // caddy 渲染的空值兜底：reverse_proxy 参数为空的 Caddyfile 无法加载，
@@ -13,7 +17,7 @@ func TestRenderCaddyReverseFallbackDials(t *testing.T) {
 	s := &ConfigSyncService{}
 	cases := []struct {
 		name string
-		typ  string
+		typ  proxydata.SiteType
 		path string
 	}{
 		{`反向代理`, proxydata.SiteTypeReverse, `/`},
@@ -26,10 +30,10 @@ func TestRenderCaddyReverseFallbackDials(t *testing.T) {
 			Domain:     `a.example.com`,
 			ListenPort: 8080,
 			Path:       c.path,
-			Status:     `enabled`,
+			Status:     enum.Enabled,
 		}
 		proxy.ApplyDefaults()
-		out, err := s.renderReverseSite(proxy, nil)
+		out, err := s.renderReverseSite(proxy, nil, NewRenderTarget(`caddy`))
 		if err != nil {
 			t.Fatalf("%s 渲染失败: %v", c.name, err)
 		}
@@ -47,10 +51,10 @@ func TestRenderCaddyReverseKeepsDials(t *testing.T) {
 	s := &ConfigSyncService{}
 	proxy := &proxydata.ReverseProxy{
 		Name: `with-upstream`, Type: proxydata.SiteTypeReverse,
-		Domain: `b.example.com`, ListenPort: 80, Status: `enabled`,
+		Domain: `b.example.com`, ListenPort: 80, Status: enum.Enabled,
 	}
 	proxy.ApplyDefaults()
-	out, err := s.renderReverseSite(proxy, []string{`10.0.0.1:9000`, `10.0.0.2:9000`})
+	out, err := s.renderReverseSite(proxy, []string{`10.0.0.1:9000`, `10.0.0.2:9000`}, NewRenderTarget(`caddy`))
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
@@ -92,5 +96,83 @@ func TestReverseDialsOrFallback(t *testing.T) {
 	got = reverseDialsOrFallback(&proxydata.ReverseProxy{}, nil)
 	if len(got) != 1 || strings.Compare(got[0], `127.0.0.1:80`) != 0 {
 		t.Errorf("端口缺失应回退 127.0.0.1:80，得到 %v", got)
+	}
+}
+
+// Docker 形态的 Caddy 静态站：root 必须写容器内逻辑路径，不能写宿主机路径。
+func TestRenderCaddyStaticDockerRoot(t *testing.T) {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
+		t.Skip("断言 POSIX 路径输出形态（目标环境 Linux），Windows 下跳过")
+	}
+	proxy := &proxydata.ReverseProxy{
+		Name: `docker-static`, Type: proxydata.SiteTypeStatic,
+		Domain: `static.example.com`, ListenPort: 8081,
+		SiteDir: `/host/www/static`, IndexFiles: `index.html`, Status: `enabled`,
+	}
+	target := RenderTarget{
+		Kind: `caddy`, RunMode: `docker`,
+		Mounts: []servicemgrdata.MountInfo{{Type: `bind`, Source: `/host/www`, Destination: `/srv/www`}},
+	}
+	out, err := (&ConfigSyncService{}).renderStatic(proxy, target)
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	if !strings.Contains(out, `root * /srv/www/static`) {
+		t.Errorf("静态站 root 应写容器内路径，输出:\n%s", out)
+	}
+	if strings.Contains(out, `reverse_proxy`) {
+		t.Errorf("静态站不应渲染 reverse_proxy，输出:\n%s", out)
+	}
+}
+
+// 未被容器挂载的静态目录要在渲染阶段报错，避免生成 404 配置。
+func TestRenderCaddyStaticDockerRootNotMounted(t *testing.T) {
+	proxy := &proxydata.ReverseProxy{
+		Name: `unmapped`, Type: proxydata.SiteTypeStatic,
+		SiteDir: `/host/www/static`, Status: `enabled`,
+	}
+	target := RenderTarget{
+		Kind: `caddy`, RunMode: `docker`,
+		Mounts: []servicemgrdata.MountInfo{{Type: `bind`, Source: `/other`, Destination: `/srv`}},
+	}
+	if _, err := (&ConfigSyncService{}).renderStatic(proxy, target); err == nil {
+		t.Fatal("目录未挂载时应返回错误")
+	} else if !strings.Contains(err.Error(), `未被目标容器挂载`) {
+		t.Fatalf("错误信息应指明未挂载，实际: %v", err)
+	}
+}
+
+// 通用预览/导出无落盘上下文，静态 root 保持用户填写的宿主机路径。
+func TestRenderCaddyStaticGenericRootUnchanged(t *testing.T) {
+	proxy := &proxydata.ReverseProxy{
+		Name: `generic-static`, Type: proxydata.SiteTypeStatic,
+		Domain: `static.example.com`, SiteDir: `/host/www/static`, Status: `enabled`,
+	}
+	out, err := (&ConfigSyncService{}).RenderFor(proxy, `caddy`)
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	if !strings.Contains(out, `root * /host/www/static`) {
+		t.Errorf("通用预览 root 不应改写，输出:\n%s", out)
+	}
+}
+
+// 自动签发（ssl_auto=on）：不输出 tls 指令，交由 Caddy 按域名自动 ACME。
+func TestRenderCaddyAutoSsl(t *testing.T) {
+	proxy := &proxydata.ReverseProxy{
+		Name: `auto-ssl`, Type: proxydata.SiteTypeReverse,
+		Domain: `auto.example.com`, ListenPort: 443,
+		SslEnabled: `on`, SslAuto: `on`, Status: `enabled`,
+	}
+	proxy.ApplyDefaults()
+	out, err := (&ConfigSyncService{}).renderReverseSite(proxy, nil, NewRenderTarget(`caddy`))
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	if strings.Contains(out, "tls ") {
+		t.Errorf("自动签发不应输出 tls 指令，输出:\n%s", out)
+	}
+	if !strings.Contains(out, "auto.example.com {") {
+		t.Errorf("应以域名地址建站（Caddy 自动 HTTPS），输出:\n%s", out)
 	}
 }

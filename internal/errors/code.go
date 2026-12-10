@@ -74,6 +74,20 @@ const (
 	CodeSiteTargetNotRunning ErrorCode = `SITE.TARGET.NOT_RUNNING`
 	// CodeSiteTargetNotWritable 落盘目标配置目录不可写。
 	CodeSiteTargetNotWritable ErrorCode = `SITE.TARGET.NOT_WRITABLE`
+	// CodeSiteRootMissing 静态站点根目录不存在或不是目录。
+	CodeSiteRootMissing ErrorCode = `SITE.ROOT.MISSING`
+	// CodeSiteRootNotMounted 静态站点根目录未被目标容器挂载，容器无法读取。
+	CodeSiteRootNotMounted ErrorCode = `SITE.ROOT.NOT_MOUNTED`
+	// CodeSiteCertNotMounted 引用证书的文件目录未被目标容器挂载，容器无法读取证书。
+	CodeSiteCertNotMounted ErrorCode = `SITE.CERT.NOT_MOUNTED`
+	// CodeSiteUpstreamUnreachable 容器网关为非 host 网络时，上游节点指向回环地址，容器内不可达。
+	CodeSiteUpstreamUnreachable ErrorCode = `SITE.UPSTREAM.UNREACHABLE`
+	// CodeSiteSslAutoUnsupported 自动签发（ACME）仅支持 Caddy 目标，nginx/openresty 无法自动申请证书。
+	CodeSiteSslAutoUnsupported ErrorCode = `SITE.SSL.AUTO_UNSUPPORTED`
+	// CodeSiteSslAutoNoDomain 自动签发需要站点域名（ACME 按域名申请证书），仅监听端口无法签发。
+	CodeSiteSslAutoNoDomain ErrorCode = `SITE.SSL.AUTO_NO_DOMAIN`
+	// CodeSiteApplyFailed 站点配置生成、写盘、检查或重载失败。
+	CodeSiteApplyFailed ErrorCode = `SITE.APPLY.FAILED`
 
 	// ── 数据库实例 ──────────────────────────────────────────
 	// CodeDatabaseContainerNotFound 本机容器实例指向的容器不存在。
@@ -120,10 +134,17 @@ var codeDescriptions = map[ErrorCode]string{
 	CodeDockerContainerNameConflict: `容器名已存在，请换一个名称或先删除同名容器`,
 	CodeDockerImageNotFound:         `镜像不存在且拉取失败，请检查镜像名与网络`,
 
-	CodeSiteTargetMissing:      `本机没有可用的 Web 服务，请先安装 nginx / openresty / caddy 或启动其容器`,
-	CodeSiteTargetNotInstalled: `所选 Web 服务未安装，请先在应用商店安装或改选其它目标`,
-	CodeSiteTargetNotRunning:   `所选 Web 服务未运行，请先启动服务再创建站点`,
-	CodeSiteTargetNotWritable:  `所选 Web 服务的配置目录不可写，请检查目录权限`,
+	CodeSiteTargetMissing:       `本机没有可用的 Web 服务，请先安装 nginx / openresty / caddy 或启动其容器`,
+	CodeSiteTargetNotInstalled:  `所选 Web 服务未安装，请先在应用商店安装或改选其它目标`,
+	CodeSiteTargetNotRunning:    `所选 Web 服务未运行，请先启动服务再创建站点`,
+	CodeSiteTargetNotWritable:   `所选 Web 服务的配置目录不可写，请检查目录权限`,
+	CodeSiteRootMissing:         `静态站点根目录不存在或不是目录，请先创建目录后重试`,
+	CodeSiteRootNotMounted:      `静态站点根目录未被目标容器挂载，请把目录挂载进容器或改选其它目标`,
+	CodeSiteCertNotMounted:      `引用证书的文件目录未被目标容器挂载，请把证书目录挂载进容器或改选其它目标`,
+	CodeSiteUpstreamUnreachable: `目标容器为非 host 网络，上游节点的回环地址在容器内不可达，请改用容器可达地址或 host 网络`,
+	CodeSiteSslAutoUnsupported:  `Caddy 自动签发仅支持 Caddy 部署目标，nginx / openresty 请引用面板托管证书`,
+	CodeSiteSslAutoNoDomain:     `Caddy 自动签发需要填写站点域名（按域名申请公网证书），仅监听端口无法签发`,
+	CodeSiteApplyFailed:         `站点配置写盘或重载失败，请按 request_id 查看服务端日志`,
 
 	CodeDatabaseContainerNotFound:   `本机容器不存在，请检查容器名或改选其它实例来源`,
 	CodeDatabaseContainerNotRunning: `本机容器未运行，请先启动容器`,

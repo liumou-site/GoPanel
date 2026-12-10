@@ -4,19 +4,32 @@ import { Button, message, Segmented } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import { previewProxyConfig } from "@/api/proxy";
 import type { ProxyFormData } from "@/types/manager/network/request";
+import type { WebServerTarget } from "@/types/manager/network/proxy";
 import { reportError } from "@/utils/error";
 
 interface Props {
   formValuesRef: React.MutableRefObject<ProxyFormData | null>; /** 表单值 ref（必填） */
   defaultType: string; /** 默认服务类型（必填） */
+  targets: WebServerTarget[]; /** 已安装的部署目标（用于对齐实际渲染引擎） */
+}
+
+/** nginx / openresty 共用 nginx 格式，其余按 caddy 处理 */
+function kindOfTarget(target?: WebServerTarget): string {
+  if (!target) return "";
+  return target.kind === "caddy" ? "caddy" : "nginx";
 }
 
 export default function ProxyPreviewStep({
   formValuesRef,
   defaultType,
+  targets,
 }: Props) {
+  const deployTarget = targets.find(
+    (t) => t.key === formValuesRef.current?.deploy_target,
+  );
+  const targetKind = kindOfTarget(deployTarget);
   const [previewType, setPreviewType] = useState(
-    defaultType === "caddy" ? "caddy" : "nginx",
+    targetKind || (defaultType === "caddy" ? "caddy" : "nginx"),
   );
   const [preview, setPreview] = useState<{
     content: string;
@@ -29,7 +42,11 @@ export default function ProxyPreviewStep({
     if (!values) return;
     setPreviewLoading(true);
     try {
-      const res = await previewProxyConfig({ ...values }, type);
+      const res = await previewProxyConfig(
+        { ...values },
+        type,
+        values.deploy_target,
+      );
       setPreview({ content: res.content || "", filename: res.filename || "" });
     } catch (err) {
       message.error(reportError(err, "生成配置预览失败"));
@@ -84,6 +101,11 @@ export default function ProxyPreviewStep({
           下载配置
         </Button>
       </div>
+      {targetKind && targetKind !== previewType && (
+        <div style={{ marginBottom: 12, color: "#d46b08" }}>
+          当前仅按格式预览，实际部署以所选目标为准
+        </div>
+      )}
       <pre
         style={{
           margin: 0,

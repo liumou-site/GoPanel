@@ -81,7 +81,7 @@ func TestCertificateApplyDefaults(t *testing.T) {
 	if strings.Compare(m.Name, "my cert") != 0 || strings.Compare(m.Source, CertSourceACME) != 0 {
 		t.Fatalf("Name/Source = %q/%q", m.Name, m.Source)
 	}
-	if strings.Compare(m.AutoRenew, "on") != 0 || strings.Compare(m.KeyType, "2048") != 0 {
+	if !m.AutoRenew.IsOn() || strings.Compare(m.KeyType, "2048") != 0 {
 		t.Fatalf("AutoRenew/KeyType = %q/%q，期望 on/2048", m.AutoRenew, m.KeyType)
 	}
 	if strings.Compare(m.CA, LetsEncrypt) != 0 {

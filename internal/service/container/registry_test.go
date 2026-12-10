@@ -38,7 +38,7 @@ func TestValidateRegistryInput(t *testing.T) {
 		if err := validateRegistryInput(in); err != nil {
 			t.Fatalf("validateRegistryInput() err = %v", err)
 		}
-		if strings.Compare(in.Protocol, registrydata.ProtocolHTTPS) != 0 || strings.Compare(in.URL, `reg.example.com`) != 0 {
+		if in.Protocol != registrydata.ProtocolHTTPS || strings.Compare(in.URL, `reg.example.com`) != 0 {
 			t.Errorf("归一化结果 = %+v", in)
 		}
 	})
@@ -47,7 +47,7 @@ func TestValidateRegistryInput(t *testing.T) {
 		if err := validateRegistryInput(in); err != nil {
 			t.Fatalf("validateRegistryInput() err = %v", err)
 		}
-		if strings.Compare(in.Protocol, registrydata.ProtocolHTTP) != 0 {
+		if in.Protocol != registrydata.ProtocolHTTP {
 			t.Errorf("Protocol = %q, want http", in.Protocol)
 		}
 	})
@@ -83,7 +83,7 @@ func TestValidateRegistryInput(t *testing.T) {
 		}
 	})
 	t.Run(`协议取值非法拒绝`, func(t *testing.T) {
-		in := &RegistryInput{Name: `x`, URL: `reg.example.com`, Protocol: `ftp`}
+		in := &RegistryInput{Name: `x`, URL: `reg.example.com`, Protocol: registrydata.Protocol(`ftp`)}
 		if err := validateRegistryInput(in); err == nil {
 			t.Fatal("协议 ftp 应报错")
 		}
@@ -104,7 +104,7 @@ func TestValidateRegistryInput(t *testing.T) {
 		}
 	})
 	t.Run(`非法协议错误为领域错误`, func(t *testing.T) {
-		in := &RegistryInput{Name: `x`, URL: `reg.example.com`, Protocol: `ftp`}
+		in := &RegistryInput{Name: `x`, URL: `reg.example.com`, Protocol: registrydata.Protocol(`ftp`)}
 		if err := validateRegistryInput(in); err == nil {
 			t.Fatal("应报错")
 		}

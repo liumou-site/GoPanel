@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
 	"gorm.io/gorm"
@@ -52,7 +53,7 @@ func (r *NodeRepo) Delete(query *upstreamdata.NodeQueryRequest) error {
 }
 
 // UpdateStatus 更新节点在线状态字段。
-func (r *NodeRepo) UpdateStatus(uuid, online string, lastCheckAt uint) error {
+func (r *NodeRepo) UpdateStatus(uuid string, online enum.Online, lastCheckAt uint) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err

@@ -88,7 +88,7 @@ func resetContainerProbeCache() { //nolint:unused // 仅供单元测试使用
 // 本机已装时已停止容器不算）。
 func probeContainerDirs(kind string) *containerProbe {
 	st := servicemgr.Svc.StatusWithSelection(kind, ``)
-	if st == nil || !strings.EqualFold(st.RunMode, servicemgrdata.ModeDocker) || st.Config == nil || st.Container == nil {
+	if st == nil || st.RunMode != servicemgrdata.ModeDocker || st.Config == nil || st.Container == nil {
 		return nil
 	}
 	probe := &containerProbe{}

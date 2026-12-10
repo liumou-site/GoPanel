@@ -74,6 +74,7 @@ export default function ProxyForm({
         load_balance: record?.load_balance || "round_robin",
         upstream_uuid: record?.upstream_uuid || undefined,
         ssl_enabled: record?.ssl_enabled || "off",
+        ssl_auto: record?.ssl_auto || "off",
         ssl_cert_uuid: record?.ssl_cert_uuid || undefined,
         status: record?.status || "enabled",
         remark: record?.remark || "",
@@ -106,6 +107,7 @@ export default function ProxyForm({
       next.path = "/";
       next.protocol = "http";
       next.ssl_enabled = "off";
+      next.ssl_auto = "off";
       next.ssl_cert_uuid = undefined;
       next.upstream_uuid = undefined;
     }
@@ -209,6 +211,7 @@ export default function ProxyForm({
         <ProxyPreviewStep
           formValuesRef={formValuesRef}
           defaultType={defaultType}
+          targets={targets}
         />
       )}
     </Modal>

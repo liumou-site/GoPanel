@@ -6,10 +6,15 @@
 package proxy
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 )
 
@@ -118,5 +123,90 @@ func TestConfDirHint(t *testing.T) {
 	}
 	if got := confDirHint(`/etc/nginx/conf.d`); !strings.Contains(got, `/etc/nginx/conf.d`) {
 		t.Fatalf(`目录应出现在提示里: %q`, got)
+	}
+}
+
+// TestValidateStaticRootDir 静态站根目录必须存在且是目录。
+func TestValidateStaticRootDir(t *testing.T) {
+	base := t.TempDir()
+	missing := filepath.Join(base, `missing`)
+	if err := validateStaticRootDir(missing); berrors.CodeOf(err) != berrors.CodeSiteRootMissing {
+		t.Fatalf(`缺失目录错误码 = %q，期望 %q`, berrors.CodeOf(err), berrors.CodeSiteRootMissing)
+	}
+	file := filepath.Join(base, `index.html`)
+	if err := os.WriteFile(file, []byte(`ok`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateStaticRootDir(file); berrors.CodeOf(err) != berrors.CodeSiteRootMissing {
+		t.Fatalf(`文件路径错误码 = %q，期望 %q`, berrors.CodeOf(err), berrors.CodeSiteRootMissing)
+	}
+	if err := validateStaticRootDir(base); err != nil {
+		t.Fatalf(`合法目录不应被拦截: %v`, err)
+	}
+}
+
+// TestCheckStaticSiteMount docker 目标必须能读到静态根目录。
+func TestCheckStaticSiteMount(t *testing.T) {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
+		t.Skip("断言 POSIX 挂载路径，Windows 下跳过")
+	}
+	dir := `/host/www/static`
+	unmapped := &websvcsrv.Target{DisplayName: `Caddy`, RunMode: `docker`}
+	if err := checkStaticSiteMount(dir, unmapped); berrors.CodeOf(err) != berrors.CodeSiteRootNotMounted {
+		t.Fatalf(`未挂载错误码 = %q，期望 %q`, berrors.CodeOf(err), berrors.CodeSiteRootNotMounted)
+	}
+	mapped := &websvcsrv.Target{
+		DisplayName: `Caddy`, RunMode: `docker`,
+		Mounts: []servicemgrdata.MountInfo{{Type: `bind`, Source: `/host/www`, Destination: `/srv/www`}},
+	}
+	if err := checkStaticSiteMount(dir, mapped); err != nil {
+		t.Fatalf(`已挂载目录不应被拦截: %v`, err)
+	}
+	if err := checkStaticSiteMount(`/host/www/static`, &websvcsrv.Target{RunMode: `native`}); err != nil {
+		t.Fatalf(`原生目标不应做挂载校验: %v`, err)
+	}
+}
+
+func TestCheckSslAuto(t *testing.T) {
+	// 未开启自动签发：不校验
+	if err := checkSslAuto(&proxydata.ReverseProxy{SslAuto: `off`}, `nginx@native`); err != nil {
+		t.Fatalf(`未开启自动签发不应拦截: %v`, err)
+	}
+	// 开启但无域名：拦截
+	err := checkSslAuto(&proxydata.ReverseProxy{SslAuto: `on`, Type: `reverse`}, `caddy@native`)
+	if err == nil || !strings.Contains(err.Error(), `域名`) {
+		t.Fatalf(`无域名应拦截自动签发: %v`, err)
+	}
+	// 四层代理：拦截
+	if err := checkSslAuto(&proxydata.ReverseProxy{SslAuto: `on`, Type: `tcp_udp`, Domain: `x.com`}, `caddy@native`); err == nil {
+		t.Fatal(`四层代理不应支持自动签发`)
+	}
+	// 有域名 + 探测不到目标（容忍）：不拦
+	if err := checkSslAuto(&proxydata.ReverseProxy{SslAuto: `on`, Type: `reverse`, Domain: `x.example.com`}, `caddy@docker:none`); err != nil {
+		t.Fatalf(`有域名且目标探测不到时不应误拦: %v`, err)
+	}
+}
+
+func TestLoopbackDial(t *testing.T) {
+	for _, dial := range []string{`127.0.0.1:8080`, `127.5.6.7:80`, `[::1]:9000`, `localhost:3000`, `LOCALHOST:80`} {
+		if !loopbackDial(dial) {
+			t.Errorf(`%s 应判为回环地址`, dial)
+		}
+	}
+	for _, dial := range []string{`10.0.0.1:8080`, `192.168.1.10:80`, `backend:9000`, `unix:/run/app.sock`} {
+		if loopbackDial(dial) {
+			t.Errorf(`%s 不应判为回环地址`, dial)
+		}
+	}
+}
+
+func TestCheckCertMountTolerant(t *testing.T) {
+	// 未引用证书：不校验
+	if err := checkCertMount(`nginx@native`, ``); err != nil {
+		t.Fatalf(`未引用证书不应拦截: %v`, err)
+	}
+	// 探测不到的目标：容忍（与 checkSiteTarget 同口径）
+	if err := checkCertMount(`nginx@docker:nonexistent`, `some-uuid`); err != nil {
+		t.Fatalf(`探测不到目标不应误拦: %v`, err)
 	}
 }

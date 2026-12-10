@@ -32,7 +32,7 @@ const (
 // preferredID 为多实例手动选择的容器 ID（空或未命中回退默认选择：host 网络优先）。
 func (s *Service) detectConfig(entry *servicemgrdata.Entry, items []container.Summary,
 	preferNative bool, preferredID string) (
-	string, *servicemgrdata.ContainerInfo, *servicemgrdata.ConfigInfo,
+	servicemgrdata.RunMode, *servicemgrdata.ContainerInfo, *servicemgrdata.ConfigInfo,
 ) {
 	matched := selectContainer(matchContainers(items, entry.ImageHints), preferredID)
 	if matched != nil && (strings.Compare(string(matched.State), `running`) == 0 || !preferNative) {
@@ -53,7 +53,7 @@ func (s *Service) dockerConfig(entry *servicemgrdata.Entry, c *container.Summary
 	}
 	for _, spec := range entry.ConfigFiles {
 		hostPath, via := mapToHostPath(spec.Path, c.Mounts)
-		readVia := `docker_api`
+		readVia := servicemgrdata.ReadViaDockerAPI
 		available := false
 		if strings.Compare(hostPath, ``) != 0 {
 			readVia = via
@@ -106,7 +106,7 @@ func (s *Service) nativeConfig(entry *servicemgrdata.Entry) *servicemgrdata.Conf
 		_, err := os.Stat(hostPath)
 		cfg.Files = append(cfg.Files, servicemgrdata.ConfigFile{
 			Path: spec.Path, HostPath: hostPath, Description: spec.Description,
-			Available: err == nil, ReadVia: servicemgrdata.ModeNative,
+			Available: err == nil, ReadVia: servicemgrdata.ReadViaNative,
 		})
 	}
 	for _, dir := range entry.SiteDirs {
@@ -157,7 +157,7 @@ func (s *Service) ReadConfigFile(name, logicalPath, containerID string) (*servic
 // readEntryFile 按当前运行方式读取逻辑文件（容器：挂载→Docker API；原生：直接读）。
 // containerID 指定多实例场景下的目标容器（空或未命中回退默认选择）。
 func (s *Service) readEntryFile(entry *servicemgrdata.Entry, logicalPath, containerID string) (
-	[]byte, string, string, error,
+	[]byte, string, servicemgrdata.ReadVia, error,
 ) {
 	items := s.listAllContainers()
 	if matched := selectContainer(matchContainers(items, entry.ImageHints), containerID); matched != nil {
@@ -167,12 +167,12 @@ func (s *Service) readEntryFile(entry *servicemgrdata.Entry, logicalPath, contai
 	if err != nil {
 		return nil, ``, ``, err
 	}
-	return data, logicalPath, servicemgrdata.ModeNative, nil
+	return data, logicalPath, servicemgrdata.ReadViaNative, nil
 }
 
 // readDockerFile 容器模式读取：宿主机映射文件优先，Docker API 兜底。
 func (s *Service) readDockerFile(c *container.Summary, logicalPath string) (
-	[]byte, string, string, error,
+	[]byte, string, servicemgrdata.ReadVia, error,
 ) {
 	hostPath, via := mapToHostPath(logicalPath, c.Mounts)
 	if strings.Compare(hostPath, ``) != 0 {
@@ -184,7 +184,7 @@ func (s *Service) readDockerFile(c *container.Summary, logicalPath string) (
 	if err != nil {
 		return nil, hostPath, ``, err
 	}
-	return data, hostPath, `docker_api`, nil
+	return data, hostPath, servicemgrdata.ReadViaDockerAPI, nil
 }
 
 // siteConfSuffixes 站点配置文件后缀：nginx 系为 .conf，caddy 为 .caddyfile / .caddy；

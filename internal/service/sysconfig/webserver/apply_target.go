@@ -21,7 +21,7 @@ import (
 
 // checkTarget 目标服务配置语法检查。
 func checkTarget(target *Target) error {
-	if strings.Compare(target.RunMode, servicemgrdata.ModeDocker) == 0 {
+	if target.RunMode == servicemgrdata.ModeDocker {
 		out, code, err := checkInContainer(target)
 		if err != nil {
 			return fmt.Errorf(`容器内配置检查失败: %w`, err)
@@ -52,9 +52,18 @@ func checkTarget(target *Target) error {
 	return nil
 }
 
+// execRef 容器 exec 路由引用：优先容器 ID（全局唯一，跨引擎同名容器不歧义），
+// ID 缺失时回退容器名。
+func execRef(target *Target) string {
+	if strings.Compare(target.ContainerID, ``) != 0 {
+		return target.ContainerID
+	}
+	return target.Container
+}
+
 // checkInContainer 容器内配置检查（openresty 优先 openresty 命令，退出码 127 回退 nginx）。
 func checkInContainer(target *Target) (string, int, error) {
-	name := target.Container
+	name := execRef(target)
 	switch target.Kind {
 	case KindCaddy:
 		return servicemgr.Svc.ContainerExec(name, []string{`caddy`, `validate`, `--adapter`, `caddyfile`, `--config`, caddyMainFileLogical(target)})
@@ -71,7 +80,7 @@ func checkInContainer(target *Target) (string, int, error) {
 
 // reloadTarget 重载目标服务。
 func reloadTarget(target *Target) error {
-	if strings.Compare(target.RunMode, servicemgrdata.ModeDocker) == 0 {
+	if target.RunMode == servicemgrdata.ModeDocker {
 		return reloadInContainer(target)
 	}
 	return servicemgr.Svc.Action(target.Kind, `reload`)
@@ -79,7 +88,7 @@ func reloadTarget(target *Target) error {
 
 // reloadInContainer 容器内重载。
 func reloadInContainer(target *Target) error {
-	name := target.Container
+	name := execRef(target)
 	var cmd []string
 	switch target.Kind {
 	case KindCaddy:
@@ -177,6 +186,48 @@ func nginxIncludeWarning(kind, confDir string) string {
 		}
 	}
 	return ``
+}
+
+// nginxIncludeWarningForTarget 按目标形态检查主配置是否 include 站点目录。
+// native 读宿主机主配置；docker 读容器内主配置（宿主机映射优先，Docker API/exec
+// 兜底），include 判定用容器内逻辑路径——宿主路径直查对容器目标不适用。
+func nginxIncludeWarningForTarget(target *Target, files []servicemgrdata.ConfigFile) string {
+	if strings.Compare(target.Kind, KindCaddy) == 0 {
+		return ``
+	}
+	if target.RunMode != servicemgrdata.ModeDocker {
+		return nginxIncludeWarning(target.Kind, target.ConfDir)
+	}
+	needle := filepath.ToSlash(strings.TrimSuffix(target.LogicalDir, `/`)) + `/*.conf`
+	for _, spec := range files {
+		content, ok := readMainConfig(target, spec)
+		if !ok {
+			continue
+		}
+		if strings.Contains(content, needle) ||
+			strings.Contains(content, `sites-enabled/*`) ||
+			strings.Contains(content, `conf.d/*.conf`) {
+			return ``
+		}
+		return `主配置 ` + spec.Path + ` 未 include ` + needle +
+			`，落盘的站点配置不会生效，请检查容器内主配置`
+	}
+	return ``
+}
+
+// readMainConfig 读取容器内主配置内容（宿主机映射可读优先，否则 exec cat 兜底）。
+func readMainConfig(target *Target, spec servicemgrdata.ConfigFile) (string, bool) {
+	if strings.Compare(spec.HostPath, ``) != 0 && spec.Available {
+		// #nosec G304 -- 路径来自服务清单主配置的宿主机映射
+		if data, err := os.ReadFile(spec.HostPath); err == nil {
+			return string(data), true
+		}
+	}
+	out, code, err := servicemgr.Svc.ContainerExec(execRef(target), []string{`cat`, spec.Path})
+	if err != nil || code != 0 {
+		return ``, false
+	}
+	return out, true
 }
 
 // globResolveOne 解析带 * 通配的路径（命中首个匹配；无通配或不匹配原样返回）。

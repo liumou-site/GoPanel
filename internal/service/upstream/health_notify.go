@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
 	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
@@ -43,15 +44,15 @@ func buildUpstreamAlert(up *upstreamdata.Upstream, result *UpstreamCheckResult, 
 	}
 	var offline, recovered []string
 	for _, check := range result.Nodes {
-		if strings.Compare(check.Online, ``) == 0 {
+		if len(check.Online) == 0 {
 			continue // 跳过未探测的节点（地址形式不支持等）
 		}
 		node := pre[check.NodeUuid]
-		if node == nil || node.LastCheckAt == 0 || strings.Compare(node.Online, check.Online) == 0 {
+		if node == nil || node.LastCheckAt == 0 || node.Online == check.Online {
 			continue
 		}
 		item := check.Name + `（` + check.Dial + `）`
-		if strings.Compare(check.Online, `off`) == 0 {
+		if check.Online == enum.OnlineOff {
 			if strings.Compare(check.Error, ``) != 0 {
 				item += `：` + check.Error
 			}
@@ -61,14 +62,14 @@ func buildUpstreamAlert(up *upstreamdata.Upstream, result *UpstreamCheckResult, 
 		}
 	}
 	// 组整体状态变化优先
-	if strings.Compare(up.Online, result.Online) != 0 {
+	if up.Online != result.Online {
 		onlineCount := 0
 		for _, check := range result.Nodes {
-			if strings.Compare(check.Online, `on`) == 0 {
+			if check.Online == enum.OnlineOn {
 				onlineCount++
 			}
 		}
-		if strings.Compare(result.Online, `off`) == 0 {
+		if result.Online == enum.OnlineOff {
 			detail := strings.Join(offline, `；`)
 			if strings.Compare(detail, ``) == 0 {
 				detail = `全部启用节点探测失败`

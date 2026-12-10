@@ -1,7 +1,6 @@
 // ForwardRequest.go 端口转发写操作请求体（入参）。
 //
-// 旧版 PortForwardOption 带 Backend（iptables/nftables）字段；socat 方案下
-// 转发由 socat 进程承载，与内核 nat 后端解耦，该字段随之移除。
+// 转发由 socat 进程承载，与内核 nat 后端无关（无 iptables/nftables 后端字段）。
 package firewall
 
 // PortForwardOption 新增端口转发入参（POST /firewall/forwards）。

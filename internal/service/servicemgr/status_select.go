@@ -74,3 +74,20 @@ func (s *Service) ContainerStatuses(names []string) map[string]*servicemgrdata.S
 	}
 	return out
 }
+
+// AllContainerStatuses 列出某服务全部容器实例的状态（默认选中实例排首位）。
+// 面向多实例枚举（webserver.Targets 逐实例暴露落盘目标）：只列一次容器，
+// 逐候选走 statusOf 完整探测（配置/挂载）；网关实例数通常很少，成本可接受。
+func (s *Service) AllContainerStatuses(name string) []*servicemgrdata.Status {
+	entry := findEntry(name)
+	if entry == nil {
+		return nil
+	}
+	items := s.listAllContainers()
+	cands := orderedCandidates(matchContainers(items, entry.ImageHints))
+	out := make([]*servicemgrdata.Status, 0, len(cands))
+	for _, c := range cands {
+		out = append(out, s.statusOf(entry, items, c.ID))
+	}
+	return out
+}

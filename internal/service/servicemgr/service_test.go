@@ -141,7 +141,7 @@ func TestStatusOfNativeWithFakeRunner(t *testing.T) {
 	if strings.Compare(st.Unit, `fakesvc.service`) != 0 {
 		t.Fatalf("unit 应回退主 unit: %q", st.Unit)
 	}
-	if strings.Compare(st.RunMode, servicemgrdata.ModeNative) != 0 {
+	if st.RunMode != servicemgrdata.ModeNative {
 		t.Fatalf("无容器时应为 native 模式: %q", st.RunMode)
 	}
 }

@@ -90,9 +90,9 @@ func (s *Service) hostServiceView(name string, st *servicemgrdata.Status, existi
 			continue
 		}
 		switch {
-		case strings.Compare(view.RunMode, servicemgrdata.ModeNative) == 0 && strings.Compare(item.From, database.FromHost) == 0:
+		case view.RunMode == servicemgrdata.ModeNative && strings.Compare(item.From, database.FromHost) == 0:
 			view.Adopted, view.InstanceUuid = true, item.Uuid
-		case strings.Compare(view.RunMode, servicemgrdata.ModeDocker) == 0 && strings.Compare(item.From, database.FromLocal) == 0 &&
+		case view.RunMode == servicemgrdata.ModeDocker && strings.Compare(item.From, database.FromLocal) == 0 &&
 			strings.Compare(item.Address, view.Unit) == 0:
 			view.Adopted, view.InstanceUuid = true, item.Uuid
 		}

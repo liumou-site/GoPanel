@@ -79,7 +79,7 @@ func TestReadConfigFileNativeRead(t *testing.T) {
 	if strings.Compare(out.Path, filepath.Join(dir, `main.conf`)) != 0 || strings.Compare(out.HostPath, out.Path) != 0 {
 		t.Fatalf("路径回填不符: %+v", out)
 	}
-	if strings.Compare(out.ReadVia, servicemgrdata.ModeNative) != 0 {
+	if out.ReadVia != servicemgrdata.ReadViaNative {
 		t.Fatalf("原生模式 ReadVia 应为 native: %q", out.ReadVia)
 	}
 	if !strings.Contains(out.Content, `listen 80`) {

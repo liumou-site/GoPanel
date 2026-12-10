@@ -98,9 +98,9 @@ func (h *Handler) Index(c *gin.Context) {
 	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
 }
 
-// Add 新增反向代理。
+// Add 新增网站。
 //
-// @Summary 新增反向代理
+// @Summary 新增网站
 // @Description 创建站点并立即渲染写盘到目标服务（body 可带 deploy_target 指定目标键，留空自动选择首个运行中且可写的服务），写盘失败撤销建站
 // @Tags proxy
 // @Accept json
@@ -120,15 +120,15 @@ func (h *Handler) Add(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Create(&p.ReverseProxy); err != nil {
-		proxyError(c, err, "新增反向代理失败")
+		proxyError(c, err, "新增网站失败")
 		return
 	}
 	response.OK(c, proxydata.CreateResult{Uuid: p.Uuid})
 }
 
-// Edit 编辑反向代理。
+// Edit 编辑网站。
 //
-// @Summary 编辑反向代理
+// @Summary 编辑网站
 // @Description 按 ID 更新反向代理配置与上游绑定
 // @Tags proxy
 // @Accept json
@@ -154,7 +154,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Update(uuid, &p.ReverseProxy); err != nil {
-		proxyError(c, err, "更新反向代理失败")
+		proxyError(c, err, "更新网站失败")
 		return
 	}
 	response.OK(c, nil)
@@ -224,8 +224,12 @@ func proxyError(c *gin.Context, err error, fallback string) {
 		_ = c.Error(errors.New(coded.Detail())) // 日志留原始原因
 		switch coded.Code {
 		case berrors.CodeSiteTargetNotInstalled, berrors.CodeSiteTargetNotRunning,
-			berrors.CodeSiteTargetNotWritable, berrors.CodeSiteTargetMissing:
+			berrors.CodeSiteTargetNotWritable, berrors.CodeSiteTargetMissing,
+			berrors.CodeSiteRootMissing, berrors.CodeSiteRootNotMounted:
 			response.Error(c, 409, coded.Error())
+			return
+		case berrors.CodeSiteApplyFailed:
+			response.Error(c, 500, coded.Error())
 			return
 		}
 		response.BadRequest(c, coded.Error())

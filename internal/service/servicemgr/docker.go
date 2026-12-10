@@ -77,6 +77,14 @@ func endpointForContainer(nameOrID string) string {
 	return containerEndpoint[nameOrID]
 }
 
+// ContainerIsRemote 判定容器是否运行在远程引擎（tcp:// 端点）。
+// 远程引擎的挂载 Source 是远端主机路径，面板本机无法直接写盘，
+// 站点落盘目标据此标记不可写并给出明确提示，避免写到本机错误路径。
+func (s *Service) ContainerIsRemote(id string) bool {
+	endpoint := strings.ToLower(strings.TrimSpace(endpointForContainer(id)))
+	return strings.Compare(endpoint, ``) != 0 && !strings.HasPrefix(endpoint, `unix://`)
+}
+
 // newDockerClientFor 按容器归属端点创建客户端；容器未登记时回退默认引擎。
 func (s *Service) newDockerClientFor(nameOrID string) (*client.Client, error) {
 	if endpoint := endpointForContainer(nameOrID); strings.Compare(endpoint, ``) != 0 {
@@ -153,6 +161,7 @@ func containerInfoOf(c *container.Summary) *servicemgrdata.ContainerInfo {
 		State:       string(c.State),
 		Status:      c.Status,
 		HostNetwork: isHostNetwork(c),
+		NetworkMode: string(c.HostConfig.NetworkMode),
 		Mounts:      make([]servicemgrdata.MountInfo, 0, len(c.Mounts)),
 	}
 	for _, m := range c.Mounts {
@@ -182,7 +191,7 @@ func pathWithinMount(path, base string) bool {
 
 // mapToHostPath 将容器内逻辑路径按挂载映射为宿主机路径。
 // 返回宿主机路径与挂载类型（bind / volume）；无挂载覆盖时返回空。
-func mapToHostPath(logicalPath string, mounts []container.MountPoint) (hostPath, via string) {
+func mapToHostPath(logicalPath string, mounts []container.MountPoint) (hostPath string, via servicemgrdata.ReadVia) {
 	var best *container.MountPoint
 	for i := range mounts {
 		m := &mounts[i]
@@ -200,9 +209,9 @@ func mapToHostPath(logicalPath string, mounts []container.MountPoint) (hostPath,
 	rel := strings.TrimPrefix(logicalPath, best.Destination)
 	rel = strings.TrimPrefix(rel, `/`)
 	if strings.Compare(rel, ``) == 0 {
-		return strings.TrimSuffix(best.Source, `/`), string(best.Type)
+		return strings.TrimSuffix(best.Source, `/`), servicemgrdata.ReadVia(best.Type)
 	}
-	return strings.TrimSuffix(best.Source, `/`) + `/` + rel, string(best.Type)
+	return strings.TrimSuffix(best.Source, `/`) + `/` + rel, servicemgrdata.ReadVia(best.Type)
 }
 
 // hostReadablePath 宿主机路径在面板文件系统中的实际访问路径

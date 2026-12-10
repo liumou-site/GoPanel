@@ -87,7 +87,7 @@ type SaveRuntimeRequest struct {
 	Endpoint string `json:"endpoint"`
 	// Kind 引擎类型；留空时按端点路径推断。
 	Kind string `json:"kind,omitempty"`
-	// VisibleEngines 列表页默认展示的引擎类型；空数组表示全部。
-	// nil 表示本次不修改（兼容只提交端点/类型的老客户端）。
-	VisibleEngines *[]string `json:"visible_engines,omitempty"`
+	// VisibleEngines 列表页默认展示的引擎类型；空数组（或不提交）表示全部。
+	// 每次保存都以本次提交为准：不区分「未提交」与「提交空值」。
+	VisibleEngines []string `json:"visible_engines,omitempty"`
 }

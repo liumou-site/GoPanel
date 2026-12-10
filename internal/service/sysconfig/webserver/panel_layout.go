@@ -22,24 +22,8 @@ func detectPanelSitesDir(confDir string) string {
 	return ``
 }
 
-// hostToLogical 按容器挂载把宿主机路径映射回容器内逻辑路径
-// （最长 Source 前缀优先；无挂载覆盖返回空）。
+// hostToLogical 按容器挂载把宿主机路径映射回容器内逻辑路径。
+// 统一委托 model 层实现，与渲染层 SiteRoot / WAF 共用同一套目录边界判定。
 func hostToLogical(mounts []servicemgrdata.MountInfo, hostPath string) string {
-	hostPath = filepath.Clean(hostPath)
-	best := -1
-	for i := range mounts {
-		m := &mounts[i]
-		if (strings.Compare(m.Type, `bind`) != 0 && strings.Compare(m.Type, `volume`) != 0) || strings.Compare(m.Destination, ``) == 0 || strings.Compare(m.Source, ``) == 0 {
-			continue
-		}
-		source := strings.TrimSuffix(m.Source, `/`)
-		if strings.HasPrefix(hostPath, source) && (best < 0 || len(m.Source) > len(mounts[best].Source)) {
-			best = i
-		}
-	}
-	if best < 0 {
-		return ``
-	}
-	rel := strings.TrimPrefix(hostPath, strings.TrimSuffix(mounts[best].Source, `/`))
-	return filepath.ToSlash(filepath.Join(mounts[best].Destination, rel))
+	return servicemgrdata.HostToLogical(mounts, hostPath)
 }

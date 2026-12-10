@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	certificaterepo "cnb.cool/liumou178/GoPanel/internal/repository/certificate"
@@ -52,7 +54,7 @@ func siteSummaryLine(site *proxydata.ReverseProxy, upstreamNames, certNames map[
 		parts = append(parts, target)
 	}
 	switch {
-	case strings.Compare(site.SslEnabled, `on`) != 0:
+	case !site.SslEnabled.IsOn():
 		parts = append(parts, `SSL 关`)
 	case strings.Compare(certNames[site.SslCertUuid], ``) != 0:
 		parts = append(parts, `SSL 证书「`+certNames[site.SslCertUuid]+`」`)
@@ -74,8 +76,8 @@ func siteTargetText(site *proxydata.ReverseProxy, upstreamNames map[string]strin
 	case proxydata.SiteTypeTCP:
 		if strings.Compare(site.ProxyTarget, ``) != 0 {
 			protocol := site.ProxyProtocol
-			if strings.Compare(protocol, ``) == 0 {
-				protocol = `tcp`
+			if len(protocol) == 0 {
+				protocol = enum.TCP
 			}
 			return fmt.Sprintf(`转发 %s %s`, protocol, site.ProxyTarget)
 		}
@@ -91,7 +93,7 @@ func siteTargetText(site *proxydata.ReverseProxy, upstreamNames map[string]strin
 }
 
 // siteTypeName 站点类型展示名。
-func siteTypeName(siteType string) string {
+func siteTypeName(siteType proxydata.SiteType) string {
 	switch siteType {
 	case proxydata.SiteTypeReverse:
 		return `反向代理`
@@ -102,16 +104,16 @@ func siteTypeName(siteType string) string {
 	case proxydata.SiteTypeTCP:
 		return `四层代理`
 	default:
-		if strings.Compare(siteType, ``) == 0 {
+		if len(siteType) == 0 {
 			return `未标注`
 		}
-		return siteType
+		return string(siteType)
 	}
 }
 
 // siteStatusName 站点启停状态展示名。
-func siteStatusName(status string) string {
-	if strings.Compare(status, `enabled`) == 0 || strings.Compare(status, ``) == 0 {
+func siteStatusName(status enum.Status) string {
+	if status == enum.Enabled || len(status) == 0 {
 		return `启用`
 	}
 	return `已停用`

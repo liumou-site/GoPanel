@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 )
 
@@ -34,12 +35,12 @@ func TestNodeDial(t *testing.T) {
 func TestNodeApplyDefaults(t *testing.T) {
 	m := &upstreamdata.Node{}
 	m.ApplyDefaults()
-	if strings.Compare(m.Status, `enabled`) != 0 || strings.Compare(m.Online, `off`) != 0 {
+	if !m.Status.IsEnabled() || m.Online != enum.OnlineOff {
 		t.Fatalf(`节点默认值不符: %+v`, m)
 	}
 	bind := &upstreamdata.NodeBind{Weight: 0, Backup: ``}
 	bind.ApplyDefaults()
-	if bind.Weight != 1 || strings.Compare(bind.Backup, `off`) != 0 {
+	if bind.Weight != 1 || bind.Backup != enum.Off {
 		t.Fatalf(`绑定默认值不符: %+v`, bind)
 	}
 }

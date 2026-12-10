@@ -84,21 +84,29 @@ export function setProxyServerDefault(server: string) {
   });
 }
 
-/** 按类型获取网站配置（预览/导出） */
-export function getProxyConfig(uuid: string, type: string) {
+/** 按类型获取网站配置（预览/导出）；带 deploy_target 时按真实目标渲染 */
+export function getProxyConfig(
+  uuid: string,
+  type: string,
+  deployTarget?: string,
+) {
   return request<ProxyConfigPreview>({
     url: `/proxy/${uuid}/config`,
     method: "GET",
-    params: { type },
+    params: { type, ...(deployTarget ? { deploy_target: deployTarget } : {}) },
   });
 }
 
 /** 按提交的站点字段预览配置（未落库，表单预览步骤用；站点经 upstream_uuid 直挂上游） */
-export function previewProxyConfig(payload: ProxyFormData, type: string) {
+export function previewProxyConfig(
+  payload: ProxyFormData,
+  type: string,
+  deployTarget?: string,
+) {
   return request<ProxyConfigPreview>({
     url: "/proxy/preview",
     method: "POST",
-    params: { type },
+    params: { type, ...(deployTarget ? { deploy_target: deployTarget } : {}) },
     data: payload,
   });
 }

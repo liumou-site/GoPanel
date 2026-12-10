@@ -243,10 +243,7 @@ func run(opts Options) int {
 	// 建表后先本地落库，再由每日自动更新循环在后台拉取内容：
 	// 无外网时同步失败只记日志，不阻塞服务启动。
 	storeSvc.StoreSvc.EnsureOfficialRepo()
-	// 存量官方应用补默认自定义网络：改了规范的存量应用等不到用户手点「同步仓库」，
-	// 这里按本地库里的描述重写一次（幂等，只改本地库，见 store_network_migrate.go）
-	storeSvc.StoreSvc.BackfillOfficialRepoNetwork()
-	// 每日应用源更新放在本地补写之后启动，避免首次同步与补写并发改同一批描述
+	// 每日应用源更新循环（首次同步在后台完成，失败只记日志不阻塞启动）
 	storeSvc.StoreSvc.StartDailySync()
 	// 应用版本 tag 每日同步（落库 store_app_tag）：安装向导读本地快照并展示
 	// 「最后一次更新」，不必每次进页面都请求镜像站 / Git 平台

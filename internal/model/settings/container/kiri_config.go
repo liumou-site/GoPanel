@@ -20,6 +20,6 @@ type KiriConfig struct {
 type SaveKiriConfigRequest struct {
 	RegistryMirrors    []string `json:"registry_mirrors"`
 	InsecureRegistries []string `json:"insecure_registries"`
-	// SecurityPolicy 留空表示沿用当前策略；可选 strict / compatible。
+	// SecurityPolicy 镜像拉取安全策略，必填（strict / compatible）。
 	SecurityPolicy string `json:"security_policy"`
 }

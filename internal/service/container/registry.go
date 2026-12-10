@@ -28,31 +28,31 @@ var (
 
 // RegistryInput 新增 / 编辑镜像仓库的入参。
 type RegistryInput struct {
-	Name     string   `json:"name"`     // 名称（唯一）
-	URL      string   `json:"url"`      // 仓库地址 host[:port]；可带 http(s):// 前缀，保存时剥离
-	Protocol string   `json:"protocol"` // https / http；留空时由地址前缀推断，缺省 https
-	Auth     bool     `json:"auth"`     // 是否启用认证
-	Username string   `json:"username"` // 用户名（auth 启用时必填）
-	Password string   `json:"password"` // 密码；新增时 auth 启用必填，编辑留空表示保持不变
-	Engines  []string `json:"engines"`  // 绑定的 Docker 兼容引擎端点；空 = 仅默认引擎
+	Name     string                `json:"name"`     // 名称（唯一）
+	URL      string                `json:"url"`      // 仓库地址 host[:port]；可带 http(s):// 前缀，保存时剥离
+	Protocol registrydata.Protocol `json:"protocol"` // https / http；留空时由地址前缀推断，缺省 https
+	Auth     bool                  `json:"auth"`     // 是否启用认证
+	Username string                `json:"username"` // 用户名（auth 启用时必填）
+	Password string                `json:"password"` // 密码；新增时 auth 启用必填，编辑留空表示保持不变
+	Engines  []string              `json:"engines"`  // 绑定的 Docker 兼容引擎端点；空 = 仅默认引擎
 }
 
 // RegistryItem 镜像仓库列表条目（不回传密码明文）。
 type RegistryItem struct {
-	Id             uint     `json:"id"`              // 主键
-	Name           string   `json:"name"`            // 名称
-	URL            string   `json:"url"`             // 仓库地址（host[:port]）
-	Protocol       string   `json:"protocol"`        // https / http
-	Auth           bool     `json:"auth"`            // 是否启用认证
-	Username       string   `json:"username"`        // 用户名
-	HasAuth        bool     `json:"has_auth"`        // 是否已配置密码
-	NetworkStatus  string   `json:"network_status"`  // 网络访问状态 success / fail / unknown
-	NetworkMessage string   `json:"network_message"` // 网络访问检测说明
-	AuthStatus     string   `json:"auth_status"`     // 登录状态 success / fail / not_required / unknown
-	AuthMessage    string   `json:"auth_message"`    // 登录认证检测说明
-	Created        uint     `json:"created"`         // 创建时间（Unix 秒）
-	Updated        uint     `json:"updated"`         // 更新时间（Unix 秒）
-	Engines        []string `json:"engines"`         // 绑定的引擎端点；空 = 仅默认引擎
+	Id             uint                     `json:"id"`              // 主键
+	Name           string                   `json:"name"`            // 名称
+	URL            string                   `json:"url"`             // 仓库地址（host[:port]）
+	Protocol       registrydata.Protocol    `json:"protocol"`        // https / http
+	Auth           bool                     `json:"auth"`            // 是否启用认证
+	Username       string                   `json:"username"`        // 用户名
+	HasAuth        bool                     `json:"has_auth"`        // 是否已配置密码
+	NetworkStatus  registrydata.CheckStatus `json:"network_status"`  // 网络访问状态 success / fail / unknown
+	NetworkMessage string                   `json:"network_message"` // 网络访问检测说明
+	AuthStatus     registrydata.CheckStatus `json:"auth_status"`     // 登录状态 success / fail / not_required / unknown
+	AuthMessage    string                   `json:"auth_message"`    // 登录认证检测说明
+	Created        uint                     `json:"created"`         // 创建时间（Unix 秒）
+	Updated        uint                     `json:"updated"`         // 更新时间（Unix 秒）
+	Engines        []string                 `json:"engines"`         // 绑定的引擎端点；空 = 仅默认引擎
 }
 
 // RegistryListResult 镜像仓库分页列表。
@@ -65,10 +65,10 @@ type RegistryListResult struct {
 
 // RegistryTestResult 未保存仓库配置的连接测试结果。
 type RegistryTestResult struct {
-	NetworkStatus  string `json:"network_status"`  // 网络访问状态
-	NetworkMessage string `json:"network_message"` // 网络访问说明
-	AuthStatus     string `json:"auth_status"`     // 登录状态；匿名仓库为 not_required
-	AuthMessage    string `json:"auth_message"`    // 登录认证说明
+	NetworkStatus  registrydata.CheckStatus `json:"network_status"`  // 网络访问状态
+	NetworkMessage string                   `json:"network_message"` // 网络访问说明
+	AuthStatus     registrydata.CheckStatus `json:"auth_status"`     // 登录状态；匿名仓库为 not_required
+	AuthMessage    string                   `json:"auth_message"`    // 登录认证说明
 }
 
 // ListRegistries 返回全部镜像仓库（id 升序），供内部检测 / 凭据匹配使用。
@@ -147,7 +147,6 @@ func (s *Service) CreateRegistry(in *RegistryInput) (*RegistryItem, error) {
 		Protocol:      in.Protocol,
 		Auth:          in.Auth,
 		Username:      in.Username,
-		Status:        registrydata.StatusUnknown,
 		NetworkStatus: registrydata.StatusUnknown,
 		AuthStatus:    registrydata.StatusUnknown,
 	}

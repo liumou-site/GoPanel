@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
+
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
@@ -122,7 +124,7 @@ func (s *Service) dialsByProxyUuids(proxyUuids []string) (map[string]string, err
 
 // validateSite 按网站类型校验必填字段。
 func validateSite(m *proxydata.ReverseProxy) error {
-	if strings.Compare(m.Type, ``) != 0 && !proxydata.ValidSiteType(m.Type) {
+	if len(m.Type) != 0 && !m.Type.Valid() {
 		return berrors.ErrInvalidInput
 	}
 	if err := validateConfigFields(m); err != nil {
@@ -134,7 +136,7 @@ func validateSite(m *proxydata.ReverseProxy) error {
 			return berrors.ErrInvalidInput
 		}
 	case proxydata.SiteTypeTCP:
-		if strings.Compare(m.ProxyProtocol, `tcp`) != 0 && strings.Compare(m.ProxyProtocol, `udp`) != 0 {
+		if m.ProxyProtocol != enum.TCP && m.ProxyProtocol != enum.UDP {
 			return berrors.ErrInvalidInput
 		}
 		if len(strings.TrimSpace(m.ProxyTarget)) == 0 {

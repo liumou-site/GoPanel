@@ -11,6 +11,7 @@ import (
 
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 	dnslinkdata "cnb.cool/liumou178/GoPanel/internal/model/dnslink"
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 
 	dnsaccountsvc "cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
 
@@ -33,7 +34,7 @@ func Sources(ctx context.Context, accounts *dnsaccountsvc.Service) []dnslinkdata
 		return out
 	}
 	// 候选账号：仅 enabled=on（Resolve 也强制校验，此处先过滤减少无效探测）
-	on := `on`
+	on := enum.On
 	list, _, err := accounts.List(&dnsaccountdata.QueryRequest{Enabled: &on, Size: 100})
 	if err != nil {
 		logger.Warn(`读取 DNS 账号列表失败，数据源仅含 dns-go`, zap.Error(err))

@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 )
 
 // 业务错误哨兵
@@ -38,14 +39,14 @@ func NewService() *Service { return &Service{} }
 
 // Input 账号提交入参（凭据字段留空表示沿用原值）
 type Input struct {
-	Name         string `json:"name"`          // 账号名称（唯一）
-	Provider     string `json:"provider"`      // DNS 厂商标识（aliyun/dnspod/cloudflare/huaweicloud/namesilo）
-	AccessKey    string `json:"access_key"`    // 访问密钥 ID（AK/AccessKey ID）
-	AccessSecret string `json:"access_secret"` // 访问密钥 Secret（落库加密，编辑留空沿用原值）
-	APIToken     string `json:"api_token"`     // API Token（Cloudflare/Namesilo 用，落库加密）
-	Region       string `json:"region"`        // 地域（华为云必填，如 cn-north-4）
-	Remark       string `json:"remark"`        // 备注
-	Enabled      string `json:"enabled"`       // 启停：on / off
+	Name         string      `json:"name"`          // 账号名称（唯一）
+	Provider     string      `json:"provider"`      // DNS 厂商标识（aliyun/dnspod/cloudflare/huaweicloud/namesilo）
+	AccessKey    string      `json:"access_key"`    // 访问密钥 ID（AK/AccessKey ID）
+	AccessSecret string      `json:"access_secret"` // 访问密钥 Secret（落库加密，编辑留空沿用原值）
+	APIToken     string      `json:"api_token"`     // API Token（Cloudflare/Namesilo 用，落库加密）
+	Region       string      `json:"region"`        // 地域（华为云必填，如 cn-north-4）
+	Remark       string      `json:"remark"`        // 备注
+	Enabled      enum.Switch `json:"enabled"`       // 启停
 	// 证书平台相关（用于云平台自动签发的渠道选择）
 	CertProvider string `json:"cert_provider"` // 证书签发渠道（acme / 云厂商）
 	CertEndpoint string `json:"cert_endpoint"` // 证书平台自定义接入端点
@@ -53,29 +54,29 @@ type Input struct {
 
 // View 账号视图（不含明文凭据）
 type View struct {
-	Id               uint   `json:"id"`                 // 主键 ID
-	Uuid             string `json:"uuid"`               // 全局标识（UUIDv7，前端按 uuid 调接口）
-	Name             string `json:"name"`               // 账号名称
-	Provider         string `json:"provider"`           // DNS 厂商标识
-	ProviderName     string `json:"provider_name"`      // 厂商显示名
-	CertProvider     string `json:"cert_provider"`      // 证书签发渠道
-	CertProviderName string `json:"cert_provider_name"` // 证书渠道显示名
-	CertEndpoint     string `json:"cert_endpoint"`      // 证书平台接入端点
-	AccessKeyMask    string `json:"access_key_mask"`    // 访问密钥脱敏预览（凭据字段不下发明文）
-	Region           string `json:"region"`             // 地域
-	Remark           string `json:"remark"`             // 备注
-	Enabled          string `json:"enabled"`            // 启停：on / off
-	HasSecret        bool   `json:"has_secret"`         // 是否已保存 AccessSecret
-	HasToken         bool   `json:"has_token"`          // 是否已保存 APIToken
-	SecretMask       string `json:"secret_mask"`        // AccessSecret 脱敏预览
-	TokenMask        string `json:"token_mask"`         // APIToken 脱敏预览
-	ConnStatus       string `json:"conn_status"`        // 连接状态：unknown/ok/fail
-	ConnStatusName   string `json:"conn_status_name"`   // 连接状态展示名
-	ConnMessage      string `json:"conn_message"`       // 最近一次检测结果描述
-	ConnLatency      int64  `json:"conn_latency"`       // 最近一次检测耗时（毫秒）
-	ConnChecked      uint   `json:"conn_checked"`       // 最近一次检测时间戳（秒，0 表示从未检测）
-	Created          uint   `json:"created"`            // 创建时间戳（秒）
-	Updated          uint   `json:"updated"`            // 更新时间戳（秒）
+	Id               uint        `json:"id"`                 // 主键 ID
+	Uuid             string      `json:"uuid"`               // 全局标识（UUIDv7，前端按 uuid 调接口）
+	Name             string      `json:"name"`               // 账号名称
+	Provider         string      `json:"provider"`           // DNS 厂商标识
+	ProviderName     string      `json:"provider_name"`      // 厂商显示名
+	CertProvider     string      `json:"cert_provider"`      // 证书签发渠道
+	CertProviderName string      `json:"cert_provider_name"` // 证书渠道显示名
+	CertEndpoint     string      `json:"cert_endpoint"`      // 证书平台接入端点
+	AccessKeyMask    string      `json:"access_key_mask"`    // 访问密钥脱敏预览（凭据字段不下发明文）
+	Region           string      `json:"region"`             // 地域
+	Remark           string      `json:"remark"`             // 备注
+	Enabled          enum.Switch `json:"enabled"`            // 启停
+	HasSecret        bool        `json:"has_secret"`         // 是否已保存 AccessSecret
+	HasToken         bool        `json:"has_token"`          // 是否已保存 APIToken
+	SecretMask       string      `json:"secret_mask"`        // AccessSecret 脱敏预览
+	TokenMask        string      `json:"token_mask"`         // APIToken 脱敏预览
+	ConnStatus       string      `json:"conn_status"`        // 连接状态：unknown/ok/fail
+	ConnStatusName   string      `json:"conn_status_name"`   // 连接状态展示名
+	ConnMessage      string      `json:"conn_message"`       // 最近一次检测结果描述
+	ConnLatency      int64       `json:"conn_latency"`       // 最近一次检测耗时（毫秒）
+	ConnChecked      uint        `json:"conn_checked"`       // 最近一次检测时间戳（秒，0 表示从未检测）
+	Created          uint        `json:"created"`            // 创建时间戳（秒）
+	Updated          uint        `json:"updated"`            // 更新时间戳（秒）
 }
 
 // CertProviders 全部支持的证书平台

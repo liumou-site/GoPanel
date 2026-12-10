@@ -24,6 +24,7 @@ func TestCodeDescribe(t *testing.T) {
 		CodeDockerContainerNameConflict, CodeDockerImageNotFound,
 		CodeSiteTargetMissing, CodeSiteTargetNotInstalled,
 		CodeSiteTargetNotRunning, CodeSiteTargetNotWritable,
+		CodeSiteRootMissing, CodeSiteRootNotMounted, CodeSiteApplyFailed,
 		CodeDatabaseContainerNotFound, CodeDatabaseContainerNotRunning,
 		CodeDatabaseUnreachable,
 		CodeCertDNSAccountRequired, CodeCertDNSAccountNotFound,
@@ -47,6 +48,7 @@ func TestCodeNaming(t *testing.T) {
 		CodeDockerNetworkInUse, CodeDockerSubnetOverlap,
 		CodeDockerContainerNameConflict, CodeDockerImageNotFound,
 		CodeSiteTargetMissing, CodeSiteTargetNotWritable,
+		CodeSiteRootMissing, CodeSiteRootNotMounted, CodeSiteApplyFailed,
 		CodeDatabaseUnreachable, CodeCertDNSAccountDisabled,
 	}
 	for _, code := range codes {
@@ -67,6 +69,7 @@ func TestCodeNamingDomainPrefix(t *testing.T) {
 		CodeDockerNetworkInUse:          `DOCKER.`,
 		CodeDockerContainerNameConflict: `DOCKER.`,
 		CodeSiteTargetMissing:           `SITE.`,
+		CodeSiteRootMissing:             `SITE.`,
 		CodeDatabaseUnreachable:         `DATABASE.`,
 		CodeCertDNSAccountRequired:      `CERT.`,
 	}

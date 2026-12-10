@@ -114,7 +114,7 @@ func (s *Service) Update(uuid string, in *Input) (*certificatedata.SSLCertView, 
 	}
 	m.Name = in.Name
 	m.Remark = in.Remark
-	if strings.Compare(in.AutoRenew, ``) != 0 {
+	if in.AutoRenew.Valid() {
 		m.AutoRenew = in.AutoRenew
 	}
 	if strings.Compare(m.Source, certificatedata.CertSourceACME) == 0 {

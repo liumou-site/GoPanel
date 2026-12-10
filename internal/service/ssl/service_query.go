@@ -89,7 +89,7 @@ func (s *Service) Status() (*StatusView, error) {
 		default:
 			view.Internal++
 		}
-		if strings.EqualFold(row.Source, certificatedata.CertSourceACME) && strings.EqualFold(row.AutoRenew, `on`) && strings.Compare(row.DNSAccountUuid, ``) != 0 {
+		if strings.EqualFold(row.Source, certificatedata.CertSourceACME) && row.AutoRenew.IsOn() && strings.Compare(row.DNSAccountUuid, ``) != 0 {
 			view.AutoRenewable++
 		}
 		if strings.Compare(row.LastError, ``) != 0 {

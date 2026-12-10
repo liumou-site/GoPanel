@@ -1,8 +1,6 @@
 package configsync
 
 import (
-	"strings"
-
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
@@ -57,26 +55,26 @@ func (s *ConfigSyncService) importSite(site ParsedSite) error {
 // 完整消费站点字段：类型（反向代理/静态网站/子网站/TCP-UDP 代理）、
 // 域名（缺省回退监听端口）、监听端口、路径（handle_path）、协议、
 // SSL 证书、负载均衡策略与启用状态。
-func (s *ConfigSyncService) renderProxy(proxy *proxydata.ReverseProxy) (string, error) {
+func (s *ConfigSyncService) renderProxy(proxy *proxydata.ReverseProxy, target RenderTarget) (string, error) {
 	// 反向代理 / 子网站需要上游 dial；静态网站与四层代理不绑定上游
-	if strings.Compare(proxy.Type, proxydata.SiteTypeReverse) == 0 || strings.Compare(proxy.Type, proxydata.SiteTypeSub) == 0 {
+	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
 		dials, err := s.proxyDials(proxy)
 		if err != nil {
 			return ``, err
 		}
-		return s.renderWithDials(proxy, dials, NewRenderTarget(`caddy`))
+		return s.renderWithDials(proxy, dials, target)
 	}
-	return s.renderWithDials(proxy, nil, NewRenderTarget(`caddy`))
+	return s.renderWithDials(proxy, nil, target)
 }
 
-// RenderPreview 按提交的站点字段渲染配置（未落库站点的预览用；
-// 站点经 upstream_uuid 直挂单个上游组）。kind 为 nginx 时输出 nginx 配置，其余按 caddy 渲染。
-func (s *ConfigSyncService) RenderPreview(proxy *proxydata.ReverseProxy, kind string) (string, error) {
+// RenderPreview 按提交的站点字段渲染配置（未落库站点的预览用）。
+// target 为具体部署目标时输出与落盘一致的配置；无落盘上下文时输出通用格式。
+func (s *ConfigSyncService) RenderPreview(proxy *proxydata.ReverseProxy, target RenderTarget) (string, error) {
 	dials, err := s.proxyDials(proxy)
 	if err != nil {
 		return ``, err
 	}
-	return s.renderWithDials(proxy, dials, NewRenderTarget(kind))
+	return s.renderWithDials(proxy, dials, target)
 }
 
 // renderWithDials 按服务类型与上游 dial 列表渲染站点配置（dials 供 reverse/sub 使用）。
@@ -86,11 +84,11 @@ func (s *ConfigSyncService) renderWithDials(proxy *proxydata.ReverseProxy, dials
 	}
 	switch proxy.Type {
 	case proxydata.SiteTypeStatic:
-		return s.renderStatic(proxy), nil
+		return s.renderStatic(proxy, target)
 	case proxydata.SiteTypeTCP:
 		return s.renderLayer4(proxy), nil
 	default: // reverse / sub_site：子网站按「父域名 + 子路径」渲染，与反向代理共用 Caddy 站点块
-		return s.renderReverseSite(proxy, dials)
+		return s.renderReverseSite(proxy, dials, target)
 	}
 }
 

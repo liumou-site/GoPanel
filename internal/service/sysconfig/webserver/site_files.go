@@ -85,11 +85,14 @@ func CleanupStaleSiteFiles(targetKey string, prev, cur *proxydata.ReverseProxy) 
 	return removed
 }
 
-// renderTargetOf 落盘目标的渲染布局信息（configsync.RenderTarget 子集）。
-func renderTargetOf(target *Target) configsync.RenderTarget {
+// RenderTargetOf 落盘目标的渲染布局信息（configsync.RenderTarget 子集）。
+// 预览接口也用它构造真实目标上下文，确保预览与落盘使用同一套路径换算。
+func RenderTargetOf(target *Target) configsync.RenderTarget {
 	return configsync.RenderTarget{
 		Kind:         target.Kind,
 		ConfDir:      target.ConfDir,
+		RunMode:      target.RunMode,
+		Mounts:       target.Mounts,
 		SitesDir:     target.PanelSitesDir,
 		SitesLogical: target.PanelSitesLogical,
 	}
@@ -100,5 +103,5 @@ func panelSnippetPathOf(target *Target, proxy *proxydata.ReverseProxy) string {
 	if strings.Compare(target.PanelSitesDir, ``) == 0 {
 		return ``
 	}
-	return configsync.PanelSnippetPath(renderTargetOf(target), proxy)
+	return configsync.PanelSnippetPath(RenderTargetOf(target), proxy)
 }

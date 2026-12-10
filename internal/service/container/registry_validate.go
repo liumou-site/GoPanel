@@ -68,13 +68,13 @@ func normalizeRegistryEndpoint(in *RegistryInput) error {
 	}
 	in.URL = url
 	switch {
-	case strings.Compare(in.Protocol, ``) == 0:
-		if strings.Compare(scheme, registrydata.ProtocolHTTP) == 0 {
+	case len(in.Protocol) == 0:
+		if strings.Compare(scheme, string(registrydata.ProtocolHTTP)) == 0 {
 			in.Protocol = registrydata.ProtocolHTTP
 		} else {
 			in.Protocol = registrydata.ProtocolHTTPS
 		}
-	case !registrydata.ValidProtocol(in.Protocol):
+	case !in.Protocol.Valid():
 		return fmt.Errorf(`%w: 协议仅支持 https / http`, ErrRegistryInvalidInput)
 	}
 	in.Username = strings.TrimSpace(in.Username)

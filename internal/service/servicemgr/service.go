@@ -198,7 +198,7 @@ func (s *Service) statusOf(entry *servicemgrdata.Entry,
 	unit := s.resolveUnit(entry.Units)
 	mode, cinfo, cfg := s.detectConfig(entry, items, strings.Compare(bin, ``) != 0 || strings.Compare(unit, ``) != 0, preferredID)
 	st.RunMode, st.Container, st.Config = mode, cinfo, cfg
-	if strings.Compare(mode, servicemgrdata.ModeDocker) == 0 {
+	if mode == servicemgrdata.ModeDocker {
 		return s.statusFromContainer(st, cinfo)
 	}
 	return s.nativeStatusOf(st, entry, bin, unit)

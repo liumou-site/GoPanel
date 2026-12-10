@@ -31,7 +31,7 @@ type Status struct {
 	Enabled     bool           `json:"enabled"`             // 是否开机自启
 	ActiveState string         `json:"active_state"`        // active / inactive / failed / unknown
 	Version     string         `json:"version"`             // 版本号（探测失败为空）
-	RunMode     string         `json:"run_mode"`            // native / docker
+	RunMode     RunMode        `json:"run_mode"`            // native / docker
 	Container   *ContainerInfo `json:"container,omitempty"` // 容器信息（容器运行时）
 	Config      *ConfigInfo    `json:"config,omitempty"`    // 配置与站点数据
 	// SelectedContainer 当前选中的容器 ID（容器模式；默认按 host 网络运行中优先）

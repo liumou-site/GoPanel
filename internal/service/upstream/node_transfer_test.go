@@ -20,7 +20,7 @@ func parseNodeRows(t *testing.T, text string) []string {
 			reasons = append(reasons, reason)
 			continue
 		}
-		reasons = append(reasons, node.Name+`|`+node.Address+`|`+node.Status)
+		reasons = append(reasons, node.Name+`|`+node.Address+`|`+string(node.Status))
 	}
 	return reasons
 }

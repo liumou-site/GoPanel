@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
 )
@@ -39,7 +41,7 @@ func TestPathWithinMount(t *testing.T) {
 func TestMapToHostPathBind(t *testing.T) {
 	mounts := []container.MountPoint{mp(mount.TypeBind, `/srv/nginx`, `/etc/nginx`)}
 	host, via := mapToHostPath(`/etc/nginx/nginx.conf`, mounts)
-	if strings.Compare(host, `/srv/nginx/nginx.conf`) != 0 || strings.Compare(via, `bind`) != 0 {
+	if strings.Compare(host, `/srv/nginx/nginx.conf`) != 0 || via != servicemgrdata.ReadViaBind {
 		t.Fatalf("bind 映射不符: host=%s via=%s", host, via)
 	}
 	// 容器内路径与挂载点重合 → 直接返回宿主机源目录
@@ -48,7 +50,7 @@ func TestMapToHostPathBind(t *testing.T) {
 		t.Fatalf("挂载点自身映射不符: %s", host)
 	}
 	// 未覆盖的路径返回空
-	if host, via = mapToHostPath(`/var/log`, mounts); strings.Compare(host, ``) != 0 || strings.Compare(via, ``) != 0 {
+	if host, via = mapToHostPath(`/var/log`, mounts); strings.Compare(host, ``) != 0 || len(via) != 0 {
 		t.Fatalf("未覆盖路径应返回空: %s %s", host, via)
 	}
 }
@@ -60,11 +62,11 @@ func TestMapToHostPathVolumeAndNesting(t *testing.T) {
 		mp(mount.TypeBind, `/srv/app/conf`, `/app/conf`),
 	}
 	host, via := mapToHostPath(`/app/conf/nginx.conf`, mounts)
-	if strings.Compare(host, `/srv/app/conf/nginx.conf`) != 0 || strings.Compare(via, `bind`) != 0 {
+	if strings.Compare(host, `/srv/app/conf/nginx.conf`) != 0 || via != servicemgrdata.ReadViaBind {
 		t.Fatalf("嵌套挂载应取最长匹配: %s %s", host, via)
 	}
 	host, via = mapToHostPath(`/app/data.db`, mounts)
-	if strings.Compare(host, `/var/lib/docker/vols/app/data.db`) != 0 || strings.Compare(via, `volume`) != 0 {
+	if strings.Compare(host, `/var/lib/docker/vols/app/data.db`) != 0 || via != servicemgrdata.ReadViaVolume {
 		t.Fatalf("volume 映射不符: %s %s", host, via)
 	}
 	// 非 bind/volume 类型（tmpfs 等）不参与映射

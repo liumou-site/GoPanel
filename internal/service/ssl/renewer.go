@@ -118,7 +118,7 @@ func (r *Renewer) shouldRenew(m *certificatedata.Certificate, nodes []int) bool 
 	if strings.Compare(m.Source, certificatedata.CertSourceACME) != 0 {
 		return false // 仅云平台（ACME）证书支持无人值守续签
 	}
-	if strings.Compare(m.AutoRenew, `on`) != 0 {
+	if !m.AutoRenew.IsOn() {
 		return false
 	}
 	if strings.Compare(m.DNSAccountUuid, ``) == 0 {

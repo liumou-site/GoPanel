@@ -31,10 +31,10 @@ const wafMountPoint = `/waf`
 // engineTarget WAF 当前生效目标的运行形态上下文。
 type engineTarget struct {
 	// runMode native / docker（servicemgrdata.Mode*）
-	runMode string
+	runMode servicemgrdata.RunMode
 	// kind nginx / openresty
 	kind string
-	// container 容器名（docker 形态；native 为空）
+	// container 容器 exec 路由引用（docker 形态用容器 ID，跨引擎同名不歧义；native 为空）
 	container string
 	// mounts 容器挂载清单（docker 形态；native 为空）
 	mounts []servicemgrdata.MountInfo
@@ -46,7 +46,7 @@ type engineTarget struct {
 //     未按约定挂载时回退约定值——渲染出路径但容器内不存在，
 //     Apply/Detect 阶段的提示会说明原因）。
 func (t *engineTarget) logicalDataDir() string {
-	if t == nil || strings.Compare(t.runMode, servicemgrdata.ModeDocker) != 0 {
+	if t == nil || t.runMode != servicemgrdata.ModeDocker {
 		return filepath.ToSlash(filepath.Clean(dataDir()))
 	}
 	abs := absDataDir()
@@ -58,7 +58,7 @@ func (t *engineTarget) logicalDataDir() string {
 
 // mounted 规则文件目录是否已挂载进容器（docker 形态专用判断）。
 func (t *engineTarget) mounted() bool {
-	if t == nil || strings.Compare(t.runMode, servicemgrdata.ModeDocker) != 0 {
+	if t == nil || t.runMode != servicemgrdata.ModeDocker {
 		return true
 	}
 	return strings.Compare(servicemgrdata.HostToLogical(t.mounts, absDataDir()), ``) != 0
@@ -88,7 +88,7 @@ func resolveEngineTarget() *engineTarget {
 	// 2) 容器形态：按候选服务逐个取默认容器（host 网络 > 运行中 > 首个）
 	for _, kind := range wafServerKinds {
 		st := servicemgr.Svc.StatusWithSelection(kind, ``)
-		if st == nil || strings.Compare(st.RunMode, servicemgrdata.ModeDocker) != 0 || !st.Installed || !st.Running {
+		if st == nil || st.RunMode != servicemgrdata.ModeDocker || !st.Installed || !st.Running {
 			continue
 		}
 		if st.Container == nil || strings.Compare(st.Container.Name, ``) == 0 {
@@ -97,7 +97,7 @@ func resolveEngineTarget() *engineTarget {
 		return &engineTarget{
 			runMode:   servicemgrdata.ModeDocker,
 			kind:      kind,
-			container: st.Container.Name,
+			container: st.Container.ID,
 			mounts:    st.Container.Mounts,
 		}
 	}

@@ -101,7 +101,13 @@ export default function ProxyDetail({
               {detail.proxy.load_balance}
             </Descriptions.Item>
             <Descriptions.Item label="SSL">
-              {detail.proxy.ssl_enabled === "on" ? "启用" : "关闭"}
+              {detail.proxy.ssl_enabled === "on"
+                ? detail.proxy.ssl_auto === "on"
+                  ? "启用 · Caddy 自动签发"
+                  : detail.proxy.ssl_cert_uuid
+                    ? `启用 · ${detail.proxy.ssl_cert_name || "引用证书"}`
+                    : "启用 · 内置自签"
+                : "关闭"}
             </Descriptions.Item>
             <Descriptions.Item label="状态">
               {detail.proxy.status === "enabled" ? "启用" : "禁用"}

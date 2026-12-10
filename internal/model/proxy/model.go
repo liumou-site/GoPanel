@@ -9,35 +9,38 @@ import (
 	"net"
 	"strconv"
 	"strings"
+
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 )
 
 // ReverseProxy 网站（反向代理 / 静态网站 / 子网站 / TCP-UDP 代理）。
 type ReverseProxy struct {
-	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                     // 主键ID
-	Uuid         string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                      // 全局标识（UUIDv7）
-	Name         string `gorm:"column:name" json:"name" xml:"name"`                                          // 名称
-	Type         string `gorm:"column:type;size:20" json:"type" xml:"type"`                                  // 网站类型：reverse/static/sub_site/tcp_udp
-	ListenPort   int    `gorm:"column:listen_port" json:"listen_port" xml:"listen_port"`                     // 监听端口
-	Domain       string `gorm:"column:domain" json:"domain" xml:"domain"`                                    // 检测域名
-	Path         string `gorm:"column:path" json:"path" xml:"path"`                                          // 路径
-	Protocol     string `gorm:"column:protocol" json:"protocol" xml:"protocol"`                              // 协议（tcp/udp/all）
-	LoadBalance  string `gorm:"column:load_balance" json:"load_balance" xml:"load_balance"`                  // 负载均衡策略
-	UpstreamUuid string `gorm:"column:upstream_uuid;size:36;index" json:"upstream_uuid" xml:"upstream_uuid"` // 绑定的上游组UUID（负载均衡组，空=未绑定，转发回退本机端口；多后端由组内节点承载）
-	SslEnabled   string `gorm:"column:ssl_enabled" json:"ssl_enabled" xml:"ssl_enabled"`                     // 是否启用SSL（on/off）
-	SslCertUuid  string `gorm:"column:ssl_cert_uuid;size:36;index" json:"ssl_cert_uuid" xml:"ssl_cert_uuid"` // 引用托管证书（ssl_certificate.uuid），空=未引用
-	SslCertName  string `gorm:"-" json:"ssl_cert_name" xml:"ssl_cert_name"`                                  // 引用证书名称（列表/详情展示用，不落库）
-	Status       string `gorm:"column:status" json:"status" xml:"status"`                                    // 状态
-	Remark       string `gorm:"column:remark" json:"remark" xml:"remark"`                                    // 备注
-	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                                 // 创建时间（Unix 秒）
-	Updated      uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                 // 更新时间（Unix 秒）
+	Id           uint         `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                     // 主键ID
+	Uuid         string       `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                      // 全局标识（UUIDv7）
+	Name         string       `gorm:"column:name" json:"name" xml:"name"`                                          // 名称
+	Type         SiteType     `gorm:"column:type;size:20" json:"type" xml:"type"`                                  // 网站类型
+	ListenPort   int          `gorm:"column:listen_port" json:"listen_port" xml:"listen_port"`                     // 监听端口
+	Domain       string       `gorm:"column:domain" json:"domain" xml:"domain"`                                    // 检测域名
+	Path         string       `gorm:"column:path" json:"path" xml:"path"`                                          // 路径
+	Protocol     SiteProtocol `gorm:"column:protocol" json:"protocol" xml:"protocol"`                              // HTTP 协议：http / https
+	LoadBalance  LoadBalance  `gorm:"column:load_balance" json:"load_balance" xml:"load_balance"`                  // 负载均衡策略
+	UpstreamUuid string       `gorm:"column:upstream_uuid;size:36;index" json:"upstream_uuid" xml:"upstream_uuid"` // 绑定的上游组UUID（负载均衡组，空=未绑定，转发回退本机端口；多后端由组内节点承载）
+	SslEnabled   enum.Switch  `gorm:"column:ssl_enabled" json:"ssl_enabled" xml:"ssl_enabled"`                     // 是否启用 SSL
+	SslAuto      enum.Switch  `gorm:"column:ssl_auto;size:8;default:off" json:"ssl_auto" xml:"ssl_auto"`           // Caddy 自动签发公网证书（ACME；仅 Caddy 目标且需域名）
+	SslCertUuid  string       `gorm:"column:ssl_cert_uuid;size:36;index" json:"ssl_cert_uuid" xml:"ssl_cert_uuid"` // 引用托管证书（ssl_certificate.uuid），空=未引用
+	SslCertName  string       `gorm:"-" json:"ssl_cert_name" xml:"ssl_cert_name"`                                  // 引用证书名称（列表/详情展示用，不落库）
+	Status       enum.Status  `gorm:"column:status" json:"status" xml:"status"`                                    // 状态
+	Remark       string       `gorm:"column:remark" json:"remark" xml:"remark"`                                    // 备注
+	Created      uint         `gorm:"column:created" json:"created" xml:"created"`                                 // 创建时间（Unix 秒）
+	Updated      uint         `gorm:"column:updated" json:"updated" xml:"updated"`                                 // 更新时间（Unix 秒）
 
 	// ---- 静态网站（type=static）----
 	SiteDir    string `gorm:"column:site_dir;size:255" json:"site_dir" xml:"site_dir"`          // 站点根目录（如 /www/wwwroot/example）
 	IndexFiles string `gorm:"column:index_files;size:255" json:"index_files" xml:"index_files"` // 默认文档（逗号分隔，如 index.html,index.htm）
 
 	// ---- TCP/UDP 代理（type=tcp_udp）----
-	ProxyProtocol string `gorm:"column:proxy_protocol;size:10" json:"proxy_protocol" xml:"proxy_protocol"` // 四层协议：tcp/udp
-	ProxyTarget   string `gorm:"column:proxy_target;size:255" json:"proxy_target" xml:"proxy_target"`      // 转发目标 host:port（如 127.0.0.1:3306）
+	ProxyProtocol enum.L4 `gorm:"column:proxy_protocol;size:10" json:"proxy_protocol" xml:"proxy_protocol"` // 四层协议
+	ProxyTarget   string  `gorm:"column:proxy_target;size:255" json:"proxy_target" xml:"proxy_target"`      // 转发目标 host:port（如 127.0.0.1:3306）
 
 	// ---- 子网站（type=sub_site）----
 	ParentUuid string `gorm:"column:parent_uuid;size:36;index" json:"parent_uuid" xml:"parent_uuid"` // 父站点 UUID（预留关联，当前按域名+路径渲染）
@@ -50,36 +53,68 @@ type ReverseProxy struct {
 	DeployTarget string `gorm:"column:deploy_target;size:100" json:"deploy_target" xml:"deploy_target"` // 落盘目标键（webserver Target.Key()，如 nginx@native / openresty@docker:openresty）
 
 	// ---- 授权访问（HTTP Basic Auth）----
-	AuthEnabled   string   `gorm:"column:auth_enabled;size:3" json:"auth_enabled" xml:"auth_enabled"` // 是否启用授权访问（on/off）
-	AuthRealm     string   `gorm:"column:auth_realm;size:64" json:"auth_realm" xml:"auth_realm"`      // 认证提示语（浏览器弹窗展示）
-	AuthUsers     string   `gorm:"column:auth_users;type:text" json:"-" xml:"-"`                      // 授权用户列表（JSON 数组，密码为面板密钥加密的密文，不外发）
-	AuthUserNames []string `gorm:"-" json:"auth_user_names" xml:"auth_user_names"`                    // 授权用户名列表（详情/编辑回显用，不含密码）
+	AuthEnabled   enum.Switch `gorm:"column:auth_enabled;size:3" json:"auth_enabled" xml:"auth_enabled"` // 是否启用授权访问
+	AuthRealm     string      `gorm:"column:auth_realm;size:64" json:"auth_realm" xml:"auth_realm"`      // 认证提示语（浏览器弹窗展示）
+	AuthUsers     string      `gorm:"column:auth_users;type:text" json:"-" xml:"-"`                      // 授权用户列表（JSON 数组，密码为面板密钥加密的密文，不外发）
+	AuthUserNames []string    `gorm:"-" json:"auth_user_names" xml:"auth_user_names"`                    // 授权用户名列表（详情/编辑回显用，不含密码）
 }
 
 // TableName 表名（webx-top/db collection）
 func (ReverseProxy) TableName() string { return `reverse_proxy` }
 
+// SiteType 网站类型。
+type SiteType string
+
 // 网站类型取值
 const (
 	// SiteTypeReverse 反向代理（新建未指定类型时的默认值，见 ApplyDefaults）
-	SiteTypeReverse = `reverse`
+	SiteTypeReverse SiteType = `reverse`
 	// SiteTypeStatic 静态网站（文件托管）
-	SiteTypeStatic = `static`
+	SiteTypeStatic SiteType = `static`
 	// SiteTypeSub 子网站（父域名下的子路径站点）
-	SiteTypeSub = `sub_site`
+	SiteTypeSub SiteType = `sub_site`
 	// SiteTypeTCP 四层代理（TCP/UDP）
-	SiteTypeTCP = `tcp_udp`
+	SiteTypeTCP SiteType = `tcp_udp`
 )
 
-// ValidSiteType 校验网站类型取值
-func ValidSiteType(v string) bool {
-	switch v {
+// Valid 校验网站类型取值。
+func (t SiteType) Valid() bool {
+	switch t {
 	case SiteTypeReverse, SiteTypeStatic, SiteTypeSub, SiteTypeTCP:
 		return true
 	default:
 		return false
 	}
 }
+
+// IsTCP 是否四层（TCP/UDP）代理。
+func (t SiteType) IsTCP() bool { return t == SiteTypeTCP }
+
+// SiteProtocol 站点 HTTP 协议。
+type SiteProtocol string
+
+// 协议取值
+const (
+	// SiteProtocolHTTP 明文 HTTP
+	SiteProtocolHTTP SiteProtocol = `http`
+	// SiteProtocolHTTPS TLS（面板证书或内置自签）
+	SiteProtocolHTTPS SiteProtocol = `https`
+)
+
+// LoadBalance 上游负载均衡策略（nginx 系：轮询 / ip_hash / least_conn）。
+type LoadBalance string
+
+// 负载均衡策略取值
+const (
+	// LoadBalanceRoundRobin 轮询（默认，不输出指令）
+	LoadBalanceRoundRobin LoadBalance = `round_robin`
+	// LoadBalanceIPHash 按客户端 IP 哈希保持会话
+	LoadBalanceIPHash LoadBalance = `ip_hash`
+	// LoadBalanceLeastConn 最少连接数优先
+	LoadBalanceLeastConn LoadBalance = `least_conn`
+	// LoadBalanceRandom 随机挑选（Caddy 支持；nginx 系按轮询渲染）
+	LoadBalanceRandom LoadBalance = `random`
+)
 
 // ApplyDefaults 新建时的业务默认值规范化
 func (m *ReverseProxy) ApplyDefaults() {
@@ -88,24 +123,27 @@ func (m *ReverseProxy) ApplyDefaults() {
 		m.Type = SiteTypeReverse
 	}
 	if len(m.Protocol) == 0 {
-		m.Protocol = `http`
+		m.Protocol = SiteProtocolHTTP
 	}
 	if len(m.LoadBalance) == 0 {
-		m.LoadBalance = `round_robin`
+		m.LoadBalance = LoadBalanceRoundRobin
 	}
 	if len(m.SslEnabled) == 0 {
-		m.SslEnabled = `off`
+		m.SslEnabled = enum.Off
+	}
+	if len(m.SslAuto) == 0 {
+		m.SslAuto = enum.Off
 	}
 	if len(m.Status) == 0 {
-		m.Status = `enabled`
+		m.Status = enum.Enabled
 	}
-	if strings.EqualFold(m.Type, SiteTypeTCP) && len(m.ProxyProtocol) == 0 {
-		m.ProxyProtocol = `tcp`
+	if m.Type.IsTCP() && len(m.ProxyProtocol) == 0 {
+		m.ProxyProtocol = enum.TCP
 	}
 	if len(m.AuthEnabled) == 0 {
-		m.AuthEnabled = `off`
+		m.AuthEnabled = enum.Off
 	}
-	if strings.Compare(m.AuthEnabled, `on`) == 0 && len(strings.TrimSpace(m.AuthRealm)) == 0 {
+	if m.AuthEnabled.IsOn() && len(strings.TrimSpace(m.AuthRealm)) == 0 {
 		m.AuthRealm = `Authorized`
 	}
 	m.AuthRealm = strings.TrimSpace(m.AuthRealm)

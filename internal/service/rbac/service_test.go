@@ -135,19 +135,6 @@ func TestViewerReadOnlyAndReload(t *testing.T) {
 	}
 }
 
-func TestAssignUnassignedUsersToAdmin(t *testing.T) {
-	newTestDB(t)
-	createUser(t, "legacy")
-	// 模拟升级前没有 auth_user_role 记录的账号。
-	svc, err := rbacsvc.New()
-	if err != nil {
-		t.Fatalf("初始化 RBAC 失败: %v", err)
-	}
-	if !svc.Authorize("legacy", "dashboard", `GET`) {
-		t.Fatal("存量无角色账号应由启动迁移补为 admin")
-	}
-}
-
 func TestResourceForPath(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"/api/dashboard/summary", "dashboard"},

@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -48,7 +49,7 @@ func (s *Service) NodeExportRows() ([][]string, error) {
 	for _, node := range rows {
 		out = append(out, []string{
 			node.Name, node.Address, strconv.Itoa(node.Port),
-			node.Status, node.Remark, node.AppIdent,
+			string(node.Status), node.Remark, node.AppIdent,
 		})
 	}
 	logger.Info(`导出后端节点`, zap.Int(`total`, len(rows)))
@@ -184,7 +185,7 @@ func parseNodeRow(row importRow) (*upstreamdata.NodeInput, string) {
 	}
 	return &upstreamdata.NodeInput{
 		Name: name, Address: address, Port: port,
-		Status: firstNonEmpty(status, `enabled`),
+		Status: enum.Status(firstNonEmpty(status, `enabled`)),
 		Remark: row.at(4), AppIdent: row.at(5),
 	}, ``
 }

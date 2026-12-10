@@ -38,7 +38,7 @@ func fillInstalledProxyURLs(views []*storedata.InstalledView) {
 	urlsByApp := map[string][]string{}
 	seenURL := map[string]bool{}
 	for _, site := range sites {
-		if strings.Compare(site.Type, proxydata.SiteTypeReverse) != 0 {
+		if site.Type != proxydata.SiteTypeReverse {
 			continue
 		}
 		url := proxyAccessURL(site)
@@ -82,7 +82,7 @@ func proxyAccessURL(site *proxydata.ReverseProxy) string {
 		}
 	}
 	scheme := `http`
-	if strings.Compare(site.SslEnabled, `on`) == 0 {
+	if site.SslEnabled.IsOn() {
 		scheme = `https`
 	}
 	return scheme + `://` + domain

@@ -11,10 +11,10 @@ import (
 )
 
 // normalizeStoreTypes 规范化应用类型声明：逐项识别合法类型，去空白 / 去重 /
-// 保持声明顺序；空声明缺省为 docker。
+// 保持声明顺序；完全未声明时缺省为 docker（唯一允许缺省的字段）。
 //
-// 识别口径与旧的 normalizeStoreType 一致：只认识 docker / binary / package，
-// 未知值视为 docker（而不是报错，避免新规范收紧时误伤既有无 type 声明的应用）。
+// 只认识 docker / binary / package；声明了不认识的取值直接报错，不做静默兜底
+// ——静默兜底会让写错类型的应用被当成 docker 安装，错误被推迟到安装阶段才暴露。
 func normalizeStoreTypes(raw any) ([]string, error) {
 	var values []string
 	switch v := raw.(type) {
@@ -37,8 +37,8 @@ func normalizeStoreTypes(raw any) ([]string, error) {
 	seen := make(map[string]bool, len(values))
 	for _, v := range values {
 		item := strings.ToLower(strings.TrimSpace(v))
-		if strings.Compare(item, StoreTypeDocker) != 0 && strings.Compare(item, StoreTypeBinary) != 0 && strings.Compare(item, StoreTypePackage) != 0 {
-			item = StoreTypeDocker
+		if !ValidStoreType(item) {
+			return nil, fmt.Errorf(`应用类型 %q 不支持（仅支持 docker / binary / package）`, v)
 		}
 		if seen[item] {
 			continue

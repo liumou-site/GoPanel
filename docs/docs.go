@@ -14416,7 +14416,7 @@ const docTemplate = `{
                 "tags": [
                     "proxy"
                 ],
-                "summary": "新增反向代理",
+                "summary": "新增网站",
                 "parameters": [
                     {
                         "description": "请求体",
@@ -14440,7 +14440,7 @@ const docTemplate = `{
         },
         "/proxy/preview": {
             "post": {
-                "description": "按指定服务类型渲染未落库的站点配置，用于新增/编辑表单的预览步骤",
+                "description": "按指定服务类型渲染未落库的站点配置；带 deploy_target 时按真实目标渲染",
                 "consumes": [
                     "application/json"
                 ],
@@ -14454,8 +14454,14 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "服务类型：nginx / caddy（默认 caddy）",
+                        "description": "服务类型：nginx / openresty / caddy（默认 caddy）",
                         "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "部署目标键（来自 /proxy/targets；提供时按真实目标渲染）",
+                        "name": "deploy_target",
                         "in": "query"
                     },
                     {
@@ -14623,7 +14629,7 @@ const docTemplate = `{
                 "tags": [
                     "proxy"
                 ],
-                "summary": "编辑反向代理",
+                "summary": "编辑网站",
                 "parameters": [
                     {
                         "type": "integer",
@@ -14693,7 +14699,7 @@ const docTemplate = `{
         },
         "/proxy/{id}/config": {
             "get": {
-                "description": "按指定服务类型渲染单个网站的配置内容（不落盘）",
+                "description": "按指定服务类型渲染单个网站的配置内容（不落盘）；带 deploy_target 时按真实目标渲染",
                 "produces": [
                     "application/json"
                 ],
@@ -14711,8 +14717,14 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "服务类型：nginx / caddy（默认 caddy）",
+                        "description": "服务类型：nginx / openresty / caddy（默认 caddy）",
                         "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "部署目标键（来自 /proxy/targets；提供时按真实目标渲染）",
+                        "name": "deploy_target",
                         "in": "query"
                     }
                 ],
@@ -20323,8 +20335,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "auto_renew": {
-                    "description": "自动续签开关：on / off",
-                    "type": "string"
+                    "description": "自动续签开关",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Switch"
+                        }
+                    ]
                 },
                 "ca": {
                     "description": "使用的 CA 标识（如 zeroSSL / buypass）",
@@ -21025,7 +21041,7 @@ const docTemplate = `{
                     }
                 },
                 "security_policy": {
-                    "description": "SecurityPolicy 留空表示沿用当前策略；可选 strict / compatible。",
+                    "description": "SecurityPolicy 镜像拉取安全策略，必填（strict / compatible）。",
                     "type": "string"
                 }
             }
@@ -21058,7 +21074,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "visible_engines": {
-                    "description": "VisibleEngines 列表页默认展示的引擎类型；空数组表示全部。\nnil 表示本次不修改（兼容只提交端点/类型的老客户端）。",
+                    "description": "VisibleEngines 列表页默认展示的引擎类型；空数组（或不提交）表示全部。\n每次保存都以本次提交为准：不区分「未提交」与「提交空值」。",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -21965,6 +21981,54 @@ const docTemplate = `{
                 }
             }
         },
+        "enum.L4": {
+            "type": "string",
+            "enum": [
+                "tcp",
+                "udp",
+                "all"
+            ],
+            "x-enum-varnames": [
+                "TCP",
+                "UDP",
+                "Both"
+            ]
+        },
+        "enum.Online": {
+            "type": "string",
+            "enum": [
+                "on",
+                "off",
+                "unknown"
+            ],
+            "x-enum-varnames": [
+                "OnlineOn",
+                "OnlineOff",
+                "OnlineUnknown"
+            ]
+        },
+        "enum.Status": {
+            "type": "string",
+            "enum": [
+                "enabled",
+                "disabled"
+            ],
+            "x-enum-varnames": [
+                "Enabled",
+                "Disabled"
+            ]
+        },
+        "enum.Switch": {
+            "type": "string",
+            "enum": [
+                "on",
+                "off"
+            ],
+            "x-enum-varnames": [
+                "On",
+                "Off"
+            ]
+        },
         "file.ChmodRequest": {
             "type": "object",
             "required": [
@@ -22676,6 +22740,21 @@ const docTemplate = `{
                 }
             }
         },
+        "proxy.LoadBalance": {
+            "type": "string",
+            "enum": [
+                "round_robin",
+                "ip_hash",
+                "least_conn",
+                "random"
+            ],
+            "x-enum-varnames": [
+                "LoadBalanceRoundRobin",
+                "LoadBalanceIPHash",
+                "LoadBalanceLeastConn",
+                "LoadBalanceRandom"
+            ]
+        },
         "proxy.SiteAuthUser": {
             "type": "object",
             "properties": {
@@ -22689,12 +22768,42 @@ const docTemplate = `{
                 }
             }
         },
+        "proxy.SiteProtocol": {
+            "type": "string",
+            "enum": [
+                "http",
+                "https"
+            ],
+            "x-enum-varnames": [
+                "SiteProtocolHTTP",
+                "SiteProtocolHTTPS"
+            ]
+        },
+        "proxy.SiteType": {
+            "type": "string",
+            "enum": [
+                "reverse",
+                "static",
+                "sub_site",
+                "tcp_udp"
+            ],
+            "x-enum-varnames": [
+                "SiteTypeReverse",
+                "SiteTypeStatic",
+                "SiteTypeSub",
+                "SiteTypeTCP"
+            ]
+        },
         "proxy.payload": {
             "type": "object",
             "properties": {
                 "auth_enabled": {
                     "description": "---- 授权访问（HTTP Basic Auth）----",
-                    "type": "string"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Switch"
+                        }
+                    ]
                 },
                 "auth_realm": {
                     "description": "认证提示语（浏览器弹窗展示）",
@@ -22748,7 +22857,11 @@ const docTemplate = `{
                 },
                 "load_balance": {
                     "description": "负载均衡策略",
-                    "type": "string"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/proxy.LoadBalance"
+                        }
+                    ]
                 },
                 "name": {
                     "description": "名称",
@@ -22763,12 +22876,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "protocol": {
-                    "description": "协议（tcp/udp/all）",
-                    "type": "string"
+                    "description": "HTTP 协议：http / https",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/proxy.SiteProtocol"
+                        }
+                    ]
                 },
                 "proxy_protocol": {
                     "description": "---- TCP/UDP 代理（type=tcp_udp）----",
-                    "type": "string"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.L4"
+                        }
+                    ]
                 },
                 "proxy_target": {
                     "description": "转发目标 host:port（如 127.0.0.1:3306）",
@@ -22782,6 +22903,14 @@ const docTemplate = `{
                     "description": "---- 静态网站（type=static）----",
                     "type": "string"
                 },
+                "ssl_auto": {
+                    "description": "Caddy 自动签发公网证书（ACME；仅 Caddy 目标且需域名）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Switch"
+                        }
+                    ]
+                },
                 "ssl_cert_name": {
                     "description": "引用证书名称（列表/详情展示用，不落库）",
                     "type": "string"
@@ -22791,16 +22920,28 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "ssl_enabled": {
-                    "description": "是否启用SSL（on/off）",
-                    "type": "string"
+                    "description": "是否启用 SSL",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Switch"
+                        }
+                    ]
                 },
                 "status": {
                     "description": "状态",
-                    "type": "string"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Status"
+                        }
+                    ]
                 },
                 "type": {
-                    "description": "网站类型：reverse/static/sub_site/tcp_udp",
-                    "type": "string"
+                    "description": "网站类型",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/proxy.SiteType"
+                        }
+                    ]
                 },
                 "updated": {
                     "description": "更新时间（Unix 秒）",
@@ -25711,8 +25852,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
-                    "description": "状态（enabled/disabled）",
-                    "type": "string"
+                    "description": "状态",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Status"
+                        }
+                    ]
                 }
             }
         },
@@ -25735,8 +25880,12 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "health_check": {
-                    "description": "是否启用健康检查（on/off）",
-                    "type": "string"
+                    "description": "是否启用健康检查",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Switch"
+                        }
+                    ]
                 },
                 "health_path": {
                     "description": "健康检查路径",
@@ -25759,8 +25908,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
-                    "description": "状态（enabled/disabled）",
-                    "type": "string"
+                    "description": "状态",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Status"
+                        }
+                    ]
                 },
                 "weight": {
                     "description": "默认权重（新建绑定的初始权重）",
@@ -25784,8 +25937,12 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "health_check": {
-                    "description": "是否启用健康检查（on/off）",
-                    "type": "string"
+                    "description": "是否启用健康检查",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Switch"
+                        }
+                    ]
                 },
                 "health_path": {
                     "description": "健康检查路径",
@@ -25808,8 +25965,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "online": {
-                    "description": "整体在线状态（on/off/unknown）",
-                    "type": "string"
+                    "description": "整体在线状态",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Online"
+                        }
+                    ]
                 },
                 "protocol": {
                     "description": "后端协议（http/https/grpc/tcp）",
@@ -25820,8 +25981,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
-                    "description": "状态（enabled/disabled）",
-                    "type": "string"
+                    "description": "状态",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.Status"
+                        }
+                    ]
                 },
                 "updated": {
                     "description": "更新时间（Unix 秒）",

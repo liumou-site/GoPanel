@@ -1,6 +1,8 @@
 // Responses.go 上游域的读操作响应体（出参）。
 package upstream
 
+import "cnb.cool/liumou178/GoPanel/internal/model/enum"
+
 // CreateResult 新增上游响应。
 type CreateResult struct {
 	Uuid string `json:"uuid"` // UUID
@@ -34,6 +36,6 @@ type ImportResult struct {
 // NodeView 上游详情中的节点视图：节点资源字段 + 该绑定的权重/备用配置。
 type NodeView struct {
 	Node
-	Weight int    `json:"weight"` // 绑定权重
-	Backup string `json:"backup"` // 是否备用节点（on/off）
+	Weight int         `json:"weight"` // 绑定权重
+	Backup enum.Switch `json:"backup"` // 是否备用节点
 }

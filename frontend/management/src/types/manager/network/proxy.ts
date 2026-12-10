@@ -32,6 +32,8 @@ export interface ProxyItem {
   upstream_uuid?: string;
   /** 下行数据：是否启用 SSL */
   ssl_enabled: string;
+  /** Caddy 自动签发公网证书（on/off，ACME；仅 Caddy 目标且需域名） */
+  ssl_auto?: string;
   /** 引用的托管证书 UUID（空 表示不引用，走 Caddy 内置自签） */
   ssl_cert_uuid?: string;
   /** 引用证书名称（后端回填，只读） */

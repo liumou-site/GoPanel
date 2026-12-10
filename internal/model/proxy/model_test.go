@@ -3,17 +3,19 @@ package proxy
 import (
 	"strings"
 	"testing"
+
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 )
 
-func TestValidSiteType(t *testing.T) {
-	for _, v := range []string{SiteTypeReverse, SiteTypeStatic, SiteTypeSub, SiteTypeTCP} {
-		if !ValidSiteType(v) {
-			t.Errorf("ValidSiteType(%q) 应为 true", v)
+func TestSiteTypeValid(t *testing.T) {
+	for _, v := range []SiteType{SiteTypeReverse, SiteTypeStatic, SiteTypeSub, SiteTypeTCP} {
+		if !v.Valid() {
+			t.Errorf("SiteType(%q).Valid() 应为 true", v)
 		}
 	}
-	for _, v := range []string{"", "REVERSE", "unknown"} {
-		if ValidSiteType(v) {
-			t.Errorf("ValidSiteType(%q) 应为 false（严格匹配）", v)
+	for _, v := range []SiteType{"", "REVERSE", "unknown"} {
+		if v.Valid() {
+			t.Errorf("SiteType(%q).Valid() 应为 false（严格匹配）", v)
 		}
 	}
 }
@@ -91,14 +93,14 @@ func TestProxyEndpointKey(t *testing.T) {
 func TestApplyDefaults(t *testing.T) {
 	m := &ReverseProxy{Path: "api"}
 	m.ApplyDefaults()
-	if strings.Compare(m.Path, "/api") != 0 || strings.Compare(m.Type, SiteTypeReverse) != 0 || strings.Compare(m.Protocol, "http") != 0 ||
-		strings.Compare(m.LoadBalance, "round_robin") != 0 || strings.Compare(m.SslEnabled, "off") != 0 || strings.Compare(m.Status, "enabled") != 0 || strings.Compare(m.AuthEnabled, "off") != 0 {
+	if strings.Compare(m.Path, "/api") != 0 || m.Type != SiteTypeReverse || m.Protocol != SiteProtocolHTTP ||
+		m.LoadBalance != LoadBalanceRoundRobin || m.SslEnabled != enum.Off || m.Status != enum.Enabled || m.AuthEnabled != enum.Off {
 		t.Fatalf("ApplyDefaults() = %+v", m)
 	}
 
-	tcp := &ReverseProxy{Type: SiteTypeTCP, AuthEnabled: "on", AuthRealm: "  "}
+	tcp := &ReverseProxy{Type: SiteTypeTCP, AuthEnabled: enum.On, AuthRealm: "  "}
 	tcp.ApplyDefaults()
-	if strings.Compare(tcp.ProxyProtocol, "tcp") != 0 {
+	if tcp.ProxyProtocol != enum.TCP {
 		t.Fatalf("tcp_udp 类型应默认 ProxyProtocol=tcp，实际 %q", tcp.ProxyProtocol)
 	}
 	if strings.Compare(tcp.AuthRealm, "Authorized") != 0 {

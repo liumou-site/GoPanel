@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
@@ -74,7 +76,7 @@ func (s *Service) engineVersion() string {
 
 // EngineRunMode 当前生效目标的运行形态与容器名（状态页展示用）。
 // 未检测到任何 Web 服务返回空形态。
-func (s *Service) EngineRunMode() (runMode, container string) {
+func (s *Service) EngineRunMode() (servicemgrdata.RunMode, string) {
 	t := resolveEngineTarget()
 	if t == nil {
 		return ``, ``

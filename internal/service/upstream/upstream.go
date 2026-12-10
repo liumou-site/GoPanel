@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
 	"cnb.cool/liumou178/GoPanel/internal/errors"
@@ -216,7 +217,7 @@ func (s *Service) resolveBindings(in []upstreamdata.NodeBindInput) ([]upstreamda
 			return nil, errors.ErrInvalidInput
 		}
 		binds = append(binds, upstreamdata.NodeBind{
-			NodeUuid: item.NodeUuid, Weight: item.Weight, Backup: item.Backup,
+			NodeUuid: item.NodeUuid, Weight: item.Weight, Backup: enum.Switch(item.Backup),
 		})
 	}
 	return binds, nil

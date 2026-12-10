@@ -126,7 +126,7 @@ func renderStoreNetworks(nets []StoreNetwork, vars map[string]string) []StoreNet
 	for _, n := range nets {
 		// 官方默认网络由面板在安装前统一创建，编排里始终按 external 引用，
 		// 避免第一个安装的项目「拥有」这条网络、卸载时把其它应用一起断网。
-		// 存量库里的旧声明可能没有 external，这里在校验后统一归一化。
+		// 声明里显式写了 external=false 也按 external 归一化，避免同一条网络被项目托管。
 		if n.Official {
 			n.External = true
 		}

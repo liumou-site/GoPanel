@@ -1,13 +1,15 @@
 // Params.go 云平台 DNS 账号域的内部传参（函数之间调用使用）。
 package dnsaccount
 
+import "cnb.cool/liumou178/GoPanel/internal/model/enum"
+
 // QueryRequest 账号列表查询参数
 type QueryRequest struct {
-	ID       *uint   `json:"id" form:"id"`             // ID
-	Uuid     string  `json:"uuid" form:"uuid"`         // 全局标识
-	Name     *string `json:"name" form:"name"`         // 名称
-	Provider *string `json:"provider" form:"provider"` // 提供商
-	Enabled  *string `json:"enabled" form:"enabled"`   // 启用
+	ID       *uint        `json:"id" form:"id"`             // ID
+	Uuid     string       `json:"uuid" form:"uuid"`         // 全局标识
+	Name     *string      `json:"name" form:"name"`         // 名称
+	Provider *string      `json:"provider" form:"provider"` // 提供商
+	Enabled  *enum.Switch `json:"enabled" form:"enabled"`   // 启用
 	// ConnStatus 连接状态过滤（unknown / ok / fail，见 model 常量）
 	ConnStatus *string `json:"conn_status" form:"conn_status"`
 	Keyword    string  `json:"keyword" form:"keyword"` // 关键字

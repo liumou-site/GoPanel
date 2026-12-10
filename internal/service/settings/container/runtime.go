@@ -152,11 +152,7 @@ func RuntimeSave(req settingsdata.SaveRuntimeRequest) (settingsdata.RuntimeSetti
 	if reason := EndpointRestriction(kind, endpoint); strings.Compare(reason, ``) != 0 {
 		return RuntimeGet(), fmt.Errorf(`容器引擎不可用：%s`, reason)
 	}
-	current := RuntimeGet()
-	visible := normalizeVisibleEngines(current.VisibleEngines)
-	if req.VisibleEngines != nil {
-		visible = normalizeVisibleEngines(*req.VisibleEngines)
-	}
+	visible := normalizeVisibleEngines(req.VisibleEngines)
 	cfg := &settingsdata.RuntimeSettings{
 		Endpoint: endpoint, Kind: kind, UpdatedAt: time.Now().Unix(),
 		UserSelected: true, VisibleEngines: visible,

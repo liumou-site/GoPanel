@@ -47,45 +47,19 @@ func (r *Repo) Update(m *registrydata.Registry) error {
 	return dbx.Save(m).Error
 }
 
-// UpdateCheckStatus 按主键写入访问 / 登录两路检测结果，并同步旧版整体状态字段。
+// UpdateCheckStatus 按主键写入访问 / 登录两路检测结果。
 func (r *Repo) UpdateCheckStatus(p *registrydata.UpdateCheckStatusParams) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	status, message := summarizeCheck(p.NetworkStatus, p.AuthStatus, p.NetworkMessage, p.AuthMessage)
 	return dbx.Model(&registrydata.Registry{}).Where(`id = ?`, p.Id).Updates(map[string]interface{}{
-		`status`:          status,
-		`message`:         message,
 		`network_status`:  p.NetworkStatus,
 		`network_message`: p.NetworkMessage,
 		`auth_status`:     p.AuthStatus,
 		`auth_message`:    p.AuthMessage,
 		`updated`:         util.ToUint(time.Now().Unix()),
 	}).Error
-}
-
-// summarizeCheck 汇总旧版 status/message：整体成功要求网络可达且登录通过
-// （匿名仓库无需登录）。
-func summarizeCheck(networkStatus, authStatus, networkMessage, authMessage string) (string, string) {
-	ok := strings.EqualFold(networkStatus, registrydata.StatusSuccess) &&
-		(strings.EqualFold(authStatus, registrydata.StatusSuccess) || strings.EqualFold(authStatus, registrydata.StatusNotRequired))
-	status := registrydata.StatusFail
-	if ok {
-		status = registrydata.StatusSuccess
-	}
-	parts := make([]string, 0, 2)
-	if strings.Compare(strings.TrimSpace(networkMessage), ``) != 0 {
-		parts = append(parts, `访问: `+networkMessage)
-	}
-	if strings.Compare(strings.TrimSpace(authMessage), ``) != 0 {
-		parts = append(parts, `登录: `+authMessage)
-	}
-	message := strings.Join(parts, `；`)
-	if len(message) > 500 {
-		message = message[:500]
-	}
-	return status, message
 }
 
 // Delete 按主键删除仓库。

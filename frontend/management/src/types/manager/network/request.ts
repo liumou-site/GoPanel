@@ -48,6 +48,8 @@ export interface ProxyFormData {
   upstream_uuid?: string;
   /** 上行参数：是否启用 SSL，可选 */
   ssl_enabled?: string;
+  /** 上行参数：Caddy 自动签发公网证书（on/off，ACME），可选 */
+  ssl_auto?: string;
   /** 上行参数：引用证书UUID，可选 */
   ssl_cert_uuid?: string;
   /** 上行参数：启用状态，可选 */

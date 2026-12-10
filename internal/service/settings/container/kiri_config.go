@@ -69,7 +69,7 @@ func kiriConfigGetAt(path string) (settingsdata.KiriConfig, error) {
 }
 
 // KiriConfigSave 校验并写入 Kiri 配置，写前备份、同目录临时文件原子替换。
-// 安全策略单独存面板 KV：留空沿用当前策略，兼容旧调用方。
+// 安全策略单独存面板 KV，与 Kiri 自身的 YAML 解耦。
 func KiriConfigSave(req settingsdata.SaveKiriConfigRequest) (settingsdata.KiriConfig, error) {
 	mirrors, err := validateKiriList(req.RegistryMirrors, kiriMaxMirrors, `镜像源`)
 	if err != nil {
@@ -79,12 +79,9 @@ func KiriConfigSave(req settingsdata.SaveKiriConfigRequest) (settingsdata.KiriCo
 	if err != nil {
 		return settingsdata.KiriConfig{Path: KiriConfigPath()}, err
 	}
-	policy := KiriSecurityPolicyGet()
-	if strings.Compare(strings.TrimSpace(req.SecurityPolicy), ``) != 0 {
-		policy, err = ValidateKiriSecurityPolicy(req.SecurityPolicy)
-		if err != nil {
-			return settingsdata.KiriConfig{Path: KiriConfigPath()}, err
-		}
+	policy, err := ValidateKiriSecurityPolicy(req.SecurityPolicy)
+	if err != nil {
+		return settingsdata.KiriConfig{Path: KiriConfigPath()}, err
 	}
 	kiriConfigWriteMu.Lock()
 	cfg, err := kiriConfigSaveAt(KiriConfigPath(), mirrors, insecure)

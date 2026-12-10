@@ -59,20 +59,20 @@ func TestDefaultContainerPriority(t *testing.T) {
 	hostExited := makeSummary(`hx`, `nginx`, `exited`, true)
 
 	// host 网络 + 运行中 最优先
-	if got := defaultContainer([]*container.Summary{&running, &hostExited, &hostRunning}); strings.Compare(got.ID, `hr`) != 0 {
-		t.Fatalf("host 网络运行中应最优先: %s", got.ID)
+	if got := defaultContainer([]*container.Summary{&running, &hostExited, &hostRunning}); got == nil || strings.Compare(got.ID, `hr`) != 0 {
+		t.Fatalf("host 网络运行中应最优先: %v", got)
 	}
 	// 无运行中 → host 网络任意状态
-	if got := defaultContainer([]*container.Summary{&running, &hostExited}); strings.Compare(got.ID, `hx`) != 0 {
-		t.Fatalf("无 host 运行中时选 host 任意状态: %s", got.ID)
+	if got := defaultContainer([]*container.Summary{&running, &hostExited}); got == nil || strings.Compare(got.ID, `hx`) != 0 {
+		t.Fatalf("无 host 运行中时选 host 任意状态: %v", got)
 	}
 	// 无 host → 运行中
-	if got := defaultContainer([]*container.Summary{&exited, &running}); strings.Compare(got.ID, `r`) != 0 {
-		t.Fatalf("无 host 时选运行中: %s", got.ID)
+	if got := defaultContainer([]*container.Summary{&exited, &running}); got == nil || strings.Compare(got.ID, `r`) != 0 {
+		t.Fatalf("无 host 时选运行中: %v", got)
 	}
 	// 全部退出 → 首个候选
-	if got := defaultContainer([]*container.Summary{&exited}); strings.Compare(got.ID, `x`) != 0 {
-		t.Fatalf("全部退出时选首个: %s", got.ID)
+	if got := defaultContainer([]*container.Summary{&exited}); got == nil || strings.Compare(got.ID, `x`) != 0 {
+		t.Fatalf("全部退出时选首个: %v", got)
 	}
 	// 无候选 → nil
 	if defaultContainer(nil) != nil {
@@ -95,6 +95,19 @@ func TestSelectContainerPreferred(t *testing.T) {
 	// 空 ID → 默认选择
 	if got := selectContainer(cands, ``); got == nil || strings.Compare(got.ID, `bbb`) != 0 {
 		t.Fatalf("空 ID 应回退默认选择: %v", got)
+	}
+}
+
+func TestOrderedCandidates(t *testing.T) {
+	running := makeSummary(`r`, `nginx`, `running`, false)
+	hostRunning := makeSummary(`hr`, `nginx`, `running`, true)
+	exited := makeSummary(`x`, `nginx`, `exited`, false)
+	got := orderedCandidates([]*container.Summary{&running, &exited, &hostRunning})
+	if len(got) != 3 || strings.Compare(got[0].ID, `hr`) != 0 {
+		t.Fatalf("默认选中实例应排首位: %v", got)
+	}
+	if orderedCandidates(nil) != nil {
+		t.Fatal("无候选应原样返回 nil")
 	}
 }
 
@@ -129,7 +142,7 @@ func TestStatusSelectionFields(t *testing.T) {
 		t.Fatal("清单中应有 nginx")
 	}
 	st := s.statusOf(entry, s.listFn(), ``)
-	if strings.Compare(st.RunMode, servicemgrdata.ModeDocker) != 0 {
+	if st.RunMode != servicemgrdata.ModeDocker {
 		t.Fatalf("存在运行中容器时应判为 docker 模式: %s", st.RunMode)
 	}
 	// 默认选中 host 网络实例

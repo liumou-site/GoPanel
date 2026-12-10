@@ -1,28 +1,30 @@
 // Responses.go SSL 证书域的读操作响应体（出参）。
 package certificate
 
+import "cnb.cool/liumou178/GoPanel/internal/model/enum"
+
 // SSLCertView 证书视图（不含私钥；附带使用状态）。
 type SSLCertView struct {
-	Id          uint     `json:"id"`          // 主键ID
-	Uuid        string   `json:"uuid"`        // 全局标识
-	Name        string   `json:"name"`        // 名称
-	Domains     []string `json:"domains"`     // 覆盖域名（逗号分隔）
-	Source      string   `json:"source"`      // 来源
-	SourceName  string   `json:"source_name"` // 来源名称
-	Issuer      string   `json:"issuer"`      // 签发者（CN）
-	Serial      string   `json:"serial"`      // 序列号
-	Fingerprint string   `json:"fingerprint"` // SHA-256 指纹
-	NotBefore   uint     `json:"not_before"`  // 生效时间（Unix 秒）
-	NotAfter    uint     `json:"not_after"`   // 到期时间（Unix 秒）
-	KeyType     string   `json:"key_type"`    // 密钥类型
-	AutoRenew   string   `json:"auto_renew"`  // 是否自动续期（on/off）
-	Remark      string   `json:"remark"`      // 备注
-	Created     uint     `json:"created"`     // 创建时间（Unix 秒）
-	Updated     uint     `json:"updated"`     // 更新时间（Unix 秒）
-	Expired     bool     `json:"expired"`     // 过期时间（Unix 秒）
-	ExpiresIn   int      `json:"expires_in"`  // 剩余天数，-1 表示未设置
-	BoundCount  int      `json:"bound_count"` // 绑定的站点数量
-	SelfSigned  bool     `json:"self_signed"` // 是否由面板私有 CA 签发
+	Id          uint        `json:"id"`          // 主键ID
+	Uuid        string      `json:"uuid"`        // 全局标识
+	Name        string      `json:"name"`        // 名称
+	Domains     []string    `json:"domains"`     // 覆盖域名（逗号分隔）
+	Source      string      `json:"source"`      // 来源
+	SourceName  string      `json:"source_name"` // 来源名称
+	Issuer      string      `json:"issuer"`      // 签发者（CN）
+	Serial      string      `json:"serial"`      // 序列号
+	Fingerprint string      `json:"fingerprint"` // SHA-256 指纹
+	NotBefore   uint        `json:"not_before"`  // 生效时间（Unix 秒）
+	NotAfter    uint        `json:"not_after"`   // 到期时间（Unix 秒）
+	KeyType     string      `json:"key_type"`    // 密钥类型
+	AutoRenew   enum.Switch `json:"auto_renew"`  // 是否自动续期
+	Remark      string      `json:"remark"`      // 备注
+	Created     uint        `json:"created"`     // 创建时间（Unix 秒）
+	Updated     uint        `json:"updated"`     // 更新时间（Unix 秒）
+	Expired     bool        `json:"expired"`     // 过期时间（Unix 秒）
+	ExpiresIn   int         `json:"expires_in"`  // 剩余天数，-1 表示未设置
+	BoundCount  int         `json:"bound_count"` // 绑定的站点数量
+	SelfSigned  bool        `json:"self_signed"` // 是否由面板私有 CA 签发
 	// 云平台（ACME）签发相关信息
 	CA             string `json:"ca"`               // ACME CA 标识
 	CAName         string `json:"ca_name"`          // CA名称

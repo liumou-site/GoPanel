@@ -12,24 +12,25 @@ import (
 	"strings"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // Certificate 托管 SSL 证书实体。
 type Certificate struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                          // 主键ID
-	Uuid        string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`           // 全局标识（UUIDv7）
-	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                      // 证书名称（唯一，作为导出文件名）
-	Domains     string `gorm:"column:domains;size:500" json:"domains" xml:"domains"`             // 覆盖域名（逗号分隔）
-	Source      string `gorm:"column:source;size:20" json:"source" xml:"source"`                 // internal=面板私有 CA 签发 manual=手工导入
-	Issuer      string `gorm:"column:issuer;size:255" json:"issuer" xml:"issuer"`                // 签发者（CN）
-	Serial      string `gorm:"column:serial;size:120" json:"serial" xml:"serial"`                // 序列号（十六进制）
-	Fingerprint string `gorm:"column:fingerprint;size:120" json:"fingerprint" xml:"fingerprint"` // SHA-256 指纹
-	NotBefore   uint   `gorm:"column:not_before" json:"not_before" xml:"not_before"`             // 生效时间（Unix 秒）
-	NotAfter    uint   `gorm:"column:not_after" json:"not_after" xml:"not_after"`                // 到期时间（Unix 秒）
-	KeyType     string `gorm:"column:key_type;size:20" json:"key_type" xml:"key_type"`           // RSA 密钥位数，如 2048 / 4096
-	CertPEM     string `gorm:"column:cert_pem;type:text" json:"cert_pem" xml:"cert_pem"`         // 证书链 PEM
-	AutoRenew   string `gorm:"column:auto_renew;size:10" json:"auto_renew" xml:"auto_renew"`     // 是否允许一键续期（on/off）
+	Id          uint        `gorm:"primaryKey;column:id" json:"id" xml:"id"`                          // 主键ID
+	Uuid        string      `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`           // 全局标识（UUIDv7）
+	Name        string      `gorm:"column:name;size:100" json:"name" xml:"name"`                      // 证书名称（唯一，作为导出文件名）
+	Domains     string      `gorm:"column:domains;size:500" json:"domains" xml:"domains"`             // 覆盖域名（逗号分隔）
+	Source      string      `gorm:"column:source;size:20" json:"source" xml:"source"`                 // internal=面板私有 CA 签发 manual=手工导入
+	Issuer      string      `gorm:"column:issuer;size:255" json:"issuer" xml:"issuer"`                // 签发者（CN）
+	Serial      string      `gorm:"column:serial;size:120" json:"serial" xml:"serial"`                // 序列号（十六进制）
+	Fingerprint string      `gorm:"column:fingerprint;size:120" json:"fingerprint" xml:"fingerprint"` // SHA-256 指纹
+	NotBefore   uint        `gorm:"column:not_before" json:"not_before" xml:"not_before"`             // 生效时间（Unix 秒）
+	NotAfter    uint        `gorm:"column:not_after" json:"not_after" xml:"not_after"`                // 到期时间（Unix 秒）
+	KeyType     string      `gorm:"column:key_type;size:20" json:"key_type" xml:"key_type"`           // RSA 密钥位数，如 2048 / 4096
+	CertPEM     string      `gorm:"column:cert_pem;type:text" json:"cert_pem" xml:"cert_pem"`         // 证书链 PEM
+	AutoRenew   enum.Switch `gorm:"column:auto_renew;size:10" json:"auto_renew" xml:"auto_renew"`     // 是否允许一键续期
 	// 以下为 ACME（Let's Encrypt 等 CA）自动签发相关字段
 	CA             string `gorm:"column:ca;size:30" json:"ca" xml:"ca"`                                                 // ACME CA 标识（letsencrypt/zerossl/...，见 CAs）
 	CAEndpoint     string `gorm:"column:ca_endpoint;size:255" json:"ca_endpoint" xml:"ca_endpoint"`                     // 自定义 ACME 目录地址（为空时按 CA 标识取默认值）
@@ -71,8 +72,8 @@ func (m *Certificate) ApplyDefaults() {
 	if strings.Compare(m.Source, ``) == 0 {
 		m.Source = CertSourceInternal
 	}
-	if strings.Compare(m.AutoRenew, ``) == 0 {
-		m.AutoRenew = `on`
+	if !m.AutoRenew.Valid() {
+		m.AutoRenew = enum.On
 	}
 	if strings.Compare(m.KeyType, ``) == 0 {
 		m.KeyType = `2048`

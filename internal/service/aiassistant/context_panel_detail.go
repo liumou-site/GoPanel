@@ -76,7 +76,7 @@ func backendNodeAlertLines() []string {
 			address = fmt.Sprintf(`%s:%d`, node.Address, node.Port)
 		}
 		status := `启用`
-		if strings.Compare(node.Status, ``) != 0 && strings.Compare(node.Status, `enabled`) != 0 {
+		if !node.Status.IsEnabled() {
 			status = `已禁用`
 		}
 		lines = append(lines, fmt.Sprintf(`- %s（%s，%s，最近检测 %s）`,

@@ -8,7 +8,6 @@ import (
 	"gorm.io/gorm"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
-	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	rbacdata "cnb.cool/liumou178/GoPanel/internal/model/rbac"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
@@ -53,34 +52,5 @@ func TestEnsureAdminRoleIdempotent(t *testing.T) {
 	}
 	if count != 1 {
 		t.Fatalf(`admin 通配权限应只有一条，实际 %d`, count)
-	}
-}
-
-func TestAssignUnassignedUsersToAdmin(t *testing.T) {
-	db := newRBACTestDB(t)
-	for _, name := range []string{`u1`, `u2`} {
-		if err := db.Create(&ngingdata.User{Username: name, Disabled: `N`, Online: `N`, Gender: `secret`}).Error; err != nil {
-			t.Fatalf(`创建用户 %s 失败: %v`, name, err)
-		}
-	}
-	repo := New()
-	assigned, err := repo.AssignUnassignedUsersToAdmin()
-	if err != nil {
-		t.Fatalf(`补绑存量账号失败: %v`, err)
-	}
-	if assigned != 2 {
-		t.Fatalf(`应补绑 2 个账号，实际 %d`, assigned)
-	}
-	var bindings int64
-	if err := db.Model(&rbacdata.UserRole{}).Count(&bindings).Error; err != nil {
-		t.Fatalf(`统计用户角色绑定失败: %v`, err)
-	}
-	if bindings != 2 {
-		t.Fatalf(`应写入 2 条用户角色绑定，实际 %d`, bindings)
-	}
-	// 幂等：再次执行不应重复插入。
-	assigned, err = repo.AssignUnassignedUsersToAdmin()
-	if err != nil || assigned != 0 {
-		t.Fatalf(`再次补绑应无新增: assigned=%d err=%v`, assigned, err)
 	}
 }

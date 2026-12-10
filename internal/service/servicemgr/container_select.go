@@ -58,7 +58,7 @@ func defaultContainer(cands []*container.Summary) *container.Summary {
 	return nil
 }
 
-// selectContainer 按容器 ID 精确选中候选；ID 为空或未命中时回退默认选择。
+// selectContainer 按容器 ID 精确选中候选；ID 未命中或为空时回退默认选择。
 func selectContainer(cands []*container.Summary, preferredID string) *container.Summary {
 	if strings.Compare(preferredID, ``) != 0 {
 		for _, c := range cands {
@@ -68,6 +68,22 @@ func selectContainer(cands []*container.Summary, preferredID string) *container.
 		}
 	}
 	return defaultContainer(cands)
+}
+
+// orderedCandidates 把默认选中实例排在首位，其余保持原序（多实例枚举展示用）。
+func orderedCandidates(cands []*container.Summary) []*container.Summary {
+	def := defaultContainer(cands)
+	if def == nil {
+		return cands
+	}
+	out := make([]*container.Summary, 0, len(cands))
+	out = append(out, def)
+	for _, c := range cands {
+		if c != def {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // candidateList 组装容器候选列表（供前端多实例选择，始终非 nil）。

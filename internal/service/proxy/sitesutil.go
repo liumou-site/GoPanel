@@ -20,7 +20,7 @@ import (
 
 // servicemgrConfig 取目标服务的配置总览（native / docker 两形态）。
 func servicemgrConfig(target *websvcsrv.Target) *servicemgrdata.ConfigInfo {
-	if strings.Compare(target.RunMode, `docker`) == 0 {
+	if target.RunMode.IsContainer() {
 		if st := servicemgr.Svc.StatusWithSelection(target.Kind, target.ContainerID); st != nil {
 			return st.Config
 		}
@@ -87,14 +87,14 @@ func refreshScannedFields(m *proxydata.ReverseProxy, site *servicemgrdata.SiteIn
 	if strings.Compare(m.SiteDir, siteDir) != 0 {
 		m.SiteDir, changed = siteDir, true
 	}
-	if strings.Compare(m.Type, siteType) != 0 {
+	if m.Type != siteType {
 		m.Type, changed = siteType, true
 	}
 	return changed
 }
 
 // siteTypeOf 按解析结果推断站点类型：有反代后端即反向代理，否则静态网站。
-func siteTypeOf(site *servicemgrdata.SiteInfo) string {
+func siteTypeOf(site *servicemgrdata.SiteInfo) proxydata.SiteType {
 	if len(site.Upstreams) > 0 {
 		return proxydata.SiteTypeReverse
 	}

@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
@@ -65,7 +66,7 @@ func (s *Service) Import(in *ImportInput) (*certificatedata.SSLCertView, error) 
 		KeyType:     keyTypeOfCert(leaf),
 		CertPEM:     certPEM,
 		// 手工证书无法由面板续期，自动续期固定关闭
-		AutoRenew: `off`,
+		AutoRenew: enum.Off,
 		Remark:    in.Remark,
 	}
 	if len(m.DomainList()) == 0 {

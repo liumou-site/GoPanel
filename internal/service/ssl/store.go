@@ -92,7 +92,7 @@ func SiteFiles(uuid string) (certFile, keyFile string, err error) {
 	if _, err := ensureKeyFile(m); err != nil {
 		return ``, ``, err
 	}
-	return CertPath(m.Uuid), KeyPath(m.Uuid), nil
+	return absPath(CertPath(m.Uuid)), absPath(KeyPath(m.Uuid)), nil
 }
 
 // WriteSiteFiles 把证书与私钥写成文件并返回路径（幂等）
@@ -116,7 +116,16 @@ func WriteSiteFiles(uuid string) (certFile, keyFile string, err error) {
 	if err := writeFile(KeyPath(m.Uuid), []byte(certificateKeyOf(m)), 0o600); err != nil {
 		return ``, ``, err
 	}
-	return CertPath(m.Uuid), KeyPath(m.Uuid), nil
+	return absPath(CertPath(m.Uuid)), absPath(KeyPath(m.Uuid)), nil
+}
+
+// absPath 把相对工作目录的存储路径转为绝对路径（配置内引用必须为绝对路径，
+// 否则 nginx 按 prefix、caddy 按进程 cwd 解析，容器/服务视角下必然找不到文件）。
+func absPath(p string) string {
+	if abs, err := filepath.Abs(p); err == nil {
+		return abs
+	}
+	return p
 }
 
 // CertPath 证书文件路径（data/ssl/certs/<uuid>.crt）

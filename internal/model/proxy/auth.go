@@ -46,5 +46,5 @@ func EncodeAuthUsers(users []SiteAuthUser) (string, error) {
 
 // AuthEnabledOn 是否启用授权访问
 func (m *ReverseProxy) AuthEnabledOn() bool {
-	return strings.Compare(m.AuthEnabled, `on`) == 0
+	return m.AuthEnabled.IsOn()
 }

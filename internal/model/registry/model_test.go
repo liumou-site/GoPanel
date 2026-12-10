@@ -5,15 +5,15 @@ import (
 	"testing"
 )
 
-func TestValidProtocol(t *testing.T) {
-	for _, v := range []string{ProtocolHTTPS, ProtocolHTTP} {
-		if !ValidProtocol(v) {
-			t.Errorf("ValidProtocol(%q) 应为 true", v)
+func TestProtocolValid(t *testing.T) {
+	for _, v := range []Protocol{ProtocolHTTPS, ProtocolHTTP} {
+		if !v.Valid() {
+			t.Errorf("Protocol(%q).Valid() 应为 true", v)
 		}
 	}
-	for _, v := range []string{"", "HTTPS", "ftp", " https "} {
-		if ValidProtocol(v) {
-			t.Errorf("ValidProtocol(%q) 应为 false（严格匹配）", v)
+	for _, v := range []Protocol{"", "HTTPS", "ftp", " https "} {
+		if v.Valid() {
+			t.Errorf("Protocol(%q).Valid() 应为 false（严格匹配）", v)
 		}
 	}
 }

@@ -18,7 +18,7 @@ import (
 // renderNginxPanelMain 渲染 1Panel 布局的主文件（conf.d 内 server 块）。
 // 反代规则不内联 location，经 include 引入站点片段目录；多后端时 upstream
 // 组仍需定义在 http 上下文（主文件内），供片段 proxy_pass 引用。
-func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) string {
+func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, error) {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 
@@ -33,7 +33,7 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 			fmt.Fprintf(&sb, "\tserver %s;\n", dial)
 		}
 		switch proxy.LoadBalance {
-		case `ip_hash`:
+		case proxydata.LoadBalanceIPHash:
 			sb.WriteString("\tip_hash;\n")
 		case `least_conn`:
 			sb.WriteString("\tleast_conn;\n")
@@ -41,7 +41,7 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 		sb.WriteString("}\n\n")
 	}
 
-	ssl := strings.Compare(proxy.SslEnabled, `on`) == 0 || strings.Compare(proxy.Protocol, `https`) == 0
+	ssl := proxy.SslEnabled.IsOn() || proxy.Protocol == proxydata.SiteProtocolHTTPS
 	sb.WriteString("server {\n")
 	if ssl {
 		fmt.Fprintf(&sb, "\tlisten %d ssl;\n", port)
@@ -53,7 +53,11 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 	} else {
 		sb.WriteString("\tserver_name _;\n")
 	}
-	sb.WriteString(renderNginxSSLLines(proxy, ssl))
+	sslLines, err := renderNginxSSLLines(proxy, ssl, target)
+	if err != nil {
+		return ``, err
+	}
+	sb.WriteString(sslLines)
 	sb.WriteString(s.renderNginxAuthLines(target.Kind, proxy, "\t"))
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
 	sb.WriteString(s.renderWafServerLines(proxy.Uuid, "\t"))
@@ -63,7 +67,7 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 	include := path.Join(target.SitesRoot(), panelSiteName(proxy), `proxy`, safeFileName(proxy.Name)+`.conf`)
 	fmt.Fprintf(&sb, "\tinclude %s;\n", quoteNginxToken(include))
 	sb.WriteString("}\n")
-	return sb.String()
+	return sb.String(), nil
 }
 
 // renderNginxPanelSnippet 渲染 1Panel 布局的反代片段：

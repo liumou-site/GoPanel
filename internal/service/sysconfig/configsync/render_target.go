@@ -5,16 +5,22 @@
 package configsync
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 )
 
 // RenderTarget 站点渲染的落盘目标布局（webserver.Target 的渲染相关子集）。
 type RenderTarget struct {
 	Kind    string // 服务类型（nginx / openresty / caddy）
 	ConfDir string // 主配置目录（宿主机视角；预览 / 导出场景可为空）
+	// RunMode / Mounts 供静态站根路径换算：docker 目标必须把宿主机 site_dir
+	// 映射成容器内路径，否则配置里的 root 无法被 Web 服务读取。
+	RunMode servicemgrdata.RunMode
+	Mounts  []servicemgrdata.MountInfo
 
 	// 1Panel 站点布局：conf.d 同级的 sites/<主域名>/proxy/ 片段目录。
 	// SitesDir 为宿主机视角根目录（空=非该布局）；SitesLogical 为
@@ -26,6 +32,42 @@ type RenderTarget struct {
 // NewRenderTarget 仅按服务类型构造渲染目标（配置预览 / 导出场景）。
 func NewRenderTarget(kind string) RenderTarget {
 	return RenderTarget{Kind: kind}
+}
+
+// SiteRoot 把宿主机视角的静态站根目录换算成 Web 服务视角的路径。
+// native / 预览空上下文原样返回；docker 按容器挂载做最长前缀映射，
+// 没有挂载覆盖时返回明确错误，避免生成容器内读不到的 root。
+func (t RenderTarget) SiteRoot(hostPath string) (string, error) {
+	path := filepath.ToSlash(filepath.Clean(strings.TrimSpace(hostPath)))
+	if strings.Compare(path, ``) == 0 || strings.Compare(path, `.`) == 0 {
+		return ``, fmt.Errorf(`站点根目录为空，无法写入配置`)
+	}
+	if t.RunMode != servicemgrdata.ModeDocker {
+		return path, nil
+	}
+	logical := servicemgrdata.HostToLogical(t.Mounts, path)
+	if strings.Compare(logical, ``) == 0 {
+		return ``, fmt.Errorf(`站点根目录 %s 未被目标容器挂载，请把目录挂载进容器后重试`, path)
+	}
+	return logical, nil
+}
+
+// CertPath 把证书/私钥的宿主机路径换算为 Web 服务视角的引用路径。
+// native 原样返回（已为绝对路径）；docker 按容器挂载做最长前缀映射，
+// 没有挂载覆盖时返回明确错误——容器读不到证书文件，建站必须拦截而非静默自签。
+func (t RenderTarget) CertPath(hostPath string) (string, error) {
+	path := filepath.ToSlash(filepath.Clean(strings.TrimSpace(hostPath)))
+	if strings.Compare(path, ``) == 0 {
+		return ``, fmt.Errorf(`证书文件路径为空，无法写入配置`)
+	}
+	if t.RunMode != servicemgrdata.ModeDocker {
+		return path, nil
+	}
+	logical := servicemgrdata.HostToLogical(t.Mounts, path)
+	if strings.Compare(logical, ``) == 0 {
+		return ``, fmt.Errorf(`证书文件 %s 未被目标容器挂载，请把证书目录挂载进容器后重试`, path)
+	}
+	return logical, nil
 }
 
 // IsPanelLayout 是否 1Panel 站点布局（nginx 系且存在站点片段根目录）
@@ -78,7 +120,7 @@ func (s *ConfigSyncService) RenderFor(proxy *proxydata.ReverseProxy, kind string
 		content, _, err := s.renderNginx(proxy, NewRenderTarget(kind))
 		return content, err
 	}
-	return s.renderProxy(proxy)
+	return s.renderProxy(proxy, NewRenderTarget(kind))
 }
 
 // RenderForTarget 按落盘目标渲染站点的全部配置文件（1Panel 布局时片段文件在前、
@@ -103,7 +145,7 @@ func (s *ConfigSyncService) RenderForTarget(proxy *proxydata.ReverseProxy, targe
 		return files, nil
 	}
 	var err error
-	content, err = s.renderProxy(proxy)
+	content, err = s.renderProxy(proxy, target)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +167,7 @@ func ConfigFileName(proxy *proxydata.ReverseProxy, kind string) string {
 // renderNginx 按类型分派 nginx 渲染（reverse / sub 自行取上游 dial），
 // 返回主文件内容与可选的布局片段文件（1Panel 布局反代 / 子网站）。
 func (s *ConfigSyncService) renderNginx(proxy *proxydata.ReverseProxy, target RenderTarget) (string, *SiteFile, error) {
-	if strings.EqualFold(proxy.Type, proxydata.SiteTypeReverse) || strings.EqualFold(proxy.Type, proxydata.SiteTypeSub) {
+	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
 		dials, err := s.proxyDials(proxy)
 		if err != nil {
 			return ``, nil, err
@@ -136,14 +178,15 @@ func (s *ConfigSyncService) renderNginx(proxy *proxydata.ReverseProxy, target Re
 	case proxydata.SiteTypeTCP:
 		return s.renderNginxStream(proxy), nil, nil
 	default: // static 统一走 HTTP server 块（root/index 内联，与 1Panel 布局一致，无片段）
-		return s.renderNginxStaticSite(proxy, target), nil, nil
+		content, err := s.renderNginxStaticSite(proxy, target)
+		return content, nil, err
 	}
 }
 
 // renderNginxWithDials 同 renderNginx，但使用调用方提供的 dial 列表（预览渲染用）。
 // 只返回主文件内容（预览面向单文件展示）。
 func (s *ConfigSyncService) renderNginxWithDials(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, error) {
-	if strings.EqualFold(proxy.Type, proxydata.SiteTypeReverse) || strings.EqualFold(proxy.Type, proxydata.SiteTypeSub) {
+	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
 		main, _, err := s.renderNginxReverseFiles(proxy, dials, target)
 		return main, err
 	}
@@ -151,7 +194,7 @@ func (s *ConfigSyncService) renderNginxWithDials(proxy *proxydata.ReverseProxy, 
 	case proxydata.SiteTypeTCP:
 		return s.renderNginxStream(proxy), nil
 	default:
-		return s.renderNginxStaticSite(proxy, target), nil
+		return s.renderNginxStaticSite(proxy, target)
 	}
 }
 
@@ -159,12 +202,16 @@ func (s *ConfigSyncService) renderNginxWithDials(proxy *proxydata.ReverseProxy, 
 // （location 迁入 sites/<主域名>/proxy/），否则单文件内联 location。
 func (s *ConfigSyncService) renderNginxReverseFiles(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, *SiteFile, error) {
 	if target.IsPanelLayout() {
-		main := s.renderNginxPanelMain(proxy, dials, target)
+		main, err := s.renderNginxPanelMain(proxy, dials, target)
+		if err != nil {
+			return ``, nil, err
+		}
 		snippet := &SiteFile{
 			Path:    PanelSnippetPath(target, proxy),
 			Content: renderNginxPanelSnippet(proxy, dials),
 		}
 		return main, snippet, nil
 	}
-	return s.renderNginxReverseSite(proxy, dials, target), nil, nil
+	content, err := s.renderNginxReverseSite(proxy, dials, target)
+	return content, nil, err
 }

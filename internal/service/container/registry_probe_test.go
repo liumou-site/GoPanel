@@ -17,7 +17,7 @@ func TestProbeRegistryNetwork(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		statusCode int
-		want       string
+		want       registrydata.CheckStatus
 	}{
 		{`2xx 可访问`, http.StatusOK, registrydata.StatusSuccess},
 		{`401 可达但要求登录`, http.StatusUnauthorized, registrydata.StatusSuccess},
@@ -32,8 +32,8 @@ func TestProbeRegistryNetwork(t *testing.T) {
 			if err != nil {
 				t.Fatalf(`解析测试地址失败: %v`, err)
 			}
-			status, message := probeRegistryNetwork(u.Scheme, u.Host)
-			if strings.Compare(status, tc.want) != 0 || strings.Compare(message, ``) == 0 {
+			status, message := probeRegistryNetwork(registrydata.Protocol(u.Scheme), u.Host)
+			if status != tc.want || strings.Compare(message, ``) == 0 {
 				t.Fatalf(`probeRegistryNetwork() = (%q,%q)，期望状态 %q`, status, message, tc.want)
 			}
 		})
@@ -51,12 +51,12 @@ func TestTestRegistryAnonymous(t *testing.T) {
 		t.Fatalf(`解析测试地址失败: %v`, err)
 	}
 	result, err := (&Service{}).TestRegistry(0, &RegistryInput{
-		URL: u.Host, Protocol: u.Scheme, Auth: false,
+		URL: u.Host, Protocol: registrydata.Protocol(u.Scheme), Auth: false,
 	})
 	if err != nil {
 		t.Fatalf(`匿名仓库连接测试失败: %v`, err)
 	}
-	if strings.Compare(result.NetworkStatus, registrydata.StatusSuccess) != 0 || strings.Compare(result.AuthStatus, registrydata.StatusNotRequired) != 0 {
+	if result.NetworkStatus != registrydata.StatusSuccess || result.AuthStatus != registrydata.StatusNotRequired {
 		t.Fatalf(`匿名仓库测试结果异常: %+v`, result)
 	}
 }
@@ -84,39 +84,33 @@ func TestTestRegistryAuthenticated(t *testing.T) {
 		t.Fatalf(`解析测试地址失败: %v`, err)
 	}
 	result, err := (&Service{}).TestRegistry(0, &RegistryInput{
-		URL: u.Host, Protocol: u.Scheme,
+		URL: u.Host, Protocol: registrydata.Protocol(u.Scheme),
 		Auth: true, Username: `u`, Password: `p`,
 	})
 	if err != nil {
 		t.Fatalf(`认证仓库连接测试失败: %v`, err)
 	}
-	if strings.Compare(result.NetworkStatus, registrydata.StatusSuccess) != 0 || strings.Compare(result.AuthStatus, registrydata.StatusSuccess) != 0 {
+	if result.NetworkStatus != registrydata.StatusSuccess || result.AuthStatus != registrydata.StatusSuccess {
 		t.Fatalf(`认证仓库测试结果异常: %+v`, result)
 	}
 }
 
-func TestNewRegistryItemStatusFallback(t *testing.T) {
-	legacySuccess := newRegistryItem(&registrydata.Registry{
-		URL: `registry.example.com`, Auth: true, Status: registrydata.StatusSuccess, Message: `检测通过`,
+func TestNewRegistryItemKeepsCheckStatus(t *testing.T) {
+	authed := newRegistryItem(&registrydata.Registry{
+		URL: `registry.example.com`, Auth: true,
+		NetworkStatus: registrydata.StatusSuccess, AuthStatus: registrydata.StatusFail,
 	})
-	if strings.Compare(legacySuccess.NetworkStatus, registrydata.StatusSuccess) != 0 ||
-		strings.Compare(legacySuccess.AuthStatus, registrydata.StatusSuccess) != 0 {
-		t.Fatalf(`旧数据整体成功应回填到两路状态: %+v`, legacySuccess)
+	if authed.NetworkStatus != registrydata.StatusSuccess || authed.AuthStatus != registrydata.StatusFail {
+		t.Fatalf(`两路检测结果应原样透出: %+v`, authed)
 	}
 
-	legacyFail := newRegistryItem(&registrydata.Registry{
-		URL: `registry.example.com`, Auth: true, Status: registrydata.StatusFail, Message: `登录失败`,
-	})
-	if strings.Compare(legacyFail.NetworkStatus, registrydata.StatusUnknown) != 0 ||
-		strings.Compare(legacyFail.AuthStatus, registrydata.StatusFail) != 0 {
-		t.Fatalf(`旧认证仓库失败不应误判网络不可达: %+v`, legacyFail)
+	blank := newRegistryItem(&registrydata.Registry{URL: `registry.example.com`, Auth: true})
+	if blank.NetworkStatus != registrydata.StatusUnknown || blank.AuthStatus != registrydata.StatusUnknown {
+		t.Fatalf(`未检测过的仓库应回落 unknown: %+v`, blank)
 	}
 
-	anonymous := newRegistryItem(&registrydata.Registry{
-		URL: `registry.example.com`, Auth: false, Status: registrydata.StatusFail, Message: `探测失败`,
-	})
-	if strings.Compare(anonymous.NetworkStatus, registrydata.StatusFail) != 0 ||
-		strings.Compare(anonymous.AuthStatus, registrydata.StatusNotRequired) != 0 {
-		t.Fatalf(`匿名仓库旧数据回填异常: %+v`, anonymous)
+	anonymous := newRegistryItem(&registrydata.Registry{URL: `registry.example.com`, Auth: false})
+	if anonymous.NetworkStatus != registrydata.StatusUnknown || anonymous.AuthStatus != registrydata.StatusNotRequired {
+		t.Fatalf(`匿名仓库登录状态应为 not_required: %+v`, anonymous)
 	}
 }

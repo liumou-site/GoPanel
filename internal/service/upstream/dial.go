@@ -7,6 +7,7 @@ package upstream
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
@@ -113,14 +114,14 @@ func (s *Service) assembleDials(upstreamUuids []string, bindMap map[string][]*up
 			if !ok {
 				continue // 节点已被删除：孤儿绑定跳过
 			}
-			if !strings.EqualFold(node.Status, `enabled`) {
+			if !node.Status.IsEnabled() {
 				continue // 禁用节点不参与转发与在线汇总
 			}
 			detail.Nodes = append(detail.Nodes, node)
 			if dial := node.Dial(); strings.Compare(dial, ``) != 0 {
 				detail.Dials = append(detail.Dials, dial)
 			}
-			if strings.EqualFold(node.Online, `on`) {
+			if node.Online == enum.OnlineOn {
 				detail.Online = `on`
 			}
 		}

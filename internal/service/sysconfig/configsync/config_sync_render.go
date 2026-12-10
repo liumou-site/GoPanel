@@ -5,23 +5,26 @@ import (
 	"fmt"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
+
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 
-	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
-
-	"go.uber.org/zap"
 )
 
 // renderReverseSite 渲染 Caddy HTTP 站点块（反向代理 / 子网站）。
-func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dials []string) (string, error) {
+func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, error) {
 	domain := proxy.DisplayDomain()
 	var sb strings.Builder
 	// 状态标记：导出文件自带 status 指纹，导入/导出可据此识别"仅状态变更"的文件
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 	sb.WriteString(domain + " {\n")
-	if strings.Compare(proxy.SslEnabled, `on`) == 0 || strings.Compare(proxy.Protocol, `https`) == 0 {
-		sb.WriteString(s.tlsLine(proxy))
+	if proxy.SslEnabled.IsOn() || proxy.Protocol == proxydata.SiteProtocolHTTPS {
+		tls, err := s.tlsLine(proxy, target)
+		if err != nil {
+			return ``, err
+		}
+		sb.WriteString(tls)
 	}
 	// 无上游后端（站点尚未绑定上游）时回退本机端口，保证 reverse_proxy 参数完整；
 	// Caddyfile 的 reverse_proxy 不接受空参数列表，否则整份配置加载失败
@@ -42,20 +45,29 @@ func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dia
 	return sb.String(), nil
 }
 
-// renderStatic 渲染静态网站（root + file_server）。
-func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy) string {
+// renderStatic 渲染静态网站（root + file_server）。docker 目标的 root 必须写
+// 容器内逻辑路径，否则 Caddy 在容器里读不到宿主机上的站点目录。
+func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy, target RenderTarget) (string, error) {
 	domain := proxy.DisplayDomain()
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 	sb.WriteString(domain + " {\n")
-	if strings.Compare(proxy.SslEnabled, `on`) == 0 || strings.Compare(proxy.Protocol, `https`) == 0 {
-		sb.WriteString(s.tlsLine(proxy))
+	if proxy.SslEnabled.IsOn() || proxy.Protocol == proxydata.SiteProtocolHTTPS {
+		tls, err := s.tlsLine(proxy, target)
+		if err != nil {
+			return ``, err
+		}
+		sb.WriteString(tls)
 	}
 	root := strings.TrimSpace(proxy.SiteDir)
 	if strings.Compare(root, ``) == 0 {
 		root = `/www/wwwroot/` + proxy.Name
 	}
-	fmt.Fprintf(&sb, "\troot * %s\n", quoteCaddyToken(root))
+	siteRoot, err := target.SiteRoot(root)
+	if err != nil {
+		return ``, err
+	}
+	fmt.Fprintf(&sb, "\troot * %s\n", quoteCaddyToken(siteRoot))
 	// 默认文档：file_server 原生按 index.html/index.htm 顺序查找；
 	// 面板自定义默认文档（逗号分隔）转换为 try_files 保证顺序。
 	if idx := strings.TrimSpace(proxy.IndexFiles); strings.Compare(idx, ``) != 0 {
@@ -75,7 +87,7 @@ func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy) string {
 	sb.WriteString("\tfile_server\n")
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
 	sb.WriteString("}\n")
-	return sb.String()
+	return sb.String(), nil
 }
 
 // renderLayer4 渲染四层代理（TCP/UDP）。
@@ -96,9 +108,9 @@ func (s *ConfigSyncService) renderLayer4(proxy *proxydata.ReverseProxy) string {
 	if strings.Compare(target, ``) == 0 {
 		target = `127.0.0.1:1`
 	}
-	proto := strings.TrimSpace(proxy.ProxyProtocol)
-	if strings.Compare(proto, ``) == 0 {
-		proto = `tcp`
+	proto := proxy.ProxyProtocol
+	if len(proto) == 0 {
+		proto = enum.TCP
 	}
 	fmt.Fprintf(&sb, ":%d {\n", listen)
 	sb.WriteString("\tlayer4 {\n")
@@ -110,20 +122,32 @@ func (s *ConfigSyncService) renderLayer4(proxy *proxydata.ReverseProxy) string {
 	return sb.String()
 }
 
-// tlsLine 生成站点的 tls 指令行，三档优先级：
-//  1. 引用托管证书（ssl_cert_uuid）：把证书链与私钥写成文件后引用文件路径
-//     （避免把多行 PEM 塞进 Caddyfile，也便于 Caddy 热加载）；
-//  2. 未引用托管证书但已启用 SSL：走 Caddy 内置 CA 自签（tls internal）；
-//  3. 其余情况不输出 tls。
-func (s *ConfigSyncService) tlsLine(proxy *proxydata.ReverseProxy) string {
+// tlsLine 生成站点的 tls 指令行，优先级：
+//  1. Caddy 自动签发（ssl_auto=on）：不输出 tls 指令，由 Caddy 按站点域名自动
+//     申请并续期公网证书（ACME），站点块以域名地址即自动启用 HTTPS；
+//  2. 引用托管证书（ssl_cert_uuid）：把证书链与私钥写成文件后引用文件路径
+//     （避免把多行 PEM 塞进 Caddyfile，也便于 Caddy 热加载）；docker 目标
+//     把证书宿主机路径换算为容器内逻辑路径，未挂载时返回错误拦截建站；
+//  3. 未引用托管证书但已启用 SSL：走 Caddy 内置 CA 自签（tls internal）；
+//  4. 其余情况不输出 tls。
+func (s *ConfigSyncService) tlsLine(proxy *proxydata.ReverseProxy, target RenderTarget) (string, error) {
+	if proxy.SslAuto.IsOn() {
+		return ``, nil
+	}
 	if strings.Compare(proxy.SslCertUuid, ``) != 0 {
 		certFile, keyFile, err := sslsvc.WriteSiteFiles(proxy.SslCertUuid)
 		if err != nil {
-			logger.Error(`引用证书不可用，回退 Caddy 内置自签`,
-				zap.String(`proxy_uuid`, proxy.Uuid), zap.String(`cert_uuid`, proxy.SslCertUuid), zap.Error(err))
-			return "\ttls internal\n"
+			return ``, fmt.Errorf(`引用证书不可用: %w`, err)
 		}
-		return fmt.Sprintf("\ttls %s %s\n", quoteCaddyToken(certFile), quoteCaddyToken(keyFile))
+		certLogical, err := target.CertPath(certFile)
+		if err != nil {
+			return ``, err
+		}
+		keyLogical, err := target.CertPath(keyFile)
+		if err != nil {
+			return ``, err
+		}
+		return fmt.Sprintf("\ttls %s %s\n", quoteCaddyToken(certLogical), quoteCaddyToken(keyLogical)), nil
 	}
-	return "\ttls internal\n"
+	return "\ttls internal\n", nil
 }

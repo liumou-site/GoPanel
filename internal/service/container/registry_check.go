@@ -163,7 +163,7 @@ func (s *Service) registryProbePassword(id uint, in *RegistryInput) (string, err
 }
 
 // checkRegistryAuth 认证仓库的登录检测；网络不可达时不调用 daemon /auth。
-func (s *Service) checkRegistryAuth(m *registrydata.Registry, networkStatus string, endpoints []string) (string, string) {
+func (s *Service) checkRegistryAuth(m *registrydata.Registry, networkStatus registrydata.CheckStatus, endpoints []string) (registrydata.CheckStatus, string) {
 	if !m.Auth {
 		return registryAuthResults(registryAuthResultsParams{
 			auth: false, endpoints: endpoints, networkStatus: networkStatus,
@@ -186,19 +186,19 @@ type registryAuthResultsParams struct {
 	auth          bool
 	username      string
 	endpoints     []string
-	networkStatus string
+	networkStatus registrydata.CheckStatus
 	login         func(string) string
 }
 
 // registryAuthResults 汇总各引擎的登录校验：全部通过才算成功，失败信息逐条列出。
-func registryAuthResults(in registryAuthResultsParams) (string, string) {
+func registryAuthResults(in registryAuthResultsParams) (registrydata.CheckStatus, string) {
 	if !in.auth {
 		return registrydata.StatusNotRequired, `匿名仓库，无需登录`
 	}
 	if strings.Compare(strings.TrimSpace(in.username), ``) == 0 {
 		return registrydata.StatusFail, `仓库用户名缺失，请重新编辑保存`
 	}
-	if strings.Compare(in.networkStatus, registrydata.StatusSuccess) != 0 {
+	if in.networkStatus != registrydata.StatusSuccess {
 		return registrydata.StatusFail, `网络访问失败，未执行登录认证`
 	}
 	if len(in.endpoints) == 0 {
@@ -240,8 +240,8 @@ func (s *Service) CheckAllRegistries() (int, int) {
 	for _, m := range rows {
 		item, err := s.CheckRegistry(m.Id)
 		if err != nil || item == nil ||
-			strings.Compare(item.NetworkStatus, registrydata.StatusSuccess) != 0 ||
-			(strings.Compare(item.AuthStatus, registrydata.StatusSuccess) != 0 && strings.Compare(item.AuthStatus, registrydata.StatusNotRequired) != 0) {
+			item.NetworkStatus != registrydata.StatusSuccess ||
+			(item.AuthStatus != registrydata.StatusSuccess && item.AuthStatus != registrydata.StatusNotRequired) {
 			fail++
 			continue
 		}
@@ -273,10 +273,10 @@ func (s *Service) registryLoginCredentialsAt(endpoint, url, username, password s
 }
 
 // probeRegistryNetwork 探测仓库 /v2/ 端点，返回访问状态与说明。
-func probeRegistryNetwork(protocol, url string) (string, string) {
+func probeRegistryNetwork(protocol registrydata.Protocol, url string) (registrydata.CheckStatus, string) {
 	// 经 httpx 走面板「代理地址」设置（registry 可能为境外仓库）
 	httpClient := httpx.Client(registryPingTimeout)
-	resp, err := httpClient.Get(protocol + `://` + url + `/v2/`)
+	resp, err := httpClient.Get(string(protocol) + `://` + url + `/v2/`)
 	if err != nil || resp == nil {
 		return registrydata.StatusFail, fmt.Sprintf(`探测失败（%s）: %v`, url, err)
 	}

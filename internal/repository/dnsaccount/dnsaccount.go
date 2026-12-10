@@ -168,8 +168,8 @@ func buildDNSAccountQuery(db *gorm.DB, query *dnsaccountdata.QueryRequest) *gorm
 	if query.Provider != nil && strings.Compare(*query.Provider, ``) != 0 {
 		tx = tx.Where(`provider = ?`, *query.Provider)
 	}
-	if query.Enabled != nil && strings.Compare(*query.Enabled, ``) != 0 {
-		tx = tx.Where(`enabled = ?`, *query.Enabled)
+	if query.Enabled != nil && query.Enabled.Valid() {
+		tx = tx.Where(`enabled = ?`, string(*query.Enabled))
 	}
 	if query.ConnStatus != nil && strings.Compare(*query.ConnStatus, ``) != 0 {
 		tx = tx.Where(`conn_status = ?`, *query.ConnStatus)

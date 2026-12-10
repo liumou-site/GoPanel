@@ -32,11 +32,6 @@ func New() (*Service, error) {
 	if _, err := r.EnsureAdminRole(); err != nil {
 		return nil, fmt.Errorf(`初始化内置管理员角色失败: %w`, err)
 	}
-	// 升级存量库：没有 auth_user_role 记录的账号补 admin，避免升级后全部 403。
-	// 新增账号必须显式绑定角色；安装向导创建的首个账号在 CreateFounder 内绑定。
-	if _, err := r.AssignUnassignedUsersToAdmin(); err != nil {
-		return nil, fmt.Errorf(`补齐存量用户角色失败: %w`, err)
-	}
 	e, err := auth.NewEnforcer(nil)
 	if err != nil {
 		return nil, err

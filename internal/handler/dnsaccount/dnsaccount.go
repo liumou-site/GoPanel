@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 
 	"github.com/gin-gonic/gin"
 
@@ -63,7 +64,7 @@ func (h *Handler) Index(c *gin.Context) {
 	if provider := c.Query("provider"); strings.Compare(provider, ``) != 0 {
 		query.Provider = &provider
 	}
-	if enabled := c.Query("enabled"); strings.Compare(enabled, ``) != 0 {
+	if enabled := enum.Switch(c.Query("enabled")); enabled.Valid() {
 		query.Enabled = &enabled
 	}
 	rows, total, err := h.svc.List(query)

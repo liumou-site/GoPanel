@@ -20,6 +20,7 @@ import (
 	"time"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
@@ -46,15 +47,15 @@ func validateCAChannel(ca, accountUUID string) error {
 
 // ACMEInput 云平台签发入参
 type ACMEInput struct {
-	Name           string   `json:"name"`             // 证书名称
-	Domains        []string `json:"domains"`          // 域名列表
-	CA             string   `json:"ca"`               // 使用的 CA 标识
-	CAEndpoint     string   `json:"ca_endpoint"`      // CA API 端点
-	DNSAccountUuid string   `json:"dns_account_uuid"` // DNS 解析账号 UUID
-	Email          string   `json:"acme_email"`       // ACME 注册邮箱
-	KeyType        string   `json:"key_type"`         // 密钥类型
-	AutoRenew      string   `json:"auto_renew"`       // 自动续签开关
-	Remark         string   `json:"remark"`           // 备注
+	Name           string      `json:"name"`             // 证书名称
+	Domains        []string    `json:"domains"`          // 域名列表
+	CA             string      `json:"ca"`               // 使用的 CA 标识
+	CAEndpoint     string      `json:"ca_endpoint"`      // CA API 端点
+	DNSAccountUuid string      `json:"dns_account_uuid"` // DNS 解析账号 UUID
+	Email          string      `json:"acme_email"`       // ACME 注册邮箱
+	KeyType        string      `json:"key_type"`         // 密钥类型
+	AutoRenew      enum.Switch `json:"auto_renew"`       // 自动续签开关
+	Remark         string      `json:"remark"`           // 备注
 }
 
 // 业务错误哨兵

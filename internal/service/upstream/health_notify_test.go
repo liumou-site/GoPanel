@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 )
 
@@ -13,31 +14,31 @@ const (
 )
 
 // 构造检测前的落库状态
-func preUp(online string, lastCheckAt uint) *upstreamdata.Upstream {
+func preUp(online enum.Online, lastCheckAt uint) *upstreamdata.Upstream {
 	return &upstreamdata.Upstream{Id: 1, Name: `web`, Protocol: `http`, Online: online, LastCheckAt: lastCheckAt}
 }
 
-func preNode(nodeUuid string, online string, lastCheckAt uint) *upstreamdata.Node {
-	return &upstreamdata.Node{Uuid: nodeUuid, Name: `node`, Address: `127.0.0.1`, Port: 80, Status: `enabled`, Online: online, LastCheckAt: lastCheckAt}
+func preNode(nodeUuid string, online enum.Online, lastCheckAt uint) *upstreamdata.Node {
+	return &upstreamdata.Node{Uuid: nodeUuid, Name: `node`, Address: `127.0.0.1`, Port: 80, Status: enum.Enabled, Online: online, LastCheckAt: lastCheckAt}
 }
 
-func checkNode(nodeUuid string, online, errMsg string) NodeCheckResult {
+func checkNode(nodeUuid string, online enum.Online, errMsg string) NodeCheckResult {
 	return NodeCheckResult{NodeUuid: nodeUuid, Name: `node`, Dial: `127.0.0.1`, Online: online, Error: errMsg}
 }
 
 // TestBuildUpstreamAlert 通知策略：状态变化才发、首次检测建基线、组级优先于节点级
 func TestBuildUpstreamAlert(t *testing.T) {
 	// 首次检测（从未检测过）：只建基线不发通知
-	first := buildUpstreamAlert(preUp(`off`, 0), &UpstreamCheckResult{Online: `off`},
-		[]*upstreamdata.Node{preNode(node1Uuid, `off`, 0)})
+	first := buildUpstreamAlert(preUp(enum.OnlineOff, 0), &UpstreamCheckResult{Online: enum.OnlineOff},
+		[]*upstreamdata.Node{preNode(node1Uuid, enum.OnlineOff, 0)})
 	if first.ok {
 		t.Errorf("首次检测应只建立基线不发通知: %+v", first)
 	}
 
 	// 组整体 在线→离线：error 级
-	groupOff := buildUpstreamAlert(preUp(`on`, 1000),
-		&UpstreamCheckResult{Online: `off`, Nodes: []NodeCheckResult{checkNode(node1Uuid, `off`, `connection refused`)}},
-		[]*upstreamdata.Node{preNode(node1Uuid, `on`, 1000)})
+	groupOff := buildUpstreamAlert(preUp(enum.OnlineOn, 1000),
+		&UpstreamCheckResult{Online: enum.OnlineOff, Nodes: []NodeCheckResult{checkNode(node1Uuid, enum.OnlineOff, `connection refused`)}},
+		[]*upstreamdata.Node{preNode(node1Uuid, enum.OnlineOn, 1000)})
 	if !groupOff.ok || strings.Compare(groupOff.level, `error`) != 0 || !strings.Contains(groupOff.title, `上游离线`) {
 		t.Errorf("组整体离线应为 error 通知: %+v", groupOff)
 	}

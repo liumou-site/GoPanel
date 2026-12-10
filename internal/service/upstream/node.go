@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -127,7 +128,7 @@ func (s *Service) EnsureNode(p *upstreamdata.EnsureNodeParams) (string, bool, er
 	}
 	in := &upstreamdata.NodeInput{
 		Name: p.Name, Address: p.Address, Port: p.Port,
-		AppIdent: p.AppIdent, Remark: p.Remark, Status: p.Status,
+		AppIdent: p.AppIdent, Remark: p.Remark, Status: enum.Status(p.Status),
 	}
 	uuid, err := s.NodeCreate(in)
 	if err != nil {

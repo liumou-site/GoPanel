@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -108,11 +109,11 @@ func TestUpstreamNode(t *testing.T) {
 		t.Fatalf("绑定内容不匹配: %+v", grouped[u.Uuid][0])
 	}
 
-	if err := nodes.UpdateStatus(n.Uuid, "Y", 1); err != nil {
+	if err := nodes.UpdateStatus(n.Uuid, enum.Online("Y"), 1); err != nil {
 		t.Fatalf("更新状态失败: %v", err)
 	}
 	got, err := nodes.GetBy(&upstreamdata.NodeQueryRequest{Uuid: n.Uuid})
-	if err != nil || strings.Compare(got.Online, "Y") != 0 {
+	if err != nil || got.Online != enum.Online("Y") {
 		t.Fatalf("状态未更新: online=%s err=%v", got.Online, err)
 	}
 

@@ -29,7 +29,7 @@ func (t *Target) HostToLogical(hostPath string) string {
 	if strings.Compare(hostPath, ``) == 0 {
 		return ``
 	}
-	if strings.Compare(t.RunMode, servicemgrdata.ModeDocker) != 0 {
+	if t.RunMode != servicemgrdata.ModeDocker {
 		return hostPath
 	}
 	return hostToLogical(t.Mounts, hostPath)

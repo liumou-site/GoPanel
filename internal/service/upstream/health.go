@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -49,19 +50,19 @@ const (
 
 // NodeCheckResult 单节点检测结果（Online 为空表示未探测、保留原状态）。
 type NodeCheckResult struct {
-	NodeUuid string `json:"node_uuid"`       // 节点UUID
-	Name     string `json:"name"`            // 节点名称
-	Dial     string `json:"dial"`            // 探测地址
-	Online   string `json:"online"`          // on/off（空=跳过未探测）
-	Latency  int    `json:"latency"`         // 耗时（毫秒，失败为 0）
-	Error    string `json:"error,omitempty"` // 失败/跳过原因
+	NodeUuid string      `json:"node_uuid"`       // 节点UUID
+	Name     string      `json:"name"`            // 节点名称
+	Dial     string      `json:"dial"`            // 探测地址
+	Online   enum.Online `json:"online"`          // on/off（空=跳过未探测）
+	Latency  int         `json:"latency"`         // 耗时（毫秒，失败为 0）
+	Error    string      `json:"error,omitempty"` // 失败/跳过原因
 }
 
 // UpstreamCheckResult 单上游检测结果。
 type UpstreamCheckResult struct {
 	UpstreamUuid string            `json:"upstream_uuid"` // 上游UUID
 	Name         string            `json:"name"`          // 上游名称
-	Online       string            `json:"online"`        // 整体在线状态（on/off）
+	Online       enum.Online       `json:"online"`        // 整体在线状态
 	Nodes        []NodeCheckResult `json:"nodes"`         // 逐节点结果
 }
 
@@ -87,7 +88,7 @@ func probeNode(up *upstreamdata.Upstream, node *upstreamdata.Node) NodeCheckResu
 	}
 	timeout := probeTimeout(up.FailTimeout)
 	if strings.EqualFold(up.Protocol, `http`) || strings.EqualFold(up.Protocol, `https`) {
-		if strings.EqualFold(up.HealthCheck, `on`) {
+		if up.HealthCheck.IsOn() {
 			return probeHTTP(up, dial, timeout, result)
 		}
 	}
@@ -98,7 +99,7 @@ func probeNode(up *upstreamdata.Upstream, node *upstreamdata.Node) NodeCheckResu
 		return result
 	}
 	_ = conn.Close()
-	result.Online = `on`
+	result.Online = enum.OnlineOn
 	result.Latency = int(time.Since(start).Milliseconds())
 	return result
 }
@@ -141,7 +142,7 @@ func probeHTTP(up *upstreamdata.Upstream, dial string, timeout time.Duration, re
 		result.Error = `HTTP ` + strconv.Itoa(resp.StatusCode)
 		return result
 	}
-	result.Online = `on`
+	result.Online = enum.OnlineOn
 	result.Latency = int(time.Since(start).Milliseconds())
 	return result
 }
@@ -193,7 +194,7 @@ func (s *Service) CheckNode(uuid string) (*NodeCheckResult, error) {
 	}
 	probe := &upstreamdata.Upstream{Protocol: `http`, FailTimeout: defaultFailTimeout}
 	result := probeNode(probe, node)
-	if strings.Compare(result.Online, ``) != 0 {
+	if len(result.Online) != 0 {
 		_ = s.node.UpdateStatus(node.Uuid, result.Online, util.ToUint(time.Now().Unix()))
 	}
 	return &result, nil
@@ -215,7 +216,7 @@ func (s *Service) enabledNodes(upstreamUuid string) ([]*upstreamdata.Node, error
 	}
 	nodes := make([]*upstreamdata.Node, 0, len(nodeUuids))
 	for _, b := range bindMap[upstreamUuid] {
-		if node, ok := nodeMap[b.NodeUuid]; ok && strings.EqualFold(node.Status, `enabled`) {
+		if node, ok := nodeMap[b.NodeUuid]; ok && node.Status.IsEnabled() {
 			nodes = append(nodes, node)
 		}
 	}
@@ -229,21 +230,21 @@ func (s *Service) checkUpstreamNodes(up *upstreamdata.Upstream, nodes []*upstrea
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	for _, node := range nodes {
-		if !strings.EqualFold(node.Status, `enabled`) {
+		if !node.Status.IsEnabled() {
 			continue // 禁用节点不参与转发，也不参与探测与聚合
 		}
 		wg.Add(1)
 		go func(node *upstreamdata.Node) {
 			defer wg.Done()
 			check := probeNode(up, node)
-			if strings.Compare(check.Online, ``) != 0 {
+			if len(check.Online) != 0 {
 				_ = s.node.UpdateStatus(node.Uuid, check.Online, now)
 			}
 			mu.Lock()
 			defer mu.Unlock()
 			result.Nodes = append(result.Nodes, check)
-			if strings.EqualFold(check.Online, `on`) {
-				result.Online = `on`
+			if check.Online == enum.OnlineOn {
+				result.Online = enum.OnlineOn
 			}
 		}(node)
 	}
@@ -278,7 +279,7 @@ func (s *Service) CheckAll() (*HealthSummary, error) {
 			check := s.checkUpstreamNodes(up, nodes)
 			mu.Lock()
 			defer mu.Unlock()
-			if strings.EqualFold(check.Online, `on`) {
+			if check.Online == enum.OnlineOn {
 				summary.Online++
 			} else {
 				summary.Offline++

@@ -32,7 +32,7 @@ func ApplySite(proxy *proxydata.ReverseProxy, targetKey string) (*proxyserverdat
 			return nil, err
 		}
 	}
-	files, err := configsync.ConfigSyncSvc.RenderForTarget(proxy, renderTargetOf(target))
+	files, err := configsync.ConfigSyncSvc.RenderForTarget(proxy, RenderTargetOf(target))
 	if err != nil {
 		return nil, fmt.Errorf(`生成站点配置失败: %w`, err)
 	}
@@ -82,7 +82,7 @@ func ApplyAll(targetKey string) (*proxyserverdata.ConfigApplyAllResult, error) {
 			Kind:    target.Kind,
 			RunMode: target.RunMode,
 		}
-		files, err := configsync.ConfigSyncSvc.RenderForTarget(proxy, renderTargetOf(target))
+		files, err := configsync.ConfigSyncSvc.RenderForTarget(proxy, RenderTargetOf(target))
 		if err != nil {
 			result.Failed++
 			result.Errors = append(result.Errors, proxy.Name+`: 渲染失败 `+err.Error())

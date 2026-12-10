@@ -62,13 +62,13 @@ func (s *Service) ExportRows() ([][]string, error) {
 				group = []string{
 					item.Name, item.Protocol,
 					strconv.Itoa(item.Weight), strconv.Itoa(item.MaxFails),
-					strconv.Itoa(item.FailTimeout), item.HealthCheck,
-					item.HealthPath, item.Status, item.Remark,
+					strconv.Itoa(item.FailTimeout), string(item.HealthCheck),
+					item.HealthPath, string(item.Status), item.Remark,
 				}
 			}
 			out = append(out, append(group,
 				node.Name, node.Address, strconv.Itoa(node.Port),
-				strconv.Itoa(node.Weight), node.Backup, node.Status,
+				strconv.Itoa(node.Weight), string(node.Backup), string(node.Status),
 			))
 		}
 		// 无节点的上游也导出一行（节点列留空），保证导出/导入行数守恒
@@ -76,8 +76,8 @@ func (s *Service) ExportRows() ([][]string, error) {
 			out = append(out, []string{
 				item.Name, item.Protocol,
 				strconv.Itoa(item.Weight), strconv.Itoa(item.MaxFails),
-				strconv.Itoa(item.FailTimeout), item.HealthCheck,
-				item.HealthPath, item.Status, item.Remark,
+				strconv.Itoa(item.FailTimeout), string(item.HealthCheck),
+				item.HealthPath, string(item.Status), item.Remark,
 				``, ``, ``, ``, ``, ``,
 			})
 		}

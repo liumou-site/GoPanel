@@ -8,10 +8,7 @@ import (
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 
-	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
-
-	"go.uber.org/zap"
 )
 
 // isNginxKind 服务类型是否为 nginx 系（nginx / openresty，配置语法一致，渲染共用）。
@@ -25,7 +22,7 @@ func isNginxKind(kind string) bool {
 
 // renderNginxReverseSite 渲染反向代理 / 子网站的 nginx 配置（upstream + server 块，
 // location 内联——通用格式）。dials 为空时回退本机端口监听，保证配置结构完整。
-func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) string {
+func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, error) {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 
@@ -48,7 +45,7 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	}
 	sb.WriteString("}\n\n")
 
-	ssl := strings.Compare(proxy.SslEnabled, `on`) == 0 || strings.Compare(proxy.Protocol, `https`) == 0
+	ssl := proxy.SslEnabled.IsOn() || proxy.Protocol == proxydata.SiteProtocolHTTPS
 	sb.WriteString("server {\n")
 	if ssl {
 		fmt.Fprintf(&sb, "\tlisten %d ssl;\n", port)
@@ -70,36 +67,47 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	sb.WriteString("\t\tproxy_set_header X-Real-IP $remote_addr;\n")
 	sb.WriteString("\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n")
 	sb.WriteString("\t}\n")
-	sb.WriteString(renderNginxSSLLines(proxy, ssl))
+	sslLines, err := renderNginxSSLLines(proxy, ssl, target)
+	if err != nil {
+		return ``, err
+	}
+	sb.WriteString(sslLines)
 	sb.WriteString(s.renderNginxAuthLines(target.Kind, proxy, "\t"))
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
 	sb.WriteString(s.renderWafServerLines(proxy.Uuid, "\t"))
 	sb.WriteString("}\n")
-	return sb.String()
+	return sb.String(), nil
 }
 
 // renderNginxSSLLines 渲染 SSL 证书指令。
 // 引用托管证书（ssl_cert_uuid）时写出真实的 ssl_certificate / ssl_certificate_key
 // 文件路径（与 Caddy 渲染的 tlsLine 同源，文件由 ssl 服务幂等写出）；
+// docker 目标把证书宿主机路径换算为容器内逻辑路径，未挂载时返回错误拦截建站；
 // 未引用证书但启用 SSL 时输出注释占位，提示用户替换实际路径。
-func renderNginxSSLLines(proxy *proxydata.ReverseProxy, ssl bool) string {
+func renderNginxSSLLines(proxy *proxydata.ReverseProxy, ssl bool, target RenderTarget) (string, error) {
 	if !ssl {
-		return ``
+		return ``, nil
 	}
 	if strings.Compare(proxy.SslCertUuid, ``) != 0 {
 		certFile, keyFile, err := sslsvc.WriteSiteFiles(proxy.SslCertUuid)
 		if err != nil {
-			logger.Error(`引用证书不可用，输出注释占位`,
-				zap.String(`proxy_uuid`, proxy.Uuid), zap.String(`cert_uuid`, proxy.SslCertUuid), zap.Error(err))
-		} else {
-			return fmt.Sprintf("\tssl_certificate     %s;\n\tssl_certificate_key %s;\n",
-				quoteNginxToken(certFile), quoteNginxToken(keyFile))
+			return ``, fmt.Errorf(`引用证书不可用: %w`, err)
 		}
+		certLogical, err := target.CertPath(certFile)
+		if err != nil {
+			return ``, err
+		}
+		keyLogical, err := target.CertPath(keyFile)
+		if err != nil {
+			return ``, err
+		}
+		return fmt.Sprintf("\tssl_certificate     %s;\n\tssl_certificate_key %s;\n",
+			quoteNginxToken(certLogical), quoteNginxToken(keyLogical)), nil
 	}
 	name := safeFileName(proxy.Name)
 	return "\t# 请替换为实际证书路径（面板托管的证书文件）\n" +
 		"\t# ssl_certificate     /etc/nginx/ssl/" + name + ".pem;\n" +
-		"\t# ssl_certificate_key /etc/nginx/ssl/" + name + ".key;\n"
+		"\t# ssl_certificate_key /etc/nginx/ssl/" + name + ".key;\n", nil
 }
 
 // quoteNginxToken nginx 配置值转义（含空格或特殊字符时加引号）。
@@ -127,7 +135,8 @@ func safeConfigValue(v string) string {
 }
 
 // renderNginxStaticSite 渲染静态网站的 nginx server 块（root + index）。
-func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy, target RenderTarget) string {
+// docker 目标的 root 写容器内逻辑路径，与 Caddy 静态站保持同口径。
+func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy, target RenderTarget) (string, error) {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 
@@ -135,7 +144,7 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 	if port <= 0 {
 		port = 80
 	}
-	ssl := strings.Compare(proxy.SslEnabled, `on`) == 0 || strings.Compare(proxy.Protocol, `https`) == 0
+	ssl := proxy.SslEnabled.IsOn() || proxy.Protocol == proxydata.SiteProtocolHTTPS
 	sb.WriteString("server {\n")
 	if ssl {
 		fmt.Fprintf(&sb, "\tlisten %d ssl;\n", port)
@@ -151,7 +160,11 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 	if strings.Compare(root, ``) == 0 {
 		root = `/www/wwwroot/` + safeFileName(proxy.Name)
 	}
-	fmt.Fprintf(&sb, "\troot %s;\n", root)
+	siteRoot, err := target.SiteRoot(root)
+	if err != nil {
+		return ``, err
+	}
+	fmt.Fprintf(&sb, "\troot %s;\n", safeConfigValue(siteRoot))
 	if idx := safeConfigValue(strings.TrimSpace(proxy.IndexFiles)); strings.Compare(idx, ``) != 0 {
 		fields := strings.FieldsFunc(idx, func(r rune) bool { return r == ',' || r == ' ' })
 		ordered := make([]string, 0, len(fields))
@@ -164,12 +177,16 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 			fmt.Fprintf(&sb, "\tindex %s;\n", strings.Join(ordered, ` `))
 		}
 	}
-	sb.WriteString(renderNginxSSLLines(proxy, ssl))
+	sslLines, err := renderNginxSSLLines(proxy, ssl, target)
+	if err != nil {
+		return ``, err
+	}
+	sb.WriteString(sslLines)
 	sb.WriteString(s.renderNginxAuthLines(target.Kind, proxy, "\t"))
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
 	sb.WriteString(s.renderWafServerLines(proxy.Uuid, "\t"))
 	sb.WriteString("}\n")
-	return sb.String()
+	return sb.String(), nil
 }
 
 // renderNginxStream 渲染 nginx stream 块（TCP/UDP 四层代理）。
@@ -185,9 +202,9 @@ func (s *ConfigSyncService) renderNginxStream(proxy *proxydata.ReverseProxy) str
 	sb.WriteString("stream {\n")
 	sb.WriteString("\tserver {\n")
 	if proxy.ListenPort > 0 {
-		fmt.Fprintf(&sb, "\t\tlisten %d %s;\n", proxy.ListenPort, safeConfigValue(proxy.ProxyProtocol))
+		fmt.Fprintf(&sb, "\t\tlisten %d %s;\n", proxy.ListenPort, safeConfigValue(string(proxy.ProxyProtocol)))
 	} else {
-		fmt.Fprintf(&sb, "\t\tlisten 1 %s;\n", safeConfigValue(proxy.ProxyProtocol))
+		fmt.Fprintf(&sb, "\t\tlisten 1 %s;\n", safeConfigValue(string(proxy.ProxyProtocol)))
 	}
 	fmt.Fprintf(&sb, "\t\tproxy_pass %s;\n", target)
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t\t"))

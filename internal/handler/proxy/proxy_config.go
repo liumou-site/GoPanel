@@ -3,6 +3,7 @@ package proxy
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -11,16 +12,51 @@ import (
 	proxyserverdata "cnb.cool/liumou178/GoPanel/internal/model/proxyserver"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
+	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 )
+
+// previewRenderTarget 构造预览用的渲染目标：deploy_target 可用且引擎与请求的
+// 预览类型一致时按真实目标渲染（含 docker 路径映射）；否则退化为通用格式预览。
+func previewRenderTarget(kind, deployTarget string) configsync.RenderTarget {
+	target := websvcsrv.ResolveTarget(strings.TrimSpace(deployTarget))
+	if target == nil || !target.Installed || !sameRenderKind(kind, target.Kind) {
+		return configsync.NewRenderTarget(kind)
+	}
+	return websvcsrv.RenderTargetOf(target)
+}
+
+// sameRenderKind nginx 与 openresty 共用配置格式，空类型按历史默认 caddy。
+func sameRenderKind(kind, targetKind string) bool {
+	normalize := func(v string) string {
+		v = strings.ToLower(strings.TrimSpace(v))
+		if strings.Compare(v, ``) == 0 {
+			return `caddy`
+		}
+		if strings.Compare(v, `openresty`) == 0 {
+			return `nginx`
+		}
+		return v
+	}
+	return strings.Compare(normalize(kind), normalize(targetKind)) == 0
+}
+
+// renderPreviewContent 取渲染产物中的主配置文件内容（1Panel 布局片段在前）。
+func renderPreviewContent(files []configsync.SiteFile, fallback string) string {
+	if len(files) == 0 {
+		return fallback
+	}
+	return files[len(files)-1].Content
+}
 
 // PreviewConfig 按类型渲染网站配置（nginx / caddy），用于预览与导出。
 //
 // @Summary 网站配置预览
-// @Description 按指定服务类型渲染单个网站的配置内容（不落盘）
+// @Description 按指定服务类型渲染单个网站的配置内容（不落盘）；带 deploy_target 时按真实目标渲染
 // @Tags proxy
 // @Produce json
 // @Param id path int true "代理ID"
-// @Param type query string false "服务类型：nginx / caddy（默认 caddy）"
+// @Param type query string false "服务类型：nginx / openresty / caddy（默认 caddy）"
+// @Param deploy_target query string false "部署目标键（来自 /proxy/targets；提供时按真实目标渲染）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /proxy/{id}/config [get]
 func (h *Handler) PreviewConfig(c *gin.Context) {
@@ -38,12 +74,17 @@ func (h *Handler) PreviewConfig(c *gin.Context) {
 		return
 	}
 	kind := c.Query("type")
-	content, err := configsync.ConfigSyncSvc.RenderFor(m, kind)
+	deployTarget := c.Query("deploy_target")
+	if strings.TrimSpace(deployTarget) == `` {
+		deployTarget = m.DeployTarget
+	}
+	files, err := configsync.ConfigSyncSvc.RenderForTarget(m, previewRenderTarget(kind, deployTarget))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "生成网站配置失败")
 		return
 	}
+	content := renderPreviewContent(files, ``)
 	response.OK(c, proxyserverdata.ConfigPreviewResult{
 		Content:  content,
 		Type:     configSyncTypeOf(kind),
@@ -55,11 +96,12 @@ func (h *Handler) PreviewConfig(c *gin.Context) {
 // 站点经 upstream_uuid 直挂单个上游组）。
 //
 // @Summary 网站配置预览（表单）
-// @Description 按指定服务类型渲染未落库的站点配置，用于新增/编辑表单的预览步骤
+// @Description 按指定服务类型渲染未落库的站点配置；带 deploy_target 时按真实目标渲染
 // @Tags proxy
 // @Accept json
 // @Produce json
-// @Param type query string false "服务类型：nginx / caddy（默认 caddy）"
+// @Param type query string false "服务类型：nginx / openresty / caddy（默认 caddy）"
+// @Param deploy_target query string false "部署目标键（来自 /proxy/targets；提供时按真实目标渲染）"
 // @Param body body proxy.payload true "站点字段（含 upstream_uuid）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /proxy/preview [post]
@@ -72,12 +114,13 @@ func (h *Handler) Preview(c *gin.Context) {
 	}
 	p.ApplyDefaults()
 	kind := c.Query("type")
-	content, err := configsync.ConfigSyncSvc.RenderPreview(&p.ReverseProxy, kind)
+	files, err := configsync.ConfigSyncSvc.RenderForTarget(&p.ReverseProxy, previewRenderTarget(kind, c.Query("deploy_target")))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "生成网站配置失败")
 		return
 	}
+	content := renderPreviewContent(files, ``)
 	response.OK(c, proxyserverdata.ConfigPreviewResult{
 		Content:  content,
 		Type:     configSyncTypeOf(kind),

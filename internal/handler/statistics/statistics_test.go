@@ -78,8 +78,10 @@ func TestIPLimiterFixedWindow(t *testing.T) {
 // 窗口起点按 Unix 秒截断（见 limitWindow.start），窗口取 1.1s 保证跨秒。
 func TestIPLimiterWindowRoll(t *testing.T) {
 	lim := newIPLimiter(2, 1100*time.Millisecond)
-	if !lim.allow(`10.0.0.1`) || !lim.allow(`10.0.0.1`) {
-		t.Fatal("窗口内前两次应放行")
+	for i := 0; i < 2; i++ {
+		if !lim.allow(`10.0.0.1`) {
+			t.Fatalf("窗口内第 %d 次应放行", i+1)
+		}
 	}
 	if lim.allow(`10.0.0.1`) {
 		t.Fatal("窗口内第三次应拒绝")

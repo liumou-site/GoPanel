@@ -96,6 +96,45 @@ func defaultTargetKey() string {
 	return firstInstalled
 }
 
+// siteApplyFailed 把落盘失败转成带业务码的阶段化错误：用户只看到「哪个目标、
+// 哪个阶段失败」，底层引擎原文仍挂在错误链上，由 handler 按 request_id 写日志。
+func siteApplyFailed(message, targetKey string, err error) error {
+	summary := strings.TrimSpace(err.Error())
+	if idx := strings.Index(summary, `: `); idx > 0 {
+		summary = summary[:idx]
+	}
+	summary = strings.ReplaceAll(summary, "\n", ` `)
+	runes := []rune(summary)
+	if len(runes) > 120 {
+		summary = string(runes[:120]) + `…`
+	}
+	return berrors.Wrap(berrors.CodeSiteApplyFailed,
+		fmt.Sprintf(`%s（目标 %s）：%s`, message, targetKey, summary), err)
+}
+
+// checkSitePrerequisites 落库前的目标与站点资源前置校验，保证建站阶段失败时
+// 数据库和磁盘都不会留下半成品。
+func (s *Service) checkSitePrerequisites(m *proxydata.ReverseProxy, targetKey string) error {
+	if err := checkSiteTarget(targetKey); err != nil {
+		return err
+	}
+	if m.Type == proxydata.SiteTypeStatic {
+		if err := checkStaticSiteRoot(targetKey, m.SiteDir); err != nil {
+			return err
+		}
+	}
+	if err := checkSslAuto(m, targetKey); err != nil {
+		return err
+	}
+	// 自动签发不引用面板证书，跳过证书挂载预检
+	if !m.SslAuto.IsOn() {
+		if err := checkCertMount(targetKey, m.SslCertUuid); err != nil {
+			return err
+		}
+	}
+	return s.checkUpstreamReachability(m, targetKey)
+}
+
 // Create 新增网站（反向代理/静态网站/子网站/TCP-UDP 代理）。
 // 反向代理/子网站经 upstream_uuid 至多绑定一个上游组（与 nginx proxy_pass
 // 单目标语义对齐，多后端由上游组内的节点绑定承载）；库与磁盘同步：创建成功后
@@ -129,7 +168,7 @@ func (s *Service) Create(m *proxydata.ReverseProxy) error {
 	// （回滚一出错就留下一个永远写不出配置的草稿）。测试环境（diskApply=false）
 	// 不写盘，也就没有目标可校验，跳过。
 	if diskApply {
-		if err := checkSiteTarget(targetKey); err != nil {
+		if err := s.checkSitePrerequisites(m, targetKey); err != nil {
 			return err
 		}
 	}
@@ -144,7 +183,7 @@ func (s *Service) Create(m *proxydata.ReverseProxy) error {
 		if derr := s.repo.TxDelete(m.Uuid); derr != nil {
 			logger.Warn(`回滚建站记录失败`, zap.String(`proxy_uuid`, m.Uuid), zap.Error(derr))
 		}
-		return fmt.Errorf(`站点配置写盘失败，已撤销建站: %w`, err)
+		return siteApplyFailed(`站点配置写盘失败，已撤销建站`, targetKey, err)
 	}
 	m.ConfFile = res.ConfFile
 	m.DeployTarget = res.Target
@@ -190,7 +229,7 @@ func (s *Service) Update(uuid string, m *proxydata.ReverseProxy) error {
 	// 目标不可用时先拦下再落库：编辑保存后才失败，用户改的东西就白填了。
 	// 判据与建站同源（checkSiteTarget），提示口径不会出现第二种。
 	if diskApply {
-		if err := checkSiteTarget(targetKey); err != nil {
+		if err := s.checkSitePrerequisites(m, targetKey); err != nil {
 			return err
 		}
 	}
@@ -207,7 +246,7 @@ func (s *Service) Update(uuid string, m *proxydata.ReverseProxy) error {
 	}
 	res, err := websvcsrv.ApplySite(m, targetKey)
 	if err != nil {
-		return fmt.Errorf(`站点配置已保存，但写盘失败: %w`, err)
+		return siteApplyFailed(`站点配置已保存，但写盘失败`, targetKey, err)
 	}
 	m.ConfFile = res.ConfFile
 	m.DeployTarget = res.Target

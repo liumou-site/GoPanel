@@ -12,11 +12,20 @@ const StoreSpecSchema = `gopanel.store/v1`
 
 // 应用类型：docker=容器编排（缺省）/ binary=二进制 + systemd 管理 /
 // package=系统原生安装包（.deb / .rpm）+ 包自带 systemd 单元管理
+//
+// 这三个取值贯穿 DB（store_app.type / store_install.type / store_app_tag.type）、
+// 接口入参与 app.toml 解析，统一以字符串存储；所有解析入口都经 ValidStoreType
+// 严格收口，未知取值直接报错，不做静默兜底。
 const (
 	StoreTypeDocker  = `docker`
 	StoreTypeBinary  = `binary`
 	StoreTypePackage = `package`
 )
+
+// ValidStoreType 校验应用类型取值。
+func ValidStoreType(t string) bool {
+	return t == StoreTypeDocker || t == StoreTypeBinary || t == StoreTypePackage
+}
 
 // StoreAppSpec 商店应用描述（TOML）—— 规范化后的字段。
 // 应用作者只需提供一份 app.toml，安装参数由 Options 声明，
@@ -27,8 +36,8 @@ type StoreAppSpec struct {
 	Name         string             // 应用展示名
 	Version      string             // 应用版本
 	Category     string             // 应用分类
-	Type         string             // 主应用类型：docker / binary / package（Types[0]，保持旧字段语义）
-	Types        []string           // 支持的全部应用类型（docker / binary / package；可同时声明多种）
+	Type         string             // 主应用类型：docker / binary / package（Types[0]）
+	Types        []string           // 支持的全部应用类型（可同时声明多种）
 	Icon         string             // 应用图标 URL
 	Website      string             // 应用官网（官方产品站，未声明为空；「访问官网」优先用它）
 	Homepage     string             // 应用主页（项目页 / 文档站）
@@ -136,7 +145,7 @@ func (s *StoreAppSpec) HasType(typ string) bool {
 }
 
 // resolveStoreInstallType 解析本次安装的部署类型：requested 为空取应用主类型
-// （兼容既有无类型参数的调用）；非空必须落在应用声明的类型范围内，否则报错。
+// （单类型应用无需前端传参）；非空必须落在应用声明的类型范围内，否则报错。
 func resolveStoreInstallType(spec *StoreAppSpec, requested string) (string, error) {
 	if strings.Compare(strings.TrimSpace(requested), ``) == 0 {
 		return spec.Type, nil

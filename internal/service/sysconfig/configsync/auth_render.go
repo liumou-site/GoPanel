@@ -123,7 +123,7 @@ func htpasswdLines(proxy *proxydata.ReverseProxy) []string {
 // 四层代理不适用 Basic Auth。返回实际写入的文件路径列表；
 // 未启用授权或无有效用户时返回空列表。
 func (s *ConfigSyncService) ExportSiteAuthFile(proxy *proxydata.ReverseProxy) ([]string, error) {
-	if !proxy.AuthEnabledOn() || strings.EqualFold(proxy.Type, proxydata.SiteTypeTCP) {
+	if !proxy.AuthEnabledOn() || proxy.Type == proxydata.SiteTypeTCP {
 		return nil, nil
 	}
 	lines := htpasswdLines(proxy)

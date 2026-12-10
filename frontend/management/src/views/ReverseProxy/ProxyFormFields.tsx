@@ -1,5 +1,5 @@
 /** 网站信息填写表单（自 ProxyForm.tsx 拆分）：按网站类型条件渲染 */
-import { Form, Input, InputNumber, Radio, Select, Switch } from "antd";
+import { Form, Input, InputNumber, Radio, Select } from "antd";
 import type { FormInstance } from "antd";
 import type { ProxyFormData } from "@/types/manager/network/request";
 import type { UpstreamItem } from "@/types/manager/network/response";
@@ -9,7 +9,8 @@ import ProxyDomainField from "./ProxyDomainField";
 import SiteTypeHelp from "@/views/ReverseProxy/SiteTypeHelp";
 import ProxyUpstreamBinder from "./ProxyUpstreamBinder";
 import ProxyAuthFields from "./ProxyAuthFields";
-import { webServerTargetLabel } from "./ServerMeta";
+import ProxySslFields from "./ProxySslFields";
+import { parseDeployTarget, webServerTargetLabel } from "./ServerMeta";
 
 /** 网站类型选项 */
 const TYPE_OPTIONS = [
@@ -18,24 +19,6 @@ const TYPE_OPTIONS = [
   { value: "sub_site", label: "子网站" },
   { value: "tcp_udp", label: "TCP/UDP 代理" },
 ];
-
-/** SSL 开关：后端 ssl_enabled 是 on/off 字符串，Switch 不能直接当 boolean 用 */
-function SSLEnabledSwitch({
-  value,
-  onChange,
-}: {
-  value?: string;
-  onChange?: (value: string) => void;
-}) {
-  return (
-    <Switch
-      checkedChildren="开启"
-      unCheckedChildren="关闭"
-      checked={value === "on"}
-      onChange={(checked) => onChange?.(checked ? "on" : "off")}
-    />
-  );
-}
 
 /**
  * 部署服务的可用性提示：后端在提交前会拦下「服务没跑 / 配置目录不可写」
@@ -85,7 +68,9 @@ export default function ProxyFormFields({
   targets,
   isEdit,
 }: ProxyFormFieldsProps) {
-  const sslEnabled = Form.useWatch("ssl_enabled", form) === "on";
+  const deployTarget = Form.useWatch("deploy_target", form);
+  const targetIsCaddy = parseDeployTarget(deployTarget || "").kind === "caddy";
+
   return (
     <Form form={form} layout="vertical">
       <Form.Item
@@ -226,29 +211,11 @@ export default function ProxyFormFields({
         </Form.Item>
       )}
       {isHttpSite && (
-        <>
-          <Form.Item label="启用 SSL" name="ssl_enabled">
-            <SSLEnabledSwitch />
-          </Form.Item>
-          {sslEnabled && (
-            <Form.Item
-              label="引用托管证书"
-              name="ssl_cert_uuid"
-              tooltip="在「SSL 证书」页签发自签证书后在此引用；不引用时 Caddy 使用内置 CA 自签（浏览器会提示不受信任）"
-            >
-              <Select
-                allowClear
-                placeholder="不引用（使用 Caddy 内置自签）"
-                options={certOptions.map((c) => ({
-                  value: c.uuid,
-                  label: `${c.name}（${(c.domains || []).join(", ")}）${
-                    c.expired ? " · 已过期" : ""
-                  }`,
-                }))}
-              />
-            </Form.Item>
-          )}
-        </>
+        <ProxySslFields
+          form={form}
+          certOptions={certOptions}
+          targetIsCaddy={targetIsCaddy}
+        />
       )}
       <Form.Item
         label="高级配置"

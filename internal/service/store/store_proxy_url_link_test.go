@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
+
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
@@ -102,14 +104,15 @@ func createLinkSite(t *testing.T, in linkSite) {
 	if err != nil {
 		t.Fatalf("取库失败: %v", err)
 	}
-	sslEnabled := `off`
+	sslEnabled := enum.Off
 	if in.ssl {
-		sslEnabled = `on`
+		sslEnabled = enum.On
 	}
 	row := &proxydata.ReverseProxy{
 		Uuid: in.uuid, Name: in.uuid, Type: proxydata.SiteTypeReverse, Domain: in.domain,
-		ListenPort: in.port, Path: `/`, UpstreamUuid: in.upstreamUUID, Status: `enabled`,
-		SslEnabled: sslEnabled, Protocol: `http`, LoadBalance: `round_robin`, AuthEnabled: `off`,
+		ListenPort: in.port, Path: `/`, UpstreamUuid: in.upstreamUUID, Status: enum.Enabled,
+		SslEnabled: sslEnabled, Protocol: proxydata.SiteProtocolHTTP,
+		LoadBalance: proxydata.LoadBalanceRoundRobin, AuthEnabled: enum.Off,
 	}
 	if err := db.Create(row).Error; err != nil {
 		t.Fatalf("创建站点失败: %v", err)

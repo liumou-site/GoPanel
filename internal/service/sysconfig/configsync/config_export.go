@@ -70,7 +70,7 @@ func (s *ConfigSyncService) ExportToLocal() (*configsyncdata.Result, error) {
 func (s *ConfigSyncService) exportProxy(dir string, proxy *proxydata.ReverseProxy) *exportResult {
 	fileName := safeFileName(proxy.Name) + `.caddyfile`
 	path := filepath.Join(dir, fileName)
-	content, err := s.renderProxy(proxy)
+	content, err := s.renderProxy(proxy, NewRenderTarget(`caddy`))
 	if err != nil {
 		logger.Warn(`生成代理配置失败`, zap.Uint(`id`, proxy.Id), zap.Error(err))
 		return &exportResult{FileName: fileName, Status: `error`, Error: err.Error()}

@@ -195,7 +195,7 @@ func attachStoreNetwork(entry any, name, staticIP string) any {
 		return buildStoreNetworkEntry(name, staticIP)
 	case []any:
 		// 短语法 `- app-net` 统一升级为长语法映射，避免同一服务混用两种写法；
-		// 旧版本生成过的“列表里套映射”也在这里归一化，compose 不接受那种形态。
+		// “列表里套映射”的形态也在这里归一化，compose 不接受那种形态。
 		return mergeStoreNetworkMap(storeNetworkListToMap(v), name, staticIP)
 	case map[string]any:
 		return mergeStoreNetworkMap(v, name, staticIP)

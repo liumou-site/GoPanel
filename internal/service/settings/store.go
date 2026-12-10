@@ -72,7 +72,7 @@ func loadStoreSettings() *settingsdata.StoreSettings {
 }
 
 // normalizeStoreSettings 收敛脏数据里的版本数量与 tag 取数优先方式
-// （旧版本 KV 没有 hub_tag_priority 字段，读到空值按默认走）。
+// （KV 里缺字段时 JSON 反序列化为空值，统一按默认值收敛）。
 func normalizeStoreSettings(cfg *settingsdata.StoreSettings) {
 	cfg.MaxVersionTags = settingsdata.NormalizeStoreMaxVersionTags(cfg.MaxVersionTags)
 	cfg.HubTagPriority = settingsdata.NormalizeStoreHubTagPriority(cfg.HubTagPriority)

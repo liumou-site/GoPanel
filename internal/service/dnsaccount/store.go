@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 
 	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
@@ -26,8 +27,8 @@ func normalizeInput(in *Input) {
 	if strings.Compare(in.CertProvider, ``) == 0 || !dnsaccountdata.CertChannelAllowed(in.Provider, in.CertProvider) {
 		in.CertProvider = dnsaccountdata.DefaultCertChannel(in.Provider)
 	}
-	if strings.Compare(in.Enabled, `on`) != 0 && strings.Compare(in.Enabled, `off`) != 0 {
-		in.Enabled = `on`
+	if !in.Enabled.Valid() {
+		in.Enabled = enum.On
 	}
 }
 
@@ -114,7 +115,7 @@ func (s *Service) Resolve(uuid string) (*Credentials, error) {
 	if err != nil {
 		return nil, err
 	}
-	if strings.Compare(m.Enabled, `on`) != 0 {
+	if !m.Enabled.IsOn() {
 		return nil, ErrInvalidInput
 	}
 	accessSecret, err := secret.Decrypt(m.AccessSecret, secret.ContextDNSAccountCredential)

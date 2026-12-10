@@ -35,7 +35,7 @@ func TestContainerStatuses(t *testing.T) {
 	if !ok || !resty.Installed || !resty.Running {
 		t.Fatalf("运行中的 openresty 容器应命中并判定运行中: %+v", resty)
 	}
-	if strings.Compare(resty.RunMode, servicemgrdata.ModeDocker) != 0 || resty.Container == nil ||
+	if resty.RunMode != servicemgrdata.ModeDocker || resty.Container == nil ||
 		strings.Compare(resty.Container.Name, `openresty`) != 0 {
 		t.Fatalf("容器形态字段不符: %+v", resty)
 	}

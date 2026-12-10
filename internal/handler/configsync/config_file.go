@@ -49,7 +49,7 @@ func (h *Handler) fileListAll() *configsyncdata.ConfigFileListResult {
 			continue
 		}
 		label := t.DisplayName
-		if strings.EqualFold(t.RunMode, servicemgrdata.ModeDocker) {
+		if t.RunMode == servicemgrdata.ModeDocker {
 			label += `（容器 ` + t.Container + `）`
 		}
 		sub := h.svc.ConfigFileListForTarget(t.Key, t.Kind, label, []string{t.ConfDir})

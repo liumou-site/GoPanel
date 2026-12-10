@@ -1,17 +1,19 @@
 // Package proxyserverdata 网站服务（nginx / caddy）运行状态与默认服务模型。
 package proxyserverdata
 
+import servicemgr "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+
 // ServerStatus 单个服务（nginx / openresty / caddy）的状态。
 //
 // 安装形态两种都算「已安装」：宿主机二进制/进程（native）与 Docker 容器
 // （docker，应用商店或自建编排启动的容器）。RunMode 指出当前展示的形态，
 // 容器形态额外带容器名与镜像（版本参考），供前端标注「容器 xxx」。
 type ServerStatus struct {
-	Installed bool   `json:"installed"` // 已安装（宿主机二进制或容器存在）
-	Running   bool   `json:"running"`   // 运行中（宿主机进程或容器 running）
-	RunMode   string `json:"run_mode"`  // 运行形态：native / docker（空=未安装）
-	Container string `json:"container"` // 容器名（docker 形态）
-	Image     string `json:"image"`     // 容器镜像（docker 形态，版本参考）
+	Installed bool               `json:"installed"` // 已安装（宿主机二进制或容器存在）
+	Running   bool               `json:"running"`   // 运行中（宿主机进程或容器 running）
+	RunMode   servicemgr.RunMode `json:"run_mode"`  // 运行形态：native / docker（空=未安装）
+	Container string             `json:"container"` // 容器名（docker 形态）
+	Image     string             `json:"image"`     // 容器镜像（docker 形态，版本参考）
 }
 
 // Status 网站服务状态总览。
@@ -48,13 +50,13 @@ type ConfigApplyRequest struct {
 
 // ConfigApplyResult 单个站点落盘结果。
 type ConfigApplyResult struct {
-	ProxyID  uint   `json:"proxy_id"`  // 站点 ID（全量落盘时带回）
-	Target   string `json:"target"`    // 目标键
-	Kind     string `json:"kind"`      // nginx / openresty / caddy
-	RunMode  string `json:"run_mode"`  // native / docker
-	ConfFile string `json:"conf_file"` // 落盘文件（宿主机路径）
-	Reloaded bool   `json:"reloaded"`  // 是否已重载服务
-	Warning  string `json:"warning"`   // 落盘成功的伴随提示
+	ProxyID  uint               `json:"proxy_id"`  // 站点 ID（全量落盘时带回）
+	Target   string             `json:"target"`    // 目标键
+	Kind     string             `json:"kind"`      // nginx / openresty / caddy
+	RunMode  servicemgr.RunMode `json:"run_mode"`  // native / docker
+	ConfFile string             `json:"conf_file"` // 落盘文件（宿主机路径）
+	Reloaded bool               `json:"reloaded"`  // 是否已重载服务
+	Warning  string             `json:"warning"`   // 落盘成功的伴随提示
 }
 
 // ConfigApplyAllResult 全量落盘结果（数据库中全部站点 → 目标服务）。

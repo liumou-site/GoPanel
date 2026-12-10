@@ -111,36 +111,6 @@ func (r *Repo) AssignAdminByUserID(userID uint) error {
 	return dbx.Create(&rbacdata.UserRole{UserID: userID, RoleID: role.ID}).Error
 }
 
-// AssignUnassignedUsersToAdmin 给尚未绑定任何角色的存量用户补管理员角色。
-//
-// 正式 RBAC 下没有角色的账号会被拒绝访问；升级后的存量账号若因历史原因
-// 没有 auth_user_role 记录，必须先落到 admin，否则升级即锁死。返回补绑人数。
-func (r *Repo) AssignUnassignedUsersToAdmin() (int, error) {
-	dbx, err := store.GetDB()
-	if err != nil {
-		return 0, err
-	}
-	var userIDs []uint
-	if err = dbx.Table(`nging_user`).Select(`id`).Order(`id ASC`).Pluck(`id`, &userIDs).Error; err != nil {
-		return 0, err
-	}
-	assigned := 0
-	for _, id := range userIDs {
-		var count int64
-		if err = dbx.Model(&rbacdata.UserRole{}).Where(`user_id = ?`, id).Count(&count).Error; err != nil {
-			return assigned, err
-		}
-		if count > 0 {
-			continue
-		}
-		if err = r.AssignAdminByUserID(id); err != nil {
-			return assigned, err
-		}
-		assigned++
-	}
-	return assigned, nil
-}
-
 // RoleNamesForUser 返回用户名当前拥有的角色名（按角色 ID 升序）。
 // 仅用于展示类场景（/user/info）；授权判定必须走 RoleNamesForUserID。
 func (r *Repo) RoleNamesForUser(username string) ([]string, error) {

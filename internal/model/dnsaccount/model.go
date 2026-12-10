@@ -10,7 +10,11 @@
 //   - 留空表示沿用上次保存的值，实现「不改凭据即可保存其他字段」。
 package dnsaccount
 
-import "strings"
+import (
+	"strings"
+
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
+)
 
 // Account 云平台 DNS 账号（厂商凭据托管）。
 //
@@ -23,18 +27,18 @@ import "strings"
 //   - 列表与详情接口只回传配置状态（是否已配置 / 脱敏预览），不回传明文；
 //   - 留空表示沿用上次保存的值，实现「不改凭据即可保存其他字段」。
 type Account struct {
-	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                // 主键ID
-	Uuid         string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                 // 全局标识（UUIDv7）
-	Name         string `gorm:"column:name;size:100" json:"name" xml:"name"`                            // 账号名称（唯一）
-	Provider     string `gorm:"column:provider;size:30" json:"provider" xml:"provider"`                 // DNS 厂商：alidns/dnspod/cloudflare/huaweicloud/namesilo
-	CertProvider string `gorm:"column:cert_provider;size:30" json:"cert_provider" xml:"cert_provider"`  // 证书平台：acme（ACME 标准协议，默认）/ 各云厂商证书服务
-	CertEndpoint string `gorm:"column:cert_endpoint;size:255" json:"cert_endpoint" xml:"cert_endpoint"` // 证书平台 ACME 目录地址（自定义/代理网关时填写）
-	AccessKey    string `gorm:"column:access_key;size:255" json:"access_key" xml:"access_key"`          // AccessKey ID / Token ID / 邮箱（部分厂商）
-	AccessSecret string `gorm:"column:access_secret;size:1024" json:"-" xml:"-"`                        // AccessKey Secret（密文）
-	APIToken     string `gorm:"column:api_token;size:1024" json:"-" xml:"-"`                            // API Token / 登录令牌（密文）
-	Region       string `gorm:"column:region;size:60" json:"region" xml:"region"`                       // 地域（华为云等需要）
-	Remark       string `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                      // 备注
-	Enabled      string `gorm:"column:enabled;size:10" json:"enabled" xml:"enabled"`                    // on=启用 off=停用
+	Id           uint        `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                // 主键ID
+	Uuid         string      `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                 // 全局标识（UUIDv7）
+	Name         string      `gorm:"column:name;size:100" json:"name" xml:"name"`                            // 账号名称（唯一）
+	Provider     string      `gorm:"column:provider;size:30" json:"provider" xml:"provider"`                 // DNS 厂商：alidns/dnspod/cloudflare/huaweicloud/namesilo
+	CertProvider string      `gorm:"column:cert_provider;size:30" json:"cert_provider" xml:"cert_provider"`  // 证书平台：acme（ACME 标准协议，默认）/ 各云厂商证书服务
+	CertEndpoint string      `gorm:"column:cert_endpoint;size:255" json:"cert_endpoint" xml:"cert_endpoint"` // 证书平台 ACME 目录地址（自定义/代理网关时填写）
+	AccessKey    string      `gorm:"column:access_key;size:255" json:"access_key" xml:"access_key"`          // AccessKey ID / Token ID / 邮箱（部分厂商）
+	AccessSecret string      `gorm:"column:access_secret;size:1024" json:"-" xml:"-"`                        // AccessKey Secret（密文）
+	APIToken     string      `gorm:"column:api_token;size:1024" json:"-" xml:"-"`                            // API Token / 登录令牌（密文）
+	Region       string      `gorm:"column:region;size:60" json:"region" xml:"region"`                       // 地域（华为云等需要）
+	Remark       string      `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                      // 备注
+	Enabled      enum.Switch `gorm:"column:enabled;size:10" json:"enabled" xml:"enabled"`                    // 启停（on / off）
 	// 连接状态（由「测试连接」或后台定时检测回写，列表直接展示）
 	ConnStatus  string `gorm:"column:conn_status;size:20" json:"conn_status" xml:"conn_status"`     // unknown=未检测 ok=连通 fail=失败
 	ConnMessage string `gorm:"column:conn_message;size:500" json:"conn_message" xml:"conn_message"` // 最近一次检测结果描述（失败时为厂商错误摘要）
@@ -245,8 +249,8 @@ func (m *Account) ApplyDefaults() {
 	m.AccessKey = strings.TrimSpace(m.AccessKey)
 	m.Region = strings.TrimSpace(m.Region)
 	m.Remark = strings.TrimSpace(m.Remark)
-	if strings.Compare(m.Enabled, ``) == 0 {
-		m.Enabled = `on`
+	if !m.Enabled.Valid() {
+		m.Enabled = enum.On
 	}
 	if strings.Compare(m.CertProvider, ``) == 0 {
 		m.CertProvider = CertProviderACME

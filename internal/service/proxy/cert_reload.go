@@ -10,7 +10,10 @@ import (
 	"fmt"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 
 	"go.uber.org/zap"
@@ -28,10 +31,10 @@ func (s *Service) ReloadSitesByCert(certUuid, certName string) (int, []string) {
 	reloaded := 0
 	failures := make([]string, 0)
 	for _, m := range rows {
-		if strings.Compare(m.Status, `enabled`) != 0 || strings.Compare(m.DeployTarget, ``) == 0 {
+		if m.Status != enum.Enabled || strings.Compare(m.DeployTarget, ``) == 0 {
 			continue
 		}
-		if strings.Compare(m.SslEnabled, `on`) != 0 && strings.Compare(m.Protocol, `https`) != 0 {
+		if !m.SslEnabled.IsOn() && m.Protocol != proxydata.SiteProtocolHTTPS {
 			continue
 		}
 		if _, err := websvcsrv.ApplySite(m, m.DeployTarget); err != nil {

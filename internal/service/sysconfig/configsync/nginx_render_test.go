@@ -1,10 +1,12 @@
 package configsync
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 )
 
 func TestRenderNginxStatic(t *testing.T) {
@@ -92,7 +94,7 @@ func TestConfigFileNameByType(t *testing.T) {
 
 func TestRenderNginxSubSiteLocation(t *testing.T) {
 	s := &ConfigSyncService{}
-	out := s.renderNginxReverseSite(&proxydata.ReverseProxy{
+	out, err := s.renderNginxReverseSite(&proxydata.ReverseProxy{
 		Name:       "blog",
 		Type:       proxydata.SiteTypeSub,
 		Domain:     "example.com",
@@ -100,6 +102,9 @@ func TestRenderNginxSubSiteLocation(t *testing.T) {
 		ListenPort: 8080,
 		Status:     "enabled",
 	}, []string{"127.0.0.1:9001"}, NewRenderTarget("nginx"))
+	if err != nil {
+		t.Fatalf("子网站渲染失败: %v", err)
+	}
 	for _, want := range []string{
 		"location /blog {",
 		"upstream blog_backend {",
@@ -114,7 +119,7 @@ func TestRenderNginxSubSiteLocation(t *testing.T) {
 
 func TestRenderNginxReverseLoadBalance(t *testing.T) {
 	s := &ConfigSyncService{}
-	out := s.renderNginxReverseSite(&proxydata.ReverseProxy{
+	out, err := s.renderNginxReverseSite(&proxydata.ReverseProxy{
 		Name:        "api",
 		Type:        proxydata.SiteTypeReverse,
 		Domain:      "api.example.com",
@@ -123,10 +128,58 @@ func TestRenderNginxReverseLoadBalance(t *testing.T) {
 		LoadBalance: "ip_hash",
 		Status:      "enabled",
 	}, []string{"10.0.0.1:8081", "10.0.0.2:8081"}, NewRenderTarget("nginx"))
+	if err != nil {
+		t.Fatalf("反代渲染失败: %v", err)
+	}
 	if !strings.Contains(out, "\tip_hash;\n") {
 		t.Errorf("ip_hash 策略应写入 upstream 块，输出:\n%s", out)
 	}
 	if strings.Count(out, "server 10.0.0.") != 2 {
 		t.Errorf("应渲染两个上游节点，输出:\n%s", out)
+	}
+}
+
+// Docker 形态的 nginx/openresty 静态站 root 同样要写容器内逻辑路径。
+func TestRenderNginxStaticDockerRoot(t *testing.T) {
+	if strings.Compare(runtime.GOOS, "windows") == 0 {
+		t.Skip("断言 POSIX 路径输出形态（目标环境 Linux），Windows 下跳过")
+	}
+	proxy := &proxydata.ReverseProxy{
+		Name: `docker-static`, Type: proxydata.SiteTypeStatic,
+		Domain: `static.example.com`, ListenPort: 8081,
+		SiteDir: `/host/www/static`, IndexFiles: `index.html`, Status: `enabled`,
+	}
+	target := RenderTarget{
+		Kind: `nginx`, RunMode: `docker`,
+		Mounts: []servicemgrdata.MountInfo{{Type: `bind`, Source: `/host/www`, Destination: `/srv/www`}},
+	}
+	out, err := (&ConfigSyncService{}).renderNginxStaticSite(proxy, target)
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	if !strings.Contains(out, `root /srv/www/static;`) {
+		t.Errorf("静态站 root 应写容器内路径，输出:\n%s", out)
+	}
+}
+
+// 证书路径换算：native 原样、docker 按挂载映射、未挂载报错拦截。
+func TestRenderTargetCertPath(t *testing.T) {
+	native := RenderTarget{Kind: `nginx`, RunMode: `native`}
+	if got, err := native.CertPath(`/opt/gopanel/data/ssl/certs/x.crt`); err != nil || strings.Compare(got, `/opt/gopanel/data/ssl/certs/x.crt`) != 0 {
+		t.Fatalf("native 证书路径应原样返回: %q %v", got, err)
+	}
+	docker := RenderTarget{
+		Kind: `nginx`, RunMode: `docker`,
+		Mounts: []servicemgrdata.MountInfo{{Type: `bind`, Source: `/opt/gopanel/data/ssl`, Destination: `/etc/ssl/panel`}},
+	}
+	got, err := docker.CertPath(`/opt/gopanel/data/ssl/certs/x.crt`)
+	if err != nil || strings.Compare(got, `/etc/ssl/panel/certs/x.crt`) != 0 {
+		t.Fatalf("docker 证书路径应映射为容器内路径: %q %v", got, err)
+	}
+	if _, err := docker.CertPath(`/other/dir/x.crt`); err == nil {
+		t.Fatal("未被挂载覆盖的证书路径应报错")
+	}
+	if _, err := docker.CertPath(``); err == nil {
+		t.Fatal("空证书路径应报错")
 	}
 }

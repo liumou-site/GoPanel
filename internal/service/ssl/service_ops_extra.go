@@ -7,6 +7,7 @@ import (
 	"time"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 )
 
 // normalizeInput 清洗证书入参。
@@ -29,8 +30,8 @@ func normalizeInput(in *Input) {
 	if !certificatedata.ValidCertSource(in.Source) {
 		in.Source = certificatedata.CertSourceInternal
 	}
-	if strings.Compare(in.AutoRenew, `on`) != 0 && strings.Compare(in.AutoRenew, `off`) != 0 {
-		in.AutoRenew = `on`
+	if !in.AutoRenew.Valid() {
+		in.AutoRenew = enum.On
 	}
 	in.KeyType = strconv.Itoa(ParseKeyType(in.KeyType))
 }

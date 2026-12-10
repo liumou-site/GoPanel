@@ -81,14 +81,11 @@ func TestRegistryRepo(t *testing.T) {
 		t.Fatalf("UpdateCheckStatus 失败: %v", err)
 	}
 	got, _ = repo.GetBy(&registrydata.QueryRequest{Id: mirror.Id})
-	if strings.Compare(got.NetworkStatus, registrydata.StatusFail) != 0 || strings.Compare(got.NetworkMessage, "connection refused") != 0 {
+	if got.NetworkStatus != registrydata.StatusFail || strings.Compare(got.NetworkMessage, "connection refused") != 0 {
 		t.Fatalf("UpdateCheckStatus 网络状态未生效: %+v", got)
 	}
-	if strings.Compare(got.AuthStatus, registrydata.StatusNotRequired) != 0 {
+	if got.AuthStatus != registrydata.StatusNotRequired {
 		t.Fatalf("UpdateCheckStatus 登录状态未生效: %+v", got)
-	}
-	if strings.Compare(got.Status, registrydata.StatusFail) != 0 {
-		t.Fatalf("旧版整体状态未同步: %+v", got)
 	}
 
 	dockerhub.Auth = false
