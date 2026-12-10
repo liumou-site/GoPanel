@@ -1,13 +1,14 @@
 /** 安装向导第二步：展示按第一步参数生成的 compose（yml），支持进入编辑模式手工调整 */
 import { Alert, Button, Collapse, Input, Space, Typography } from "antd";
 import { EditOutlined, ReloadOutlined, SaveOutlined } from "@ant-design/icons";
+import YamlEditor from "@/components/YamlEditor";
 import type {
   StorePlanDatabase,
   StorePlanMount,
   StorePlanSync,
 } from "@/types/store/response";
 import { COMPOSE_NOTICE, isComposeUntouched } from "./installCompose";
-import { isCacheType } from "../Database/instanceFormShared";
+import { isCacheType } from "@/views/Database/instanceFormShared";
 
 interface Props {
   /** 按第一步参数生成的编排文件（含首行说明） */
@@ -202,17 +203,15 @@ export default function InstallComposeStep({
           恢复为参数生成的内容
         </Button>
       </Space>
-      <Input.TextArea
+      <YamlEditor
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
         readOnly={!editing}
-        rows={18}
-        spellCheck={false}
-        style={{
-          fontFamily: "monospace",
-          // 只读预览使用玻璃表面色，随主题（data-theme）明暗切换，避免硬编码浅色
-          background: editing ? undefined : "var(--glass-bg-strong)",
-        }}
+        onSave={editing && !saving ? onSave : undefined}
+        ariaLabel="安装编排 YAML 编辑器"
+        placeholder="# 按安装参数生成的 compose.yaml…"
+        minHeight={380}
+        maxHeight={640}
       />
     </>
   );

@@ -7,8 +7,7 @@
  *   # 注释 + KEY=VALUE 一行一个（不使用 ${VAR:-default} 插值写法）
  */
 import { useCallback, useEffect, useState } from "react";
-import type { CSSProperties } from "react";
-import { App, Button, Checkbox, Input, Tabs, Tooltip } from "antd";
+import { App, Button, Checkbox, Tabs, Tooltip } from "antd";
 import { SaveOutlined } from "@ant-design/icons";
 import {
   getDockerComposeFile,
@@ -18,15 +17,10 @@ import {
 } from "@/api/container_compose";
 import { reportError } from "@/utils/error";
 import CopyButton from "@/components/CopyButton";
+import YamlEditor from "@/components/YamlEditor";
 import ContainerLogViewer from "./ContainerLogViewer";
 import ComposeEnvTab from "./ComposeEnvTab";
 import TaskProgressModal from "./TaskProgressModal";
-
-const textareaStyle: CSSProperties = {
-  fontFamily: "Menlo, Consolas, 'Courier New', monospace",
-  fontSize: 13,
-  lineHeight: 1.6,
-};
 
 interface Props {
   project: string; /** 编排项目名称（必填） */
@@ -97,7 +91,7 @@ export default function ComposeEditor({ project, endpoint, onSaved }: Props) {
   };
 
   const save = async () => {
-    if (!project) return;
+    if (!project || !yaml || saving) return;
     setSaving(true);
     try {
       const saved = await saveDockerComposeFile(
@@ -175,17 +169,20 @@ export default function ComposeEditor({ project, endpoint, onSaved }: Props) {
                     type="primary"
                     icon={<SaveOutlined />}
                     loading={saving}
+                    disabled={!yaml}
                     onClick={save}
                   >
                     {forcePull ? "保存并更新" : "保存"}
                   </Button>
                 </div>
-                <Input.TextArea
+                <YamlEditor
                   value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  style={textareaStyle}
-                  autoSize={{ minRows: 14, maxRows: 30 }}
-                  placeholder="# 在此编辑 docker-compose YAML..."
+                  onChange={setContent}
+                  onSave={save}
+                  ariaLabel="编排 YAML 编辑器"
+                  placeholder="# 在此编辑 docker-compose YAML…"
+                  minHeight={360}
+                  maxHeight={720}
                 />
               </div>
             ),

@@ -1,0 +1,79 @@
+/* CodeMirror YAML 编辑器外观：颜色跟随 GoPanel 明暗主题与玻璃面板变量 */
+.yaml-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  --yaml-key: #0550ae;
+  --yaml-string: #0a7f4f;
+  --yaml-number: #b45309;
+  --yaml-comment: #6b7280;
+  --yaml-punct: #4b5563;
+  --yaml-invalid: #ff4d4f;
+}
+
+html[data-theme="dark"] .yaml-editor {
+  --yaml-key: #8ab4f8;
+  --yaml-string: #9cdc9a;
+  --yaml-number: #f5c26b;
+  --yaml-comment: #8b98b8;
+  --yaml-punct: #a6accd;
+  --yaml-invalid: #ff7875;
+}
+
+.yaml-editor-host {
+  min-width: 0;
+}
+
+.yaml-editor-host .cm-editor {
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: var(--glass-bg-strong);
+}
+
+.yaml-editor-host .cm-editor.cm-focused {
+  outline: none;
+  border-color: var(--ant-color-primary, #1677ff);
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.14);
+}
+
+.yaml-editor[data-readonly="true"] .cm-editor {
+  background: var(--glass-bg);
+}
+
+.yaml-editor-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 18px;
+  padding: 0 2px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.yaml-editor-badge {
+  padding: 0 5px;
+  border: 1px solid var(--glass-border);
+  border-radius: 3px;
+  color: var(--text-2);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.yaml-editor-status-ok {
+  color: #52c41a;
+}
+
+.yaml-editor-status-warning {
+  color: #d48806;
+}
+
+.yaml-editor-status-error {
+  color: #ff4d4f;
+}
+
+.yaml-editor-status-spacer {
+  flex: 1;
+}
