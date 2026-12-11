@@ -11,6 +11,8 @@ interface Props {
   engineBlocked: boolean;
   permissionsBlocked: boolean;
   portConflictBlocked: boolean;
+  /** 网络列表加载中：禁用下一步，避免提交尚未校验的网络 */
+  networkLoading: boolean;
   onPreview: () => void;
   onBack: () => void;
   onApply: () => void;
@@ -25,6 +27,7 @@ export default function InstallDrawerActions({
   engineBlocked,
   permissionsBlocked,
   portConflictBlocked,
+  networkLoading,
   onPreview,
   onBack,
   onApply,
@@ -58,11 +61,13 @@ export default function InstallDrawerActions({
         <Button
           type="primary"
           loading={planning}
-          disabled={engineBlocked}
+          disabled={engineBlocked || networkLoading}
           title={
             engineBlocked
               ? "当前容器引擎不兼容 Docker 应用，请先切换引擎"
-              : undefined
+              : networkLoading
+                ? "正在读取当前引擎网络，请稍候"
+                : undefined
           }
           onClick={onNextStep}
         >

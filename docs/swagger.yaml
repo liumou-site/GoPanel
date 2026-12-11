@@ -2122,6 +2122,23 @@ definitions:
         description: SwapMB swap 上限（MiB），0 表示不限制；与 MemoryMB 同时生效。
         type: integer
     type: object
+  lxcapi.NetworkCreateOptions:
+    properties:
+      bridge:
+        type: string
+      dhcp_end:
+        description: DHCP 结束地址
+        type: string
+      dhcp_start:
+        description: DHCP 起始地址
+        type: string
+      gateway:
+        description: 桥地址，IPv4 CIDR
+        type: string
+      uplink:
+        description: 出站网卡，仅用于展示
+        type: string
+    type: object
   lxcapi.NetworkOptions:
     properties:
       bridge:
@@ -11167,6 +11184,45 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 检测 LXC 镜像站
+      tags:
+      - container
+  /manager/container/lxc_network:
+    get:
+      description: 检查桥接口、IPv4、DHCP、IPv4 转发、FORWARD 放行与 MASQUERADE 规则；仅 LXC 引擎可用
+      parameters:
+      - description: 桥接口名，默认 lxcbr0
+        in: query
+        name: bridge
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: LXC 网络自检
+      tags:
+      - container
+    post:
+      consumes:
+      - application/json
+      description: 创建桥、配置地址与 DHCP，并补齐 FORWARD 放行和 MASQUERADE 规则；已在云平台验证可解决容器无法联网问题
+      parameters:
+      - description: 网络参数
+        in: body
+        name: options
+        required: true
+        schema:
+          $ref: '#/definitions/lxcapi.NetworkCreateOptions'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 创建或修复 LXC 网络
       tags:
       - container
   /manager/container/mirror_pool:

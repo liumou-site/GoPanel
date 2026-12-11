@@ -1,16 +1,25 @@
 /** 创建弹窗的展示部件：预检条目（错误/提示/计划）与创建结果（步骤 + 启动日志）。 */
-import { Alert, List, Space, Tag, Typography } from "antd";
+import { Alert, Button, List, Space, Tag, Typography } from "antd";
 import type {
   LXCCreateContainerResult,
   LXCPreflightResult,
 } from "@/types/container/lxc_image";
 
 /** 预检条目按级别渲染。 */
-export function PreflightPanel({ pre }: { pre: LXCPreflightResult | null }) {
+export function PreflightPanel({
+  pre,
+  onRepairNetwork,
+}: {
+  pre: LXCPreflightResult | null;
+  onRepairNetwork?: () => void | Promise<void>;
+}) {
   if (!pre) return null;
   const errors = pre.items.filter((i) => i.level === "error");
   const warnings = pre.items.filter((i) => i.level === "warning");
   const infos = pre.items.filter((i) => i.level === "info");
+  const networkPending = warnings.some(
+    (i) => i.key === "network_ready" || i.key === "bridge",
+  );
   return (
     <>
       {errors.length > 0 ? (
@@ -33,6 +42,13 @@ export function PreflightPanel({ pre }: { pre: LXCPreflightResult | null }) {
             .map((i) => `${i.message}：${i.detail ?? ""}`)
             .join("；")}
           style={{ marginBottom: 12 }}
+          action={
+            networkPending && onRepairNetwork ? (
+              <Button size="small" onClick={onRepairNetwork}>
+                修复网络
+              </Button>
+            ) : undefined
+          }
         />
       ) : null}
       {infos.map((i) => (

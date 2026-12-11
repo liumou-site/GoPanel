@@ -15,11 +15,12 @@ import (
 
 // 创建步骤标识。
 const (
-	StepPreflight = `preflight`
-	StepRootfs    = `rootfs`
-	StepConfig    = `config`
-	StepNetwork   = `network`
-	StepStart     = `start`
+	StepPreflight    = `preflight`
+	StepNetworkSetup = `network_setup`
+	StepRootfs       = `rootfs`
+	StepConfig       = `config`
+	StepNetwork      = `network`
+	StepStart        = `start`
 )
 
 // 创建步骤状态。
@@ -63,6 +64,21 @@ func CreateContainer(ctx context.Context, opt CreateContainerOptions) (CreateCon
 		result.Steps = append(result.Steps, CreateStep{Key: key, Label: label, Status: status, Detail: detail})
 	}
 	addStep(StepPreflight, `创建前预检`, StepDone, strings.TrimSpace(planSummary(report)))
+
+	if strings.Compare(o.Network.Mode, NetModeNone) == 0 {
+		addStep(StepNetworkSetup, `准备宿主机网络`, StepSkipped, `容器不使用网络`)
+	} else {
+		status, err := EnsureLXCNetwork(NetworkCreateOptions{Bridge: plannedBridge(o)})
+		if err != nil {
+			addStep(StepNetworkSetup, `准备宿主机网络`, StepFailed, err.Error())
+			return result, err
+		}
+		detail := `桥 ` + status.Bridge
+		if !status.NAT || !status.Forward {
+			result.Warnings = append(result.Warnings, `宿主机网络规则仍不完整，容器可能无法正常联网`)
+		}
+		addStep(StepNetworkSetup, `准备宿主机网络`, StepDone, detail)
+	}
 
 	image, err := FindImage(o.ImageID)
 	if err != nil {

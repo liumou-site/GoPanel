@@ -194,6 +194,9 @@ func (h *Handler) ImageRemove(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/networks [get]
 func (h *Handler) Networks(c *gin.Context) {
+	// 网络列表用于安装向导等实时选择场景：禁止浏览器/代理缓存，删除或新增
+	// 网络后下一次请求必须反映引擎当前状态。
+	c.Header(`Cache-Control`, `no-store`)
 	rows, degraded, err := h.svc.ListNetworksAggregated(c.Query("endpoint"), c.Query("engine"))
 	if err != nil {
 		_ = c.Error(err)

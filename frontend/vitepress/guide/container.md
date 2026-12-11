@@ -103,7 +103,19 @@ LXC 是系统容器，不复用 Docker 镜像接口；面板在「容器管理 �
 > 创建 → 启动确认；镜像页每行也保留同一流程的快捷入口。两者都要求当前引擎为
 > LXC，仅查看和删除镜像不要求当前引擎是 LXC。
 
-网络 / 卷 / compose 在 LXC 下没有 Docker 等价语义，对应页面隐藏；Docker 专属镜像接口返回 501。
+### LXC 网络与云平台联网
+
+LXC 没有 Docker 的「引擎内网络对象」，容器网卡直接桥到宿主 Linux 桥（默认 `lxcbr0`）。网络页在 LXC 下展示宿主桥的地址、状态与接入容器，并提供**网络自检 / 一键创建或修复**：检查桥、IPv4、DHCP、IPv4 转发、FORWARD 放行与 MASQUERADE 六项。
+
+云平台常见故障是容器能由 dnsmasq 拿到地址、能 ping 通桥，却无法访问 DNS 或外网。原因是 `lxc-net` 写入的 nft 表与 iptables-nft 的 `ip filter FORWARD`（默认 DROP）/ `ip nat POSTROUTING` 处于同一 hook 优先级，后者的 verdict 先返回，LXC 的放行与 NAT 规则不会命中。面板修复时统一用 `iptables` 在 iptables-nft 链补：
+
+```bash
+iptables -I FORWARD -i lxcbr0 -j ACCEPT
+iptables -I FORWARD -o lxcbr0 -j ACCEPT
+iptables -t nat -I POSTROUTING -s 10.0.3.0/24 -j MASQUERADE
+```
+
+创建容器前会自动执行该修复，预检里也可手动点「修复网络」。若宿主启用了 iptables-persistent，修复后的规则会同步写入 `/etc/iptables/rules.v4`，避免重启后复发。卷 / compose 在 LXC 下没有 Docker 等价语义，对应页面隐藏；Docker 专属镜像接口返回 501。
 
 ## 容器
 
@@ -234,9 +246,9 @@ rootless Podman）。LXC 没有镜像 / 网络 / 卷的 Docker 语义，不参�
   引擎进入「本机引擎」列表，可测连通、设为默认引擎，并参与多引擎聚合与
   按端点操作；移除仅解除纳管，不停止引擎。
 - **商店安装网络选择**：应用安装向导新增「选择网络」步骤，默认「引擎默认
-  网络」（容器落在 compose 项目网络），也可选面板自定义网络 `gopanel-net`
-  （按引擎固定网段，安装时自动创建）或其它已存在网络；网络不存在时安装会
-  报错提示先创建。
+  网络」（容器落在 compose 项目网络），其余选项实时读取当前引擎实际网络；
+  `gopanel-net` 已存在时可直接选择（面板按引擎固定网段，安装前确保并校正）。
+  未列出的网络不会被选中，安装不会引用不存在的网络。
 - **镜像同步**：存在多个 Docker 兼容引擎时，镜像列表行操作与多选批量栏出现
   「同步」按钮。选择目标引擎后创建后台任务：源引擎 `ImageSave` 经流式管道
   直接交给目标引擎 `ImageLoad`，不落盘、不经镜像仓库，因此本地构建与离线

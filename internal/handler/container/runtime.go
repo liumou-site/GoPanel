@@ -56,6 +56,8 @@ type runtimeState struct {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/runtime [get]
 func (h *Handler) Runtime(c *gin.Context) {
+	// 当前引擎决定安装向导按哪个端点取网络列表，必须实时反映设置切换。
+	c.Header(`Cache-Control`, `no-store`)
 	probe := containersvc.Probe(``)
 	cfg := containersettings.RuntimeGet()
 	state := runtimeState{

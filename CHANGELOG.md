@@ -1,5 +1,21 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-12-11 安装向导网络列表改为实时读取当前引擎
+
+1. 「选择网络」步骤不再内置 `gopanel-net` 固定选项：进入步骤、切换安装引擎或点「刷新」时重新请求当前引擎运行时与网络列表，已删除的网络不会继续显示；列表剔除 bridge / host / none 等内置网络并按名称去重。
+2. 刷新后若已选网络不存在，自动回退「引擎默认网络」，避免提交不存在的 external 网络；网络列表加载中禁用「下一步」；网络项补充接入容器数，便于判断网络为何无法删除。
+3. `/manager/container/networks` 与 `/manager/container/runtime` 响应补 `Cache-Control: no-store`，禁止浏览器 / 代理缓存实时数据。
+4. 验证：管理端 `typecheck` / `oxlint` / `prettier --check` / `build` 通过；`go build ./...`、`go test ./internal/handler/container/` 通过。
+
+### 2026-12-11 LXC 网络创建与云平台联网修复
+
+1. 定位云平台 LXC 容器「DHCP 能拿到 IP、能 ping 桥地址但无法访问 DNS / 外网」的根因：lxc-net 自建的 `inet lxc` / `ip lxc` nft 表与 iptables-nft 的 `ip filter FORWARD`（policy DROP）、`ip nat POSTROUTING` 挂在同一 hook 优先级，后者先注册并给出 verdict，导致 lxc-net 的 `iifname lxcbr0 accept` 与 MASQUERADE 永远不命中；实测在 iptables-nft 链补 `FORWARD -i/-o lxcbr0 ACCEPT` 与 `POSTROUTING -s 10.0.3.0/24 -j MASQUERADE` 后，容器 ping 10.18.24.9 与 HTTPS 访问均恢复。
+2. 新增 `GET/POST /manager/container/lxc_network`：幂等检查 / 创建桥、桥地址、DHCP、IPv4 转发、FORWARD 放行与 MASQUERADE；规则统一经 `iptables` 落到 iptables-nft 链，若宿主启用 iptables-persistent 则同步落盘，避免重启后复发。
+3. 创建流程优化：预检实时提示网络未就绪并支持「修复网络」，创建容器前自动确保宿主机网络，步骤列表新增「准备宿主机网络」；无现成桥时自动创建默认 `lxcbr0` 而不再直接拦截。
+4. 修复 systemd-resolved 镜像（Debian trixie 等）DNS 写入：`/etc/resolv.conf` 为指向 `/run/systemd/resolve` 的符号链接时先移除再写静态文件，避免创建阶段目标目录不存在导致 DNS 静默丢失。
+5. 管理端网络页新增「一键创建 / 修复」入口与五项自检状态；Swagger 由 `swag init` 重新生成，backend / management / statistics 版本按 gvt 集合提升。
+6. 验证：`go test ./...`、`go build ./...`、管理端 `typecheck` / `lint` / `build` 通过；新增网络参数校验、iptables 规则生成与 resolv.conf 符号链接替换用例。
+
 ### 2026-12-11 病毒扫描模块（ClamAV）与应用安装目录启动自动扫描
 
 1. 新增病毒扫描域：ClamAV 引擎接入（自实现 clamd 协议 INSTREAM / PING / VERSION / RELOAD，规避 libclamav 的 GPL 传染），引擎定位优先级为设置显式地址 → 商店 clamav 应用 → 宿主机 Unix socket → 127.0.0.1:3310；商店应用查不到安装记录时（完全卸载面板但保留应用目录后重装）按目录约定 `data/store/<仓库段>/clamav` 从磁盘兜底定位并解析 `.env` 里的 `CLAMD_PORT`。

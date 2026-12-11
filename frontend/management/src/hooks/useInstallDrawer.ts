@@ -206,3 +206,6 @@ export function useInstallDrawer(
     handleTaskFail,
   };
 }
+
+/** 安装向导完整状态：步骤组件按此类型接收，避免逐项 any / 宽泛对象传递。 */
+export type InstallDrawerState = ReturnType<typeof useInstallDrawer>;

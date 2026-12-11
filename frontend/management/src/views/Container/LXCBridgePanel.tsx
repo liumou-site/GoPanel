@@ -1,16 +1,23 @@
-/** LXC 网络页：宿主机桥接口只读视图。
+/** LXC 网络页：宿主机桥接口视图 + 一键创建 / 修复网络。
  *
- * LXC 没有 Docker 那种「引擎内网络对象」，容器网卡直接桥在宿主机桥接口上
- * （PVE 下为 vmbr0）。所以这里展示桥本身：地址、状态、接了哪些容器，并提供
- * 手动配置指引，不提供创建 / 删除 / 接入入口（后端也会拒绝）。
+ * LXC 没有 Docker 那种「引擎内网络对象」，容器网卡直接桥在宿主机桥接口上。
+ * 云平台场景下仅创建桥还不够：必须补齐 iptables 的 FORWARD 放行和
+ * MASQUERADE，否则容器能拿到 DHCP 地址却无法出站。这里给出自检与修复入口。
  */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Space, Table, Tag, Tooltip, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { ReloadOutlined } from "@ant-design/icons";
-import { getLXCBridges } from "@/api/lxc_network";
-import type { LXCBridgeItem } from "@/types/container/lxc_network";
+import { ReloadOutlined, PlusCircleOutlined } from "@ant-design/icons";
+import {
+  ensureLXCNetwork,
+  getLXCBridges,
+  getLXCNetworkStatus,
+} from "@/api/lxc_network";
+import type {
+  LXCBridgeItem,
+  LXCNetworkStatus,
+} from "@/types/container/lxc_network";
 
 const columns: ColumnsType<LXCBridgeItem> = [
   {
@@ -69,12 +76,19 @@ const columns: ColumnsType<LXCBridgeItem> = [
 
 export default function LXCBridgePanel() {
   const [rows, setRows] = useState<LXCBridgeItem[]>([]);
+  const [status, setStatus] = useState<LXCNetworkStatus | null>(null);
   const [loading, setLoading] = useState(false);
+  const [ensuring, setEnsuring] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await getLXCBridges());
+      const [bridges, net] = await Promise.all([
+        getLXCBridges(),
+        getLXCNetworkStatus("lxcbr0"),
+      ]);
+      setRows(bridges);
+      setStatus(net);
     } catch (err) {
       message.error(reportError(err, "加载宿主机桥接口失败"));
     } finally {
@@ -86,6 +100,22 @@ export default function LXCBridgePanel() {
     load();
   }, [load]);
 
+  const repair = async () => {
+    setEnsuring(true);
+    try {
+      const net = await ensureLXCNetwork({ bridge: "lxcbr0" });
+      setStatus(net);
+      message.success(
+        net.ready ? "LXC 网络已就绪" : "网络已修复部分问题，请查看下方自检项",
+      );
+      await load();
+    } catch (err) {
+      message.error(reportError(err, "创建 / 修复 LXC 网络失败"));
+    } finally {
+      setEnsuring(false);
+    }
+  };
+
   const running = rows.filter((r) => r.state === "up").length;
 
   return (
@@ -95,7 +125,29 @@ export default function LXCBridgePanel() {
         showIcon
         style={{ marginBottom: 12 }}
         message="LXC 网络即宿主机桥接口"
-        description="容器网卡直接桥到宿主机的 Linux 桥（如 vmbr0），面板只读展示桥的地址与接入容器；创建、修改、删除桥请使用系统网络设置完成。"
+        description="容器网卡直接桥到宿主机的 Linux 桥（如 vmbr0 / lxcbr0）。云平台还需 iptables 放行与 NAT，面板已提供自检与一键修复。"
+      />
+      <Alert
+        type={status?.ready ? "success" : "warning"}
+        showIcon
+        style={{ marginBottom: 12 }}
+        message={status?.ready ? "lxcbr0 网络已就绪" : "lxcbr0 网络未就绪"}
+        description={
+          status?.ready
+            ? "桥地址、DHCP、IPv4 转发、FORWARD 放行与 MASQUERADE 均正常。"
+            : (status?.issues ?? ["正在检查宿主机网络..."]).join("；")
+        }
+        action={
+          <Button
+            size="small"
+            type="primary"
+            icon={<PlusCircleOutlined />}
+            loading={ensuring}
+            onClick={repair}
+          >
+            一键创建 / 修复
+          </Button>
+        }
       />
       <Space style={{ marginBottom: 12 }} wrap>
         <Tag color="blue">{rows.length} 个桥</Tag>

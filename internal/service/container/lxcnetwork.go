@@ -68,6 +68,30 @@ func listLXCBridgesAtTarget(target EngineTarget) ([]LXCBridgeItem, error) {
 	return items, nil
 }
 
+// InspectLXCNetwork 检查宿主机桥的 IP / DHCP / 转发 / NAT 是否齐备。
+func (s *Service) InspectLXCNetwork(opt lxcapi.NetworkCreateOptions) (lxcapi.NetworkStatus, error) {
+	target, err := resolveEngineTarget(``)
+	if err != nil {
+		return lxcapi.NetworkStatus{}, err
+	}
+	if !strings.EqualFold(target.Kind, settingsdata.KindLXC) {
+		return lxcapi.NetworkStatus{}, errNotLXCEngine
+	}
+	return lxcapi.InspectLXCNetwork(opt), nil
+}
+
+// EnsureLXCNetwork 创建或修复宿主机 LXC 网络（幂等）。
+func (s *Service) EnsureLXCNetwork(opt lxcapi.NetworkCreateOptions) (lxcapi.NetworkStatus, error) {
+	target, err := resolveEngineTarget(``)
+	if err != nil {
+		return lxcapi.NetworkStatus{}, err
+	}
+	if !strings.EqualFold(target.Kind, settingsdata.KindLXC) {
+		return lxcapi.NetworkStatus{}, errNotLXCEngine
+	}
+	return lxcapi.EnsureLXCNetwork(opt)
+}
+
 // listLXCBridgeItems 把桥映射成通用网络列表项，供聚合网络接口使用。
 // 保持 Docker 网络字段语义：Driver=bridge、Scope=host、ContainerCount 为接入容器数。
 func listLXCBridgeItems() ([]NetworkItem, error) {

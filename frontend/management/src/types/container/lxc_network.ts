@@ -25,3 +25,29 @@ export interface LXCBridgeItem {
   /** 引擎端点 */
   endpoint?: string;
 }
+
+/** 创建 / 修复 LXC 网络的参数 */
+export interface LXCNetworkOptions {
+  bridge?: string;
+  /** 桥地址，IPv4 CIDR，如 10.0.3.1/24 */
+  gateway?: string;
+  dhcp_start?: string;
+  dhcp_end?: string;
+  /** 出站网卡，仅用于展示 */
+  uplink?: string;
+}
+
+/** LXC 网络自检结果 */
+export interface LXCNetworkStatus {
+  bridge: string;
+  exists: boolean;
+  state: string;
+  ipv4: string[];
+  ip_forward: boolean;
+  dhcp: boolean;
+  forward: boolean;
+  nat: boolean;
+  ready: boolean;
+  issues?: string[];
+  actions?: string[];
+}

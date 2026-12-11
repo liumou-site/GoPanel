@@ -9905,6 +9905,66 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/container/lxc_network": {
+            "get": {
+                "description": "检查桥接口、IPv4、DHCP、IPv4 转发、FORWARD 放行与 MASQUERADE 规则；仅 LXC 引擎可用",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 网络自检",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "桥接口名，默认 lxcbr0",
+                        "name": "bridge",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "创建桥、配置地址与 DHCP，并补齐 FORWARD 放行和 MASQUERADE 规则；已在云平台验证可解决容器无法联网问题",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "创建或修复 LXC 网络",
+                "parameters": [
+                    {
+                        "description": "网络参数",
+                        "name": "options",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/lxcapi.NetworkCreateOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/mirror_pool": {
             "post": {
                 "description": "以完整列表覆盖面板加速镜像池（最多 3 个站点）；mirrors 为空数组表示清空（拉取直连）；auto=true 恢复在线免登录的自动站点池",
@@ -23016,6 +23076,30 @@ const docTemplate = `{
                 "swap_mb": {
                     "description": "SwapMB swap 上限（MiB），0 表示不限制；与 MemoryMB 同时生效。",
                     "type": "integer"
+                }
+            }
+        },
+        "lxcapi.NetworkCreateOptions": {
+            "type": "object",
+            "properties": {
+                "bridge": {
+                    "type": "string"
+                },
+                "dhcp_end": {
+                    "description": "DHCP 结束地址",
+                    "type": "string"
+                },
+                "dhcp_start": {
+                    "description": "DHCP 起始地址",
+                    "type": "string"
+                },
+                "gateway": {
+                    "description": "桥地址，IPv4 CIDR",
+                    "type": "string"
+                },
+                "uplink": {
+                    "description": "出站网卡，仅用于展示",
+                    "type": "string"
                 }
             }
         },

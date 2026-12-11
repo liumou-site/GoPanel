@@ -148,6 +148,14 @@ func writeContainerResolvConf(name string, o CreateContainerOptions) []string {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { // #nosec G301 -- 容器内 /etc 需对其他用户可读，0755 与发行版一致。
 		return []string{`写入 DNS 失败: ` + err.Error()}
 	}
+	// Debian trixie 等镜像把 /etc/resolv.conf 做成指向 /run/systemd/resolve 的
+	// 符号链接；创建阶段目标目录还不存在，直接 WriteFile 会静默失败。这里
+	// 替换为静态文件，systemd-resolved 也不会再覆盖它。
+	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		if err := os.Remove(path); err != nil {
+			return []string{`替换 resolv.conf 符号链接失败: ` + err.Error()}
+		}
+	}
 	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil { // #nosec G304 G306 -- 容器 rootfs 内的标准路径，0644 与容器默认一致。
 		return []string{`写入 DNS 失败: ` + err.Error()}
 	}

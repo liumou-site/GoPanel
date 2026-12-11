@@ -38,6 +38,8 @@ func (h *Handler) registerLXCRoutes(g *gin.RouterGroup) {
 	g.POST(`lxc_image_index_sync`, h.LxcImageIndexSync)
 	g.POST(`lxc_container_preflight`, h.LxcContainerPreflight)
 	g.POST(`lxc_container_create`, h.LxcContainerCreate)
+	g.GET(`lxc_network`, h.LxcNetworkInspect)
+	g.POST(`lxc_network`, h.LxcNetworkEnsure)
 }
 
 // requireLXC 仅允许当前引擎为 LXC 时调用会改变运行状态的 LXC 接口。

@@ -101,10 +101,16 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 		if strings.Compare(bridge, ``) == 0 {
 			bridge = defaultBridge()
 			if strings.Compare(bridge, ``) == 0 {
-				add(checkError, `bridge`, `找不到可用的宿主机桥接口`, `请先在网络设置中创建桥接口（如 vmbr0），或选择“不使用网络”`)
+				bridge = DefaultLXCBridge
+				add(checkWarning, `bridge`, `未发现现有桥接口`, `创建时将自动创建 `+DefaultLXCBridge+` 并配置 DHCP / NAT`)
 			}
 		} else if !bridgeExists(bridge) {
 			add(checkError, `bridge`, `桥接口不存在`, `宿主机没有名为 `+bridge+` 的接口`)
+		}
+		status := InspectLXCNetwork(NetworkCreateOptions{Bridge: bridge})
+		if !status.Ready {
+			add(checkWarning, `network_ready`, `宿主机网络尚未就绪`,
+				strings.Join(status.Issues, `；`)+`；创建容器时将自动修复`)
 		}
 	} else {
 		bridge = ``

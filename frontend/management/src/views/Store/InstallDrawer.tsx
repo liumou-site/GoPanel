@@ -1,7 +1,7 @@
 /**
  * 应用安装向导（Docker 应用四步；binary / package 无网络选择步骤）：
  *  第 1 步 安装参数：按 app.toml 的 options 渲染表单，点「预览参数」生成计划
- *  第 2 步 选择网络：默认引擎默认网络；可选 gopanel-net / 其它已存在网络
+ *  第 2 步 选择网络：默认引擎默认网络；其余选项实时读取当前引擎实际网络
  *  第 3 步 编排文件：展示按第一步参数生成的 compose，支持编辑模式手工修改
  * 各步之间可「上一步 / 下一步」往返；内容均保持挂载（仅切换可见性），
  * 返回上一步时已填参数、渠道、自定义变量与编排内容全部保留。
@@ -13,23 +13,12 @@
  * 状态与请求逻辑在 @/hooks/useInstallDrawer；本文件只做步骤编排与渲染。
  */
 import { Alert, Drawer, Steps } from "antd";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { StoreAppItem } from "@/types/store/response";
 import { useInstallDrawer } from "@/hooks/useInstallDrawer";
-import {
-  STEP_COMPOSE,
-  STEP_NETWORK,
-  STEP_PARAMS,
-  STEP_PROGRESS,
-} from "@/hooks/installSteps";
-import TaskProgress from "@/components/TaskProgress";
-import InstallBinaryStep from "./InstallBinaryStep";
-import InstallPackageStep from "./InstallPackageStep";
-import InstallComposeStep from "./InstallComposeStep";
-import InstallParamsStep from "./InstallParamsStep";
-import InstallNetworkStep from "./InstallNetworkStep";
+import { STEP_COMPOSE, STEP_PROGRESS } from "@/hooks/installSteps";
 import InstallDrawerActions from "./InstallDrawerActions";
-import { InstallTypeSelect } from "./InstallTypeSelect";
+import InstallStepContent from "./InstallStepContent";
 import InstallEngineBar from "./InstallEngineBar";
 
 export default function InstallDrawer({
@@ -45,60 +34,17 @@ export default function InstallDrawer({
 }) {
   const drawer = useInstallDrawer(app, open, onInstalled);
   const {
-    form,
     detail,
     installType,
-    setInstallType,
     step,
-    network,
-    setNetwork,
-    compose,
-    setCompose,
-    generated,
-    binaryPlan,
-    packagePlan,
-    editing,
-    setEditing,
-    warnings,
-    portConflicts,
-    mounts,
-    syncs,
-    mountRows,
-    setMountRows,
-    portRows,
-    setPortRows,
     permissionsConfirmed,
-    setPermissionsConfirmed,
-    planDatabases,
-    dbInstances,
-    dbLoading,
-    envFile,
-    envExample,
-    envContent,
-    vars,
+    portConflicts,
     planning,
     executing,
-    autoStart,
-    setAutoStart,
-    channel,
-    setChannel,
-    version,
-    setVersion,
-    customKeys,
-    toggleCustomKey,
-    extraEnvEnabled,
-    setExtraEnvEnabled,
-    extraEnvRows,
-    setExtraEnvRows,
-    advancedGroups,
-    channelList,
     handlePreview,
     handleNetworkNext,
     handleBackStep,
     handleApply,
-    taskId,
-    handleTaskSuccess,
-    handleTaskFail,
   } = drawer;
   /** 本次安装的部署类型：多类型应用按向导所选，单类型取应用主类型 */
   const installTypeResolved = installType || detail?.type || "docker";
@@ -108,6 +54,13 @@ export default function InstallDrawer({
   const nonContainer = binary || isPackage;
   /** Docker 应用必须有兼容容器引擎；子组件确认前先按不可用处理，防止抢跑预览 */
   const [engineBlocked, setEngineBlocked] = useState(true);
+  /** 当前安装引擎端点标识：切换引擎后让「选择网络」步骤重新拉取实际网络 */
+  const [networkEngineKey, setNetworkEngineKey] = useState("");
+  /** 网络列表加载中：禁止点「下一步」，避免提交尚未校验的网络 */
+  const [networkLoading, setNetworkLoading] = useState(false);
+  const handleEngineChange = useCallback((key: string) => {
+    setNetworkEngineKey(key);
+  }, []);
   /** 应用声明了特殊权限但尚未确认：预览 / 安装按钮禁用（后端同样强制校验）；
    * 二进制由宿主机进程直接运行，[permissions] 的容器能力 / 挂载语义不适用。 */
   const permissionsBlocked =
@@ -136,6 +89,7 @@ export default function InstallDrawer({
           engineBlocked={engineBlocked}
           permissionsBlocked={permissionsBlocked}
           portConflictBlocked={portConflictBlocked}
+          networkLoading={networkLoading}
           onPreview={handlePreview}
           onBack={handleBackStep}
           onApply={handleApply}
@@ -148,6 +102,7 @@ export default function InstallDrawer({
           <InstallEngineBar
             active={!nonContainer}
             onBlockedChange={setEngineBlocked}
+            onEngineChange={handleEngineChange}
           />
           {portConflictBlocked && step === STEP_COMPOSE ? (
             <Alert
@@ -187,101 +142,14 @@ export default function InstallDrawer({
                   ]
             }
           />
-          {/* 两步均保持挂载（display 切换）：表单在第 2 步仍可取值提交，
-                  返回上一步时已填内容不丢失 */}
-          <div style={{ display: step === STEP_PARAMS ? undefined : "none" }}>
-            {multiType ? (
-              <InstallTypeSelect
-                types={detail?.types || []}
-                value={installType}
-                onChange={setInstallType}
-              />
-            ) : null}
-            <InstallParamsStep
-              appId={detail.id}
-              detail={detail}
-              form={form}
-              channelList={channelList}
-              channel={channel}
-              onChannelChange={setChannel}
-              version={version}
-              onVersionChange={setVersion}
-              installType={installType}
-              autoStart={autoStart}
-              onAutoStartChange={setAutoStart}
-              advancedGroupCount={advancedGroups.length}
-              dbInstances={dbInstances}
-              dbLoading={dbLoading}
-              customKeys={customKeys}
-              onToggleCustom={toggleCustomKey}
-              extraEnvEnabled={extraEnvEnabled}
-              onExtraEnvEnabledChange={setExtraEnvEnabled}
-              extraEnvRows={extraEnvRows}
-              onExtraEnvRowsChange={setExtraEnvRows}
-              mountRows={mountRows}
-              onMountRowsChange={setMountRows}
-              portRows={portRows}
-              onPortRowsChange={setPortRows}
-              permissions={detail.permissions}
-              permissionsConfirmed={permissionsConfirmed}
-              onPermissionsConfirmedChange={setPermissionsConfirmed}
-            />
-          </div>
-          <div style={{ display: step === STEP_NETWORK ? undefined : "none" }}>
-            {!nonContainer && (
-              <InstallNetworkStep value={network} onChange={setNetwork} />
-            )}
-          </div>
-          <div style={{ display: step === STEP_PROGRESS ? undefined : "none" }}>
-            {taskId && (
-              <TaskProgress
-                taskId={taskId}
-                subject="安装"
-                onSuccess={handleTaskSuccess}
-                onFail={handleTaskFail}
-              />
-            )}
-          </div>
-          <div style={{ display: step === STEP_COMPOSE ? undefined : "none" }}>
-            {packagePlan ? (
-              <InstallPackageStep
-                plan={packagePlan}
-                warnings={warnings}
-                portConflicts={portConflicts}
-              />
-            ) : binaryPlan ? (
-              <InstallBinaryStep
-                binary={binaryPlan}
-                warnings={warnings}
-                portConflicts={portConflicts}
-                envFile={envFile}
-                envContent={envContent}
-              />
-            ) : (
-              <InstallComposeStep
-                generated={generated}
-                value={compose}
-                editing={editing}
-                mounts={mounts}
-                syncs={syncs}
-                warnings={warnings}
-                portConflicts={portConflicts}
-                databases={planDatabases}
-                envFile={envFile}
-                envExample={envExample}
-                envContent={envContent}
-                vars={vars}
-                saving={executing}
-                onChange={setCompose}
-                onEditingChange={setEditing}
-                onSave={() => setEditing(false)}
-                onRestore={() => {
-                  setCompose(generated);
-                  setEditing(false);
-                }}
-              />
-            )}
-          </div>
+          <InstallStepContent
+            state={drawer}
+            step={step}
+            nonContainer={nonContainer}
+            multiType={multiType}
+            networkEngineKey={networkEngineKey}
+            onNetworkLoadingChange={setNetworkLoading}
+          />
         </>
       ) : null}
     </Drawer>

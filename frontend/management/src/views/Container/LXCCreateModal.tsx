@@ -2,6 +2,7 @@
 import { Form, Modal, message } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { createLXCContainer, preflightLXCContainer } from "@/api/lxc_image";
+import { ensureLXCNetwork } from "@/api/lxc_network";
 import type {
   LXCCreateContainerOptions,
   LXCCreateContainerResult,
@@ -98,6 +99,22 @@ export function LXCCreateModal({
     timer.current = setTimeout(() => void refresh(form.getFieldsValue()), 400);
   };
 
+  /** 预检提示网络未就绪时，一键补齐桥 / DHCP / FORWARD / NAT。 */
+  const repairNetwork = async () => {
+    try {
+      const net = await ensureLXCNetwork({
+        bridge: pre?.plan.bridge || "lxcbr0",
+      });
+      message.success(
+        net.ready ? "网络已就绪" : "已修复部分问题，请核对自检项",
+      );
+    } catch (err) {
+      message.error(reportError(err, "修复 LXC 网络失败"));
+    } finally {
+      await refresh(form.getFieldsValue());
+    }
+  };
+
   const submit = async () => {
     if (!image) return;
     const values = await form.validateFields();
@@ -139,7 +156,7 @@ export function LXCCreateModal({
       {result ? <ResultPanel result={result} /> : null}
       {result ? null : (
         <>
-          <PreflightPanel pre={pre} />
+          <PreflightPanel pre={pre} onRepairNetwork={repairNetwork} />
           <Form
             form={form}
             layout="vertical"

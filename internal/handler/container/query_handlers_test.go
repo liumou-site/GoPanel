@@ -127,6 +127,11 @@ func TestQueryHandlersEngineError(t *testing.T) {
 		if !strings.Contains(body, `nonexistent`) {
 			t.Errorf("%s %s 应透出底层错误原因，实际 %s", tc.method, tc.path, body)
 		}
+		if strings.Compare(tc.path, `/api/manager/container/networks`) == 0 {
+			if got := w.Header().Get(`Cache-Control`); strings.Compare(got, `no-store`) != 0 {
+				t.Errorf("网络列表应禁止缓存，Cache-Control = %q", got)
+			}
+		}
 	}
 }
 
@@ -171,6 +176,9 @@ func TestRuntimeHandlerUnreachable(t *testing.T) {
 	}
 	if !strings.Contains(body, `无法连接引擎`) {
 		t.Errorf("应给出不可达原因，实际 %s", body)
+	}
+	if got := w.Header().Get(`Cache-Control`); strings.Compare(got, `no-store`) != 0 {
+		t.Errorf("运行时状态应禁止缓存，Cache-Control = %q", got)
 	}
 }
 

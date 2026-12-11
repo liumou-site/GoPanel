@@ -88,6 +88,18 @@ func defaultBridge() string {
 	return ``
 }
 
+// plannedBridge 返回预检 / 创建实际使用的桥：用户指定优先，其次自动探测，
+// 都没有时回落到 lxcbr0（创建阶段会补建）。
+func plannedBridge(o CreateContainerOptions) string {
+	if o.Network != nil && strings.Compare(o.Network.Bridge, ``) != 0 {
+		return o.Network.Bridge
+	}
+	if bridge := defaultBridge(); strings.Compare(bridge, ``) != 0 {
+		return bridge
+	}
+	return DefaultLXCBridge
+}
+
 // staticIPInUse 在已有容器配置里查找是否已占用该静态地址，返回占用的容器名。
 func staticIPInUse(ip string) string {
 	if strings.Compare(ip, ``) == 0 {

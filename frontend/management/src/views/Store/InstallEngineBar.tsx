@@ -41,11 +41,14 @@ const kindLabel = (kind: string) =>
 export default function InstallEngineBar({
   active,
   onBlockedChange,
+  onEngineChange,
 }: {
   /** 当前安装类型是否为 docker（binary 不依赖容器引擎） */
   active: boolean;
   /** 当前引擎不可用时通知向导禁用预览 / 安装按钮 */
   onBlockedChange: (blocked: boolean) => void;
+  /** 当前引擎端点变化（加载 / 切换成功）时通知向导重新拉取依赖引擎的数据 */
+  onEngineChange?: (engineKey: string) => void;
 }) {
   const [runtime, setRuntime] = useState<DockerRuntimeState | null>(null);
   const [overview, setOverview] = useState<ContainerEngineOverview | null>(
@@ -64,13 +67,15 @@ export default function InstallEngineBar({
       ]);
       setRuntime(rt);
       setOverview(ov);
-      setSelected(`${rt.kind || ov.kind}|${rt.endpoint || ov.endpoint}`);
+      const engineKey = `${rt.kind || ov.kind}|${rt.endpoint || ov.endpoint}`;
+      setSelected(engineKey);
+      onEngineChange?.(engineKey);
     } catch (err) {
       message.error(reportError(err, "读取当前容器引擎失败"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onEngineChange]);
 
   useEffect(() => {
     if (active) void load();
