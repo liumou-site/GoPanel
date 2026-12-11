@@ -230,14 +230,14 @@ func syncImageArchive(in imageSyncArchiveParams) error {
 	res, err := in.dst.ImageLoad(in.ctx, pr, client.ImageLoadWithQuiet(false))
 	if err != nil {
 		_ = pr.CloseWithError(err)
-		<-copyErr // 等源端 goroutine 退出，避免任务结束后残留协程
+		_ = <-copyErr // 等源端 goroutine 退出，避免任务结束后残留协程
 		return fmt.Errorf(`目标引擎加载镜像失败：%v`, err)
 	}
 	raw, readErr := io.ReadAll(io.LimitReader(res, 1<<20))
 	closeErr := res.Close()
 	if readErr != nil {
 		_ = pr.CloseWithError(readErr)
-		<-copyErr
+		_ = <-copyErr
 		return readErr
 	}
 	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {

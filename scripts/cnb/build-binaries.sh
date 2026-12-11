@@ -404,7 +404,7 @@ docker_env() {
 		-e GOPATH="$GO_PATH_DIR" \
 		-e GOMODCACHE="$GOMODCACHE" \
 		-e GOTMPDIR="$GO_TMP_DIR" \
-		-e GOTOOLCHAIN=local \
+		-e GOTOOLCHAIN="${GOTOOLCHAIN:-auto}" \
 		-e GOTELEMETRY=off \
 		-e GOFLAGS="${GOFLAGS:-}" \
 		$_docker_go_limits \

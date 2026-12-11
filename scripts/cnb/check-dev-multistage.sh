@@ -1354,7 +1354,7 @@ _tc_patch="$(grep -E '^[[:space:]]*GO_TOOLCHAIN_PATCH:' "$ENV_YML" |
 if [ -z "$_go_directive" ]; then
 	bad "go.mod 里读不到 Go 指令 —— govulncheck 的标准库判据（声明版本 vs 修复版本）没有输入，依赖门槛也无从校验"
 elif [ -z "$_tc_patch" ]; then
-	bad "$ENV_YML 缺 GO_TOOLCHAIN_PATCH —— 没人知道镜像内置的 Go 补丁版是多少，go 指令的上界只剩人记（PR #89 的返工起点）"
+	bad "$ENV_YML 缺 GO_TOOLCHAIN_PATCH —— 没人知道项目统一使用的 Go 补丁版是多少，go 指令的上界只剩人记（PR #89 的返工起点）"
 fi
 
 # 依赖要求的最高版本：取 go list -m all 里各模块 .GoVersion 的最大值。
@@ -1374,12 +1374,12 @@ if _dep_go_list="$(go list -m -f '{{if and .GoVersion (not .Main)}}{{.GoVersion}
 fi
 
 if [ -n "$_go_directive" ] && [ -n "$_tc_patch" ]; then
-	# 上界一：不得超过镜像内置
+	# 上界一：不得超过统一工具链版本（CI 用 GOTOOLCHAIN=auto 按需下载，镜像内置版只是下界）
 	if [ "$_go_directive" != "$_tc_patch" ] &&
 		[ "$(printf '%s\n%s\n' "$_go_directive" "$_tc_patch" | sort -rV | head -1)" = "$_go_directive" ]; then
-		bad "go.mod 的 Go 指令是 go${_go_directive}，高于检查镜像内置的 go${_tc_patch} —— 声明高于镜像时 govulncheck 把标准库漏洞全算可达且本仓库改不动（PR #89 五轮），staticcheck / gosec / golangci-lint 也会因 export data 版本判红。把 go 指令降到不高于 go${_tc_patch}"
+		bad "go.mod 的 Go 指令是 go${_go_directive}，高于统一工具链版本 go${_tc_patch} —— 声明必须与 .cnb/env.yml 的 GO_TOOLCHAIN_PATCH 一致，否则 govulncheck 的标准库判据与工具链对不上（PR #89 五轮）；CI 用 GOTOOLCHAIN=auto 下载声明版，不必迁就镜像内置的补丁版。把 go 指令降到不高于 go${_tc_patch}"
 	else
-		ok "go.mod 的 Go 指令未超过检查镜像内置的 go${_tc_patch}（声明 go${_go_directive}）—— govulncheck 的判据不会指向镜像里没有的工具链"
+		ok "go.mod 的 Go 指令未超过统一工具链版本 go${_tc_patch}（声明 go${_go_directive}）—— govulncheck 的判据与 CI 实际下载的工具链一致"
 	fi
 	# 上界二：不得超过依赖要求（ISSUE #102）
 	if [ -z "$_dep_max_go" ]; then
@@ -1387,9 +1387,10 @@ if [ -n "$_go_directive" ] && [ -n "$_tc_patch" ]; then
 	elif [ "$_go_directive" = "$_dep_max_go" ]; then
 		ok "go.mod 的 Go 指令等于依赖要求的最高版本（go${_go_directive}）—— 既是能编译全量依赖的最低门槛，也没有无谓抬高（ISSUE #102）"
 	elif [ "$_go_directive" = "$_tc_patch" ]; then
-		# 2026-11-12 用户拍板：全组织 Go 统一到检查镜像内置的补丁版（go${_tc_patch}）——
-		# go 指令与工具链同版，govulncheck 的标准库判据与编译门槛是同一件事。
-		ok "go.mod 的 Go 指令等于统一工具链版本（go${_go_directive} = 镜像内置 go${_tc_patch}）"
+		# 2026-11-12 用户拍板：全组织 Go 统一到一个补丁版（go${_tc_patch}）——
+		# go 指令与工具链同版，govulncheck 的标准库判据与编译门槛是同一件事；
+		# 2026-12-11 起该版可高于镜像内置（GOTOOLCHAIN=auto 按需下载）。
+		ok "go.mod 的 Go 指令等于统一工具链版本（go${_go_directive} = GO_TOOLCHAIN_PATCH go${_tc_patch}）"
 	elif [ "$(printf '%s\n%s\n' "$_go_directive" "$_dep_max_go" | sort -rV | head -1)" = "$_go_directive" ]; then
 		bad "go.mod 的 Go 指令是 go${_go_directive}，高于依赖要求的最高版本 go${_dep_max_go} 且不是统一工具链版本 go${_tc_patch}（ISSUE #102 / 统一口径）。降到 go${_dep_max_go} 或统一到 go${_tc_patch}"
 	else

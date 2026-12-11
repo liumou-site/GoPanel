@@ -91,21 +91,19 @@
   > 4. `.gvt/hook/backend/backend.toml` 的 `[govulncheck]` 改回 `enabled = true`，
   >    并摘掉它与 `go.mod` 里的「已关闭」注释 ✓。
   >
-  > 口径（2026-10-10，ISSUE #102 起）：`go.mod` 的 go 指令由**依赖要求的最高版本**
-  > 决定，现在是 **`go 1.26.3`**（取自 `cnb.cool/liuyi178/ssh-guardian` v1.5.8，
-  > 全量依赖里最高的那一个）。它**不再等于**镜像内置的补丁版（1.27.2）——
-  > 旧口径要求两者相等，等于把 go 指令绑死在检查镜像上，镜像一升级就得跟着抬，
-  > 于是被抬到了 1.27.2，而依赖其实只要 1.26.3（ISSUE #102 的返工起点）。
+  > 口径（2026-12-11 起）：`go.mod` 的 go 指令 = 项目**统一工具链版本**，当前
+  > **`go 1.27.5`**（修掉 8 个标准库漏洞）；与 `.cnb/env.yml` 的
+  > `GO_TOOLCHAIN_PATCH` 同值，由 `scripts/cnb/check-dev-multistage.sh` 的 C.2.1.2 判：
+  > - go 指令 **≤** `GO_TOOLCHAIN_PATCH` —— 声明高过统一版本，govulncheck 的
+  >   标准库判据就与实际工具链对不上；
+  > - go 指令 **=** 统一工具链版本（例外：等于依赖最高要求也可）—— 既不被无谓
+  >   抬高，也不会低于依赖要求而编译报 `module requires go >= x.y.z`。
   >
-  > 现在只有两条上界（都由 `scripts/cnb/check-dev-multistage.sh` 的 C.2.1.2 判）：
-  > - go 指令 **≤** 镜像内置的 Go（1.27.2）—— 声明高过镜像，govulncheck 就把
-  >   标准库漏洞全算可达，而修它们要的正是镜像里没有的工具链，本仓库改不动；
-  > - go 指令 **=** 依赖要求的最高版本 —— 高于是无谓抬高编译门槛，低于则编译直接
-  >   报 `module requires go >= x.y.z`。
-  >
-  > 不变的仍是：govulncheck 拿 go 指令去对每个漏洞的 `Fixed in`，所以**把 go 指令
-  > 往上提**不是修漏洞、而是抬高安全基线。升 `go.mod` 依赖一个都不管用 ——
-  > 要换的是**镜像里的 Go 补丁版**，镜像归 https://cnb.cool/liumou_site/gvt 出。
+  > 不变的仍是：govulncheck 拿 go 指令去对每个漏洞的 `Fixed in`，所以标准库漏洞
+  > 只能靠升级工具链修。与旧口径的差别：CI 一律 `GOTOOLCHAIN=auto`，镜像内置
+  > 的 Go（下方那行记录的 1.27.4）只是下界，不再把 go 指令钉死在镜像版本上 ——
+  > 镜像按 `go.mod` 声明按需下载补丁版（实测 `GOTOOLCHAIN=auto go version` 可拉 1.27.5），
+  > 无需等 gvt 侧发新镜像。
   >
   > ⚠️ 「最近核对的 latest 镜像内置 go1.27.4」这句话**不是给人读的，是给门禁读的**：
   > 该门禁会把它与 `.cnb/env.yml` 的 `GVT_CHECK_MIN_GO` 对照，两边不一致就判红。
@@ -113,27 +111,23 @@
   > 内置版本，不是「钉住的」版本。改基线时必须三处一起动：`.cnb/env.yml` 的
   > `GVT_CHECK_*_IMAGE`（仍是 `:latest`）、这句话、以及 `GVT_CHECK_MIN_GO` 本身。
   >
-  > 试过的三条路，前两条不解决、第三条是错的（记下来省一次重复踩）：
-  > 1. 把 `go.mod` 的 go 指令提到 1.27.2 + `docker run -e GOTOOLCHAIN=auto`
-  >    （让容器就地拉 1.27.2 工具链）—— govulncheck 确实全绿，**但**当时镜像里的
-  >    staticcheck / gosec / golangci-lint 是**用旧 Go 构建的**，读不了 go1.27 的
-  >    export data（`version 5 is greater than maximum supported version 4`），
-  >    3 项原本通过的检查连带判红 —— 一进一退是净亏。
-  > 2. **钉死镜像版本标签**（`latest` → `1.2.4`，见 `.cnb/env.yml` 的
-  >    `GVT_CHECK_*_IMAGE`）—— 这条解决的是「同一提交两次结论不同」，**不是**漏洞：
-  >    1.2.4 内置的仍是 go1.27.1（实测 `go version`，不是抄发版说明）。
-  > 3. **把 `go.mod` 的 go 指令往上提**（对齐漏洞的 `Fixed in`，让 govulncheck 变绿）——
-  >    **这条是错的，别再走**：go 指令是**声明**，不是工具链；提出去只会让
-  >    govulncheck 按更高的基线去判定，而越高的基线镜像越给不出，于是红得更彻底，
-  >    还会顺带把 staticcheck / gosec / golangci-lint 拖下水（见第 1 条）。
-  >    这条由 `scripts/cnb/check-dev-multistage.sh` 的 C.2.1.2 节直接判红。
+  > 试过的两条不解决漏洞的路（记下来省一次重复踩）：
+  > 1. 把 go 指令提上去却把 `GOTOOLCHAIN` 钉成 `local`（`mirror-env.sh` /
+  >    `build-binaries.sh` / `checks.yml` 旧默认）—— 镜像内置版低于声明版时，
+  >    依赖安装直接报 `go.mod requires go >= ...`，编译/检查全线判红。
+  > 2. **钉死镜像版本标签**（`latest` → 具体版本）—— 解决的是「同一提交两次
+  >    结论不同」，**不是**漏洞；钉住的旧镜像内置 Go 反而更低。
+  >
+  > 现口径下标准库漏洞的修法：抬 go 指令 + `GO_TOOLCHAIN_PATCH` 到修复版，
+  > CI 用 `GOTOOLCHAIN=auto` 让镜像按声明下载工具链。实测 1.27.5 下 8 个 stdlib
+  > 漏洞归零，且 gvt 后端 23 项检查（staticcheck / gosec / golangci-lint 等）全绿。
   >
   > 另：`golang.org/x/net` 已升到 v0.60.0，清掉 5 条可达的**模块**漏洞；
   > 还有 2 条不可达的模块漏洞（`golang.org/x/crypto/openpgp`、间接依赖的旧
   > `mongodb`）属依赖清理项。
   >
-  > ⚠️ 开回后**首次真跑**若仍有报错，先看是不是**模块**（非标准库）漏洞 ——
-  > 那类要升 `go.mod` 依赖，与本条无关；标准库那 13 条应随 1.3.0 镜像整体消失。
+  > ⚠️ 首次真跑若仍有报错，先看是不是**模块**（非标准库）漏洞 ——
+  > 那类要升 `go.mod` 依赖，与本条无关。
 
 - [x] `go test ./...` 全部通过
 - [x] 依赖活跃度：全部为近半年活跃主流库（gin/gorm/viper/scs/casbin 等）

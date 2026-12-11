@@ -102,7 +102,7 @@
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
     set -- "$@" run --rm --entrypoint= \
       -v "$PWD:$PWD" -w "$PWD" \
-      -e GOPROXY="$GOPROXY" -e GOSUMDB="$GOSUMDB" -e GOTOOLCHAIN=local -e CI=true \
+      -e GOPROXY="$GOPROXY" -e GOSUMDB="$GOSUMDB" -e GOTOOLCHAIN="${GOTOOLCHAIN:-auto}" -e CI=true \
       "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-go:latest}" \
       sh -c "$LINT_CMD"
     _run_rc=0

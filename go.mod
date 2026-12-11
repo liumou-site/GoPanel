@@ -1,15 +1,11 @@
 module cnb.cool/liumou178/GoPanel
 
-// ⚠️ 本行 = **依赖要求的最高版本**，不是「检查镜像内置的版本」。
-//    1.26.3 取自 cnb.cool/liuyi178/ssh-guardian v1.5.9 的 go 指令 ——
-//    它是全量依赖（go list -m all）里最高的那一个，往上再提就是无谓地抬高
-//    编译门槛（ISSUE #102）。
-//    ⚠️ 它同时是 govulncheck 的标准库判据：govulncheck 拿本行去对每个漏洞的
-//       `Fixed in`，所以「提上去」不是修漏洞而是把镜像里没有的工具链声明成基线。
-//       判据见 scripts/cnb/check-dev-multistage.sh 的 C.2.1.2（会判红，不用记）。
-//    ⚠️ 本行与检查镜像内置的 Go（1.27.2，见 .cnb/env.yml 的 GO_TOOLCHAIN_PATCH）
-//       现在**故意不再相等** —— 镜像只用新工具链、不必为迁就它抬高声明；
-//       C.2.1.2 已改为「本行 ≤ 镜像内置」且「本行 = 依赖最高要求」。
+// ⚠️ 本行 = 统一工具链版本，也是 govulncheck 的标准库判据：它拿本行去对每个
+//    漏洞的 `Fixed in`，所以标准库漏洞要靠升级工具链来修，而不是改依赖。
+//    1.27.5 修掉 8 个标准库漏洞（2026-12-11）；CI 用 GOTOOLCHAIN=auto
+//    让检查/构建镜像按需下载这一补丁版，镜像内置的 1.27.4 只是下界。
+//    判据见 scripts/cnb/check-dev-multistage.sh 的 C.2.1.2（会判红，不用记）：
+//    本行不得超过 .cnb/env.yml 的 GO_TOOLCHAIN_PATCH。
 go 1.27.5
 
 exclude github.com/gomodule/redigo v2.0.0+incompatible

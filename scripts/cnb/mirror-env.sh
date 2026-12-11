@@ -133,9 +133,10 @@ export CI="${CI:-true}"
 if [ "${CNB_MIRROR_GO:-1}" != "0" ] && [ -n "$GOPROXY_MIRROR" ]; then
   export GOPROXY="$GOPROXY_MIRROR"
   export GOSUMDB="$GOSUMDB_MIRROR"
-  # 关闭 Go 遥测与工具链自动升级（构建机网络受限时避免额外下载）
+  # 关闭 Go 遥测；工具链允许自动升级：go.mod 可能声明高于镜像内置的补丁版
+  # （如 go1.27.5 vs 镜像 go1.27.4），钉 local 会让依赖安装/编译直接判红。
   export GOTELEMETRY="${GOTELEMETRY:-off}"
-  export GOTOOLCHAIN="${GOTOOLCHAIN:-local}"
+  export GOTOOLCHAIN="${GOTOOLCHAIN:-auto}"
   # 模块缓存落盘位置（CNB 构建机同名缓存目录可复用）
   : "${GOMODCACHE:=${HOME:-/root}/go/pkg/mod}"
   export GOMODCACHE
