@@ -19293,6 +19293,386 @@ const docTemplate = `{
                 }
             }
         },
+        "/virus/defs/update": {
+            "post": {
+                "description": "容器形态重启 ClamAV 触发 freshclam；宿主机形态执行 freshclam",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "更新病毒库",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/virus/defs/upload": {
+            "post": {
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "导入离线病毒库",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "病毒库文件（.cvd / .cld）",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/virus/findings": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "命中记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "按扫描记录筛选",
+                        "name": "scan_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "路径 / 签名关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/virus/quarantine": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "隔离区",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "状态筛选",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "路径 / 签名关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/virus/quarantine/{id}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "删除隔离文件",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "隔离记录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/virus/quarantine/{id}/restore": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "还原隔离文件",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "隔离记录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/virus/scan": {
+            "post": {
+                "description": "创建后台扫描任务，立即返回任务 ID 与扫描记录 ID",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "发起病毒扫描",
+                "parameters": [
+                    {
+                        "description": "扫描目标",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/virus.ScanRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/virus/scans": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "扫描记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "状态筛选",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "来源筛选",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标路径关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/virus/scans/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "扫描详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "扫描记录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/virus/settings": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "读取扫描设置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "保存扫描设置",
+                "parameters": [
+                    {
+                        "description": "设置项（未提供的字段保持原值）",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/virus.Setting"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/virus/status": {
+            "get": {
+                "description": "ClamAV 引擎探测结果、扫描设置与计数概览",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "virus"
+                ],
+                "summary": "病毒扫描状态",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/waf/apply": {
             "post": {
                 "produces": [
@@ -26011,6 +26391,80 @@ const docTemplate = `{
                 },
                 "old_pass": {
                     "description": "原密码（SM2 密文）",
+                    "type": "string"
+                }
+            }
+        },
+        "virus.ScanRequest": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "description": "Path 扫描目标绝对路径（文件或目录）",
+                    "type": "string"
+                },
+                "quarantine": {
+                    "description": "Quarantine 是否把命中文件移入隔离区（空=跟随全局设置）",
+                    "type": "string"
+                }
+            }
+        },
+        "virus.Setting": {
+            "type": "object",
+            "properties": {
+                "concurrency": {
+                    "description": "并发扫描文件数",
+                    "type": "integer"
+                },
+                "created": {
+                    "description": "创建时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "enabled": {
+                    "description": "模块开关 on/off",
+                    "type": "string"
+                },
+                "engine_address": {
+                    "description": "手动指定引擎地址（空=自动探测）",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "主键（恒为 1）",
+                    "type": "integer"
+                },
+                "last_auto_date": {
+                    "description": "最近一次自动扫描日期（YYYY-MM-DD）",
+                    "type": "string"
+                },
+                "max_file_mb": {
+                    "description": "单文件扫描上限（MB）",
+                    "type": "integer"
+                },
+                "oversize_policy": {
+                    "description": "reject / skip",
+                    "type": "string"
+                },
+                "quarantine": {
+                    "description": "命中自动隔离 on/off",
+                    "type": "string"
+                },
+                "scan_path": {
+                    "description": "定时扫描目录",
+                    "type": "string"
+                },
+                "scan_time": {
+                    "description": "每日扫描时间 HH:MM",
+                    "type": "string"
+                },
+                "schedule_enabled": {
+                    "description": "定时扫描开关 on/off",
+                    "type": "string"
+                },
+                "updated": {
+                    "description": "更新时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "upload_scan": {
+                    "description": "上传即扫 on/off",
                     "type": "string"
                 }
             }

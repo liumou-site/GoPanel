@@ -55,6 +55,8 @@ export default function ManagerDocker() {
   const volumeEnabled = runtime ? runtime.volume_management !== false : true;
   const composeEnabled = runtime ? runtime.compose_management !== false : true;
   const canCreate = runtime ? runtime.container_create !== false : true;
+  // LXC 不走 Docker 镜像语义：容器页的创建入口是「选镜像 → 预检 → lxc-create」
+  const canCreateLXC = runtime ? runtime.lxc_container_create === true : false;
   const canExport = runtime ? runtime.container_export !== false : true;
   const canClean = runtime ? runtime.container_clean !== false : true;
   // Docker 专属能力以服务端判定为准：Podman 之前被误当成 Docker 显示了
@@ -170,9 +172,11 @@ export default function ManagerDocker() {
               <ContainersTab
                 key={`containers-${engineRevision}`}
                 canCreate={canCreate}
+                canCreateLXC={canCreateLXC}
                 canExport={canExport}
                 canClean={canClean}
                 defaultEngine={runtime?.kind || ""}
+                onGoImages={() => changeTab("lxc-images")}
               />
             ),
           },

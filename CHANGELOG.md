@@ -1,5 +1,21 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-12-11 病毒扫描模块（ClamAV）与应用安装目录启动自动扫描
+
+1. 新增病毒扫描域：ClamAV 引擎接入（自实现 clamd 协议 INSTREAM / PING / VERSION / RELOAD，规避 libclamav 的 GPL 传染），引擎定位优先级为设置显式地址 → 商店 clamav 应用 → 宿主机 Unix socket → 127.0.0.1:3310；商店应用查不到安装记录时（完全卸载面板但保留应用目录后重装）按目录约定 `data/store/<仓库段>/clamav` 从磁盘兜底定位并解析 `.env` 里的 `CLAMD_PORT`。
+2. 扫描 / 隔离 / 设置 REST 路由与每日定时扫描；上传文件经 service/file 函数钩子在落盘前即时查杀（隔离 / 放行 / 拒绝按超限策略），命中落库并站内通知。隔离区支持还原与彻底删除，病毒库支持在线更新与离线导入。
+3. 面板启动后自动扫描商店应用安装目录（来源 `startup`）：目录从磁盘枚举 `data/store/<仓库段>/<ident>`，以 `compose.yaml` / `.env` 标记识别应用（排除离线包缓存等非应用目录），不依赖安装记录——重装面板后安装记录丢失仍可用；引擎未就绪时轮询等待（最长 5 分钟）后逐目录发起扫描任务，跳过 clamav 引擎自身目录。
+4. 管理端新增病毒扫描页（扫描记录 / 发现项 / 隔离区 / 设置），路由与菜单接入；扫描来源新增「启动」标签。
+5. 安全依赖升级：go-jose v3 已退出依赖图（`step.sm/crypto` 升至 v0.92.1、`smallstep/certificates` 升至 master v0.30.3-0.20261210 适配 go-jose v4 新 API，v4 升至 v4.1.9），Go 工具链 1.27.4 → 1.27.5；`govulncheck` 此前报告的 10 个漏洞（8 个 stdlib + 2 个 go-jose v3）全部清零，`go build ./...` / `go vet ./...` / `go test ./...` 通过。
+6. 验证：`go build ./...`、`go vet`、`go test ./internal/service/virus/`（含新增磁盘枚举 / 重装兜底用例与 goleak 守护）、`go test ./internal/handler/container/`、管理端 `typecheck` / `oxlint` / `prettier --check` / `build` 通过。
+
+### 2026-12-11 LXC 容器创建入口放到容器管理页
+
+1. `/manager/container/runtime` 新增能力位 `lxc_container_create`（仅 LXC 引擎为 true）；原 `container_create` 保持只表示 Docker 镜像流程，LXC 下仍为 false，避免前端误走 Docker 创建弹窗。
+2. 容器页「创建容器」按钮在 LXC 引擎下不再隐藏：点击先选 LXC 镜像（远程缓存 / 本地模板），再进入原有预检 → 创建 → 启动确认流程；没有可用镜像时给出「去镜像页准备镜像」直达入口，创建成功后自动刷新容器列表。
+3. 镜像页每行的「创建容器」保留为快捷入口，与容器页复用同一 `LXCCreateModal`；容器指南文档同步说明新入口。
+4. 验证：`go build ./internal/...`、`go test ./internal/handler/container/`、管理端 `typecheck` / `oxlint` / `prettier --check` 通过；新增 LXC / Docker 两种引擎下能力位断言用例。
+
 ### 2026-12-09 安装默认引擎网络与网络选择步骤，用户级 Kiri/Podman 引擎
 
 1. 应用商店安装默认统一使用对应引擎的默认网络：安装向导新增独立的「选择网络」步骤（Docker 应用为第 2 步），默认「引擎默认网络」（编排不注入自定义网络，容器落在 compose 项目网络）；也可改选面板自定义网络 `gopanel-net`（按引擎固定网段，安装时自动创建与重建）或其它已存在网络——选中后编排以 external 引用并接入全部服务，网络不存在时「准备容器网络」步骤报错提示先创建。同步期补写与描述结构不变，渲染期按选择剥离 / 注入；`installPlanSignature` 纳入 network，预览与安装口径一致。

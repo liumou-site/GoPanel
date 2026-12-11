@@ -41,7 +41,7 @@ interface Props {
     taskId: string,
     title: string,
   ) => void; /** 容器清理任务创建回调（必填） */
-  canCreate?: boolean; /** 当前引擎是否支持创建容器（LXC 为 false） */
+  canCreate?: boolean; /** 当前引擎是否支持创建容器（Docker 镜像流程 / LXC 模板流程） */
   canExport?: boolean; /** 当前引擎是否支持导出（LXC 为 false） */
   canClean?: boolean; /** 当前引擎是否支持批量清理（LXC 为 false） */
 }

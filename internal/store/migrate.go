@@ -24,6 +24,7 @@ import (
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
+	virusdata "cnb.cool/liumou178/GoPanel/internal/model/virus"
 	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
@@ -105,6 +106,11 @@ func migrateModels() []tabler {
 		&wafdata.WafSetting{},
 		&wafdata.WafCustomRule{},
 		&wafdata.WafSiteRule{},
+		// 病毒扫描（ClamAV）：设置 / 扫描记录 / 命中记录 / 隔离区
+		&virusdata.Setting{},
+		&virusdata.Scan{},
+		&virusdata.Finding{},
+		&virusdata.Quarantine{},
 		// 数据库管理（实例/账号/授权/各类型库记录）
 		&databasedata.Database{},
 		&databasedata.DatabaseUser{},

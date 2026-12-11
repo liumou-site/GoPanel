@@ -1,6 +1,7 @@
-/** Docker 容器标签页：列表筛选 + 多选批量操作 + 更多下拉 */
+/** Docker / LXC 容器标签页：列表筛选 + 多选批量操作 + 更多下拉 */
 import { reportError } from "@/utils/error";
 import { App, Alert, Table, message } from "antd";
+import { useState } from "react";
 import { getDockerContainerDetail } from "@/api/container";
 import {
   dockerContainerAction,
@@ -11,22 +12,31 @@ import ContainersToolbar from "./ContainersToolbar";
 import ContainersBatchBar from "./ContainersBatchBar";
 import { ContainersColumns } from "./ContainersColumns";
 import ContainersTabModals from "./ContainersTabModals";
+import { LXCCreateEntry } from "./LXCCreateEntry";
 import { useContainerTabState } from "./useContainerTabState";
 import "./container.css";
 
 export default function ContainersTab({
   canCreate = true,
+  canCreateLXC = false,
   canExport = true,
   canClean = true,
   defaultEngine = "",
+  onGoImages,
 }: {
   canCreate?: boolean;
+  /** LXC 专用创建入口（选择镜像 → 预检 → 创建） */
+  canCreateLXC?: boolean;
   canExport?: boolean;
   canClean?: boolean;
   /** 当前纳管引擎类型：列表筛选默认跟随它，引擎切换后自动同步重置 */
   defaultEngine?: string;
+  /** 没有 LXC 镜像时跳到镜像 Tab 准备镜像 */
+  onGoImages?: () => void;
 } = {}) {
   const { modal } = App.useApp();
+  /** LXC 创建入口：镜像选择弹窗 → 创建流程弹窗（两者在 LXCCreateEntry 内串联） */
+  const [lxcCreateOpen, setLxcCreateOpen] = useState(false);
   const s = useContainerTabState(defaultEngine);
   const {
     rows,
@@ -143,9 +153,11 @@ export default function ContainersTab({
         onRefresh={() => load()}
         showAll={showAll}
         onToggleAll={() => s.setShowAll(!showAll)}
-        onCreate={() => s.setCreateOpen(true)}
+        onCreate={() =>
+          canCreate ? s.setCreateOpen(true) : setLxcCreateOpen(true)
+        }
         onCleanTask={s.cleanTask.open}
-        canCreate={canCreate}
+        canCreate={canCreate || canCreateLXC}
         canExport={canExport}
         canClean={canClean}
       />
@@ -186,6 +198,15 @@ export default function ContainersTab({
         />
       )}
       <ContainersTabModals state={s} />
+      {/* LXC 创建入口：容器页直接创建，先选镜像再走预检 / 创建 / 启动确认 */}
+      {canCreateLXC ? (
+        <LXCCreateEntry
+          open={lxcCreateOpen}
+          onClose={() => setLxcCreateOpen(false)}
+          onDone={() => s.load()}
+          onGoImages={onGoImages}
+        />
+      ) : null}
     </div>
   );
 }

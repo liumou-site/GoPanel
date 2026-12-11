@@ -106,6 +106,14 @@ const (
 	CodeCertDNSAccountNotFound ErrorCode = `CERT.DNS_ACCOUNT.NOT_FOUND`
 	// CodeCertDNSAccountDisabled 选中的 DNS 账号已停用。
 	CodeCertDNSAccountDisabled ErrorCode = `CERT.DNS_ACCOUNT.DISABLED`
+
+	// ── 病毒扫描 ────────────────────────────────────────────
+	// CodeVirusEngineUnavailable 未探测到 ClamAV，或 clamd 不应答。
+	CodeVirusEngineUnavailable ErrorCode = `VIRUS.ENGINE.UNAVAILABLE`
+	// CodeVirusUploadInfected 上传文件被判定为恶意（已拒绝并隔离）。
+	CodeVirusUploadInfected ErrorCode = `VIRUS.UPLOAD.INFECTED`
+	// CodeVirusUploadOversize 上传文件超过单文件扫描上限（策略为拒绝时）。
+	CodeVirusUploadOversize ErrorCode = `VIRUS.UPLOAD.OVERSIZE`
 )
 
 // codeDescriptions 错误码的默认中文描述（用户可见的兜底文案）。
@@ -156,6 +164,10 @@ var codeDescriptions = map[ErrorCode]string{
 	CodeCertDNSAccountRequired: `请先选择用于 DNS-01 验证的云平台 DNS 账号`,
 	CodeCertDNSAccountNotFound: `所选 DNS 账号不存在，请刷新后重新选择`,
 	CodeCertDNSAccountDisabled: `所选 DNS 账号已停用，请启用后再签发`,
+
+	CodeVirusEngineUnavailable: `未探测到可用的 ClamAV 引擎，请先在应用商店安装 ClamAV 并启动`,
+	CodeVirusUploadInfected:    `文件被判定为恶意，已拒绝上传并隔离`,
+	CodeVirusUploadOversize:    `文件超过扫描上限，已按策略拒绝上传`,
 }
 
 // Describe 返回错误码的默认中文描述；未登记的错误码回退到码本身，

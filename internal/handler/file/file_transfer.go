@@ -5,12 +5,14 @@
 package file
 
 import (
+	"errors"
 	"net/url"
 	"path/filepath"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
 )
@@ -53,8 +55,22 @@ func (h *Handler) Upload(c *gin.Context) {
 		Size:      header.Size,
 		Overwrite: boolForm(c, `overwrite`),
 		Append:    boolForm(c, `append`),
+		Ctx:       c.Request.Context(),
 	})
 	if err != nil {
+		// 病毒扫描拒绝属于「请求内容不可接受」，不是服务端故障：带业务错误码的
+		// 一律按 4xx 回，前端才能把签名 / 上限提示原样展示给用户。
+		var coded *berrors.Error
+		if errors.As(err, &coded) {
+			_ = c.Error(errors.New(coded.Detail()))
+			switch coded.Code {
+			case berrors.CodeVirusUploadOversize:
+				response.Error(c, 413, coded.Error())
+			default:
+				response.BadRequest(c, coded.Error())
+			}
+			return
+		}
 		response.ServerError(c, err.Error())
 		return
 	}

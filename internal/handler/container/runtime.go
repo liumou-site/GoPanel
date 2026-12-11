@@ -34,9 +34,13 @@ type runtimeState struct {
 	NetworkWrite      bool `json:"network_write"`
 	VolumeManagement  bool `json:"volume_management"`
 	ComposeManagement bool `json:"compose_management"`
-	// ContainerCreate 是否支持从镜像创建容器。LXC 的 lxc-create 与 Docker 镜像
-	// 语义不同，面板不提供创建入口。
+	// ContainerCreate 是否支持按 Docker 镜像语义创建容器（选择 Docker 镜像后
+	// image pull → create → start）。LXC 为 false，改用 LXCContainerCreate。
 	ContainerCreate bool `json:"container_create"`
+	// LXCContainerCreate 是否支持 LXC 专用创建流程（选择 LXC 模板/本地镜像 →
+	// 预检 → lxc-create → 启动确认）。仅 LXC 引擎为 true，容器页据此给出
+	// 与 Docker 不同的创建入口。
+	LXCContainerCreate bool `json:"lxc_container_create"`
 	// ContainerExport 是否支持容器导出 YAML / 文件归档。LXC 没有对应接口。
 	ContainerExport bool `json:"container_export"`
 	// ContainerClean 是否支持按 Docker 语义清理非运行容器。LXC 没有 prune 接口。
@@ -66,13 +70,14 @@ func (h *Handler) Runtime(c *gin.Context) {
 		ImageManagement:        !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
 		// LXC 也有“网络”可看：宿主机桥接口（桥名 / IPv4 / 接入容器数），
 		// 但没有 Docker 语义的创建与删除，由 NetworkWrite 单独控制。
-		NetworkManagement: true,
-		NetworkWrite:      !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
-		VolumeManagement:  !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
-		ComposeManagement: !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
-		ContainerCreate:   !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
-		ContainerExport:   !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
-		ContainerClean:    !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		NetworkManagement:  true,
+		NetworkWrite:       !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		VolumeManagement:   !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		ComposeManagement:  !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		ContainerCreate:    !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		LXCContainerCreate: strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		ContainerExport:    !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		ContainerClean:     !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
 	}
 	if strings.Compare(state.Endpoint, ``) == 0 {
 		state.Endpoint = cfg.Endpoint

@@ -41,6 +41,7 @@ var scopeOptions = []ScopeOption{
 	{Resource: `port`, Label: `端口管理`, Description: `端口占用与监听操作`, Actions: []string{`read`, `write`}},
 	{Resource: `route`, Label: `路由管理`, Description: `系统路由表操作`, Actions: []string{`read`, `write`}},
 	{Resource: `waf`, Label: `WAF`, Description: `Web 应用防火墙规则`, Actions: []string{`read`, `write`}},
+	{Resource: `virus`, Label: `病毒扫描`, Description: `扫描任务、命中记录与隔离区`, Actions: []string{`read`, `write`}},
 	{Resource: `certificate`, Label: `证书管理`, Description: `证书申请、续期与部署`, Actions: []string{`read`, `write`}},
 	{Resource: `dnsaccount`, Label: `DNS 账号`, Description: `DNS 服务商账号与解析记录`, Actions: []string{`read`, `write`}},
 	{Resource: `store`, Label: `应用商店`, Description: `应用检索、安装与卸载`, Actions: []string{`read`, `write`}},

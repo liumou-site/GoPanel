@@ -48,6 +48,7 @@ import (
 	upgradehandler "cnb.cool/liumou178/GoPanel/internal/handler/upgrade"
 	upstreamhandler "cnb.cool/liumou178/GoPanel/internal/handler/upstream"
 	userhandler "cnb.cool/liumou178/GoPanel/internal/handler/user"
+	virushandler "cnb.cool/liumou178/GoPanel/internal/handler/virus"
 	wafhandler "cnb.cool/liumou178/GoPanel/internal/handler/waf"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
@@ -55,6 +56,7 @@ import (
 	bastionsvc "cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	dashboardsvc "cnb.cool/liumou178/GoPanel/internal/service/dashboard"
 	dnsaccountsvc "cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
+	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
 	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 	notifysvc "cnb.cool/liumou178/GoPanel/internal/service/notify"
@@ -71,6 +73,7 @@ import (
 	upgradesvc "cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 	usersvc "cnb.cool/liumou178/GoPanel/internal/service/user"
+	virussvc "cnb.cool/liumou178/GoPanel/internal/service/virus"
 	wafsvc "cnb.cool/liumou178/GoPanel/internal/service/waf"
 )
 
@@ -159,6 +162,8 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	porthandler.New(portsvc.PortSvc).Register(authed.Group(`/port`))
 	// WAF 管理（Coraza 引擎：全局/站点级设置、自定义规则、审计日志）
 	wafhandler.New(wafsvc.New()).Register(authed.Group(`/waf`))
+	// 病毒扫描（ClamAV）：路由 / 上传扫描钩子 / 每日定时扫描
+	registerVirus(authed, cfg.Sys.Env)
 	// 系统路由管理（内核路由表 / 策略路由读写：默认网关、静态路由、按源选路）
 	routehandler.New(routesvc.Svc).Register(authed.Group(`/route`))
 	// 宿主机运行信息（含实时指标 WebSocket 流：浏览器 WS 无法携带 Authorization 头，
@@ -257,4 +262,17 @@ func registerHostRemoteRoutes(authed, api *gin.RouterGroup) {
 	desktopH.Register(authed.Group(`/desktop`))
 	desktopH.RegisterPublic(api.Group(`/desktop`))
 	desktopH.RegisterSetup(authed.Group(`/desktop`))
+}
+
+// registerVirus 挂载病毒扫描域：REST 路由、上传即时扫描钩子与每日定时扫描。
+//
+// 上传扫描走 service/file 的函数钩子注入，避免 file 与 virus 两个 service 包
+// 相互 import 形成环。
+func registerVirus(authed *gin.RouterGroup, env string) {
+	virushandler.New(virussvc.Svc).Register(authed.Group(`/virus`))
+	filesvc.SetUploadScanner(virussvc.Svc.InspectUpload)
+	// 每日定时扫描（测试环境不启动后台循环）
+	virussvc.Svc.StartScheduler(env)
+	// 启动后自动扫描商店应用安装目录（磁盘枚举，重装面板后安装记录丢失仍可用）
+	virussvc.Svc.StartAppDirScan(env)
 }

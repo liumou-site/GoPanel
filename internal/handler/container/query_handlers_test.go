@@ -174,6 +174,38 @@ func TestRuntimeHandlerUnreachable(t *testing.T) {
 	}
 }
 
+// TestRuntimeHandlerLXCCapabilities LXC 下关闭 Docker 镜像创建语义，并开放
+// LXC 专用创建入口：容器页的「创建容器」按这两个开关选择创建流程。
+func TestRuntimeHandlerLXCCapabilities(t *testing.T) {
+	t.Setenv(`DOCKER_HOST`, `unix:///run/gopanel/lxc.sock`)
+	r := newTestRouter()
+
+	w := doRequest(r, http.MethodGet, `/api/manager/container/runtime`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("runtime 应返回 200，实际 %d（%s）", w.Code, w.Body.String())
+	}
+	body := w.Body.String()
+	for _, want := range []string{`"container_create":false`, `"lxc_container_create":true`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("LXC 引擎能力位应含 %s，实际 %s", want, body)
+		}
+	}
+}
+
+// TestRuntimeHandlerDockerNoLXCCreate Docker 引擎不开放 LXC 专用创建入口。
+func TestRuntimeHandlerDockerNoLXCCreate(t *testing.T) {
+	t.Setenv(`DOCKER_HOST`, `unix:///nonexistent/gopanel-test/docker.sock`)
+	r := newTestRouter()
+
+	w := doRequest(r, http.MethodGet, `/api/manager/container/runtime`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("runtime 应返回 200，实际 %d（%s）", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), `"lxc_container_create":false`) {
+		t.Errorf("Docker 引擎不应开放 LXC 创建入口，实际 %s", w.Body.String())
+	}
+}
+
 // TestDockerOnlyGateEngineUndetermined 引擎未确定（非法 DOCKER_HOST）时
 // Docker 专属写接口被拒并指路，而不是放行后报「连接失败」。
 func TestDockerOnlyGateEngineUndetermined(t *testing.T) {

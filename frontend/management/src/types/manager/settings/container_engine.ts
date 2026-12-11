@@ -89,8 +89,10 @@ export interface DockerRuntimeState extends ContainerEngineProbe {
   volume_management?: boolean;
   /** 是否具备 Docker 等价的 compose 编排能力（LXC 为 false） */
   compose_management?: boolean;
-  /** 是否支持从镜像创建容器（LXC 为 false） */
+  /** 是否支持按 Docker 镜像语义创建容器（LXC 为 false） */
   container_create?: boolean;
+  /** 是否支持 LXC 专用创建流程（选择模板镜像 → 预检 → 创建，仅 LXC 为 true） */
+  lxc_container_create?: boolean;
   /** 是否支持容器导出 YAML / 文件归档（LXC 为 false） */
   container_export?: boolean;
   /** 是否支持按 Docker 语义清理非运行容器（LXC 为 false） */

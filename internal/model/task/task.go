@@ -74,6 +74,8 @@ const (
 	TypeDesktop = `desktop`
 	// TypeLXC LXC 容器管理（模板镜像拉取等）
 	TypeLXC = `lxc`
+	// TypeVirus 病毒扫描（目录扫描 / 病毒库更新）
+	TypeVirus = `virus`
 )
 
 // 任务操作（operate）
@@ -124,6 +126,10 @@ const (
 	OperateTimeSyncTest = `time_sync_test`
 	// OperateLXCImagePull 拉取 LXC 模板镜像（下载 rootfs 与元数据到 LXC 缓存）
 	OperateLXCImagePull = `lxc_image_pull`
+	// OperateScan 病毒扫描（遍历目标路径并逐文件检测）
+	OperateScan = `scan`
+	// OperateDefsUpdate 病毒库更新（freshclam / 重启 ClamAV 容器）
+	OperateDefsUpdate = `defs_update`
 )
 
 // InstallTaskRunning 安装任务进行中的状态值（安装记录 status 字段）：

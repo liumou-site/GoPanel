@@ -53,6 +53,7 @@ const ManagerDatabase = lazy(() => import("@/views/Database"));
 const ManagerFile = lazy(() => import("@/views/File"));
 const ManagerFirewall = lazy(() => import("@/views/Firewall"));
 const ManagerWaf = lazy(() => import("@/views/Waf"));
+const ManagerVirus = lazy(() => import("@/views/Virus"));
 const ManagerPort = lazy(() => import("@/views/Port"));
 const ManagerSystemCheck = lazy(() => import("@/views/SystemCheck"));
 const ManagerCron = lazy(() => import("@/views/Cron"));
@@ -170,6 +171,7 @@ export default function AppRouter() {
         { path: "manager/ip_blacklist", element: lazyEl(ManagerIpBlacklist) },
         { path: "manager/firewall", element: lazyEl(ManagerFirewall) },
         { path: "manager/waf", element: lazyEl(ManagerWaf) },
+        { path: "manager/virus", element: lazyEl(ManagerVirus) },
         { path: "manager/ssh", element: lazyEl(ManagerSSH) },
         { path: "manager/bastion", element: lazyEl(ManagerBastion) },
         { path: "manager/desktop", element: lazyEl(ManagerDesktop) },
