@@ -35,10 +35,10 @@ services:
       GOPANEL_DB_TYPE: mysql
       GOPANEL_DB_HOST: mysql
       GOPANEL_DB_PORT: "3306"
-      GOPANEL_DB_USER: ${MYSQL_USER:-gopanel}
-      GOPANEL_DB_PASSWORD: ${MYSQL_PASSWORD:-gopanel-change-me}
-      GOPANEL_DB_DATABASE: ${MYSQL_DATABASE:-gopanel_statistics}
-      GOPANEL_DB_CHARSET: utf8mb4
+      GOPANEL_DB_USER: ${EXTERNAL_DB_USER:-gopanel}
+      GOPANEL_DB_PASSWORD: ${EXTERNAL_DB_PASSWORD:-gopanel-change-me}
+      GOPANEL_DB_DATABASE: ${EXTERNAL_DB_NAME:-gopanel_statistics}
+      GOPANEL_DB_CHARSET: ${EXTERNAL_DB_CHARSET:-utf8mb4}
       # 数据库容器晚于本进程就绪时的建连重试（默认次数偏少）
       GOPANEL_DB_RETRY: "10"
       GOPANEL_DB_RETRY_INTERVAL: 3s
@@ -62,10 +62,10 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-change-me}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-gopanel_statistics}
-      MYSQL_USER: ${MYSQL_USER:-gopanel}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gopanel-change-me}
+      MYSQL_ROOT_PASSWORD: ${EXTERNAL_DB_ROOT_PASSWORD:-root-change-me}
+      MYSQL_DATABASE: ${EXTERNAL_DB_NAME:-gopanel_statistics}
+      MYSQL_USER: ${EXTERNAL_DB_USER:-gopanel}
+      MYSQL_PASSWORD: ${EXTERNAL_DB_PASSWORD:-gopanel-change-me}
     volumes:
       - ./data/mysql:/var/lib/mysql
     healthcheck:

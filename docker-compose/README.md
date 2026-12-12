@@ -19,7 +19,7 @@
 | `docker-compose.sqlite.yml` | SQLite | 单容器，库文件 `./data/statistics-sqlite/gopanel.db` |
 | `docker-compose.tidb.yml` | TiDB 8.5 | pd + tikv + tidb + 一次性建库任务 |
 | `docker-compose.external-db.yml` | 外部数据库 | 只起统计端，连接参数由 `.env` 提供 |
-| `.env.example` | — | 公共变量与各数据库默认值示例 |
+| `.env.example` | — | 公共变量与一套通用数据库变量示例 |
 
 ## 前置条件
 
@@ -43,7 +43,7 @@
 
 ```bash
 cd docker-compose
-cp .env.example .env          # 至少改掉 MySQL / MariaDB / PostgreSQL 的密码
+cp .env.example .env          # 至少改掉 EXTERNAL_DB_PASSWORD / EXTERNAL_DB_ROOT_PASSWORD
 
 # 统计端以非 root（镜像内 uid/gid 1000）运行：先把 bind mount 的宿主机目录交给它，
 # 否则容器会因「数据 / 日志目录不可写」启动失败（见下方「非 root 运行与目录属主」）
@@ -91,17 +91,19 @@ docker compose -f docker-compose.mysql.yml down
 统计端的日志单独挂载在各自数据目录下的 `logs/`（如 `./data/statistics-mysql/logs`），
 容器重建不丢历史日志，备份时连同数据目录一起拷即可。
 
-各变体的数据库连接（统计端侧，均可用 `.env` 覆盖）：
+各变体的数据库连接（统计端侧）：
 
-- **MySQL**：`type=mysql`、`host=mysql`、`port=3306`、
-  库 `MYSQL_DATABASE`（默认 `gopanel_statistics`）、账号 `MYSQL_USER`。
-- **MariaDB**：`type=mariadb`（代码归一化为 mysql 驱动）、`host=mariadb`、`port=3306`。
-- **PostgreSQL**：`type=postgres`、`host=postgresql`、`port=5432`，
-  账号 / 库对应 `POSTGRES_USER` / `POSTGRES_DB`。
-- **SQLite**：`type=sqlite`、`GOPANEL_DB_DATABASE=/app/data/gopanel.db`。
+- 库名 / 账号 / 密码统一取 `EXTERNAL_DB_NAME` / `EXTERNAL_DB_USER` /
+  `EXTERNAL_DB_PASSWORD`，不再按数据库实现各写一套；
+- **MySQL**：`type=mysql`、`host=mysql`、`port=3306`；
+- **MariaDB**：`type=mariadb`（代码归一化为 mysql 驱动）、`host=mariadb`、`port=3306`；
+- **PostgreSQL**：`type=postgres`、`host=postgresql`、`port=5432`；
+- **SQLite**：`type=sqlite`、`GOPANEL_DB_DATABASE=/app/data/gopanel.db`，不读通用库变量；
 - **TiDB**：`type=mysql`、`host=tidb`、`port=4000`、`user=root`（默认无密码）；
-  `tidb-init` 先执行 `CREATE DATABASE IF NOT EXISTS gopanel_statistics`。
-- **外部库**：`EXTERNAL_DB_TYPE` / `HOST` / `PORT` / `USER` / `PASSWORD` / `NAME`。
+  `tidb-init` 按 `EXTERNAL_DB_NAME` 建库；
+- **外部库**：`type=EXTERNAL_DB_TYPE`，主机 / 端口 / 账号 / 密码 / 库名全部取
+  `EXTERNAL_DB_HOST` / `EXTERNAL_DB_PORT` / `EXTERNAL_DB_USER` /
+  `EXTERNAL_DB_PASSWORD` / `EXTERNAL_DB_NAME`。
 
 > 同一时间只建议跑一个变体（都占用 12396）。需要并行时给每个变体设不同的
 > `GOPANEL_STATISTICS_PORT`，并注意各自 `.env` 的加载目录。
@@ -119,7 +121,18 @@ docker compose -f docker-compose.mysql.yml down
 | `GOPANEL_UID` / `GOPANEL_GID` | `1000` / `1000` | 容器内运行身份（非 root）；与宿主机目录属主不一致时改成宿主机的 uid/gid |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
 
-数据库相关默认值见 `.env.example`；统计端还使用以下与面板相同的键：
+数据库变量统一在 `.env.example` 的「数据库」段，不再按实现拆分：
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `EXTERNAL_DB_TYPE` | `mysql` | `mysql` / `mariadb` / `postgres` / `sqlite`；TiDB 填 `mysql`；仅外部库编排读取 |
+| `EXTERNAL_DB_HOST` / `EXTERNAL_DB_PORT` | `host.docker.internal` / `3306` | 仅外部库编排读取（内置库由编排固定主机与端口） |
+| `EXTERNAL_DB_USER` / `EXTERNAL_DB_PASSWORD` | `gopanel` / `gopanel-change-me` | 内置库与外部库共用 |
+| `EXTERNAL_DB_NAME` | `gopanel_statistics` | 内置库与外部库共用 |
+| `EXTERNAL_DB_CHARSET` | `utf8mb4` | MySQL / MariaDB / TiDB 使用 |
+| `EXTERNAL_DB_ROOT_PASSWORD` | `root-change-me` | 仅内置 MySQL / MariaDB 的 root 密码；外部库不需要 |
+
+统计端还使用以下与面板相同的键（由编排注入，不在 `.env` 里配）：
 
 | 变量 | 说明 |
 | --- | --- |
@@ -220,8 +233,8 @@ GRANT ALL ON SCHEMA public TO gopanel;
 - 查看进度：`docker compose -f docker-compose.tidb.yml logs -f tidb-init`。
 - 单节点 TiKV 需要一定内存（建议 ≥ 2 GB 可用）；数据在 `./data/tidb-pd`、
   `./data/tidb-tikv`，升级 / 迁移前先停容器再拷贝。
-- 版本由 `TIDB_PD_IMAGE` / `TIDB_TIKV_IMAGE` / `TIDB_SERVER_IMAGE` 控制，
-  三者应保持同一版本号（默认 `v8.5.1`）。
+- 三个组件的镜像版本在 `docker-compose.tidb.yml` 里固定为同一 tag（默认
+  `v8.5.1`）；需要换版本时一起改该文件的三个 `image` 默认值，保持版本一致。
 
 ## 备份与升级
 

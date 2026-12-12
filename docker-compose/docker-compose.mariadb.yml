@@ -31,10 +31,10 @@ services:
       GOPANEL_DB_TYPE: mariadb
       GOPANEL_DB_HOST: mariadb
       GOPANEL_DB_PORT: "3306"
-      GOPANEL_DB_USER: ${MARIADB_USER:-gopanel}
-      GOPANEL_DB_PASSWORD: ${MARIADB_PASSWORD:-gopanel-change-me}
-      GOPANEL_DB_DATABASE: ${MARIADB_DATABASE:-gopanel_statistics}
-      GOPANEL_DB_CHARSET: utf8mb4
+      GOPANEL_DB_USER: ${EXTERNAL_DB_USER:-gopanel}
+      GOPANEL_DB_PASSWORD: ${EXTERNAL_DB_PASSWORD:-gopanel-change-me}
+      GOPANEL_DB_DATABASE: ${EXTERNAL_DB_NAME:-gopanel_statistics}
+      GOPANEL_DB_CHARSET: ${EXTERNAL_DB_CHARSET:-utf8mb4}
       GOPANEL_DB_RETRY: "10"
       GOPANEL_DB_RETRY_INTERVAL: 3s
     ports:
@@ -55,10 +55,10 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-root-change-me}
-      MARIADB_DATABASE: ${MARIADB_DATABASE:-gopanel_statistics}
-      MARIADB_USER: ${MARIADB_USER:-gopanel}
-      MARIADB_PASSWORD: ${MARIADB_PASSWORD:-gopanel-change-me}
+      MARIADB_ROOT_PASSWORD: ${EXTERNAL_DB_ROOT_PASSWORD:-root-change-me}
+      MARIADB_DATABASE: ${EXTERNAL_DB_NAME:-gopanel_statistics}
+      MARIADB_USER: ${EXTERNAL_DB_USER:-gopanel}
+      MARIADB_PASSWORD: ${EXTERNAL_DB_PASSWORD:-gopanel-change-me}
     volumes:
       - ./data/mariadb:/var/lib/mysql
     healthcheck:
