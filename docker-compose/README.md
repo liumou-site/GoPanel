@@ -43,7 +43,7 @@
 
 ```bash
 cd docker-compose
-cp .env.example .env          # 至少改掉 EXTERNAL_DB_PASSWORD / EXTERNAL_DB_ROOT_PASSWORD
+cp .env.example .env          # 至少改掉 GOPANEL_DB_PASSWORD / GOPANEL_DB_ROOT_PASSWORD
 
 # 统计端以非 root（镜像内 uid/gid 1000）运行：先把 bind mount 的宿主机目录交给它，
 # 否则容器会因「数据 / 日志目录不可写」启动失败（见下方「非 root 运行与目录属主」）
@@ -93,17 +93,17 @@ docker compose -f docker-compose.mysql.yml down
 
 各变体的数据库连接（统计端侧）：
 
-- 库名 / 账号 / 密码统一取 `EXTERNAL_DB_NAME` / `EXTERNAL_DB_USER` /
-  `EXTERNAL_DB_PASSWORD`，不再按数据库实现各写一套；
+- 库名 / 账号 / 密码统一取 `GOPANEL_DB_DATABASE` / `GOPANEL_DB_USER` /
+  `GOPANEL_DB_PASSWORD`，与后端实际读取的键一致；
 - **MySQL**：`type=mysql`、`host=mysql`、`port=3306`；
 - **MariaDB**：`type=mariadb`（代码归一化为 mysql 驱动）、`host=mariadb`、`port=3306`；
 - **PostgreSQL**：`type=postgres`、`host=postgresql`、`port=5432`；
 - **SQLite**：`type=sqlite`、`GOPANEL_DB_DATABASE=/app/data/gopanel.db`，不读通用库变量；
 - **TiDB**：`type=mysql`、`host=tidb`、`port=4000`、`user=root`（默认无密码）；
-  `tidb-init` 按 `EXTERNAL_DB_NAME` 建库；
-- **外部库**：`type=EXTERNAL_DB_TYPE`，主机 / 端口 / 账号 / 密码 / 库名全部取
-  `EXTERNAL_DB_HOST` / `EXTERNAL_DB_PORT` / `EXTERNAL_DB_USER` /
-  `EXTERNAL_DB_PASSWORD` / `EXTERNAL_DB_NAME`。
+  `tidb-init` 按 `GOPANEL_DB_DATABASE` 建库；
+- **外部库**：`type=GOPANEL_DB_TYPE`，主机 / 端口 / 账号 / 密码 / 库名全部取
+  `GOPANEL_DB_HOST` / `GOPANEL_DB_PORT` / `GOPANEL_DB_USER` /
+  `GOPANEL_DB_PASSWORD` / `GOPANEL_DB_DATABASE`。
 
 > 同一时间只建议跑一个变体（都占用 12396）。需要并行时给每个变体设不同的
 > `GOPANEL_STATISTICS_PORT`，并注意各自 `.env` 的加载目录。
@@ -121,27 +121,18 @@ docker compose -f docker-compose.mysql.yml down
 | `GOPANEL_UID` / `GOPANEL_GID` | `1000` / `1000` | 容器内运行身份（非 root）；与宿主机目录属主不一致时改成宿主机的 uid/gid |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
 
-数据库变量统一在 `.env.example` 的「数据库」段，不再按实现拆分：
+数据库变量统一在 `.env.example` 的「数据库」段，变量名与后端实际读取的
+`GOPANEL_DB_*` 保持一致：
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `EXTERNAL_DB_TYPE` | `mysql` | `mysql` / `mariadb` / `postgres` / `sqlite`；TiDB 填 `mysql`；仅外部库编排读取 |
-| `EXTERNAL_DB_HOST` / `EXTERNAL_DB_PORT` | `host.docker.internal` / `3306` | 仅外部库编排读取（内置库由编排固定主机与端口） |
-| `EXTERNAL_DB_USER` / `EXTERNAL_DB_PASSWORD` | `gopanel` / `gopanel-change-me` | 内置库与外部库共用 |
-| `EXTERNAL_DB_NAME` | `gopanel_statistics` | 内置库与外部库共用 |
-| `EXTERNAL_DB_CHARSET` | `utf8mb4` | MySQL / MariaDB / TiDB 使用 |
-| `EXTERNAL_DB_ROOT_PASSWORD` | `root-change-me` | 仅内置 MySQL / MariaDB 的 root 密码；外部库不需要 |
-
-统计端还使用以下与面板相同的键（由编排注入，不在 `.env` 里配）：
-
-| 变量 | 说明 |
-| --- | --- |
-| `GOPANEL_DB_TYPE` | `sqlite` / `mysql` / `mariadb` / `postgres` |
-| `GOPANEL_DB_HOST` / `GOPANEL_DB_PORT` | 数据库地址与端口 |
-| `GOPANEL_DB_USER` / `GOPANEL_DB_PASSWORD` | 账号与密码 |
-| `GOPANEL_DB_DATABASE` | 数据库名 |
-| `GOPANEL_DB_DATABASE` | SQLite 数据文件路径 |
-| `GOPANEL_DB_RETRY` / `GOPANEL_DB_RETRY_INTERVAL` | 建连重试次数 / 间隔 |
+| `GOPANEL_DB_TYPE` | `mysql` | `mysql` / `mariadb` / `postgres` / `sqlite`；TiDB 填 `mysql`；内置变体由编排固定类型，外部库读取该值 |
+| `GOPANEL_DB_HOST` / `GOPANEL_DB_PORT` | `host.docker.internal` / `3306` | 仅外部库编排读取；内置库由编排固定主机与端口 |
+| `GOPANEL_DB_USER` / `GOPANEL_DB_PASSWORD` | `gopanel` / `gopanel-change-me` | 内置库与外部库共用 |
+| `GOPANEL_DB_DATABASE` | `gopanel_statistics` | 内置库与外部库共用；SQLite 形态下是数据文件路径 |
+| `GOPANEL_DB_CHARSET` | `utf8mb4` | MySQL / MariaDB / TiDB 使用 |
+| `GOPANEL_DB_ROOT_PASSWORD` | `root-change-me` | 仅内置 MySQL / MariaDB 的 root 密码；外部库不需要 |
+| `GOPANEL_DB_RETRY` / `GOPANEL_DB_RETRY_INTERVAL` | `10` / `3s` | 建连重试次数 / 间隔（外部库编排为 `20` / `3s`） |
 
 密码含 `$` 时在 `.env` 里写成 `$$`（Compose 会先做插值）。
 
@@ -220,11 +211,11 @@ GRANT ALL ON SCHEMA public TO gopanel;
 
 连接地址：
 
-- 数据库在**宿主机**上：`EXTERNAL_DB_HOST=host.docker.internal`
+- 数据库在**宿主机**上：`GOPANEL_DB_HOST=host.docker.internal`
   （编排已加 `extra_hosts: host.docker.internal:host-gateway`，Linux 可用）。
 - 数据库在其他机器：填 IP / 域名，并确认容器网络可达、防火墙放行。
-- `EXTERNAL_DB_PORT` 按类型改：MySQL/MariaDB 3306、PostgreSQL 5432、TiDB 4000。
-- TiDB：`EXTERNAL_DB_TYPE=mysql`。
+- `GOPANEL_DB_PORT` 按类型改：MySQL/MariaDB 3306、PostgreSQL 5432、TiDB 4000。
+- TiDB：`GOPANEL_DB_TYPE=mysql`。
 
 ## TiDB 说明
 
@@ -265,7 +256,7 @@ GRANT ALL ON SCHEMA public TO gopanel;
    （日志会打印「统计前端产物未注入」）。
 4. **数据库连不上**：看 `docker compose logs statistics` 的启动自检（会打印脱敏后的
    类型 / 主机 / 库名）；内置库等健康检查通过才启动，外部库检查
-   `EXTERNAL_DB_HOST/PORT` 与账号权限。
+   `GOPANEL_DB_HOST/PORT` 与账号权限。
 5. **`./data` 权限**：容器以 root 写入，Linux 上目录归 root 所有属正常；
    SELinux 环境给挂载加 `:Z`（如 `./data/mysql:/var/lib/mysql:Z`）。
 6. **想连数据库调试**：编排没有把数据库端口发布到宿主机，用

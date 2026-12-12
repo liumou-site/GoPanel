@@ -37,8 +37,8 @@ services:
       GOPANEL_DB_PORT: "4000"
       GOPANEL_DB_USER: root
       GOPANEL_DB_PASSWORD: ""
-      GOPANEL_DB_DATABASE: ${EXTERNAL_DB_NAME:-gopanel_statistics}
-      GOPANEL_DB_CHARSET: ${EXTERNAL_DB_CHARSET:-utf8mb4}
+      GOPANEL_DB_DATABASE: ${GOPANEL_DB_DATABASE:-gopanel_statistics}
+      GOPANEL_DB_CHARSET: ${GOPANEL_DB_CHARSET:-utf8mb4}
       # TiDB 集群冷启动慢：给足重试次数，避免首次连接失败即退出
       GOPANEL_DB_RETRY: "30"
       GOPANEL_DB_RETRY_INTERVAL: 3s
@@ -118,5 +118,5 @@ services:
         done
         mysql --connect-timeout=3 --ssl-mode=DISABLED --protocol=TCP \
           -h tidb -P 4000 -u root \
-          -e "CREATE DATABASE IF NOT EXISTS ${EXTERNAL_DB_NAME:-gopanel_statistics} DEFAULT CHARACTER SET ${EXTERNAL_DB_CHARSET:-utf8mb4};"
-        echo "数据库 ${EXTERNAL_DB_NAME:-gopanel_statistics} 已就绪"
+          -e "CREATE DATABASE IF NOT EXISTS ${GOPANEL_DB_DATABASE:-gopanel_statistics} DEFAULT CHARACTER SET ${GOPANEL_DB_CHARSET:-utf8mb4};"
+        echo "数据库 ${GOPANEL_DB_DATABASE:-gopanel_statistics} 已就绪"

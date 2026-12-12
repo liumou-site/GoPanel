@@ -31,9 +31,9 @@ services:
       GOPANEL_DB_TYPE: postgres
       GOPANEL_DB_HOST: postgresql
       GOPANEL_DB_PORT: "5432"
-      GOPANEL_DB_USER: ${EXTERNAL_DB_USER:-gopanel}
-      GOPANEL_DB_PASSWORD: ${EXTERNAL_DB_PASSWORD:-gopanel-change-me}
-      GOPANEL_DB_DATABASE: ${EXTERNAL_DB_NAME:-gopanel_statistics}
+      GOPANEL_DB_USER: ${GOPANEL_DB_USER:-gopanel}
+      GOPANEL_DB_PASSWORD: ${GOPANEL_DB_PASSWORD:-gopanel-change-me}
+      GOPANEL_DB_DATABASE: ${GOPANEL_DB_DATABASE:-gopanel_statistics}
       GOPANEL_DB_RETRY: "10"
       GOPANEL_DB_RETRY_INTERVAL: 3s
     ports:
@@ -54,9 +54,9 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      POSTGRES_USER: ${EXTERNAL_DB_USER:-gopanel}
-      POSTGRES_PASSWORD: ${EXTERNAL_DB_PASSWORD:-gopanel-change-me}
-      POSTGRES_DB: ${EXTERNAL_DB_NAME:-gopanel_statistics}
+      POSTGRES_USER: ${GOPANEL_DB_USER:-gopanel}
+      POSTGRES_PASSWORD: ${GOPANEL_DB_PASSWORD:-gopanel-change-me}
+      POSTGRES_DB: ${GOPANEL_DB_DATABASE:-gopanel_statistics}
     volumes:
       - ./data/postgresql:/var/lib/postgresql/data
     healthcheck:
