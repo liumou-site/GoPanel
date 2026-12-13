@@ -3,9 +3,18 @@
 import { request } from "@/api/client";
 import type {
   LXCBridgeItem,
+  LXCHostInterfaceItem,
   LXCNetworkOptions,
   LXCNetworkStatus,
 } from "@/types/container/lxc_network";
+
+/** 读取创建容器可用的宿主网卡（Linux 桥 + 物理网卡） */
+export function getLXCNetworkInterfaces() {
+  return request<LXCHostInterfaceItem[]>({
+    url: "/manager/container/lxc_network_interfaces",
+    method: "GET",
+  });
+}
 
 /** 读取宿主机桥接口（LXC 引擎下的网络视图） */
 export function getLXCBridges() {

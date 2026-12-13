@@ -17,6 +17,7 @@ import { formatDateTime } from "@/utils/format";
 import { siteTypeMap } from "./ProxyColumns";
 import { DeployTargetTag } from "./ServerMeta";
 import ProxyAdvancedSummary from "./ProxyAdvancedSummary";
+import ProxyGatewaySection from "./ProxyGatewaySection";
 
 /** 上游组负载均衡策略中文标签（只读展示，配置在上游管理中） */
 const LOAD_BALANCE_LABELS: Record<string, string> = {
@@ -84,7 +85,7 @@ export default function ProxyDetail({
           <Descriptions column={1} bordered size="small">
             <Descriptions.Item label="名称">
               {detail.proxy.name}
-            </Descriptions.Item>
+            </Descriptions.Item>{" "}
             <Descriptions.Item label="类型">
               {(() => {
                 const t = siteTypeMap[detail.proxy.type] || siteTypeMap.reverse;
@@ -125,6 +126,7 @@ export default function ProxyDetail({
               {detail.proxy.remark || "-"}
             </Descriptions.Item>
           </Descriptions>
+          <ProxyGatewaySection open={open} uuid={detail.proxy.uuid} />
           <div style={{ marginTop: 16, fontWeight: 500, marginBottom: 8 }}>
             绑定上游
           </div>

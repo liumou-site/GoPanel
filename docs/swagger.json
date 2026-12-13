@@ -9520,6 +9520,137 @@
                 }
             }
         },
+        "/manager/container/lxc_container_bind_add": {
+            "post": {
+                "description": "写入 lxc.mount.entry（bind,create=dir，可选 ro）；运行中的容器会重启使配置生效",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "新增 LXC 目录绑定挂载",
+                "parameters": [
+                    {
+                        "description": "绑定参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCBindMountAddOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_bind_remove": {
+            "post": {
+                "description": "只删除 lxc.mount.entry，不删除宿主机源目录；运行中的容器会重启使配置生效",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "移除 LXC 目录绑定挂载",
+                "parameters": [
+                    {
+                        "description": "移除参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCBindMountRemoveOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_binds": {
+            "get": {
+                "description": "返回 lxc.mount.entry 中非面板管理磁盘的宿主机目录挂载",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 目录绑定挂载列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_clone": {
+            "post": {
+                "description": "复制 rootfs、面板附加磁盘与配置，分配新的数字 ID；默认不启动新容器",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 克隆容器",
+                "parameters": [
+                    {
+                        "description": "克隆参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/lxcapi.CloneContainerOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/lxc_container_create": {
             "post": {
                 "description": "remote 镜像使用 download 模板（优先命中缓存）；local 镜像解包 rootfs；创建后确认 RUNNING",
@@ -9554,6 +9685,103 @@
                 }
             }
         },
+        "/manager/container/lxc_container_disk": {
+            "get": {
+                "description": "返回 rootfs 类型、当前容量、已用空间与可用的扩容方式；目录型 rootfs 扩容时会转换为独立 loop 镜像",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 容器磁盘容量",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_disk_resize": {
+            "post": {
+                "description": "目录型 rootfs 复制为独立 loop 镜像并扩展（原目录保留为备份）；loop rootfs 原地扩展。运行中的容器会先停止，完成后恢复运行",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 容器磁盘扩容",
+                "parameters": [
+                    {
+                        "description": "扩容参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/lxcapi.DiskResizeOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_export": {
+            "post": {
+                "description": "停止容器后把 rootfs 打包为 tar.gz，以附件下载；完成后恢复原运行状态",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/gzip"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 导出容器镜像",
+                "parameters": [
+                    {
+                        "description": "导出参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/lxcapi.ExportContainerOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "rootfs tar.gz 归档",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/lxc_container_preflight": {
             "post": {
                 "description": "返回逐项检查结果与最终创建计划（补全默认桥、默认资源），不产生任何写操作",
@@ -9581,6 +9809,331 @@
                 "responses": {
                     "200": {
                         "description": "预检结果",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_resource": {
+            "get": {
+                "description": "返回 CPU 核数、内存 / swap 上限、当前内存占用与 CPU 使用率；运行中从 cgroup2 读取实时数据",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 容器资源规格",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_resource_update": {
+            "post": {
+                "description": "写入 config 中的 cgroup2 键；运行中容器通过 lxc-cgroup 热更新 CPU cpuset、内存与 swap，停机容器重启后生效",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "调整 LXC 容器资源规格",
+                "parameters": [
+                    {
+                        "description": "规格参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCResourceUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_startup": {
+            "get": {
+                "description": "返回 lxc.start.auto、lxc.start.order 与 lxc.start.delay；order 数字越小越先启动",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 容器启动策略",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_startup_update": {
+            "post": {
+                "description": "写入 lxc.start.auto / lxc.start.order / lxc.start.delay；只改配置，不启停容器，下次宿主机启动生效",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "调整 LXC 启动策略",
+                "parameters": [
+                    {
+                        "description": "启动策略参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCStartupUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_template": {
+            "post": {
+                "description": "停止容器后打包 rootfs 到 /opt/gopanel/data/lxc/images/local/\u003ctemplate_name\u003e，完成后恢复运行；模板可直接用于创建新容器",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 制作模板镜像",
+                "parameters": [
+                    {
+                        "description": "模板参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/lxcapi.TemplateContainerOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_disk_attach": {
+            "post": {
+                "description": "写入 lxc.mount.entry；运行中的容器会自动重启使配置生效",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "挂载 LXC 附加磁盘",
+                "parameters": [
+                    {
+                        "description": "挂载参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCDiskAttachOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_disk_create": {
+            "post": {
+                "description": "在 /opt/gopanel/data/lxc/disk/\u003c容器 ID\u003e/\u003c磁盘名\u003e 下创建目录卷；填写 target 时立即挂载",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "创建 LXC 附加磁盘",
+                "parameters": [
+                    {
+                        "description": "创建参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCDiskCreateOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_disk_detach": {
+            "post": {
+                "description": "删除对应 lxc.mount.entry；运行中的容器会自动重启使配置生效",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "卸载 LXC 附加磁盘",
+                "parameters": [
+                    {
+                        "description": "卸载参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCDiskDetachOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_disk_remove": {
+            "post": {
+                "description": "删除未挂载磁盘目录；仍挂载时必须先卸载",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "删除 LXC 附加磁盘",
+                "parameters": [
+                    {
+                        "description": "删除参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCDiskRemoveOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_disks": {
+            "get": {
+                "description": "返回 disk/\u003c容器 ID\u003e/ 下的附加磁盘、宿主机目录、容器内挂载路径与占用",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 容器磁盘列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9719,7 +10272,7 @@
         },
         "/manager/container/lxc_image_pull": {
             "post": {
-                "description": "创建「拉取 LXC 镜像」后台任务并立即返回 task_id；下载 rootfs 与元数据到 /var/cache/lxc/download，不创建容器，过程输出见任务日志",
+                "description": "创建「拉取 LXC 镜像」后台任务并立即返回 task_id；下载 rootfs 与元数据到 /opt/gopanel/data/lxc/images，不创建容器，过程输出见任务日志",
                 "consumes": [
                     "application/json"
                 ],
@@ -9799,7 +10352,7 @@
         },
         "/manager/container/lxc_images": {
             "get": {
-                "description": "返回 download 缓存、面板上传目录 local/\u003cname\u003e、PVE 模板缓存 /var/lib/vz/template/cache 与 GOPANEL_LXC_IMAGE_DIRS 中的裸归档模板",
+                "description": "默认读取启动时后台扫描的镜像缓存；refresh=1 时重新扫描 /opt/gopanel/data/lxc/images、面板上传目录 local/\u003cname\u003e、PVE 模板缓存 /var/lib/vz/template/cache 与 GOPANEL_LXC_IMAGE_DIRS 中的裸归档模板",
                 "produces": [
                     "application/json"
                 ],
@@ -9807,6 +10360,14 @@
                     "container"
                 ],
                 "summary": "LXC 镜像列表",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "true=强制重新扫描本地镜像目录",
+                        "name": "refresh",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -9953,6 +10514,26 @@
                         }
                     }
                 ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_network_interfaces": {
+            "get": {
+                "description": "返回可用于创建 LXC 容器的 Linux 桥与物理网卡；桥接口对应 veth，物理网卡对应 macvlan。仅 LXC 引擎可用",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 宿主网卡列表",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -14823,6 +15404,47 @@
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/proxy/{id}/gateway": {
+            "get": {
+                "description": "返回站点落盘目标的版本、运行方式、PID、CPU / 内存 / 运行时长与连接数",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "proxy"
+                ],
+                "summary": "网站网关服务详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "代理ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "代理不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -21248,6 +21870,26 @@
                 }
             }
         },
+        "container.CreateDiskOptions": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "attach": {
+                    "description": "是否立即挂载（Target 非空时生效）",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "磁盘名",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "容器内挂载路径；空表示暂不挂载",
+                    "type": "string"
+                }
+            }
+        },
         "container.DaemonConfig": {
             "type": "object",
             "properties": {
@@ -21348,6 +21990,177 @@
                 "kind": {
                     "description": "container / network / volume",
                     "type": "string"
+                }
+            }
+        },
+        "container.LXCBindMount": {
+            "type": "object",
+            "properties": {
+                "readonly": {
+                    "description": "是否只读",
+                    "type": "boolean"
+                },
+                "source": {
+                    "description": "宿主机目录（绝对路径）",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "容器内挂载路径（绝对路径）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.LXCBindMountAddOptions": {
+            "type": "object",
+            "required": [
+                "name",
+                "source",
+                "target"
+            ],
+            "properties": {
+                "name": {
+                    "description": "容器名",
+                    "type": "string"
+                },
+                "readonly": {
+                    "description": "是否只读",
+                    "type": "boolean"
+                },
+                "source": {
+                    "description": "宿主机目录",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "容器内路径",
+                    "type": "string"
+                }
+            }
+        },
+        "container.LXCBindMountRemoveOptions": {
+            "type": "object",
+            "required": [
+                "name",
+                "source"
+            ],
+            "properties": {
+                "name": {
+                    "description": "容器名",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "宿主机目录（精确匹配）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.LXCDiskAttachOptions": {
+            "type": "object",
+            "required": [
+                "disk_name",
+                "name",
+                "target"
+            ],
+            "properties": {
+                "disk_name": {
+                    "description": "磁盘名",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "容器名",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "容器内挂载路径",
+                    "type": "string"
+                }
+            }
+        },
+        "container.LXCDiskCreateOptions": {
+            "type": "object",
+            "required": [
+                "disk_name",
+                "name"
+            ],
+            "properties": {
+                "disk_name": {
+                    "description": "磁盘名",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "容器名",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "容器内挂载路径；空表示暂不挂载",
+                    "type": "string"
+                }
+            }
+        },
+        "container.LXCDiskDetachOptions": {
+            "type": "object",
+            "required": [
+                "disk_name",
+                "name"
+            ],
+            "properties": {
+                "disk_name": {
+                    "description": "磁盘名",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "容器名",
+                    "type": "string"
+                }
+            }
+        },
+        "container.LXCDiskRemoveOptions": {
+            "type": "object",
+            "required": [
+                "disk_name",
+                "name"
+            ],
+            "properties": {
+                "disk_name": {
+                    "description": "磁盘名",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "容器名",
+                    "type": "string"
+                }
+            }
+        },
+        "container.LXCResourceUpdate": {
+            "type": "object",
+            "properties": {
+                "cpu_cores": {
+                    "type": "integer"
+                },
+                "memory_limit_bytes": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "swap_limit_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "container.LXCStartupUpdate": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "onboot": {
+                    "type": "boolean"
+                },
+                "start_order": {
+                    "type": "integer"
                 }
             }
         },
@@ -23070,12 +23883,47 @@
                 }
             }
         },
+        "lxcapi.CloneContainerOptions": {
+            "type": "object",
+            "required": [
+                "name",
+                "new_name"
+            ],
+            "properties": {
+                "name": {
+                    "description": "Name 源容器名。",
+                    "type": "string"
+                },
+                "new_name": {
+                    "description": "NewName 新容器名。",
+                    "type": "string"
+                },
+                "start": {
+                    "description": "Start 克隆完成后立即启动新容器；默认 false，便于先改网络配置。",
+                    "type": "boolean"
+                }
+            }
+        },
         "lxcapi.CreateContainerOptions": {
             "type": "object",
             "properties": {
+                "binds": {
+                    "description": "Binds 创建时挂载的宿主机目录（不复制、不管理源目录）。",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.LXCBindMount"
+                    }
+                },
                 "cores": {
                     "description": "Cores CPU 核数（按 cpuset 绑定前 N 个逻辑核），0 表示不限制。",
                     "type": "integer"
+                },
+                "disks": {
+                    "description": "Disks 创建时一并创建的数据磁盘，统一落在 disk/\u003c容器 ID\u003e/ 下。",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.CreateDiskOptions"
+                    }
                 },
                 "hostname": {
                     "description": "Hostname 容器主机名（lxc.uts.name），空则取容器名。",
@@ -23120,9 +23968,42 @@
                     "description": "Start 创建完成后立即启动。",
                     "type": "boolean"
                 },
+                "start_order": {
+                    "description": "StartOrder 启动顺序（lxc.start.order），1-100，数字越小越先启动；\nOnBoot 为 true 时生效，0 表示使用默认值 100。",
+                    "type": "integer"
+                },
                 "swap_mb": {
                     "description": "SwapMB swap 上限（MiB），0 表示不限制；与 MemoryMB 同时生效。",
                     "type": "integer"
+                }
+            }
+        },
+        "lxcapi.DiskResizeOptions": {
+            "type": "object",
+            "required": [
+                "name",
+                "target_bytes"
+            ],
+            "properties": {
+                "name": {
+                    "description": "容器名",
+                    "type": "string"
+                },
+                "target_bytes": {
+                    "description": "目标容量（字节）",
+                    "type": "integer"
+                }
+            }
+        },
+        "lxcapi.ExportContainerOptions": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "description": "Name 容器名。",
+                    "type": "string"
                 }
             }
         },
@@ -23158,7 +24039,7 @@
             "type": "object",
             "properties": {
                 "bridge": {
-                    "description": "Bridge 宿主机桥接口名（PVE 的 lxc.net.0.link）。",
+                    "description": "Bridge 宿主接入点：veth 为 Linux 桥，macvlan 为物理网卡。",
                     "type": "string"
                 },
                 "gateway": {
@@ -23167,6 +24048,10 @@
                 },
                 "ip": {
                     "description": "IP 静态地址（IPv4）。",
+                    "type": "string"
+                },
+                "link_type": {
+                    "description": "LinkType veth / macvlan；空按 veth 处理。",
                     "type": "string"
                 },
                 "mac": {
@@ -23204,6 +24089,23 @@
                     "type": "string"
                 },
                 "variant": {
+                    "type": "string"
+                }
+            }
+        },
+        "lxcapi.TemplateContainerOptions": {
+            "type": "object",
+            "required": [
+                "name",
+                "template_name"
+            ],
+            "properties": {
+                "name": {
+                    "description": "Name 源容器名。",
+                    "type": "string"
+                },
+                "template_name": {
+                    "description": "TemplateName 新模板镜像名（保存为 local/\u003cname\u003e）。",
                     "type": "string"
                 }
             }

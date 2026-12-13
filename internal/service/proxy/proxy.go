@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	proxyserverdata "cnb.cool/liumou178/GoPanel/internal/model/proxyserver"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -286,4 +287,13 @@ func (s *Service) View(uuid string) (*proxydata.ReverseProxy, *proxydata.Upstrea
 		m.SslCertName = s.certNames([]string{m.SslCertUuid})[m.SslCertUuid]
 	}
 	return m, upstream, nil
+}
+
+// GatewayDetail 返回站点当前落盘目标的 Web 网关服务详情与性能快照。
+func (s *Service) GatewayDetail(uuid string) (proxyserverdata.GatewayDetail, error) {
+	m, err := s.repo.GetBy(&proxydata.QueryRequest{Uuid: uuid})
+	if err != nil {
+		return proxyserverdata.GatewayDetail{}, err
+	}
+	return websvcsrv.GatewayDetail(m.DeployTarget, m.ListenPort), nil
 }

@@ -87,9 +87,13 @@ func buildConfigLines(o CreateContainerOptions) []string {
 		lines = append(lines, `lxc.cgroup2.cpuset.cpus = `+set)
 	}
 	if o.OnBoot {
-		lines = append(lines, `lxc.start.auto = 1`, `lxc.start.delay = 5`)
+		lines = append(lines, startupConfigLines(startupSpec{
+			OnBoot: true, Order: o.StartOrder, DelaySeconds: defaultStartupDelay,
+		})...)
 	}
 	lines = append(lines, networkConfigLines(o)...)
+	lines = append(lines, createDiskMountLines(o.ContainerID, o.Disks)...)
+	lines = append(lines, createBindMountLines(o.Binds)...)
 	return lines
 }
 
@@ -99,11 +103,20 @@ func networkConfigLines(o CreateContainerOptions) []string {
 	if net == nil || strings.Compare(net.Mode, NetModeNone) == 0 || strings.Compare(net.Bridge, ``) == 0 {
 		return []string{`lxc.net.0.type = empty`}
 	}
+	linkType := net.LinkType
+	if strings.Compare(linkType, ``) == 0 {
+		linkType = LinkTypeVeth
+	}
 	lines := []string{
-		`lxc.net.0.type = veth`,
+		`lxc.net.0.type = ` + linkType,
 		`lxc.net.0.link = ` + net.Bridge,
 		`lxc.net.0.name = eth0`,
 		`lxc.net.0.flags = up`,
+	}
+	if strings.Compare(linkType, LinkTypeMacvlan) == 0 {
+		// bridge 模式允许同一物理网卡上的多个 macvlan 彼此通信；默认的
+		// private 模式会隔离子网内的容器，不适合交付给业务使用。
+		lines = append(lines, `lxc.net.0.macvlan.mode = bridge`)
 	}
 	if strings.Compare(net.MAC, ``) != 0 {
 		lines = append(lines, `lxc.net.0.hwaddr = `+net.MAC)
@@ -133,7 +146,7 @@ func writeContainerResolvConf(name string, o CreateContainerOptions) []string {
 	if strings.Compare(ns, ``) == 0 && strings.Compare(search, ``) == 0 {
 		return nil
 	}
-	rootfs := filepath.Join(lxcPath(), name, `rootfs`)
+	rootfs := configuredRootfsDir(name)
 	if _, err := os.Stat(rootfs); err != nil {
 		return []string{`容器 rootfs 不存在，跳过 DNS 写入`}
 	}

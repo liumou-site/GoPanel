@@ -54,6 +54,8 @@ type PreflightPlan struct {
 	Cores    int    `json:"cores"`
 	MemoryMB int    `json:"memory_mb"`
 	SwapMB   int    `json:"swap_mb"`
+	// LinkType veth / macvlan；不使用网络时为空。
+	LinkType string `json:"link_type,omitempty"`
 	Bridge   string `json:"bridge,omitempty"`
 	IP       string `json:"ip,omitempty"`
 	ImageID  string `json:"image_id"`
@@ -103,25 +105,39 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 		}
 	}
 
+	linkType := o.networkLinkType()
 	bridge := o.Network.Bridge
 	if strings.Compare(o.Network.Mode, NetModeNone) != 0 {
-		if strings.Compare(bridge, ``) == 0 {
-			bridge = defaultBridge()
-			if strings.Compare(bridge, ``) == 0 {
-				bridge = DefaultLXCBridge
-				add(checkWarning, `bridge`, `未发现现有桥接口`, `创建时将自动创建 `+DefaultLXCBridge+` 并配置 DHCP / NAT`)
+		if strings.Compare(linkType, LinkTypeMacvlan) == 0 {
+			if !bridgeExists(bridge) {
+				add(checkError, `bridge`, `物理网卡不存在`, `宿主机没有名为 `+bridge+` 的接口`)
+			} else if isLinuxBridge(bridge) {
+				add(checkWarning, `macvlan_link`, `macvlan 上行是 Linux 桥`,
+					`建议选择物理网卡；当前 `+bridge+` 是桥接口`)
 			}
-		} else if !bridgeExists(bridge) {
-			add(checkError, `bridge`, `桥接口不存在`, `宿主机没有名为 `+bridge+` 的接口`)
-		}
-		status := InspectLXCNetwork(NetworkCreateOptions{Bridge: bridge})
-		if !status.Ready {
-			add(checkWarning, `network_ready`, `宿主机网络尚未就绪`,
-				strings.Join(status.Issues, `；`)+`；创建容器时将自动修复`)
+			add(checkWarning, `macvlan_host`, `macvlan 容器无法直接访问宿主机 IP`,
+				`容器可访问局域网和外部网络，但与宿主机本机地址隔离；需要访问宿主机服务时请改用桥接口`)
+		} else {
+			if strings.Compare(bridge, ``) == 0 {
+				bridge = defaultBridge()
+				if strings.Compare(bridge, ``) == 0 {
+					bridge = DefaultLXCBridge
+					add(checkWarning, `bridge`, `未发现现有桥接口`, `创建时将自动创建 `+DefaultLXCBridge+` 并配置 DHCP / NAT`)
+				}
+			} else if !bridgeExists(bridge) {
+				add(checkError, `bridge`, `桥接口不存在`, `宿主机没有名为 `+bridge+` 的接口`)
+			}
+			status := InspectLXCNetwork(NetworkCreateOptions{Bridge: bridge})
+			if !status.Ready {
+				add(checkWarning, `network_ready`, `宿主机网络尚未就绪`,
+					strings.Join(status.Issues, `；`)+`；创建容器时将自动修复`)
+			}
 		}
 	} else {
 		bridge = ``
+		linkType = ``
 	}
+	res.Plan.LinkType = linkType
 	res.Plan.Bridge = bridge
 
 	if o.MemoryMB >= host.MemTotalMB {
@@ -146,8 +162,11 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 	if strings.Compare(o.Network.Mode, NetModeNone) == 0 {
 		add(checkWarning, `network`, `未配置网络`, `容器创建后无法联网，需要事后手动配置网卡`)
 	}
+	if len(o.Binds) > 0 {
+		add(checkInfo, `binds`, `目录绑定挂载`, fmt.Sprintf(`共 %d 条宿主机目录将绑定进容器，面板不会复制或删除源目录`, len(o.Binds)))
+	}
 	add(checkInfo, `plan`, `创建计划`, fmt.Sprintf(`%s · 主机名 %s · %d 核 / %d MB 内存 / %d MB swap · %s`,
-		o.ImageID, o.Hostname, o.Cores, o.MemoryMB, o.SwapMB, bridgeOrNone(bridge)))
+		o.ImageID, o.Hostname, o.Cores, o.MemoryMB, o.SwapMB, networkPlanSummary(linkType, bridge)))
 
 	res.Plan.Hostname = o.Hostname
 	res.Plan.Cores = o.Cores
@@ -162,9 +181,12 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 	return res
 }
 
-func bridgeOrNone(bridge string) string {
+func networkPlanSummary(linkType, bridge string) string {
 	if strings.Compare(bridge, ``) == 0 {
 		return `无网络`
+	}
+	if strings.Compare(linkType, LinkTypeMacvlan) == 0 {
+		return `macvlan 直连 ` + bridge
 	}
 	return `桥 ` + bridge
 }

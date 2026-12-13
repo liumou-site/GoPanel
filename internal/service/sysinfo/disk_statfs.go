@@ -4,10 +4,23 @@
 package sysinfo
 
 import (
+	"fmt"
 	"syscall"
 
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
+
+// diskFsKey 返回挂载点所在文件系统的唯一标识。
+//
+// 同一块物理磁盘可能同时以 /dev/vdb 和 Docker overlay 两种形态出现在
+// df 中，设备名不同但 Fsid 相同；按 Fsid 去重才能避免容量被重复累加。
+func diskFsKey(path string) string {
+	var buf syscall.Statfs_t
+	if err := syscall.Statfs(path, &buf); err != nil {
+		return ``
+	}
+	return fmt.Sprintf(`%d:%d`, buf.Fsid.X__val[0], buf.Fsid.X__val[1])
+}
 
 // diskQuery 磁盘容量查询依赖（便于单元测试注入桩实现）
 type diskQuery struct {

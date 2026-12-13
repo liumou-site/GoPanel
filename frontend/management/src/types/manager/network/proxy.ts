@@ -92,6 +92,36 @@ export interface ProxyDetailResult {
   } | null;
 }
 
+/** 网站当前 Web 网关服务详情与性能快照 */
+export interface ProxyGatewayDetail {
+  key: string;
+  kind: string;
+  display_name: string;
+  run_mode: string;
+  unit?: string;
+  container?: string;
+  container_id?: string;
+  network_mode?: string;
+  conf_dir?: string;
+  version?: string;
+  installed: boolean;
+  running: boolean;
+  writable: boolean;
+  pid?: number;
+  /** 进程树平均 CPU 使用率（100 = 一个逻辑核） */
+  cpu_percent: number;
+  memory_rss_bytes: number;
+  process_count: number;
+  worker_count: number;
+  thread_count: number;
+  uptime_seconds: number;
+  connections: number;
+  collected_at: number;
+  metrics_available: boolean;
+  metrics_error?: string;
+  warning?: string;
+}
+
 /** 单个网站服务（nginx / openresty / caddy）的安装运行状态 */
 export interface ProxyServiceItem {
   /** 下行数据：是否已安装（宿主机二进制或容器存在） */

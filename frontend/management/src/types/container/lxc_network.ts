@@ -26,6 +26,26 @@ export interface LXCBridgeItem {
   endpoint?: string;
 }
 
+/** 宿主机网卡 / 桥接口（创建容器时选择接入点）。 */
+export interface LXCHostInterfaceItem {
+  /** 网卡名（lxcbr0 / enp4s3） */
+  name: string;
+  /** bridge 走 veth；physical 走 macvlan */
+  kind: "bridge" | "physical";
+  mac: string;
+  mtu: number;
+  state: string;
+  ipv4: string[];
+  container_count: number;
+  containers: string[];
+  default_route: boolean;
+  /** 是否为推荐接入点 */
+  recommended: boolean;
+  engine?: string;
+  owner?: string;
+  endpoint?: string;
+}
+
 /** 创建 / 修复 LXC 网络的参数 */
 export interface LXCNetworkOptions {
   bridge?: string;

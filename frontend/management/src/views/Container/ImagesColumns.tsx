@@ -7,7 +7,7 @@ import type {
 } from "@/types/container/response";
 import { formatDateTime } from "@/utils/format";
 import { formatBytes } from "./detailShared";
-import { ownerLabel } from "./ContainersColumns";
+import { ownerLabel } from "./containerColumnsShared";
 
 /** 更新状态标签：未检测 / 摘要一致 / 摘要不一致 / 检测未完成
  *

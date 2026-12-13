@@ -24,7 +24,7 @@ func TestListBareLocalImageFromPanelDir(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(`GOPANEL_LXC_IMAGE_DIR`, root)
 	t.Setenv(`GOPANEL_LXC_IMAGE_DIRS`, ``)
-	t.Setenv(`LXC_CACHE_PATH`, t.TempDir())
+	t.Setenv(`GOPANEL_LXC_IMAGE_ROOT`, t.TempDir())
 
 	path := writeBareTemplate(t, root, `alpine-edge_3.21_amd64.tar.zst`)
 
@@ -63,7 +63,7 @@ func TestListBareLocalImageFromExtraDirs(t *testing.T) {
 	extra := t.TempDir()
 	t.Setenv(`GOPANEL_LXC_IMAGE_DIR`, panel)
 	t.Setenv(`GOPANEL_LXC_IMAGE_DIRS`, extra)
-	t.Setenv(`LXC_CACHE_PATH`, t.TempDir())
+	t.Setenv(`GOPANEL_LXC_IMAGE_ROOT`, t.TempDir())
 
 	writeBareTemplate(t, panel, `debian-local.tar.xz`)
 	writeBareTemplate(t, extra, `debian-local.tar.xz`)
@@ -88,7 +88,7 @@ func TestManagedLocalImageStillWorks(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(`GOPANEL_LXC_IMAGE_DIR`, root)
 	t.Setenv(`GOPANEL_LXC_IMAGE_DIRS`, ``)
-	t.Setenv(`LXC_CACHE_PATH`, t.TempDir())
+	t.Setenv(`GOPANEL_LXC_IMAGE_ROOT`, t.TempDir())
 
 	dir := filepath.Join(root, `uploaded`)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
@@ -129,7 +129,7 @@ func TestListBareLocalImageIgnoresNonArchive(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(`GOPANEL_LXC_IMAGE_DIR`, root)
 	t.Setenv(`GOPANEL_LXC_IMAGE_DIRS`, ``)
-	t.Setenv(`LXC_CACHE_PATH`, t.TempDir())
+	t.Setenv(`GOPANEL_LXC_IMAGE_ROOT`, t.TempDir())
 
 	writeBareTemplate(t, root, `not-an-image.txt`)
 	writeBareTemplate(t, root, `.hidden.tar.xz`)
@@ -149,7 +149,7 @@ func TestListBareLocalImageIgnoresNonArchive(t *testing.T) {
 func TestFindBareLocalImageRejectsUnknownRoot(t *testing.T) {
 	t.Setenv(`GOPANEL_LXC_IMAGE_DIR`, t.TempDir())
 	t.Setenv(`GOPANEL_LXC_IMAGE_DIRS`, ``)
-	t.Setenv(`LXC_CACHE_PATH`, t.TempDir())
+	t.Setenv(`GOPANEL_LXC_IMAGE_ROOT`, t.TempDir())
 
 	if _, err := FindImage(`local/other/escape`); err == nil {
 		t.Fatal(`未知目录键应拒绝`)

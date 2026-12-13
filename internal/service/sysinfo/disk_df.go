@@ -74,34 +74,43 @@ func fillFSType(disks []Disk) []Disk {
 // maxDiskRows 仪表盘最多展示的磁盘条目数（避免挂载点过多时列表过长）
 const maxDiskRows = 10
 
-// refineDisks 过滤虚拟文件系统与容器 bind 挂载，按真实设备去重，
+// refineDisks 过滤虚拟文件系统与容器 bind 挂载，按文件系统去重，
 // 最后按容量倒序截断（仪表盘只需展示容量最大的若干条）。
 //
-// 之所以按设备去重：容器中同一块磁盘常被 bind 到多个路径
-// （/etc/hosts、/etc/resolv.conf 等），全量展示既冗余又干扰判断。
+// 之所以按文件系统去重：同一块磁盘既可能被 bind 到多个路径，也可能同时
+// 以 /dev/vdb 和 Docker overlay 的形式出现在 df 中。设备名不同但 Fsid
+// 相同，若只按设备名去重，容量会被重复累加（首页磁盘总量翻倍）。
 func refineDisks(disks []Disk) []Disk {
-	roots := realMountPoints()
-	byDevice := make(map[string]Disk, len(disks))
+	return refineDisksWith(disks, realMountPoints(), diskFsKey)
+}
+
+// refineDisksWith 可注入文件系统标识与真实挂载点集合，便于单元测试。
+func refineDisksWith(disks []Disk, roots map[string]bool, fsKey func(string) string) []Disk {
+	byFS := make(map[string]Disk, len(disks))
 	order := make([]string, 0, len(disks))
 	for _, disk := range disks {
 		if !keepFilesystem(disk.Device, disk.FSType) || !isMountPoint(disk.Mount, roots) {
 			continue
 		}
+		key := `dev:` + disk.Device
+		if id := fsKey(disk.Mount); strings.Compare(id, ``) != 0 {
+			key = `fs:` + id
+		}
 		// 优先保留 /proc/mounts 中的真实挂载点，bind 挂载仅作备选
 		isRoot := roots[disk.Mount]
-		prev, exists := byDevice[disk.Device]
+		prev, exists := byFS[key]
 		if !exists {
-			byDevice[disk.Device] = prepareDisk(disk, isRoot)
-			order = append(order, disk.Device)
+			byFS[key] = prepareDisk(disk, isRoot)
+			order = append(order, key)
 			continue
 		}
 		if betterMount(disk, prev, isRoot) {
-			byDevice[disk.Device] = prepareDisk(disk, isRoot)
+			byFS[key] = prepareDisk(disk, isRoot)
 		}
 	}
 	result := make([]Disk, 0, len(order))
-	for _, device := range order {
-		result = append(result, byDevice[device])
+	for _, key := range order {
+		result = append(result, byFS[key])
 	}
 	sort.Slice(result, func(i, j int) bool {
 		return result[i].Total > result[j].Total
@@ -118,12 +127,22 @@ func prepareDisk(disk Disk, isRoot bool) Disk {
 	return disk
 }
 
-// betterMount 判断新条目是否比已选条目更能代表该设备
+// betterMount 判断新条目是否比已选条目更能代表该文件系统。
 func betterMount(cur, prev Disk, curRoot bool) bool {
+	// 物理设备优先于 overlay / 虚拟设备：同一块盘的 overlay 容量与底层
+	// /dev/vdb 完全相同，展示物理设备才符合用户对“磁盘”的认知。
+	if physicalDevice(cur.Device) != physicalDevice(prev.Device) {
+		return physicalDevice(cur.Device)
+	}
 	if curRoot != prev.RealMount {
 		return curRoot // 真实挂载点优先于 bind 挂载
 	}
 	return len(cur.Mount) < len(prev.Mount) // 同级别时取路径更短者（更接近挂载根）
+}
+
+// physicalDevice 判断设备名是否指向真实块设备。
+func physicalDevice(device string) bool {
+	return strings.HasPrefix(device, `/dev/`)
 }
 
 // realMountPoints 返回 /proc/mounts 中真实文件系统的挂载点集合

@@ -97,6 +97,15 @@ func bridgeExists(name string) bool {
 	return err == nil
 }
 
+// isLinuxBridge 判断指定接口是否为 Linux 桥。
+func isLinuxBridge(name string) bool {
+	if strings.Compare(name, ``) == 0 {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(`/sys/class/net`, name, `bridge`))
+	return err == nil
+}
+
 // defaultBridge 依次探测常见桥接口，供未指定桥时补全。
 func defaultBridge() string {
 	for _, name := range []string{`vmbr0`, `lxcbr0`, `br0`} {
@@ -105,6 +114,16 @@ func defaultBridge() string {
 		}
 	}
 	return ``
+}
+
+// applyNetworkPlan 把预检解析出的网卡类型与桥回写到创建参数，
+// 确保配置写入与网络准备使用同一个桥（Network 未配置时预检已补默认值）。
+func applyNetworkPlan(o *CreateContainerOptions, plan PreflightPlan) {
+	if o.Network == nil {
+		return
+	}
+	o.Network.LinkType = plan.LinkType
+	o.Network.Bridge = plan.Bridge
 }
 
 // plannedBridge 返回预检 / 创建实际使用的桥：用户指定优先，其次自动探测，

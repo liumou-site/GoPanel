@@ -1,5 +1,4 @@
 /** LXC 创建表单分区：基础信息、资源限额、网络、高级项（对齐 PVE pct create 字段）。 */
-import { useEffect, useState } from "react";
 import {
   Checkbox,
   Col,
@@ -7,16 +6,12 @@ import {
   Form,
   Input,
   InputNumber,
-  Radio,
   Row,
-  Select,
   Space,
 } from "antd";
-import { getLXCBridges } from "@/api/lxc_network";
 import type { LXCPreflightResult } from "@/types/container/lxc_image";
-
-/** 网络模式取值 */
-export type NetMode = "dhcp" | "static" | "none";
+import { LXCNetworkFields, type NetMode } from "./LXCNetworkFields";
+import { LXCBindFields } from "./LXCBindFields";
 
 /** 表单值与接口参数的映射由 LXCCreateModal 负责，本组件只渲染表单项。 */
 export function LXCCreateFields({
@@ -24,34 +19,9 @@ export function LXCCreateFields({
 }: {
   preflight: LXCPreflightResult | null;
 }) {
+  const form = Form.useFormInstance();
+  const onboot = Boolean(Form.useWatch("onboot", form));
   const host = preflight?.host;
-  const mode: NetMode = Form.useWatch("mode") ?? "dhcp";
-  // 宿主机桥接口列表：LXC 容器的网卡只能桥到已有桥上，直接给出可选项，
-  // 避免手填拼写错误后创建失败（读取失败时退回手动输入）。
-  const [bridges, setBridges] = useState<{ value: string; label: string }[]>(
-    [],
-  );
-  useEffect(() => {
-    let alive = true;
-    getLXCBridges()
-      .then((list) => {
-        if (!alive) return;
-        setBridges(
-          list.map((b) => ({
-            value: b.name,
-            label:
-              `${b.name}${b.ipv4?.[0] ? ` · ${b.ipv4[0]}` : ""}` +
-              `${b.default_route ? "（默认路由）" : ""}`,
-          })),
-        );
-      })
-      .catch(() => setBridges([]));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  /** 选项值即桥名，标签附带地址与默认路由标记，便于选择 */
-  const bridgeOptions = bridges;
   return (
     <>
       <Row gutter={12}>
@@ -118,83 +88,9 @@ export function LXCCreateFields({
         </Col>
       </Row>
 
-      <Form.Item name="mode" label="网络模式" initialValue="dhcp">
-        <Radio.Group
-          optionType="button"
-          buttonStyle="solid"
-          options={[
-            { label: "DHCP", value: "dhcp" },
-            { label: "静态", value: "static" },
-            { label: "不使用网络", value: "none" },
-          ]}
-        />
-      </Form.Item>
+      <LXCNetworkFields preflight={preflight} />
 
-      {mode !== "none" ? (
-        <>
-          <Row gutter={12}>
-            <Col span={12}>
-              <Form.Item
-                name="bridge"
-                label="桥接口"
-                tooltip={
-                  host?.bridge
-                    ? `宿主机探测到 ${host.bridge}，留空自动使用`
-                    : "宿主机未探测到常见桥接口，请手动填写"
-                }
-              >
-                {bridgeOptions.length ? (
-                  <Select
-                    placeholder={host?.bridge ?? "vmbr0"}
-                    options={bridgeOptions}
-                    showSearch
-                    optionFilterProp="label"
-                    allowClear
-                  />
-                ) : (
-                  <Input placeholder={host?.bridge ?? "vmbr0"} allowClear />
-                )}
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item
-                name="vlan"
-                label="VLAN ID"
-                tooltip="0 或留空表示不打标签"
-              >
-                <InputNumber
-                  min={0}
-                  max={4095}
-                  style={{ width: "100%" }}
-                  placeholder="0"
-                />
-              </Form.Item>
-            </Col>
-          </Row>
-          {mode === "static" ? (
-            <Row gutter={12}>
-              <Col span={12}>
-                <Form.Item
-                  name="ip"
-                  label="静态地址"
-                  rules={[{ required: true, message: "静态模式必须填写地址" }]}
-                >
-                  <Input placeholder="192.168.1.20/24" />
-                </Form.Item>
-              </Col>
-              <Col span={12}>
-                <Form.Item
-                  name="gateway"
-                  label="网关"
-                  rules={[{ required: true, message: "静态模式必须填写网关" }]}
-                >
-                  <Input placeholder="192.168.1.1" />
-                </Form.Item>
-              </Col>
-            </Row>
-          ) : null}
-        </>
-      ) : null}
+      <LXCBindFields />
 
       <Collapse
         size="small"
@@ -248,6 +144,23 @@ export function LXCCreateFields({
                     <Checkbox>创建后立即启动</Checkbox>
                   </Form.Item>
                 </Space>
+                <Row gutter={12}>
+                  <Col span={12}>
+                    <Form.Item
+                      name="start_order"
+                      label="启动顺序"
+                      initialValue={LXCCreateDefaults.start_order}
+                      tooltip="1-100，数字越小越先启动；仅开启开机自启时生效"
+                    >
+                      <InputNumber
+                        min={1}
+                        max={100}
+                        disabled={!onboot}
+                        style={{ width: "100%" }}
+                      />
+                    </Form.Item>
+                  </Col>
+                </Row>
               </>
             ),
           },
@@ -263,8 +176,12 @@ export const LXCCreateDefaults = {
   memory_mb: 512,
   swap_mb: 512,
   mode: "dhcp" as NetMode,
+  link_type: "veth",
+  bridge: "",
   start: true,
   onboot: false,
+  start_order: 100,
   nameserver: "223.5.5.5",
   search_domain: "",
+  binds: [],
 };

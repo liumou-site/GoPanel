@@ -9,31 +9,14 @@ import type {
 import { formatDateTime } from "@/utils/format";
 import { stateColor } from "./detailShared";
 import NetworkCell from "./NetworkCell";
-
-/** 长文本省略展示，悬停 Tooltip 查看完整内容 */
-const shortText = (v: string, max = 32) =>
-  v.length > max ? `${v.slice(0, max)}…` : v;
-
-/** 镜像名取最后一段（registry/命名空间/仓库:tag → 仓库:tag），列宽按内容自适应 */
-const shortImage = (v?: string) => (v || "").split("/").pop() || "-";
-
-/** 引擎展示名（后端多引擎聚合返回 engine；旧数据按 Docker 兜底） */
-const engineName = (engine?: string) => {
-  if (engine === "kiri") return "Kiri";
-  if (engine === "podman") return "Podman";
-  if (engine === "nerdctl") return "nerdctl";
-  if (engine === "lxc") return "LXC";
-  return "Docker";
-};
-
-/** 容器归属：引擎类型 + 非 root 的所属用户 */
-export const ownerLabel = (engine?: string, owner?: string) => {
-  if (engine === "kiri" && (!owner || owner === "root")) {
-    return "Kiri（系统共享）";
-  }
-  const base = engineName(engine);
-  return owner && owner !== "root" ? `${base} · ${owner}` : base;
-};
+import ResourceSpecCell from "./ResourceSpecCell";
+import {
+  engineName,
+  lxcActionMenuItems,
+  ownerLabel,
+  shortImage,
+  shortText,
+} from "./containerColumnsShared";
 
 /** Docker 容器表格列定义（自 ContainersTab.tsx 拆分） */
 export function ContainersColumns(opts: {
@@ -43,6 +26,14 @@ export function ContainersColumns(opts: {
   onExport: (r: DockerContainerItem) => void;
   onView: (r: DockerContainerItem) => void;
   onRename: (r: DockerContainerItem) => void;
+  onResizeDisk: (r: DockerContainerItem) => void;
+  onManageDisks: (r: DockerContainerItem) => void;
+  onAdjustResources: (r: DockerContainerItem) => void;
+  onStartup: (r: DockerContainerItem) => void;
+  onBind: (r: DockerContainerItem) => void;
+  onTemplate: (r: DockerContainerItem) => void;
+  onClone: (r: DockerContainerItem) => void;
+  onExportImage: (r: DockerContainerItem) => void;
   onCommit: (r: DockerContainerItem) => void;
   onRemove: (r: DockerContainerItem) => void;
   onEgressChange: (r: DockerContainerItem, enabled: boolean) => void;
@@ -58,6 +49,14 @@ export function ContainersColumns(opts: {
     onExport,
     onView,
     onRename,
+    onResizeDisk,
+    onManageDisks,
+    onAdjustResources,
+    onStartup,
+    onBind,
+    onTemplate,
+    onClone,
+    onExportImage,
     onCommit,
     onRemove,
     onEgressChange,
@@ -68,10 +67,22 @@ export function ContainersColumns(opts: {
   } = opts;
   const columns: ColumnsType<DockerContainerItem> = [
     {
+      title: "ID",
+      key: "container_id",
+      width: 60,
+      sorter: (a, b) => (a.container_id ?? 0) - (b.container_id ?? 0),
+      render: (_, r) =>
+        r.container_id ? (
+          `#${r.container_id}`
+        ) : (
+          <Tooltip title="Docker 引擎不分配面板数字 ID">-</Tooltip>
+        ),
+    },
+    {
       title: "名称",
       dataIndex: "name",
       key: "name",
-      width: 160,
+      width: 150,
       // 名称改为可点链接：点击直接打开容器详情（ISSUE #11）
       render: (v: string, r) => (
         <Tooltip title="点击查看容器详情">
@@ -85,13 +96,13 @@ export function ContainersColumns(opts: {
       title: "镜像",
       dataIndex: "image",
       key: "image",
-      width: 170,
+      width: 120,
       render: (v: string) => <Tooltip title={v}>{shortImage(v)}</Tooltip>,
     },
     {
       title: "归属",
       key: "owner",
-      width: 110,
+      width: 100,
       render: (_, r) => (
         <Tooltip
           title={
@@ -122,14 +133,14 @@ export function ContainersColumns(opts: {
       title: "状态",
       dataIndex: "state",
       key: "state",
-      width: 150,
+      width: 110,
       render: (v: string, r) => <Tag color={stateColor(v)}>{r.status}</Tag>,
     },
     {
       title: "端口",
       dataIndex: "ports",
       key: "ports",
-      width: 140,
+      width: 90,
       render: (v?: string[]) => {
         if (!v || v.length === 0) return "-";
         const all = v.join(", ");
@@ -139,15 +150,25 @@ export function ContainersColumns(opts: {
       },
     },
     {
+      title: (
+        <Tooltip title="CPU cpuset 核数 / 内存上限 / swap 上限与实时使用率">
+          资源（规格 / 使用率）
+        </Tooltip>
+      ),
+      key: "resource_spec",
+      width: 190,
+      render: (_, r) => <ResourceSpecCell row={r} stat={stats[r.id]} />,
+    },
+    {
       title: "网络流量",
       key: "network",
-      width: 210,
+      width: 180,
       render: (_, r) => <NetworkCell stat={stats[r.id]} />,
     },
     {
       title: <Tooltip title="仅阻断容器主动发起的新连接">出站访问</Tooltip>,
       key: "egress",
-      width: 100,
+      width: 90,
       render: (_, r) => {
         return (
           <Tooltip
@@ -170,13 +191,13 @@ export function ContainersColumns(opts: {
       title: "创建时间",
       dataIndex: "created",
       key: "created",
-      width: 170,
+      width: 150,
       render: (v: number) => formatDateTime(v * 1000),
     },
     {
       title: "操作",
       key: "actions",
-      width: 200,
+      width: 170,
       render: (_, r) => {
         const menuItems = [];
         if (r.state !== "running") {
@@ -204,7 +225,21 @@ export function ContainersColumns(opts: {
           label: "重命名",
           onClick: () => onRename(r),
         });
-        if (canCommit) {
+        if (r.engine === "lxc") {
+          menuItems.push(
+            ...lxcActionMenuItems(r, {
+              onResizeDisk,
+              onManageDisks,
+              onAdjustResources,
+              onStartup,
+              onBind,
+              onTemplate,
+              onClone,
+              onExportImage,
+            }),
+          );
+        }
+        if (canCommit && r.engine !== "lxc") {
           menuItems.push({
             key: "commit",
             icon: <SaveOutlined />,

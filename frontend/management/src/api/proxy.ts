@@ -6,6 +6,7 @@ import type {
   ProxyCapabilitiesResult,
   ProxyConfigPreview,
   ProxyDetailResult,
+  ProxyGatewayDetail,
   ProxyItem,
   ProxyListResult,
   ProxyServerStatusResult,
@@ -64,6 +65,14 @@ export function getProxyListAt(
 export function getProxyDetail(uuid: string) {
   return request<ProxyDetailResult>({
     url: `/proxy/${uuid}`,
+    method: "GET",
+  });
+}
+
+/** 网站当前 Web 网关服务详情（版本、进程、CPU / 内存 / 连接数） */
+export function getProxyGatewayDetail(uuid: string) {
+  return request<ProxyGatewayDetail>({
+    url: `/proxy/${uuid}/gateway`,
     method: "GET",
   });
 }

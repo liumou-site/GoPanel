@@ -64,6 +64,9 @@ func Start() error {
 	if started {
 		return nil
 	}
+	// 镜像目录初始化同步完成，磁盘扫描异步进行；即使宿主机没有 LXC，
+	// 也不影响面板其他引擎。
+	StartImageScan()
 	if !Available() {
 		return nil
 	}

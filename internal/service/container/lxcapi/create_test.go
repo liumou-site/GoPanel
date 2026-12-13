@@ -4,6 +4,8 @@ import (
 	"net"
 	"strings"
 	"testing"
+
+	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
 )
 
 func TestCreateOptionsNormalizeDefaults(t *testing.T) {
@@ -18,6 +20,9 @@ func TestCreateOptionsNormalizeDefaults(t *testing.T) {
 	if o.Network == nil || strings.Compare(o.Network.Mode, NetModeDHCP) != 0 {
 		t.Fatalf(`网络应默认 DHCP: %+v`, o.Network)
 	}
+	if strings.Compare(o.Network.LinkType, LinkTypeVeth) != 0 {
+		t.Fatalf(`网卡类型应默认 veth: %+v`, o.Network)
+	}
 	if ip := net.ParseIP(o.Nameserver); ip == nil || ip.To4() == nil {
 		t.Fatalf(`未显式传 DNS 时应补齐合法 IPv4 nameserver: %q`, o.Nameserver)
 	}
@@ -26,6 +31,31 @@ func TestCreateOptionsNormalizeDefaults(t *testing.T) {
 	n := odd.normalized()
 	if n.Cores != 4 || n.MemoryMB != 1002 || n.SwapMB != 512 {
 		t.Fatalf(`奇数资源应取偶数: %+v`, n)
+	}
+}
+
+func TestCreateOptionsStartupNormalize(t *testing.T) {
+	on := CreateContainerOptions{Name: `demo`, OnBoot: true}.normalized()
+	if on.StartOrder != containermodel.LXCStartOrderDefault {
+		t.Fatalf(`开启自启应补默认顺序: %+v`, on)
+	}
+	off := CreateContainerOptions{Name: `demo`, OnBoot: false, StartOrder: 35}.normalized()
+	if off.StartOrder != 0 {
+		t.Fatalf(`关闭自启应清空顺序: %+v`, off)
+	}
+	bad := CreateContainerOptions{Name: `demo`, OnBoot: true, StartOrder: 101}.normalized()
+	if err := bad.validate(); err == nil {
+		t.Fatal(`启动顺序 101 应被拒绝`)
+	}
+}
+
+func TestCreateOptionsDiskTargetAutoAttach(t *testing.T) {
+	o := CreateContainerOptions{Name: `demo`, Disks: []containermodel.CreateDiskOptions{{Name: ` data `, Target: ` /mnt/data `}}}.normalized()
+	if len(o.Disks) != 1 || !o.Disks[0].Attach {
+		t.Fatalf(`目标路径非空应自动挂载: %+v`, o.Disks)
+	}
+	if strings.Compare(o.Disks[0].Name, `data`) != 0 || strings.Compare(o.Disks[0].Target, `/mnt/data`) != 0 {
+		t.Fatalf(`磁盘名与目标应去除空白: %+v`, o.Disks[0])
 	}
 }
 
@@ -47,6 +77,12 @@ func TestCreateOptionsValidate(t *testing.T) {
 			Network: &NetworkOptions{Mode: NetModeDHCP, IP: `10.0.0.5/24`}}, `不能指定静态`},
 		{`非法 VLAN`, CreateContainerOptions{Name: `ok`, Hostname: `ok`,
 			Network: &NetworkOptions{Mode: NetModeDHCP, VLAN: 5000}}, `VLAN`},
+		{`macvlan 缺网卡`, CreateContainerOptions{Name: `ok`, Hostname: `ok`,
+			Network: &NetworkOptions{Mode: NetModeDHCP, LinkType: LinkTypeMacvlan}}, `必须选择`},
+		{`macvlan 带 VLAN`, CreateContainerOptions{Name: `ok`, Hostname: `ok`,
+			Network: &NetworkOptions{Mode: NetModeDHCP, LinkType: LinkTypeMacvlan, Bridge: `enp4s3`, VLAN: 100}}, `不支持 VLAN`},
+		{`未知网卡类型`, CreateContainerOptions{Name: `ok`, Hostname: `ok`,
+			Network: &NetworkOptions{Mode: NetModeDHCP, LinkType: `tap`, Bridge: `lxcbr0`}}, `网卡类型`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -60,6 +96,11 @@ func TestCreateOptionsValidate(t *testing.T) {
 		Network: &NetworkOptions{Mode: NetModeStatic, IP: `10.0.0.5/24`, Gateway: `10.0.0.1`, VLAN: 100}}
 	if err := legal.normalized().validate(); err != nil {
 		t.Fatalf(`合法参数不应报错: %v`, err)
+	}
+	legalMacvlan := CreateContainerOptions{Name: `ok`, Hostname: `ok`,
+		Network: &NetworkOptions{Mode: NetModeDHCP, LinkType: LinkTypeMacvlan, Bridge: `enp4s3`}}
+	if err := legalMacvlan.normalized().validate(); err != nil {
+		t.Fatalf(`合法 macvlan 参数不应报错: %v`, err)
 	}
 }
 
@@ -102,6 +143,7 @@ func TestBuildConfigLinesIncludesResourceAndNetwork(t *testing.T) {
 		`lxc.cgroup2.memory.swap.max = 536870912`,
 		`lxc.cgroup2.cpuset.cpus = 0-1`,
 		`lxc.start.auto = 1`,
+		`lxc.start.order = 100`,
 		`lxc.net.0.link = vmbr0`,
 		`lxc.net.0.vlan_id = 10`,
 		`lxc.net.0.mtu = 1500`,
@@ -112,6 +154,45 @@ func TestBuildConfigLinesIncludesResourceAndNetwork(t *testing.T) {
 	for _, want := range checks {
 		if !strings.Contains(lines, want) {
 			t.Fatalf(`配置缺少 %q:\n%s`, want, lines)
+		}
+	}
+}
+
+func TestBuildConfigLinesMacvlan(t *testing.T) {
+	o := CreateContainerOptions{Name: `demo`, Hostname: `demo`,
+		Network: &NetworkOptions{LinkType: LinkTypeMacvlan, Bridge: `enp4s3`, Mode: NetModeDHCP},
+	}.normalized()
+	lines := strings.Join(buildConfigLines(o), "\n")
+	for _, want := range []string{
+		`lxc.net.0.type = macvlan`,
+		`lxc.net.0.link = enp4s3`,
+		`lxc.net.0.macvlan.mode = bridge`,
+	} {
+		if !strings.Contains(lines, want) {
+			t.Fatalf(`macvlan 配置缺少 %q:\n%s`, want, lines)
+		}
+	}
+	if strings.Contains(lines, `lxc.net.0.ipv4.address`) {
+		t.Fatalf(`DHCP macvlan 不应写静态地址: %s`, lines)
+	}
+}
+
+func TestContainerNetworkConf(t *testing.T) {
+	static := containerNetworkConf(&NetworkOptions{
+		Mode: NetModeStatic, IP: `10.1.33.250/24`, Gateway: `10.1.33.1`,
+	})
+	for _, want := range []string{`[Match]`, `Name=eth0`, `Address=10.1.33.250/24`, `Gateway=10.1.33.1`} {
+		if !strings.Contains(static, want) {
+			t.Fatalf(`静态网卡配置缺少 %q:\n%s`, want, static)
+		}
+	}
+	if strings.Contains(static, `DHCP=yes`) {
+		t.Fatalf(`静态网卡配置不应开启 DHCP:\n%s`, static)
+	}
+	dhcp := containerNetworkConf(&NetworkOptions{Mode: NetModeDHCP})
+	for _, want := range []string{`DHCP=yes`, `UseDomains=true`, `ClientIdentifier=mac`} {
+		if !strings.Contains(dhcp, want) {
+			t.Fatalf(`DHCP 网卡配置缺少 %q:\n%s`, want, dhcp)
 		}
 	}
 }
@@ -144,5 +225,24 @@ func TestPreflightRejectsDuplicateContainerName(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf(`应返回重名错误项: %+v`, res.Items)
+	}
+}
+
+func TestApplyNetworkPlanWritesResolvedBridge(t *testing.T) {
+	o := CreateContainerOptions{Name: `demo`, ImageID: `x`}.normalized()
+	applyNetworkPlan(&o, PreflightPlan{LinkType: LinkTypeVeth, Bridge: `lxcbr0`})
+	if o.Network == nil || strings.Compare(o.Network.Bridge, `lxcbr0`) != 0 {
+		t.Fatalf(`预检解析桥未回写: %+v`, o.Network)
+	}
+	lines := strings.Join(buildConfigLines(o), "\n")
+	for _, want := range []string{`lxc.net.0.type = veth`, `lxc.net.0.link = lxcbr0`} {
+		if !strings.Contains(lines, want) {
+			t.Fatalf(`配置缺少 %q:\n%s`, want, lines)
+		}
+	}
+	empty := CreateContainerOptions{Name: `demo`, ImageID: `x`, Network: &NetworkOptions{Mode: NetModeNone}}.normalized()
+	applyNetworkPlan(&empty, PreflightPlan{})
+	if lines := strings.Join(buildConfigLines(empty), "\n"); !strings.Contains(lines, `lxc.net.0.type = empty`) {
+		t.Fatalf(`不使用网络时不应写入桥:\n%s`, lines)
 	}
 }

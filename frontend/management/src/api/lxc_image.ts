@@ -40,11 +40,12 @@ export function checkLXCMirror(mirror: string) {
   });
 }
 
-/** 列出 LXC 远程缓存镜像与本地导入镜像 */
-export function getLXCImages() {
+/** 列出 LXC 远程缓存镜像与本地导入镜像；refresh=true 强制重扫磁盘 */
+export function getLXCImages(refresh = false) {
   return request<LXCImageEntry[]>({
     url: "/manager/container/lxc_images",
     method: "GET",
+    params: refresh ? { refresh: 1 } : undefined,
   });
 }
 

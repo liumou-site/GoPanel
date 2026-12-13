@@ -17,9 +17,9 @@ export function PreflightPanel({
   const errors = pre.items.filter((i) => i.level === "error");
   const warnings = pre.items.filter((i) => i.level === "warning");
   const infos = pre.items.filter((i) => i.level === "info");
-  const networkPending = warnings.some(
-    (i) => i.key === "network_ready" || i.key === "bridge",
-  );
+  const networkPending =
+    pre.plan.link_type !== "macvlan" &&
+    warnings.some((i) => i.key === "network_ready" || i.key === "bridge");
   return (
     <>
       {errors.length > 0 ? (
@@ -79,9 +79,11 @@ export function ResultPanel({ result }: { result: LXCCreateContainerResult }) {
         description={
           result.start_error
             ? result.start_error
-            : result.ips?.length
-              ? `IP：${result.ips.join("、")}`
-              : "未获取到 IP（DHCP 可能需要稍等）"
+            : `ID：${result.container_id ? `#${result.container_id}` : "-"}${
+                result.ips?.length
+                  ? ` · IP：${result.ips.join("、")}`
+                  : " · 未获取到 IP（DHCP 可能需要稍等）"
+              }`
         }
         style={{ marginBottom: 8 }}
       />

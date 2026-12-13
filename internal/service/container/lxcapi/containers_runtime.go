@@ -103,6 +103,63 @@ func followLog(w http.ResponseWriter, ctx context.Context, file *os.File) {
 }
 
 func handleStats(w http.ResponseWriter, name string) {
+	if handleCgroupStats(w, name) {
+		return
+	}
+	handleLegacyStats(w, name)
+}
+
+// handleCgroupStats 读取 cgroup2 累计 CPU、内存与进程数，并带上上一轮采样，
+// 让上层按 Docker stats 的差值公式计算真实 CPU 使用率。
+func handleCgroupStats(w http.ResponseWriter, name string) bool {
+	snap, ok := readContainerCgroupSnapshot(name)
+	if !ok {
+		return false
+	}
+	prev, elapsed := takeCPUSample(name, snap.CPUTotalUsec)
+	now := time.Now()
+	cores := uint32(snap.HostCPUs) // #nosec G115 -- NumCPU 远小于 uint32 上限
+	if cores == 0 {
+		cores = 1
+	}
+	cpuStats := container.CPUStats{
+		CPUUsage:    container.CPUUsage{TotalUsage: snap.CPUTotalUsec * 1000},
+		OnlineCPUs:  cores,
+		SystemUsage: 1,
+	}
+	preStats := container.CPUStats{
+		CPUUsage:    container.CPUUsage{TotalUsage: snap.CPUTotalUsec * 1000},
+		OnlineCPUs:  cores,
+		SystemUsage: 1,
+	}
+	preRead := time.Time{}
+	if !prev.at.IsZero() && elapsed > 0 && snap.CPUTotalUsec >= prev.usec {
+		cpuStats.SystemUsage = uint64(elapsed.Nanoseconds()) * uint64(cores) // #nosec G115 -- elapsed 为正且远小于 uint64 上限
+		preStats.CPUUsage.TotalUsage = prev.usec * 1000
+		preStats.SystemUsage = 0
+		preRead = prev.at
+	}
+	memLimit := snap.MemoryMax
+	if memLimit == 0 {
+		memLimit = snap.HostMemory
+	}
+	memStats := map[string]uint64{}
+	if snap.MemoryCache > 0 {
+		memStats[`inactive_file`] = snap.MemoryCache
+	}
+	writeJSON(w, http.StatusOK, container.StatsResponse{
+		ID: name, Name: name, Read: now, PreRead: preRead, OSType: `linux`,
+		CPUStats: cpuStats, PreCPUStats: preStats,
+		MemoryStats: container.MemoryStats{
+			Usage: snap.MemoryCurrent, Limit: memLimit, Stats: memStats,
+		},
+		NumProcs: uint32(snap.PidsCurrent), // #nosec G115 -- 进程数远小于 uint32 上限
+	})
+	return true
+}
+
+// handleLegacyStats 兼容没有 cgroup2 payload 的宿主，沿用 lxc-info 输出。
+func handleLegacyStats(w http.ResponseWriter, name string) {
 	out, _ := runLXCTimeout(`info`, 10*time.Second, `-n`, name, `-S`, `-H`)
 	memUsage, memLimit := int64(0), int64(0)
 	cpuSeconds := 0.0
@@ -125,14 +182,8 @@ func handleStats(w http.ResponseWriter, name string) {
 		memLimit = readContainerConfig(name).memoryLimit()
 	}
 	writeJSON(w, http.StatusOK, container.StatsResponse{
-		ID:     name,
-		Name:   name,
-		Read:   time.Now(),
-		OSType: `linux`,
-		MemoryStats: container.MemoryStats{
-			Usage: uint64(memUsage),
-			Limit: uint64(memLimit),
-		},
+		ID: name, Name: name, Read: time.Now(), OSType: `linux`,
+		MemoryStats: container.MemoryStats{Usage: uint64(memUsage), Limit: uint64(memLimit)},
 		CPUStats: container.CPUStats{
 			CPUUsage:    container.CPUUsage{TotalUsage: uint64(cpuSeconds * 1e9)},
 			SystemUsage: 1,

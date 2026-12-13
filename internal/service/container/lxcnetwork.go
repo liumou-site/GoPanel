@@ -9,6 +9,7 @@ import (
 	"errors"
 	"strings"
 
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
 	"cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
 )
@@ -29,6 +30,45 @@ type LXCBridgeItem struct {
 	Engine         string   `json:"engine,omitempty"`
 	Owner          string   `json:"owner,omitempty"`
 	Endpoint       string   `json:"endpoint,omitempty"`
+}
+
+// ListLXCNetworkInterfaces 查询创建 LXC 容器可用的宿主网卡（桥 + 物理网卡）。
+func (s *Service) ListLXCNetworkInterfaces() ([]containerdata.LXCHostInterface, error) {
+	target, err := resolveEngineTarget(``)
+	if err != nil {
+		return nil, err
+	}
+	return listLXCNetworkInterfacesAtTarget(target)
+}
+
+// listLXCNetworkInterfacesAtTarget 读取宿主网卡并补齐引擎归属；只允许 LXC 引擎调用。
+func listLXCNetworkInterfacesAtTarget(target EngineTarget) ([]containerdata.LXCHostInterface, error) {
+	if !strings.EqualFold(target.Kind, settingsdata.KindLXC) {
+		return nil, errNotLXCEngine
+	}
+	rows, err := lxcapi.HostNetworkInterfaces()
+	if err != nil {
+		return nil, err
+	}
+	items := make([]containerdata.LXCHostInterface, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, containerdata.LXCHostInterface{
+			Name:           row.Name,
+			Kind:           row.Kind,
+			MAC:            row.MAC,
+			MTU:            row.MTU,
+			State:          row.State,
+			IPv4:           row.IPv4,
+			ContainerCount: row.ContainerCount,
+			Containers:     row.Containers,
+			DefaultRoute:   row.DefaultRoute,
+			Recommended:    row.Recommended,
+			Engine:         target.Kind,
+			Owner:          target.Owner,
+			Endpoint:       target.Endpoint,
+		})
+	}
+	return items, nil
 }
 
 // ListLXCBridges 查询宿主机桥接口（LXC 引擎下的“网络”视图）。

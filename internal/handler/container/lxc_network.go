@@ -10,6 +10,24 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
 )
 
+// LxcNetworkInterfaces LXC 创建容器可选的宿主网卡（Linux 桥与物理网卡）。
+//
+// @Summary LXC 宿主网卡列表
+// @Description 返回可用于创建 LXC 容器的 Linux 桥与物理网卡；桥接口对应 veth，物理网卡对应 macvlan。仅 LXC 引擎可用
+// @Tags container
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/container/lxc_network_interfaces [get]
+func (h *Handler) LxcNetworkInterfaces(c *gin.Context) {
+	rows, err := h.svc.ListLXCNetworkInterfaces()
+	if err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, "查询宿主机网卡失败："+err.Error())
+		return
+	}
+	response.OK(c, rows)
+}
+
 // LxcBridges LXC 宿主机桥接口列表（网络页在 LXC 引擎下的数据源）。
 //
 // @Summary LXC 宿主机桥接口

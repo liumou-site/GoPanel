@@ -63,11 +63,11 @@ export default function LXCImagesTab({
   const [indexOpen, setIndexOpen] = useState(false);
   const { resetPage, pagination } = useListPagination("个 LXC 镜像");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (refresh = false) => {
     setLoading(true);
     try {
       const [items, mirrorSettings] = await Promise.all([
-        getLXCImages(),
+        getLXCImages(refresh),
         getLXCMirror(),
       ]);
       setRows(items);
@@ -79,8 +79,10 @@ export default function LXCImagesTab({
     }
   }, []);
 
-  // 拉取镜像的后台任务：进度弹窗轮询过程输出，关闭后刷新列表
-  const pullTask = useBackgroundTask(load);
+  // 拉取镜像的后台任务：进度弹窗轮询过程输出，关闭后强制重扫列表
+  const pullTask = useBackgroundTask(() => {
+    void load(true);
+  });
 
   useEffect(() => {
     void load();
@@ -91,7 +93,7 @@ export default function LXCImagesTab({
       await removeLXCImage(id);
       message.success(`已删除 ${id}`);
       resetPage();
-      await load();
+      await load(true);
     } catch (err) {
       message.error(reportError(err, "删除 LXC 镜像失败"));
     }
@@ -110,7 +112,7 @@ export default function LXCImagesTab({
         <Button
           icon={<ReloadOutlined />}
           loading={loading}
-          onClick={() => void load()}
+          onClick={() => void load(true)}
         >
           刷新
         </Button>
@@ -285,7 +287,7 @@ export default function LXCImagesTab({
       <LXCUploadModal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
-        onDone={() => void load()}
+        onDone={() => void load(true)}
       />
       <LXCCreateModal
         image={createImage}

@@ -12,10 +12,12 @@ package container
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 
 	"github.com/moby/moby/client"
@@ -272,8 +274,27 @@ func listContainersAt(target RuntimeTarget, all bool, status string) ([]Containe
 		if len(c.Names) > 0 {
 			item.Name = strings.TrimPrefix(c.Names[0], `/`)
 		}
+		if v := c.Labels[`gopanel.id`]; strings.Compare(v, ``) != 0 {
+			if id, err := strconv.ParseInt(v, 10, 64); err == nil && id > 0 {
+				item.ContainerID = id
+			}
+		}
+		item.CPUCores = parseOptionalInt(c.Labels[containerdata.LabelLXCCPUCores])
+		item.MemoryBytes = parseOptionalI64(c.Labels[containerdata.LabelLXCMemoryBytes])
+		item.MemorySwapBytes = parseOptionalI64(c.Labels[containerdata.LabelLXCMemorySwapBytes])
 		item.Ports = portSummary(c.Ports)
 		items = append(items, item)
 	}
 	return items, nil
+}
+
+// parseOptionalInt / parseOptionalI64 解析 LXC 资源标签；非法或空值返回 0。
+func parseOptionalInt(v string) int {
+	n, _ := strconv.Atoi(strings.TrimSpace(v))
+	return n
+}
+
+func parseOptionalI64(v string) int64 {
+	n, _ := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+	return n
 }

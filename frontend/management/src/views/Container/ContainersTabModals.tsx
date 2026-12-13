@@ -8,6 +8,16 @@ import ContainerDetailDrawer from "./ContainerDetailDrawer";
 import ContainerExportModal from "./ContainerExportModal";
 import ContainerCreateModal from "./ContainerCreateModal";
 import ContainerProgress from "./ContainerProgress";
+import { LXCDiskResizeModal } from "./LXCDiskResizeModal";
+import { LXCDiskManageModal } from "./LXCDiskManageModal";
+import { LXCResourceModal } from "./LXCResourceModal";
+import { LXCStartupModal } from "./LXCStartupModal";
+import { LXCBindModal } from "./LXCBindModal";
+import {
+  LXCCloneModal,
+  LXCExportModal,
+  LXCTemplateModal,
+} from "./LXCArchiveModals";
 import {
   ContainerCommitModal,
   ContainerRenameModal,
@@ -41,6 +51,8 @@ export default function ContainersTabModals({
         open={s.detailOpen}
         detail={s.detail}
         loading={s.detailLoading}
+        engine={s.rows.find((r) => r.id === s.detail?.id)?.engine}
+        stat={s.detail ? s.stats[s.detail.id] : undefined}
         onClose={() => s.setDetailOpen(false)}
       />
       {/* 导出预览弹窗：内容只读预览 + 一键复制 + 下载（ISSUE #214） */}
@@ -74,6 +86,45 @@ export default function ContainersTabModals({
         target={s.renameTarget}
         onClose={() => s.setRenameTarget(null)}
         onDone={() => s.load()}
+      />
+      <LXCDiskResizeModal
+        target={s.diskTarget}
+        onClose={() => s.setDiskTarget(null)}
+        onDone={() => s.load()}
+      />
+      <LXCDiskManageModal
+        target={s.dataDiskTarget}
+        onClose={() => s.setDataDiskTarget(null)}
+        onDone={() => s.load()}
+      />
+      <LXCResourceModal
+        target={s.resourceTarget}
+        onClose={() => s.setResourceTarget(null)}
+        onDone={() => s.load()}
+      />
+      <LXCStartupModal
+        target={s.startupTarget}
+        onClose={() => s.setStartupTarget(null)}
+        onDone={() => s.load()}
+      />
+      <LXCBindModal
+        target={s.bindTarget}
+        onClose={() => s.setBindTarget(null)}
+        onDone={() => s.load()}
+      />
+      <LXCTemplateModal
+        target={s.templateTarget}
+        onClose={() => s.setTemplateTarget(null)}
+        onDone={() => s.load()}
+      />
+      <LXCCloneModal
+        target={s.cloneTarget}
+        onClose={() => s.setCloneTarget(null)}
+        onDone={() => s.load()}
+      />
+      <LXCExportModal
+        target={s.archiveExportTarget}
+        onClose={() => s.setArchiveExportTarget(null)}
       />
       <ContainerCommitModal
         target={s.commitTarget}

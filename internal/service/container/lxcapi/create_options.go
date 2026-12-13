@@ -16,6 +16,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+
+	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
 )
 
 // NetworkMode 网络地址模式。
@@ -25,9 +27,17 @@ const (
 	NetModeNone   = `none`
 )
 
+// 容器网卡链路类型：桥接口走 veth，物理网卡走 macvlan。
+const (
+	LinkTypeVeth    = `veth`
+	LinkTypeMacvlan = `macvlan`
+)
+
 // NetworkOptions 容器网卡参数，对应 PVE 的 net[n] 配置项。
 type NetworkOptions struct {
-	// Bridge 宿主机桥接口名（PVE 的 lxc.net.0.link）。
+	// LinkType veth / macvlan；空按 veth 处理。
+	LinkType string `json:"link_type,omitempty"`
+	// Bridge 宿主接入点：veth 为 Linux 桥，macvlan 为物理网卡。
 	Bridge string `json:"bridge,omitempty"`
 	// Mode dhcp / static / none；空按 dhcp 处理。
 	Mode string `json:"mode,omitempty"`
@@ -63,12 +73,21 @@ type CreateContainerOptions struct {
 	SwapMB int `json:"swap_mb,omitempty"`
 	// OnBoot 宿主机启动时自动拉起（lxc.start.auto）。
 	OnBoot bool `json:"onboot,omitempty"`
+	// StartOrder 启动顺序（lxc.start.order），1-100，数字越小越先启动；
+	// OnBoot 为 true 时生效，0 表示使用默认值 100。
+	StartOrder int `json:"start_order,omitempty"`
 	// Nameserver 容器内 /etc/resolv.conf 的 nameserver。
 	Nameserver string `json:"nameserver,omitempty"`
 	// SearchDomain 容器内 /etc/resolv.conf 的 search 域。
 	SearchDomain string `json:"search_domain,omitempty"`
 	// Network 网卡参数；nil 表示按默认桥 + DHCP 处理。
 	Network *NetworkOptions `json:"network,omitempty"`
+	// Disks 创建时一并创建的数据磁盘，统一落在 disk/<容器 ID>/ 下。
+	Disks []containermodel.CreateDiskOptions `json:"disks,omitempty"`
+	// Binds 创建时挂载的宿主机目录（不复制、不管理源目录）。
+	Binds []containermodel.LXCBindMount `json:"binds,omitempty"`
+	// ContainerID 面板数字 ID；创建流程内部赋值，用于确定磁盘目录。
+	ContainerID int64 `json:"-"`
 }
 
 // 创建参数默认值（偶数取值便于后续按 2 的倍数扩容）。
@@ -118,47 +137,6 @@ func validContainerName(name string) bool {
 }
 
 // normalized 返回补齐默认值后的参数副本。
-func (o CreateContainerOptions) normalized() CreateContainerOptions {
-	out := o
-	out.Name = strings.TrimSpace(out.Name)
-	out.Hostname = strings.TrimSpace(out.Hostname)
-	if strings.Compare(out.Hostname, ``) == 0 {
-		out.Hostname = out.Name
-	}
-	out.Cores = evenOr(out.Cores, defaultCores)
-	out.MemoryMB = evenOr(out.MemoryMB, defaultMemoryMB)
-	out.SwapMB = evenOr(out.SwapMB, defaultSwapMB)
-	out.Nameserver = strings.TrimSpace(out.Nameserver)
-	if strings.Compare(out.Nameserver, ``) == 0 {
-		out.Nameserver = defaultContainerNameserver()
-	}
-	nw := NetworkOptions{}
-	if o.Network != nil {
-		nw = *o.Network
-	}
-	nw.Bridge = strings.TrimSpace(nw.Bridge)
-	nw.Mode = strings.ToLower(strings.TrimSpace(nw.Mode))
-	if strings.Compare(nw.Mode, ``) == 0 {
-		nw.Mode = NetModeDHCP
-	}
-	nw.IP = strings.TrimSpace(nw.IP)
-	nw.Gateway = strings.TrimSpace(nw.Gateway)
-	nw.MAC = strings.TrimSpace(nw.MAC)
-	out.Network = &nw
-	return out
-}
-
-// evenOr 把 n 取成不小于 2 的偶数；n<=0 时返回 def。
-func evenOr(n, def int) int {
-	if n <= 0 {
-		return def
-	}
-	if n%2 != 0 {
-		n++
-	}
-	return n
-}
-
 // validate 做不依赖宿主机状态的参数校验；依赖宿主机的检查放在 preflight。
 func (o CreateContainerOptions) validate() error {
 	if !validContainerName(o.Name) {
@@ -180,6 +158,15 @@ func (o CreateContainerOptions) validate() error {
 	}
 	if strings.Compare(o.Nameserver, ``) != 0 && net.ParseIP(strings.TrimSpace(o.Nameserver)) == nil {
 		return fmt.Errorf(`DNS 服务器 %q 不是合法 IP`, o.Nameserver)
+	}
+	if o.OnBoot && (o.StartOrder < containermodel.LXCStartOrderMin || o.StartOrder > containermodel.LXCStartOrderMax) {
+		return fmt.Errorf(`启动顺序须在 %d-%d 之间`, containermodel.LXCStartOrderMin, containermodel.LXCStartOrderMax)
+	}
+	if err := validateCreateDisks(o.Disks); err != nil {
+		return err
+	}
+	if err := validateCreateBinds(o.Binds, o.Disks); err != nil {
+		return err
 	}
 	return nil
 }
@@ -206,6 +193,18 @@ func validateNetwork(nw *NetworkOptions) error {
 	default:
 		return fmt.Errorf(`网络模式 %q 非法，可选 dhcp / static / none`, nw.Mode)
 	}
+	switch nw.LinkType {
+	case LinkTypeVeth:
+	case LinkTypeMacvlan:
+		if strings.Compare(nw.Bridge, ``) == 0 {
+			return fmt.Errorf(`macvlan 模式必须选择宿主机物理网卡`)
+		}
+		if nw.VLAN > 0 {
+			return fmt.Errorf(`macvlan 模式不支持 VLAN ID，请改用桥接口或直接在物理网卡上配置 VLAN`)
+		}
+	default:
+		return fmt.Errorf(`网卡类型 %q 非法，可选 veth / macvlan`, nw.LinkType)
+	}
 	if nw.VLAN < 0 || nw.VLAN > 4095 {
 		return fmt.Errorf(`VLAN ID %d 超出 0-4095`, nw.VLAN)
 	}
@@ -218,6 +217,14 @@ func validateNetwork(nw *NetworkOptions) error {
 		}
 	}
 	return nil
+}
+
+// networkLinkType 返回归一化后的网卡链路类型；nil 网络按 veth。
+func (o CreateContainerOptions) networkLinkType() string {
+	if o.Network == nil || strings.Compare(o.Network.LinkType, ``) == 0 {
+		return LinkTypeVeth
+	}
+	return o.Network.LinkType
 }
 
 // cpusetExpr 把核数转换成 cpuset 表达式（绑定前 N 个逻辑核）。

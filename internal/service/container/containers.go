@@ -14,19 +14,26 @@ import (
 
 // ContainerItem 容器列表项（属性语义与旧接口 docker/containers 逐个对齐）。
 type ContainerItem struct {
-	ID      string   `json:"id"`      // 容器 ID
-	Name    string   `json:"name"`    // 容器名
-	Image   string   `json:"image"`   // 镜像名
-	State   string   `json:"state"`   // 容器状态（running/exited 等）
-	Status  string   `json:"status"`  // 人类可读状态描述
-	Ports   []string `json:"ports"`   // 端口映射摘要列表
-	Created int64    `json:"created"` // 创建时间戳（秒）
+	ID          string   `json:"id"`                     // 引擎侧容器 ID（Docker hash / LXC 名称）
+	ContainerID int64    `json:"container_id,omitempty"` // 面板数字 ID（LXC 从 100 自增）
+	Name        string   `json:"name"`                   // 容器名
+	Image       string   `json:"image"`                  // 镜像名
+	State       string   `json:"state"`                  // 容器状态（running/exited 等）
+	Status      string   `json:"status"`                 // 人类可读状态描述
+	Ports       []string `json:"ports"`                  // 端口映射摘要列表
+	Created     int64    `json:"created"`                // 创建时间戳（秒）
 	// Engine 容器所属引擎类型（docker / kiri / podman）；多引擎聚合列表用。
 	Engine string `json:"engine,omitempty"`
 	// Owner 容器所属引擎端点的宿主用户（rootless Podman / 用户态 Kiri）。
 	Owner string `json:"owner,omitempty"`
 	// EgressBlocked 是否已开启“禁止主动出站”（当前仅 Docker bridge 容器支持）。
 	EgressBlocked bool `json:"egress_blocked"`
+	// CPUCores LXC 容器绑定的逻辑核数量（0 表示不限；其他引擎为空）。
+	CPUCores int `json:"cpu_cores,omitempty"`
+	// MemoryBytes LXC 容器内存上限字节数（0 表示不限；其他引擎为空）。
+	MemoryBytes int64 `json:"memory_bytes,omitempty"`
+	// MemorySwapBytes LXC 容器 swap 上限字节数（0 表示不限）。
+	MemorySwapBytes int64 `json:"memory_swap_bytes,omitempty"`
 }
 
 // DegradedTarget 聚合列表里本轮不可达的引擎端点。

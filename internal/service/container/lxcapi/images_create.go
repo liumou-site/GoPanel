@@ -40,16 +40,17 @@ type CreateStep struct {
 
 // CreateContainerResult 创建结果；启动失败时容器仍保留，便于用户排查。
 type CreateContainerResult struct {
-	Name       string       `json:"name"`
-	ImageID    string       `json:"image_id"`
-	Started    bool         `json:"started"`
-	State      string       `json:"state,omitempty"`
-	PID        int          `json:"pid,omitempty"`
-	IPs        []string     `json:"ips,omitempty"`
-	StartError string       `json:"start_error,omitempty"`
-	LogTail    string       `json:"log_tail,omitempty"`
-	Steps      []CreateStep `json:"steps"`
-	Warnings   []string     `json:"warnings,omitempty"`
+	Name        string       `json:"name"`
+	ContainerID int64        `json:"container_id,omitempty"`
+	ImageID     string       `json:"image_id"`
+	Started     bool         `json:"started"`
+	State       string       `json:"state,omitempty"`
+	PID         int          `json:"pid,omitempty"`
+	IPs         []string     `json:"ips,omitempty"`
+	StartError  string       `json:"start_error,omitempty"`
+	LogTail     string       `json:"log_tail,omitempty"`
+	Steps       []CreateStep `json:"steps"`
+	Warnings    []string     `json:"warnings,omitempty"`
 }
 
 // CreateContainer 从指定镜像创建 LXC 容器。
@@ -59,6 +60,7 @@ func CreateContainer(ctx context.Context, opt CreateContainerOptions) (CreateCon
 	if !report.OK {
 		return CreateContainerResult{}, fmt.Errorf(`创建前预检未通过: %s`, errorSummary(report))
 	}
+	applyNetworkPlan(&o, report.Plan)
 	result := CreateContainerResult{Name: o.Name, ImageID: o.ImageID, Steps: []CreateStep{}}
 	addStep := func(key, label, status, detail string) {
 		result.Steps = append(result.Steps, CreateStep{Key: key, Label: label, Status: status, Detail: detail})
@@ -67,6 +69,14 @@ func CreateContainer(ctx context.Context, opt CreateContainerOptions) (CreateCon
 
 	if strings.Compare(o.Network.Mode, NetModeNone) == 0 {
 		addStep(StepNetworkSetup, `准备宿主机网络`, StepSkipped, `容器不使用网络`)
+	} else if strings.Compare(o.networkLinkType(), LinkTypeMacvlan) == 0 {
+		link := plannedBridge(o)
+		if !bridgeExists(link) {
+			addStep(StepNetworkSetup, `准备宿主机网络`, StepFailed, `物理网卡 `+link+` 不存在`)
+			return result, fmt.Errorf(`物理网卡 %s 不存在`, link)
+		}
+		addStep(StepNetworkSetup, `准备宿主机网络`, StepDone, `macvlan 直连 `+link)
+		result.Warnings = append(result.Warnings, `macvlan 容器与宿主机本机地址相互隔离，但可访问局域网与外部网络`)
 	} else {
 		status, err := EnsureLXCNetwork(NetworkCreateOptions{Bridge: plannedBridge(o)})
 		if err != nil {
@@ -80,28 +90,15 @@ func CreateContainer(ctx context.Context, opt CreateContainerOptions) (CreateCon
 		addStep(StepNetworkSetup, `准备宿主机网络`, StepDone, detail)
 	}
 
-	image, err := FindImage(o.ImageID)
+	id, image, err := prepareRootfsForCreate(ctx, &o, &result)
 	if err != nil {
-		return result, fmt.Errorf(`找不到镜像 %s: %w`, o.ImageID, err)
+		return result, err
 	}
-	createCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
-	defer cancel()
-	var prepErr error
-	if strings.Compare(image.Source, `local`) == 0 {
-		prepErr = createFromLocal(createCtx, o.Name, image)
-	} else {
-		prepErr = createFromRemote(createCtx, o.Name, image, o.Mirror)
-	}
-	if prepErr != nil {
-		_, _ = runLXCTimeout(`destroy`, 60*time.Second, `-n`, o.Name, `-f`)
-		addStep(StepRootfs, `准备容器 rootfs`, StepFailed, prepErr.Error())
-		return result, prepErr
-	}
-	addStep(StepRootfs, `准备容器 rootfs`, StepDone, imageLabel(image))
 
 	// 配置改写失败时容器已存在但不完整，必须回滚，避免留下无法启动的半成品。
+	result.Warnings = append(result.Warnings, prepareCreateDisks(o.Name, id, o.Disks)...)
 	if err := applyCreateConfig(o.Name, o); err != nil {
-		_, _ = runLXCTimeout(`destroy`, 60*time.Second, `-n`, o.Name, `-f`)
+		cleanupFailedCreate(o.Name, id)
 		addStep(StepConfig, `写入容器配置`, StepFailed, err.Error())
 		return result, err
 	}
@@ -113,8 +110,10 @@ func CreateContainer(ctx context.Context, opt CreateContainerOptions) (CreateCon
 
 	netDetail := `无网络`
 	if o.Network != nil && strings.Compare(o.Network.Mode, NetModeNone) != 0 {
-		netDetail = bridgeOrNone(o.Network.Bridge) + ` · ` + o.Network.Mode
+		netDetail = networkPlanSummary(o.networkLinkType(), o.Network.Bridge) + ` · ` + o.Network.Mode
+		netDetail += ` · ` + containerNetworkConfSummary(o.Network)
 	}
+	result.Warnings = append(result.Warnings, writeContainerNetworkConf(o.Name, o)...)
 	result.Warnings = append(result.Warnings, writeContainerResolvConf(o.Name, o)...)
 	addStep(StepNetwork, `配置网络与 DNS`, StepDone, netDetail)
 
@@ -142,6 +141,43 @@ func CreateContainer(ctx context.Context, opt CreateContainerOptions) (CreateCon
 	}
 	addStep(StepStart, `启动容器`, StepDone, detail)
 	return result, nil
+}
+
+// prepareRootfsForCreate 分配数字 ID，并把新容器 rootfs 直接落到统一磁盘目录。
+func prepareRootfsForCreate(ctx context.Context, o *CreateContainerOptions, result *CreateContainerResult) (int64, ImageEntry, error) {
+	image, err := FindImage(o.ImageID)
+	if err != nil {
+		return 0, ImageEntry{}, fmt.Errorf(`找不到镜像 %s: %w`, o.ImageID, err)
+	}
+	// 先分配面板数字 ID：磁盘目录与新 rootfs 都按 ID 落到统一磁盘根目录。
+	id, err := containerID(o.Name)
+	if err != nil {
+		return 0, ImageEntry{}, fmt.Errorf(`分配容器 ID 失败: %w`, err)
+	}
+	o.ContainerID, result.ContainerID = id, id
+	rootfs := containerRootfsPath(id)
+	createCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer cancel()
+	var prepErr error
+	if strings.Compare(image.Source, `local`) == 0 {
+		prepErr = createFromLocal(createCtx, o.Name, image, rootfs)
+	} else {
+		prepErr = createFromRemote(createCtx, createRemoteParams{Name: o.Name, Image: image, Mirror: o.Mirror, Rootfs: rootfs})
+	}
+	if prepErr != nil {
+		cleanupFailedCreate(o.Name, id)
+		result.Steps = append(result.Steps, CreateStep{Key: StepRootfs, Label: `准备容器 rootfs`, Status: StepFailed, Detail: prepErr.Error()})
+		return 0, image, prepErr
+	}
+	result.Steps = append(result.Steps, CreateStep{Key: StepRootfs, Label: `准备容器 rootfs`, Status: StepDone, Detail: imageLabel(image)})
+	return id, image, nil
+}
+
+// cleanupFailedCreate 回滚创建失败的容器、ID 与磁盘目录。
+func cleanupFailedCreate(name string, id int64) {
+	_, _ = runLXCTimeout(`destroy`, 60*time.Second, `-n`, name, `-f`)
+	diskRootCleanup(id)
+	_ = releaseContainerID(name)
 }
 
 // errorSummary 把预检中的 error 条目拼成一句话。
@@ -183,7 +219,7 @@ func configDigest(o CreateContainerOptions) string {
 		parts = append(parts, fmt.Sprintf(`内存 %d MB`, v/1024/1024))
 	}
 	if o.OnBoot {
-		parts = append(parts, `开机自启`)
+		parts = append(parts, fmt.Sprintf(`开机自启（顺序 %d）`, o.StartOrder))
 	}
 	return strings.Join(parts, ` · `)
 }

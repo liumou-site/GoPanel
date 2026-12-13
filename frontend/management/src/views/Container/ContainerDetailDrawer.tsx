@@ -7,6 +7,8 @@ import type {
   DockerContainerNetwork,
   DockerContainerPort,
 } from "@/types/container/detail";
+import type { DockerContainerStat } from "@/types/container/response";
+import { formatBytes } from "@/utils/format";
 import { DetailTable, detailTime, stateColor } from "./detailShared";
 
 const { Text } = Typography;
@@ -70,6 +72,8 @@ interface Props {
   open: boolean; /** 抽屉是否打开（必填） */
   detail: DockerContainerDetail | null; /** 容器详情数据（必填，null 表示未加载） */
   loading: boolean; /** 详情加载中状态（必填） */
+  engine?: string; /** 当前引擎类型，用于展示引擎专属配置 */
+  stat?: DockerContainerStat; /** 当前资源使用率（列表轮询数据） */
   onClose: () => void; /** 关闭抽屉回调（必填） */
 }
 
@@ -77,8 +81,23 @@ export default function ContainerDetailDrawer({
   open,
   detail,
   loading,
+  engine,
+  stat,
   onClose,
 }: Props) {
+  const lxc = engine === "lxc";
+  const cpuSpec =
+    detail && detail.resources.cpu_cores > 0
+      ? `${detail.resources.cpu_cores} 核`
+      : "不限";
+  const memorySpec =
+    detail && detail.resources.memory_bytes > 0
+      ? formatBytes(detail.resources.memory_bytes)
+      : "不限";
+  const swapSpec =
+    detail && detail.resources.memory_swap_bytes > 0
+      ? formatBytes(detail.resources.memory_swap_bytes)
+      : "不限";
   return (
     <Drawer
       title={detail ? `容器详情 ${detail.name}` : "容器详情"}
@@ -94,6 +113,9 @@ export default function ContainerDetailDrawer({
               {detail.name}
             </Descriptions.Item>
             <Descriptions.Item label="容器 ID" span={2}>
+              {detail.container_id ? `#${detail.container_id}` : "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label="引擎标识" span={2}>
               <Text copyable>{detail.id}</Text>
             </Descriptions.Item>
             <Descriptions.Item label="状态">
@@ -126,6 +148,37 @@ export default function ContainerDetailDrawer({
             <Descriptions.Item label="网络模式">
               {detail.network_mode || "-"}
             </Descriptions.Item>
+            {lxc && (
+              <>
+                <Descriptions.Item label="CPU 规格">
+                  {cpuSpec}
+                </Descriptions.Item>
+                <Descriptions.Item label="内存规格">
+                  {memorySpec}
+                </Descriptions.Item>
+                <Descriptions.Item label="Swap 规格">
+                  {swapSpec}
+                </Descriptions.Item>
+                <Descriptions.Item label="当前 CPU 使用率">
+                  {stat ? `${stat.cpu.toFixed(2)}%` : "-"}
+                </Descriptions.Item>
+                <Descriptions.Item label="当前内存使用">
+                  {stat
+                    ? `${formatBytes(stat.mem_usage)}（${stat.mem.toFixed(2)}%）`
+                    : "-"}
+                </Descriptions.Item>
+                <Descriptions.Item label="开机自启">
+                  <Tag color={detail.onboot ? "green" : "default"}>
+                    {detail.onboot ? "已开启" : "未开启"}
+                  </Tag>
+                </Descriptions.Item>
+                <Descriptions.Item label="启动顺序">
+                  {detail.onboot && detail.start_order > 0
+                    ? detail.start_order
+                    : "-"}
+                </Descriptions.Item>
+              </>
+            )}
             <Descriptions.Item label="主机名">
               {detail.hostname || "-"}
             </Descriptions.Item>

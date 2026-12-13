@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,11 @@ func handleContainerList(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeDockerError(w, http.StatusInternalServerError, `列出 LXC 容器失败: `+err.Error())
 		return
+	}
+	// 补齐数字 ID；只有全量列表才清理已删除容器映射，避免只列运行中时误删停止容器的 ID。
+	_, _ = ensureContainerIDs(names)
+	if all {
+		_ = pruneContainerIDs(names)
 	}
 	items := make([]container.Summary, 0, len(names))
 	for _, name := range names {
@@ -44,6 +50,12 @@ func summaryOf(name string) container.Summary {
 	if fi, err := os.Stat(filepath.Join(lxcPath(), name, `config`)); err == nil {
 		created = fi.ModTime().Unix()
 	}
+	labels := containerLabels(cfg)
+	labels[`lxc.name`] = name
+	labels[`lxc.template`] = cfg.values[`lxc.template`]
+	if id, err := containerID(name); err == nil && id > 0 {
+		labels[`gopanel.id`] = strconv.FormatInt(id, 10)
+	}
 	return container.Summary{
 		ID:      name,
 		Names:   []string{`/` + name},
@@ -52,7 +64,7 @@ func summaryOf(name string) container.Summary {
 		Created: created,
 		State:   state,
 		Status:  statusText(state),
-		Labels:  map[string]string{`lxc.name`: name, `lxc.template`: cfg.values[`lxc.template`]},
+		Labels:  labels,
 		NetworkSettings: &container.NetworkSettingsSummary{
 			Networks: endpointSettings(name, cfg),
 		},
@@ -116,6 +128,12 @@ func inspectOf(name string) container.InspectResponse {
 		env = append(env, `LXC_INIT_CMD=`+v)
 	}
 	imgName, imgID := imageInfo(name, cfg)
+	labels := containerLabels(cfg)
+	labels[`lxc.name`] = name
+	labels[`lxc.template`] = cfg.values[`lxc.template`]
+	if id, err := containerID(name); err == nil && id > 0 {
+		labels[`gopanel.id`] = strconv.FormatInt(id, 10)
+	}
 	return container.InspectResponse{
 		ID:       name,
 		Created:  created.Format(time.RFC3339Nano),
@@ -129,17 +147,14 @@ func inspectOf(name string) container.InspectResponse {
 		Config: &container.Config{
 			Hostname: cfg.values[`lxc.uts.name`],
 			Image:    imgName,
-			Labels: map[string]string{
-				`lxc.name`:     name,
-				`lxc.template`: cfg.values[`lxc.template`],
-			},
-			Env: env,
+			Labels:   labels,
+			Env:      env,
 		},
 		NetworkSettings: &container.NetworkSettings{
 			Ports:    network.PortMap{},
 			Networks: endpointSettings(name, cfg),
 		},
-		HostConfig: &container.HostConfig{NetworkMode: `bridge`, Memory: cfg.memoryLimit()},
+		HostConfig: resourceHostConfig(cfg),
 	}
 }
 

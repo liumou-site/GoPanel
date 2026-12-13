@@ -28,3 +28,8 @@ func defaultDiskQuery() *diskQuery {
 func statfsDisks(q *diskQuery) []Disk {
 	return nil
 }
+
+// diskFsKey Windows 上无 Fsid，返回空表示回退到按设备名去重。
+func diskFsKey(string) string {
+	return ``
+}

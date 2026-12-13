@@ -43,19 +43,27 @@ type ContainerNetworkEndpoint struct {
 	Aliases     []string `json:"aliases"`       // 网络别名
 }
 
+// ContainerResourceSpec 容器 CPU / 内存规格；LXC 由适配层写入 Labels。
+type ContainerResourceSpec struct {
+	CPUCores        int   `json:"cpu_cores"`
+	MemoryBytes     int64 `json:"memory_bytes"`
+	MemorySwapBytes int64 `json:"memory_swap_bytes"`
+}
+
 // ContainerDetail 容器详情视图。
 type ContainerDetail struct {
-	ID           string `json:"id"`            // 容器 ID
-	Name         string `json:"name"`          // 容器名（去掉前导 /）
-	Image        string `json:"image"`         // 使用的镜像
-	ImageID      string `json:"image_id"`      // 镜像 ID
-	State        string `json:"state"`         // 容器状态（running/exited 等）
-	Running      bool   `json:"running"`       // 是否运行中
-	RestartCount int    `json:"restart_count"` // 重启次数
-	ExitCode     int    `json:"exit_code"`     // 退出码
-	Created      string `json:"created"`       // 创建时间（RFC3339）
-	StartedAt    string `json:"started_at"`    // 启动时间（RFC3339，未启动为空）
-	FinishedAt   string `json:"finished_at"`   // 结束时间（RFC3339，运行中为空）
+	ID           string `json:"id"`                     // 引擎侧容器 ID
+	ContainerID  int64  `json:"container_id,omitempty"` // 面板数字 ID（LXC）
+	Name         string `json:"name"`                   // 容器名（去掉前导 /）
+	Image        string `json:"image"`                  // 使用的镜像
+	ImageID      string `json:"image_id"`               // 镜像 ID
+	State        string `json:"state"`                  // 容器状态（running/exited 等）
+	Running      bool   `json:"running"`                // 是否运行中
+	RestartCount int    `json:"restart_count"`          // 重启次数
+	ExitCode     int    `json:"exit_code"`              // 退出码
+	Created      string `json:"created"`                // 创建时间（RFC3339）
+	StartedAt    string `json:"started_at"`             // 启动时间（RFC3339，未启动为空）
+	FinishedAt   string `json:"finished_at"`            // 结束时间（RFC3339，运行中为空）
 
 	Platform      string   `json:"platform"`       // 平台（如 linux/amd64）
 	Hostname      string   `json:"hostname"`       // 容器主机名
@@ -64,6 +72,8 @@ type ContainerDetail struct {
 	Privileged    bool     `json:"privileged"`     // 是否特权模式
 	RestartPolicy string   `json:"restart_policy"` // 重启策略
 	NetworkMode   string   `json:"network_mode"`   // 网络模式
+	StartOnBoot   bool     `json:"onboot"`         // LXC 宿主机启动时是否自动拉起
+	StartOrder    int      `json:"start_order"`    // LXC 启动顺序（0 表示未设置）
 	Entrypoint    string   `json:"entrypoint"`     // 入口点（空格拼接）
 	Cmd           string   `json:"cmd"`            // 启动命令（空格拼接）
 	Env           []string `json:"env"`            // 环境变量（KEY=VALUE）
@@ -72,6 +82,8 @@ type ContainerDetail struct {
 	Ports    []ContainerPortMapping     `json:"ports"`    // 端口映射
 	Mounts   []ContainerMount           `json:"mounts"`   // 挂载
 	Networks []ContainerNetworkEndpoint `json:"networks"` // 加入的网络
+
+	Resources ContainerResourceSpec `json:"resources"` // CPU / 内存规格
 }
 
 // ContainerDetail 读取单个容器详情（ref 可为 ID 或名称）。

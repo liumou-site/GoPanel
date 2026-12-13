@@ -84,11 +84,12 @@ podman --url unix:///run/podman/podman.sock version
 LXC 是系统容器，不复用 Docker 镜像接口；面板在「容器管理 → 镜像」Tab 提供独立的 LXC 镜像页。
 
 - **远程缓存**：从国内高校镜像站拉取，归档落在
-  `/var/cache/lxc/download/<发行版>/<版本>/<架构>/<变体>/rootfs.tar.xz`，列表按镜像站缓存展示。
+  `/opt/gopanel/data/lxc/images/<发行版>/<版本>/<架构>/<变体>/rootfs.tar.xz`；程序启动后
+  会在后台扫描本地镜像并刷新列表缓存，页面「刷新」会强制重扫。
 - **面板上传**：上传 `.tar` / `.tar.gz` / `.tgz` / `.tar.xz` / `.tar.zst` rootfs 归档（上限 2 GiB），
   保存为 `local/<名称>`，并写入 `meta.json`。
 - **宿主机本地模板**：面板同时扫描以下目录根层的裸归档，像 PVE 的 CT 模板一样直接列出：
-  - `/var/lib/gopanel/lxc-images`（可用 `GOPANEL_LXC_IMAGE_DIR` 覆盖）；
+  - `/opt/gopanel/data/lxc/images/local`（可用 `GOPANEL_LXC_IMAGE_DIR` 覆盖）；
   - `/var/lib/vz/template/cache`（PVE 默认 local 存储的 `vztmpl` 目录，不存在时自动跳过）；
   - `GOPANEL_LXC_IMAGE_DIRS` 指定的额外目录（多个路径用系统路径分隔符分隔，Linux 为 `:`）。
 - 支持的文件名与上传一致；镜像名取归档文件名去掉扩展名，例如
@@ -102,6 +103,28 @@ LXC 是系统容器，不复用 Docker 镜像接口；面板在「容器管理 �
 > 创建 LXC 容器的入口在「容器」Tab 的「创建容器」按钮：先选镜像，再走预检 →
 > 创建 → 启动确认；镜像页每行也保留同一流程的快捷入口。两者都要求当前引擎为
 > LXC，仅查看和删除镜像不要求当前引擎是 LXC。
+
+创建容器的「网卡」支持两种宿主接入方式：
+
+- **Linux 桥（veth）**：容器通过 `lxcbr0` / `vmbr0` 等桥接入，默认 DHCP；适合需要访问宿主机服务或由面板统一分配地址的场景。
+- **物理网卡（macvlan）**：容器直接挂到 `enp4s3` 等物理网卡上，默认 DHCP，也可填 IPv4 CIDR + 网关使用静态地址；容器会获得局域网地址，但与宿主机本机 IP 相互隔离，且不支持 VLAN ID。
+
+### LXC 开机自启与启动顺序
+
+LXC 容器支持与 PVE 类似的启动策略：容器「更多 → 启动策略」可设置是否在宿主机启动时自动拉起，以及启动顺序（1-100，数字越小越先启动）。创建容器时也可在高级选项中直接填写。
+
+- 开启后写入 `lxc.start.auto = 1`、`lxc.start.order = <顺序>` 与 `lxc.start.delay`，由宿主机 `lxc-autostart` 读取，按 order 升序启动；
+- 关闭后移除上述 `lxc.start.*` 配置，宿主机下次启动时不再自动拉起；
+- 调整只修改容器 config，不会立即启动或停止容器；宿主机重启后生效。
+
+### LXC 容器磁盘
+
+新建 LXC 容器的 rootfs 与数据磁盘统一放在 `/opt/gopanel/data/lxc/disk/<容器数字 ID>/` 下：
+
+- `rootfs/`：容器系统盘目录；
+- `<磁盘名>/`：通过「容器 → 更多 → 磁盘管理」创建的附加目录卷，例如 `disk/106/data`。
+
+附加磁盘与 PVE 的目录型 `mp` 类似：创建后可在磁盘管理中填写容器内路径（如 `/mnt/data`）挂载；通过 API 创建容器时给 `disks[].target` 也会自动挂载，配置写入 `lxc.mount.entry`，卸载会移除对应挂载项。运行中的容器在挂载 / 卸载时会自动停止并重新启动，使配置立即生效；目录卷不做硬配额，容量受宿主文件系统可用空间限制，列表展示实际占用。删除磁盘前必须先卸载。
 
 ### LXC 网络与云平台联网
 

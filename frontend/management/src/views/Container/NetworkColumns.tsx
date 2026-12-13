@@ -3,7 +3,7 @@ import { Button, Popconfirm, Space, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { DockerNetworkItem } from "@/types/container/response";
 import { usageNumber } from "./detailShared";
-import { ownerLabel } from "./ContainersColumns";
+import { ownerLabel } from "./containerColumnsShared";
 
 /** 内置网络提示：bridge/host/none 属系统占用，改配置与删除都会被引擎拒绝 */
 const BUILTIN_TIP = "Docker 内置网络不可修改或删除";

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createLXCContainer, preflightLXCContainer } from "@/api/lxc_image";
 import { ensureLXCNetwork } from "@/api/lxc_network";
 import type {
+  LXCBindMount,
   LXCCreateContainerOptions,
   LXCCreateContainerResult,
   LXCImageEntry,
@@ -15,25 +16,45 @@ import { PreflightPanel, ResultPanel } from "./LXCCreateResult";
 
 type FormValues = Record<string, unknown>;
 
+/** 从镜像信息推导默认容器名 / 主机名。 */
+function suggestedName(image: LXCImageEntry) {
+  const base =
+    image.source === "local"
+      ? image.release
+      : `${image.dist}-${image.release}-${image.arch}`;
+  return base
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 /** 把表单值映射成接口参数（网络参数只在需要时下发）。 */
 function toPayload(
   values: FormValues,
   image: LXCImageEntry,
 ): LXCCreateContainerOptions {
   const mode = String(values.mode ?? "dhcp");
+  const name = String(values.name ?? "") || suggestedName(image);
+  const binds = (Array.isArray(values.binds) ? values.binds : [])
+    .map((row) => row as LXCBindMount)
+    .filter((row) => row?.source?.trim() && row?.target?.trim());
   const payload: LXCCreateContainerOptions = {
-    name: String(values.name ?? ""),
+    name,
     image_id: image.id,
     mirror: image.server || undefined,
-    start: Boolean(values.start),
-    hostname: String(values.hostname ?? "") || undefined,
+    start: values.start === undefined ? true : Boolean(values.start),
+    hostname: String(values.hostname ?? "") || name,
     cores: Number(values.cores ?? 0),
     memory_mb: Number(values.memory_mb ?? 0),
     swap_mb: Number(values.swap_mb ?? 0),
     onboot: Boolean(values.onboot),
+    start_order: Number(values.start_order ?? 100),
     nameserver: String(values.nameserver ?? "") || undefined,
     search_domain: String(values.search_domain ?? "") || undefined,
+    binds,
     network: {
+      link_type: (String(values.link_type ?? "veth") || "veth") as
+        "veth" | "macvlan",
       bridge: String(values.bridge ?? "") || undefined,
       mode: mode as "dhcp" | "static" | "none",
       ip: mode === "static" ? String(values.ip ?? "") : undefined,
@@ -66,21 +87,17 @@ export function LXCCreateModal({
     if (!image) return;
     setPre(null);
     setResult(null);
-    const base =
-      image.source === "local"
-        ? image.release
-        : `${image.dist}-${image.release}-${image.arch}`;
-    const suggested = base
-      .toLowerCase()
-      .replace(/[^a-z0-9._-]+/g, "-")
-      .replace(/^-+|-+$/g, "");
-    form.setFieldsValue({
-      ...LXCCreateDefaults,
-      name: suggested,
-      hostname: suggested,
-      bridge: "",
-    });
-    void refresh(form.getFieldsValue());
+    const suggested = suggestedName(image);
+    const initTimer = setTimeout(() => {
+      form.setFieldsValue({
+        ...LXCCreateDefaults,
+        name: suggested,
+        hostname: suggested,
+        bridge: "",
+      });
+      void refresh(form.getFieldsValue());
+    }, 0);
+    return () => clearTimeout(initTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [image]);
 

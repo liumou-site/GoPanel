@@ -181,17 +181,35 @@ func validateImageName(name string) error {
 	return nil
 }
 
-func remoteImageRoot() string { return filepath.Join(lxcCacheBase(), `download`) }
+// defaultLXCImageRoot 面板管理 LXC 镜像的默认根目录。
+//
+// 远程下载与 local/<name> 上传都收敛在面板数据目录下，不再使用宿主
+// /var/cache/lxc 或 /var/lib/gopanel/lxc-images；旧目录不做扫描兼容。
+const defaultLXCImageRoot = `/opt/gopanel/data/lxc/images`
+
+// remoteImageRoot 远程 download 镜像的保存根目录。
+//
+// 默认固定为 /opt/gopanel/data/lxc/images/<dist>/<release>/<arch>/<variant>；
+// GOPANEL_LXC_IMAGE_ROOT 仅用于测试隔离。LXC download 模板要求的 cache 目录
+// 由 ensureImageStorage 建立的 download -> images 链接适配，不改变实际落盘位置。
+func remoteImageRoot() string {
+	if v := strings.TrimSpace(os.Getenv(`GOPANEL_LXC_IMAGE_ROOT`)); strings.Compare(v, ``) != 0 && filepath.IsAbs(v) {
+		return filepath.Clean(v)
+	}
+	return defaultLXCImageRoot
+}
 
 func remoteImageDir(dist, release, arch, variant string) string {
 	return filepath.Join(remoteImageRoot(), dist, release, arch, variant)
 }
 
+// localImageRoot 面板上传 / 根层裸归档的默认目录：images/local。
+// 与远程 dist 目录分开，避免 dist 名与上传镜像名冲突。
 func localImageRoot() string {
-	if v := strings.TrimSpace(os.Getenv(`GOPANEL_LXC_IMAGE_DIR`)); strings.Compare(v, ``) != 0 {
-		return v
+	if v := strings.TrimSpace(os.Getenv(`GOPANEL_LXC_IMAGE_DIR`)); strings.Compare(v, ``) != 0 && filepath.IsAbs(v) {
+		return filepath.Clean(v)
 	}
-	return `/var/lib/gopanel/lxc-images`
+	return filepath.Join(defaultLXCImageRoot, `local`)
 }
 
 func localImageDir(name string) string { return filepath.Join(localImageRoot(), name) }

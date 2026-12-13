@@ -1,6 +1,8 @@
 export interface DockerContainerItem {
-  /** 下行数据：容器ID */
+  /** 下行数据：引擎侧容器 ID（Docker hash / LXC 名称） */
   id: string;
+  /** 下行数据：面板数字 ID（LXC 从 100 自增，重命名不变） */
+  container_id?: number;
   /** 下行数据：容器名 */
   name: string;
   /** 下行数据：镜像 */
@@ -19,6 +21,12 @@ export interface DockerContainerItem {
   owner?: string;
   /** 下行数据：是否已开启“禁止主动出站”（仅 Docker bridge 容器支持） */
   egress_blocked: boolean;
+  /** 下行数据：LXC 绑定的逻辑核数量（0 表示不限） */
+  cpu_cores?: number;
+  /** 下行数据：LXC 内存上限（字节，0 表示不限） */
+  memory_bytes?: number;
+  /** 下行数据：LXC swap 上限（字节，0 表示不限） */
+  memory_swap_bytes?: number;
 }
 /** 聚合列表里本轮不可达的引擎端点（多引擎聚合时部分引擎失败不算整体失败，但要显式告知） */
 export interface DockerDegradedEngine {

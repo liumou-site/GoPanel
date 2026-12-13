@@ -133,6 +133,7 @@ func (h *Handler) registerImageRoutes(g *gin.RouterGroup) {
 func (h *Handler) registerInfraRoutes(g *gin.RouterGroup) {
 	g.GET(`networks`, h.Networks)
 	g.GET(`lxc_bridges`, h.LxcBridges)
+	g.GET(`lxc_network_interfaces`, h.LxcNetworkInterfaces)
 	g.GET(`network_detail`, h.NetworkDetail)
 	g.POST(`network_create`, h.NetworkCreate)
 	g.POST(`network_update`, h.NetworkUpdate)

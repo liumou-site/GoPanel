@@ -7,7 +7,6 @@ package lxcapi
 // 列表应当展示宿主桥，并标注每个桥上接了几个容器。
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,40 +33,25 @@ type HostBridge struct {
 
 // HostBridges 列出宿主机全部 Linux 桥接口及其容器占用情况。
 func HostBridges() ([]HostBridge, error) {
-	entries, err := os.ReadDir(`/sys/class/net`)
+	interfaces, err := HostNetworkInterfaces()
 	if err != nil {
-		return nil, fmt.Errorf(`读取网卡列表失败: %w`, err)
+		return nil, err
 	}
-	ipv4 := bridgeIPv4Map()
-	defaultRoute := hostDefaultRouteBridge()
-	usage := bridgeUsage()
-	bridges := make([]HostBridge, 0, len(entries))
-	for _, entry := range entries {
-		name := entry.Name()
-		iface := filepath.Join(`/sys/class/net`, name)
-		if _, err := os.Stat(filepath.Join(iface, `bridge`)); err != nil {
-			continue // 不是桥接口
-		}
-		if dockerManagedBridge(name, len(usage[name])) {
+	bridges := make([]HostBridge, 0, len(interfaces))
+	for _, iface := range interfaces {
+		if strings.Compare(iface.Kind, `bridge`) != 0 {
 			continue
 		}
-		bridge := HostBridge{
-			Name:           name,
-			MAC:            readSysText(filepath.Join(iface, `address`)),
-			MTU:            readSysInt(filepath.Join(iface, `mtu`)),
-			State:          readSysText(filepath.Join(iface, `operstate`)),
-			IPv4:           ipv4[name],
-			ContainerCount: len(usage[name]),
-			Containers:     usage[name],
-			DefaultRoute:   strings.Compare(defaultRoute, name) == 0,
-		}
-		if bridge.IPv4 == nil {
-			bridge.IPv4 = []string{}
-		}
-		if bridge.Containers == nil {
-			bridge.Containers = []string{}
-		}
-		bridges = append(bridges, bridge)
+		bridges = append(bridges, HostBridge{
+			Name:           iface.Name,
+			MAC:            iface.MAC,
+			MTU:            iface.MTU,
+			State:          iface.State,
+			IPv4:           iface.IPv4,
+			ContainerCount: iface.ContainerCount,
+			Containers:     iface.Containers,
+			DefaultRoute:   iface.DefaultRoute,
+		})
 	}
 	return bridges, nil
 }

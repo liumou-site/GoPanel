@@ -3,7 +3,7 @@
 // PVE 把 CT 模板当作普通文件放在本地存储的 template/cache 目录，文件名
 // 就是模板名（如 ubuntu-22.04-standard_22.04-1_amd64.tar.zst），不是
 // 面板上传目录那种「子目录 + meta.json」结构。这里同时扫描两类位置：
-//   - 面板上传目录：每镜像一个子目录（兼容既有上传路径）；
+//   - 面板镜像目录 /opt/gopanel/data/lxc/images/local：每镜像一个子目录；
 //   - 宿主机模板目录：直接列出 *.tar / *.tar.gz / *.tgz / *.tar.xz / *.tar.zst。
 //
 // 默认扫描 PVE 的 /var/lib/vz/template/cache；额外目录用

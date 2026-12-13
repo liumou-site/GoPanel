@@ -3,8 +3,8 @@ package lxcapi
 // images_pull.go 从国内高校 lxc-images 镜像站下载 rootfs 与元数据到 LXC 缓存。
 //
 // download 模板原本要在“创建容器”时顺带下载并解包；面板把“拉取镜像”
-// 拆成独立动作：只填充 /var/cache/lxc/download 缓存，不创建容器，避免用户
-// 为了看镜像列表而先造一个容器。真正创建时 download 模板直接命中缓存。
+// 拆成独立动作：只填充 /opt/gopanel/data/lxc/images 缓存，不创建容器，避免用户
+// 为了看镜像列表而先造一个容器。真正创建时 download 模板通过缓存链接命中。
 
 import (
 	"context"
@@ -132,7 +132,13 @@ func PullImage(ctx context.Context, opt PullImageOptions) (ImageEntry, error) {
 		return ImageEntry{}, fmt.Errorf(`写入镜像缓存失败: %w`, err)
 	}
 	p.log(`✔ 拉取完成，镜像已写入缓存 %s`, final)
-	return readRemoteImage(opt.Dist, opt.Release, opt.Arch, opt.Variant)
+	entry, err := readRemoteImage(opt.Dist, opt.Release, opt.Arch, opt.Variant)
+	if err != nil {
+		return ImageEntry{}, err
+	}
+	// 拉取是后台任务，成功后立即刷新进程内镜像缓存，镜像页无需再等下一次全盘扫描。
+	_, _ = RefreshImages()
+	return entry, nil
 }
 
 func normalizePullMirror(raw string) (string, string, error) {

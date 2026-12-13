@@ -46,10 +46,22 @@ export interface DockerContainerNetwork {
   aliases: string[];
 }
 
+/** 容器 CPU / 内存规格（LXC 适配层写入；其他引擎可能为 0） */
+export interface DockerContainerResourceSpec {
+  /** 下行数据：绑定的逻辑核数量，0 表示不限 */
+  cpu_cores: number;
+  /** 下行数据：内存上限（字节），0 表示不限 */
+  memory_bytes: number;
+  /** 下行数据：swap 上限（字节），0 表示不限 */
+  memory_swap_bytes: number;
+}
+
 /** 容器详情 */
 export interface DockerContainerDetail {
-  /** 下行数据：容器 ID */
+  /** 下行数据：引擎侧容器 ID（Docker hash / LXC 名称） */
   id: string;
+  /** 下行数据：面板数字 ID（LXC 从 100 自增，重命名不变） */
+  container_id?: number;
   /** 下行数据：容器名 */
   name: string;
   /** 下行数据：使用的镜像 */
@@ -82,6 +94,10 @@ export interface DockerContainerDetail {
   privileged: boolean;
   /** 下行数据：重启策略 */
   restart_policy: string;
+  /** 下行数据：LXC 宿主机启动时是否自动拉起 */
+  onboot: boolean;
+  /** 下行数据：LXC 启动顺序，0 表示未设置 */
+  start_order: number;
   /** 下行数据：网络模式 */
   network_mode: string;
   /** 下行数据：入口点（空格拼接） */
@@ -98,6 +114,8 @@ export interface DockerContainerDetail {
   mounts: DockerContainerMount[];
   /** 下行数据：加入的网络 */
   networks: DockerContainerNetwork[];
+  /** 下行数据：CPU / 内存规格 */
+  resources: DockerContainerResourceSpec;
 }
 
 /** 镜像详情 */

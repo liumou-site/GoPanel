@@ -40,6 +40,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`/preview`, h.Preview)
 	g.POST(``, h.Add)
 	g.GET(`/:id`, h.View)
+	g.GET(`/:id/gateway`, h.GatewayDetail)
 	g.GET(`/:id/config`, h.PreviewConfig)
 	g.PUT(`/:id`, h.Edit)
 	g.POST(`/:id/toggle`, h.Toggle)
@@ -209,6 +210,35 @@ func (h *Handler) View(c *gin.Context) {
 		return
 	}
 	response.OK(c, proxydata.ViewResult{Proxy: m, Upstream: upstream})
+}
+
+// GatewayDetail 查看网站当前 Web 网关服务详情与进程性能。
+//
+// @Summary 网站网关服务详情
+// @Description 返回站点落盘目标的版本、运行方式、PID、CPU / 内存 / 运行时长与连接数
+// @Tags proxy
+// @Produce json
+// @Param id path int true "代理ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "参数错误"
+// @Failure 404 {object} response.Body "代理不存在"
+// @Router /proxy/{id}/gateway [get]
+func (h *Handler) GatewayDetail(c *gin.Context) {
+	uuid, ok := params.Uuid(c, "id")
+	if !ok {
+		return
+	}
+	detail, err := h.svc.GatewayDetail(uuid)
+	if err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "反向代理不存在")
+			return
+		}
+		_ = c.Error(err)
+		response.ServerError(c, "查询 Web 网关服务详情失败")
+		return
+	}
+	response.OK(c, detail)
 }
 
 func strPtr(s string) *string { return &s }

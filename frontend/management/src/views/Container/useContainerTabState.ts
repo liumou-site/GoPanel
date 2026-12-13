@@ -49,8 +49,17 @@ export function useContainerTabState(defaultEngine = "") {
   const exportCtx = useContainerExport();
   // 创建容器：弹窗 → 后台任务（镜像拉取 + 创建 + 启动），进度弹窗轮询
   const [createOpen, setCreateOpen] = useState(false);
-  // 「更多」操作：重命名 / 提交为镜像（弹窗目标容器）
+  // 「更多」操作：重命名 / 磁盘扩容 / 提交为镜像（弹窗目标容器）
   const [renameTarget, setRenameTarget] = useState<ContainerTarget>(null);
+  const [diskTarget, setDiskTarget] = useState<ContainerTarget>(null);
+  const [dataDiskTarget, setDataDiskTarget] = useState<ContainerTarget>(null);
+  const [resourceTarget, setResourceTarget] = useState<ContainerTarget>(null);
+  const [startupTarget, setStartupTarget] = useState<ContainerTarget>(null);
+  const [bindTarget, setBindTarget] = useState<ContainerTarget>(null);
+  const [templateTarget, setTemplateTarget] = useState<ContainerTarget>(null);
+  const [cloneTarget, setCloneTarget] = useState<ContainerTarget>(null);
+  const [archiveExportTarget, setArchiveExportTarget] =
+    useState<ContainerTarget>(null);
   const [commitTarget, setCommitTarget] = useState<ContainerTarget>(null);
   const load = useCallback(
     async (n = name, eng = engine) => {
@@ -134,6 +143,22 @@ export function useContainerTabState(defaultEngine = "") {
     setCreateOpen,
     renameTarget,
     setRenameTarget,
+    diskTarget,
+    setDiskTarget,
+    dataDiskTarget,
+    setDataDiskTarget,
+    resourceTarget,
+    setResourceTarget,
+    startupTarget,
+    setStartupTarget,
+    bindTarget,
+    setBindTarget,
+    templateTarget,
+    setTemplateTarget,
+    cloneTarget,
+    setCloneTarget,
+    archiveExportTarget,
+    setArchiveExportTarget,
     commitTarget,
     setCommitTarget,
     createTask,

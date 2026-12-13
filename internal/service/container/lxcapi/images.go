@@ -3,7 +3,7 @@ package lxcapi
 // images.go LXC 镜像缓存与本地导入镜像的列表 / 查找 / 删除。
 //
 // 标准 LXC 没有 Docker 那样的镜像仓库：download 模板把 rootfs 与元数据缓存
-// 在 /var/cache/lxc/download/<dist>/<release>/<arch>/<variant>，容器创建时
+// 在 /opt/gopanel/data/lxc/images/<dist>/<release>/<arch>/<variant>，容器创建时
 // 直接从该缓存解包。因此面板把缓存目录视为“LXC 镜像”，另外支持上传本地
 // rootfs 归档作为 local/<name> 镜像，并直接扫描宿主机模板目录中的裸归档
 // （PVE /var/lib/vz/template/cache 与 GOPANEL_LXC_IMAGE_DIRS）。
@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 )
@@ -61,8 +60,8 @@ type ImportImageOptions struct {
 	OriginalName string
 }
 
-// ListImages 返回远程缓存镜像 + 本地上传镜像，按名称排序。
-func ListImages() ([]ImageEntry, error) {
+// scanImages 扫描远程缓存与本地模板目录（不经过进程内缓存）。
+func scanImages() ([]ImageEntry, error) {
 	remote, err := listRemoteImages()
 	if err != nil {
 		return nil, err
@@ -72,7 +71,6 @@ func ListImages() ([]ImageEntry, error) {
 		return nil, err
 	}
 	items := append(remote, local...)
-	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
 	return items, nil
 }
 
@@ -99,18 +97,30 @@ func RemoveImage(id string) error {
 	if strings.HasPrefix(id, `local/`) {
 		rest := strings.TrimPrefix(id, `local/`)
 		if rootKey, name, ok := strings.Cut(rest, `/`); ok {
-			return removeBareLocalImage(rootKey, name)
+			if err := removeBareLocalImage(rootKey, name); err != nil {
+				return err
+			}
+			_, _ = RefreshImages()
+			return nil
 		}
 		if err := validateImageName(rest); err != nil {
 			return err
 		}
-		return os.RemoveAll(localImageDir(rest))
+		if err := os.RemoveAll(localImageDir(rest)); err != nil {
+			return err
+		}
+		_, _ = RefreshImages()
+		return nil
 	}
 	parts, err := splitRemoteID(id)
 	if err != nil {
 		return err
 	}
-	return os.RemoveAll(remoteImageDir(parts[0], parts[1], parts[2], parts[3]))
+	if err := os.RemoveAll(remoteImageDir(parts[0], parts[1], parts[2], parts[3])); err != nil {
+		return err
+	}
+	_, _ = RefreshImages()
+	return nil
 }
 
 // ImportLocalImage 把临时归档移动/复制到本地镜像目录并写入元数据。
@@ -149,5 +159,10 @@ func ImportLocalImage(opt ImportImageOptions) (ImageEntry, error) {
 		_ = os.RemoveAll(dir)
 		return ImageEntry{}, fmt.Errorf(`写入镜像元数据失败: %w`, err)
 	}
-	return readLocalImage(opt.Name)
+	entry, err := readLocalImage(opt.Name)
+	if err != nil {
+		return ImageEntry{}, err
+	}
+	_, _ = RefreshImages()
+	return entry, nil
 }

@@ -1,5 +1,55 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-12-13 LXC 目录绑定、模板 / 克隆 / 导出与网站网关详情
+
+1. 新增 LXC 宿主机目录绑定挂载：创建容器时可配置，运行中的容器也可在「更多 → 目录绑定」新增 / 移除；只写 `lxc.mount.entry`，不复制、不删除源目录，效果类似 Docker `-v`，运行中修改会自动重启生效。
+2. 新增 LXC 制作模板镜像、克隆容器、导出镜像：模板保存到 `/opt/gopanel/data/lxc/images/local/<模板名>`，克隆复制 rootfs、面板附加磁盘与配置并分配新数字 ID，导出以 tar.gz 附件下载；操作期间容器短暂停止，完成后恢复原运行状态。
+3. 修复首页磁盘总容量重复叠加：同一文件系统同时以物理设备与 Docker overlay、或多个 bind 挂载出现时，改按文件系统 Fsid 去重，优先保留物理设备，磁盘总量不再翻倍。
+4. 网站详情新增「Web 网关服务」：展示站点落盘目标服务的版本、运行方式、unit / 容器、配置目录，以及 PID、CPU、内存 RSS、进程 / Worker、线程、运行时长和 ESTABLISHED 连接数；性能数据直接采集 `/proc` 进程树，不依赖 nginx stub_status / Caddy metrics。
+5. 版本：backend `0.13.33`，management `0.14.28`。
+
+### 2026-12-13 LXC 容器支持开机自启与启动顺序
+
+1. 新增 `GET /api/manager/container/lxc_container_startup` 与 `POST /api/manager/container/lxc_container_startup_update`，读取 / 调整 `lxc.start.auto`、`lxc.start.order`、`lxc.start.delay`；启动顺序 1-100，数字越小越先启动。
+2. 启动策略只写容器 config，不启停容器，下次宿主机启动时由 `lxc-autostart` 按 order 升序执行；关闭自启会移除全部 `lxc.start.*` 配置。
+3. 创建参数新增 `start_order`，开启 `onboot` 时默认顺序 100；创建摘要同步显示自启与顺序。
+4. 管理端容器行操作新增「启动策略」弹窗，创建表单增加启动顺序字段，容器详情展示开机自启状态与启动顺序。
+5. 版本：backend `0.13.32`，management `0.14.27`。
+
+### 2026-12-13 LXC 容器统一磁盘目录与附加磁盘挂载
+
+1. 新增统一磁盘目录 `/opt/gopanel/data/lxc/disk/<容器数字 ID>/`：新建容器 rootfs 直接落在 `<ID>/rootfs`，创建容器时可一并创建 `<ID>/<磁盘名>` 数据磁盘，不再把新 rootfs 放到 `/var/lib/lxc/<名称>`。
+2. 新增 LXC 附加磁盘接口：`GET lxc_disks` 列表、`POST lxc_disk_create` 创建、`lxc_disk_attach` 挂载、`lxc_disk_detach` 卸载、`lxc_disk_remove` 删除；磁盘为目录卷，挂载写入 `lxc.mount.entry`，运行中的容器自动停止/启动使配置生效。
+3. 管理端容器行操作新增「磁盘管理」，可查看磁盘宿主机目录、容器内路径、实际占用与创建时间，并完成创建、挂载、卸载、删除；删除前强制要求先卸载。
+4. 创建 LXC 容器时预创建数据磁盘目录，填写容器内路径即自动挂载并写入初始配置；命名、目标路径与重复/系统保留目录均做校验。
+5. 容器删除时同步清理 `<ID>` 磁盘目录；rootfs 与附加磁盘按数字 ID 存放，重命名容器不改变磁盘目录。
+6. 版本：backend `0.13.31`，management `0.14.26`。
+
+### 2026-12-13 LXC 创建容器支持选择宿主网卡与 DHCP / 静态 IP
+
+1. 新增 `GET /api/manager/container/lxc_network_interfaces`，返回可用于创建 LXC 容器的 Linux 桥与物理网卡，区分 `bridge` / `physical`，并带地址、默认路由、容器占用与推荐标记；Docker 桥、容器 veth 与回环不会进入列表。
+2. 创建参数 `network` 新增 `link_type`（`veth` / `macvlan`）：选择 Linux 桥时走 veth，选择物理网卡时走 macvlan 直连并启用 `macvlan.mode=bridge`；macvlan 模式不写入静态 IP 的 DHCP 场景由容器内 networkd 继续获取地址。
+3. 创建表单的“网卡”下拉同时展示桥与物理网卡，网络模式保留 DHCP（默认）与静态 IP；静态模式要求 IPv4 CIDR 与网关。选择物理网卡时自动切换 macvlan、清空并禁用 VLAN，并提示容器与宿主机本机 IP 相互隔离。
+4. 预检按链路类型分流：veth 继续检查桥、DHCP、转发与 NAT；macvlan 只校验物理网卡存在与链路告警，不再误触发“修复网络”。创建步骤对 macvlan 跳过宿主桥 / NAT 配置。
+5. 版本：backend `0.13.30`，management `0.14.25`。
+
+### 2026-12-13 LXC 容器 CPU / 内存规格调整与实时使用率
+
+1. 新增 LXC 容器规格查询 / 调整接口：`GET /api/manager/container/lxc_container_resource` 返回 CPU cpuset 核数、内存 / swap 上限、当前占用与使用率；`POST /api/manager/container/lxc_container_resource_update` 同步改写容器 config 的 cgroup2 键。
+2. 运行中的容器通过 `lxc-cgroup` 热更新 `cpuset.cpus`、`memory.max`、`memory.high`、`memory.swap.max`，停机容器写入配置后下次启动生效；内存下限校验当前占用 + 8 MiB，CPU 核数不得超过宿主逻辑核。
+3. LXC 的 stats 从 `lxc-info -S` 改为读取 cgroup2 的 `cpu.stat`、`memory.current/stat` 与 `pids.current`，修复此前 CPU / 内存统计恒为 0；保留无 cgroup2 环境的旧实现兜底。
+4. 容器列表新增「资源（规格 / 使用率）」列，展示 cpuset 核数、内存上限与实时 CPU / 内存百分比；容器详情同步展示 CPU / 内存 / Swap 规格和当前使用量，行操作新增「调整规格」弹窗。
+5. 创建容器沿用既有 `cores` / `memory_mb` / `swap_mb` 规格字段，默认 2 核 / 512 MiB / 512 MiB，语义与新调整入口一致。
+6. 版本：backend `0.13.29`，management `0.14.24`。验证：`gvt hook` 23 项通过，管理端 `typecheck` / `lint` / `build` 通过，dev-232 实机完成 2 核 / 256 MiB 热更新与 CPU 压测。
+
+### 2026-12-13 LXC 镜像目录收敛到面板 data/lxc/images 并启动后台扫描
+
+1. LXC 远程 download 镜像与面板上传镜像统一收敛到 `/opt/gopanel/data/lxc/images`：远程镜像按 `<dist>/<release>/<arch>/<variant>` 落盘，本地上传 / 根层裸归档落在 `local/<name>`；不再扫描或迁移 `/var/cache/lxc`、`/var/lib/gopanel/lxc-images` 等旧路径。
+2. 为适配 LXC download 模板固定追加 `/download/...` 的缓存布局，启动时在 `/opt/gopanel/data/lxc/download` 建立指向 `images` 的符号链接，并为 `lxc-create` 注入 `LXC_CACHE_PATH=/opt/gopanel/data/lxc`，让模板直接命中面板下载的镜像。
+3. 镜像目录改为进程内缓存：程序启动后异步扫描本地镜像并填充列表，镜像页首次打开与首页统计直接读缓存，不再每次请求遍历磁盘；`GET /api/manager/container/lxc_images?refresh=1`、镜像页「刷新」以及上传、拉取、删除操作会强制重新扫描并原子更新缓存。
+4. 镜像根目录可用 `GOPANEL_LXC_IMAGE_ROOT` 隔离测试，上传目录仍可用 `GOPANEL_LXC_IMAGE_DIR` 覆盖；新增默认路径、缓存刷新与启动扫描相关单测。
+5. 版本：backend `0.13.28`，management `0.14.23`。
+
 ### 2026-12-13 网站详情高级配置按部署引擎适配
 
 1. 网站详情的高级配置摘要改为先解析站点实际部署目标，再拉取对应引擎的能力清单；部署目标为空时不再请求（后端对空目标按历史默认 Caddy 处理），避免 OpenResty / NGINX 站点显示 Caddy 专属项。

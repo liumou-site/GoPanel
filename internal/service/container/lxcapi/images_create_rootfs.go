@@ -12,10 +12,24 @@ import (
 	"strings"
 )
 
-func createFromRemote(ctx context.Context, name string, image ImageEntry, mirror string) error {
-	server := strings.TrimSpace(image.Server)
-	if strings.Compare(mirror, ``) != 0 {
-		_, normalizedServer, err := normalizePullMirror(mirror)
+// createRemoteParams 远程镜像创建 rootfs 的参数，避免函数参数过多。
+type createRemoteParams struct {
+	Name   string
+	Image  ImageEntry
+	Mirror string
+	Rootfs string
+}
+
+func createFromRemote(ctx context.Context, p createRemoteParams) error {
+	if err := os.MkdirAll(filepath.Dir(p.Rootfs), 0o750); err != nil {
+		return fmt.Errorf(`创建容器目录失败: %w`, err)
+	}
+	if err := os.MkdirAll(p.Rootfs, 0o750); err != nil {
+		return fmt.Errorf(`创建容器 rootfs 目录失败: %w`, err)
+	}
+	server := strings.TrimSpace(p.Image.Server)
+	if strings.Compare(p.Mirror, ``) != 0 {
+		_, normalizedServer, err := normalizePullMirror(p.Mirror)
 		if err != nil {
 			return err
 		}
@@ -25,13 +39,13 @@ func createFromRemote(ctx context.Context, name string, image ImageEntry, mirror
 		server = `mirrors.sdu.edu.cn/lxc-images`
 	}
 	args := []string{
-		`-n`, name, `-t`, `download`, `--`,
-		`-d`, image.Dist, `-r`, image.Release, `-a`, image.Arch,
-		`--variant`, image.Variant, `--server`, server,
+		`-n`, p.Name, `-t`, `download`, `--dir`, p.Rootfs, `--`,
+		`-d`, p.Image.Dist, `-r`, p.Image.Release, `-a`, p.Image.Arch,
+		`--variant`, p.Image.Variant, `--server`, server,
 	}
 	// 缓存完整时强制使用缓存，避免创建阶段再次请求镜像索引；缓存不完整时
 	// 让 download 模板正常下载。
-	if rootfsExists(image.Dist, image.Release, image.Arch, image.Variant) {
+	if rootfsExists(p.Image.Dist, p.Image.Release, p.Image.Arch, p.Image.Variant) {
 		args = append(args, `--force-cache`)
 	}
 	if _, err := runLXC(ctx, `create`, args...); err != nil {
@@ -40,12 +54,14 @@ func createFromRemote(ctx context.Context, name string, image ImageEntry, mirror
 	return nil
 }
 
-func createFromLocal(ctx context.Context, name string, image ImageEntry) error {
-	if _, err := runLXC(ctx, `create`, `-n`, name, `-t`, `none`); err != nil {
+func createFromLocal(ctx context.Context, name string, image ImageEntry, rootfs string) error {
+	if err := os.MkdirAll(filepath.Dir(rootfs), 0o750); err != nil {
+		return fmt.Errorf(`创建容器目录失败: %w`, err)
+	}
+	if _, err := runLXC(ctx, `create`, `-n`, name, `-t`, `none`, `--dir`, rootfs); err != nil {
 		return fmt.Errorf(`初始化 LXC 容器失败: %w`, err)
 	}
 	root := filepath.Join(lxcPath(), name)
-	rootfs := filepath.Join(root, `rootfs`)
 	if err := os.MkdirAll(rootfs, 0o750); err != nil {
 		return fmt.Errorf(`创建容器 rootfs 失败: %w`, err)
 	}

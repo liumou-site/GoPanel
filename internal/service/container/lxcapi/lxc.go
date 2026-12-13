@@ -1,7 +1,6 @@
 package lxcapi
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"fmt"
@@ -38,13 +37,16 @@ func lxcPath() string {
 	return pathVal
 }
 
-// lxcCacheBase 返回 LXC download 模板的缓存基目录。LXC_CACHE_PATH 是模板
-// 自带的环境变量（缓存会追加 /download/...），测试可用它隔离缓存。
-func lxcCacheBase() string {
-	if v := strings.TrimSpace(os.Getenv(`LXC_CACHE_PATH`)); strings.Compare(v, ``) != 0 {
-		return v
+// lxcDownloadCacheBase 返回 LXC download 模板需要的缓存基目录。
+//
+// 面板镜像实际保存在 /opt/gopanel/data/lxc/images，而 LXC 模板固定追加
+// /download/<dist>/...；ensureImageStorage 会在同级建立 download 符号链接，
+// 这里把 LXC_CACHE_PATH 指到该父目录，创建容器时直接命中面板下载的缓存。
+func lxcDownloadCacheBase() string {
+	if strings.Compare(remoteImageRoot(), defaultLXCImageRoot) == 0 {
+		return filepath.Dir(defaultLXCImageRoot)
 	}
-	return `/var/cache/lxc`
+	return ``
 }
 
 // runLXC 执行一条 lxc-* 命令，并统一补上 -P <lxcpath>。
@@ -52,7 +54,7 @@ func lxcCacheBase() string {
 // lxcActions 仅允许本包使用的 lxc-* 子命令，避免 action 变成任意可执行名。
 var lxcActions = map[string]bool{
 	`ls`: true, `info`: true, `start`: true, `stop`: true, `freeze`: true,
-	`unfreeze`: true, `copy`: true, `destroy`: true, `create`: true,
+	`unfreeze`: true, `copy`: true, `destroy`: true, `create`: true, `cgroup`: true,
 }
 
 func runLXC(ctx context.Context, action string, args ...string) (string, error) {
@@ -63,6 +65,9 @@ func runLXC(ctx context.Context, action string, args ...string) (string, error) 
 	all := append([]string{`-P`, lxcPath()}, args...)
 	// #nosec G204 G702 -- action 已限制在白名单；exec.Command 不经过 shell。
 	cmd := exec.CommandContext(ctx, bin, all...)
+	if base := lxcDownloadCacheBase(); strings.Compare(base, ``) != 0 {
+		cmd.Env = append(os.Environ(), `LXC_CACHE_PATH=`+base)
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -185,44 +190,12 @@ type containerConfig struct {
 }
 
 func readContainerConfig(name string) containerConfig {
-	cfg := containerConfig{values: map[string]string{}}
 	// #nosec G304 G703 -- 路径由固定 LXC 目录与容器名拼接，调用方来自 lxc-ls/已校验引用。
 	b, err := os.ReadFile(filepath.Join(lxcPath(), name, `config`))
 	if err != nil {
-		return cfg
+		return containerConfig{values: map[string]string{}}
 	}
-	sc := bufio.NewScanner(strings.NewReader(string(b)))
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
-			continue
-		}
-		kv := strings.SplitN(line, `=`, 2)
-		if len(kv) != 2 {
-			continue
-		}
-		k := strings.TrimSpace(kv[0])
-		v := strings.TrimSpace(kv[1])
-		cfg.values[k] = v
-		switch {
-		case strings.HasPrefix(k, `lxc.net.`):
-			parts := strings.Split(k, `.`)
-			if len(parts) >= 4 {
-				idx, err := strconv.Atoi(parts[2])
-				if err == nil {
-					for len(cfg.nets) <= idx {
-						cfg.nets = append(cfg.nets, map[string]string{})
-					}
-					cfg.nets[idx][strings.Join(parts[3:], `.`)] = strings.Trim(v, `"'`)
-				}
-			}
-		case strings.Compare(k, `lxc.environment`) == 0:
-			cfg.env = append(cfg.env, v)
-		case strings.Compare(k, `lxc.mount.entry`) == 0:
-			cfg.mounts = append(cfg.mounts, v)
-		}
-	}
-	return cfg
+	return parseContainerConfig(b)
 }
 
 // memoryLimit 读取 cgroup 内存限制；LXC 的配置键随 cgroup 版本不同。

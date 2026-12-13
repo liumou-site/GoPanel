@@ -57,7 +57,9 @@ export interface LXCPullImageOptions {
 
 /** 容器网卡参数（对齐 PVE net[n]） */
 export interface LXCNetworkOptions {
-  /** 宿主机桥接口，如 vmbr0；空则自动探测 */
+  /** veth（桥接口）/ macvlan（物理网卡）；空按 veth 处理 */
+  link_type?: "veth" | "macvlan";
+  /** 宿主接入点：veth 为桥接口，macvlan 为物理网卡；空则自动探测 */
   bridge?: string;
   /** dhcp / static / none */
   mode?: "dhcp" | "static" | "none";
@@ -71,6 +73,16 @@ export interface LXCNetworkOptions {
   mac?: string;
   /** 网卡 MTU，0 表示沿用宿主桥 */
   mtu?: number;
+}
+
+/** 宿主机目录绑定挂载（类似 docker -v） */
+export interface LXCBindMount {
+  /** 宿主机目录绝对路径 */
+  source: string;
+  /** 容器内路径绝对路径 */
+  target: string;
+  /** 只读挂载 */
+  readonly?: boolean;
 }
 
 /** 从镜像创建 LXC 容器参数 */
@@ -89,10 +101,14 @@ export interface LXCCreateContainerOptions {
   swap_mb?: number;
   /** 宿主机开机时自动启动 */
   onboot?: boolean;
+  /** 启动顺序（1-100，数字越小越先启动；onboot 开启时生效） */
+  start_order?: number;
   /** 容器内 nameserver */
   nameserver?: string;
   /** 容器内 search 域 */
   search_domain?: string;
+  /** 宿主机目录绑定挂载（不复制源目录） */
+  binds?: LXCBindMount[];
   network?: LXCNetworkOptions;
 }
 
@@ -110,6 +126,7 @@ export interface LXCPreflightPlan {
   cores: number;
   memory_mb: number;
   swap_mb: number;
+  link_type?: "veth" | "macvlan";
   bridge?: string;
   ip?: string;
   image_id: string;
@@ -144,6 +161,7 @@ export interface LXCCreateStep {
 /** 从镜像创建 LXC 容器结果 */
 export interface LXCCreateContainerResult {
   name: string;
+  container_id?: number;
   image_id: string;
   started: boolean;
   state?: string;
