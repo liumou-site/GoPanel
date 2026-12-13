@@ -68,7 +68,49 @@ func (o NetworkCreateOptions) validate() error {
 			return fmt.Errorf(`DHCP 地址 %q 不是合法 IPv4`, ip)
 		}
 	}
+	servers := strings.Split(o.Nameserver, `,`)
+	if len(servers) == 0 {
+		return fmt.Errorf(`DNS 服务器不能为空`)
+	}
+	for _, raw := range servers {
+		ip := strings.TrimSpace(raw)
+		parsed := net.ParseIP(ip)
+		if parsed == nil || parsed.To4() == nil {
+			return fmt.Errorf(`DNS 服务器 %q 不是合法 IPv4`, ip)
+		}
+	}
 	return nil
+}
+
+// bridgeDHCPConfig 生成 GoPanel 自管 dnsmasq 的最小配置。
+// DHCP 不接管 53 端口，只通过 option 6 把 DNS 下发给容器；
+// GoPanel 自管 DHCP 时，外部创建且未写容器 resolv.conf 的 LXC 也能解析域名。
+func bridgeDHCPConfig(o NetworkCreateOptions) string {
+	o = o.normalized()
+	var b strings.Builder
+	b.WriteString("port=0\n")
+	if servers := splitNameserverList(o.Nameserver); len(servers) > 0 {
+		b.WriteString("dhcp-option=6," + strings.Join(servers, ",") + "\n")
+	}
+	return b.String()
+}
+
+// splitNameserverList 拆分并过滤非法地址；调用 validate 后只会保留合法 IPv4。
+func splitNameserverList(raw string) []string {
+	parts := strings.Split(raw, `,`)
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		ip := strings.TrimSpace(part)
+		if ip == "" {
+			continue
+		}
+		parsed := net.ParseIP(ip)
+		if parsed == nil || parsed.To4() == nil {
+			continue
+		}
+		out = append(out, parsed.String())
+	}
+	return out
 }
 
 // startBridgeDHCP 在桥上启动一个独立的 dnsmasq（仅 DHCP，不接管 DNS）。
@@ -78,7 +120,7 @@ func startBridgeDHCP(o NetworkCreateOptions) error {
 	}
 	conf := filepath.Join(defaultLXCLxcConfDir, `gopanel-`+o.Bridge+`.conf`)
 	// #nosec G304 G306 -- 文件名由已校验的桥名拼接，0644 便于排查。
-	if err := os.WriteFile(conf, []byte("port=0\n"), 0o644); err != nil {
+	if err := os.WriteFile(conf, []byte(bridgeDHCPConfig(o)), 0o644); err != nil {
 		return fmt.Errorf(`写入 dnsmasq 配置失败: %w`, err)
 	}
 	lease := filepath.Join(defaultLXCLeaseDir, `dnsmasq.`+o.Bridge+`.leases`)

@@ -29,11 +29,12 @@ const (
 
 // NetworkCreateOptions 创建 / 修复 LXC 宿主机网络的参数。
 type NetworkCreateOptions struct {
-	Bridge    string `json:"bridge,omitempty"`
-	Gateway   string `json:"gateway,omitempty"`    // 桥地址，IPv4 CIDR
-	DHCPStart string `json:"dhcp_start,omitempty"` // DHCP 起始地址
-	DHCPEnd   string `json:"dhcp_end,omitempty"`   // DHCP 结束地址
-	Uplink    string `json:"uplink,omitempty"`     // 出站网卡，仅用于展示
+	Bridge     string `json:"bridge,omitempty"`
+	Gateway    string `json:"gateway,omitempty"`    // 桥地址，IPv4 CIDR
+	DHCPStart  string `json:"dhcp_start,omitempty"` // DHCP 起始地址
+	DHCPEnd    string `json:"dhcp_end,omitempty"`   // DHCP 结束地址
+	Uplink     string `json:"uplink,omitempty"`     // 出站网卡，仅用于展示
+	Nameserver string `json:"nameserver,omitempty"` // DHCP 下发的 DNS，逗号分隔
 }
 
 // NetworkStatus 宿主机网络 readiness 检查结果。
@@ -78,6 +79,10 @@ func (o NetworkCreateOptions) normalized() NetworkCreateOptions {
 		out.DHCPEnd = defaultLXCDHCPEnd
 	}
 	out.Uplink = strings.TrimSpace(out.Uplink)
+	out.Nameserver = strings.TrimSpace(out.Nameserver)
+	if strings.Compare(out.Nameserver, ``) == 0 {
+		out.Nameserver = defaultContainerNameserver()
+	}
 	return out
 }
 

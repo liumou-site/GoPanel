@@ -33,6 +33,8 @@ export interface LXCNetworkOptions {
   gateway?: string;
   dhcp_start?: string;
   dhcp_end?: string;
+  /** DHCP 下发的 DNS，逗号分隔；空则后端自动选择 */
+  nameserver?: string;
   /** 出站网卡，仅用于展示 */
   uplink?: string;
 }

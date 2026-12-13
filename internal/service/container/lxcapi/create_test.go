@@ -1,6 +1,7 @@
 package lxcapi
 
 import (
+	"net"
 	"strings"
 	"testing"
 )
@@ -16,6 +17,9 @@ func TestCreateOptionsNormalizeDefaults(t *testing.T) {
 	}
 	if o.Network == nil || strings.Compare(o.Network.Mode, NetModeDHCP) != 0 {
 		t.Fatalf(`网络应默认 DHCP: %+v`, o.Network)
+	}
+	if ip := net.ParseIP(o.Nameserver); ip == nil || ip.To4() == nil {
+		t.Fatalf(`未显式传 DNS 时应补齐合法 IPv4 nameserver: %q`, o.Nameserver)
 	}
 
 	odd := CreateContainerOptions{Name: `demo`, ImageID: `x`, Cores: 3, MemoryMB: 1001, SwapMB: 511}

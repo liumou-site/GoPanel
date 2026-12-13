@@ -127,6 +127,8 @@ export interface LXCPreflightResult {
     swap_avail_mb: number;
     disk_free_mb: number;
     bridge?: string;
+    /** 当前 GoPanel 进程是否启用了 NoNewPrivileges */
+    no_new_privs: boolean;
   };
   plan: LXCPreflightPlan;
 }

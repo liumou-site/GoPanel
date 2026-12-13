@@ -23146,6 +23146,10 @@ const docTemplate = `{
                     "description": "桥地址，IPv4 CIDR",
                     "type": "string"
                 },
+                "nameserver": {
+                    "description": "DHCP 下发的 DNS，逗号分隔",
+                    "type": "string"
+                },
                 "uplink": {
                     "description": "出站网卡，仅用于展示",
                     "type": "string"

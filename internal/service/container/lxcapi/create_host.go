@@ -25,6 +25,7 @@ func hostCapacity() HostCapacity {
 		SwapAvailMB: int(swap / 1024 / 1024),
 		DiskFreeMB:  int(diskFreeBytes(lxcPath()) / 1024 / 1024),
 		Bridge:      defaultBridge(),
+		NoNewPrivs:  noNewPrivsEnabled(),
 	}
 	return cap
 }
@@ -67,6 +68,24 @@ func diskFreeBytes(path string) int64 {
 		return math.MaxInt64
 	}
 	return int64(free)
+}
+
+// noNewPrivsEnabled 读取当前进程的 NoNewPrivs 标志。
+// LXC 在特权容器启动时需要写 /proc/<pid>/attr/exec 切换 AppArmor profile；
+// 该进程若带 NoNewPrivs=1，内核会以 EPERM 拒绝切换，容器无法启动。
+func noNewPrivsEnabled() bool {
+	b, err := os.ReadFile(`/proc/self/status`)
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if !strings.HasPrefix(line, `NoNewPrivs:`) {
+			continue
+		}
+		fields := strings.Fields(line)
+		return len(fields) >= 2 && strings.Compare(fields[1], `1`) == 0
+	}
+	return false
 }
 
 // bridgeExists 判断宿主机是否存在指定桥/网卡接口。

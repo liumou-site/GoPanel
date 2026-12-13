@@ -32,6 +32,24 @@ func TestNetworkOptionsNormalizeAndValidate(t *testing.T) {
 	}
 }
 
+func TestBridgeDHCPConfigIncludesDNS(t *testing.T) {
+	o := NetworkCreateOptions{Bridge: `lxcbr0`, Nameserver: `223.5.5.5,119.29.29.29`}.normalized()
+	body := bridgeDHCPConfig(o)
+	if !strings.Contains(body, `port=0`) {
+		t.Fatalf(`DHCP 配置应关闭 DNS 服务端口: %s`, body)
+	}
+	if !strings.Contains(body, `dhcp-option=6,223.5.5.5,119.29.29.29`) {
+		t.Fatalf(`DHCP 配置未下发 DNS: %s`, body)
+	}
+}
+
+func TestNetworkOptionsValidateRejectsBadDNS(t *testing.T) {
+	o := NetworkCreateOptions{Bridge: `lxcbr0`, Nameserver: `not-an-ip`}.normalized()
+	if err := o.validate(); err == nil || !strings.Contains(err.Error(), `DNS`) {
+		t.Fatalf(`非法 DNS 应报错: %v`, err)
+	}
+}
+
 func TestEnsureBridgeFirewallAddsMissingRules(t *testing.T) {
 	original := runHostCommand
 	defer func() { runHostCommand = original }()

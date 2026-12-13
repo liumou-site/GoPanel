@@ -35,6 +35,9 @@ type HostCapacity struct {
 	SwapAvailMB int    `json:"swap_avail_mb"`
 	DiskFreeMB  int    `json:"disk_free_mb"`
 	Bridge      string `json:"bridge,omitempty"`
+	// NoNewPrivs 当前 GoPanel 进程是否启用了 NoNewPrivileges。
+	// 为 true 时 LXC 启动会在 AppArmor 切换阶段被内核拒绝。
+	NoNewPrivs bool `json:"no_new_privs"`
 }
 
 // PreflightResult 预检结果。
@@ -65,6 +68,10 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 	res.Host = host
 	add := func(level, key, msg, detail string) {
 		res.Items = append(res.Items, CheckItem{Key: key, Level: level, Message: msg, Detail: detail})
+	}
+	if host.NoNewPrivs {
+		add(checkError, `no_new_privs`, `GoPanel 进程启用了 NoNewPrivileges`,
+			`LXC 启动会在 AppArmor 切换阶段失败；请为 gopanel.service 设置 NoNewPrivileges=no 后重启服务`)
 	}
 
 	if err := o.validate(); err != nil {

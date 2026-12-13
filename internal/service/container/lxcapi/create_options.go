@@ -11,6 +11,7 @@ package lxcapi
 import (
 	"fmt"
 	"net"
+	"os"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -72,10 +73,35 @@ type CreateContainerOptions struct {
 
 // 创建参数默认值（偶数取值便于后续按 2 的倍数扩容）。
 const (
-	defaultCores    = 2
-	defaultMemoryMB = 512
-	defaultSwapMB   = 512
+	defaultCores         = 2
+	defaultMemoryMB      = 512
+	defaultSwapMB        = 512
+	fallbackContainerDNS = `223.5.5.5`
 )
+
+// defaultContainerNameserver 优先复用宿主机 resolv.conf 中的 IPv4 DNS，
+// 避免面板/API 未显式传 nameserver 时容器只拿到 systemd-resolved 的空壳
+// stub（Debian trixie 镜像默认如此）。宿主机只配置 127.* 等本地地址时
+// 回落到公共 DNS，保证新建容器开箱可解析。
+func defaultContainerNameserver() string {
+	if body, err := os.ReadFile(`/etc/resolv.conf`); err == nil {
+		for _, line := range strings.Split(string(body), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 2 || strings.Compare(fields[0], `nameserver`) != 0 {
+				continue
+			}
+			ip := net.ParseIP(strings.TrimSpace(fields[1]))
+			if ip == nil || ip.To4() == nil {
+				continue
+			}
+			if ip4 := ip.To4(); ip4[0] == 127 {
+				continue
+			}
+			return ip.String()
+		}
+	}
+	return fallbackContainerDNS
+}
 
 var hostnamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
@@ -102,6 +128,10 @@ func (o CreateContainerOptions) normalized() CreateContainerOptions {
 	out.Cores = evenOr(out.Cores, defaultCores)
 	out.MemoryMB = evenOr(out.MemoryMB, defaultMemoryMB)
 	out.SwapMB = evenOr(out.SwapMB, defaultSwapMB)
+	out.Nameserver = strings.TrimSpace(out.Nameserver)
+	if strings.Compare(out.Nameserver, ``) == 0 {
+		out.Nameserver = defaultContainerNameserver()
+	}
 	nw := NetworkOptions{}
 	if o.Network != nil {
 		nw = *o.Network
