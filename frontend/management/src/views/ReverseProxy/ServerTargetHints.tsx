@@ -45,6 +45,8 @@ export default function ServerTargetHints({ targets }: Props) {
     );
   }
   const unusable = installed.filter((t) => !t.running || !t.writable);
+  // 有可用目标时只在标签上标注不可用项，不再用整条黄色告警淹没页面；
+  // 所有已安装目标都不可用时才需要整条提示，说明当前无法新增/落盘站点。
   return (
     <div style={{ marginTop: 12 }}>
       <Space size={8} wrap>
@@ -64,12 +66,12 @@ export default function ServerTargetHints({ targets }: Props) {
           );
         })}
       </Space>
-      {unusable.length > 0 && (
+      {unusable.length === installed.length && (
         <Alert
           type="warning"
           showIcon
           style={{ marginTop: 8 }}
-          title={`${Array.from(new Set(unusable.map((t) => t.display_name))).join("、")} 暂时不能落盘站点配置`}
+          title="已安装的网站服务均无法落盘站点配置"
           description={unusable
             .map((t) => `${webServerTargetLabel(t)}：${targetReason(t)}`)
             .join("；")}

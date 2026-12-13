@@ -12,11 +12,17 @@ export const serverMeta: Record<string, { label: string; color: string }> = {
 /** 服务展示顺序 */
 export const serverOrder = ["nginx", "openresty", "caddy"] as const;
 
-/** 落盘目标展示名：容器形态标出容器名，便于同名服务多实例时区分 */
+/** 落盘目标展示名：后端 display_name 已带形态时直接复用，避免容器名重复拼接 */
 export function webServerTargetLabel(t: WebServerTarget): string {
+  const displayName = t.display_name || t.kind;
+  // 宿主机/容器形态由后端 display_name 统一拼接（如 OpenResty（容器 openresty）），
+  // 前端兼容旧接口兜底：只有未带形态时才补后缀。
+  if (displayName.includes("（宿主机）") || displayName.includes("（容器 ")) {
+    return displayName;
+  }
   return t.run_mode === "docker"
-    ? `${t.display_name}（容器 ${t.container || t.container_id || "-"}）`
-    : `${t.display_name}（宿主机）`;
+    ? `${displayName}（容器 ${t.container || t.container_id || "-"}）`
+    : `${displayName}（宿主机）`;
 }
 
 /** 落盘目标键拆解（kind@run_mode[:container]，如 nginx@native / openresty@docker:openresty） */
@@ -31,20 +37,20 @@ export function parseDeployTarget(key: string): {
 }
 
 /**
- * 部署服务的可用性提示：后端在提交前会拦下「服务没跑 / 配置目录不可写」
- * （见 internal/service/proxy/site_target_check.go），但站点表单里同时刻能选出
- * 多个目标，「哪个不能用」得当场说清 —— 否则用户填完整个表单才在提交时被拦，
- * 又得回来重选。服务选择步与信息步的只读展示共用本提示。
+ * 部署服务可用性提示：只校验当前选中的目标。
+ *
+ * 多目标场景下未选目标前不应展示「某些服务不可用」的全局警告，
+ * 下拉项本身已标注（不可用）；只有用户真正选中不可用目标时才提示。
  */
-export function targetWarning(targets: WebServerTarget[]): string | undefined {
-  const bad = targets.filter((t) => !t.running || !t.writable);
-  if (bad.length === 0) return undefined;
-  // 用带形态/容器名的展示名：宿主机 NGINX 与容器 NGINX 同名，
-  // 只写 display_name 会和上方「可落盘目标」里可用状态矛盾。
-  const names = Array.from(
-    new Set(bad.map((t) => webServerTargetLabel(t))),
-  ).join("、");
-  return `${names} 当前不可用（未运行或配置目录不可写），选中后会被拦截，请先启动服务`;
+export function targetWarning(
+  targets: WebServerTarget[],
+  selected?: string,
+): string | undefined {
+  if (!selected) return undefined;
+  const target = targets.find((t) => t.key === selected);
+  if (!target) return "选中的部署服务不存在，请重新选择";
+  if (target.running && target.writable) return undefined;
+  return `${webServerTargetLabel(target)} 当前不可用（未运行或配置目录不可写），提交会被拦截，请先启动服务`;
 }
 
 /** 部署服务的补充说明：编辑态沿用原目标，其余场景提示会即时写盘生效 */

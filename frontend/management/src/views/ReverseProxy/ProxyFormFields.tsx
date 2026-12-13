@@ -63,6 +63,7 @@ export default function ProxyFormFields({
 }: ProxyFormFieldsProps) {
   const deployTarget = Form.useWatch("deploy_target", form);
   const targetIsCaddy = parseDeployTarget(deployTarget || "").kind === "caddy";
+  const targetWarningText = targetWarning(targets, deployTarget);
 
   return (
     <>
@@ -79,8 +80,8 @@ export default function ProxyFormFields({
               },
             ]}
             extra={targetExtra(targets, isEdit)}
-            validateStatus={targetWarning(targets) ? "warning" : undefined}
-            help={targetWarning(targets)}
+            validateStatus={targetWarningText ? "warning" : undefined}
+            help={targetWarningText}
           >
             <TargetDisplay />
           </Form.Item>

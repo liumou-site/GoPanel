@@ -45,6 +45,10 @@ export default function ProxyServiceStep({
   targets,
   onTargetChange,
 }: ProxyServiceStepProps) {
+  const form = Form.useFormInstance();
+  const deployTarget = Form.useWatch("deploy_target", form);
+  const warning = targetWarning(targets, deployTarget);
+
   return (
     <>
       <Form.Item
@@ -53,8 +57,8 @@ export default function ProxyServiceStep({
         rules={[{ required: true, message: "请选择部署目标服务" }]}
         tooltip="站点配置将立即写入该服务并重载生效"
         extra={targetExtra(targets, false)}
-        validateStatus={targetWarning(targets) ? "warning" : undefined}
-        help={targetWarning(targets)}
+        validateStatus={warning ? "warning" : undefined}
+        help={warning}
       >
         <TargetSelect targets={targets} onPick={onTargetChange} />
       </Form.Item>
