@@ -42,8 +42,10 @@ export interface ProxyItem {
   status: string;
   /** 下行数据：备注，可选 */
   remark?: string;
-  /** 下行数据：高级配置片段 */
+  /** 下行数据：高级配置片段（专家模式自由文本） */
   extra_config?: string;
+  /** 下行数据：结构化高级配置 JSON（能力键 → 参数对象，见 webengine.Advanced） */
+  advanced_config?: string;
   /** 下行数据：授权访问开关（on/off） */
   auth_enabled?: string;
   /** 下行数据：授权访问认证提示语 */
@@ -163,6 +165,54 @@ export interface WebServerTarget {
   warning: string;
   /** 目标唯一键（kind@run_mode[:container]） */
   key: string;
+}
+
+/** 高级能力参数定义（后端 webengine.Param，驱动前端控件） */
+export interface CapabilityParam {
+  /** 参数键（advanced_config 内的字段名） */
+  key: string;
+  /** 展示名 */
+  label: string;
+  /** 控件类型：bool/int/text/tags/enum/rewrite_rules/redirect_rules */
+  type: string;
+  /** 新建时的默认值 */
+  default?: unknown;
+  /** 整数下限 */
+  min?: number;
+  /** 整数上限 */
+  max?: number;
+  /** 枚举选项（label 缺省时按 value 展示） */
+  options?: { value: string; label?: string }[];
+  /** 参数说明（含引擎差异提示） */
+  hint?: string;
+  /** 启用能力后必填 */
+  required?: boolean;
+}
+
+/** 一项网站高级能力（后端 webengine.Capability） */
+export interface EngineCapability {
+  /** 能力键（advanced_config 顶层键） */
+  key: string;
+  /** 展示名 */
+  label: string;
+  /** 能力说明 */
+  desc: string;
+  /** 分组：security/routing/performance */
+  group: string;
+  /** 支持的引擎 */
+  engines: string[];
+  /** 支持的站点类型 */
+  site_types: string[];
+  /** 参数定义 */
+  params: CapabilityParam[];
+}
+
+/** GET /proxy/capabilities 响应：目标引擎 + 该引擎/站点类型下可用的能力 */
+export interface ProxyCapabilitiesResult {
+  /** 目标引擎（nginx/openresty/caddy） */
+  engine: string;
+  /** 可用能力清单（不支持的不下发） */
+  capabilities: EngineCapability[];
 }
 
 /** 单个站点落盘结果 */

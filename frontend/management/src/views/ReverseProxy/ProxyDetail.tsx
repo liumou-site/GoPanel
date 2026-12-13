@@ -16,6 +16,7 @@ import { buildProxyVisitUrl } from "@/utils/accessUrl";
 import { formatDateTime } from "@/utils/format";
 import { siteTypeMap } from "./ProxyColumns";
 import { DeployTargetTag } from "./ServerMeta";
+import ProxyAdvancedSummary from "./ProxyAdvancedSummary";
 
 interface ProxyDetailProps {
   open: boolean; /** 抽屉是否打开（必填） */
@@ -151,6 +152,7 @@ export default function ProxyDetail({
               ]}
             />
           )}
+          <ProxyAdvancedSummary proxy={detail.proxy} />
         </>
       )}
     </Drawer>

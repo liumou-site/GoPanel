@@ -122,15 +122,15 @@ func TestListenPortOf(t *testing.T) {
 	}
 }
 
-func TestCaddyLoadBalancePolicy(t *testing.T) {
-	// 返回 Caddyfile 片段（lb_policy 指令块），不支持的策略返回空串
-	if got := caddyLoadBalancePolicy("random"); !strings.Contains(got, "lb_policy random") {
-		t.Fatalf("random 策略应生成 lb_policy 片段: %q", got)
+func TestCaddyLBPolicyName(t *testing.T) {
+	// 返回 lb_policy 名（块形式由 caddyReverseProxy 组装），轮询/未知返回空串
+	if got := caddyLBPolicyName("random"); strings.Compare(got, "random") != 0 {
+		t.Fatalf("random 策略应映射 random: %q", got)
 	}
-	if got := caddyLoadBalancePolicy("ip_hash"); !strings.Contains(got, "lb_policy ip_hash") {
-		t.Fatalf("ip_hash 策略应生成片段: %q", got)
+	if got := caddyLBPolicyName("ip_hash"); strings.Compare(got, "ip_hash") != 0 {
+		t.Fatalf("ip_hash 策略应映射 ip_hash: %q", got)
 	}
-	if got := caddyLoadBalancePolicy("unknown"); strings.Compare(got, "") != 0 {
+	if got := caddyLBPolicyName("unknown"); strings.Compare(got, "") != 0 {
 		t.Fatalf("未知策略应返回空串: %q", got)
 	}
 }

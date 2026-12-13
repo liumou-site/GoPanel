@@ -52,26 +52,6 @@ func proxyStatusOf(proxy *proxydata.ReverseProxy) enum.Status {
 	return proxy.Status
 }
 
-// caddyLoadBalancePolicy 将面板的负载均衡策略映射为 Caddyfile 的 lb_policy 参数
-func caddyLoadBalancePolicy(loadBalance proxydata.LoadBalance) string {
-	switch loadBalance {
-	case proxydata.LoadBalanceIPHash:
-		return ` {
-		lb_policy ip_hash
-	}`
-	case proxydata.LoadBalanceLeastConn:
-		return ` {
-		lb_policy least_conn
-	}`
-	case proxydata.LoadBalanceRandom:
-		return ` {
-		lb_policy random
-	}`
-	default:
-		return ``
-	}
-}
-
 // listenPortOf 将解析出的 listen（如 ":8080" / "8080" / "127.0.0.1:8080"）归一化为端口号
 func listenPortOf(listen string) int {
 	listen = strings.TrimSpace(listen)

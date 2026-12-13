@@ -25,6 +25,7 @@ func TestCodeDescribe(t *testing.T) {
 		CodeSiteTargetMissing, CodeSiteTargetNotInstalled,
 		CodeSiteTargetNotRunning, CodeSiteTargetNotWritable,
 		CodeSiteRootMissing, CodeSiteRootNotMounted, CodeSiteApplyFailed,
+		CodeSiteAdvancedInvalid, CodeSiteSslCertRequired,
 		CodeDatabaseContainerNotFound, CodeDatabaseContainerNotRunning,
 		CodeDatabaseUnreachable,
 		CodeCertDNSAccountRequired, CodeCertDNSAccountNotFound,
@@ -49,6 +50,7 @@ func TestCodeNaming(t *testing.T) {
 		CodeDockerContainerNameConflict, CodeDockerImageNotFound,
 		CodeSiteTargetMissing, CodeSiteTargetNotWritable,
 		CodeSiteRootMissing, CodeSiteRootNotMounted, CodeSiteApplyFailed,
+		CodeSiteAdvancedInvalid, CodeSiteSslCertRequired,
 		CodeDatabaseUnreachable, CodeCertDNSAccountDisabled,
 	}
 	for _, code := range codes {

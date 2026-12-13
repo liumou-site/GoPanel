@@ -1,52 +1,53 @@
-/** 网站信息填写表单（自 ProxyForm.tsx 拆分）：按网站类型条件渲染 */
-import { Form, Input, InputNumber, Radio, Select } from "antd";
+/**
+ * 网站信息填写表单（自 ProxyForm.tsx 拆分）：按网站类型条件渲染。
+ *
+ * 多目标创建时公共信息（类型/名称/服务）在第 1 步 ProxyServiceStep 填写，
+ * 本组件 showCommon=false 只渲染类型专属配置；单目标/编辑态 showCommon=true
+ * 一并渲染公共信息与只读的部署服务展示（目标强制绑定/锁定）。
+ * Form 外壳由父组件 ProxyForm 提供，本组件只渲染 Form.Item。
+ */
+import {
+  Collapse,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Typography,
+} from "antd";
 import type { FormInstance } from "antd";
 import type { ProxyFormData } from "@/types/manager/network/request";
 import type { UpstreamItem } from "@/types/manager/network/response";
-import type { WebServerTarget } from "@/types/manager/network/proxy";
+import type {
+  EngineCapability,
+  WebServerTarget,
+} from "@/types/manager/network/proxy";
 import type { CertificateItem } from "@/types/certificate/response";
 import ProxyDomainField from "./ProxyDomainField";
-import SiteTypeHelp from "@/views/ReverseProxy/SiteTypeHelp";
+import ProxyCommonFields from "./ProxyCommonFields";
 import ProxyUpstreamBinder from "./ProxyUpstreamBinder";
 import ProxyAuthFields from "./ProxyAuthFields";
 import ProxySslFields from "./ProxySslFields";
-import { parseDeployTarget, webServerTargetLabel } from "./ServerMeta";
+import ProxyAdvancedFields from "./ProxyAdvancedFields";
+import type { AdvancedState } from "./advancedState";
+import {
+  DeployTargetTag,
+  engineSyntaxHint,
+  parseDeployTarget,
+  targetExtra,
+  targetWarning,
+} from "./ServerMeta";
 
-/** 网站类型选项 */
-const TYPE_OPTIONS = [
-  { value: "reverse", label: "反向代理" },
-  { value: "static", label: "静态网站" },
-  { value: "sub_site", label: "子网站" },
-  { value: "tcp_udp", label: "TCP/UDP 代理" },
-];
-
-/**
- * 部署服务的可用性提示：后端在提交前会拦下「服务没跑 / 配置目录不可写」
- * （见 internal/service/proxy/site_target_check.go），但站点表单里同时刻能选出
- * 多个目标，「哪个不能用」得当场说清 —— 否则用户填完整个表单才在提交时被拦，
- * 又得回来重选。
- */
-function targetWarning(targets: WebServerTarget[]): string | undefined {
-  const bad = targets.filter((t) => !t.running || !t.writable);
-  if (bad.length === 0) return undefined;
-  // 用带形态/容器名的展示名：宿主机 NGINX 与容器 NGINX 同名，
-  // 只写 display_name 会和上方「可落盘目标」里可用状态矛盾。
-  const names = Array.from(
-    new Set(bad.map((t) => webServerTargetLabel(t))),
-  ).join("、");
-  return `${names} 当前不可用（未运行或配置目录不可写），选中后会被拦截，请先启动服务`;
-}
-
-/** 部署服务下拉的补充说明：编辑态沿用原目标，其余场景提示会即时写盘生效 */
-function targetExtra(
-  targets: WebServerTarget[],
-  isEdit: boolean,
-): string | undefined {
-  if (isEdit) return "编辑时沿用原部署目标";
-  if (targets.length === 0) {
-    return "本机没有已安装的 Web 服务，请先安装 nginx / openresty / caddy";
-  }
-  return undefined;
+/** 部署服务只读展示（单目标强制绑定 / 编辑态锁定；值由 Form.Item 注入） */
+function TargetDisplay({ value }: { value?: string }) {
+  return (
+    <Space size={8}>
+      <DeployTargetTag target={value || ""} />
+      {!value && (
+        <Typography.Text type="secondary">暂无可用服务</Typography.Text>
+      )}
+    </Space>
+  );
 }
 
 interface ProxyFormFieldsProps {
@@ -59,6 +60,11 @@ interface ProxyFormFieldsProps {
   needUpstream: boolean; /** 是否需要绑定上游（必填） */
   targets: WebServerTarget[]; /** 已安装的部署目标服务列表（必填） */
   isEdit: boolean; /** 是否编辑态（编辑时部署目标锁定沿用原值） */
+  showCommon: boolean; /** 是否渲染公共信息（类型/名称/部署服务展示） */
+  capabilities: EngineCapability[]; /** 当前引擎+类型下可用的高级能力 */
+  engine: string; /** 目标引擎（nginx/openresty/caddy） */
+  advanced: AdvancedState; /** 高级配置表单态 */
+  onAdvancedChange: (next: AdvancedState) => void; /** 高级配置更新 */
 }
 
 export default function ProxyFormFields({
@@ -71,52 +77,38 @@ export default function ProxyFormFields({
   needUpstream,
   targets,
   isEdit,
+  showCommon,
+  capabilities,
+  engine,
+  advanced,
+  onAdvancedChange,
 }: ProxyFormFieldsProps) {
   const deployTarget = Form.useWatch("deploy_target", form);
+  const sslEnabled = Form.useWatch("ssl_enabled", form) === "on";
   const targetIsCaddy = parseDeployTarget(deployTarget || "").kind === "caddy";
 
   return (
-    <Form form={form} layout="vertical">
-      <Form.Item
-        label="网站类型"
-        name="type"
-        rules={[{ required: true, message: "请选择网站类型" }]}
-        tooltip={{
-          title: <SiteTypeHelp />,
-          placement: "leftTop",
-        }}
-      >
-        <Radio.Group options={TYPE_OPTIONS} optionType="button" />
-      </Form.Item>
-      <Form.Item
-        label="部署服务"
-        name="deploy_target"
-        rules={[{ required: true, message: "请选择部署目标服务" }]}
-        tooltip={
-          isEdit
-            ? "编辑时不修改部署目标（站点配置写盘位置保持不变）"
-            : "站点配置将立即写入该服务并重载生效"
-        }
-        extra={targetExtra(targets, isEdit)}
-        validateStatus={targetWarning(targets) ? "warning" : undefined}
-        help={targetWarning(targets)}
-      >
-        <Select
-          placeholder="选择配置写入的目标 Web 服务"
-          disabled={isEdit}
-          options={targets.map((t) => ({
-            value: t.key,
-            label: `${webServerTargetLabel(t)}${t.running && t.writable ? "" : "（不可用）"}`,
-          }))}
-        />
-      </Form.Item>
-      <Form.Item
-        label="网站名称"
-        name="name"
-        rules={[{ required: true, message: "请输入网站名称" }]}
-      >
-        <Input placeholder="如：my-web" />
-      </Form.Item>
+    <>
+      {showCommon && (
+        <>
+          <ProxyCommonFields />
+          <Form.Item
+            label="部署服务"
+            name="deploy_target"
+            rules={[
+              {
+                required: true,
+                message: "暂无可用部署服务，请先安装 nginx / openresty / caddy",
+              },
+            ]}
+            extra={targetExtra(targets, isEdit)}
+            validateStatus={targetWarning(targets) ? "warning" : undefined}
+            help={targetWarning(targets)}
+          >
+            <TargetDisplay />
+          </Form.Item>
+        </>
+      )}
       {siteType === "static" && (
         <Form.Item
           label="站点根目录"
@@ -221,19 +213,55 @@ export default function ProxyFormFields({
           targetIsCaddy={targetIsCaddy}
         />
       )}
-      <Form.Item
-        label="高级配置"
-        name="extra_config"
-        tooltip="逐行追加进站点块内：可写 nginx 指令、Caddy 指令或 OpenResty Lua（如 WebSocket 头、缓存、限流、content_by_lua_block 等），保存后随站点配置一起下发"
-      >
-        <Input.TextArea
-          rows={6}
-          className="ssh-mono"
-          placeholder={
-            '# 例：WebSocket 支持（nginx 系）\nproxy_set_header Upgrade $http_upgrade;\nproxy_set_header Connection "upgrade";\n\n# 例：OpenResty Lua\n# header_filter_by_lua_block { ngx.header["X-Powered"] = "gopanel" }'
-          }
-        />
-      </Form.Item>
+      {siteType !== "tcp_udp" && (
+        <>
+          <Typography.Text strong style={{ display: "block", marginBottom: 8 }}>
+            高级功能
+          </Typography.Text>
+          {capabilities.length > 0 ? (
+            <ProxyAdvancedFields
+              capabilities={capabilities}
+              value={advanced}
+              onChange={onAdvancedChange}
+              engine={engine}
+              siteType={siteType}
+              sslEnabled={sslEnabled}
+            />
+          ) : (
+            <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+              当前部署服务与站点类型暂无可配置的高级功能（Caddy
+              子网站与父站点共享配置块），如需定制请使用下方专家模式。
+            </Typography.Paragraph>
+          )}
+        </>
+      )}
+      <Collapse
+        size="small"
+        style={{ marginBottom: 16 }}
+        items={[
+          {
+            key: "expert",
+            label: "专家模式（自定义配置片段）",
+            children: (
+              <Form.Item
+                name="extra_config"
+                style={{ marginBottom: 0 }}
+                tooltip={`逐行追加进站点块内，保存后随站点配置一起下发。${engineSyntaxHint(parseDeployTarget(deployTarget || "").kind)}`}
+              >
+                <Input.TextArea
+                  rows={6}
+                  className="ssh-mono"
+                  placeholder={
+                    targetIsCaddy
+                      ? "# 例：Caddy 响应头\nheader X-Powered-By gopanel"
+                      : '# 例：nginx 缓存\nlocation ~* \\.(js|css)$ {\n  expires 7d;\n}\n\n# 例：OpenResty Lua\n# header_filter_by_lua_block { ngx.header["X-Powered"] = "gopanel" }'
+                  }
+                />
+              </Form.Item>
+            ),
+          },
+        ]}
+      />
       {siteType !== "tcp_udp" && <ProxyAuthFields form={form} />}
       <Form.Item label="状态" name="status">
         <Select
@@ -259,6 +287,6 @@ export default function ProxyFormFields({
           />
         </Form.Item>
       )}
-    </Form>
+    </>
   );
 }

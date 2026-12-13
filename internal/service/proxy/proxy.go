@@ -5,7 +5,6 @@
 package proxy
 
 import (
-	"fmt"
 	"strings"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
@@ -96,22 +95,6 @@ func defaultTargetKey() string {
 	return firstInstalled
 }
 
-// siteApplyFailed 把落盘失败转成带业务码的阶段化错误：用户只看到「哪个目标、
-// 哪个阶段失败」，底层引擎原文仍挂在错误链上，由 handler 按 request_id 写日志。
-func siteApplyFailed(message, targetKey string, err error) error {
-	summary := strings.TrimSpace(err.Error())
-	if idx := strings.Index(summary, `: `); idx > 0 {
-		summary = summary[:idx]
-	}
-	summary = strings.ReplaceAll(summary, "\n", ` `)
-	runes := []rune(summary)
-	if len(runes) > 120 {
-		summary = string(runes[:120]) + `…`
-	}
-	return berrors.Wrap(berrors.CodeSiteApplyFailed,
-		fmt.Sprintf(`%s（目标 %s）：%s`, message, targetKey, summary), err)
-}
-
 // checkSitePrerequisites 落库前的目标与站点资源前置校验，保证建站阶段失败时
 // 数据库和磁盘都不会留下半成品。
 func (s *Service) checkSitePrerequisites(m *proxydata.ReverseProxy, targetKey string) error {
@@ -124,6 +107,9 @@ func (s *Service) checkSitePrerequisites(m *proxydata.ReverseProxy, targetKey st
 		}
 	}
 	if err := checkSslAuto(m, targetKey); err != nil {
+		return err
+	}
+	if err := checkSslCertRequired(m, targetKey); err != nil {
 		return err
 	}
 	if err := checkLayer4Support(m, targetKey); err != nil {
@@ -166,6 +152,9 @@ func (s *Service) Create(m *proxydata.ReverseProxy) error {
 	targetKey := strings.TrimSpace(m.DeployTarget)
 	if strings.Compare(targetKey, ``) == 0 {
 		targetKey = defaultTargetKey()
+	}
+	if err := validateAdvancedForTarget(m, targetKey); err != nil {
+		return err
 	}
 	// 落盘目标的前置校验放在落库之前：目标不可用时，建站记录不该先生成再回滚
 	// （回滚一出错就留下一个永远写不出配置的草稿）。测试环境（diskApply=false）
@@ -228,6 +217,9 @@ func (s *Service) Update(uuid string, m *proxydata.ReverseProxy) error {
 	}
 	if strings.Compare(targetKey, ``) == 0 {
 		targetKey = defaultTargetKey()
+	}
+	if err := validateAdvancedForTarget(m, targetKey); err != nil {
+		return err
 	}
 	// 目标不可用时先拦下再落库：编辑保存后才失败，用户改的东西就白填了。
 	// 判据与建站同源（checkSiteTarget），提示口径不会出现第二种。

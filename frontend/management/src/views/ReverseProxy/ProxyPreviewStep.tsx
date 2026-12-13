@@ -1,51 +1,47 @@
-/** 配置预览步骤（自 ProxyForm.tsx 拆分）：NGINX/Caddy 切换、加载、下载 */
+/** 配置预览步骤（自 ProxyForm.tsx 拆分）：锁定部署目标引擎渲染、加载、下载 */
 import { useEffect, useState } from "react";
-import { Button, message, Segmented } from "antd";
+import { Button, Space, Tag, Typography, message } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import { previewProxyConfig } from "@/api/proxy";
 import type { ProxyFormData } from "@/types/manager/network/request";
-import type { WebServerTarget } from "@/types/manager/network/proxy";
 import { reportError } from "@/utils/error";
+import { parseDeployTarget, serverMeta } from "./ServerMeta";
 
 interface Props {
   formValuesRef: React.MutableRefObject<ProxyFormData | null>; /** 表单值 ref（必填） */
-  defaultType: string; /** 默认服务类型（必填） */
-  targets: WebServerTarget[]; /** 已安装的部署目标（用于对齐实际渲染引擎） */
+  defaultType: string; /** 默认服务类型（无部署目标时的回退，必填） */
 }
 
-/** nginx / openresty 共用 nginx 格式，其余按 caddy 处理 */
-function kindOfTarget(target?: WebServerTarget): string {
-  if (!target) return "";
-  return target.kind === "caddy" ? "caddy" : "nginx";
+/** 预览引擎：以表单所选部署目标为准（nginx/openresty 共用 nginx 格式） */
+function previewKind(targetKey: string, defaultType: string): string {
+  const kind = parseDeployTarget(targetKey).kind;
+  if (kind === "caddy") return "caddy";
+  if (kind) return "nginx";
+  return defaultType === "caddy" ? "caddy" : "nginx";
 }
 
 export default function ProxyPreviewStep({
   formValuesRef,
   defaultType,
-  targets,
 }: Props) {
-  const deployTarget = targets.find(
-    (t) => t.key === formValuesRef.current?.deploy_target,
-  );
-  const targetKind = kindOfTarget(deployTarget);
-  const [previewType, setPreviewType] = useState(
-    targetKind || (defaultType === "caddy" ? "caddy" : "nginx"),
-  );
+  const values = formValuesRef.current;
+  const kind = previewKind(values?.deploy_target || "", defaultType);
+  const meta = serverMeta[kind] || { label: kind, color: "default" };
   const [preview, setPreview] = useState<{
     content: string;
     filename: string;
   } | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
 
-  const loadPreview = async (type: string) => {
-    const values = formValuesRef.current;
-    if (!values) return;
+  const loadPreview = async () => {
+    const vals = formValuesRef.current;
+    if (!vals) return;
     setPreviewLoading(true);
     try {
       const res = await previewProxyConfig(
-        { ...values },
-        type,
-        values.deploy_target,
+        { ...vals },
+        previewKind(vals.deploy_target || "", defaultType),
+        vals.deploy_target,
       );
       setPreview({ content: res.content || "", filename: res.filename || "" });
     } catch (err) {
@@ -55,17 +51,10 @@ export default function ProxyPreviewStep({
     }
   };
 
-  const handleTypeChange = (value: string | number) => {
-    const kind = String(value);
-    setPreviewType(kind);
-    loadPreview(kind);
-  };
-
-  // 进入预览步骤立刻渲染一次：只在切换 Tab 时加载会让默认 Tab 恒显示
-  // 「暂无配置内容」，用户必须先点一次分段控件才看得到配置。
+  // 进入预览步骤立刻按真实目标渲染一次
   useEffect(() => {
-    void loadPreview(previewType);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅挂载时按默认类型加载一次
+    void loadPreview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅挂载时按部署目标加载一次
   }, []);
 
   const handleDownload = () => {
@@ -91,15 +80,12 @@ export default function ProxyPreviewStep({
           marginBottom: 12,
         }}
       >
-        <Segmented
-          value={previewType}
-          onChange={handleTypeChange}
-          options={[
-            { label: "NGINX", value: "nginx" },
-            { label: "OpenResty", value: "openresty" },
-            { label: "Caddy", value: "caddy" },
-          ]}
-        />
+        <Space size={8}>
+          <Tag color={meta.color}>{meta.label}</Tag>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            按部署目标渲染，与实际写盘一致
+          </Typography.Text>
+        </Space>
         <Button
           icon={<DownloadOutlined />}
           onClick={handleDownload}
@@ -108,11 +94,6 @@ export default function ProxyPreviewStep({
           下载配置
         </Button>
       </div>
-      {targetKind && targetKind !== previewType && (
-        <div style={{ marginBottom: 12, color: "#d46b08" }}>
-          当前仅按格式预览，实际部署以所选目标为准
-        </div>
-      )}
       <pre
         style={{
           margin: 0,

@@ -66,6 +66,8 @@ export interface ProxyFormData {
   proxy_target?: string;
   /** 高级配置：追加进站点块的配置片段（nginx 指令 / caddy 指令 / OpenResty Lua） */
   extra_config?: string;
+  /** 结构化高级配置 JSON（能力键 → 参数对象；空串表示未配置，后端按引擎校验） */
+  advanced_config?: string;
   /** 授权访问开关（on/off） */
   auth_enabled?: string;
   /** 授权访问认证提示语 */

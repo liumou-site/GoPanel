@@ -3,6 +3,7 @@
 import { request } from "@/api/client";
 import type { ProxyFormData } from "@/types/manager/network/request";
 import type {
+  ProxyCapabilitiesResult,
   ProxyConfigPreview,
   ProxyDetailResult,
   ProxyItem,
@@ -139,6 +140,15 @@ export function getProxyTargets() {
   return request<WebServerTarget[]>({
     url: "/proxy/targets",
     method: "GET",
+  });
+}
+
+/** 按部署目标引擎 + 站点类型获取可用高级能力清单（不支持的能力不下发，前端隐藏） */
+export function getProxyCapabilities(deployTarget: string, type: string) {
+  return request<ProxyCapabilitiesResult>({
+    url: "/proxy/capabilities",
+    method: "GET",
+    params: { deploy_target: deployTarget, type },
   });
 }
 

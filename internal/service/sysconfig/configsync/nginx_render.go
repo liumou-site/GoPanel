@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webengine"
 
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 )
@@ -23,8 +24,15 @@ func isNginxKind(kind string) bool {
 // renderNginxReverseSite 渲染反向代理 / 子网站的 nginx 配置（upstream + server 块，
 // location 内联——通用格式）。dials 为空时回退本机端口监听，保证配置结构完整。
 func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, error) {
+	adv, err := webengine.Parse(proxy.AdvancedConfig)
+	if err != nil {
+		return ``, err
+	}
+	sfx := webengine.Suffix(proxy.Uuid, proxy.Name)
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
+	sb.WriteString(nginxWSMap(sfx))
+	sb.WriteString(nginxAdvancedTop(adv, sfx))
 
 	port := proxy.ListenPort
 	if port <= 0 {
@@ -57,6 +65,7 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	} else {
 		sb.WriteString("\tserver_name _;\n")
 	}
+	sb.WriteString(nginxAdvancedServer(adv, sfx, ssl, proxy.Type))
 	loc := safeConfigValue(strings.TrimSpace(proxy.Path))
 	if strings.Compare(loc, ``) == 0 {
 		loc = `/`
@@ -66,6 +75,8 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	sb.WriteString("\t\tproxy_set_header Host $host;\n")
 	sb.WriteString("\t\tproxy_set_header X-Real-IP $remote_addr;\n")
 	sb.WriteString("\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n")
+	sb.WriteString(nginxWSLocationLines(sfx))
+	sb.WriteString(nginxAdvancedLocation(adv))
 	sb.WriteString("\t}\n")
 	sslLines, err := renderNginxSSLLines(proxy, ssl, target)
 	if err != nil {
@@ -76,6 +87,7 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
 	sb.WriteString(s.renderWafServerLines(proxy.Uuid, "\t"))
 	sb.WriteString("}\n")
+	sb.WriteString(nginxHTTPSRedirectServer(proxy, adv, ssl))
 	return sb.String(), nil
 }
 
@@ -137,8 +149,14 @@ func safeConfigValue(v string) string {
 // renderNginxStaticSite 渲染静态网站的 nginx server 块（root + index）。
 // docker 目标的 root 写容器内逻辑路径，与 Caddy 静态站保持同口径。
 func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy, target RenderTarget) (string, error) {
+	adv, err := webengine.Parse(proxy.AdvancedConfig)
+	if err != nil {
+		return ``, err
+	}
+	sfx := webengine.Suffix(proxy.Uuid, proxy.Name)
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
+	sb.WriteString(nginxAdvancedTop(adv, sfx))
 
 	port := proxy.ListenPort
 	if port <= 0 {
@@ -177,6 +195,7 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 			fmt.Fprintf(&sb, "\tindex %s;\n", strings.Join(ordered, ` `))
 		}
 	}
+	sb.WriteString(nginxAdvancedServer(adv, sfx, ssl, proxy.Type))
 	sslLines, err := renderNginxSSLLines(proxy, ssl, target)
 	if err != nil {
 		return ``, err
@@ -186,6 +205,7 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
 	sb.WriteString(s.renderWafServerLines(proxy.Uuid, "\t"))
 	sb.WriteString("}\n")
+	sb.WriteString(nginxHTTPSRedirectServer(proxy, adv, ssl))
 	return sb.String(), nil
 }
 

@@ -13,14 +13,21 @@ import (
 	"strings"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webengine"
 )
 
 // renderNginxPanelMain 渲染 1Panel 布局的主文件（conf.d 内 server 块）。
 // 反代规则不内联 location，经 include 引入站点片段目录；多后端时 upstream
 // 组仍需定义在 http 上下文（主文件内），供片段 proxy_pass 引用。
 func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, error) {
+	adv, err := webengine.Parse(proxy.AdvancedConfig)
+	if err != nil {
+		return ``, err
+	}
+	sfx := webengine.Suffix(proxy.Uuid, proxy.Name)
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
+	sb.WriteString(nginxAdvancedTop(adv, sfx))
 
 	port := proxy.ListenPort
 	if port <= 0 {
@@ -53,6 +60,7 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 	} else {
 		sb.WriteString("\tserver_name _;\n")
 	}
+	sb.WriteString(nginxAdvancedServer(adv, sfx, ssl, proxy.Type))
 	sslLines, err := renderNginxSSLLines(proxy, ssl, target)
 	if err != nil {
 		return ``, err
@@ -67,6 +75,7 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 	include := path.Join(target.SitesRoot(), panelSiteName(proxy), `proxy`, safeFileName(proxy.Name)+`.conf`)
 	fmt.Fprintf(&sb, "\tinclude %s;\n", quoteNginxToken(include))
 	sb.WriteString("}\n")
+	sb.WriteString(nginxHTTPSRedirectServer(proxy, adv, ssl))
 	return sb.String(), nil
 }
 
@@ -74,6 +83,8 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 // location 块 + 1Panel 标准代理头（Host / 真实 IP / WebSocket 升级 / 协议端口透传）。
 // 单后端直接 proxy_pass，多后端引用主文件内的 upstream 组。
 func renderNginxPanelSnippet(proxy *proxydata.ReverseProxy, dials []string) string {
+	// 解析失败按未配置处理（落库前已经 webengine.Validate 校验，此处仅兼容存量脏数据）
+	adv, _ := webengine.Parse(proxy.AdvancedConfig)
 	pass := nginxPanelProxyPass(proxy, dials)
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
@@ -90,6 +101,7 @@ func renderNginxPanelSnippet(proxy *proxydata.ReverseProxy, dials []string) stri
 	sb.WriteString("\tproxy_http_version 1.1;\n")
 	sb.WriteString("\tproxy_ssl_server_name off;\n")
 	sb.WriteString("\tproxy_ssl_name $proxy_host;\n")
+	sb.WriteString(strings.ReplaceAll(nginxAdvancedLocation(adv), "\t\t", "\t"))
 	sb.WriteString("}\n")
 	return sb.String()
 }

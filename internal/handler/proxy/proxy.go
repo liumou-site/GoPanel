@@ -34,6 +34,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`/server-status`, h.ServerStatus)
 	g.POST(`/server-default`, h.SetServerDefault)
 	g.GET(`/targets`, h.Targets)
+	g.GET(`/capabilities`, h.Capabilities)
 	g.POST(`/scan`, h.Scan)
 	g.GET(``, h.Index)
 	g.POST(`/preview`, h.Preview)

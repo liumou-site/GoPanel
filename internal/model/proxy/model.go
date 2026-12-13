@@ -46,7 +46,8 @@ type ReverseProxy struct {
 	ParentUuid string `gorm:"column:parent_uuid;size:36;index" json:"parent_uuid" xml:"parent_uuid"` // 父站点 UUID（预留关联，当前按域名+路径渲染）
 
 	// ---- 高级配置 ----
-	ExtraConfig string `gorm:"column:extra_config;type:text" json:"extra_config" xml:"extra_config"` // 高级配置片段：逐行追加进站点块（nginx 系为 server/stream 块内指令，caddy 为站点块内指令），可用于 WebSocket 头、缓存、限流、OpenResty Lua 等
+	ExtraConfig    string `gorm:"column:extra_config;type:text" json:"extra_config" xml:"extra_config"`          // 高级配置片段（专家模式）：逐行追加进站点块（nginx 系为 server/stream 块内指令，caddy 为站点块内指令），可用于缓存、限流、OpenResty Lua 等
+	AdvancedConfig string `gorm:"column:advanced_config;type:text" json:"advanced_config" xml:"advanced_config"` // 结构化高级配置（JSON，能力键→参数，见 webengine 注册表）：按引擎能力渲染，渲染顺序在 ExtraConfig 之前
 
 	// ---- 站点配置落盘（部署目标记录，Apply 动作写入）----
 	ConfFile     string `gorm:"column:conf_file;size:500" json:"conf_file" xml:"conf_file"`             // 最近一次落盘的配置文件（宿主机绝对路径，空=未落盘）
