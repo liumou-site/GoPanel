@@ -9,6 +9,8 @@ export interface UpstreamItem {
   name: string;
   /** 下行数据：协议 */
   protocol: string;
+  /** 下行数据：负载均衡策略（round_robin/ip_hash/least_conn/random） */
+  load_balance: string;
   /** 下行数据：默认权重 */
   weight: number;
   /** 下行数据：最大失败次数 */

@@ -16,23 +16,24 @@ type NodeBindInput struct {
 
 // SaveInput 上游新增/编辑入参（节点绑定数组随上游一并提交）。
 type SaveInput struct {
-	Name        string          `json:"name"`         // 上游组名称
-	Protocol    string          `json:"protocol"`     // 后端协议（http/https/grpc/tcp）
-	Weight      int             `json:"weight"`       // 默认权重（新建绑定的初始权重）
-	MaxFails    int             `json:"max_fails"`    // 最大失败次数
-	FailTimeout int             `json:"fail_timeout"` // 失败超时时间（秒）
-	HealthCheck enum.Switch     `json:"health_check"` // 是否启用健康检查
-	HealthPath  string          `json:"health_path"`  // 健康检查路径
-	Status      enum.Status     `json:"status"`       // 状态
-	Remark      string          `json:"remark"`       // 备注
-	AppIdent    string          `json:"app_ident"`    // 来源应用标识（商店应用端口自动创建时写入；空=手工创建）
-	Bindings    []NodeBindInput `json:"bindings"`     // 绑定的后端节点（权重/备用在绑定上配置）
+	Name        string           `json:"name"`         // 上游组名称
+	Protocol    string           `json:"protocol"`     // 后端协议（http/https/grpc/tcp）
+	LoadBalance enum.LoadBalance `json:"load_balance"` // 负载均衡策略（round_robin/ip_hash/least_conn/random）
+	Weight      int              `json:"weight"`       // 默认权重（新建绑定的初始权重）
+	MaxFails    int              `json:"max_fails"`    // 最大失败次数
+	FailTimeout int              `json:"fail_timeout"` // 失败超时时间（秒）
+	HealthCheck enum.Switch      `json:"health_check"` // 是否启用健康检查
+	HealthPath  string           `json:"health_path"`  // 健康检查路径
+	Status      enum.Status      `json:"status"`       // 状态
+	Remark      string           `json:"remark"`       // 备注
+	AppIdent    string           `json:"app_ident"`    // 来源应用标识（商店应用端口自动创建时写入；空=手工创建）
+	Bindings    []NodeBindInput  `json:"bindings"`     // 绑定的后端节点（权重/备用在绑定上配置）
 }
 
 // ToUpstream 转换为落库实体（实体的默认值规范化在 service 侧调用）。
 func (in *SaveInput) ToUpstream() *Upstream {
 	return &Upstream{
-		Name: in.Name, Protocol: in.Protocol, Weight: in.Weight,
+		Name: in.Name, Protocol: in.Protocol, LoadBalance: in.LoadBalance, Weight: in.Weight,
 		MaxFails: in.MaxFails, FailTimeout: in.FailTimeout,
 		HealthCheck: in.HealthCheck, HealthPath: in.HealthPath,
 		Status: in.Status, Remark: in.Remark, AppIdent: in.AppIdent,

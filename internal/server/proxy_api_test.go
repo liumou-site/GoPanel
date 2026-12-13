@@ -50,6 +50,17 @@ func TestProxyAPI(t *testing.T) {
 
 	cookie := proxyLogin(t, s.Engine)
 
+	// 未绑定上游的反向代理必须被拒绝（负载均衡与节点职责已归上游组）
+	{
+		body, _ := json.Marshal(map[string]any{
+			"name": "px-no-upstream", "domain": "no-upstream.example.com", "listen_port": 8082,
+		})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/proxy", cookie: cookie, body: body})
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "SITE.UPSTREAM.REQUIRED") {
+			t.Fatalf("未绑定上游应 400 SITE.UPSTREAM.REQUIRED，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+	}
+
 	// 建后端节点资源 + 上游（绑定该节点，用于验证 dial 汇总）
 	var upID string
 	{
@@ -108,6 +119,7 @@ func TestProxyAPI(t *testing.T) {
 	{
 		body, _ := json.Marshal(map[string]any{
 			"name": "px2", "domain": "a.example.com", "listen_port": 8080,
+			"upstream_uuid": upID,
 		})
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/proxy", cookie: cookie, body: body})
 		if rec.Code != http.StatusBadRequest {
@@ -119,6 +131,7 @@ func TestProxyAPI(t *testing.T) {
 	{
 		body, _ := json.Marshal(map[string]any{
 			"name": "px1", "domain": "b.example.com", "listen_port": 8081,
+			"upstream_uuid": upID,
 		})
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/proxy", cookie: cookie, body: body})
 		if rec.Code != http.StatusBadRequest {

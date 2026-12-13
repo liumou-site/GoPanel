@@ -11,6 +11,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
 	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // applyAccessGuards 注入终端白名单、文件管理边界与路径围栏（config.Load 之后调用一次）。
@@ -43,12 +45,16 @@ func applyAccessGuards(cfg *config.Config) error {
 		GuacdAddr:       cfg.Desktop.GuacdAddr,
 		ConfigFile:      effectiveConfigFile(cfg),
 	})
-	// 文件管理缺省边界 = 面板工作目录（见 service/file/root.go），
+	// 文件管理缺省边界 = 安装目录下的 data/store（见 service/file/root.go），
 	// 这里只注入配置文件显式指定的根目录
+	storeRoot := filepath.Join(util.PanelWorkDir(), `data`, `store`)
+	if err := os.MkdirAll(storeRoot, 0o750); err != nil {
+		return fmt.Errorf(`创建应用商店目录 %s 失败: %w`, storeRoot, err)
+	}
 	filesvc.Configure(cfg.FileManager.Root)
 	// 商店应用安装持久化目录为强制白名单：无论主根如何收窄（如指向系统级
 	// 中间件配置目录），应用市场「跳转文件管理」始终可达，无需显式配置
-	filesvc.SetExtraRoots(filepath.Join(`data`, `store`))
+	filesvc.SetExtraRoots(storeRoot)
 	filesvc.ProtectFile(protectedConfigFile(cfg))
 	return nil
 }

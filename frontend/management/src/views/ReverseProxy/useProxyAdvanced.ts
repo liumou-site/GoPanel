@@ -52,16 +52,33 @@ export function useProxyAdvanced({
     setAdvState(parsed);
   };
 
-  // 能力清单随引擎（部署目标）与站点类型变化重新拉取，并合并/清理表单态
+  // 能力清单随引擎（部署目标）与站点类型变化重新拉取，并合并/清理表单态。
+  // 部署目标尚未解析时不请求：后端对空目标按历史默认 caddy 处理，提前请求
+  // 会让表单短暂显示 Caddy 专属能力，切到 OpenResty 后还可能残留旧清单。
   useEffect(() => {
     if (!open) return;
+    const targetKind = parseDeployTarget(deployTarget || "").kind;
+    if (!targetKind) {
+      setCaps({ engine: "", capabilities: [] });
+      return;
+    }
     let cancelled = false;
     getProxyCapabilities(deployTarget || "", siteType)
       .then((res) => {
         if (cancelled) return;
+        // 后端已按引擎过滤，这里再按当前目标/类型兜底过滤一次：
+        // 任何情况下都不能把别的引擎专属能力渲染到当前部署服务下。
+        const effective = {
+          engine: targetKind,
+          capabilities: res.capabilities.filter(
+            (c) =>
+              (c.engines || []).includes(targetKind) &&
+              (c.site_types || []).includes(siteType),
+          ),
+        };
         const dropped = droppedActiveCaps(
           advStateRef.current,
-          res.capabilities,
+          effective.capabilities,
         );
         if (dropped.length) {
           const labels = dropped.map(
@@ -72,8 +89,8 @@ export function useProxyAdvanced({
             `已清除当前服务/类型不支持的高级配置：${labels.join("、")}`,
           );
         }
-        setCaps(res);
-        setAdvState((prev) => mergeAdvanced(prev, res.capabilities));
+        setCaps(effective);
+        setAdvState((prev) => mergeAdvanced(prev, effective.capabilities));
       })
       .catch(() => {
         if (!cancelled) setCaps({ engine: "", capabilities: [] });

@@ -16,9 +16,20 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
-// checkUpstreamRef 校验绑定的上游组存在（空表示未绑定，转发回退本机端口）。
+// upstreamRequired 判断站点类型是否必须绑定上游组。
+// 只有反向代理与子网站需要上游；静态网站走文件根目录，四层代理走独立转发目标。
+func upstreamRequired(t proxydata.SiteType) bool {
+	return t == proxydata.SiteTypeReverse || t == proxydata.SiteTypeSub
+}
+
+// checkUpstreamRef 校验上游绑定：反向代理/子网站必须绑定上游组，
+// 且上游组至少有一个启用节点；静态网站与四层代理不使用上游。
 func (s *Service) checkUpstreamRef(m *proxydata.ReverseProxy) error {
+	needUpstream := upstreamRequired(m.Type)
 	if strings.Compare(m.UpstreamUuid, ``) == 0 {
+		if needUpstream {
+			return berrors.New(berrors.CodeSiteUpstreamRequired, berrors.CodeSiteUpstreamRequired.Describe())
+		}
 		return nil
 	}
 	rows, _, err := s.up.List(&upstreamdata.QueryRequest{Uuids: []string{m.UpstreamUuid}, Size: -1})
@@ -27,6 +38,16 @@ func (s *Service) checkUpstreamRef(m *proxydata.ReverseProxy) error {
 	}
 	if len(rows) == 0 {
 		return berrors.ErrUpstreamNotFound
+	}
+	if !needUpstream {
+		return nil
+	}
+	details, err := s.upsvc.DialDetails([]string{m.UpstreamUuid})
+	if err != nil {
+		return err
+	}
+	if detail := details[m.UpstreamUuid]; detail == nil || len(detail.Dials) == 0 {
+		return berrors.New(berrors.CodeSiteUpstreamNoNodes, berrors.CodeSiteUpstreamNoNodes.Describe())
 	}
 	return nil
 }

@@ -87,7 +87,7 @@ func TestUpstreamAPI(t *testing.T) {
 	}
 
 	// 创建上游（绑定两个节点）
-	createBody := []byte(fmt.Sprintf(`{"name":"demo","protocol":"http","bindings":[{"node_uuid":"%s","weight":1},{"node_uuid":"%s","weight":2}]}`, nodeA, nodeB))
+	createBody := []byte(fmt.Sprintf(`{"name":"demo","protocol":"http","load_balance":"ip_hash","bindings":[{"node_uuid":"%s","weight":1},{"node_uuid":"%s","weight":2}]}`, nodeA, nodeB))
 	rec := do(http.MethodPost, "/api/upstream", createBody)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("创建上游应 200，实际 %d: %s", rec.Code, rec.Body.String())
@@ -120,6 +120,9 @@ func TestUpstreamAPI(t *testing.T) {
 	}
 	if nc := list.Data.List[0]["node_count"]; strings.Compare(fmt.Sprint(nc), "2") != 0 {
 		t.Fatalf("node_count 应为 2，实际 %v", nc)
+	}
+	if lb := list.Data.List[0]["load_balance"]; strings.Compare(fmt.Sprint(lb), "ip_hash") != 0 {
+		t.Fatalf("load_balance 应为 ip_hash，实际 %v", lb)
 	}
 
 	// 详情（含绑定节点视图）

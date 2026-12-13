@@ -22,7 +22,7 @@ func isNginxKind(kind string) bool {
 }
 
 // renderNginxReverseSite 渲染反向代理 / 子网站的 nginx 配置（upstream + server 块，
-// location 内联——通用格式）。dials 为空时回退本机端口监听，保证配置结构完整。
+// location 内联——通用格式）。仅历史未绑定上游的站点在 dials 为空时回退本机端口。
 func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, error) {
 	adv, err := webengine.Parse(proxy.AdvancedConfig)
 	if err != nil {

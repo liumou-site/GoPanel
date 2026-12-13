@@ -6,33 +6,19 @@
  * 一并渲染公共信息与只读的部署服务展示（目标强制绑定/锁定）。
  * Form 外壳由父组件 ProxyForm 提供，本组件只渲染 Form.Item。
  */
-import {
-  Collapse,
-  Form,
-  Input,
-  InputNumber,
-  Select,
-  Space,
-  Typography,
-} from "antd";
+import { Form, Input, InputNumber, Select, Space, Typography } from "antd";
 import type { FormInstance } from "antd";
 import type { ProxyFormData } from "@/types/manager/network/request";
 import type { UpstreamItem } from "@/types/manager/network/response";
-import type {
-  EngineCapability,
-  WebServerTarget,
-} from "@/types/manager/network/proxy";
+import type { WebServerTarget } from "@/types/manager/network/proxy";
 import type { CertificateItem } from "@/types/certificate/response";
 import ProxyDomainField from "./ProxyDomainField";
 import ProxyCommonFields from "./ProxyCommonFields";
 import ProxyUpstreamBinder from "./ProxyUpstreamBinder";
 import ProxyAuthFields from "./ProxyAuthFields";
 import ProxySslFields from "./ProxySslFields";
-import ProxyAdvancedFields from "./ProxyAdvancedFields";
-import type { AdvancedState } from "./advancedState";
 import {
   DeployTargetTag,
-  engineSyntaxHint,
   parseDeployTarget,
   targetExtra,
   targetWarning,
@@ -61,10 +47,6 @@ interface ProxyFormFieldsProps {
   targets: WebServerTarget[]; /** 已安装的部署目标服务列表（必填） */
   isEdit: boolean; /** 是否编辑态（编辑时部署目标锁定沿用原值） */
   showCommon: boolean; /** 是否渲染公共信息（类型/名称/部署服务展示） */
-  capabilities: EngineCapability[]; /** 当前引擎+类型下可用的高级能力 */
-  engine: string; /** 目标引擎（nginx/openresty/caddy） */
-  advanced: AdvancedState; /** 高级配置表单态 */
-  onAdvancedChange: (next: AdvancedState) => void; /** 高级配置更新 */
 }
 
 export default function ProxyFormFields({
@@ -78,13 +60,8 @@ export default function ProxyFormFields({
   targets,
   isEdit,
   showCommon,
-  capabilities,
-  engine,
-  advanced,
-  onAdvancedChange,
 }: ProxyFormFieldsProps) {
   const deployTarget = Form.useWatch("deploy_target", form);
-  const sslEnabled = Form.useWatch("ssl_enabled", form) === "on";
   const targetIsCaddy = parseDeployTarget(deployTarget || "").kind === "caddy";
 
   return (
@@ -182,23 +159,6 @@ export default function ProxyFormFields({
               placeholder={siteType === "sub_site" ? "如 /blog" : "默认 /"}
             />
           </Form.Item>
-          <Form.Item label="协议" name="protocol" style={{ flex: 1 }}>
-            <Select
-              options={[
-                { value: "http", label: "HTTP" },
-                { value: "https", label: "HTTPS" },
-              ]}
-            />
-          </Form.Item>
-          <Form.Item label="负载均衡" name="load_balance" style={{ flex: 1 }}>
-            <Select
-              options={[
-                { value: "round_robin", label: "轮询" },
-                { value: "ip_hash", label: "IP哈希" },
-                { value: "least_conn", label: "最少连接" },
-              ]}
-            />
-          </Form.Item>
         </div>
       )}
       {siteType === "static" && (
@@ -213,55 +173,6 @@ export default function ProxyFormFields({
           targetIsCaddy={targetIsCaddy}
         />
       )}
-      {siteType !== "tcp_udp" && (
-        <>
-          <Typography.Text strong style={{ display: "block", marginBottom: 8 }}>
-            高级功能
-          </Typography.Text>
-          {capabilities.length > 0 ? (
-            <ProxyAdvancedFields
-              capabilities={capabilities}
-              value={advanced}
-              onChange={onAdvancedChange}
-              engine={engine}
-              siteType={siteType}
-              sslEnabled={sslEnabled}
-            />
-          ) : (
-            <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
-              当前部署服务与站点类型暂无可配置的高级功能（Caddy
-              子网站与父站点共享配置块），如需定制请使用下方专家模式。
-            </Typography.Paragraph>
-          )}
-        </>
-      )}
-      <Collapse
-        size="small"
-        style={{ marginBottom: 16 }}
-        items={[
-          {
-            key: "expert",
-            label: "专家模式（自定义配置片段）",
-            children: (
-              <Form.Item
-                name="extra_config"
-                style={{ marginBottom: 0 }}
-                tooltip={`逐行追加进站点块内，保存后随站点配置一起下发。${engineSyntaxHint(parseDeployTarget(deployTarget || "").kind)}`}
-              >
-                <Input.TextArea
-                  rows={6}
-                  className="ssh-mono"
-                  placeholder={
-                    targetIsCaddy
-                      ? "# 例：Caddy 响应头\nheader X-Powered-By gopanel"
-                      : '# 例：nginx 缓存\nlocation ~* \\.(js|css)$ {\n  expires 7d;\n}\n\n# 例：OpenResty Lua\n# header_filter_by_lua_block { ngx.header["X-Powered"] = "gopanel" }'
-                  }
-                />
-              </Form.Item>
-            ),
-          },
-        ]}
-      />
       {siteType !== "tcp_udp" && <ProxyAuthFields form={form} />}
       <Form.Item label="状态" name="status">
         <Select
@@ -276,10 +187,18 @@ export default function ProxyFormFields({
       </Form.Item>
       {needUpstream && (
         <Form.Item
-          label="上游绑定"
+          label="上游组"
           name="upstream_uuid"
           preserve={false}
-          tooltip="一个网站只绑定一个上游组（与 nginx proxy_pass 单目标语义一致）；多后端节点与权重在「上游管理」的组内节点绑定中配置"
+          rules={[
+            {
+              required: true,
+              message:
+                "反向代理必须选择一个上游组；请先到「上游管理」创建上游并绑定后端节点",
+            },
+          ]}
+          tooltip="网站只选择上游组；后端节点、权重与负载均衡策略统一在上游组内管理"
+          extra="未选择上游组时无法保存：后端节点与负载均衡策略都在上游组内配置"
         >
           <ProxyUpstreamBinder
             upstreamList={upstreamList}

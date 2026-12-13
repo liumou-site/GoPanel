@@ -187,10 +187,10 @@ func ParentPath(sub string) string {
 
 // SafeJoin 把相对子路径拼到 root 之下，越界（../ 逃逸）时返回错误。
 //
-// root 为「文件管理根目录」：默认即整个文件系统根（/），面板因此可以
-// 访问任意目录，无需任何额外配置；如需收窄可经
-// GOPANEL_FILE_MANAGER_ROOT 指定。根目录在归一化时绝不会被置空：
-// "/" 仍是 "/"，Windows 盘符根 "C:/" 仍可正常拼接。
+// root 为「文件管理根目录」：默认是安装目录下的 data/store（应用商店安装
+// 持久化目录），不再默认暴露面板配置、证书、数据库等运行期数据；如需查看
+// 其他目录可经 GOPANEL_FILE_MANAGER_ROOT 或 [filemanager] root 指定。根目录
+// 在归一化时绝不会被置空："/" 仍是 "/"，Windows 盘符根 "C:/" 仍可正常拼接。
 //
 // 使用 POSIX path 语义处理再交给 filepath，保证容器（Linux）与
 // 开发机（可能为 Windows）行为一致。

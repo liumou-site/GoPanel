@@ -80,6 +80,10 @@ const (
 	CodeSiteRootNotMounted ErrorCode = `SITE.ROOT.NOT_MOUNTED`
 	// CodeSiteCertNotMounted 引用证书的文件目录未被目标容器挂载，容器无法读取证书。
 	CodeSiteCertNotMounted ErrorCode = `SITE.CERT.NOT_MOUNTED`
+	// CodeSiteUpstreamRequired 反向代理类站点必须绑定一个上游组；上游组承载负载均衡与节点。
+	CodeSiteUpstreamRequired ErrorCode = `SITE.UPSTREAM.REQUIRED`
+	// CodeSiteUpstreamNoNodes 绑定的上游组没有可用的后端节点（节点绑定为空）。
+	CodeSiteUpstreamNoNodes ErrorCode = `SITE.UPSTREAM.NO_NODES`
 	// CodeSiteUpstreamUnreachable 容器网关为非 host 网络时，上游节点指向回环地址，容器内不可达。
 	CodeSiteUpstreamUnreachable ErrorCode = `SITE.UPSTREAM.UNREACHABLE`
 	// CodeSiteSslAutoUnsupported 自动签发（ACME）仅支持 Caddy 目标，nginx/openresty 无法自动申请证书。
@@ -92,7 +96,7 @@ const (
 	CodeSiteApplyFailed ErrorCode = `SITE.APPLY.FAILED`
 	// CodeSiteAdvancedInvalid 结构化高级配置不合法（未知能力 / 参数越界 / 引擎不支持 / 语义冲突）。
 	CodeSiteAdvancedInvalid ErrorCode = `SITE.ADVANCED.INVALID`
-	// CodeSiteSslCertRequired nginx 系目标启用 HTTPS 必须引用面板托管证书（无法自动签发或自签兜底）。
+	// CodeSiteSslCertRequired 启用 HTTPS 且未开启自动签发时必须引用面板托管证书。
 	CodeSiteSslCertRequired ErrorCode = `SITE.SSL.CERT_REQUIRED`
 
 	// ── 数据库实例 ──────────────────────────────────────────
@@ -156,12 +160,14 @@ var codeDescriptions = map[ErrorCode]string{
 	CodeSiteRootNotMounted:      `静态站点根目录未被目标容器挂载，请把目录挂载进容器或改选其它目标`,
 	CodeSiteCertNotMounted:      `引用证书的文件目录未被目标容器挂载，请把证书目录挂载进容器或改选其它目标`,
 	CodeSiteUpstreamUnreachable: `目标容器为非 host 网络，上游节点的回环地址在容器内不可达，请改用容器可达地址或 host 网络`,
+	CodeSiteUpstreamRequired:    `反向代理必须绑定一个上游组，由上游组统一管理后端节点与负载均衡策略`,
+	CodeSiteUpstreamNoNodes:     `绑定的上游组还没有后端节点，请先到「上游管理」添加至少一个启用节点`,
 	CodeSiteSslAutoUnsupported:  `Caddy 自动签发仅支持 Caddy 部署目标，nginx / openresty 请引用面板托管证书`,
 	CodeSiteSslAutoNoDomain:     `Caddy 自动签发需要填写站点域名（按域名申请公网证书），仅监听端口无法签发`,
 	CodeSiteL4Unsupported:       `当前部署目标不支持四层代理（TCP/UDP），请改用 HTTP 类站点或更换支持 L4 的网关`,
 	CodeSiteApplyFailed:         `站点配置写盘或重载失败，请按 request_id 查看服务端日志`,
 	CodeSiteAdvancedInvalid:     `高级配置不合法，请按提示修正后再保存`,
-	CodeSiteSslCertRequired:     `nginx / openresty 启用 HTTPS 需要引用面板托管证书，请先在证书管理中上传或签发证书`,
+	CodeSiteSslCertRequired:     `启用 HTTPS 需要选择面板托管证书；Caddy 可开启自动签发（ACME）代替`,
 
 	CodeDatabaseContainerNotFound:   `本机容器不存在，请检查容器名或改选其它实例来源`,
 	CodeDatabaseContainerNotRunning: `本机容器未运行，请先启动容器`,

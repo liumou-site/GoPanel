@@ -20,22 +20,23 @@ import (
 // 后端节点是全局基础资源：组上不再保存任何节点明细（地址/端口/权重），
 // 转发目标完全由绑定关系决定；Weight 仅为新建绑定的默认权重。
 type Upstream struct {
-	Id          uint        `gorm:"primaryKey;column:id" json:"id" xml:"id"`                           // 主键ID
-	Uuid        string      `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`            // 全局标识（UUIDv7）
-	Name        string      `gorm:"column:name;size:100" json:"name" xml:"name"`                       // 上游组名称
-	Protocol    string      `gorm:"column:protocol;size:10" json:"protocol" xml:"protocol"`            // 后端协议（http/https/grpc/tcp）
-	Weight      int         `gorm:"column:weight" json:"weight" xml:"weight"`                          // 默认权重（新建绑定的初始权重）
-	MaxFails    int         `gorm:"column:max_fails" json:"max_fails" xml:"max_fails"`                 // 最大失败次数
-	FailTimeout int         `gorm:"column:fail_timeout" json:"fail_timeout" xml:"fail_timeout"`        // 失败超时时间（秒）
-	HealthCheck enum.Switch `gorm:"column:health_check;size:5" json:"health_check" xml:"health_check"` // 是否启用健康检查
-	HealthPath  string      `gorm:"column:health_path;size:200" json:"health_path" xml:"health_path"`  // 健康检查路径
-	Status      enum.Status `gorm:"column:status;size:10" json:"status" xml:"status"`                  // 状态
-	Online      enum.Online `gorm:"column:online;size:5" json:"online" xml:"online"`                   // 整体在线状态
-	LastCheckAt uint        `gorm:"column:last_check_at" json:"last_check_at" xml:"last_check_at"`     // 最近健康检查时间（Unix 秒）
-	Remark      string      `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                 // 备注
-	Created     uint        `gorm:"column:created" json:"created" xml:"created"`                       // 创建时间（Unix 秒）
-	Updated     uint        `gorm:"column:updated" json:"updated" xml:"updated"`                       // 更新时间（Unix 秒）
-	AppIdent    string      `gorm:"column:app_ident;size:120;index" json:"app_ident" xml:"app_ident"`  // 来源应用标识（商店应用端口自动创建时写入；空=手工创建）
+	Id          uint             `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                                // 主键ID
+	Uuid        string           `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                                 // 全局标识（UUIDv7）
+	Name        string           `gorm:"column:name;size:100" json:"name" xml:"name"`                                            // 上游组名称
+	Protocol    string           `gorm:"column:protocol;size:10" json:"protocol" xml:"protocol"`                                 // 后端协议（http/https/grpc/tcp）
+	LoadBalance enum.LoadBalance `gorm:"column:load_balance;size:20;default:round_robin" json:"load_balance" xml:"load_balance"` // 负载均衡策略（轮询 / IP哈希 / 最少连接 / 随机）
+	Weight      int              `gorm:"column:weight" json:"weight" xml:"weight"`                                               // 默认权重（新建绑定的初始权重）
+	MaxFails    int              `gorm:"column:max_fails" json:"max_fails" xml:"max_fails"`                                      // 最大失败次数
+	FailTimeout int              `gorm:"column:fail_timeout" json:"fail_timeout" xml:"fail_timeout"`                             // 失败超时时间（秒）
+	HealthCheck enum.Switch      `gorm:"column:health_check;size:5" json:"health_check" xml:"health_check"`                      // 是否启用健康检查
+	HealthPath  string           `gorm:"column:health_path;size:200" json:"health_path" xml:"health_path"`                       // 健康检查路径
+	Status      enum.Status      `gorm:"column:status;size:10" json:"status" xml:"status"`                                       // 状态
+	Online      enum.Online      `gorm:"column:online;size:5" json:"online" xml:"online"`                                        // 整体在线状态
+	LastCheckAt uint             `gorm:"column:last_check_at" json:"last_check_at" xml:"last_check_at"`                          // 最近健康检查时间（Unix 秒）
+	Remark      string           `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                                      // 备注
+	Created     uint             `gorm:"column:created" json:"created" xml:"created"`                                            // 创建时间（Unix 秒）
+	Updated     uint             `gorm:"column:updated" json:"updated" xml:"updated"`                                            // 更新时间（Unix 秒）
+	AppIdent    string           `gorm:"column:app_ident;size:120;index" json:"app_ident" xml:"app_ident"`                       // 来源应用标识（商店应用端口自动创建时写入；空=手工创建）
 }
 
 // TableName 表名
@@ -45,6 +46,10 @@ func (Upstream) TableName() string { return `upstream` }
 func (m *Upstream) ApplyDefaults() {
 	if len(m.Protocol) == 0 {
 		m.Protocol = `http`
+	}
+	m.LoadBalance = m.LoadBalance.Normalize()
+	if !m.LoadBalance.Valid() {
+		m.LoadBalance = enum.LoadBalanceRoundRobin
 	}
 	if m.Weight == 0 {
 		m.Weight = 1

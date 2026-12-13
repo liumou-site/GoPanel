@@ -46,7 +46,7 @@ GoPanel 是一个**前后端分离的 Web 服务管理程序**：把站点、证
 
 ## ✨ 核心亮点
 
-> 常见面板都有的能力，这里不逐一展开。真正拉开差距的是下面三件事：**商店不锁生态、下载不靠运气、容器不止 Docker。**
+> 常见面板都有的能力，这里不逐一展开。真正拉开差距的是下面六件事：**商店不锁生态、网络不靠运气、容器不止 Docker，终端不求 sshd、网关不被单一引擎绑定、证书不绕公网 CA。**
 
 <table>
 <tr>
@@ -87,6 +87,41 @@ GoPanel 是一个**前后端分离的 Web 服务管理程序**：把站点、证
 
 </td>
 </tr>
+<tr>
+<td width="33%" valign="top">
+
+<h3>🖥️ 宿主机终端</h3>
+
+<ul>
+<li><strong>不依赖 sshd</strong>：面板直接 fork PTY 跑本机 Shell，SSH 服务挂了照样能进</li>
+<li>WebSocket + <strong>一次性票据</strong>鉴权，票据短时有效、用完即废</li>
+<li>终端访问走<strong>独立 IP 白名单</strong>，与远程桌面共用同一套准入策略</li>
+</ul>
+
+</td>
+<td width="33%" valign="top">
+
+<h3>🌐 多网关并存</h3>
+
+<ul>
+<li>Nginx、OpenResty、Caddy <strong>同屏纳管</strong>，不再绑定 Nginx</li>
+<li>宿主机直装与容器内运行的网关都能适配，建站时按站点选择部署服务</li>
+<li>配置即时写盘，<strong>语法检查失败自动回滚</strong>，通过后自动 reload</li>
+</ul>
+
+</td>
+<td width="33%" valign="top">
+
+<h3>🔐 云厂商证书</h3>
+
+<ul>
+<li>阿里云 CAS、腾讯云 SSL、华为云 CCM <strong>原生接口签发</strong></li>
+<li>域名校验与签发都在厂商后端完成，<strong>不绕公网 CA</strong></li>
+<li>减少国内网络访问海外 CA 的<strong>超时与失败</strong>，证书结果直接回到面板</li>
+</ul>
+
+</td>
+</tr>
 </table>
 
 ---
@@ -111,7 +146,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 
 ## 🧭 功能总览
 
-除上述三项差异化能力外，GoPanel 也覆盖站长日常所需。以下仅列清单，具体用法见 [官网功能说明](https://docs.gopanel.liumou.site/guide/features)。
+除上述差异化能力外，GoPanel 也覆盖站长日常所需。以下仅列清单，具体用法见 [官网功能说明](https://docs.gopanel.liumou.site/guide/features)。
 
 | 模块 | 能力清单 |
 |------|----------|

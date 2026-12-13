@@ -116,6 +116,39 @@ func TestParseImportEmptyRowAndNodelessGroup(t *testing.T) {
 	}
 }
 
+// 负载均衡列：组首行解析，后续节点行沿用上一组。
+func TestParseImportLoadBalance(t *testing.T) {
+	records := parseCSVText(t, strings.Join([]string{
+		`lb,http,1,3,10,off,/,enabled,,n1,10.0.0.1,80,1,off,enabled,ip_hash`,
+		`,,,,,,,, ,n2,10.0.0.2,80,1,off,enabled,`,
+	}, "\n"))
+	if len(records) != 1 {
+		t.Fatalf("组数 = %d, want 1", len(records))
+	}
+	inputs, result := parseImportRecords(csvDataLines(t, strings.Join([]string{
+		`lb,http,1,3,10,off,/,enabled,,n1,10.0.0.1,80,1,off,enabled,ip_hash`,
+		`,,,,,,,, ,n2,10.0.0.2,80,1,off,enabled,`,
+	}, "\n")))
+	if len(result.Failed) != 0 {
+		t.Fatalf("意外失败: %+v", result.Failed)
+	}
+	if len(inputs) != 1 || inputs[0].LoadBalance != `ip_hash` {
+		t.Fatalf("负载均衡解析 = %+v", inputs)
+	}
+}
+
+// 旧版 15 列 CSV 缺少负载均衡列时按轮询兜底。
+func TestParseImportLegacyCSVDefaultsRoundRobin(t *testing.T) {
+	inputs, result := parseImportRecords(csvDataLines(t,
+		`legacy,http,1,3,10,off,/,enabled,,n1,10.0.0.1,80,1,off,enabled`))
+	if len(result.Failed) != 0 {
+		t.Fatalf("意外失败: %+v", result.Failed)
+	}
+	if len(inputs) != 1 || inputs[0].LoadBalance != `round_robin` {
+		t.Fatalf("旧版 CSV 负载均衡 = %+v", inputs)
+	}
+}
+
 // 导入模板：首行为表头且与导出表头一致，含示例行。
 func TestImportTemplateRows(t *testing.T) {
 	rows := ImportTemplateRows()
@@ -131,8 +164,11 @@ func TestImportTemplateRows(t *testing.T) {
 func TestExportNodelessGroupShape(t *testing.T) {
 	// 直接校验导出行组装逻辑不触发（依赖 DB 的完整导出在 handler 层覆盖）；
 	// 这里只锁定模板与表头的一致性
-	if len(transferHeaders) != 15 {
-		t.Fatalf("表头列数 = %d, want 15", len(transferHeaders))
+	if len(transferHeaders) != 16 {
+		t.Fatalf("表头列数 = %d, want 16", len(transferHeaders))
+	}
+	if strings.Compare(transferHeaders[15], `负载均衡`) != 0 {
+		t.Fatalf("末列应为负载均衡，实际 %q", transferHeaders[15])
 	}
 	var _ upstreamdata.ImportResult
 }

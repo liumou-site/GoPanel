@@ -65,7 +65,10 @@ export function engineSyntaxHint(kind: string): string {
   if (kind === "caddy") {
     return "Caddy：写 Caddyfile 指令（站点块上下文），如 header / encode / reverse_proxy";
   }
-  return "nginx / OpenResty：写 nginx 指令（server/location 上下文）或 Lua 块，如 proxy_set_header / content_by_lua_block";
+  if (kind === "openresty") {
+    return "OpenResty：写 nginx 指令（server/location 上下文）或 Lua 块，如 proxy_set_header / content_by_lua_block";
+  }
+  return "nginx：写 nginx 指令（server/location 上下文），如 proxy_set_header / expires";
 }
 
 /** 站点所属服务类型标签：服务名 + 运行形态标注（未落盘的遗留草稿显示灰色占位） */

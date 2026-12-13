@@ -50,3 +50,21 @@ func TestValidateSiteRejectsConfigInjection(t *testing.T) {
 		})
 	}
 }
+
+// TestUpstreamRequiredBySiteType 锁定职责边界：只有反向代理/子网站需要上游。
+func TestUpstreamRequiredBySiteType(t *testing.T) {
+	cases := []struct {
+		typ  proxydata.SiteType
+		want bool
+	}{
+		{proxydata.SiteTypeReverse, true},
+		{proxydata.SiteTypeSub, true},
+		{proxydata.SiteTypeStatic, false},
+		{proxydata.SiteTypeTCP, false},
+	}
+	for _, tc := range cases {
+		if got := upstreamRequired(tc.typ); got != tc.want {
+			t.Fatalf(`类型 %s 是否需要上游 = %v，期望 %v`, tc.typ, got, tc.want)
+		}
+	}
+}

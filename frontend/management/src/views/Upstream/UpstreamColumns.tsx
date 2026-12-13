@@ -6,6 +6,14 @@ import { ApiOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import type { UpstreamItem } from "@/types/manager/network/response";
 import { renderStatus, renderOnline } from "./upstreamStatus";
 
+/** 负载均衡策略中文标签（策略归上游组，网站不再单独配置） */
+const LOAD_BALANCE_LABELS: Record<string, string> = {
+  round_robin: "轮询",
+  ip_hash: "IP 哈希",
+  least_conn: "最少连接",
+  random: "随机",
+};
+
 interface UpstreamColumnsOptions {
   onEdit: (record: UpstreamItem) => void; /** 编辑回调（必填） */
   onDelete: (record: UpstreamItem) => void; /** 删除回调（必填） */
@@ -68,6 +76,13 @@ export function UpstreamColumns(
     { title: "名称", dataIndex: "name", width: 140 },
     { title: "后端节点", width: 240, render: renderNodes },
     { title: "协议", dataIndex: "protocol", width: 80 },
+    {
+      title: "负载均衡",
+      dataIndex: "load_balance",
+      width: 110,
+      render: (value: string) =>
+        LOAD_BALANCE_LABELS[value || "round_robin"] || value || "轮询",
+    },
     { title: "默认权重", dataIndex: "weight", width: 80 },
     {
       title: "在线状态",

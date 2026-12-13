@@ -1,9 +1,10 @@
 // transfer.go 上游批量导入 / 导出（CSV）。
 //
 // CSV 采用「每行一个节点绑定」的扁平布局：前 9 列为上游组字段（每组首行
-// 必填，后续行留空沿用上一组），后 6 列为节点绑定字段（节点按名称/地址
-// 引用或创建，权重与备用节点在绑定上配置）。UTF-8 BOM 由 handler 写出侧
-// 负责（Excel 识别中文表头）；本文件只处理 UTF-8 文本。
+// 必填，后续行留空沿用上一组），中间 6 列为节点绑定字段（节点按名称/地址
+// 引用或创建，权重与备用节点在绑定上配置），末列为上游组负载均衡策略。
+// 末列放在节点字段之后是为了兼容旧版 15 列 CSV（缺列时按轮询处理）。
+// UTF-8 BOM 由 handler 写出侧负责（Excel 识别中文表头）；本文件只处理 UTF-8 文本。
 //
 // 导入语义：按「上游名称」去重——同名上游已存在时整组跳过（不覆盖既有
 // 配置），其余逐组走 Create（与手工新建同一校验与事务）；单行节点非法只
@@ -27,13 +28,17 @@ var transferHeaders = []string{
 	`上游名称`, `协议`, `默认权重`, `最大失败次数`, `失败超时(秒)`,
 	`健康检查`, `健康检查路径`, `状态`, `备注`,
 	`节点名称`, `节点地址`, `端口`, `绑定权重`, `备用节点`, `节点状态`,
+	`负载均衡`,
 }
 
 // 协议与开关字段的合法取值。
 var (
-	transferProtocols = map[string]bool{`http`: true, `https`: true, `grpc`: true, `tcp`: true}
-	transferOnOff     = map[string]bool{`on`: true, `off`: true, ``: true}
-	transferStatus    = map[string]bool{`enabled`: true, `disabled`: true, ``: true}
+	transferProtocols   = map[string]bool{`http`: true, `https`: true, `grpc`: true, `tcp`: true}
+	transferOnOff       = map[string]bool{`on`: true, `off`: true, ``: true}
+	transferStatus      = map[string]bool{`enabled`: true, `disabled`: true, ``: true}
+	transferLoadBalance = map[string]bool{
+		`round_robin`: true, `ip_hash`: true, `least_conn`: true, `random`: true, ``: true,
+	}
 )
 
 // ExportRows 导出全部上游及其节点绑定为 CSV 行（首行为表头）。
@@ -66,9 +71,14 @@ func (s *Service) ExportRows() ([][]string, error) {
 					item.HealthPath, string(item.Status), item.Remark,
 				}
 			}
+			// 负载均衡是组级字段，放在行末；后续节点行留空
+			lb := ``
+			if i == 0 {
+				lb = string(item.LoadBalance.Normalize())
+			}
 			out = append(out, append(group,
 				node.Name, node.Address, strconv.Itoa(node.Port),
-				strconv.Itoa(node.Weight), string(node.Backup), string(node.Status),
+				strconv.Itoa(node.Weight), string(node.Backup), string(node.Status), lb,
 			))
 		}
 		// 无节点的上游也导出一行（节点列留空），保证导出/导入行数守恒
@@ -78,7 +88,7 @@ func (s *Service) ExportRows() ([][]string, error) {
 				strconv.Itoa(item.Weight), strconv.Itoa(item.MaxFails),
 				strconv.Itoa(item.FailTimeout), string(item.HealthCheck),
 				item.HealthPath, string(item.Status), item.Remark,
-				``, ``, ``, ``, ``, ``,
+				``, ``, ``, ``, ``, ``, string(item.LoadBalance.Normalize()),
 			})
 		}
 	}
@@ -90,9 +100,9 @@ func ImportTemplateRows() [][]string {
 	return [][]string{
 		transferHeaders,
 		{`web`, `http`, `1`, `3`, `10`, `off`, `/`, `enabled`, `示例：每组首行填上游字段`,
-			`node1`, `10.0.0.1`, `8080`, `1`, `off`, `enabled`},
+			`node1`, `10.0.0.1`, `8080`, `1`, `off`, `enabled`, `round_robin`},
 		{``, ``, ``, ``, ``, ``, ``, ``, `示例：后续行组字段留空=沿用上一组`,
-			`node2`, `10.0.0.2`, `8080`, `2`, `off`, `enabled`},
+			`node2`, `10.0.0.2`, `8080`, `2`, `off`, `enabled`, ``},
 	}
 }
 
@@ -148,6 +158,7 @@ func (s *Service) importGroup(in *importInput) error {
 		HealthPath:  in.HealthPath,
 		Status:      in.Status,
 		Remark:      in.Remark,
+		LoadBalance: in.LoadBalance,
 		Bindings:    bindings,
 	})
 	return err

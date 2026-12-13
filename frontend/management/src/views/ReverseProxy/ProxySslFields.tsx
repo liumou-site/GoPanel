@@ -32,6 +32,14 @@ interface ProxySslFieldsProps {
   targetIsCaddy: boolean; /** 部署目标是否为 Caddy（决定自动签发是否可用，必填） */
 }
 
+/**
+ * SSL 配置：启用开关是唯一的 HTTPS 开关（不再单独维护“协议”字段）。
+ *
+ * 证书口径：
+ *   - nginx / openresty：启用 SSL 必须引用托管证书；
+ *   - Caddy：可开启 ACME 自动签发代替证书；未开启自动签发时同样必须选择证书。
+ * 因此“自动签发”只在 Caddy 目标下出现，其它引擎不会看到 Caddy 专属配置。
+ */
 export default function ProxySslFields({
   form,
   certOptions,
@@ -39,33 +47,40 @@ export default function ProxySslFields({
 }: ProxySslFieldsProps) {
   const sslEnabled = Form.useWatch("ssl_enabled", form) === "on";
   const sslAuto = Form.useWatch("ssl_auto", form) === "on";
+  const certRequired = sslEnabled && (!targetIsCaddy || !sslAuto);
 
-  // 自动签发与引用证书互斥：开启自动签发时清空证书引用；目标非 Caddy 时强制关闭自动签发
+  // 自动签发与引用证书互斥；目标不是 Caddy 时强制关闭自动签发，
+  // 避免切换部署服务后残留 Caddy 专属配置。
   useEffect(() => {
-    if (!sslEnabled) return;
     if (sslAuto && form.getFieldValue("ssl_cert_uuid")) {
       form.setFieldValue("ssl_cert_uuid", undefined);
     }
-    if (sslAuto && !targetIsCaddy) {
+    if (!targetIsCaddy && sslAuto) {
       form.setFieldValue("ssl_auto", "off");
     }
-  }, [sslEnabled, sslAuto, targetIsCaddy, form]);
+  }, [sslAuto, targetIsCaddy, form]);
 
   return (
     <>
-      <Form.Item label="启用 SSL" name="ssl_enabled">
+      <Form.Item
+        label="启用 SSL"
+        name="ssl_enabled"
+        tooltip="开启后按 HTTPS 监听；nginx / openresty 必须选择托管证书，Caddy 可开启自动签发代替证书"
+      >
         <SSLEnabledSwitch />
       </Form.Item>
       {sslEnabled && (
         <>
-          <Form.Item
-            label="Caddy 自动签发"
-            name="ssl_auto"
-            tooltip="开启后由 Caddy 按站点域名自动申请并续期公网证书（ACME）。需填写域名且部署目标为 Caddy；容器形态需保证 80/443 端口可被公网访问以完成验证。"
-          >
-            <SSLEnabledSwitch disabled={!targetIsCaddy} />
-          </Form.Item>
-          {sslAuto ? (
+          {targetIsCaddy && (
+            <Form.Item
+              label="自动签发（ACME）"
+              name="ssl_auto"
+              tooltip="开启后由 Caddy 按站点域名自动申请并续期公网证书。需填写域名，且 80/443 端口可被公网访问以完成验证。"
+            >
+              <SSLEnabledSwitch />
+            </Form.Item>
+          )}
+          {targetIsCaddy && sslAuto ? (
             <Form.Item>
               <Alert
                 type="info"
@@ -74,22 +89,42 @@ export default function ProxySslFields({
               />
             </Form.Item>
           ) : (
-            <Form.Item
-              label="引用托管证书"
-              name="ssl_cert_uuid"
-              tooltip="在「SSL 证书」页签发自签证书后在此引用；不引用时 Caddy 使用内置 CA 自签（浏览器会提示不受信任）"
-            >
-              <Select
-                allowClear
-                placeholder="不引用（使用 Caddy 内置自签）"
-                options={certOptions.map((c) => ({
-                  value: c.uuid,
-                  label: `${c.name}（${(c.domains || []).join(", ")}）${
-                    c.expired ? " · 已过期" : ""
-                  }`,
-                }))}
-              />
-            </Form.Item>
+            <>
+              <Form.Item
+                label="引用托管证书"
+                name="ssl_cert_uuid"
+                rules={[
+                  {
+                    required: certRequired,
+                    message: targetIsCaddy
+                      ? "请选择证书，或开启自动签发"
+                      : "启用 SSL 时必须选择证书",
+                  },
+                ]}
+                tooltip="在「SSL 证书」页签发或上传证书后在此引用；启用 SSL 时证书为必选项。"
+              >
+                <Select
+                  allowClear
+                  placeholder={
+                    targetIsCaddy ? "请选择证书，或开启自动签发" : "请选择证书"
+                  }
+                  options={certOptions.map((c) => ({
+                    value: c.uuid,
+                    label: `${c.name}（${(c.domains || []).join(", ")}）${
+                      c.expired ? " · 已过期" : ""
+                    }`,
+                  }))}
+                />
+              </Form.Item>
+              {certOptions.length === 0 && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                  message="暂无可用证书，请先到「SSL 证书」页签发或上传证书后再启用 SSL。"
+                />
+              )}
+            </>
           )}
         </>
       )}

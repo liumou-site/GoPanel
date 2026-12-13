@@ -26,15 +26,13 @@ export interface ProxyItem {
   path: string;
   /** 下行数据：协议 */
   protocol: string;
-  /** 下行数据：负载均衡策略 */
-  load_balance: string;
-  /** 绑定的上游组UUID（单上游；空 = 未绑定，转发回退本机端口） */
+  /** 绑定的上游组UUID（单上游；反向代理/子网站必填，负载均衡由上游组管理） */
   upstream_uuid?: string;
   /** 下行数据：是否启用 SSL */
   ssl_enabled: string;
   /** Caddy 自动签发公网证书（on/off，ACME；仅 Caddy 目标且需域名） */
   ssl_auto?: string;
-  /** 引用的托管证书 UUID（空 表示不引用，走 Caddy 内置自签） */
+  /** 引用的托管证书 UUID（启用 SSL 时必选；Caddy 可开启自动签发代替） */
   ssl_cert_uuid?: string;
   /** 引用证书名称（后端回填，只读） */
   ssl_cert_name?: string;

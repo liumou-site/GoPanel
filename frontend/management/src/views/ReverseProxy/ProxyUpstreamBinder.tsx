@@ -12,10 +12,8 @@ export const UPSTREAM_DIRECT_LIMIT = 50;
 interface ProxyUpstreamBinderProps {
   upstreamList: UpstreamItem[]; /** 已加载的上游（首页；数量 ≤ 上限时即全量，必填） */
   total: number; /** 上游总数（判断是否走弹窗搜索，必填） */
-  value?: string; /** 当前绑定的上游UUID（受控，空/未定义 = 不绑定） */
-  onChange?: (
-    uuid: string | undefined,
-  ) => void; /** 绑定变更回调（Form.Item 注入） */
+  value?: string; /** 当前绑定的上游UUID（受控；反向代理/子网站必填） */
+  onChange?: (uuid: string) => void; /** 绑定变更回调（Form.Item 注入） */
 }
 
 export default function ProxyUpstreamBinder({
@@ -32,6 +30,8 @@ export default function ProxyUpstreamBinder({
   const selected = upstreamList.find((u) => u.uuid === value);
   const usePicker = total > UPSTREAM_DIRECT_LIMIT;
   const displayName = selected?.name || selectedName;
+  /** 可承接流量的上游：至少一个启用节点会汇总出 dial */
+  const usable = upstreamList.filter((u) => !!u.dial);
 
   // 弹窗模式：编辑回显的 uuid 不在已加载页时，拉详情补显示名（失败退回显示 uuid）
   useEffect(() => {
@@ -49,10 +49,10 @@ export default function ProxyUpstreamBinder({
       .catch(() => undefined);
   }, [usePicker, value, selected]);
 
-  if (total === 0) {
+  if (total === 0 || (!usePicker && usable.length === 0)) {
     return (
       <Typography.Text type="secondary">
-        暂无可用上游：可先在「上游管理」创建
+        暂无可用上游：请先到「上游管理」创建上游并绑定至少一个启用节点
       </Typography.Text>
     );
   }
@@ -63,25 +63,23 @@ export default function ProxyUpstreamBinder({
       <Select
         style={{ maxWidth: 520, width: "100%" }}
         value={value || ""}
-        onChange={(v) => onChange?.(v || undefined)}
+        onChange={(v) => onChange?.(v)}
         showSearch={{ optionFilterProp: "search" }}
-        options={[
-          {
-            value: "",
-            label: "不绑定上游（转发回退本机端口）",
-            search: "不绑定 none 回退本机",
-          },
-          ...upstreamList.map((u) => ({
-            value: u.uuid,
-            label: (
-              <Space size={8}>
-                <span>{u.name}</span>
-                {u.dial ? <code>{u.dial}</code> : null}
-              </Space>
-            ),
-            search: `${u.name} ${u.dial || ""}`.toLowerCase(),
-          })),
-        ]}
+        options={upstreamList.map((u) => ({
+          value: u.uuid,
+          disabled: !u.dial,
+          label: (
+            <Space size={8}>
+              <span>{u.name}</span>
+              {u.dial ? (
+                <code>{u.dial}</code>
+              ) : (
+                <Typography.Text type="danger">无启用节点</Typography.Text>
+              )}
+            </Space>
+          ),
+          search: `${u.name} ${u.dial || ""}`.toLowerCase(),
+        }))}
       />
     );
   }
@@ -103,14 +101,6 @@ export default function ProxyUpstreamBinder({
             <Button size="small" onClick={() => setPickerOpen(true)}>
               更换
             </Button>
-            <Button
-              size="small"
-              type="text"
-              danger
-              onClick={() => onChange?.(undefined)}
-            >
-              清除（回退本机端口）
-            </Button>
           </>
         ) : (
           <Button
@@ -123,7 +113,7 @@ export default function ProxyUpstreamBinder({
       </Space>
       {!value && (
         <Typography.Text type="secondary">
-          未绑定上游时转发回退本机端口
+          反向代理 / 子网站必须选择上游组
         </Typography.Text>
       )}
       <UpstreamSelectModal

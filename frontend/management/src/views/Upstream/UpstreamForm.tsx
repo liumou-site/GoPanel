@@ -47,6 +47,7 @@ export default function UpstreamForm({
     form.setFieldsValue({
       name: record?.name || "",
       protocol: record?.protocol || "http",
+      load_balance: record?.load_balance || "round_robin",
       weight: record?.weight || 1,
       max_fails: record?.max_fails || 3,
       fail_timeout: record?.fail_timeout || 10,
@@ -110,6 +111,21 @@ export default function UpstreamForm({
               ]}
             />
           </Form.Item>
+          <Form.Item
+            label="负载均衡"
+            name="load_balance"
+            tooltip="策略对整组生效：网站只引用上游组，不再单独配置"
+            style={{ flex: 1.2 }}
+          >
+            <Select
+              options={[
+                { value: "round_robin", label: "轮询" },
+                { value: "ip_hash", label: "IP 哈希（会话保持）" },
+                { value: "least_conn", label: "最少连接" },
+                { value: "random", label: "随机" },
+              ]}
+            />
+          </Form.Item>
           <Form.Item label="状态" name="status" style={{ flex: 1 }}>
             <Select
               options={[
@@ -118,16 +134,16 @@ export default function UpstreamForm({
               ]}
             />
           </Form.Item>
+        </div>
+        <div style={{ display: "flex", gap: 16 }}>
           <Form.Item
             label="默认权重"
             name="weight"
             tooltip="新建节点绑定时的初始权重；各绑定的权重在下方单独调整"
-            style={{ width: 120 }}
+            style={{ flex: 1 }}
           >
             <InputNumber min={1} max={100} style={{ width: "100%" }} />
           </Form.Item>
-        </div>
-        <div style={{ display: "flex", gap: 16 }}>
           <Form.Item label="最大失败次数" name="max_fails" style={{ flex: 1 }}>
             <InputNumber min={1} max={100} style={{ width: "100%" }} />
           </Form.Item>

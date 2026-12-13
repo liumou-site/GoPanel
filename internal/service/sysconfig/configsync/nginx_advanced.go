@@ -206,7 +206,7 @@ func nginxHotlinkLocation(c *webengine.HotlinkConfig) string {
 
 // nginxAdvancedLocation 代理调优的 location 级指令（仅反代 / 子网站）。
 func nginxAdvancedLocation(adv *webengine.Advanced) string {
-	if !adv.ProxyTuningActive() {
+	if adv == nil || !adv.ProxyTuningActive() {
 		return ``
 	}
 	c := adv.ProxyTuning

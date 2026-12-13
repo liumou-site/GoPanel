@@ -97,6 +97,11 @@ func TestReverseDialsOrFallback(t *testing.T) {
 	if len(got) != 1 || strings.Compare(got[0], `127.0.0.1:80`) != 0 {
 		t.Errorf("端口缺失应回退 127.0.0.1:80，得到 %v", got)
 	}
+	// 已绑定上游但组内没有启用节点：不得回退本机端口（避免流量绕回网关自身）
+	bound := &proxydata.ReverseProxy{ListenPort: 8080, UpstreamUuid: `up-uuid`}
+	if got := reverseDialsOrFallback(bound, nil); len(got) != 0 {
+		t.Errorf("已绑定上游且无节点时应保持空 dial，得到 %v", got)
+	}
 }
 
 // Docker 形态的 Caddy 静态站：root 必须写容器内逻辑路径，不能写宿主机路径。

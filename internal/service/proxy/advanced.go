@@ -21,23 +21,28 @@ func validateAdvancedForTarget(m *proxydata.ReverseProxy, targetKey string) erro
 	return webengine.Validate(adv, webengine.EngineFromTargetKey(targetKey), m.Type, ssl)
 }
 
-// checkSslCertRequired nginx 系目标启用 HTTPS 必须引用托管证书。
+// checkSslCertRequired 启用 HTTPS 时必须选择证书，Caddy 可用自动签发代替。
 //
-// nginx 无法自动签发（ACME）也没有自签兜底：未引用证书时渲染层只能输出
-// 注释占位，`listen ... ssl` 缺证书必然 nginx -t 失败——与其写盘后回滚，
-// 不如落库前给一句能执行的话。Caddy 有 tls internal 自签兜底，不拦。
+// nginx / openresty 无法自动签发（ACME）也没有自签兜底；Caddy 虽然能走 tls
+// internal 自签，但表单已把“证书”设为必选项、只允许自动签发作为替代，后端
+// 按同一口径拦截，避免绕过表单写出浏览器不信任的自签站点。
 func checkSslCertRequired(m *proxydata.ReverseProxy, targetKey string) error {
 	ssl := m.SslEnabled.IsOn() || m.Protocol == proxydata.SiteProtocolHTTPS
 	if !ssl || m.Type.IsTCP() {
 		return nil
 	}
-	if !webengine.EngineFromTargetKey(targetKey).IsNginx() {
+	// Caddy 自动签发（ACME）已由 checkSslAuto 校验目标与域名，无需再引用证书。
+	if m.SslAuto.IsOn() {
 		return nil
 	}
 	if strings.TrimSpace(m.SslCertUuid) != `` {
 		return nil
 	}
+	if webengine.EngineFromTargetKey(targetKey).IsNginx() {
+		return berrors.New(berrors.CodeSiteSslCertRequired,
+			`nginx / openresty 目标启用 HTTPS 需要选择面板托管证书（引擎无法自动签发或自签兜底）。`+
+				`请在 SSL 配置中选择证书，或改用 Caddy 目标并开启自动签发`)
+	}
 	return berrors.New(berrors.CodeSiteSslCertRequired,
-		`nginx / openresty 目标启用 HTTPS 需要引用面板托管证书（引擎无法自动签发或自签兜底）。`+
-			`请在 SSL 配置中选择证书，或改用 Caddy 目标（支持自动签发 / 自签）`)
+		`Caddy 目标启用 HTTPS 需要选择面板托管证书，或开启自动签发（ACME）。`)
 }

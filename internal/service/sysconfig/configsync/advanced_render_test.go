@@ -153,7 +153,7 @@ func TestCaddyReverseAdvanced(t *testing.T) {
 		"not remote_ip 10.0.0.0/8", "respond @ipacl_other_0192abcd 403",
 		"header Access-Control-Allow-Origin *",
 		"respond @cors_preflight_0192abcd 204",
-		"redir /old* https://new.example.com{uri} 302",
+		"redir /old* \"https://new.example.com{uri}\" 302",
 		"request_body {", "max_size 1GB",
 		"reverse_proxy 127.0.0.1:8080 {",
 		"dial_timeout 15s", "read_timeout 60s", "write_timeout 30s",

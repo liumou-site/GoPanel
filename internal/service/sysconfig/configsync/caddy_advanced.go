@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webengine"
 )
 
@@ -185,7 +185,7 @@ func caddyRedirectLine(rule webengine.RedirectRule) string {
 
 // caddyReverseProxy reverse_proxy 指令：无调优且轮询时内联；否则块形式
 // （lb_policy / transport http 超时 / flush_interval）。
-func caddyReverseProxy(dialList string, lb proxydata.LoadBalance, adv *webengine.Advanced, indent string) string {
+func caddyReverseProxy(dialList string, lb enum.LoadBalance, adv *webengine.Advanced, indent string) string {
 	lbName := caddyLBPolicyName(lb)
 	if !adv.ProxyTuningActive() && len(lbName) == 0 {
 		return indent + `reverse_proxy ` + dialList + "\n"
@@ -219,13 +219,13 @@ func caddyReverseProxy(dialList string, lb proxydata.LoadBalance, adv *webengine
 }
 
 // caddyLBPolicyName 负载均衡策略 → Caddy lb_policy 名（轮询返回空，不输出指令）。
-func caddyLBPolicyName(lb proxydata.LoadBalance) string {
+func caddyLBPolicyName(lb enum.LoadBalance) string {
 	switch lb {
-	case proxydata.LoadBalanceIPHash:
+	case enum.LoadBalanceIPHash:
 		return `ip_hash`
-	case proxydata.LoadBalanceLeastConn:
+	case enum.LoadBalanceLeastConn:
 		return `least_conn`
-	case proxydata.LoadBalanceRandom:
+	case enum.LoadBalanceRandom:
 		return `random`
 	default:
 		return ``

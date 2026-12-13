@@ -14,12 +14,13 @@ import (
 
 // DialDetail 单个上游的 dial 汇总。
 type DialDetail struct {
-	Nodes  []*upstreamdata.Node // 绑定的节点资源（按绑定顺序）
-	Dials  []string             // dial 地址列表
-	Online string               // 在线状态汇总（on=有节点在线，off=全部离线）
+	Nodes       []*upstreamdata.Node // 绑定的节点资源（按绑定顺序）
+	Dials       []string             // dial 地址列表
+	Online      string               // 在线状态汇总（on=有节点在线，off=全部离线）
+	LoadBalance enum.LoadBalance     // 所属上游组的负载均衡策略
 }
 
-// DialDetails 批量计算多个上游的 dial 汇总（两次查询：绑定 + 节点）。
+// DialDetails 批量计算多个上游的 dial 汇总（绑定 + 节点 + 组策略）。
 func (s *Service) DialDetails(upstreamUuids []string) (map[string]*DialDetail, error) {
 	result := map[string]*DialDetail{}
 	if len(upstreamUuids) == 0 {
@@ -29,7 +30,24 @@ func (s *Service) DialDetails(upstreamUuids []string) (map[string]*DialDetail, e
 	if err != nil {
 		return nil, err
 	}
-	return s.assembleDials(upstreamUuids, bindMap)
+	lbMap, err := s.loadBalances(upstreamUuids)
+	if err != nil {
+		return nil, err
+	}
+	return s.assembleDials(upstreamUuids, bindMap, lbMap)
+}
+
+// loadBalances 批量读取上游组的负载均衡策略（列表/渲染都按组策略）。
+func (s *Service) loadBalances(uuids []string) (map[string]enum.LoadBalance, error) {
+	rows, _, err := s.up.List(&upstreamdata.QueryRequest{Uuids: uuids, Size: -1})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]enum.LoadBalance, len(rows))
+	for _, row := range rows {
+		out[row.Uuid] = row.LoadBalance.Normalize()
+	}
+	return out, nil
 }
 
 // DialJoined 批量返回上游 dial 拼接字符串（key 为上游 UUID）。
@@ -95,7 +113,7 @@ func (s *Service) nodeViews(upstreamUuid string) ([]upstreamdata.NodeView, error
 }
 
 // assembleDials 由绑定关系批量装配各上游的 dial 汇总。
-func (s *Service) assembleDials(upstreamUuids []string, bindMap map[string][]*upstreamdata.NodeBind) (map[string]*DialDetail, error) {
+func (s *Service) assembleDials(upstreamUuids []string, bindMap map[string][]*upstreamdata.NodeBind, lbMap map[string]enum.LoadBalance) (map[string]*DialDetail, error) {
 	nodeUuids := make([]string, 0, len(bindMap)*2)
 	for _, binds := range bindMap {
 		for _, b := range binds {
@@ -108,7 +126,10 @@ func (s *Service) assembleDials(upstreamUuids []string, bindMap map[string][]*up
 	}
 	result := make(map[string]*DialDetail, len(upstreamUuids))
 	for _, uuid := range upstreamUuids {
-		detail := &DialDetail{Online: `off`}
+		detail := &DialDetail{Online: `off`, LoadBalance: lbMap[uuid]}
+		if len(detail.LoadBalance) == 0 {
+			detail.LoadBalance = enum.LoadBalanceRoundRobin
+		}
 		for _, b := range bindMap[uuid] {
 			node, ok := nodeMap[b.NodeUuid]
 			if !ok {

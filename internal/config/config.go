@@ -166,9 +166,10 @@ type Desktop struct {
 // FileManager 文件管理器边界配置（config.toml [filemanager] 段）。
 type FileManager struct {
 	// Root 文件管理根目录（边界）：所有浏览 / 读写路径都必须落在其下。
-	// 留空默认为站点 Web 服务配置目录（面板托管的 nginx / OpenResty / Caddy
-	// 中首个运行中且可写的已安装服务，便于直接查看修改站点配置文件），
-	// 无中间件时回退 GoPanel 配置目录；需要面向整个文件系统时显式配置为 "/"。
+	// 留空默认为安装目录下的 data/store（应用商店安装持久化目录），
+	// 文件管理不再默认暴露面板配置、证书、数据库等运行期数据；
+	// 需要查看系统级中间件配置时可显式指向 /etc/caddy 等目录，
+	// 面向整个文件系统时显式配置为 "/"。
 	// 环境变量 GOPANEL_FILE_MANAGER_ROOT 优先。
 	Root string `mapstructure:"root"`
 }

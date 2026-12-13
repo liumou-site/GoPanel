@@ -7,6 +7,8 @@ export interface UpstreamFormData {
   name: string;
   /** 上行参数：协议，可选 */
   protocol?: string;
+  /** 上行参数：负载均衡策略（round_robin/ip_hash/least_conn/random），可选 */
+  load_balance?: string;
   /** 上行参数：默认权重，可选 */
   weight?: number;
   /** 上行参数：最大失败次数，可选 */
@@ -42,9 +44,7 @@ export interface ProxyFormData {
   path?: string;
   /** 上行参数：协议，可选 */
   protocol?: string;
-  /** 上行参数：负载均衡策略，可选 */
-  load_balance?: string;
-  /** 上行参数：绑定的上游组UUID（单上游；空/未选 = 不绑定，转发回退本机端口） */
+  /** 上行参数：绑定的上游组UUID（单上游；反向代理/子网站必填，负载均衡由上游组管理） */
   upstream_uuid?: string;
   /** 上行参数：是否启用 SSL，可选 */
   ssl_enabled?: string;

@@ -92,7 +92,7 @@ func isEmptyRow(row importRow) bool {
 	return true
 }
 
-// parseGroup 解析并校验组字段（前 9 列），非法返回原因文本。
+// parseGroup 解析并校验组字段（前 9 列 + 末列负载均衡），非法返回原因文本。
 func parseGroup(row importRow, line int) (*importInput, string) {
 	name := row.at(0)
 	if strings.Compare(name, ``) == 0 {
@@ -113,6 +113,13 @@ func parseGroup(row importRow, line int) (*importInput, string) {
 	if !transferStatus[status] {
 		return nil, fmt.Sprintf(`第 %d 行：状态 %q 非法（enabled/disabled）`, line, status)
 	}
+	loadBalance := strings.ToLower(row.at(15))
+	if !transferLoadBalance[loadBalance] {
+		return nil, fmt.Sprintf(`第 %d 行：负载均衡 %q 非法（round_robin/ip_hash/least_conn/random）`, line, loadBalance)
+	}
+	if strings.Compare(loadBalance, ``) == 0 {
+		loadBalance = string(enum.LoadBalanceRoundRobin)
+	}
 	in := &importInput{SaveInput: &upstreamdata.SaveInput{
 		Name:        name,
 		Protocol:    protocol,
@@ -123,6 +130,7 @@ func parseGroup(row importRow, line int) (*importInput, string) {
 		HealthPath:  firstNonEmpty(row.at(6), `/`),
 		Status:      enum.Status(firstNonEmpty(status, `enabled`)),
 		Remark:      row.at(8),
+		LoadBalance: enum.LoadBalance(loadBalance),
 	}, row: line}
 	return in, ``
 }

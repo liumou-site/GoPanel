@@ -4,6 +4,10 @@ import type { ProxyItem } from "@/types/manager/network/proxy";
 
 /** 打开表单时的初始值：编辑态回填记录，新增态给默认 */
 export function buildInitialValues(record?: ProxyItem | null): ProxyFormData {
+  // 历史记录的 protocol=https 也要映射到 SSL 开关：协议字段已从表单移除，
+  // 开关是唯一的 HTTPS 控制入口。
+  const sslEnabled =
+    record?.ssl_enabled === "on" || record?.protocol === "https" ? "on" : "off";
   return {
     name: record?.name || "",
     type: record?.type || "reverse",
@@ -11,9 +15,8 @@ export function buildInitialValues(record?: ProxyItem | null): ProxyFormData {
     domain: record?.domain || "",
     path: record?.path || "/",
     protocol: record?.protocol || "http",
-    load_balance: record?.load_balance || "round_robin",
     upstream_uuid: record?.upstream_uuid || undefined,
-    ssl_enabled: record?.ssl_enabled || "off",
+    ssl_enabled: sslEnabled,
     ssl_auto: record?.ssl_auto || "off",
     ssl_cert_uuid: record?.ssl_cert_uuid || undefined,
     status: record?.status || "enabled",
@@ -32,4 +35,16 @@ export function buildInitialValues(record?: ProxyItem | null): ProxyFormData {
     parent_uuid: record?.parent_uuid || undefined,
     deploy_target: record?.deploy_target || undefined,
   };
+}
+
+/** 提交载荷：把表单内的授权用户数组整理为后端契约（密码空串保留已有密码）。 */
+export function buildSubmitPayload(values: ProxyFormData): ProxyFormData {
+  const { auth_users, ...rest } = values;
+  return {
+    ...rest,
+    auth_users: (auth_users || []).map((u) => ({
+      username: u.username,
+      password: u.password || "",
+    })),
+  } as ProxyFormData;
 }

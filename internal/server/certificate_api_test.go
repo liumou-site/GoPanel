@@ -100,12 +100,43 @@ func TestCertificateAPI(t *testing.T) {
 		}
 	}
 
+	// 建上游（反向代理必须绑定上游组，且组内至少一个启用节点）
+	var upID string
+	{
+		nodeBody, _ := json.Marshal(map[string]any{"name": "cert-node", "address": "10.0.0.9", "port": 8088})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/upstream/nodes", cookie: cookie, body: nodeBody})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("建节点应 200，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+		var node struct {
+			Data struct {
+				Uuid string `json:"uuid"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &node)
+		upBody, _ := json.Marshal(map[string]any{
+			"name": "cert-up", "protocol": "http", "status": "enabled",
+			"bindings": []map[string]any{{"node_uuid": node.Data.Uuid, "weight": 1}},
+		})
+		rec = proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/upstream", cookie: cookie, body: upBody})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("建上游应 200，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+		var up struct {
+			Data struct {
+				Uuid string `json:"uuid"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &up)
+		upID = up.Data.Uuid
+	}
+
 	// 引用校验：建代理引用该证书 → 删除证书应 400
 	var proxyID string
 	{
 		body, _ := json.Marshal(map[string]any{
 			"name": "pxc", "domain": "panel.example.com", "listen_port": 9090,
-			"ssl_enabled": "on", "ssl_cert_uuid": certID,
+			"upstream_uuid": upID, "ssl_enabled": "on", "ssl_cert_uuid": certID,
 		})
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/proxy", cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {

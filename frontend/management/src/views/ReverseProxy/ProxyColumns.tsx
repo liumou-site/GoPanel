@@ -4,12 +4,6 @@ import type { ColumnsType } from "antd/es/table";
 import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import type { ProxyItem } from "@/types/manager/network/proxy";
 
-const lbMap: Record<string, string> = {
-  round_robin: "轮询",
-  ip_hash: "IP哈希",
-  least_conn: "最少连接",
-};
-
 /** 网站类型映射 */
 export const siteTypeMap: Record<string, { label: string; color: string }> = {
   reverse: { label: "反向代理", color: "blue" },
@@ -81,12 +75,6 @@ export function getReverseProxyColumns({
     { title: "路径", dataIndex: "path", width: 100 },
     { title: "协议", dataIndex: "protocol", width: 70 },
     {
-      title: "负载均衡",
-      dataIndex: "load_balance",
-      width: 100,
-      render: (v: string) => lbMap[v] || v,
-    },
-    {
       title: "上游",
       dataIndex: "upstream_uuid",
       width: 90,
@@ -101,8 +89,9 @@ export function getReverseProxyColumns({
         if (record.ssl_enabled !== "on" && record.protocol !== "https") {
           return <Tag>未启用</Tag>;
         }
+        if (record.ssl_auto === "on") return <Tag color="blue">自动签发</Tag>;
         if (v) return <Tag color="blue">{v}</Tag>;
-        return <Tag color="orange">内置自签</Tag>;
+        return <Tag color="orange">未选择证书</Tag>;
       },
     },
     {

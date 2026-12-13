@@ -54,15 +54,15 @@ func (s *ConfigSyncService) importSite(site ParsedSite) error {
 // renderProxy 将数据库中的站点渲染为 Caddyfile 文本。
 // 完整消费站点字段：类型（反向代理/静态网站/子网站/TCP-UDP 代理）、
 // 域名（缺省回退监听端口）、监听端口、路径（handle_path）、协议、
-// SSL 证书、负载均衡策略与启用状态。
+// SSL 证书、上游组负载均衡策略（经 proxyRuntime 投影）与启用状态。
 func (s *ConfigSyncService) renderProxy(proxy *proxydata.ReverseProxy, target RenderTarget) (string, error) {
 	// 反向代理 / 子网站需要上游 dial；静态网站与四层代理不绑定上游
 	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
-		dials, err := s.proxyDials(proxy)
+		runtimeProxy, dials, err := s.proxyRuntime(proxy)
 		if err != nil {
 			return ``, err
 		}
-		return s.renderWithDials(proxy, dials, target)
+		return s.renderWithDials(runtimeProxy, dials, target)
 	}
 	return s.renderWithDials(proxy, nil, target)
 }
@@ -70,11 +70,11 @@ func (s *ConfigSyncService) renderProxy(proxy *proxydata.ReverseProxy, target Re
 // RenderPreview 按提交的站点字段渲染配置（未落库站点的预览用）。
 // target 为具体部署目标时输出与落盘一致的配置；无落盘上下文时输出通用格式。
 func (s *ConfigSyncService) RenderPreview(proxy *proxydata.ReverseProxy, target RenderTarget) (string, error) {
-	dials, err := s.proxyDials(proxy)
+	runtimeProxy, dials, err := s.proxyRuntime(proxy)
 	if err != nil {
 		return ``, err
 	}
-	return s.renderWithDials(proxy, dials, target)
+	return s.renderWithDials(runtimeProxy, dials, target)
 }
 
 // renderWithDials 按服务类型与上游 dial 列表渲染站点配置（dials 供 reverse/sub 使用）。

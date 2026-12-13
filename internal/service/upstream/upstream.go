@@ -139,6 +139,9 @@ func (s *Service) Create(in *upstreamdata.SaveInput) (string, error) {
 	if len(strings.TrimSpace(in.Name)) == 0 {
 		return ``, errors.ErrInvalidInput
 	}
+	if err := normalizeLoadBalance(in); err != nil {
+		return ``, err
+	}
 	binds, err := s.resolveBindings(in.Bindings)
 	if err != nil {
 		return ``, err
@@ -167,6 +170,9 @@ func (s *Service) Update(uuid string, in *upstreamdata.SaveInput) error {
 	if len(strings.TrimSpace(in.Name)) == 0 {
 		return errors.ErrInvalidInput
 	}
+	if err := normalizeLoadBalance(in); err != nil {
+		return err
+	}
 	binds, err := s.resolveBindings(in.Bindings)
 	if err != nil {
 		return err
@@ -187,6 +193,16 @@ func (s *Service) Update(uuid string, in *upstreamdata.SaveInput) error {
 // 绑定的节点是全局资源，不随上游删除。
 func (s *Service) Delete(uuid string) (int64, error) {
 	return s.up.TxDelete(uuid)
+}
+
+// normalizeLoadBalance 归一化并校验上游组负载均衡策略：空取轮询，非法值拒绝。
+func normalizeLoadBalance(in *upstreamdata.SaveInput) error {
+	in.LoadBalance = in.LoadBalance.Normalize()
+	if !in.LoadBalance.Valid() {
+		logger.Warn(`上游负载均衡校验失败`, zap.String(`load_balance`, string(in.LoadBalance)))
+		return errors.ErrInvalidInput
+	}
+	return nil
 }
 
 // resolveBindings 校验并展开节点绑定提交：节点必填且存在、不可重复，

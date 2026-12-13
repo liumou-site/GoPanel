@@ -14498,6 +14498,40 @@ const docTemplate = `{
                 }
             }
         },
+        "/proxy/capabilities": {
+            "get": {
+                "description": "按部署目标引擎（deploy_target 解析）与站点类型过滤高级能力；不支持的能力不下发（前端隐藏）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "proxy"
+                ],
+                "summary": "网站高级能力清单",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "部署目标键（来自 /proxy/targets；空按历史默认 caddy）",
+                        "name": "deploy_target",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "站点类型（reverse/static/sub_site/tcp_udp，默认 reverse）",
+                        "name": "type",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/proxy/preview": {
             "post": {
                 "description": "按指定服务类型渲染未落库的站点配置；带 deploy_target 时按真实目标渲染",
@@ -22434,6 +22468,21 @@ const docTemplate = `{
                 "Both"
             ]
         },
+        "enum.LoadBalance": {
+            "type": "string",
+            "enum": [
+                "round_robin",
+                "ip_hash",
+                "least_conn",
+                "random"
+            ],
+            "x-enum-varnames": [
+                "LoadBalanceRoundRobin",
+                "LoadBalanceIPHash",
+                "LoadBalanceLeastConn",
+                "LoadBalanceRandom"
+            ]
+        },
         "enum.Online": {
             "type": "string",
             "enum": [
@@ -23204,21 +23253,6 @@ const docTemplate = `{
                 }
             }
         },
-        "proxy.LoadBalance": {
-            "type": "string",
-            "enum": [
-                "round_robin",
-                "ip_hash",
-                "least_conn",
-                "random"
-            ],
-            "x-enum-varnames": [
-                "LoadBalanceRoundRobin",
-                "LoadBalanceIPHash",
-                "LoadBalanceLeastConn",
-                "LoadBalanceRandom"
-            ]
-        },
         "proxy.SiteAuthUser": {
             "type": "object",
             "properties": {
@@ -23261,6 +23295,10 @@ const docTemplate = `{
         "proxy.payload": {
             "type": "object",
             "properties": {
+                "advanced_config": {
+                    "description": "结构化高级配置（JSON，能力键→参数，见 webengine 注册表）：按引擎能力渲染，渲染顺序在 ExtraConfig 之前",
+                    "type": "string"
+                },
                 "auth_enabled": {
                     "description": "---- 授权访问（HTTP Basic Auth）----",
                     "allOf": [
@@ -23320,10 +23358,10 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "load_balance": {
-                    "description": "负载均衡策略",
+                    "description": "历史负载均衡字段（渲染时由上游组策略覆盖）",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/proxy.LoadBalance"
+                            "$ref": "#/definitions/enum.LoadBalance"
                         }
                     ]
                 },
@@ -23380,7 +23418,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "ssl_cert_uuid": {
-                    "description": "引用托管证书（ssl_certificate.uuid），空=未引用",
+                    "description": "引用托管证书（ssl_certificate.uuid）；启用 SSL 时必选（Caddy 自动签发除外）",
                     "type": "string"
                 },
                 "ssl_enabled": {
@@ -26355,6 +26393,14 @@ const docTemplate = `{
                     "description": "健康检查路径",
                     "type": "string"
                 },
+                "load_balance": {
+                    "description": "负载均衡策略（round_robin/ip_hash/least_conn/random）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.LoadBalance"
+                        }
+                    ]
+                },
                 "max_fails": {
                     "description": "最大失败次数",
                     "type": "integer"
@@ -26419,6 +26465,14 @@ const docTemplate = `{
                 "last_check_at": {
                     "description": "最近健康检查时间（Unix 秒）",
                     "type": "integer"
+                },
+                "load_balance": {
+                    "description": "负载均衡策略（轮询 / IP哈希 / 最少连接 / 随机）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enum.LoadBalance"
+                        }
+                    ]
                 },
                 "max_fails": {
                     "description": "最大失败次数",

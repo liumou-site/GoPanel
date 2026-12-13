@@ -2,9 +2,9 @@
  * 网站新增/编辑表单 Modal：动态向导。
  *
  * 步骤按可用部署目标数自适应：
- *   - 多目标新增：选择服务 → 网站信息 → 配置预览（3 步）
- *   - 单目标新增：目标强制绑定，网站信息 → 配置预览（2 步）
- *   - 编辑态：目标锁定，网站信息 → 配置预览（2 步）
+ *   - 多目标新增：选择服务 → 网站信息 → 高级功能 → 配置预览（4 步）
+ *   - 单目标新增：目标强制绑定，网站信息 → 高级功能 → 配置预览（3 步）
+ *   - 编辑态：目标锁定，网站信息 → 高级功能 → 配置预览（3 步）
  * 高级功能按所选引擎 + 站点类型动态显示（能力清单来自后端），预览锁定真实引擎。
  */
 import { useEffect, useRef, useState } from "react";
@@ -19,8 +19,10 @@ import type { ProxyItem, WebServerTarget } from "@/types/manager/network/proxy";
 import type { CertificateItem } from "@/types/certificate/response";
 import ProxyFormFields from "./ProxyFormFields";
 import ProxyServiceStep from "./ProxyServiceStep";
+import ProxyAdvancedStep from "./ProxyAdvancedStep";
 import ProxyPreviewStep from "./ProxyPreviewStep";
-import { buildInitialValues } from "./proxyFormValues";
+import { buildInitialValues, buildSubmitPayload } from "./proxyFormValues";
+import { MULTI_TARGET_STEPS, SINGLE_TARGET_STEPS } from "./proxySteps";
 import { useProxyAdvanced } from "./useProxyAdvanced";
 import { reportError } from "@/utils/error";
 
@@ -69,7 +71,8 @@ export default function ProxyForm({
   // 多目标新增才需要服务选择步；单目标强制绑定、编辑态锁定
   const multiTarget = !isEdit && targets.length > 1;
   const infoStep = multiTarget ? 1 : 0;
-  const previewStep = multiTarget ? 2 : 1;
+  const advancedStep = infoStep + 1;
+  const previewStep = advancedStep + 1;
 
   useEffect(() => {
     if (open) {
@@ -123,11 +126,17 @@ export default function ProxyForm({
       next.proxy_target = "";
     }
     if (siteType === "static") {
-      next.load_balance = "round_robin";
       next.upstream_uuid = undefined;
     }
     form.setFieldsValue(next);
   }, [siteType, open, form]);
+
+  // 协议不再是独立选项：HTTP 站点统一由 SSL 开关决定 http / https，
+  // 避免“协议 HTTPS”和“启用 SSL”两套语义并存。
+  useEffect(() => {
+    if (!open || !isHttpSite) return;
+    form.setFieldValue("protocol", sslOn ? "https" : "http");
+  }, [open, isHttpSite, sslOn, form]);
 
   /** 服务选择步 → 网站信息步：只校验公共字段 */
   const goServiceNext = async () => {
@@ -139,14 +148,35 @@ export default function ProxyForm({
     }
   };
 
-  /** 网站信息步 → 配置预览：全量校验并序列化高级配置 */
-  const goPreview = async () => {
+  /** 网站信息步 → 高级功能步：校验本步字段（含 SSL 证书必选） */
+  const goInfoNext = async () => {
+    try {
+      await form.validateFields();
+      setStep(advancedStep);
+    } catch {
+      // 校验失败停留在网站信息步
+    }
+  };
+
+  /** 高级功能步 → 配置预览：全量校验并序列化高级配置 */
+  const goAdvancedNext = async () => {
     try {
       const values = await form.validateFields();
-      formValuesRef.current = { ...values, advanced_config: serialize() };
+      // 协议字段已从表单移除，按 SSL 开关显式派生，避免 payload 缺少
+      // protocol 时数据库回落到 http，与启用 SSL 的站点不一致。
+      const protocol = isHttpSite
+        ? sslOn
+          ? "https"
+          : "http"
+        : form.getFieldValue("protocol");
+      formValuesRef.current = {
+        ...values,
+        protocol,
+        advanced_config: serialize(),
+      };
       setStep(previewStep);
     } catch {
-      // 校验失败停留在信息步骤
+      // 校验失败停留在高级功能步
     }
   };
 
@@ -154,23 +184,29 @@ export default function ProxyForm({
     if (!formValuesRef.current) return;
     setSubmitting(true);
     try {
-      const { auth_users, ...rest } = formValuesRef.current;
-      const payload: ProxyFormData = {
-        ...rest,
-        auth_users: (auth_users || []).map((u) => ({
-          username: u.username,
-          password: u.password || "",
-        })),
-      } as ProxyFormData;
-      await onSubmit(payload);
+      await onSubmit(buildSubmitPayload(formValuesRef.current));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const stepItems = multiTarget
-    ? [{ title: "选择服务" }, { title: "网站信息" }, { title: "配置预览" }]
-    : [{ title: "网站信息" }, { title: "配置预览" }];
+  /** 向导下一步：服务选择 → 网站信息 → 高级功能 → 配置预览 */
+  const handleNext = () => {
+    if (multiTarget && step === 0) {
+      void goServiceNext();
+      return;
+    }
+    if (step === infoStep) {
+      void goInfoNext();
+      return;
+    }
+    void goAdvancedNext();
+  };
+
+  const previousStep =
+    step === previewStep ? advancedStep : step === advancedStep ? infoStep : 0;
+
+  const stepItems = multiTarget ? MULTI_TARGET_STEPS : SINGLE_TARGET_STEPS;
 
   return (
     <Modal
@@ -180,34 +216,28 @@ export default function ProxyForm({
       destroyOnHidden
       width={720}
       footer={
-        step === previewStep ? (
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          {step > 0 && (
             <Button
-              onClick={() => setStep(infoStep)}
+              onClick={() => setStep(previousStep)}
               style={{ marginRight: 8 }}
             >
               上一步
             </Button>
-            <Button onClick={onCancel} style={{ marginRight: 8 }}>
-              取消
-            </Button>
+          )}
+          <Button onClick={onCancel} style={{ marginRight: 8 }}>
+            取消
+          </Button>
+          {step === previewStep ? (
             <Button type="primary" loading={submitting} onClick={handleSubmit}>
               提交
             </Button>
-          </div>
-        ) : (
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <Button onClick={onCancel} style={{ marginRight: 8 }}>
-              取消
-            </Button>
-            <Button
-              type="primary"
-              onClick={multiTarget && step === 0 ? goServiceNext : goPreview}
-            >
+          ) : (
+            <Button type="primary" onClick={handleNext}>
               下一步
             </Button>
-          </div>
-        )
+          )}
+        </div>
       }
     >
       <Steps
@@ -237,10 +267,17 @@ export default function ProxyForm({
             targets={targets}
             isEdit={isEdit}
             showCommon={!multiTarget}
+          />
+        </div>
+        <div style={{ display: step === advancedStep ? "block" : "none" }}>
+          <ProxyAdvancedStep
             capabilities={caps.capabilities}
             engine={caps.engine}
+            siteType={siteType}
+            sslEnabled={sslOn}
             advanced={advState}
             onAdvancedChange={setAdvState}
+            deployTarget={deployTarget || ""}
           />
         </div>
       </Form>

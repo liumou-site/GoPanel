@@ -101,16 +101,28 @@ export default function UpstreamSelectModal({
         ),
     },
     {
-      title: "在线",
-      dataIndex: "online",
+      title: "负载均衡",
+      dataIndex: "load_balance",
+      width: 100,
+      render: (v: string) => {
+        const labels: Record<string, string> = {
+          round_robin: "轮询",
+          ip_hash: "IP 哈希",
+          least_conn: "最少连接",
+          random: "随机",
+        };
+        return labels[v || "round_robin"] || v || "轮询";
+      },
+    },
+    {
+      title: "可用",
+      key: "usable",
       width: 80,
-      render: (v: string) =>
-        v === "on" ? (
-          <Tag color="green">在线</Tag>
-        ) : v === "off" ? (
-          <Tag color="red">离线</Tag>
+      render: (_, r) =>
+        r.dial ? (
+          <Tag color="green">可用</Tag>
         ) : (
-          "-"
+          <Tag color="red">无启用节点</Tag>
         ),
     },
   ];
@@ -158,9 +170,14 @@ export default function UpstreamSelectModal({
         rowSelection={{
           type: "radio",
           selectedRowKeys: picked ? [picked.uuid] : [],
+          getCheckboxProps: (record) => ({ disabled: !record.dial }),
           onChange: (_, selectedRows) => setPicked(selectedRows[0] || null),
         }}
-        onRow={(record) => ({ onClick: () => setPicked(record) })}
+        onRow={(record) => ({
+          onClick: () => {
+            if (record.dial) setPicked(record);
+          },
+        })}
         pagination={{
           current: page,
           pageSize: PAGE_SIZE,

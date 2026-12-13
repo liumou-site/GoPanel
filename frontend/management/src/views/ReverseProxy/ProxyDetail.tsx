@@ -18,6 +18,14 @@ import { siteTypeMap } from "./ProxyColumns";
 import { DeployTargetTag } from "./ServerMeta";
 import ProxyAdvancedSummary from "./ProxyAdvancedSummary";
 
+/** 上游组负载均衡策略中文标签（只读展示，配置在上游管理中） */
+const LOAD_BALANCE_LABELS: Record<string, string> = {
+  round_robin: "轮询",
+  ip_hash: "IP 哈希",
+  least_conn: "最少连接",
+  random: "随机",
+};
+
 interface ProxyDetailProps {
   open: boolean; /** 抽屉是否打开（必填） */
   detail: ProxyDetailResult | null; /** 网站详情数据（必填，null 表示未加载） */
@@ -98,16 +106,13 @@ export default function ProxyDetail({
             <Descriptions.Item label="协议">
               {detail.proxy.protocol}
             </Descriptions.Item>
-            <Descriptions.Item label="负载均衡">
-              {detail.proxy.load_balance}
-            </Descriptions.Item>
             <Descriptions.Item label="SSL">
               {detail.proxy.ssl_enabled === "on"
                 ? detail.proxy.ssl_auto === "on"
-                  ? "启用 · Caddy 自动签发"
+                  ? "启用 · 自动签发"
                   : detail.proxy.ssl_cert_uuid
                     ? `启用 · ${detail.proxy.ssl_cert_name || "引用证书"}`
-                    : "启用 · 内置自签"
+                    : "启用 · 未选择证书"
                 : "关闭"}
             </Descriptions.Item>
             <Descriptions.Item label="状态">
@@ -125,7 +130,7 @@ export default function ProxyDetail({
           </div>
           {!detail.upstream ? (
             <Typography.Text type="secondary">
-              未绑定上游（转发回退本机端口）
+              未绑定上游（历史数据；反向代理必须绑定上游组）
             </Typography.Text>
           ) : (
             <Table
@@ -138,6 +143,13 @@ export default function ProxyDetail({
                 {
                   title: "后端节点",
                   render: (_, r) => <code>{r.dial || "-"}</code>,
+                },
+                {
+                  title: "负载均衡",
+                  dataIndex: "load_balance",
+                  width: 100,
+                  render: (v: string) =>
+                    LOAD_BALANCE_LABELS[v || "round_robin"] || v || "轮询",
                 },
                 {
                   title: "在线",

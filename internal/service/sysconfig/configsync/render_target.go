@@ -168,11 +168,11 @@ func ConfigFileName(proxy *proxydata.ReverseProxy, kind string) string {
 // 返回主文件内容与可选的布局片段文件（1Panel 布局反代 / 子网站）。
 func (s *ConfigSyncService) renderNginx(proxy *proxydata.ReverseProxy, target RenderTarget) (string, *SiteFile, error) {
 	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
-		dials, err := s.proxyDials(proxy)
+		runtimeProxy, dials, err := s.proxyRuntime(proxy)
 		if err != nil {
 			return ``, nil, err
 		}
-		return s.renderNginxReverseFiles(proxy, dials, target)
+		return s.renderNginxReverseFiles(runtimeProxy, dials, target)
 	}
 	switch proxy.Type {
 	case proxydata.SiteTypeTCP:

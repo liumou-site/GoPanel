@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // setupGuard 初始化「根目录 = 配置目录 + 受保护 config.toml」的隔离环境。
@@ -29,8 +31,12 @@ func setupGuard(t *testing.T) (svc *Service, root, cfgPath string) {
 	return New(), dir, cfgPath
 }
 
-// 根目录优先级：环境变量 > 配置注入的显式值 > 面板工作目录。
+// 根目录优先级：环境变量 > 配置注入的显式值 > 安装目录下的 data/store。
 func TestRootPriority(t *testing.T) {
+	t.Cleanup(func() {
+		Configure(``)
+		ResetRoot()
+	})
 	explicit := t.TempDir()
 	Configure(explicit)
 	if got := Root(); strings.Compare(got, filepath.Clean(explicit)) != 0 {
@@ -43,10 +49,12 @@ func TestRootPriority(t *testing.T) {
 	if got := Root(); strings.Compare(got, filepath.Clean(other)) != 0 {
 		t.Errorf("环境变量未优先: Root() = %q", got)
 	}
-	// 全部缺省 = 面板工作目录
-	ResetRoot()
-	if got := Root(); strings.Compare(got, ``) == 0 || !filepath.IsAbs(got) {
-		t.Errorf("缺省根目录应为绝对路径的工作目录: Root() = %q", got)
+	// 全部缺省 = 安装目录下的 data/store
+	t.Setenv(EnvRoot, ``)
+	Configure(``)
+	want := filepath.Join(util.PanelWorkDir(), `data`, `store`)
+	if got := Root(); strings.Compare(got, filepath.Clean(want)) != 0 {
+		t.Errorf("缺省根目录应为安装目录下的 data/store: Root() = %q, want %q", got, want)
 	}
 }
 

@@ -15,24 +15,24 @@ import (
 
 // ReverseProxy 网站（反向代理 / 静态网站 / 子网站 / TCP-UDP 代理）。
 type ReverseProxy struct {
-	Id           uint         `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                     // 主键ID
-	Uuid         string       `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                      // 全局标识（UUIDv7）
-	Name         string       `gorm:"column:name" json:"name" xml:"name"`                                          // 名称
-	Type         SiteType     `gorm:"column:type;size:20" json:"type" xml:"type"`                                  // 网站类型
-	ListenPort   int          `gorm:"column:listen_port" json:"listen_port" xml:"listen_port"`                     // 监听端口
-	Domain       string       `gorm:"column:domain" json:"domain" xml:"domain"`                                    // 检测域名
-	Path         string       `gorm:"column:path" json:"path" xml:"path"`                                          // 路径
-	Protocol     SiteProtocol `gorm:"column:protocol" json:"protocol" xml:"protocol"`                              // HTTP 协议：http / https
-	LoadBalance  LoadBalance  `gorm:"column:load_balance" json:"load_balance" xml:"load_balance"`                  // 负载均衡策略
-	UpstreamUuid string       `gorm:"column:upstream_uuid;size:36;index" json:"upstream_uuid" xml:"upstream_uuid"` // 绑定的上游组UUID（负载均衡组，空=未绑定，转发回退本机端口；多后端由组内节点承载）
-	SslEnabled   enum.Switch  `gorm:"column:ssl_enabled" json:"ssl_enabled" xml:"ssl_enabled"`                     // 是否启用 SSL
-	SslAuto      enum.Switch  `gorm:"column:ssl_auto;size:8;default:off" json:"ssl_auto" xml:"ssl_auto"`           // Caddy 自动签发公网证书（ACME；仅 Caddy 目标且需域名）
-	SslCertUuid  string       `gorm:"column:ssl_cert_uuid;size:36;index" json:"ssl_cert_uuid" xml:"ssl_cert_uuid"` // 引用托管证书（ssl_certificate.uuid），空=未引用
-	SslCertName  string       `gorm:"-" json:"ssl_cert_name" xml:"ssl_cert_name"`                                  // 引用证书名称（列表/详情展示用，不落库）
-	Status       enum.Status  `gorm:"column:status" json:"status" xml:"status"`                                    // 状态
-	Remark       string       `gorm:"column:remark" json:"remark" xml:"remark"`                                    // 备注
-	Created      uint         `gorm:"column:created" json:"created" xml:"created"`                                 // 创建时间（Unix 秒）
-	Updated      uint         `gorm:"column:updated" json:"updated" xml:"updated"`                                 // 更新时间（Unix 秒）
+	Id           uint             `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                     // 主键ID
+	Uuid         string           `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                      // 全局标识（UUIDv7）
+	Name         string           `gorm:"column:name" json:"name" xml:"name"`                                          // 名称
+	Type         SiteType         `gorm:"column:type;size:20" json:"type" xml:"type"`                                  // 网站类型
+	ListenPort   int              `gorm:"column:listen_port" json:"listen_port" xml:"listen_port"`                     // 监听端口
+	Domain       string           `gorm:"column:domain" json:"domain" xml:"domain"`                                    // 检测域名
+	Path         string           `gorm:"column:path" json:"path" xml:"path"`                                          // 路径
+	Protocol     SiteProtocol     `gorm:"column:protocol" json:"protocol" xml:"protocol"`                              // HTTP 协议：http / https
+	LoadBalance  enum.LoadBalance `gorm:"column:load_balance" json:"load_balance" xml:"load_balance"`                  // 历史负载均衡字段（渲染时由上游组策略覆盖）
+	UpstreamUuid string           `gorm:"column:upstream_uuid;size:36;index" json:"upstream_uuid" xml:"upstream_uuid"` // 绑定的上游组UUID（负载均衡组，空=未绑定，转发回退本机端口；多后端由组内节点承载）
+	SslEnabled   enum.Switch      `gorm:"column:ssl_enabled" json:"ssl_enabled" xml:"ssl_enabled"`                     // 是否启用 SSL
+	SslAuto      enum.Switch      `gorm:"column:ssl_auto;size:8;default:off" json:"ssl_auto" xml:"ssl_auto"`           // Caddy 自动签发公网证书（ACME；仅 Caddy 目标且需域名）
+	SslCertUuid  string           `gorm:"column:ssl_cert_uuid;size:36;index" json:"ssl_cert_uuid" xml:"ssl_cert_uuid"` // 引用托管证书（ssl_certificate.uuid）；启用 SSL 时必选（Caddy 自动签发除外）
+	SslCertName  string           `gorm:"-" json:"ssl_cert_name" xml:"ssl_cert_name"`                                  // 引用证书名称（列表/详情展示用，不落库）
+	Status       enum.Status      `gorm:"column:status" json:"status" xml:"status"`                                    // 状态
+	Remark       string           `gorm:"column:remark" json:"remark" xml:"remark"`                                    // 备注
+	Created      uint             `gorm:"column:created" json:"created" xml:"created"`                                 // 创建时间（Unix 秒）
+	Updated      uint             `gorm:"column:updated" json:"updated" xml:"updated"`                                 // 更新时间（Unix 秒）
 
 	// ---- 静态网站（type=static）----
 	SiteDir    string `gorm:"column:site_dir;size:255" json:"site_dir" xml:"site_dir"`          // 站点根目录（如 /www/wwwroot/example）
@@ -98,23 +98,23 @@ type SiteProtocol string
 const (
 	// SiteProtocolHTTP 明文 HTTP
 	SiteProtocolHTTP SiteProtocol = `http`
-	// SiteProtocolHTTPS TLS（面板证书或内置自签）
+	// SiteProtocolHTTPS TLS（SSL 开关开启，由证书或 Caddy 自动签发承载）
 	SiteProtocolHTTPS SiteProtocol = `https`
 )
 
-// LoadBalance 上游负载均衡策略（nginx 系：轮询 / ip_hash / least_conn）。
-type LoadBalance string
-
-// 负载均衡策略取值
+// 负载均衡策略取值（与 enum 包同值，保留在 proxy 包便于渲染与测试引用）。
+//
+// 网站表单不再配置负载均衡，数据库字段仅作历史兼容；
+// 渲染时以所绑定上游组的负载均衡策略为准。
 const (
 	// LoadBalanceRoundRobin 轮询（默认，不输出指令）
-	LoadBalanceRoundRobin LoadBalance = `round_robin`
+	LoadBalanceRoundRobin = enum.LoadBalanceRoundRobin
 	// LoadBalanceIPHash 按客户端 IP 哈希保持会话
-	LoadBalanceIPHash LoadBalance = `ip_hash`
+	LoadBalanceIPHash = enum.LoadBalanceIPHash
 	// LoadBalanceLeastConn 最少连接数优先
-	LoadBalanceLeastConn LoadBalance = `least_conn`
+	LoadBalanceLeastConn = enum.LoadBalanceLeastConn
 	// LoadBalanceRandom 随机挑选（Caddy 支持；nginx 系按轮询渲染）
-	LoadBalanceRandom LoadBalance = `random`
+	LoadBalanceRandom = enum.LoadBalanceRandom
 )
 
 // ApplyDefaults 新建时的业务默认值规范化

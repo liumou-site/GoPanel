@@ -44,9 +44,9 @@ func capTLSOptions() Capability {
 			{Key: `protocols`, Label: `协议版本`, Type: ParamTags, Required: true,
 				Default: []string{`TLSv1.2`, `TLSv1.3`},
 				Options: []Option{{Value: `TLSv1.2`, Label: `TLSv1.2`}, {Value: `TLSv1.3`, Label: `TLSv1.3`}},
-				Hint:    `Caddy 渲染为 tls protocols 子块；建议仅保留 TLSv1.2 / TLSv1.3`},
+				Hint:    `按所选引擎的 TLS 语法渲染；建议仅保留 TLSv1.2 / TLSv1.3`},
 			{Key: `ciphers`, Label: `加密套件`, Type: ParamText,
-				Hint: `仅 nginx 系支持（ssl_ciphers，OpenSSL 套件语法）；Caddy 自动管理套件，填写将被拒绝`},
+				Hint: `仅 nginx 系支持（ssl_ciphers，OpenSSL 套件语法）；留空使用引擎默认套件`},
 		},
 	}
 }
