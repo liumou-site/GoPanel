@@ -100,7 +100,7 @@ func TestNodeTunnelReverseProxy(t *testing.T) {
 			Data struct {
 				List []struct {
 					Uuid string `json:"uuid"`
-				} `json:"list"`
+				} `json:"items"`
 			} `json:"data"`
 		}
 		if err := json.Unmarshal([]byte(out), &list); err != nil || len(list.Data.List) == 0 {

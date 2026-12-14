@@ -110,7 +110,7 @@ func TestUpstreamAPI(t *testing.T) {
 	}
 	var list struct {
 		Data struct {
-			List  []map[string]interface{} `json:"list"`
+			List  []map[string]interface{} `json:"items"`
 			Total int64                    `json:"total"`
 		} `json:"data"`
 	}

@@ -7,6 +7,7 @@ package container
 
 import (
 	"context"
+	"math"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
@@ -27,7 +28,17 @@ func (s *Service) PruneBuildCacheTask() (string, error) {
 		if err != nil {
 			return err
 		}
-		r.SetResult(`已清理 %d 条构建缓存记录，释放空间 %s`, res.Deleted, humanBytes(int64(res.ReclaimedBytes)))
+		r.SetResult(`已清理 %d 条构建缓存记录，释放空间 %s`, res.Deleted, humanBytesClamped(res.ReclaimedBytes))
 		return nil
 	}})
+}
+
+// humanBytesClamped 把回收字节数转成人类可读大小。
+// humanBytes 收 int64，而 docker 统计给的是 uint64；超过 int64 上限时先钳到
+// 上限再换算，避免转换溢出成负数把「释放空间」显示错。
+func humanBytesClamped(v uint64) string {
+	if v > math.MaxInt64 {
+		v = math.MaxInt64
+	}
+	return humanBytes(int64(v)) // #nosec G115 -- 上面已钳到 MaxInt64，不会溢出
 }
