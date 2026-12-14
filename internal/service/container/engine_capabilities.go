@@ -9,6 +9,7 @@ import (
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
+	"cnb.cool/liumou178/GoPanel/internal/service/container/nerdctlapi"
 
 	"github.com/moby/moby/client"
 )
@@ -83,6 +84,14 @@ func (s *Service) EngineCapabilities(kind, endpoint string) (*containerdata.Engi
 			out.Features[containerdata.CapImageScan] = unavailable(`未安装 trivy 镜像扫描器`)
 		}
 	}
+	// nerdctl build 依赖 buildkitd/buildctl；探测失败时动态降级，原因直接展示给用户。
+	if strings.EqualFold(target.Kind, settingsdata.KindNerdctl) {
+		if feature, ok := out.Features[containerdata.CapImageBuild]; ok && feature.Enabled {
+			if probeErr := nerdctlapi.BuildAvailable(); probeErr != nil {
+				out.Features[containerdata.CapImageBuild] = unavailable(`镜像构建不可用: ` + probeErr.Error())
+			}
+		}
+	}
 	return out, nil
 }
 
@@ -137,12 +146,6 @@ func engineFeatures(kind string) map[string]containerdata.EngineFeature {
 		features[containerdata.CapDaemonConfig] = unavailable(`仅 Docker 守护进程支持 daemon.json 配置`)
 		features[containerdata.CapDaemonRestart] = unavailable(`仅 Docker 守护进程支持安全重启`)
 		features[containerdata.CapMirrorConfig] = unavailable(`仅 Docker 守护进程支持镜像加速配置`)
-	}
-	// 适配桥尚未实现的 Docker API 子集要显式降级，避免“点了才报错”。
-	if strings.EqualFold(kind, settingsdata.KindNerdctl) {
-		features[containerdata.CapContainerPause] = unavailable(`nerdctl 适配桥未实现 pause/unpause`)
-		features[containerdata.CapContainerUpdate] = unavailable(`nerdctl 适配桥未实现在线 update`)
-		features[containerdata.CapImageBuild] = unavailable(`nerdctl 适配桥未实现镜像构建`)
 	}
 	// LXC 有独立的资源/磁盘/绑定入口；Docker 兼容引擎的归档能力由 API 提供。
 	features[containerdata.CapContainerSnapshot] = unavailable(`Docker 容器请使用提交镜像或导出容器配置`)

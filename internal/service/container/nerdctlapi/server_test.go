@@ -62,6 +62,35 @@ volume)
 exec)
   echo ok
   ;;
+pause|unpause)
+  echo ok
+  ;;
+update)
+  if [ -n "$FAKE_NERDCTL_ARGS" ]; then printf 'update %s\n' "$*" >> "$FAKE_NERDCTL_ARGS"; fi
+  echo updated
+  ;;
+cp)
+  if [ -n "$FAKE_NERDCTL_ARGS" ]; then printf 'cp %s\n' "$*" >> "$FAKE_NERDCTL_ARGS"; fi
+  src="$1"; dest="$2"
+  case "$src" in
+    *:/. ) mkdir -p "$dest/etc"; echo root > "$dest/etc/hostname" ;;
+    *:/etc/hostname ) echo hello > "$dest/hostname" ;;
+    *:/etc ) mkdir -p "$dest/etc"; echo child > "$dest/etc/hostname" ;;
+  esac
+  ;;
+events)
+  echo '{"Timestamp":"2026-12-14T06:00:00.000000001Z","ID":"c1","Namespace":"default","Topic":"/tasks/start","Status":"start","Event":"{\"container_id\":\"c1\"}"}'
+  echo '{"Timestamp":"2026-12-14T06:00:01.000000002Z","ID":"c1","Namespace":"default","Topic":"/tasks/exit","Status":"unknown","Event":"{\"container_id\":\"c1\",\"exit_status\":3}"}'
+  echo '{"Timestamp":"2026-12-14T06:00:02.000000003Z","ID":"c2","Namespace":"moby","Topic":"/tasks/start","Status":"start","Event":"{\"container_id\":\"c2\"}"}'
+  ;;
+save)
+  echo TARBALL
+  ;;
+build)
+  if [ -n "$FAKE_NERDCTL_ARGS" ]; then printf 'build %s\n' "$*" >> "$FAKE_NERDCTL_ARGS"; fi
+  echo 'step 1'
+  echo 'step 2'
+  ;;
 stats)
   echo '{"ID":"c1","Name":"demo","CPUPerc":"12.50%","MemUsage":"10MiB / 100MiB","MemPerc":"10.00%"}'
   ;;

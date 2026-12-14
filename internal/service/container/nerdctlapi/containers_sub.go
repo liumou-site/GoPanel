@@ -29,6 +29,12 @@ func handleContainerSub(w http.ResponseWriter, r *http.Request, rest string) {
 		simpleAction(w, `restart`, ref)
 	case strings.Compare(sub, `kill`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		simpleAction(w, `kill`, ref)
+	case strings.Compare(sub, `pause`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
+		simpleAction(w, `pause`, ref)
+	case strings.Compare(sub, `unpause`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
+		simpleAction(w, `unpause`, ref)
+	case strings.Compare(sub, `update`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
+		handleContainerUpdate(w, r, ref)
 	case strings.Compare(sub, `rename`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		name := r.URL.Query().Get(`name`)
 		if strings.Compare(name, ``) == 0 {
@@ -50,7 +56,7 @@ func handleContainerSub(w http.ResponseWriter, r *http.Request, rest string) {
 		handleWait(w, r, ref)
 	case strings.Compare(sub, `commit`) == 0 && strings.Compare(r.Method, http.MethodPost) == 0:
 		handleCommit(w, r, ref)
-	case strings.Compare(sub, `archive`) == 0 && (strings.Compare(r.Method, http.MethodGet) == 0 || strings.Compare(r.Method, http.MethodHead) == 0):
+	case strings.Compare(sub, `archive`) == 0 && (strings.Compare(r.Method, http.MethodGet) == 0 || strings.Compare(r.Method, http.MethodHead) == 0 || strings.Compare(r.Method, http.MethodPut) == 0):
 		handleArchive(w, r, ref)
 	case strings.Compare(sub, `resize`) == 0 || strings.Compare(sub, `top`) == 0 || strings.Compare(sub, `changes`) == 0:
 		writeJSON(w, http.StatusOK, map[string]any{})

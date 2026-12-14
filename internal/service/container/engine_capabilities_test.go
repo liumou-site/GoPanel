@@ -25,11 +25,23 @@ func TestEngineFeaturesDocker(t *testing.T) {
 	}
 }
 
-func TestEngineFeaturesNerdctlDegraded(t *testing.T) {
+func TestEngineFeaturesNerdctl(t *testing.T) {
 	features := engineFeatures(settingsdata.KindNerdctl)
 	for _, key := range []string{
-		containerdata.CapContainerPause, containerdata.CapContainerUpdate,
-		containerdata.CapImageBuild, containerdata.CapDaemonConfig,
+		containerdata.CapContainerUpdate, containerdata.CapContainerPause,
+		containerdata.CapContainerKill, containerdata.CapContainerHealth,
+		containerdata.CapContainerEvents, containerdata.CapContainerFiles,
+		containerdata.CapImageBuild, containerdata.CapImageImportExport,
+		containerdata.CapImageSync, containerdata.CapCompose,
+		containerdata.CapNetworkCRUD, containerdata.CapVolumeCRUD,
+	} {
+		if !features[key].Enabled {
+			t.Errorf("nerdctl 能力 %s 应为可用，实际 %+v", key, features[key])
+		}
+	}
+	for _, key := range []string{
+		containerdata.CapDaemonConfig, containerdata.CapDaemonRestart,
+		containerdata.CapMirrorConfig,
 	} {
 		if features[key].Enabled {
 			t.Errorf("nerdctl 能力 %s 应降级，实际 %+v", key, features[key])
@@ -37,9 +49,6 @@ func TestEngineFeaturesNerdctlDegraded(t *testing.T) {
 		if features[key].Reason == `` {
 			t.Errorf("nerdctl 能力 %s 缺少降级原因", key)
 		}
-	}
-	if !features[containerdata.CapContainerKill].Enabled {
-		t.Errorf("nerdctl kill 应可用")
 	}
 }
 

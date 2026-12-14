@@ -5,31 +5,11 @@ import (
 	"io"
 	"net/http"
 	"os/exec"
-	"path"
 	"strings"
 	"sync"
 
 	"github.com/moby/moby/api/types/container"
 )
-
-func handleArchive(w http.ResponseWriter, r *http.Request, ref string) {
-	p := r.URL.Query().Get(`path`)
-	if strings.Compare(p, ``) == 0 {
-		p = `/`
-	}
-	dir, base := path.Split(p)
-	if strings.Compare(base, ``) == 0 || strings.Compare(base, `.`) == 0 {
-		dir, base = `/`, `.`
-	}
-	out, err := run(r.Context(), `exec`, ref, `tar`, `-cf`, `-`, `-C`, dir, base)
-	if err != nil {
-		writeDockerError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	w.Header().Set(`Content-Type`, `application/x-tar`)
-	// #nosec G705 -- 输出是 tar 归档流而非 HTML，Content-Type 已固定。
-	_, _ = w.Write(out)
-}
 
 // exec 记录与 Docker API 的 exec create/start 两段式对应。
 var (
