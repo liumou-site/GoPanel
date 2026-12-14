@@ -25458,23 +25458,38 @@
             "type": "object",
             "properties": {
                 "bizCode": {
-                    "type": "integer"
+                    "description": "可选业务码",
+                    "type": "integer",
+                    "example": 20001
                 },
                 "code": {
-                    "type": "integer"
+                    "description": "状态码，与 HTTP 状态码一致",
+                    "type": "integer",
+                    "example": 200
                 },
-                "data": {},
+                "data": {
+                    "description": "业务数据",
+                    "type": "object"
+                },
                 "message": {
-                    "type": "string"
+                    "description": "面向用户的提示信息",
+                    "type": "string",
+                    "example": "操作成功"
                 },
                 "request_id": {
-                    "type": "string"
+                    "description": "请求 ID",
+                    "type": "string",
+                    "example": "3f8c1a2b9d4e"
                 },
                 "task_id": {
-                    "type": "string"
+                    "description": "后台任务 ID",
+                    "type": "string",
+                    "example": "task-20261215-0001"
                 },
                 "timestamp": {
-                    "type": "integer"
+                    "description": "服务器时间戳（毫秒）",
+                    "type": "integer",
+                    "example": 1767225600000
                 }
             }
         },

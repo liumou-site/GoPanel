@@ -2767,17 +2767,31 @@ definitions:
   response.Response:
     properties:
       bizCode:
+        description: 可选业务码
+        example: 20001
         type: integer
       code:
+        description: 状态码，与 HTTP 状态码一致
+        example: 200
         type: integer
-      data: {}
+      data:
+        description: 业务数据
+        type: object
       message:
+        description: 面向用户的提示信息
+        example: 操作成功
         type: string
       request_id:
+        description: 请求 ID
+        example: 3f8c1a2b9d4e
         type: string
       task_id:
+        description: 后台任务 ID
+        example: task-20261215-0001
         type: string
       timestamp:
+        description: 服务器时间戳（毫秒）
+        example: 1767225600000
         type: integer
     type: object
   route.CreateRequest:
