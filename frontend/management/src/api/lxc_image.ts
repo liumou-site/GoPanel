@@ -3,7 +3,7 @@
 import { request } from "@/api/client";
 import type {
   LXCCreateContainerOptions,
-  LXCCreateContainerResult,
+  LXCCreateTaskStart,
   LXCPreflightResult,
   LXCMirrorCheckResult,
   LXCMirrorSettings,
@@ -108,7 +108,7 @@ export function preflightLXCContainer(data: LXCCreateContainerOptions) {
 
 /** 从缓存 / 本地镜像创建 LXC 容器 */
 export function createLXCContainer(data: LXCCreateContainerOptions) {
-  return request<LXCCreateContainerResult>({
+  return request<LXCCreateTaskStart>({
     url: "/manager/container/lxc_container_create",
     method: "POST",
     data,

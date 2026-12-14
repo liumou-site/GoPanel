@@ -100,8 +100,15 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 			add(checkWarning, `image`, `镜像尚未完整缓存`, `创建时将直接从镜像站下载，耗时取决于网络`)
 		}
 		needMB := int(image.Size/1024/1024*3 + 256)
+		// 系统磁盘按 loop 镜像预留：稀疏文件按实际写入占用，预留额取镜像
+		// 解包需求与 rootfs 容量的较大者，避免创建后立刻写满。
+		if o.RootfsSizeGB*1024 > needMB {
+			needMB = o.RootfsSizeGB * 1024
+		}
 		if host.DiskFreeMB > 0 && host.DiskFreeMB < needMB {
-			add(checkError, `disk`, `磁盘空间不足`, fmt.Sprintf(`预计需要 %d MB，当前可用 %d MB`, needMB, host.DiskFreeMB))
+			add(checkError, `disk`, `磁盘空间不足`, fmt.Sprintf(`预计需要 %d MB（含 %d GiB 系统磁盘），当前可用 %d MB`, needMB, o.RootfsSizeGB, host.DiskFreeMB))
+		} else {
+			add(checkInfo, `disk`, `磁盘空间充足`, fmt.Sprintf(`系统磁盘 %d GiB，预计需要 %d MB，可用 %d MB`, o.RootfsSizeGB, needMB, host.DiskFreeMB))
 		}
 	}
 

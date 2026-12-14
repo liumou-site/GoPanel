@@ -88,6 +88,19 @@ export function LXCCreateFields({
         </Col>
       </Row>
 
+      <Row gutter={12}>
+        <Col span={8}>
+          <Form.Item
+            name="rootfs_size_gb"
+            label="系统磁盘 (GB)"
+            tooltip="以 ext4 镜像承载 rootfs 并施加硬性容量限制，容器写满后报磁盘满；默认 10 GB"
+          >
+            <InputNumber min={2} max={2048} style={{ width: "100%" }} />
+          </Form.Item>
+        </Col>
+        <Col span={16} />
+      </Row>
+
       <LXCNetworkFields preflight={preflight} />
 
       <LXCBindFields />
@@ -175,6 +188,7 @@ export const LXCCreateDefaults = {
   cores: 2,
   memory_mb: 512,
   swap_mb: 512,
+  rootfs_size_gb: 10,
   mode: "dhcp" as NetMode,
   link_type: "veth",
   bridge: "",

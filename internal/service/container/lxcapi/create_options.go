@@ -71,6 +71,9 @@ type CreateContainerOptions struct {
 	MemoryMB int `json:"memory_mb,omitempty"`
 	// SwapMB swap 上限（MiB），0 表示不限制；与 MemoryMB 同时生效。
 	SwapMB int `json:"swap_mb,omitempty"`
+	// RootfsSizeGB 系统磁盘（rootfs）容量（GiB）：以稀疏 loop 镜像 + ext4 实现
+	// 硬性容量限制，容器写入超限时报磁盘满；0 表示使用默认值 10 GiB。
+	RootfsSizeGB int `json:"rootfs_size_gb,omitempty"`
 	// OnBoot 宿主机启动时自动拉起（lxc.start.auto）。
 	OnBoot bool `json:"onboot,omitempty"`
 	// StartOrder 启动顺序（lxc.start.order），1-100，数字越小越先启动；
@@ -95,6 +98,9 @@ const (
 	defaultCores         = 2
 	defaultMemoryMB      = 512
 	defaultSwapMB        = 512
+	defaultRootfsSizeGB  = 10
+	minRootfsSizeGB      = 2
+	maxRootfsSizeGB      = 2048
 	fallbackContainerDNS = `223.5.5.5`
 )
 
@@ -147,6 +153,12 @@ func (o CreateContainerOptions) validate() error {
 	}
 	if o.MemoryMB > 0 && o.MemoryMB < 32 {
 		return fmt.Errorf(`内存不能小于 32 MiB`)
+	}
+	if o.RootfsSizeGB < 0 || o.RootfsSizeGB > maxRootfsSizeGB {
+		return fmt.Errorf(`系统磁盘大小须在 %d-%d GiB 之间`, minRootfsSizeGB, maxRootfsSizeGB)
+	}
+	if o.RootfsSizeGB > 0 && o.RootfsSizeGB < minRootfsSizeGB {
+		return fmt.Errorf(`系统磁盘大小不能小于 %d GiB`, minRootfsSizeGB)
 	}
 	if o.Cores > runtime.NumCPU() {
 		return fmt.Errorf(`CPU 核数 %d 超过宿主机可用核数 %d`, o.Cores, runtime.NumCPU())

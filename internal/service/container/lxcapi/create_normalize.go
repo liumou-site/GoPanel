@@ -17,6 +17,10 @@ func (o CreateContainerOptions) normalized() CreateContainerOptions {
 	out.Cores = evenOr(out.Cores, defaultCores)
 	out.MemoryMB = evenOr(out.MemoryMB, defaultMemoryMB)
 	out.SwapMB = evenOr(out.SwapMB, defaultSwapMB)
+	// 系统磁盘：0 取默认 10 GiB；负值不会到这里（validate 已拦截）。
+	if out.RootfsSizeGB <= 0 {
+		out.RootfsSizeGB = defaultRootfsSizeGB
+	}
 	out.Nameserver = strings.TrimSpace(out.Nameserver)
 	if strings.Compare(out.Nameserver, ``) == 0 {
 		out.Nameserver = defaultContainerNameserver()

@@ -1,4 +1,4 @@
-/** 从已有缓存 / 本地镜像创建 LXC 容器：预检 → 创建 → 启动确认，全程可见。 */
+/** 从已有缓存 / 本地镜像创建 LXC 容器：预检 → 后台任务创建，步骤进度实时可见。 */
 import { Form, Modal, message } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { createLXCContainer, preflightLXCContainer } from "@/api/lxc_image";
@@ -6,13 +6,13 @@ import { ensureLXCNetwork } from "@/api/lxc_network";
 import type {
   LXCBindMount,
   LXCCreateContainerOptions,
-  LXCCreateContainerResult,
   LXCImageEntry,
   LXCPreflightResult,
 } from "@/types/container/lxc_image";
 import { reportError } from "@/utils/error";
 import { LXCCreateDefaults, LXCCreateFields } from "./LXCCreateFields";
-import { PreflightPanel, ResultPanel } from "./LXCCreateResult";
+import { PreflightPanel } from "./LXCCreateResult";
+import TaskProgressModal from "./TaskProgressModal";
 
 type FormValues = Record<string, unknown>;
 
@@ -47,6 +47,7 @@ function toPayload(
     cores: Number(values.cores ?? 0),
     memory_mb: Number(values.memory_mb ?? 0),
     swap_mb: Number(values.swap_mb ?? 0),
+    rootfs_size_gb: Number(values.rootfs_size_gb ?? 10),
     onboot: Boolean(values.onboot),
     start_order: Number(values.start_order ?? 100),
     nameserver: String(values.nameserver ?? "") || undefined,
@@ -80,13 +81,13 @@ export function LXCCreateModal({
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [pre, setPre] = useState<LXCPreflightResult | null>(null);
-  const [result, setResult] = useState<LXCCreateContainerResult | null>(null);
+  const [taskId, setTaskId] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!image) return;
     setPre(null);
-    setResult(null);
+    setTaskId(null);
     const suggested = suggestedName(image);
     const initTimer = setTimeout(() => {
       form.setFieldsValue({
@@ -145,13 +146,9 @@ export function LXCCreateModal({
         return;
       }
       const res = await createLXCContainer(payload);
-      setResult(res);
+      setTaskId(res.task_id);
       onDone();
-      if (!res.start_error) {
-        message.success(`容器 ${res.name} 已创建并运行`);
-      } else {
-        message.warning("容器已创建，但启动未成功，详见步骤与日志");
-      }
+      message.success("创建任务已启动，步骤进度见下方日志");
     } catch (err) {
       message.error(reportError(err, "创建 LXC 容器失败"));
     } finally {
@@ -160,30 +157,40 @@ export function LXCCreateModal({
   };
 
   return (
-    <Modal
-      open={!!image}
-      width={720}
-      title={`从镜像创建容器${image ? ` · ${image.name}` : ""}`}
-      onCancel={onClose}
-      onOk={result ? onClose : () => void submit()}
-      confirmLoading={loading}
-      okText={result ? "关闭" : "创建"}
-      destroyOnHidden
-    >
-      {result ? <ResultPanel result={result} /> : null}
-      {result ? null : (
-        <>
-          <PreflightPanel pre={pre} onRepairNetwork={repairNetwork} />
-          <Form
-            form={form}
-            layout="vertical"
-            onValuesChange={onValuesChange}
-            preserve={false}
-          >
-            <LXCCreateFields preflight={pre} />
-          </Form>
-        </>
-      )}
-    </Modal>
+    <>
+      <Modal
+        open={!!image && !taskId}
+        width={720}
+        title={`从镜像创建容器${image ? ` · ${image.name}` : ""}`}
+        onCancel={onClose}
+        onOk={() => void submit()}
+        confirmLoading={loading}
+        okText="创建"
+        destroyOnHidden
+      >
+        <PreflightPanel pre={pre} onRepairNetwork={repairNetwork} />
+        <Form
+          form={form}
+          layout="vertical"
+          onValuesChange={onValuesChange}
+          preserve={false}
+        >
+          <LXCCreateFields preflight={pre} />
+        </Form>
+      </Modal>
+      <TaskProgressModal
+        taskId={taskId}
+        title="创建 LXC 容器"
+        onClose={onClose}
+        onTerminal={(task) => {
+          onDone();
+          if (task.status === "success") {
+            message.success("容器创建完成");
+          } else if (task.status === "failed") {
+            message.error("容器创建失败，详见任务日志");
+          }
+        }}
+      />
+    </>
   );
 }

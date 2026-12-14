@@ -144,6 +144,8 @@ const (
 	OperateLXCClone = `lxc_clone`
 	// OperateLXCExport LXC 导出容器 rootfs 归档（产物可下载）
 	OperateLXCExport = `lxc_export`
+	// OperateLXCCreate 从镜像创建 LXC 容器（预检 → rootfs → 配置 → 启动确认）
+	OperateLXCCreate = `lxc_create`
 	// OperateExportPackage 商店离线安装组合包导出（docker save + gzip，产物可下载）
 	OperateExportPackage = `export_package`
 	// OperateContainerCommit 容器提交为镜像（docker commit）

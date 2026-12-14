@@ -17,6 +17,7 @@ import (
 // managedConfigPrefixes 创建流程会重写的配置键前缀。
 var managedConfigPrefixes = []string{
 	`lxc.uts.name`,
+	`lxc.rootfs`,
 	`lxc.cgroup`,
 	`lxc.cgroup2`,
 	`lxc.net.`,
@@ -74,7 +75,12 @@ func isManagedKey(key string) bool {
 
 // buildConfigLines 生成资源、主机名、网络与自启配置行。
 func buildConfigLines(o CreateContainerOptions) []string {
-	lines := []string{`lxc.uts.name = ` + o.Hostname}
+	lines := []string{
+		`lxc.uts.name = ` + o.Hostname,
+		// rootfs 统一由创建流程接管：系统磁盘模式指向 ext4 镜像文件
+		// （LXC 对文件型 rootfs 自动 loop 挂载），目录模式显式声明 dir: 前缀。
+		rootfsConfigLine(o),
+	}
 	if v := o.memoryBytes(); v > 0 {
 		lines = append(lines, `lxc.cgroup2.memory.max = `+strconv.FormatInt(v, 10))
 		// memory.high 略低于 hard limit，让内核提前回收，避免直接 OOM kill。
@@ -136,17 +142,34 @@ func networkConfigLines(o CreateContainerOptions) []string {
 	return lines
 }
 
+// rootfsConfigLine 生成 rootfs 配置行：系统磁盘模式（RootfsSizeGB > 0）
+// 指向 ext4 稀疏镜像；目录模式指向统一磁盘目录下的 rootfs 子目录。
+func rootfsConfigLine(o CreateContainerOptions) string {
+	if o.RootfsSizeGB > 0 && o.ContainerID > 0 {
+		return `lxc.rootfs.path = ` + rootfsImageFile(o.ContainerID)
+	}
+	if o.ContainerID > 0 {
+		return `lxc.rootfs.path = dir:` + containerRootfsPath(o.ContainerID)
+	}
+	return ``
+}
+
 // writeContainerResolvConf 在容器 rootfs 内写入 /etc/resolv.conf。
 //
 // PVE 在创建阶段就把 nameserver / searchdomain 落到容器内，而不是只记在
 // 宿主配置里；容器启动后 DNS 立即可用。rootfs 结构异常时返回告警而不阻塞创建。
-func writeContainerResolvConf(name string, o CreateContainerOptions) []string {
+// rootfsDir 由调用方显式传入：目录模式为 rootfs 目录，系统磁盘模式为
+// 创建期间保持挂载的挂载点。
+func writeContainerResolvConf(rootfsDir string, o CreateContainerOptions) []string {
 	ns := strings.TrimSpace(o.Nameserver)
 	search := strings.TrimSpace(o.SearchDomain)
 	if strings.Compare(ns, ``) == 0 && strings.Compare(search, ``) == 0 {
 		return nil
 	}
-	rootfs := configuredRootfsDir(name)
+	rootfs := rootfsDir
+	if strings.Compare(rootfs, ``) == 0 {
+		rootfs = configuredRootfsDir(o.Name)
+	}
 	if _, err := os.Stat(rootfs); err != nil {
 		return []string{`容器 rootfs 不存在，跳过 DNS 写入`}
 	}

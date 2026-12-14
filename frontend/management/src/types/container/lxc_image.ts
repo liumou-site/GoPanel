@@ -99,6 +99,8 @@ export interface LXCCreateContainerOptions {
   memory_mb?: number;
   /** swap 上限（MiB），0 表示不限制 */
   swap_mb?: number;
+  /** 系统磁盘容量（GiB），ext4 镜像承载 rootfs；0/缺省表示默认 10 GiB */
+  rootfs_size_gb?: number;
   /** 宿主机开机时自动启动 */
   onboot?: boolean;
   /** 启动顺序（1-100，数字越小越先启动；onboot 开启时生效） */
@@ -150,27 +152,9 @@ export interface LXCPreflightResult {
   plan: LXCPreflightPlan;
 }
 
-/** 创建步骤状态 */
-export interface LXCCreateStep {
-  key: string;
-  label: string;
-  status: "done" | "failed" | "skipped";
-  detail?: string;
-}
-
-/** 从镜像创建 LXC 容器结果 */
-export interface LXCCreateContainerResult {
-  name: string;
-  container_id?: number;
-  image_id: string;
-  started: boolean;
-  state?: string;
-  pid?: number;
-  ips?: string[];
-  start_error?: string;
-  log_tail?: string;
-  steps?: LXCCreateStep[];
-  warnings?: string[];
+/** 创建接口返回：后台任务 ID，创建进度与步骤见任务中心 */
+export interface LXCCreateTaskStart {
+  task_id: string;
 }
 
 /** 镜像索引中的一条可拉取项（同步自镜像站 index-system） */
