@@ -41,6 +41,11 @@ func devCheckServiceWithToken(t *testing.T, host, buildDate, token string) *Serv
 	t.Setenv(envVersion, `dev`)
 	t.Setenv(envBuildDate, buildDate)
 	t.Setenv(envDisabled, ``)
+	// 隔离配置目录：避免宿主上已持久化的 upgrade_channel.json 覆盖测试指定的通道
+	origDir := configDirFn
+	dir := t.TempDir()
+	configDirFn = func() string { return dir }
+	t.Cleanup(func() { configDirFn = origDir })
 	return &Service{}
 }
 

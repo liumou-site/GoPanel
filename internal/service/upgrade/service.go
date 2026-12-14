@@ -94,8 +94,10 @@ func (s *Service) setProgress(progress upgradedata.Progress) {
 func (s *Service) init() {
 	s.initOnce.Do(func() {
 		s.cfg = LoadConfig()
-		s.ignore = newIgnoreStore(ConfigDir())
-		s.channel = newChannelStore(ConfigDir(), os.Getenv(envChannel), s.cfg.BuildChannel)
+		// 配置目录统一走 configDirFn：生产等同 ConfigDir()，单测可重定向避免宿主持久化通道覆盖
+		dir := configDirFn()
+		s.ignore = newIgnoreStore(dir)
+		s.channel = newChannelStore(dir, os.Getenv(envChannel), s.cfg.BuildChannel)
 		s.progress = upgradedata.Progress{Status: statusIdle, Message: `尚未检查更新`}
 		logger.UpgradeInfo(`升级检查已就绪`,
 			zap.String(`current`, s.cfg.Current),

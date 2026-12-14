@@ -25459,6 +25459,9 @@ const docTemplate = `{
         "response.Response": {
             "type": "object",
             "properties": {
+                "bizCode": {
+                    "type": "integer"
+                },
                 "code": {
                     "type": "integer"
                 },

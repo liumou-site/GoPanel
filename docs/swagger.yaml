@@ -2766,6 +2766,8 @@ definitions:
     type: object
   response.Response:
     properties:
+      bizCode:
+        type: integer
       code:
         type: integer
       data: {}
