@@ -56,11 +56,11 @@ func TestPanelContextSnapshot(t *testing.T) {
 	if err := certificaterepo.New().Create(cert); err != nil {
 		t.Fatalf("创建证书失败: %v", err)
 	}
-	group := &upstreamdata.Upstream{Name: "web-group", Protocol: `http`}
+	group := &upstreamdata.Upstream{Name: "web-group"}
 	if err := upstreamrepo.NewUpstream().Create(group); err != nil {
 		t.Fatalf("创建上游失败: %v", err)
 	}
-	node := &upstreamdata.Node{Name: "web-1", Address: `10.0.0.11`, Port: 8080, Online: `off`, Status: `enabled`}
+	node := &upstreamdata.Node{Name: "web-1", Protocol: upstreamdata.NodeProtocolHTTP, Address: `10.0.0.11`, Port: 8080, Online: `off`, Status: `enabled`}
 	if err := upstreamrepo.NewNode().Create(node); err != nil {
 		t.Fatalf("创建后端节点失败: %v", err)
 	}

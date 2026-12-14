@@ -19,7 +19,7 @@ type HostInterface struct {
 	Kind string `json:"kind"`
 	MAC  string `json:"mac"`
 	MTU  int    `json:"mtu"`
-	// State 网卡运行状态（up / down / unknown），取自 operstate。
+	// State 网卡运行状态（up / down / unknown）；桥取管理态，物理网卡取 operstate。
 	State string `json:"state"`
 	// IPv4 网卡上的 IPv4 地址（CIDR）。
 	IPv4 []string `json:"ipv4"`
@@ -60,12 +60,17 @@ func HostNetworkInterfaces() ([]HostInterface, error) {
 		if isBridge {
 			kind = `bridge`
 		}
+		state := readSysText(filepath.Join(iface, `operstate`))
+		if isBridge {
+			// 空桥没有 carrier，operstate 恒为 down；桥是否启用看管理态。
+			state = bridgeAdminState(name)
+		}
 		row := HostInterface{
 			Name:           name,
 			Kind:           kind,
 			MAC:            readSysText(filepath.Join(iface, `address`)),
 			MTU:            readSysInt(filepath.Join(iface, `mtu`)),
-			State:          readSysText(filepath.Join(iface, `operstate`)),
+			State:          state,
 			IPv4:           ipv4[name],
 			ContainerCount: len(usage[name]),
 			Containers:     usage[name],

@@ -5,8 +5,6 @@ export type { UpstreamNodeBinding };
 export interface UpstreamFormData {
   /** 上行参数：上游组名 */
   name: string;
-  /** 上行参数：协议，可选 */
-  protocol?: string;
   /** 上行参数：负载均衡策略（round_robin/ip_hash/least_conn/random），可选 */
   load_balance?: string;
   /** 上行参数：默认权重，可选 */

@@ -75,7 +75,7 @@ export default function UpstreamToolbar({
           ]}
         />
         <Select
-          placeholder="协议"
+          placeholder="节点协议"
           value={filters.protocol}
           onChange={(v) => set({ protocol: v })}
           style={{ width: 110 }}

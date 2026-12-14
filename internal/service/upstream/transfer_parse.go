@@ -29,12 +29,13 @@ type importInput struct {
 
 // importNodeRow CSV 中的节点绑定行（节点字段 + 绑定权重/备用）。
 type importNodeRow struct {
-	Name    string
-	Address string
-	Port    int
-	Weight  int
-	Backup  string
-	Status  string
+	Name     string
+	Protocol string
+	Address  string
+	Port     int
+	Weight   int
+	Backup   string
+	Status   string
 }
 
 // parseImportRecords 把 CSV 数据行聚合为按组的导入入参：
@@ -74,7 +75,7 @@ func parseImportRecords(records [][]string) ([]*importInput, *upstreamdata.Impor
 		}
 		current = in
 		inputs = append(inputs, current)
-		if node := row.at(10); strings.Compare(node, ``) != 0 {
+		if node := row.at(8); strings.Compare(node, ``) != 0 {
 			appendNode(current, row, line)
 		}
 	}
@@ -92,24 +93,17 @@ func isEmptyRow(row importRow) bool {
 	return true
 }
 
-// parseGroup 解析并校验组字段（前 9 列 + 末列负载均衡），非法返回原因文本。
+// parseGroup 解析并校验组字段（前 8 列 + 末列负载均衡），非法返回原因文本。
 func parseGroup(row importRow, line int) (*importInput, string) {
 	name := row.at(0)
 	if strings.Compare(name, ``) == 0 {
 		return nil, fmt.Sprintf(`第 %d 行：上游名称为空（新组首行必须填写上游名称）`, line)
 	}
-	protocol := strings.ToLower(row.at(1))
-	if strings.Compare(protocol, ``) == 0 {
-		protocol = `http`
-	}
-	if !transferProtocols[protocol] {
-		return nil, fmt.Sprintf(`第 %d 行：协议 %q 不支持（http/https/grpc/tcp）`, line, protocol)
-	}
-	healthCheck := strings.ToLower(row.at(5))
+	healthCheck := strings.ToLower(row.at(4))
 	if !transferOnOff[healthCheck] {
 		return nil, fmt.Sprintf(`第 %d 行：健康检查 %q 非法（on/off）`, line, healthCheck)
 	}
-	status := strings.ToLower(row.at(7))
+	status := strings.ToLower(row.at(6))
 	if !transferStatus[status] {
 		return nil, fmt.Sprintf(`第 %d 行：状态 %q 非法（enabled/disabled）`, line, status)
 	}
@@ -122,33 +116,37 @@ func parseGroup(row importRow, line int) (*importInput, string) {
 	}
 	in := &importInput{SaveInput: &upstreamdata.SaveInput{
 		Name:        name,
-		Protocol:    protocol,
-		Weight:      atoiDefault(row.at(2)),
-		MaxFails:    atoiDefault(row.at(3)),
-		FailTimeout: atoiDefault(row.at(4)),
+		Weight:      atoiDefault(row.at(1)),
+		MaxFails:    atoiDefault(row.at(2)),
+		FailTimeout: atoiDefault(row.at(3)),
 		HealthCheck: enum.Switch(healthCheck),
-		HealthPath:  firstNonEmpty(row.at(6), `/`),
+		HealthPath:  firstNonEmpty(row.at(5), `/`),
 		Status:      enum.Status(firstNonEmpty(status, `enabled`)),
-		Remark:      row.at(8),
+		Remark:      row.at(7),
 		LoadBalance: enum.LoadBalance(loadBalance),
 	}, row: line}
 	return in, ``
 }
 
-// parseNode 解析节点绑定字段（第 10-15 列）。
+// parseNode 解析节点绑定字段（第 9-15 列，协议在节点列内）。
 func parseNode(row importRow) importNodeRow {
 	return importNodeRow{
-		Name:    row.at(9),
-		Address: row.at(10),
-		Port:    atoiDefault(row.at(11)),
-		Weight:  atoiDefault(row.at(12)),
-		Backup:  strings.ToLower(row.at(13)),
-		Status:  strings.ToLower(row.at(14)),
+		Name:     row.at(8),
+		Protocol: strings.ToLower(row.at(9)),
+		Address:  row.at(10),
+		Port:     atoiDefault(row.at(11)),
+		Weight:   atoiDefault(row.at(12)),
+		Backup:   strings.ToLower(row.at(13)),
+		Status:   strings.ToLower(row.at(14)),
 	}
 }
 
-// validateNode 节点字段校验（地址必填、端口范围、开关与状态取值）。
+// validateNode 节点字段校验（协议合法、地址必填、端口范围、开关与状态取值）。
 func validateNode(node importNodeRow) string {
+	protocol := upstreamdata.NodeProtocol(node.Protocol).Normalize()
+	if !protocol.Valid() {
+		return fmt.Sprintf(`节点 %q：协议 %q 不支持（http/https/grpc/tcp）`, node.Name, node.Protocol)
+	}
 	if strings.Compare(strings.TrimSpace(node.Address), ``) == 0 {
 		return fmt.Sprintf(`节点 %q：节点地址为空`, node.Name)
 	}

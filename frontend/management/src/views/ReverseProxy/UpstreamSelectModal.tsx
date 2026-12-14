@@ -82,12 +82,6 @@ export default function UpstreamSelectModal({
       render: (v: string) => <Typography.Text strong>{v}</Typography.Text>,
     },
     {
-      title: "协议",
-      dataIndex: "protocol",
-      width: 90,
-      render: (v: string) => <Tag>{v || "http"}</Tag>,
-    },
-    {
       title: "后端节点",
       dataIndex: "dial",
       ellipsis: true,

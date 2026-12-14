@@ -40,6 +40,20 @@ export default function UpstreamNodeFormModal({
           <Input placeholder="如：app-web-8080" />
         </Form.Item>
         <Form.Item
+          label="节点协议"
+          name="protocol"
+          tooltip="协议属于后端节点：HTTP/HTTPS 决定健康探测方式；上游组只组合节点"
+        >
+          <Select
+            options={[
+              { value: "http", label: "HTTP" },
+              { value: "https", label: "HTTPS" },
+              { value: "tcp", label: "TCP" },
+              { value: "grpc", label: "GRPC" },
+            ]}
+          />
+        </Form.Item>
+        <Form.Item
           label="地址"
           name="address"
           rules={[{ required: true, message: "请输入节点地址" }]}

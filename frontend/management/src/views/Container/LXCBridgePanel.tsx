@@ -8,7 +8,11 @@ import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Space, Table, Tag, Tooltip, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { ReloadOutlined, PlusCircleOutlined } from "@ant-design/icons";
+import {
+  PlusOutlined,
+  ReloadOutlined,
+  PlusCircleOutlined,
+} from "@ant-design/icons";
 import {
   ensureLXCNetwork,
   getLXCBridges,
@@ -18,6 +22,7 @@ import type {
   LXCBridgeItem,
   LXCNetworkStatus,
 } from "@/types/container/lxc_network";
+import LXCBridgeAddModal from "./LXCBridgeAddModal";
 
 const columns: ColumnsType<LXCBridgeItem> = [
   {
@@ -79,6 +84,7 @@ export default function LXCBridgePanel() {
   const [status, setStatus] = useState<LXCNetworkStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [ensuring, setEnsuring] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -161,6 +167,13 @@ export default function LXCBridgePanel() {
         <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
           刷新
         </Button>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => setAddOpen(true)}
+        >
+          添加网络
+        </Button>
       </Space>
       <Table
         rowKey="name"
@@ -172,6 +185,14 @@ export default function LXCBridgePanel() {
         locale={{
           emptyText:
             "宿主机未发现桥接口（纯 Docker 主机或未配置 Linux bridge）",
+        }}
+      />
+      <LXCBridgeAddModal
+        open={addOpen}
+        bridges={rows}
+        onCancel={() => setAddOpen(false)}
+        onCreated={() => {
+          load();
         }}
       />
     </div>

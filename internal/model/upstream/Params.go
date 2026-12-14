@@ -7,7 +7,7 @@ type QueryRequest struct {
 	ID       *uint   `json:"id" form:"id"`             // ID
 	Uuid     string  `json:"uuid" form:"uuid"`         // 全局标识
 	Name     *string `json:"name" form:"name"`         // 名称
-	Protocol *string `json:"protocol" form:"protocol"` // 协议（tcp/udp/all）
+	Protocol *string `json:"protocol" form:"protocol"` // 节点协议筛选（按绑定的后端节点过滤）
 	Status   *string `json:"status" form:"status"`     // 状态
 	Online   *string `json:"online" form:"online"`     // 是否在线
 
@@ -36,6 +36,7 @@ type NodeQueryRequest struct {
 	ID          *uint    `json:"id" form:"id"`                     // ID
 	Uuid        string   `json:"uuid" form:"uuid"`                 // 全局标识
 	Name        *string  `json:"name" form:"name"`                 // 名称（精确）
+	Protocol    *string  `json:"protocol" form:"protocol"`         // 节点协议（http/https/tcp/grpc）
 	Address     *string  `json:"-" form:"-"`                       // 地址（精确，导入复用判断用）
 	Port        *int     `json:"-" form:"-"`                       // 端口（精确，导入复用判断用）
 	Status      *string  `json:"status" form:"status"`             // 状态
@@ -62,6 +63,8 @@ func (q *NodeQueryRequest) Normalize() {
 type EnsureNodeParams struct {
 	// Name 节点名称（已存在则直接复用）
 	Name string
+	// Protocol 节点协议（空取 http）
+	Protocol NodeProtocol
 	// Address 节点地址
 	Address string
 	// Port 节点端口

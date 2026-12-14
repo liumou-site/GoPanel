@@ -35,7 +35,7 @@ import (
 // nodeTransferHeaders 节点 CSV 列定义（导出表头与导入模板一致；列顺序即解析顺序）。
 // 仅含人工维护字段：自动检测/派生值（在线状态、绑定上游数）不入表。
 var nodeTransferHeaders = []string{
-	`节点名称`, `节点地址`, `端口`, `状态`, `备注`, `来源应用`,
+	`节点名称`, `节点协议`, `节点地址`, `端口`, `状态`, `备注`, `来源应用`,
 }
 
 // NodeExportRows 导出全部后端节点为 CSV 行（首行为表头，节点按 id 升序）。
@@ -48,7 +48,7 @@ func (s *Service) NodeExportRows() ([][]string, error) {
 	out = append(out, nodeTransferHeaders)
 	for _, node := range rows {
 		out = append(out, []string{
-			node.Name, node.Address, strconv.Itoa(node.Port),
+			node.Name, string(node.Protocol.Normalize()), node.Address, strconv.Itoa(node.Port),
 			string(node.Status), node.Remark, node.AppIdent,
 		})
 	}
@@ -60,9 +60,29 @@ func (s *Service) NodeExportRows() ([][]string, error) {
 func NodeImportTemplateRows() [][]string {
 	return [][]string{
 		nodeTransferHeaders,
-		{`node1`, `10.0.0.1`, `8080`, `enabled`, `示例：状态可填 enabled/disabled`, ``},
-		{`node2`, `10.0.0.2`, `8080`, ``, `示例：状态留空默认 enabled`, ``},
+		{`node1`, `http`, `10.0.0.1`, `8080`, `enabled`, `示例：状态可填 enabled/disabled`, ``},
+		{`node2`, `https`, `10.0.0.2`, `8443`, ``, `示例：协议留空默认 http`, ``},
 	}
+}
+
+// normalizeNodeTransferRecords 兼容旧版无协议列的节点 CSV：在地址列前补 http。
+func normalizeNodeTransferRecords(records [][]string) [][]string {
+	if len(records) == 0 {
+		return records
+	}
+	header := importRow(records[0])
+	if strings.Compare(header.at(1), `节点协议`) == 0 || strings.Compare(header.at(1), `节点地址`) != 0 {
+		return records
+	}
+	out := [][]string{append([]string(nil), nodeTransferHeaders...)}
+	for _, record := range records[1:] {
+		row := importRow(record)
+		out = append(out, []string{
+			row.at(0), string(upstreamdata.NodeProtocolHTTP),
+			row.at(1), row.at(2), row.at(3), row.at(4), row.at(5),
+		})
+	}
+	return out
 }
 
 // NodeImport 解析 CSV 并批量回灌后端节点，返回导入统计。
@@ -74,6 +94,7 @@ func (s *Service) NodeImport(r io.Reader) (*upstreamdata.ImportResult, error) {
 	if len(records) < 2 {
 		return nil, berrors.ErrInvalidInput
 	}
+	records = normalizeNodeTransferRecords(records)
 	result := &upstreamdata.ImportResult{Failed: []upstreamdata.ImportFailedRow{}}
 	seen := map[string]int{} // 名称 → 首次出现的 CSV 行号
 	// 同一节点可能被文件里改名后重复出现：行内 Name 会随上次导入改写，
@@ -171,21 +192,25 @@ func parseNodeRow(row importRow) (*upstreamdata.NodeInput, string) {
 	if strings.Compare(name, ``) == 0 {
 		return nil, `节点名称为空`
 	}
-	address := row.at(1)
+	protocol := upstreamdata.NodeProtocol(strings.ToLower(row.at(1))).Normalize()
+	if !protocol.Valid() {
+		return nil, fmt.Sprintf(`节点 %q：协议 %q 不支持（http/https/grpc/tcp）`, name, row.at(1))
+	}
+	address := row.at(2)
 	if strings.Compare(address, ``) == 0 {
 		return nil, fmt.Sprintf(`节点 %q：节点地址为空`, name)
 	}
-	port := atoiDefault(row.at(2))
+	port := atoiDefault(row.at(3))
 	if port < 0 || port > 65535 {
 		return nil, fmt.Sprintf(`节点 %q：端口超出范围（1-65535）`, name)
 	}
-	status := strings.ToLower(row.at(3))
+	status := strings.ToLower(row.at(4))
 	if !transferStatus[status] {
 		return nil, fmt.Sprintf(`节点 %q：状态 %q 非法（enabled/disabled）`, name, status)
 	}
 	return &upstreamdata.NodeInput{
-		Name: name, Address: address, Port: port,
+		Name: name, Protocol: protocol, Address: address, Port: port,
 		Status: enum.Status(firstNonEmpty(status, `enabled`)),
-		Remark: row.at(4), AppIdent: row.at(5),
+		Remark: row.at(5), AppIdent: row.at(6),
 	}, ``
 }

@@ -21,12 +21,7 @@ func TestNetworkOptionsNormalizeAndValidate(t *testing.T) {
 		{Bridge: `br0`, DHCPStart: `10.0.3.999`},
 	}
 	for _, item := range bad {
-		o := item.normalized()
-		if strings.Compare(item.Bridge, `../evil`) == 0 {
-			// normalized 会把非法桥名回落为默认桥，单独校验原始输入。
-			o.Bridge = `../evil`
-		}
-		if err := o.validate(); err == nil {
+		if err := item.normalized().validate(); err == nil {
 			t.Fatalf(`非法参数应报错: %+v`, item)
 		}
 	}
@@ -40,6 +35,27 @@ func TestBridgeDHCPConfigIncludesDNS(t *testing.T) {
 	}
 	if !strings.Contains(body, `dhcp-option=6,223.5.5.5,119.29.29.29`) {
 		t.Fatalf(`DHCP 配置未下发 DNS: %s`, body)
+	}
+}
+
+func TestNetworkOptionsValidateRejectsDHCPOutsideSubnet(t *testing.T) {
+	cases := []NetworkCreateOptions{
+		{Bridge: `lxcbr1`, Gateway: `10.0.4.1/24`, DHCPStart: `10.0.3.2`, DHCPEnd: `10.0.4.254`},
+		{Bridge: `lxcbr1`, Gateway: `10.0.4.1/24`, DHCPStart: `10.0.5.2`, DHCPEnd: `10.0.5.254`},
+		{Bridge: `lxcbr1`, Gateway: `10.0.4.1/24`, DHCPStart: `10.0.4.254`, DHCPEnd: `10.0.4.2`},
+		{Bridge: `lxcbr1`, Gateway: `10.0.4.1/24`, DHCPStart: `10.0.4.1`, DHCPEnd: `10.0.4.254`},
+	}
+	for _, item := range cases {
+		if err := item.normalized().validate(); err == nil {
+			t.Fatalf(`非法 DHCP 地址池应报错: %+v`, item)
+		}
+	}
+	valid := NetworkCreateOptions{
+		Bridge: `lxcbr1`, Gateway: `10.0.4.1/24`,
+		DHCPStart: `10.0.4.2`, DHCPEnd: `10.0.4.254`, Nameserver: `223.5.5.5`,
+	}
+	if err := valid.validate(); err != nil {
+		t.Fatalf(`合法自定义网络不应报错: %v`, err)
 	}
 }
 
@@ -117,5 +133,26 @@ func TestWriteContainerResolvConfReplacesSymlink(t *testing.T) {
 	}
 	if !strings.Contains(string(body), `nameserver 223.5.5.5`) {
 		t.Fatalf(`DNS 内容错误: %s`, body)
+	}
+}
+
+func TestAdminFlagsUp(t *testing.T) {
+	cases := []struct {
+		raw  string
+		up   bool
+		ok   bool
+		name string
+	}{
+		{`0x1003`, true, true, `管理态 up 且无 carrier`},
+		{`0x1002`, false, true, `管理态 down`},
+		{`0x8003`, true, true, `带 BROADCAST 的 up`},
+		{``, false, false, `空值回落 operstate`},
+		{`bad`, false, false, `非法值回落 operstate`},
+	}
+	for _, tc := range cases {
+		up, ok := adminFlagsUp(tc.raw)
+		if up != tc.up || ok != tc.ok {
+			t.Errorf(`%s: adminFlagsUp(%q) = (%v,%v)，期望 (%v,%v)`, tc.name, tc.raw, up, ok, tc.up, tc.ok)
+		}
 	}
 }

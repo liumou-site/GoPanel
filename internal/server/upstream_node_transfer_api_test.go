@@ -87,7 +87,7 @@ func TestUpstreamNodeTransferAPI(t *testing.T) {
 	if len(records) != 3 {
 		t.Fatalf("导出应含表头 + 2 行，实际 %d 行: %v", len(records), records)
 	}
-	if strings.Compare(records[0][0], "节点名称") != 0 || len(records[0]) != 6 {
+	if strings.Compare(records[0][0], "节点名称") != 0 || strings.Compare(records[0][1], "节点协议") != 0 || len(records[0]) != 7 {
 		t.Fatalf("导出表头异常: %v", records[0])
 	}
 	// 表头不得出现自动检测/派生列（在线状态、绑定上游数、最近检测时间等）
@@ -103,7 +103,7 @@ func TestUpstreamNodeTransferAPI(t *testing.T) {
 		t.Fatalf("原样回灌应全部覆盖更新，实际 %+v", result)
 	}
 	// 回灌把第一行改成新地址：确认覆盖真的落库（不是跳过）
-	edited := [][]string{records[0], {"t-node-1", "10.0.0.9", "9090", "disabled", "改过", ""}}
+	edited := [][]string{records[0], {"t-node-1", "https", "10.0.0.9", "9090", "disabled", "改过", ""}}
 	result = importNodes(t, s.Engine, cookie, mustCSV(t, edited))
 	if result.Total != 1 || result.Updated != 1 || len(result.Failed) != 0 {
 		t.Fatalf("改名回灌应 1 行覆盖更新，实际 %+v", result)
@@ -115,8 +115,8 @@ func TestUpstreamNodeTransferAPI(t *testing.T) {
 	// 新增一行 + 一行坏数据（端口越界）：成功 1、失败 1（指向 CSV 第 3 行）
 	rows := [][]string{
 		records[0],
-		{"t-node-3", "10.0.0.3", "8082", "disabled", "导入新增", ""},
-		{"t-node-4", "10.0.0.4", "70000", "enabled", "", ""},
+		{"t-node-3", "http", "10.0.0.3", "8082", "disabled", "导入新增", ""},
+		{"t-node-4", "http", "10.0.0.4", "70000", "enabled", "", ""},
 	}
 	result = importNodes(t, s.Engine, cookie, mustCSV(t, rows))
 	if result.Total != 2 || result.Created != 1 || result.Skipped != 0 || len(result.Failed) != 1 {

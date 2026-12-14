@@ -149,7 +149,9 @@ func buildUpstreamQuery(db *gorm.DB, query *upstreamdata.QueryRequest) *gorm.DB 
 		db = db.Where(`online = ?`, *query.Online)
 	}
 	if query.Protocol != nil && strings.Compare(*query.Protocol, ``) != 0 {
-		db = db.Where(`protocol = ?`, *query.Protocol)
+		// 协议属于后端节点：上游列表按「是否绑定了该协议节点」过滤
+		db = db.Where(`uuid IN (SELECT DISTINCT b.upstream_uuid FROM upstream_node_bind b
+			JOIN upstream_node n ON n.uuid = b.node_uuid WHERE n.protocol = ?)`, *query.Protocol)
 	}
 	if len(query.Uuids) > 0 {
 		db = db.Where(`uuid IN ?`, query.Uuids)

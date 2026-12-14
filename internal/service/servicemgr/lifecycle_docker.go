@@ -1,9 +1,8 @@
 // lifecycle_docker.go 容器自启状态的只读探测（供容器感知口径的状态展示）。
 //
-// 服务管理页已改为仅管理宿主机服务（生命周期操作全部走 systemd，
-// 见 lifecycle.go），容器启停 / 重启策略的变更由 Docker 模块负责；
-// webserver / proxy 等模块按容器实例读取配置时仍需展示自启语义，
-// 故保留重启策略的只读探测。
+// 服务管理页的状态探测已容器感知（见 service.go），但生命周期操作仍全部
+// 走 systemd（见 lifecycle.go），容器启停 / 重启策略的变更由 Docker 模块负责；
+// 服务卡片与 webserver / proxy 需要展示容器自启语义，故保留重启策略只读探测。
 package servicemgr
 
 import (
@@ -39,7 +38,10 @@ func (s *Service) containerRestartPolicy(id string) (string, error) {
 func (s *Service) inspectContainer(id string) (container.InspectResponse, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), dockerAPITimeout)
 	defer cancel()
-	cli, err := s.newDockerClient()
+	// 容器可能来自默认引擎之外的 Docker / Kiri / Podman：listAllContainers
+	// 已登记容器归属端点，必须按容器实际所属端点 Inspect，否则默认引擎是
+	// LXC/Kiri 时读不到 Docker 容器的重启策略（自启状态误报为未开启）。
+	cli, err := s.newDockerClientFor(id)
 	if err != nil {
 		return container.InspectResponse{}, err
 	}

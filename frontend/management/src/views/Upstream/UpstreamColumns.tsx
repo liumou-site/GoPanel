@@ -75,7 +75,6 @@ export function UpstreamColumns(
   return [
     { title: "名称", dataIndex: "name", width: 140 },
     { title: "后端节点", width: 240, render: renderNodes },
-    { title: "协议", dataIndex: "protocol", width: 80 },
     {
       title: "负载均衡",
       dataIndex: "load_balance",

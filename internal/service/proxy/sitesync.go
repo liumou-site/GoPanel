@@ -158,7 +158,7 @@ func (s *Service) upsertScannedSite(target *websvcsrv.Target,
 	// 反代站点（1Panel 等面板把后端拆在 include 片段里，解析已合并）连上游组、
 	// 节点、绑定一并建档，纳管后 dial 与编辑可直接使用
 	if len(site.Upstreams) > 0 {
-		upstream := &upstreamdata.Upstream{Name: m.Name, Protocol: `http`}
+		upstream := &upstreamdata.Upstream{Name: m.Name}
 		upstream.ApplyDefaults()
 		if err := s.repo.TxCreateWithUpstream(m, upstream, scannedUpstreamNodes(site.Upstreams)); err != nil {
 			return err

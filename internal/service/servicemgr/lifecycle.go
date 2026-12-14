@@ -2,8 +2,8 @@ package servicemgr
 
 // lifecycle.go 服务生命周期操作（systemd 全量管理操作，白名单校验）。
 //
-// 仅面向宿主机直接安装的服务：容器形态实例的生命周期（启停 / 重启策略）
-// 由 Docker 模块管理，本模块不再路由到容器操作。
+// 本模块生命周期操作只面向宿主机直接安装的服务；容器形态实例的状态会
+// 在服务管理页展示，但启停 / 重启策略由 Docker 模块管理，不路由到容器操作。
 
 import (
 	"fmt"
@@ -45,7 +45,7 @@ func (s *Service) ActionByUnit(unit, action string) error {
 }
 
 // actionOf 对清单条目执行白名单校验后的生命周期操作（systemd 路径，
-// reload 失败回退 restart）。容器形态服务不在本模块管理范围内。
+// reload 失败回退 restart）。容器形态服务的生命周期不在本模块管理范围内。
 func (s *Service) actionOf(entry *servicemgrdata.Entry, action string) error {
 	action = strings.TrimSpace(action)
 	if !entry.ValidAction(action) {

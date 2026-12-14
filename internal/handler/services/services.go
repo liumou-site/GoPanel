@@ -42,7 +42,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // Index 服务总览：环境信息 + 清单内全部服务状态。
 //
 // @Summary 服务管理总览
-// @Description 返回执行环境信息与清单内全部服务状态（仅宿主机直接安装的服务，安装/运行/自启/版本）；容器实例由 Docker 模块管理
+// @Description 返回执行环境信息与清单内全部服务状态（原生与容器统一探测：安装/运行/自启/版本/配置）；容器生命周期由容器管理负责
 // @Tags services
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -51,10 +51,10 @@ func (h *Handler) Index(c *gin.Context) {
 	response.OK(c, servicemgr.Svc.Snapshot())
 }
 
-// Show 单服务状态查询（仅宿主机直接安装形态）。
+// Show 单服务状态查询（容器感知口径）。
 //
 // @Summary 查询单个服务状态
-// @Description 返回指定服务的状态与配置数据（仅宿主机原生安装形态，容器实例请前往容器管理）
+// @Description 返回指定服务的状态与配置数据（原生安装与容器实例统一探测，容器运行中优先展示容器形态）
 // @Tags services
 // @Produce json
 // @Param name path string true "服务名（nginx / openresty / caddy / fail2ban）"

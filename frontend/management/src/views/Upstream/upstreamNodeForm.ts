@@ -2,6 +2,7 @@
 
 export interface NodeFormValue {
   name: string;
+  protocol: string;
   address: string;
   port: number;
   status: string;
@@ -10,6 +11,7 @@ export interface NodeFormValue {
 
 export const emptyNodeForm: NodeFormValue = {
   name: "",
+  protocol: "http",
   address: "",
   port: 80,
   status: "enabled",

@@ -2,8 +2,8 @@ package servicemgr
 
 // status_select.go 单服务状态查询的两种口径。
 //
-// 服务管理页（Status）仅管理宿主机直接安装的服务；
-// webserver / proxy 等按容器实例读取配置的场景走容器感知口径（StatusWithSelection）。
+// 服务管理页（Status）与 webserver / proxy 共用容器感知口径（StatusWithSelection）；
+// NativeStatus 保留「只看宿主机原生安装」的专用入口，供站点落盘目标枚举使用。
 
 import (
 	"strings"

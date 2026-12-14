@@ -17,13 +17,13 @@ import (
 
 // Upstream 上游资产（负载均衡组）。
 //
+// 上游只是后端节点的组合概念，不承载 HTTP/HTTPS 等节点协议；
 // 后端节点是全局基础资源：组上不再保存任何节点明细（地址/端口/权重），
 // 转发目标完全由绑定关系决定；Weight 仅为新建绑定的默认权重。
 type Upstream struct {
 	Id          uint             `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                                // 主键ID
 	Uuid        string           `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                                 // 全局标识（UUIDv7）
 	Name        string           `gorm:"column:name;size:100" json:"name" xml:"name"`                                            // 上游组名称
-	Protocol    string           `gorm:"column:protocol;size:10" json:"protocol" xml:"protocol"`                                 // 后端协议（http/https/grpc/tcp）
 	LoadBalance enum.LoadBalance `gorm:"column:load_balance;size:20;default:round_robin" json:"load_balance" xml:"load_balance"` // 负载均衡策略（轮询 / IP哈希 / 最少连接 / 随机）
 	Weight      int              `gorm:"column:weight" json:"weight" xml:"weight"`                                               // 默认权重（新建绑定的初始权重）
 	MaxFails    int              `gorm:"column:max_fails" json:"max_fails" xml:"max_fails"`                                      // 最大失败次数
@@ -44,9 +44,6 @@ func (Upstream) TableName() string { return `upstream` }
 
 // ApplyDefaults 新建时的业务默认值规范化
 func (m *Upstream) ApplyDefaults() {
-	if len(m.Protocol) == 0 {
-		m.Protocol = `http`
-	}
 	m.LoadBalance = m.LoadBalance.Normalize()
 	if !m.LoadBalance.Valid() {
 		m.LoadBalance = enum.LoadBalanceRoundRobin
@@ -74,24 +71,67 @@ func (m *Upstream) ApplyDefaults() {
 	}
 }
 
+// NodeProtocol 后端节点协议。
+//
+// 协议属于后端节点自身：HTTP/HTTPS 决定健康探测发起的 scheme，
+// TCP/GRPC 仅做 TCP 拨测。上游组不保存协议，只组合节点。
+type NodeProtocol string
+
+// 后端节点协议取值
+const (
+	// NodeProtocolHTTP 明文 HTTP 后端
+	NodeProtocolHTTP NodeProtocol = `http`
+	// NodeProtocolHTTPS TLS HTTP 后端
+	NodeProtocolHTTPS NodeProtocol = `https`
+	// NodeProtocolTCP 纯 TCP 后端
+	NodeProtocolTCP NodeProtocol = `tcp`
+	// NodeProtocolGRPC gRPC 后端（按 TCP 拨测）
+	NodeProtocolGRPC NodeProtocol = `grpc`
+)
+
+// Normalize 协议归一化：去空白转小写，空值取 http。
+func (p NodeProtocol) Normalize() NodeProtocol {
+	p = NodeProtocol(strings.ToLower(strings.TrimSpace(string(p))))
+	if len(p) == 0 {
+		return NodeProtocolHTTP
+	}
+	return p
+}
+
+// Valid 是否为受支持的节点协议。
+func (p NodeProtocol) Valid() bool {
+	switch p {
+	case NodeProtocolHTTP, NodeProtocolHTTPS, NodeProtocolTCP, NodeProtocolGRPC:
+		return true
+	}
+	return false
+}
+
+// IsHTTP 是否为 HTTP 系协议（健康探测可按路径发 HTTP 请求）。
+func (p NodeProtocol) IsHTTP() bool {
+	p = p.Normalize()
+	return p == NodeProtocolHTTP || p == NodeProtocolHTTPS
+}
+
 // Node 后端节点（全局基础资源）。
 //
-// 节点独立于上游存在，仅描述转发目标（地址 + 端口）与探活状态；
+// 节点独立于上游存在，描述协议、转发目标（地址 + 端口）与探活状态；
 // 权重与备用节点不在节点上配置（由上游的绑定关系决定），失败参数
 // 沿用所属上游组配置。同一节点可被多个上游绑定复用。
 type Node struct {
-	Id          uint        `gorm:"primaryKey;column:id" json:"id" xml:"id"`                          // 主键ID
-	Uuid        string      `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`           // 全局标识（UUIDv7）
-	Name        string      `gorm:"column:name;size:100" json:"name" xml:"name"`                      // 节点名称（唯一）
-	Address     string      `gorm:"column:address;size:100" json:"address" xml:"address"`             // 节点地址（IP 或域名，支持 unix:/变量形式）
-	Port        int         `gorm:"column:port" json:"port" xml:"port"`                               // 节点端口
-	Remark      string      `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                // 备注
-	AppIdent    string      `gorm:"column:app_ident;size:120;index" json:"app_ident" xml:"app_ident"` // 来源应用标识（商店应用端口自动创建时写入；空=手工创建）
-	Status      enum.Status `gorm:"column:status;size:10" json:"status" xml:"status"`                 // 状态（禁用后所有绑定它的上游不参与转发）
-	Online      enum.Online `gorm:"column:online;size:5" json:"online" xml:"online"`                  // 在线状态
-	LastCheckAt uint        `gorm:"column:last_check_at" json:"last_check_at" xml:"last_check_at"`    // 最近健康检查时间（Unix 秒）
-	Created     uint        `gorm:"column:created" json:"-" xml:"-"`                                  // 创建时间（json:- 不输出）
-	Updated     uint        `gorm:"column:updated" json:"-" xml:"-"`                                  // 更新时间（json:- 不输出）
+	Id          uint         `gorm:"primaryKey;column:id" json:"id" xml:"id"`                             // 主键ID
+	Uuid        string       `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`              // 全局标识（UUIDv7）
+	Name        string       `gorm:"column:name;size:100" json:"name" xml:"name"`                         // 节点名称（唯一）
+	Protocol    NodeProtocol `gorm:"column:protocol;size:10;default:http" json:"protocol" xml:"protocol"` // 节点协议（http/https/tcp/grpc）
+	Address     string       `gorm:"column:address;size:100" json:"address" xml:"address"`                // 节点地址（IP 或域名，支持 unix:/变量形式）
+	Port        int          `gorm:"column:port" json:"port" xml:"port"`                                  // 节点端口
+	Remark      string       `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                   // 备注
+	AppIdent    string       `gorm:"column:app_ident;size:120;index" json:"app_ident" xml:"app_ident"`    // 来源应用标识（商店应用端口自动创建时写入；空=手工创建）
+	Status      enum.Status  `gorm:"column:status;size:10" json:"status" xml:"status"`                    // 状态（禁用后所有绑定它的上游不参与转发）
+	Online      enum.Online  `gorm:"column:online;size:5" json:"online" xml:"online"`                     // 在线状态
+	LastCheckAt uint         `gorm:"column:last_check_at" json:"last_check_at" xml:"last_check_at"`       // 最近健康检查时间（Unix 秒）
+	Created     uint         `gorm:"column:created" json:"-" xml:"-"`                                     // 创建时间（json:- 不输出）
+	Updated     uint         `gorm:"column:updated" json:"-" xml:"-"`                                     // 更新时间（json:- 不输出）
 }
 
 // TableName 表名
@@ -99,6 +139,7 @@ func (Node) TableName() string { return `upstream_node` }
 
 // ApplyDefaults 新建节点时的业务默认值规范化
 func (m *Node) ApplyDefaults() {
+	m.Protocol = m.Protocol.Normalize()
 	if len(m.Status) == 0 {
 		m.Status = enum.Enabled
 	}

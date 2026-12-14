@@ -1,8 +1,8 @@
 /**
  * 单个服务的配置区块
  *
- * 展示运行方式（原生 systemd）、配置文件清单与站点数据表。
- * 服务管理页仅面向宿主机安装形态；容器挂载映射随容器管理移除。
+ * 展示运行方式（原生 systemd / 容器）、配置文件清单与站点数据表。
+ * 容器形态经挂载映射或 Docker API 读取配置，与网站管理的服务探测口径一致。
  */
 
 import { Descriptions, Divider, Tag } from "antd";
@@ -38,11 +38,17 @@ export default function ServiceConfig({ status }: ServiceConfigProps) {
     return <div style={{ color: "var(--text-2)" }}>未获取到配置信息</div>;
   }
   const sites = cfg.sites ?? [];
+  const containerName = status.container?.name || status.unit;
+  const docker = status.run_mode === "docker";
   const items: DescItems = [
     {
       key: `mode`,
       label: `运行方式`,
-      children: <Tag>原生 systemd</Tag>,
+      children: (
+        <Tag color={docker ? "blue" : "default"}>
+          {docker ? `容器 ${containerName}` : "原生 systemd"}
+        </Tag>
+      ),
     },
   ];
   return (

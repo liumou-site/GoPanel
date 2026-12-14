@@ -75,9 +75,9 @@ func TestUpstreamAPI(t *testing.T) {
 		return created.Data.Uuid
 	}
 
-	// 创建两个后端节点资源
-	nodeA := uuidOf(do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-a","address":"127.0.0.1","port":8080}`)))
-	nodeB := uuidOf(do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-b","address":"127.0.0.1","port":8081}`)))
+	// 创建两个后端节点资源（协议属于节点自身：一个 HTTPS、一个 HTTP）
+	nodeA := uuidOf(do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-a","protocol":"https","address":"127.0.0.1","port":8080}`)))
+	nodeB := uuidOf(do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-b","protocol":"http","address":"127.0.0.1","port":8081}`)))
 	if strings.Compare(nodeA, "") == 0 || strings.Compare(nodeB, "") == 0 {
 		t.Fatalf("创建节点应返回 uuid")
 	}
@@ -87,7 +87,7 @@ func TestUpstreamAPI(t *testing.T) {
 	}
 
 	// 创建上游（绑定两个节点）
-	createBody := []byte(fmt.Sprintf(`{"name":"demo","protocol":"http","load_balance":"ip_hash","bindings":[{"node_uuid":"%s","weight":1},{"node_uuid":"%s","weight":2}]}`, nodeA, nodeB))
+	createBody := []byte(fmt.Sprintf(`{"name":"demo","load_balance":"ip_hash","bindings":[{"node_uuid":"%s","weight":1},{"node_uuid":"%s","weight":2}]}`, nodeA, nodeB))
 	rec := do(http.MethodPost, "/api/upstream", createBody)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("创建上游应 200，实际 %d: %s", rec.Code, rec.Body.String())
@@ -139,6 +139,13 @@ func TestUpstreamAPI(t *testing.T) {
 	if len(detail.Data.Nodes) != 2 {
 		t.Fatalf("详情应含 2 个绑定节点: %+v", detail.Data)
 	}
+	protocols := map[string]bool{}
+	for _, node := range detail.Data.Nodes {
+		protocols[fmt.Sprint(node["protocol"])] = true
+	}
+	if !protocols["http"] || !protocols["https"] {
+		t.Fatalf("详情节点协议应包含 http/https: %+v", detail.Data.Nodes)
+	}
 
 	// 不存在
 	rec = do(http.MethodGet, "/api/upstream/0192d3e4-0000-7000-8000-000000000099", nil)
@@ -147,7 +154,7 @@ func TestUpstreamAPI(t *testing.T) {
 	}
 
 	// 更新（改名 + 单节点绑定）
-	updateBody := []byte(fmt.Sprintf(`{"name":"demo2","protocol":"http","bindings":[{"node_uuid":"%s","weight":1}]}`, nodeB))
+	updateBody := []byte(fmt.Sprintf(`{"name":"demo2","bindings":[{"node_uuid":"%s","weight":1}]}`, nodeB))
 	rec = do(http.MethodPut, fmt.Sprintf("/api/upstream/%s", id), updateBody)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("更新应 200，实际 %d: %s", rec.Code, rec.Body.String())

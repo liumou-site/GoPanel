@@ -34,36 +34,45 @@ export default function ServiceCard({
   onInstall,
   onShowJails,
 }: ServiceCardProps) {
+  const containerName = s.container?.name || s.unit;
+  const docker = s.run_mode === "docker";
   return (
-    <Card size="small">
-      <Card
-        size="small"
-        title={
-          <Space>
-            <span>{s.display_name}</span>
-            <ServiceStateTag status={s} />
-            {s.installed && <ServiceEnabledTag enabled={s.enabled} />}
-            {s.installed && s.version && <Tag>{formatVersion(s.version)}</Tag>}
-          </Space>
-        }
-        extra={
-          <CardExtra
-            s={s}
-            installing={installing}
-            onRun={onRun}
-            onInstall={onInstall}
-            onShowJails={onShowJails}
-          />
-        }
+    <Card
+      size="small"
+      title={
+        <Space wrap>
+          <span>{s.display_name}</span>
+          <ServiceStateTag status={s} />
+          {s.installed && (
+            <Tag color={docker ? "blue" : "default"}>
+              {docker ? `容器 ${containerName}` : "宿主机"}
+            </Tag>
+          )}
+          {s.installed && <ServiceEnabledTag enabled={s.enabled} />}
+          {s.installed && s.version && <Tag>{formatVersion(s.version)}</Tag>}
+        </Space>
+      }
+      extra={
+        <CardExtra
+          s={s}
+          installing={installing}
+          onRun={onRun}
+          onInstall={onInstall}
+          onShowJails={onShowJails}
+        />
+      }
+    >
+      <div
+        style={{ color: "var(--text-2)", marginBottom: s.installed ? 12 : 0 }}
       >
-        <div
-          style={{ color: "var(--text-2)", marginBottom: s.installed ? 12 : 0 }}
-        >
-          {s.description}
-          {s.installed ? ` · 单元：${s.unit}` : " · 未检测到服务"}
-        </div>
-        {s.installed && <ServiceActions status={s} busy={busy} onRun={onRun} />}
-      </Card>
+        {s.description}
+        {s.installed
+          ? docker
+            ? ` · 容器：${containerName}`
+            : ` · 单元：${s.unit}`
+          : " · 未检测到服务"}
+      </div>
+      {s.installed && <ServiceActions status={s} busy={busy} onRun={onRun} />}
       {s.installed && (
         <div style={{ marginTop: 16 }}>
           <ServiceConfig status={s} />
@@ -87,9 +96,10 @@ function CardExtra({
   onInstall: () => void;
   onShowJails: () => void;
 }) {
+  const native = s.run_mode !== "docker";
   return (
     <Space size={8}>
-      {s.installed && s.name === "fail2ban" && (
+      {s.installed && native && s.name === "fail2ban" && (
         <Button size="small" onClick={onShowJails}>
           封禁概览
         </Button>
@@ -105,7 +115,7 @@ function CardExtra({
           在线安装
         </Button>
       )}
-      {s.installed && (
+      {s.installed && native && (
         <Button
           size="small"
           icon={<ReloadOutlined />}

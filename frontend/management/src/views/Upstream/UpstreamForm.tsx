@@ -46,7 +46,6 @@ export default function UpstreamForm({
     if (!open) return;
     form.setFieldsValue({
       name: record?.name || "",
-      protocol: record?.protocol || "http",
       load_balance: record?.load_balance || "round_robin",
       weight: record?.weight || 1,
       max_fails: record?.max_fails || 3,
@@ -102,15 +101,6 @@ export default function UpstreamForm({
           <Input placeholder="如：web-server-01" />
         </Form.Item>
         <div style={{ display: "flex", gap: 16 }}>
-          <Form.Item label="协议" name="protocol" style={{ flex: 1 }}>
-            <Select
-              options={[
-                { value: "http", label: "HTTP" },
-                { value: "https", label: "HTTPS" },
-                { value: "tcp", label: "TCP" },
-              ]}
-            />
-          </Form.Item>
           <Form.Item
             label="负载均衡"
             name="load_balance"

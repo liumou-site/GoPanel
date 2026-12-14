@@ -25,15 +25,15 @@ function defaultCloneName(name: string) {
   return `${name.slice(0, 110)}-clone`;
 }
 
-/** 把容器制作为本地模板镜像。 */
+/** 把容器制作为本地模板镜像（后台任务）。 */
 export function LXCTemplateModal({
   target,
   onClose,
-  onDone,
+  onTaskCreated,
 }: {
   target: DockerContainerItem | null;
   onClose: () => void;
-  onDone: () => void;
+  onTaskCreated: (taskId: string, title: string) => void;
 }) {
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -54,11 +54,11 @@ export function LXCTemplateModal({
         name: target.name,
         template_name: value,
       });
-      message.success(`模板 ${res.image.name} 已创建`);
-      onDone();
+      message.success(`模板制作任务已创建：local/${value}`);
+      onTaskCreated(res.task_id, `制作模板：${target.name} → ${value}`);
       onClose();
     } catch (err) {
-      message.error(reportError(err, "制作模板镜像失败"));
+      message.error(reportError(err, "创建模板制作任务失败"));
     } finally {
       setSubmitting(false);
     }
@@ -82,14 +82,14 @@ export function LXCTemplateModal({
       <Alert
         type="warning"
         showIcon
-        message="制作期间容器会短暂停止"
-        description="rootfs 将打包到 /opt/gopanel/data/lxc/images/local；完成后自动恢复容器运行，源容器数据不受影响。"
+        message="制作在后台任务中执行，页面刷新不会中断"
+        description="任务会短暂停止容器并把 rootfs 打包到 /opt/gopanel/data/lxc/images/local；完成后自动恢复容器运行。可关闭进度弹窗，稍后在任务中心查看。"
         style={{ marginBottom: 12 }}
       />
       <Form layout="vertical">
         <Form.Item
           label="模板名"
-          extra="保存为 local/<模板名>，可直接用于创建容器"
+          extra="保存为 local/<模板名>，制作完成后可直接用于创建容器"
         >
           <Input
             value={name}

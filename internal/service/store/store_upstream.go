@@ -92,7 +92,6 @@ func (s *StoreService) ensureAppUpstreams(ident string, ports []StoreApplyPort, 
 		}
 		_, err = svc.Create(&upstreamdata.SaveInput{
 			Name:     name,
-			Protocol: `http`,
 			Remark:   `商店应用自动创建（端口 ` + hostPort + `）`,
 			AppIdent: ident,
 			Bindings: []upstreamdata.NodeBindInput{{

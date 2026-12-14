@@ -7,6 +7,7 @@ package lxcapi
 // 的 iptables-nft 链会先给出 verdict，后注册的规则永远不会命中。
 
 import (
+	"bytes"
 	"fmt"
 	"net"
 	"os"
@@ -30,6 +31,9 @@ func EnsureLXCNetwork(opt NetworkCreateOptions) (NetworkStatus, error) {
 		if out, err := runHostCommand(`ip`, `addr`, `add`, o.Gateway, `dev`, o.Bridge); err != nil {
 			return NetworkStatus{}, fmt.Errorf(`配置桥地址失败: %w: %s`, err, strings.TrimSpace(out))
 		}
+	} else if !containsCIDR(status.IPv4, o.Gateway) {
+		return NetworkStatus{}, fmt.Errorf(`桥 %s 已存在且地址为 %s，与请求的网关 %s 不一致；请换桥名或使用现有网关`,
+			o.Bridge, strings.Join(status.IPv4, `、`), o.Gateway)
 	}
 	if strings.Compare(status.State, `up`) != 0 {
 		if out, err := runHostCommand(`ip`, `link`, `set`, `dev`, o.Bridge, `up`); err != nil {
@@ -59,14 +63,29 @@ func (o NetworkCreateOptions) validate() error {
 	if !validNetworkBridge(o.Bridge) {
 		return fmt.Errorf(`桥名 %q 非法：只允许字母数字、点、下划线与连字符，最长 15 字符`, o.Bridge)
 	}
-	if _, err := parseIPv4CIDR(o.Gateway); err != nil {
+	gatewayIP, network, err := net.ParseCIDR(strings.TrimSpace(o.Gateway))
+	if err != nil || gatewayIP == nil || network == nil || gatewayIP.To4() == nil {
 		return fmt.Errorf(`网关 %q 不是合法 IPv4 CIDR`, o.Gateway)
 	}
-	for _, ip := range []string{o.DHCPStart, o.DHCPEnd} {
-		parsed := net.ParseIP(ip)
-		if parsed == nil || parsed.To4() == nil {
-			return fmt.Errorf(`DHCP 地址 %q 不是合法 IPv4`, ip)
+	start := net.ParseIP(o.DHCPStart)
+	end := net.ParseIP(o.DHCPEnd)
+	for _, item := range []struct {
+		label string
+		raw   string
+		ip    net.IP
+	}{{`起始`, o.DHCPStart, start}, {`结束`, o.DHCPEnd, end}} {
+		if item.ip == nil || item.ip.To4() == nil {
+			return fmt.Errorf(`DHCP %s地址 %q 不是合法 IPv4`, item.label, item.raw)
 		}
+		if !network.Contains(item.ip) {
+			return fmt.Errorf(`DHCP %s地址 %s 不在网关网段 %s 内`, item.label, item.ip, network.String())
+		}
+	}
+	if bytes.Compare(start.To4(), end.To4()) > 0 {
+		return fmt.Errorf(`DHCP 起始地址 %s 不能大于结束地址 %s`, start, end)
+	}
+	if bytes.Equal(start.To4(), gatewayIP.To4()) || bytes.Equal(end.To4(), gatewayIP.To4()) {
+		return fmt.Errorf(`DHCP 地址池不能包含桥网关地址 %s`, gatewayIP)
 	}
 	servers := strings.Split(o.Nameserver, `,`)
 	if len(servers) == 0 {
@@ -80,6 +99,16 @@ func (o NetworkCreateOptions) validate() error {
 		}
 	}
 	return nil
+}
+
+// containsCIDR 判断 ip addr 输出中是否已有请求的 CIDR。
+func containsCIDR(items []string, want string) bool {
+	for _, item := range items {
+		if strings.Compare(strings.TrimSpace(item), want) == 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // bridgeDHCPConfig 生成 GoPanel 自管 dnsmasq 的最小配置。

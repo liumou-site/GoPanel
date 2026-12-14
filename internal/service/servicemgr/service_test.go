@@ -165,3 +165,53 @@ func TestSnapshotShape(t *testing.T) {
 		t.Fatalf("服务数量应与清单一致: %d != %d", len(snap.Services), len(catalog))
 	}
 }
+
+// TestListStatusContainerAware 服务管理总览必须与网站管理同源：
+// 宿主机没有 Caddy，但容器 caddy 正在运行 → 服务管理页应判定已安装/运行中，
+// 并展示容器名、镜像版本、容器配置模式；容器生命周期仍不在 systemd 路径执行。
+func TestListStatusContainerAware(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, `Caddyfile`), []byte(":80 {\n\trespond \"ok\"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c := makeSummary(`caddy-test`, `docker.cnb.cool/liumou_site/docker/caddy:2.11.6`, `running`, false)
+	c.Mounts = []container.MountPoint{{
+		Type: `bind`, Source: dir, Destination: `/etc/caddy`, RW: true,
+	}}
+	s := &Service{
+		Timeout:   defaultTimeout,
+		runFn:     func(int, string, ...string) gcsexec.Result { return gcsexec.Result{Err: os.ErrNotExist} },
+		listFn:    func() []container.Summary { return []container.Summary{c} },
+		systemdFn: func() bool { return false },
+	}
+	oldPolicy := hookContainerRestartPolicy
+	hookContainerRestartPolicy = func(string) (string, error) { return restartPolicyAlways, nil }
+	defer func() { hookContainerRestartPolicy = oldPolicy }()
+
+	list := s.ListStatus()
+	var caddy *servicemgrdata.Status
+	for _, st := range list {
+		if strings.Compare(st.Name, `caddy`) == 0 {
+			caddy = st
+			break
+		}
+	}
+	if caddy == nil {
+		t.Fatal("总览中应包含 caddy")
+	}
+	if !caddy.Installed || !caddy.Running || caddy.RunMode != servicemgrdata.ModeDocker {
+		t.Fatalf("caddy 容器应判定已安装且运行中（容器模式）: %+v", caddy)
+	}
+	if caddy.Container == nil || strings.Compare(caddy.Container.Name, `caddy-test`) != 0 {
+		t.Fatalf("应暴露容器信息: %+v", caddy.Container)
+	}
+	if strings.Compare(caddy.Version, `2.11.6`) != 0 {
+		t.Fatalf("容器镜像 tag 应作为版本: %q", caddy.Version)
+	}
+	if !caddy.Enabled {
+		t.Fatal("always 重启策略应判定为已开启自启")
+	}
+	if caddy.Config == nil || caddy.Config.Mode != servicemgrdata.ModeDocker {
+		t.Fatalf("配置应走容器模式: %+v", caddy.Config)
+	}
+}

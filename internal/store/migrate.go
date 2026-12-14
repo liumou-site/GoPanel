@@ -52,6 +52,10 @@ func Migrate(db *gorm.DB) error {
 		}
 		logger.DBInit(`数据库迁移完成`, zap.String(`table`, m.TableName()))
 	}
+	if err := migrateLegacyNodeProtocol(db); err != nil {
+		logger.DBInitError(`旧上游协议迁移到后端节点失败`, zap.Error(err))
+		return err
+	}
 	logger.DBInitEnd(`数据库迁移全部完成`, zap.Int(`tables`, len(models)))
 	return nil
 }

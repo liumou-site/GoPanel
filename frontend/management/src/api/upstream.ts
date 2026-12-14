@@ -26,7 +26,7 @@ export function getUpstreamList(params: {
   status?: string;
   /** 在线状态：on / off */
   online?: string;
-  /** 协议：http / https / tcp */
+  /** 节点协议（按绑定的后端节点过滤）：http / https / tcp / grpc */
   protocol?: string;
   /** 后端节点地址/名称模糊匹配 */
   node?: string;
@@ -106,6 +106,8 @@ export function getUpstreamNodeList(params?: {
   status?: string;
   /** 上行参数：在线状态（on/off），可选 */
   online?: string;
+  /** 上行参数：节点协议（http/https/tcp/grpc），可选 */
+  protocol?: string;
 }) {
   return request<UpstreamNodeListResult>({
     url: "/upstream/nodes",

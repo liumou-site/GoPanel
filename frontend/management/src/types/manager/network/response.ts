@@ -7,8 +7,6 @@ export interface UpstreamItem {
   uuid: string;
   /** 下行数据：上游组名 */
   name: string;
-  /** 下行数据：协议 */
-  protocol: string;
   /** 下行数据：负载均衡策略（round_robin/ip_hash/least_conn/random） */
   load_balance: string;
   /** 下行数据：默认权重 */
@@ -95,6 +93,8 @@ export interface UpstreamNodeItem {
   uuid: string;
   /** 下行数据：节点名称（唯一） */
   name: string;
+  /** 下行数据：节点协议（http/https/tcp/grpc） */
+  protocol: string;
   /** 下行数据：节点地址（IP 或域名） */
   address: string;
   /** 下行数据：节点端口 */

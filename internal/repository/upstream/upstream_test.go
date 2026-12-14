@@ -37,7 +37,7 @@ func TestUpstreamCRUD(t *testing.T) {
 	newTestEnv(t)
 	repo := NewUpstream()
 
-	u := &upstreamdata.Upstream{Name: "demo", Protocol: "http"}
+	u := &upstreamdata.Upstream{Name: "demo"}
 	u.ApplyDefaults()
 	if err := repo.Create(u); err != nil {
 		t.Fatalf("创建失败: %v", err)
@@ -92,7 +92,7 @@ func TestUpstreamNode(t *testing.T) {
 	}
 
 	// 上游事务创建 + 绑定写入（同一事务语义与 service 层一致）
-	u := &upstreamdata.Upstream{Name: "srv", Protocol: "http"}
+	u := &upstreamdata.Upstream{Name: "srv"}
 	u.ApplyDefaults()
 	bindList := []upstreamdata.NodeBind{{NodeUuid: n.Uuid, Weight: 1}, {NodeUuid: n2.Uuid, Weight: 2}}
 	if err := up.TxCreate(u, bindList); err != nil {
@@ -142,7 +142,7 @@ func TestUpstreamQueryFilters(t *testing.T) {
 	nodes := NewNode()
 	binds := NewNodeBind()
 
-	u1 := &upstreamdata.Upstream{Name: "api-a", Protocol: "http", Status: "enabled", Online: "on"}
+	u1 := &upstreamdata.Upstream{Name: "api-a", Status: "enabled", Online: "on"}
 	u1.ApplyDefaults()
 	if err := up.Create(u1); err != nil {
 		t.Fatalf("创建上游失败: %v", err)
@@ -158,10 +158,20 @@ func TestUpstreamQueryFilters(t *testing.T) {
 		t.Fatalf("写入绑定失败: %v", err)
 	}
 
-	u2 := &upstreamdata.Upstream{Name: "api-b", Protocol: "tcp", Status: "disabled", Online: "off"}
+	u2 := &upstreamdata.Upstream{Name: "api-b", Status: "disabled", Online: "off"}
 	u2.ApplyDefaults()
 	if err := up.Create(u2); err != nil {
 		t.Fatalf("创建上游失败: %v", err)
+	}
+	n2 := &upstreamdata.Node{Name: "node-2", Protocol: upstreamdata.NodeProtocolTCP, Address: "10.0.0.2", Port: 8080}
+	n2.ApplyDefaults()
+	if err := nodes.Create(n2); err != nil {
+		t.Fatalf("创建节点2失败: %v", err)
+	}
+	if err := store.WithTx(func(tx *gorm.DB) error {
+		return binds.TxReplace(tx, u2.Uuid, []upstreamdata.NodeBind{{NodeUuid: n2.Uuid}})
+	}); err != nil {
+		t.Fatalf("写入绑定2失败: %v", err)
 	}
 
 	// 按在线状态筛选
@@ -171,7 +181,7 @@ func TestUpstreamQueryFilters(t *testing.T) {
 		t.Fatalf("按在线状态筛选异常: total=%d len=%d err=%v", total, len(rows), err)
 	}
 
-	// 按协议筛选
+	// 按绑定节点协议筛选（协议属于后端节点，不在上游组上）
 	protocol := "tcp"
 	rows, total, err = up.List(&upstreamdata.QueryRequest{Protocol: &protocol, Size: -1})
 	if err != nil || total != 1 || strings.Compare(rows[0].Uuid, u2.Uuid) != 0 {
@@ -180,7 +190,7 @@ func TestUpstreamQueryFilters(t *testing.T) {
 
 	// 按后端节点地址模糊匹配（经绑定关系反查）
 	rows, total, err = up.List(&upstreamdata.QueryRequest{LikeNode: "10.0.0", Size: -1})
-	if err != nil || total != 1 || strings.Compare(rows[0].Uuid, u1.Uuid) != 0 {
+	if err != nil || total != 2 || len(rows) != 2 {
 		t.Fatalf("按节点地址筛选异常: total=%d len=%d err=%v", total, len(rows), err)
 	}
 
@@ -199,7 +209,14 @@ func TestUpstreamQueryFilters(t *testing.T) {
 
 	// 节点列表按地址模糊匹配
 	ns, ntotal, err = nodes.List(&upstreamdata.NodeQueryRequest{LikeAddress: "10.0.0", Page: 1, Size: 10})
-	if err != nil || ntotal != 1 || len(ns) != 1 {
+	if err != nil || ntotal != 2 || len(ns) != 2 {
 		t.Fatalf("节点按地址筛选异常: total=%d len=%d err=%v", ntotal, len(ns), err)
+	}
+
+	// 节点列表按协议筛选
+	tcp := "tcp"
+	ns, ntotal, err = nodes.List(&upstreamdata.NodeQueryRequest{Protocol: &tcp, Page: 1, Size: 10})
+	if err != nil || ntotal != 1 || len(ns) != 1 || strings.Compare(ns[0].Uuid, n2.Uuid) != 0 {
+		t.Fatalf("节点按协议筛选异常: total=%d len=%d err=%v", ntotal, len(ns), err)
 	}
 }

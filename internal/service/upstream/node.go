@@ -32,7 +32,7 @@ func (s *Service) NodeCreate(in *upstreamdata.NodeInput) (string, error) {
 		return ``, err
 	}
 	m := &upstreamdata.Node{
-		Name: in.Name, Address: in.Address, Port: in.Port,
+		Name: in.Name, Protocol: in.Protocol, Address: in.Address, Port: in.Port,
 		Remark: in.Remark, AppIdent: in.AppIdent, Status: in.Status,
 	}
 	m.ApplyDefaults()
@@ -61,7 +61,7 @@ func (s *Service) NodeUpdate(uuid string, in *upstreamdata.NodeInput) error {
 		return err
 	}
 	m := &upstreamdata.Node{
-		Id: old.Id, Uuid: uuid, Name: in.Name, Address: in.Address, Port: in.Port,
+		Id: old.Id, Uuid: uuid, Name: in.Name, Protocol: in.Protocol, Address: in.Address, Port: in.Port,
 		Remark: in.Remark, AppIdent: in.AppIdent, Status: in.Status,
 	}
 	return s.node.Update(m)
@@ -127,7 +127,7 @@ func (s *Service) EnsureNode(p *upstreamdata.EnsureNodeParams) (string, bool, er
 		return ``, false, err
 	}
 	in := &upstreamdata.NodeInput{
-		Name: p.Name, Address: p.Address, Port: p.Port,
+		Name: p.Name, Protocol: p.Protocol, Address: p.Address, Port: p.Port,
 		AppIdent: p.AppIdent, Remark: p.Remark, Status: enum.Status(p.Status),
 	}
 	uuid, err := s.NodeCreate(in)
@@ -157,6 +157,10 @@ func (s *Service) checkNodeNameUnique(name, excludeUuid string) error {
 
 // validateNodeInput 节点入参校验（名称/地址必填，端口范围）。
 func validateNodeInput(in *upstreamdata.NodeInput) error {
+	in.Protocol = in.Protocol.Normalize()
+	if !in.Protocol.Valid() {
+		return berrors.ErrInvalidInput
+	}
 	if strings.Compare(strings.TrimSpace(in.Name), ``) == 0 {
 		return berrors.ErrInvalidInput
 	}

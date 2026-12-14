@@ -1,4 +1,4 @@
-/** 服务运行状态 / 自启状态 / 版本号标签（宿主机 systemd 语义） */
+/** 服务运行状态 / 自启状态 / 版本号标签（宿主机 systemd 与容器统一语义） */
 
 import { Tag } from "antd";
 import type { ServiceStatus } from "@/types/services/response";
@@ -13,13 +13,16 @@ export function ServiceStateTag({ status }: { status: ServiceStatus }) {
   if (!status.installed) {
     return <Tag color="default">未安装</Tag>;
   }
+  if (status.running) return <Tag color="success">运行中</Tag>;
   switch (status.active_state) {
-    case "active":
-      return <Tag color="success">运行中</Tag>;
     case "failed":
       return <Tag color="error">运行失败</Tag>;
     case "inactive":
+    case "exited":
+    case "stopped":
       return <Tag color="warning">已停止</Tag>;
+    case "restarting":
+      return <Tag color="error">重启中</Tag>;
     default:
       return <Tag color="default">未知</Tag>;
   }

@@ -15,7 +15,7 @@ const (
 
 // 构造检测前的落库状态
 func preUp(online enum.Online, lastCheckAt uint) *upstreamdata.Upstream {
-	return &upstreamdata.Upstream{Id: 1, Name: `web`, Protocol: `http`, Online: online, LastCheckAt: lastCheckAt}
+	return &upstreamdata.Upstream{Id: 1, Name: `web`, Online: online, LastCheckAt: lastCheckAt}
 }
 
 func preNode(nodeUuid string, online enum.Online, lastCheckAt uint) *upstreamdata.Node {

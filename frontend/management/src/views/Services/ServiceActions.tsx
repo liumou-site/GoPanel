@@ -30,12 +30,24 @@ function NotInstalled() {
   );
 }
 
+/** 容器形态不在本页执行 systemd 操作 */
+function ContainerManaged() {
+  return (
+    <Tooltip title="容器实例的启停、自启与重建由容器管理负责">
+      <Button size="small" disabled>
+        容器实例请在容器管理操作
+      </Button>
+    </Tooltip>
+  );
+}
+
 export default function ServiceActions({
   status,
   busy,
   onRun,
 }: ServiceActionsProps) {
   if (!status.installed) return <NotInstalled />;
+  if (status.run_mode === "docker") return <ContainerManaged />;
 
   const items: {
     key: ServiceAction; /** 服务操作类型标识 */

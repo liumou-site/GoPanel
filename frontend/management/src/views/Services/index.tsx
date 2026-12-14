@@ -1,13 +1,13 @@
 /**
- * 服务管理（宿主机）
+ * 服务管理（宿主机 + 容器统一状态）
  *
- * 仅管理宿主机直接安装的服务（systemd / 裸二进制）：
+ * 状态来源与网站管理共用同一套容器感知判定（servicemgr.statusOf）：
  *  - 状态查看：是否安装、运行状态、开机自启、版本号（对应 GET /manager/services）
- *  - 生命周期操作：启动 / 停止 / 重启 / 重载 / 开机自启开关（操作前二次确认）
- *  - 配置查看：配置文件内容与站点数据
+ *  - 宿主机服务生命周期：启动 / 停止 / 重启 / 重载 / 开机自启开关（操作前二次确认）
+ *  - 配置查看：宿主机配置或容器挂载映射后的配置文件与站点数据
  *  - 在线安装：caddy / nginx / fail2ban 经系统包管理器直装，弹窗实时展示安装输出
  *  - Fail2ban 封禁概览：各 jail 的封禁数与 IP 清单
- * 容器实例的管理在 Docker 模块完成，本页不再展示容器形态服务。
+ * 容器实例的启停、自启与重建由容器管理负责，本页只展示其安装/运行状态。
  */
 import { useState } from "react";
 import { Card, Space } from "antd";
@@ -24,7 +24,7 @@ const INSTALLABLE = new Set(["caddy", "nginx", "fail2ban"]);
 
 export default function ManagerServices() {
   const services = useServices();
-  // 宿主机原生安装的服务；支持在线安装的服务未安装时也展示（提供安装按钮）
+  // 已安装服务（宿主机或容器）与可在线安装但未安装的服务
   const list = (services.snapshot?.services ?? []).filter(
     (s) => s.installed || INSTALLABLE.has(s.name),
   );
@@ -46,7 +46,7 @@ export default function ManagerServices() {
     <div>
       <PageTitle
         title="服务管理"
-        subTitle="仅管理宿主机直接安装的服务；容器实例请前往容器管理"
+        subTitle="统一识别宿主机与容器形态；容器实例的启停与自启请前往容器管理"
       />
       <ServicesAlerts env={services.snapshot?.environment} />
       <Space orientation="vertical" size={16} style={{ width: "100%" }}>

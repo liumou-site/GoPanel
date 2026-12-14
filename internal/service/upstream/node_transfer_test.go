@@ -2,9 +2,15 @@
 package upstream
 
 import (
+	"encoding/csv"
 	"strings"
 	"testing"
 )
+
+// csvParse 测试辅助：CSV 文本 → 记录行。
+func csvParse(text string) ([][]string, error) {
+	return csv.NewReader(strings.NewReader(text)).ReadAll()
+}
 
 // parseNodeRows 便捷构造：CSV 文本 → 逐行解析结果。
 func parseNodeRows(t *testing.T, text string) []string {
@@ -20,18 +26,23 @@ func parseNodeRows(t *testing.T, text string) []string {
 			reasons = append(reasons, reason)
 			continue
 		}
-		reasons = append(reasons, node.Name+`|`+node.Address+`|`+string(node.Status))
+		reasons = append(reasons, node.Name+`|`+string(node.Protocol)+`|`+node.Address+`|`+string(node.Status))
 	}
 	return reasons
 }
 
-// 合法行：必填项解析 + 状态留空默认 enabled。
+// 合法行：协议/必填项解析 + 状态留空默认 enabled。
 func TestParseNodeRowDefaults(t *testing.T) {
 	got := parseNodeRows(t, strings.Join([]string{
-		`node1,10.0.0.1,8080,enabled,备注,`,
-		`node2,10.0.0.2,8080,,,app-x`,
+		`node1,http,10.0.0.1,8080,enabled,备注,`,
+		`node2,https,10.0.0.2,8443,,,app-x`,
+		`node3,,10.0.0.3,80,,,`,
 	}, "\n"))
-	want := []string{`node1|10.0.0.1|enabled`, `node2|10.0.0.2|enabled`}
+	want := []string{
+		`node1|http|10.0.0.1|enabled`,
+		`node2|https|10.0.0.2|enabled`,
+		`node3|http|10.0.0.3|enabled`,
+	}
 	if len(got) != len(want) {
 		t.Fatalf("解析结果 = %v, want %v", got, want)
 	}
@@ -42,31 +53,49 @@ func TestParseNodeRowDefaults(t *testing.T) {
 	}
 }
 
-// 非法行：名称/地址为空、端口越界、状态非法 —— 逐条给出原因且不阻断其他行。
+// 非法行：名称/地址为空、端口越界、状态非法、协议非法 —— 逐条给出原因且不阻断其他行。
 func TestParseNodeRowFailures(t *testing.T) {
 	got := parseNodeRows(t, strings.Join([]string{
-		`,10.0.0.1,8080,enabled,,`,
-		`node2,,8080,enabled,,`,
-		`node3,10.0.0.3,70000,enabled,,`,
-		`node4,10.0.0.4,8080,on,,`,
-		`ok,10.0.0.9,80,disabled,,`,
+		`,http,10.0.0.1,8080,enabled,,`,
+		`node2,http,,8080,enabled,,`,
+		`node3,http,10.0.0.3,70000,enabled,,`,
+		`node4,http,10.0.0.4,8080,on,,`,
+		`node5,ftp,10.0.0.5,8080,enabled,,`,
+		`ok,http,10.0.0.9,80,disabled,,`,
 	}, "\n"))
-	if len(got) != 5 {
-		t.Fatalf("解析行数 = %d, want 5", len(got))
+	if len(got) != 6 {
+		t.Fatalf("解析行数 = %d, want 6", len(got))
 	}
 	wantReasons := []string{
 		`节点名称为空`,
 		`节点 "node2"：节点地址为空`,
 		`节点 "node3"：端口超出范围（1-65535）`,
 		`节点 "node4"：状态 "on" 非法（enabled/disabled）`,
+		`节点 "node5"：协议 "ftp" 不支持（http/https/grpc/tcp）`,
 	}
 	for i, want := range wantReasons {
 		if strings.Compare(got[i], want) != 0 {
 			t.Fatalf("第 %d 行原因 = %q, want %q", i+1, got[i], want)
 		}
 	}
-	if strings.Compare(got[4], `ok|10.0.0.9|disabled`) != 0 {
-		t.Fatalf("合法行被误判：%q", got[4])
+	if strings.Compare(got[5], `ok|http|10.0.0.9|disabled`) != 0 {
+		t.Fatalf("合法行被误判：%q", got[5])
+	}
+}
+
+// 旧版无协议列 CSV 转换后按 http 回灌。
+func TestNormalizeNodeTransferRecords(t *testing.T) {
+	records := [][]string{
+		{`节点名称`, `节点地址`, `端口`, `状态`, `备注`, `来源应用`},
+		{`legacy`, `10.0.0.1`, `8080`, `enabled`, `旧版`, ``},
+	}
+	normalized := normalizeNodeTransferRecords(records)
+	if len(normalized) != 2 || len(normalized[0]) != 7 {
+		t.Fatalf("旧版表头未转换: %v", normalized[0])
+	}
+	node, reason := parseNodeRow(importRow(normalized[1]))
+	if strings.Compare(reason, ``) != 0 || node.Protocol != `http` {
+		t.Fatalf("旧版节点行转换异常: node=%+v reason=%q", node, reason)
 	}
 }
 
@@ -79,7 +108,7 @@ func TestNodeImportTemplateRows(t *testing.T) {
 	if len(rows[0]) != len(nodeTransferHeaders) {
 		t.Fatalf("模板表头列数 = %d, want %d", len(rows[0]), len(nodeTransferHeaders))
 	}
-	if strings.Compare(rows[0][0], `节点名称`) != 0 || strings.Compare(rows[0][2], `端口`) != 0 {
+	if strings.Compare(rows[0][0], `节点名称`) != 0 || strings.Compare(rows[0][1], `节点协议`) != 0 {
 		t.Fatalf("模板表头 = %v", rows[0])
 	}
 	for i, row := range rows {
@@ -93,7 +122,7 @@ func TestNodeImportTemplateRows(t *testing.T) {
 // 否则原样回灌会把某次探测结果当成事实写回库。
 func TestNodeTransferHeadersExcludeAutoFields(t *testing.T) {
 	want := map[string]bool{
-		`节点名称`: true, `节点地址`: true, `端口`: true,
+		`节点名称`: true, `节点协议`: true, `节点地址`: true, `端口`: true,
 		`状态`: true, `备注`: true, `来源应用`: true,
 	}
 	if len(nodeTransferHeaders) != len(want) {

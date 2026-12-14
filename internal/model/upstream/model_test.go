@@ -10,14 +10,14 @@ import (
 func TestUpstreamApplyDefaults(t *testing.T) {
 	m := &Upstream{}
 	m.ApplyDefaults()
-	if strings.Compare(m.Protocol, "http") != 0 || m.Weight != 1 || m.MaxFails != 3 || m.FailTimeout != 10 ||
+	if m.Weight != 1 || m.MaxFails != 3 || m.FailTimeout != 10 ||
 		m.HealthCheck != enum.Off || strings.Compare(m.HealthPath, "/") != 0 || m.Status != enum.Enabled || m.Online != enum.OnlineOff {
 		t.Fatalf("Upstream.ApplyDefaults() = %+v", m)
 	}
 
-	custom := &Upstream{Protocol: "https", Weight: 9, MaxFails: 8, FailTimeout: 7, HealthCheck: enum.On, HealthPath: "/health", Status: enum.Disabled, Online: enum.OnlineOn}
+	custom := &Upstream{Weight: 9, MaxFails: 8, FailTimeout: 7, HealthCheck: enum.On, HealthPath: "/health", Status: enum.Disabled, Online: enum.OnlineOn}
 	custom.ApplyDefaults()
-	if strings.Compare(custom.Protocol, "https") != 0 || custom.Weight != 9 || custom.MaxFails != 8 || custom.FailTimeout != 7 ||
+	if custom.Weight != 9 || custom.MaxFails != 8 || custom.FailTimeout != 7 ||
 		custom.HealthCheck != enum.On || strings.Compare(custom.HealthPath, "/health") != 0 || custom.Status != enum.Disabled || custom.Online != enum.OnlineOn {
 		t.Fatalf("已有值被覆盖：%+v", custom)
 	}
@@ -26,8 +26,13 @@ func TestUpstreamApplyDefaults(t *testing.T) {
 func TestNodeAndBindApplyDefaults(t *testing.T) {
 	n := &Node{}
 	n.ApplyDefaults()
-	if n.Status != enum.Enabled || n.Online != enum.OnlineOff {
+	if n.Protocol != NodeProtocolHTTP || n.Status != enum.Enabled || n.Online != enum.OnlineOff {
 		t.Fatalf("Node.ApplyDefaults() = %+v", n)
+	}
+	custom := &Node{Protocol: NodeProtocolHTTPS}
+	custom.ApplyDefaults()
+	if custom.Protocol != NodeProtocolHTTPS {
+		t.Fatalf("Node.ApplyDefaults() 覆盖协议：%+v", custom)
 	}
 	b := &NodeBind{}
 	b.ApplyDefaults()

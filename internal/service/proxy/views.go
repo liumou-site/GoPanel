@@ -24,10 +24,9 @@ func (s *Service) UpstreamView(upstreamUuid string) (*proxydata.UpstreamItem, er
 	}
 	up := rows[0]
 	item := &proxydata.UpstreamItem{
-		Uuid:     up.Uuid,
-		Name:     up.Name,
-		Protocol: up.Protocol,
-		Online:   up.Online,
+		Uuid:   up.Uuid,
+		Name:   up.Name,
+		Online: up.Online,
 	}
 	details, err := s.upsvc.DialDetails([]string{up.Uuid})
 	if err != nil {

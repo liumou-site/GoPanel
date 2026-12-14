@@ -176,6 +176,9 @@ func buildNodeQuery(db *gorm.DB, query *upstreamdata.NodeQueryRequest) *gorm.DB 
 	if query.Status != nil && strings.Compare(*query.Status, ``) != 0 {
 		db = db.Where(`status = ?`, *query.Status)
 	}
+	if query.Protocol != nil && strings.Compare(*query.Protocol, ``) != 0 {
+		db = db.Where(`protocol = ?`, *query.Protocol)
+	}
 	if query.Online != nil && strings.Compare(*query.Online, ``) != 0 {
 		db = db.Where(`online = ?`, *query.Online)
 	}

@@ -15,9 +15,9 @@ type NodeBindInput struct {
 }
 
 // SaveInput 上游新增/编辑入参（节点绑定数组随上游一并提交）。
+// 上游只组合后端节点，不承载 HTTP/HTTPS 等节点协议。
 type SaveInput struct {
 	Name        string           `json:"name"`         // 上游组名称
-	Protocol    string           `json:"protocol"`     // 后端协议（http/https/grpc/tcp）
 	LoadBalance enum.LoadBalance `json:"load_balance"` // 负载均衡策略（round_robin/ip_hash/least_conn/random）
 	Weight      int              `json:"weight"`       // 默认权重（新建绑定的初始权重）
 	MaxFails    int              `json:"max_fails"`    // 最大失败次数
@@ -33,7 +33,7 @@ type SaveInput struct {
 // ToUpstream 转换为落库实体（实体的默认值规范化在 service 侧调用）。
 func (in *SaveInput) ToUpstream() *Upstream {
 	return &Upstream{
-		Name: in.Name, Protocol: in.Protocol, LoadBalance: in.LoadBalance, Weight: in.Weight,
+		Name: in.Name, LoadBalance: in.LoadBalance, Weight: in.Weight,
 		MaxFails: in.MaxFails, FailTimeout: in.FailTimeout,
 		HealthCheck: in.HealthCheck, HealthPath: in.HealthPath,
 		Status: in.Status, Remark: in.Remark, AppIdent: in.AppIdent,
@@ -42,11 +42,12 @@ func (in *SaveInput) ToUpstream() *Upstream {
 
 // NodeInput 后端节点资源新增/编辑入参。
 type NodeInput struct {
-	Uuid     string      `json:"-"`         // 节点 UUID（导入回灌时记下被覆盖的既有节点，供重复行识别；不对外提交）
-	Name     string      `json:"name"`      // 节点名称（唯一）
-	Address  string      `json:"address"`   // 节点地址（IP 或域名）
-	Port     int         `json:"port"`      // 节点端口
-	Remark   string      `json:"remark"`    // 备注
-	AppIdent string      `json:"app_ident"` // 来源应用标识（自动创建时写入，一般不由前端提交）
-	Status   enum.Status `json:"status"`    // 状态
+	Uuid     string       `json:"-"`         // 节点 UUID（导入回灌时记下被覆盖的既有节点，供重复行识别；不对外提交）
+	Name     string       `json:"name"`      // 节点名称（唯一）
+	Protocol NodeProtocol `json:"protocol"`  // 节点协议（http/https/tcp/grpc；空取 http）
+	Address  string       `json:"address"`   // 节点地址（IP 或域名）
+	Port     int          `json:"port"`      // 节点端口
+	Remark   string       `json:"remark"`    // 备注
+	AppIdent string       `json:"app_ident"` // 来源应用标识（自动创建时写入，一般不由前端提交）
+	Status   enum.Status  `json:"status"`    // 状态
 }

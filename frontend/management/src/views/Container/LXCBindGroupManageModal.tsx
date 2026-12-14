@@ -20,7 +20,7 @@ export function LXCBindGroupManageModal({
       onCancel={onClose}
       destroyOnHidden
     >
-      <LXCBindGroupManager onChanged={onChanged} />
+      <LXCBindGroupManager formMode="inline" onChanged={onChanged} />
     </Modal>
   );
 }

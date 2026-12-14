@@ -87,10 +87,8 @@ func probeNode(up *upstreamdata.Upstream, node *upstreamdata.Node) NodeCheckResu
 		return result
 	}
 	timeout := probeTimeout(up.FailTimeout)
-	if strings.EqualFold(up.Protocol, `http`) || strings.EqualFold(up.Protocol, `https`) {
-		if up.HealthCheck.IsOn() {
-			return probeHTTP(up, dial, timeout, result)
-		}
+	if node.Protocol.IsHTTP() && up.HealthCheck.IsOn() {
+		return probeHTTP(up, node, dial, result)
 	}
 	start := time.Now()
 	conn, err := net.DialTimeout(`tcp`, dial, timeout)
@@ -104,11 +102,12 @@ func probeNode(up *upstreamdata.Upstream, node *upstreamdata.Node) NodeCheckResu
 	return result
 }
 
-// probeHTTP 拨通 TCP 后按健康路径发 HTTP 请求（HealthCheck=on 的 http/https 上游）。
-func probeHTTP(up *upstreamdata.Upstream, dial string, timeout time.Duration, result NodeCheckResult) NodeCheckResult {
-	scheme := `http`
-	if strings.EqualFold(up.Protocol, `https`) {
-		scheme = `https`
+// probeHTTP 拨通 TCP 后按健康路径发 HTTP 请求（后端节点为 http/https 且组开启健康检查时）。
+func probeHTTP(up *upstreamdata.Upstream, node *upstreamdata.Node, dial string, result NodeCheckResult) NodeCheckResult {
+	timeout := probeTimeout(up.FailTimeout)
+	scheme := string(upstreamdata.NodeProtocolHTTP)
+	if node.Protocol.Normalize() == upstreamdata.NodeProtocolHTTPS {
+		scheme = string(upstreamdata.NodeProtocolHTTPS)
 	}
 	path := strings.TrimSpace(up.HealthPath)
 	if strings.Compare(path, ``) == 0 {
@@ -192,7 +191,7 @@ func (s *Service) CheckNode(uuid string) (*NodeCheckResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	probe := &upstreamdata.Upstream{Protocol: `http`, FailTimeout: defaultFailTimeout}
+	probe := &upstreamdata.Upstream{FailTimeout: defaultFailTimeout}
 	result := probeNode(probe, node)
 	if len(result.Online) != 0 {
 		_ = s.node.UpdateStatus(node.Uuid, result.Online, util.ToUint(time.Now().Unix()))

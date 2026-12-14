@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -63,7 +64,7 @@ var runHostCommand = func(name string, args ...string) (string, error) {
 func (o NetworkCreateOptions) normalized() NetworkCreateOptions {
 	out := o
 	out.Bridge = strings.TrimSpace(out.Bridge)
-	if strings.Compare(out.Bridge, ``) == 0 || !validNetworkBridge(out.Bridge) {
+	if strings.Compare(out.Bridge, ``) == 0 {
 		out.Bridge = DefaultLXCBridge
 	}
 	out.Gateway = strings.TrimSpace(out.Gateway)
@@ -112,7 +113,7 @@ func InspectLXCNetwork(opt NetworkCreateOptions) NetworkStatus {
 		st.Actions = append(st.Actions, `创建桥并配置地址与 DHCP`)
 		return st
 	}
-	st.State = readSysText(filepath.Join(`/sys/class/net`, o.Bridge, `operstate`))
+	st.State = bridgeAdminState(o.Bridge)
 	st.IPv4 = bridgeIPv4Map()[o.Bridge]
 	if strings.Compare(st.State, `up`) != 0 {
 		st.Issues = append(st.Issues, `桥接口 `+o.Bridge+` 未启用`)
@@ -153,6 +154,29 @@ var validNetworkBridgePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0
 
 func validNetworkBridge(name string) bool {
 	return validNetworkBridgePattern.MatchString(name)
+}
+
+// bridgeAdminState 读取网卡管理态（IFF_UP），而不是 operstate。
+// 新建且尚未接入容器的 Linux 桥处于 NO-CARRIER，operstate 会显示 down，
+// 但管理态已 up、地址与 DHCP 均已就绪；按 operstate 判断会误报“未启用”。
+func bridgeAdminState(name string) string {
+	raw := readSysText(filepath.Join(`/sys/class/net`, name, `flags`))
+	if up, ok := adminFlagsUp(raw); ok {
+		if up {
+			return `up`
+		}
+		return `down`
+	}
+	return readSysText(filepath.Join(`/sys/class/net`, name, `operstate`))
+}
+
+// adminFlagsUp 解析 sysfs flags，bit0 为 IFF_UP。
+func adminFlagsUp(raw string) (bool, bool) {
+	flags, err := strconv.ParseUint(strings.TrimSpace(raw), 0, 64)
+	if err != nil {
+		return false, false
+	}
+	return flags&0x1 != 0, true
 }
 
 // ipForwardEnabled 读取宿主机 IPv4 转发开关。

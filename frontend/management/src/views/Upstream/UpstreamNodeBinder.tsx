@@ -110,7 +110,7 @@ export default function UpstreamNodeBinder({
         onChange={changeBindings}
         options={nodes.map((n) => ({
           value: n.uuid,
-          label: `${n.name}（${n.address}:${n.port}）`,
+          label: `${n.name}（${(n.protocol || "http").toUpperCase()} ${n.address}:${n.port}）`,
           disabled: false,
         }))}
       />
@@ -129,7 +129,8 @@ export default function UpstreamNodeBinder({
                   style={{ marginLeft: 6 }}
                   color={node.online === "on" ? "green" : "default"}
                 >
-                  {node.address}:{node.port}
+                  {(node.protocol || "http").toUpperCase()} {node.address}:
+                  {node.port}
                 </Tag>
               ) : null}
             </span>

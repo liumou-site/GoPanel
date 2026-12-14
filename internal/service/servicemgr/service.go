@@ -139,22 +139,25 @@ func (s *Service) Environment() *servicemgrdata.Environment {
 	return info
 }
 
-// Status 查询单个服务状态（仅宿主机原生安装形态；不在清单内返回 nil）
+// Status 查询单个服务状态（容器感知口径；不在清单内返回 nil）。
+// 与网站管理 / 反向代理共用同一套 statusOf 判定：原生安装与容器实例
+// 任一存在即视为已安装，容器运行中优先展示容器形态。
 func (s *Service) Status(name string) *servicemgrdata.Status {
 	entry := findEntry(name)
 	if entry == nil {
 		return nil
 	}
-	return s.nativeStatusOfEntry(entry)
+	return s.statusOf(entry, s.listAllContainers(), ``)
 }
 
-// ListStatus 批量查询清单内全部服务状态。
-// 服务管理页仅管理宿主机直接安装的服务（systemd / 裸二进制），
-// 容器形态实例交给 Docker 模块管理，这里不做容器探测。
+// ListStatus 批量查询清单内全部服务状态（容器感知口径）。
+// 只列一次容器列表，避免每个服务重复访问 Docker API；容器不可达时自动
+// 降级为原生探测。服务管理页与网站管理的「已安装/运行中」来源保持一致。
 func (s *Service) ListStatus() []*servicemgrdata.Status {
+	items := s.listAllContainers()
 	list := make([]*servicemgrdata.Status, 0, len(catalog))
 	for _, entry := range catalog {
-		list = append(list, s.nativeStatusOfEntry(entry))
+		list = append(list, s.statusOf(entry, items, ``))
 	}
 	return list
 }
@@ -162,21 +165,6 @@ func (s *Service) ListStatus() []*servicemgrdata.Status {
 // Snapshot 返回总览（环境信息 + 全部服务状态）
 func (s *Service) Snapshot() *servicemgrdata.Snapshot {
 	return &servicemgrdata.Snapshot{Environment: s.Environment(), Services: s.ListStatus()}
-}
-
-// nativeStatusOfEntry 构建单条目的宿主机原生形态状态（版本 + systemd 状态）。
-// 页面口径与跨模块的容器感知口径（statusOf）分离：前者只看本机安装，
-// 后者供 webserver / proxy 等模块按容器实例读取配置时复用。
-func (s *Service) nativeStatusOfEntry(entry *servicemgrdata.Entry) *servicemgrdata.Status {
-	st := &servicemgrdata.Status{
-		Name:        entry.Name,
-		DisplayName: entry.DisplayName,
-		Description: entry.Description,
-		ActiveState: `unknown`,
-		RunMode:     servicemgrdata.ModeNative,
-		Config:      s.nativeConfig(entry),
-	}
-	return s.nativeStatusOf(st, entry, s.binPath(entry.Binaries), s.resolveUnit(entry.Units))
 }
 
 // statusOf 探测单个清单条目的状态（preferredID 指定多实例选中的目标容器）。
@@ -216,6 +204,11 @@ func (s *Service) statusFromContainer(st *servicemgrdata.Status,
 	st.Running = strings.EqualFold(cinfo.State, `running`)
 	st.ActiveState = cinfo.State
 	st.Unit = cinfo.Name
+	// 容器镜像 tag 即版本参考（如 caddy:2.11.6 / nginx:1.30.6-alpine）；
+	// 容器没有可执行版本命令，不能留空让用户以为服务无版本。
+	if m := versionPattern.FindStringSubmatch(cinfo.Image); len(m) > 1 {
+		st.Version = m[1]
+	}
 	// 暴露重启策略原始值（always / unless-stopped / on-failure / no），
 	// 前端按此展示容器服务的自启状态
 	if policy, err := s.containerRestartPolicy(cinfo.ID); err == nil {

@@ -24,6 +24,7 @@ import {
   ContainerStopModal,
 } from "./ContainerMoreModals";
 import ContainerRuntimeUpdateModal from "./ContainerRuntimeUpdateModal";
+import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import type { ContainerTabState } from "./useContainerTabState";
 
 export default function ContainersTabModals({
@@ -32,6 +33,8 @@ export default function ContainersTabModals({
   state: ContainerTabState;
 }) {
   const s = state;
+  // 模板制作在后台执行：创建任务后打开进度弹窗，关闭后刷新容器/镜像列表。
+  const templateTask = useBackgroundTask(s.load);
   return (
     <>
       <Modal
@@ -127,7 +130,11 @@ export default function ContainersTabModals({
       <LXCTemplateModal
         target={s.templateTarget}
         onClose={() => s.setTemplateTarget(null)}
-        onDone={() => s.load()}
+        onTaskCreated={templateTask.open}
+      />
+      <ContainerProgress
+        task={templateTask.task}
+        onClose={templateTask.close}
       />
       <LXCCloneModal
         target={s.cloneTarget}

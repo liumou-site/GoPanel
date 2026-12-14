@@ -62,7 +62,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Param name query string false "上游名称"
 // @Param status query string false "状态(enabled/disabled)"
 // @Param online query string false "在线状态(on/off)"
-// @Param protocol query string false "协议(http/https/tcp)"
+// @Param protocol query string false "节点协议(http/https/tcp)"
 // @Param node query string false "后端节点地址/名称模糊匹配"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"

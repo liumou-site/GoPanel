@@ -64,6 +64,12 @@ export function UpstreamNodeColumns(
   return [
     { title: "名称", dataIndex: "name", width: 160 },
     {
+      title: "协议",
+      dataIndex: "protocol",
+      width: 80,
+      render: (v?: string) => <Tag>{v || "http"}</Tag>,
+    },
+    {
       title: "地址",
       width: 220,
       render: (_, r) => (

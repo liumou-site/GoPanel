@@ -89,6 +89,7 @@ export default function UpstreamNodePanel() {
     setEditing(record);
     form.setFieldsValue({
       name: record.name,
+      protocol: record.protocol || "http",
       address: record.address,
       port: record.port,
       status: record.status || "enabled",

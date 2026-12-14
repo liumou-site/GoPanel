@@ -19,7 +19,7 @@ type HostBridge struct {
 	Name string `json:"name"`
 	MAC  string `json:"mac"`
 	MTU  int    `json:"mtu"`
-	// State 网卡运行状态（up / down / unknown），取自 operstate。
+	// State 网卡运行状态（up / down / unknown）；桥取管理态，物理网卡取 operstate。
 	State string `json:"state"`
 	// IPv4 桥上的 IPv4 地址（CIDR）。
 	IPv4 []string `json:"ipv4"`

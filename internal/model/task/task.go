@@ -130,6 +130,8 @@ const (
 	OperateTimeSyncTest = `time_sync_test`
 	// OperateLXCImagePull 拉取 LXC 模板镜像（下载 rootfs 与元数据到 LXC 缓存）
 	OperateLXCImagePull = `lxc_image_pull`
+	// OperateLXCTemplateCreate 把 LXC 容器制作为本地模板镜像（停容器 → 打包 rootfs → 恢复运行）
+	OperateLXCTemplateCreate = `lxc_template_create`
 	// OperateScan 病毒扫描（遍历目标路径并逐文件检测）
 	OperateScan = `scan`
 	// OperateDefsUpdate 病毒库更新（freshclam / 重启 ClamAV 容器）

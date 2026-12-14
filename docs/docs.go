@@ -10515,7 +10515,7 @@ const docTemplate = `{
         },
         "/manager/container/lxc_container_template": {
             "post": {
-                "description": "停止容器后打包 rootfs 到 /opt/gopanel/data/lxc/images/local/\u003ctemplate_name\u003e，完成后恢复运行；模板可直接用于创建新容器",
+                "description": "创建「制作 LXC 模板」后台任务并立即返回 task_id；任务会停止容器、打包 rootfs 到 /opt/gopanel/data/lxc/images/local/\u003ctemplate_name\u003e，完成后恢复运行，过程见任务日志",
                 "consumes": [
                     "application/json"
                 ],
@@ -10539,7 +10539,19 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "模板参数非法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "已有模板制作任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -13081,7 +13093,7 @@ const docTemplate = `{
         },
         "/manager/services": {
             "get": {
-                "description": "返回执行环境信息与清单内全部服务状态（仅宿主机直接安装的服务，安装/运行/自启/版本）；容器实例由 Docker 模块管理",
+                "description": "返回执行环境信息与清单内全部服务状态（原生与容器统一探测：安装/运行/自启/版本/配置）；容器生命周期由容器管理负责",
                 "produces": [
                     "application/json"
                 ],
@@ -13147,7 +13159,7 @@ const docTemplate = `{
         },
         "/manager/services/{name}": {
             "get": {
-                "description": "返回指定服务的状态与配置数据（仅宿主机原生安装形态，容器实例请前往容器管理）",
+                "description": "返回指定服务的状态与配置数据（原生安装与容器实例统一探测，容器运行中优先展示容器形态）",
                 "produces": [
                     "application/json"
                 ],
@@ -20037,7 +20049,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "协议(http/https/tcp)",
+                        "description": "节点协议(http/https/tcp)",
                         "name": "protocol",
                         "in": "query"
                     },
@@ -20247,6 +20259,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "在线状态(on/off)",
                         "name": "online",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "节点协议(http/https/tcp/grpc)",
+                        "name": "protocol",
                         "in": "query"
                     },
                     {
@@ -28176,6 +28194,14 @@ const docTemplate = `{
                     "description": "节点端口",
                     "type": "integer"
                 },
+                "protocol": {
+                    "description": "节点协议（http/https/tcp/grpc；空取 http）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/upstream.NodeProtocol"
+                        }
+                    ]
+                },
                 "remark": {
                     "description": "备注",
                     "type": "string"
@@ -28189,6 +28215,21 @@ const docTemplate = `{
                     ]
                 }
             }
+        },
+        "upstream.NodeProtocol": {
+            "type": "string",
+            "enum": [
+                "http",
+                "https",
+                "tcp",
+                "grpc"
+            ],
+            "x-enum-varnames": [
+                "NodeProtocolHTTP",
+                "NodeProtocolHTTPS",
+                "NodeProtocolTCP",
+                "NodeProtocolGRPC"
+            ]
         },
         "upstream.SaveInput": {
             "type": "object",
@@ -28234,10 +28275,6 @@ const docTemplate = `{
                 },
                 "name": {
                     "description": "上游组名称",
-                    "type": "string"
-                },
-                "protocol": {
-                    "description": "后端协议（http/https/grpc/tcp）",
                     "type": "string"
                 },
                 "remark": {
@@ -28316,10 +28353,6 @@ const docTemplate = `{
                             "$ref": "#/definitions/enum.Online"
                         }
                     ]
-                },
-                "protocol": {
-                    "description": "后端协议（http/https/grpc/tcp）",
-                    "type": "string"
                 },
                 "remark": {
                     "description": "备注",

@@ -145,9 +145,9 @@ func TestTxCreateWithUpstream(t *testing.T) {
 
 	// 导入链路：站点 + 上游组 + 节点绑定同一事务落库，站点直挂上游
 	m := &proxydata.ReverseProxy{Name: "imported", Domain: "import.example.com", ListenPort: 8080}
-	upstream := &upstreamdata.Upstream{Name: "imported", Protocol: `http`}
+	upstream := &upstreamdata.Upstream{Name: "imported"}
 	upstream.ApplyDefaults()
-	nodes := []upstreamdata.Node{{Name: "10.0.0.1:80", Address: "10.0.0.1", Port: 80}}
+	nodes := []upstreamdata.Node{{Name: "10.0.0.1:80", Protocol: upstreamdata.NodeProtocolHTTP, Address: "10.0.0.1", Port: 80}}
 	if err := repo.TxCreateWithUpstream(m, upstream, nodes); err != nil {
 		t.Fatalf("事务建档失败: %v", err)
 	}

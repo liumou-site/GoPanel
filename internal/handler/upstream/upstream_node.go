@@ -86,6 +86,7 @@ func (h *Handler) Delete(c *gin.Context) {
 // @Param address query string false "节点地址模糊匹配"
 // @Param status query string false "状态(enabled/disabled)"
 // @Param online query string false "在线状态(on/off)"
+// @Param protocol query string false "节点协议(http/https/tcp/grpc)"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
 // @Success 200 {object} response.ListEnvelope "操作成功"
@@ -94,6 +95,7 @@ func (h *Handler) NodeList(c *gin.Context) {
 	req := &upstreamdata.NodeQueryRequest{
 		Status:      strPtr(c.Query("status")),
 		Online:      strPtr(c.Query("online")),
+		Protocol:    strPtr(c.Query("protocol")),
 		LikeName:    c.Query("like_name"),
 		LikeAddress: c.Query("address"),
 		Page:        atoi(c, "page"),

@@ -2,6 +2,7 @@
 package container
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -10,17 +11,20 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
-// LxcContainerTemplate 把容器制作为本地模板镜像。
+// LxcContainerTemplate 把容器制作为本地模板镜像（后台任务）。
 //
 // @Summary LXC 制作模板镜像
-// @Description 停止容器后打包 rootfs 到 /opt/gopanel/data/lxc/images/local/<template_name>，完成后恢复运行；模板可直接用于创建新容器
+// @Description 创建「制作 LXC 模板」后台任务并立即返回 task_id；任务会停止容器、打包 rootfs 到 /opt/gopanel/data/lxc/images/local/<template_name>，完成后恢复运行，过程见任务日志
 // @Tags container
 // @Accept json
 // @Produce json
 // @Param body body lxcapi.TemplateContainerOptions true "模板参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Body "模板参数非法"
+// @Failure 409 {object} response.Body "已有模板制作任务进行中"
 // @Router /manager/container/lxc_container_template [post]
 func (h *Handler) LxcContainerTemplate(c *gin.Context) {
 	if !requireLXC(c) {
@@ -31,13 +35,16 @@ func (h *Handler) LxcContainerTemplate(c *gin.Context) {
 		response.BadRequest(c, `请求参数错误：`+err.Error())
 		return
 	}
-	res, err := h.svc.CreateLXCTemplate(opt)
-	if err != nil {
+	taskID, err := h.svc.LXCTemplateCreateTask(opt)
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{`task_id`: taskID})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, `已有模板制作任务进行中，请等待其完成`)
+	default:
 		_ = c.Error(err)
 		response.BadRequest(c, `制作模板镜像失败：`+err.Error())
-		return
 	}
-	response.OK(c, res)
 }
 
 // LxcContainerClone 克隆 LXC 容器。

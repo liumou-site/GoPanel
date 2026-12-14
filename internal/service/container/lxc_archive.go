@@ -5,14 +5,6 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
 )
 
-// CreateLXCTemplate 把 LXC 容器制作为本地模板镜像。
-func (s *Service) CreateLXCTemplate(opt lxcapi.TemplateContainerOptions) (lxcapi.TemplateContainerResult, error) {
-	if err := requireLXCServiceEngine(); err != nil {
-		return lxcapi.TemplateContainerResult{}, err
-	}
-	return lxcapi.CreateContainerTemplate(opt)
-}
-
 // CloneLXCContainer 克隆 LXC 容器。
 func (s *Service) CloneLXCContainer(opt lxcapi.CloneContainerOptions) (lxcapi.CloneContainerResult, error) {
 	if err := requireLXCServiceEngine(); err != nil {

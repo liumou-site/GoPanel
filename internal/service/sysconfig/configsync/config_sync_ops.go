@@ -24,7 +24,7 @@ func (s *ConfigSyncService) importSite(site ParsedSite) error {
 	proxy.ApplyDefaults()
 	var upstream *upstreamdata.Upstream
 	if len(site.Upstream) > 0 {
-		upstream = &upstreamdata.Upstream{Name: site.Name, Protocol: `http`}
+		upstream = &upstreamdata.Upstream{Name: site.Name}
 		upstream.ApplyDefaults()
 	}
 	nodes := make([]upstreamdata.Node, 0, len(site.Upstream))

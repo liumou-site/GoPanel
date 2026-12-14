@@ -30,24 +30,24 @@ func TestProbeNodeTCP(t *testing.T) {
 	}()
 
 	port := listener.Addr().(*net.TCPAddr).Port
-	up := &upstreamdata.Upstream{Protocol: `tcp`, HealthCheck: enum.Off}
+	up := &upstreamdata.Upstream{HealthCheck: enum.Off}
 
-	online := probeNode(up, &upstreamdata.Node{Address: `127.0.0.1`, Port: port})
+	online := probeNode(up, &upstreamdata.Node{Protocol: upstreamdata.NodeProtocolTCP, Address: `127.0.0.1`, Port: port})
 	if online.Online != enum.OnlineOn || strings.Compare(online.Error, ``) != 0 {
 		t.Errorf("监听端口应探测在线，实际 %+v", online)
 	}
 
-	offline := probeNode(up, &upstreamdata.Node{Address: `127.0.0.1`, Port: 1})
+	offline := probeNode(up, &upstreamdata.Node{Protocol: upstreamdata.NodeProtocolTCP, Address: `127.0.0.1`, Port: 1})
 	if len(offline.Online) != 0 || strings.Compare(offline.Error, ``) == 0 {
 		t.Errorf("未监听端口应探测离线并携带原因，实际 %+v", offline)
 	}
 
 	// 地址为空 / 变量形式 dial 跳过探测（Online 为空、保留原状态）
-	skip := probeNode(up, &upstreamdata.Node{Address: `$DIAL`, Port: 0})
+	skip := probeNode(up, &upstreamdata.Node{Protocol: upstreamdata.NodeProtocolTCP, Address: `$DIAL`, Port: 0})
 	if len(skip.Online) != 0 || strings.Compare(skip.Error, ``) == 0 {
 		t.Errorf("变量 dial 应跳过探测，实际 %+v", skip)
 	}
-	empty := probeNode(up, &upstreamdata.Node{Address: ` `, Port: 80})
+	empty := probeNode(up, &upstreamdata.Node{Protocol: upstreamdata.NodeProtocolTCP, Address: ` `, Port: 80})
 	if len(empty.Online) != 0 || strings.Compare(empty.Error, ``) == 0 {
 		t.Errorf("空地址应跳过探测，实际 %+v", empty)
 	}
@@ -71,21 +71,21 @@ func TestProbeNodeHTTP(t *testing.T) {
 	}
 
 	host, port := dialOf(okServer)
-	up := &upstreamdata.Upstream{Protocol: `http`, HealthCheck: enum.On, HealthPath: `/health`}
-	online := probeNode(up, &upstreamdata.Node{Address: host, Port: port})
+	up := &upstreamdata.Upstream{HealthCheck: enum.On, HealthPath: `/health`}
+	online := probeNode(up, &upstreamdata.Node{Protocol: upstreamdata.NodeProtocolHTTP, Address: host, Port: port})
 	if online.Online != enum.OnlineOn {
 		t.Errorf("HTTP 200 应探测在线，实际 %+v", online)
 	}
 
 	host, port = dialOf(badServer)
-	offline := probeNode(up, &upstreamdata.Node{Address: host, Port: port})
+	offline := probeNode(up, &upstreamdata.Node{Protocol: upstreamdata.NodeProtocolHTTP, Address: host, Port: port})
 	if len(offline.Online) != 0 || strings.Compare(offline.Error, ``) == 0 {
 		t.Errorf("HTTP 500 应探测离线并携带原因，实际 %+v", offline)
 	}
 
 	// HealthCheck=off：同一台 5xx 服务器仅 TCP 拨测，仍在线
 	up.HealthCheck = enum.Off
-	tcpOnly := probeNode(up, &upstreamdata.Node{Address: host, Port: port})
+	tcpOnly := probeNode(up, &upstreamdata.Node{Protocol: upstreamdata.NodeProtocolHTTP, Address: host, Port: port})
 	if tcpOnly.Online != enum.OnlineOn {
 		t.Errorf("HealthCheck=off 应仅 TCP 拨测（在线），实际 %+v", tcpOnly)
 	}

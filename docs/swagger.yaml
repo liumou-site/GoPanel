@@ -4822,6 +4822,10 @@ definitions:
       port:
         description: 节点端口
         type: integer
+      protocol:
+        allOf:
+        - $ref: '#/definitions/upstream.NodeProtocol'
+        description: 节点协议（http/https/tcp/grpc；空取 http）
       remark:
         description: 备注
         type: string
@@ -4830,6 +4834,18 @@ definitions:
         - $ref: '#/definitions/enum.Status'
         description: 状态
     type: object
+  upstream.NodeProtocol:
+    enum:
+    - http
+    - https
+    - tcp
+    - grpc
+    type: string
+    x-enum-varnames:
+    - NodeProtocolHTTP
+    - NodeProtocolHTTPS
+    - NodeProtocolTCP
+    - NodeProtocolGRPC
   upstream.SaveInput:
     properties:
       app_ident:
@@ -4859,9 +4875,6 @@ definitions:
         type: integer
       name:
         description: 上游组名称
-        type: string
-      protocol:
-        description: 后端协议（http/https/grpc/tcp）
         type: string
       remark:
         description: 备注
@@ -4912,9 +4925,6 @@ definitions:
         allOf:
         - $ref: '#/definitions/enum.Online'
         description: 整体在线状态
-      protocol:
-        description: 后端协议（http/https/grpc/tcp）
-        type: string
       remark:
         description: 备注
         type: string
@@ -11956,7 +11966,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: 停止容器后打包 rootfs 到 /opt/gopanel/data/lxc/images/local/<template_name>，完成后恢复运行；模板可直接用于创建新容器
+      description: 创建「制作 LXC 模板」后台任务并立即返回 task_id；任务会停止容器、打包 rootfs 到 /opt/gopanel/data/lxc/images/local/<template_name>，完成后恢复运行，过程见任务日志
       parameters:
       - description: 模板参数
         in: body
@@ -11968,7 +11978,15 @@ paths:
       - application/json
       responses:
         "200":
-          description: 操作成功
+          description: 操作成功（data.task_id 为后台任务 ID）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 模板参数非法
+          schema:
+            $ref: '#/definitions/response.Body'
+        "409":
+          description: 已有模板制作任务进行中
           schema:
             $ref: '#/definitions/response.Body'
       summary: LXC 制作模板镜像
@@ -13641,7 +13659,7 @@ paths:
       - safe_entry
   /manager/services:
     get:
-      description: 返回执行环境信息与清单内全部服务状态（仅宿主机直接安装的服务，安装/运行/自启/版本）；容器实例由 Docker 模块管理
+      description: 返回执行环境信息与清单内全部服务状态（原生与容器统一探测：安装/运行/自启/版本/配置）；容器生命周期由容器管理负责
       produces:
       - application/json
       responses:
@@ -13654,7 +13672,7 @@ paths:
       - services
   /manager/services/{name}:
     get:
-      description: 返回指定服务的状态与配置数据（仅宿主机原生安装形态，容器实例请前往容器管理）
+      description: 返回指定服务的状态与配置数据（原生安装与容器实例统一探测，容器运行中优先展示容器形态）
       parameters:
       - description: 服务名（nginx / openresty / caddy / fail2ban）
         in: path
@@ -18182,7 +18200,7 @@ paths:
         in: query
         name: online
         type: string
-      - description: 协议(http/https/tcp)
+      - description: 节点协议(http/https/tcp)
         in: query
         name: protocol
         type: string
@@ -18415,6 +18433,10 @@ paths:
       - description: 在线状态(on/off)
         in: query
         name: online
+        type: string
+      - description: 节点协议(http/https/tcp/grpc)
+        in: query
+        name: protocol
         type: string
       - description: 页码
         in: query
