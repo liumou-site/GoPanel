@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerPostgresql 注册 PostgreSQL 子路由。
@@ -40,7 +40,7 @@ func (h *Handler) PgDBs(c *gin.Context) {
 		response.ServerError(c, "查询失败："+err.Error())
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: query.Page, Size: query.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
 }
 
 // PgDBCreate 创建 PostgreSQL 数据库。
@@ -55,7 +55,7 @@ func (h *Handler) PgDBCreate(c *gin.Context) {
 		response.ServerError(c, "建库失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // PgDBDelete 删除 PostgreSQL 数据库。
@@ -70,7 +70,7 @@ func (h *Handler) PgDBDelete(c *gin.Context) {
 		response.ServerError(c, "删库失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // PgUsers PostgreSQL 用户列表。
@@ -80,7 +80,7 @@ func (h *Handler) PgUsers(c *gin.Context) {
 		response.ServerError(c, "查询用户失败："+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // PgUserCreate 创建 PostgreSQL 用户。
@@ -95,7 +95,7 @@ func (h *Handler) PgUserCreate(c *gin.Context) {
 		response.ServerError(c, "创建用户失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // PgUserPassword 修改 PostgreSQL 用户密码。
@@ -110,7 +110,7 @@ func (h *Handler) PgUserPassword(c *gin.Context) {
 		response.ServerError(c, "修改密码失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // PgUserDelete 删除 PostgreSQL 用户。
@@ -125,7 +125,7 @@ func (h *Handler) PgUserDelete(c *gin.Context) {
 		response.ServerError(c, "删除用户失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // PgPrivileges 变更 PostgreSQL 用户权限。
@@ -140,5 +140,5 @@ func (h *Handler) PgPrivileges(c *gin.Context) {
 		response.ServerError(c, "变更权限失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

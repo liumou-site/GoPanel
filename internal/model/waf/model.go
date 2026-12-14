@@ -60,3 +60,9 @@ const (
 	FlagOn  = `on`
 	FlagOff = `off`
 )
+
+// WafApplyResponse WAF 配置应用响应。
+type WafApplyResponse struct {
+	// Message 应用结果说明
+	Message string `json:"message"`
+}

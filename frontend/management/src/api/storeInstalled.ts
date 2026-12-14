@@ -1,6 +1,6 @@
 /** 已安装应用 API（列表筛选 / 详情 / 日志 / 变量 / 电源 / 卸载 / 导出）；类型定义见 @/types/store */
 
-import { request, requestBlob } from "@/api/client";
+import { request } from "@/api/client";
 import type {
   StoreExportPreview,
   StoreInstalledDetail,
@@ -172,12 +172,11 @@ export function getStoreExportPreview(id: number) {
   });
 }
 
-/** 下载导出的单文件离线安装组合包（内含专用配置与主应用包，大文件需长超时，
- * 关闭默认 15s；docker 应用打包镜像可能耗时数分钟） */
-export function downloadStoreExportPackage(id: number) {
-  return requestBlob({
+/** 创建离线安装组合包导出后台任务（docker save 打包镜像可能耗时数分钟，
+ * 返回 task_id 供进度弹窗 / 任务中心跟踪，任务成功后凭票据下载产物） */
+export function createExportPackageTask(id: number) {
+  return request<{ task_id: string }>({
     url: `/store/installed/${id}/export/package`,
-    method: "GET",
-    timeout: 0,
+    method: "POST",
   });
 }

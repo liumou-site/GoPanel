@@ -41,12 +41,3 @@ type ExportContainerOptions struct {
 	// Name 容器名。
 	Name string `json:"name" binding:"required"`
 }
-
-// ExportContainerResult 导出镜像归档的落盘结果。
-type ExportContainerResult struct {
-	Name      string `json:"name"`
-	Path      string `json:"-"`
-	FileName  string `json:"file_name"`
-	Size      int64  `json:"size"`
-	Restarted bool   `json:"restarted"`
-}

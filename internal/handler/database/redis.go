@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerRedis 注册 Redis 子路由。
@@ -26,7 +26,7 @@ func (h *Handler) registerRedis(g *gin.RouterGroup) {
 // @Tags database-redis
 // @Produce json
 // @Param database query string true "实例名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/redis/conf [get]
 func (h *Handler) RedisConf(c *gin.Context) {
 	view, err := h.svc.LoadRedisConf(c.Query("instance_uuid"))
@@ -34,7 +34,7 @@ func (h *Handler) RedisConf(c *gin.Context) {
 		response.ServerError(c, "查询配置失败："+err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // RedisConfUpdate 更新 Redis 配置。
@@ -45,7 +45,7 @@ func (h *Handler) RedisConf(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.RedisConfUpdate true "配置更新请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/redis/conf [post]
 func (h *Handler) RedisConfUpdate(c *gin.Context) {
 	var req database.RedisConfUpdate
@@ -58,7 +58,7 @@ func (h *Handler) RedisConfUpdate(c *gin.Context) {
 		response.ServerError(c, "更新配置失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // RedisStatus Redis 运行状态。
@@ -68,7 +68,7 @@ func (h *Handler) RedisConfUpdate(c *gin.Context) {
 // @Tags database-redis
 // @Produce json
 // @Param database query string true "实例名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/redis/status [get]
 func (h *Handler) RedisStatus(c *gin.Context) {
 	view, err := h.svc.LoadRedisStatus(c.Query("instance_uuid"))
@@ -76,7 +76,7 @@ func (h *Handler) RedisStatus(c *gin.Context) {
 		response.ServerError(c, "查询状态失败："+err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // RedisPassword 修改 Redis 密码。
@@ -87,7 +87,7 @@ func (h *Handler) RedisStatus(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.ChangeDBPassword true "改密请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/redis/password [post]
 func (h *Handler) RedisPassword(c *gin.Context) {
 	var req database.ChangeDBPassword
@@ -100,7 +100,7 @@ func (h *Handler) RedisPassword(c *gin.Context) {
 		response.ServerError(c, "修改密码失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // RedisPersistence 读取持久化配置。
@@ -110,7 +110,7 @@ func (h *Handler) RedisPassword(c *gin.Context) {
 // @Tags database-redis
 // @Produce json
 // @Param database query string true "实例名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/redis/persistence [get]
 func (h *Handler) RedisPersistence(c *gin.Context) {
 	view, err := h.svc.LoadRedisPersistence(c.Query("instance_uuid"))
@@ -118,7 +118,7 @@ func (h *Handler) RedisPersistence(c *gin.Context) {
 		response.ServerError(c, "查询持久化配置失败："+err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // RedisPersistenceUpdate 更新持久化配置。
@@ -129,7 +129,7 @@ func (h *Handler) RedisPersistence(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.RedisPersistenceUpdate true "持久化更新请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/redis/persistence [post]
 func (h *Handler) RedisPersistenceUpdate(c *gin.Context) {
 	var req database.RedisPersistenceUpdate
@@ -142,5 +142,5 @@ func (h *Handler) RedisPersistenceUpdate(c *gin.Context) {
 		response.ServerError(c, "更新持久化配置失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

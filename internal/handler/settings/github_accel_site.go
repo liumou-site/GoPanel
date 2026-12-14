@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	githubsitedata "cnb.cool/liumou178/GoPanel/internal/model/githubsite"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
@@ -15,7 +15,7 @@ import (
 // @Description 返回内置镜像、动态节点与自定义站点的统一视图，含来源、在线状态、失败次数与最后检测时间
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/github_accel/sites [get]
 func (h *Handler) GithubSiteList(c *gin.Context) {
 	rows, err := storesvc.GithubSiteList(c.Request.Context())
@@ -23,7 +23,7 @@ func (h *Handler) GithubSiteList(c *gin.Context) {
 		response.ServerError(c, `读取加速站点失败: `+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // GithubSiteCreate 新增自定义站点。
@@ -34,8 +34,8 @@ func (h *Handler) GithubSiteList(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body githubsitedata.SiteInput true "站点信息"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /manager/settings/github_accel/sites [post]
 func (h *Handler) GithubSiteCreate(c *gin.Context) {
 	req := &githubsitedata.SiteInput{}
@@ -49,7 +49,7 @@ func (h *Handler) GithubSiteCreate(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{`uuid`: uuid})
+	response.Success(c, "操作成功", githubsitedata.AccelSiteCreatedResponse{Uuid: uuid})
 }
 
 // GithubSiteUpdate 编辑自定义站点。
@@ -61,8 +61,8 @@ func (h *Handler) GithubSiteCreate(c *gin.Context) {
 // @Produce json
 // @Param uuid path string true "站点 UUID"
 // @Param body body githubsitedata.SiteInput true "站点信息"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /manager/settings/github_accel/sites/{uuid} [put]
 func (h *Handler) GithubSiteUpdate(c *gin.Context) {
 	req := &githubsitedata.SiteInput{}
@@ -75,7 +75,7 @@ func (h *Handler) GithubSiteUpdate(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // GithubSiteDelete 删除自定义站点。
@@ -85,15 +85,15 @@ func (h *Handler) GithubSiteUpdate(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param uuid path string true "站点 UUID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "站点不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "站点不存在"
 // @Router /manager/settings/github_accel/sites/{uuid} [delete]
 func (h *Handler) GithubSiteDelete(c *gin.Context) {
 	if err := storesvc.GithubSiteDelete(c.Param(`uuid`)); err != nil {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // GithubSiteCheck 单站健康检测（同步返回）。
@@ -103,15 +103,15 @@ func (h *Handler) GithubSiteDelete(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param uuid path string true "站点 UUID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "站点不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "站点不存在"
 // @Router /manager/settings/github_accel/sites/{uuid}/check [post]
 func (h *Handler) GithubSiteCheck(c *gin.Context) {
 	if err := storesvc.GithubSiteCheckNow(c.Request.Context(), c.Param(`uuid`)); err != nil {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // GithubSiteCheckAll 全量健康检测。
@@ -120,7 +120,7 @@ func (h *Handler) GithubSiteCheck(c *gin.Context) {
 // @Description 并发探测内置、动态与启用的自定义站点，返回刷新后的统一站点视图
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/github_accel/check_all [post]
 func (h *Handler) GithubSiteCheckAll(c *gin.Context) {
 	rows, err := storesvc.GithubSiteProbeAll(c.Request.Context())
@@ -128,5 +128,5 @@ func (h *Handler) GithubSiteCheckAll(c *gin.Context) {
 		response.ServerError(c, `加速站点检测失败: `+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }

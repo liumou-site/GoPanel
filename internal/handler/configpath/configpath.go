@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configpath"
 )
 
@@ -37,10 +37,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回当前生效的 nginx/caddy 配置目录与站点目录
 // @Tags config_path
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /config-path [get]
 func (h *Handler) Index(c *gin.Context) {
-	response.OK(c, configpath.EffectivePaths())
+	response.Success(c, "操作成功", configpath.EffectivePaths())
 }
 
 // Save 保存服务路径配置（字段留空表示取消该项自定义）。
@@ -49,7 +49,7 @@ func (h *Handler) Index(c *gin.Context) {
 // @Description 保存自定义的 nginx/caddy 配置目录与站点目录
 // @Tags config_path
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /config-path [post]
 func (h *Handler) Save(c *gin.Context) {
 	req := configpathdata.SaveRequest{}
@@ -73,7 +73,7 @@ func (h *Handler) Save(c *gin.Context) {
 		response.ServerError(c, "保存路径配置失败")
 		return
 	}
-	response.OK(c, configpath.EffectivePaths())
+	response.Success(c, "操作成功", configpath.EffectivePaths())
 }
 
 // Reset 重置服务路径配置（清空自定义，恢复自动探测>内置默认值）。
@@ -82,14 +82,14 @@ func (h *Handler) Save(c *gin.Context) {
 // @Description 重置配置目录为自动探测到的默认值
 // @Tags config_path
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /config-path/reset [post]
 func (h *Handler) Reset(c *gin.Context) {
 	if err := configpath.ResetConfigPaths(); err != nil {
 		response.ServerError(c, "重置路径配置失败")
 		return
 	}
-	response.OK(c, configpath.EffectivePaths())
+	response.Success(c, "操作成功", configpath.EffectivePaths())
 }
 
 // Detect 立即执行一次自动探测。
@@ -98,10 +98,10 @@ func (h *Handler) Reset(c *gin.Context) {
 // @Description 自动探测系统上 nginx/caddy 的默认配置目录与站点目录
 // @Tags config_path
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /config-path/detect [get]
 func (h *Handler) Detect(c *gin.Context) {
-	response.OK(c, configpathdata.DetectResult{
+	response.Success(c, "操作成功", configpathdata.DetectResult{
 		Detected: configpath.DetectAll(),
 		Paths:    configpath.EffectivePaths(),
 	})

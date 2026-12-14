@@ -22,7 +22,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	nodegatewaysvc "cnb.cool/liumou178/GoPanel/internal/service/nodegateway"
 	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
 )
@@ -90,7 +90,7 @@ func (h *Handler) Proxy(c *gin.Context) {
 		// 错误里必须带上目标节点与接入地址——只留一句「节点不可达」的话，
 		// 「节点掉线」「地址配错」「节点侧资源接口报错」在日志里长得一模一样。
 		_ = c.Error(fmt.Errorf(`反代到节点 %s（%s）失败: %w`, target.Uuid, target.Endpoint(), perr))
-		response.Error(c, http.StatusBadGateway, "节点不可达："+perr.Error())
+		response.ErrorResponse(c, http.StatusBadGateway, "节点不可达："+perr.Error())
 	}
 	proxy := nodegatewaysvc.NewReverseProxy(target, agentPath, onError)
 	if conn != nil {
@@ -132,7 +132,7 @@ func (h *Handler) serveWS(c *gin.Context, p wsFailoverParams) {
 			return
 		}
 		_ = c.Error(fmt.Errorf(`反代到节点 %s（%s）失败: %w`, p.target.Uuid, p.target.Endpoint(), perr))
-		response.Error(c, http.StatusBadGateway, "节点不可达："+perr.Error())
+		response.ErrorResponse(c, http.StatusBadGateway, "节点不可达："+perr.Error())
 	}
 	proxy := nodegatewaysvc.NewReverseProxy(p.target, p.agentPath, onError)
 	proxy.ServeHTTP(c.Writer, c.Request)
@@ -184,7 +184,7 @@ func (h *Handler) proxyTunnel(c *gin.Context, conn *nodetunnelsvc.Conn, uuid, ag
 	}
 	onError := func(_ http.ResponseWriter, _ *http.Request, perr error) {
 		_ = c.Error(fmt.Errorf(`经隧道转发到节点 %s 失败: %w`, uuid, perr))
-		response.Error(c, http.StatusBadGateway, "节点不可达："+perr.Error())
+		response.ErrorResponse(c, http.StatusBadGateway, "节点不可达："+perr.Error())
 	}
 	proxy := nodegatewaysvc.NewTunnelProxy(conn, agentPath, onError)
 	proxy.ServeHTTP(c.Writer, c.Request)

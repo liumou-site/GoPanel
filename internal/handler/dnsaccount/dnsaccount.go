@@ -14,7 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
 )
 
@@ -53,7 +53,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Param enabled query string false "启用状态(on/off)"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /dnsaccount [get]
 func (h *Handler) Index(c *gin.Context) {
 	query := &dnsaccountdata.QueryRequest{
@@ -73,7 +73,7 @@ func (h *Handler) Index(c *gin.Context) {
 		response.ServerError(c, "查询 DNS 账号失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: query.Page, Size: query.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
 }
 
 // Providers 支持的 DNS 厂商元信息。
@@ -82,12 +82,12 @@ func (h *Handler) Index(c *gin.Context) {
 // @Description 返回支持的 DNS 服务商（阿里云 DNS / DNSPod / Cloudflare / 华为云 DNS / Namecheap 等）
 // @Tags dnsaccount
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /dnsaccount/providers [get]
 func (h *Handler) Providers(c *gin.Context) {
 	items := dnsaccount.Providers()
 	certs := dnsaccount.CertProviders()
-	response.OK(c, dnsaccountdata.ProvidersResult{
+	response.Success(c, "操作成功", dnsaccountdata.ProvidersResult{
 		List:          items,
 		Total:         len(items),
 		CertProviders: certs,
@@ -100,7 +100,7 @@ func (h *Handler) Providers(c *gin.Context) {
 // @Description 新增 DNS 服务商账号（密钥加密落库）
 // @Tags dnsaccount
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /dnsaccount [post]
 func (h *Handler) Add(c *gin.Context) {
 	in := &dnsaccount.Input{}
@@ -120,7 +120,7 @@ func (h *Handler) Add(c *gin.Context) {
 		response.ServerError(c, "新增 DNS 账号失败: "+dnsAccountError(err))
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Edit 编辑账号（凭据留空沿用原值）。
@@ -130,7 +130,7 @@ func (h *Handler) Add(c *gin.Context) {
 // @Tags dnsaccount
 // @Produce json
 // @Param id path int true "账号ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /dnsaccount/{id} [put]
 func (h *Handler) Edit(c *gin.Context) {
 	in := &dnsaccount.Input{}
@@ -157,7 +157,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Delete 删除账号。
@@ -167,7 +167,7 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Tags dnsaccount
 // @Produce json
 // @Param id path int true "账号ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /dnsaccount/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -182,7 +182,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		response.ServerError(c, "删除 DNS 账号失败: "+dnsAccountError(err))
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // dnsAccountError 把 DNS 账号服务错误翻译为统一提示。

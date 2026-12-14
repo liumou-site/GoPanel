@@ -11,7 +11,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	"cnb.cool/liumou178/GoPanel/internal/internalinvoke"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
 )
 
@@ -90,7 +90,7 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 					// 「API Key 无效」等于让人逐个试。不回显 Key 内容。
 					reason := apikey.FailReason(key, c.ClientIP())
 					_ = c.Error(errors.New(reason))
-					response.Error(c, http.StatusUnauthorized, "API Key 无效、未启用或来源 IP 不在白名单")
+					response.ErrorResponse(c, http.StatusUnauthorized, "API Key 无效、未启用或来源 IP 不在白名单")
 					RecordBlock(c, ngingdata.OperationActionBlockAuth, reason, http.StatusUnauthorized)
 					c.Abort()
 					return
@@ -105,7 +105,7 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 			// 为何拒收 Cookie（Secure 标志 / 隐私模式），后者查会话有效期。
 			reason := authFailReason(sm, c)
 			_ = c.Error(reason)
-			response.Error(c, http.StatusUnauthorized, "未登录或会话已过期")
+			response.ErrorResponse(c, http.StatusUnauthorized, "未登录或会话已过期")
 			// 未登录被拦是入侵探测的主要信号（尤其无凭据反复请求），必须留痕
 			RecordBlock(c, ngingdata.OperationActionBlockAuth, reason.Error(), http.StatusUnauthorized)
 			c.Abort()

@@ -57,7 +57,7 @@ export function useBastion() {
           getBastionStatus(),
           getBastionGroups(),
         ]);
-        setRows(listRes.list || []);
+        setRows(listRes.items || []);
         setTotal(listRes.total || 0);
         setStatus(statusRes);
         setGroups(groupRes.list || []);

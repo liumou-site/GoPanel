@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	rbacsvc "cnb.cool/liumou178/GoPanel/internal/service/rbac"
 )
 
@@ -32,7 +32,7 @@ func Authz(svc *rbacsvc.Service) gin.HandlerFunc {
 		// SessionManager.SetUser、apikey.CreatedBy 均为用户名口径）。
 		uid := c.GetString(CtxUserID)
 		if strings.Compare(uid, ``) == 0 {
-			response.Error(c, http.StatusUnauthorized, "未登录或会话已过期")
+			response.ErrorResponse(c, http.StatusUnauthorized, "未登录或会话已过期")
 			c.Abort()
 			return
 		}
@@ -44,7 +44,7 @@ func Authz(svc *rbacsvc.Service) gin.HandlerFunc {
 		if strings.Compare(resource, ``) == 0 {
 			// 无法归类的路由没有可授权资源，直接拒绝，避免新路由默认放行。
 			_ = c.Error(fmt.Errorf(`RBAC 无法识别路由资源: %s`, fullPath))
-			response.Error(c, http.StatusForbidden, "无权访问该资源")
+			response.ErrorResponse(c, http.StatusForbidden, "无权访问该资源")
 			RecordBlock(c, ngingdata.OperationActionBlockOther,
 				`RBAC 资源域识别失败: `+fullPath, http.StatusForbidden)
 			c.Abort()
@@ -52,7 +52,7 @@ func Authz(svc *rbacsvc.Service) gin.HandlerFunc {
 		}
 		if !svc.Authorize(uid, resource, c.Request.Method) {
 			_ = c.Error(fmt.Errorf(`RBAC 拒绝: user=%s resource=%s method=%s`, uid, resource, c.Request.Method))
-			response.Error(c, http.StatusForbidden, "无权访问该资源")
+			response.ErrorResponse(c, http.StatusForbidden, "无权访问该资源")
 			RecordBlock(c, ngingdata.OperationActionBlockOther,
 				fmt.Sprintf(`RBAC 拒绝: user=%s resource=%s method=%s`, uid, resource, c.Request.Method),
 				http.StatusForbidden)

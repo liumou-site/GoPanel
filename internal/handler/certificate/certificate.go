@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 )
 
@@ -62,7 +62,7 @@ type payload struct {
 // @Param keyword query string false "关键字"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /certificate [get]
 func (h *Handler) Index(c *gin.Context) {
 	query := &certificatedata.QueryRequest{
@@ -79,7 +79,7 @@ func (h *Handler) Index(c *gin.Context) {
 		response.ServerError(c, "查询证书列表失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: query.Page, Size: query.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
 }
 
 // Status 证书概览。
@@ -88,7 +88,7 @@ func (h *Handler) Index(c *gin.Context) {
 // @Description 返回证书模块可用性（私有 CA 是否就绪、ACME 是否可用等）
 // @Tags certificate
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /certificate/status [get]
 func (h *Handler) Status(c *gin.Context) {
 	view, err := h.svc.Status()
@@ -97,7 +97,7 @@ func (h *Handler) Status(c *gin.Context) {
 		response.ServerError(c, "读取证书概览失败")
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Options 证书下拉选项。
@@ -106,7 +106,7 @@ func (h *Handler) Status(c *gin.Context) {
 // @Description 返回签发证书可选参数（密钥算法、有效期、可选域名来源等）
 // @Tags certificate
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /certificate/options [get]
 func (h *Handler) Options(c *gin.Context) {
 	rows, err := h.svc.Options()
@@ -115,5 +115,5 @@ func (h *Handler) Options(c *gin.Context) {
 		response.ServerError(c, "读取证书列表失败")
 		return
 	}
-	response.OK(c, certificatedata.ListResult{List: rows, Total: len(rows)})
+	response.Success(c, "操作成功", certificatedata.ListResult{List: rows, Total: len(rows)})
 }

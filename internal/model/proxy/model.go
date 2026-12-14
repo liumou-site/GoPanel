@@ -102,20 +102,6 @@ const (
 	SiteProtocolHTTPS SiteProtocol = `https`
 )
 
-// 负载均衡策略取值（与 enum 包同值，保留在 proxy 包便于渲染与测试引用）。
-//
-// 网站表单不再配置负载均衡，数据库字段仅作历史兼容；
-// 渲染时以所绑定上游组的负载均衡策略为准。
-const (
-	// LoadBalanceRoundRobin 轮询（默认，不输出指令）
-	LoadBalanceRoundRobin = enum.LoadBalanceRoundRobin
-	// LoadBalanceIPHash 按客户端 IP 哈希保持会话
-	LoadBalanceIPHash = enum.LoadBalanceIPHash
-	// LoadBalanceLeastConn 最少连接数优先
-	LoadBalanceLeastConn = enum.LoadBalanceLeastConn
-	// LoadBalanceRandom 随机挑选（Caddy 支持；nginx 系按轮询渲染）
-	LoadBalanceRandom = enum.LoadBalanceRandom
-)
 
 // ApplyDefaults 新建时的业务默认值规范化
 func (m *ReverseProxy) ApplyDefaults() {
@@ -127,7 +113,7 @@ func (m *ReverseProxy) ApplyDefaults() {
 		m.Protocol = SiteProtocolHTTP
 	}
 	if len(m.LoadBalance) == 0 {
-		m.LoadBalance = LoadBalanceRoundRobin
+		m.LoadBalance = enum.LoadBalanceRoundRobin
 	}
 	if len(m.SslEnabled) == 0 {
 		m.SslEnabled = enum.Off

@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/firewall"
 )
 
@@ -23,7 +23,7 @@ func isPermissionError(err error) bool {
 // forbidden 权限不足：返回 403，并说明缺什么、怎么补。
 // 这类错误不是「服务器故障」，用 400 会让前端按未知错误处理。
 func forbidden(c *gin.Context, err error) {
-	response.Error(c, http.StatusForbidden, firewallError(err))
+	response.ErrorResponse(c, http.StatusForbidden, firewallError(err))
 }
 
 // firewallError 把 service 层错误翻译为友好的中文提示。

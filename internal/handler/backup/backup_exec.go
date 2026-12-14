@@ -2,10 +2,11 @@
 package backup
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"strconv"
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 
 	"github.com/gin-gonic/gin"
 )
@@ -17,7 +18,7 @@ import (
 // @Tags backup
 // @Produce json
 // @Param target query string true "目标类型(app/database/directory)"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/targets [get]
 func (h *Handler) Targets(c *gin.Context) {
 	switch c.Query(`target`) {
@@ -27,21 +28,21 @@ func (h *Handler) Targets(c *gin.Context) {
 			fail(c, `查询应用目标`, err)
 			return
 		}
-		response.OK(c, rows)
+		response.Success(c, "操作成功", rows)
 	case backupdata.TargetDatabase:
 		rows, err := h.svc.ListDatabaseTargets()
 		if err != nil {
 			fail(c, `查询数据库目标`, err)
 			return
 		}
-		response.OK(c, rows)
+		response.Success(c, "操作成功", rows)
 	case backupdata.TargetDirectory:
 		rows, err := h.svc.ListDirectoryTargets()
 		if err != nil {
 			fail(c, `查询目录目标`, err)
 			return
 		}
-		response.OK(c, rows)
+		response.Success(c, "操作成功", rows)
 	default:
 		response.BadRequest(c, `不支持的目标类型`)
 	}
@@ -53,7 +54,7 @@ func (h *Handler) Targets(c *gin.Context) {
 // @Description 返回记录总数 / 成功 / 失败 / 总大小 / 最近备份时间
 // @Tags backup
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/stats [get]
 func (h *Handler) Stats(c *gin.Context) {
 	view, err := h.svc.Stats()
@@ -61,7 +62,7 @@ func (h *Handler) Stats(c *gin.Context) {
 		fail(c, `查询统计`, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Backup 发起备份任务。
@@ -72,7 +73,7 @@ func (h *Handler) Stats(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body backupdata.BackupCreate true "备份请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/backup [post]
 func (h *Handler) Backup(c *gin.Context) {
 	var req backupdata.BackupCreate
@@ -85,7 +86,7 @@ func (h *Handler) Backup(c *gin.Context) {
 		fail(c, `发起备份`, err)
 		return
 	}
-	response.OK(c, gin.H{`task_id`: taskId})
+	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskId})
 }
 
 // Restore 发起恢复任务。
@@ -96,7 +97,7 @@ func (h *Handler) Backup(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body backupdata.RestoreRequest true "恢复请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/restore [post]
 func (h *Handler) Restore(c *gin.Context) {
 	var req backupdata.RestoreRequest
@@ -109,7 +110,7 @@ func (h *Handler) Restore(c *gin.Context) {
 		fail(c, `发起恢复`, err)
 		return
 	}
-	response.OK(c, gin.H{`task_id`: taskId})
+	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskId})
 }
 
 // uintQuery 解析 query 中的 uint 参数。

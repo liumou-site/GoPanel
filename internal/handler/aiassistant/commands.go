@@ -6,7 +6,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	aiassistantdata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
 )
 
@@ -18,7 +18,7 @@ import (
 // @Tags aiassistant
 // @Produce json
 // @Param body body aiassistantdata.ExecuteCommandRequest true "执行请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ai/commands/execute [post]
 func (h *Handler) ExecuteCommand(c *gin.Context) {
 	req := &aiassistantdata.ExecuteCommandRequest{}
@@ -34,5 +34,5 @@ func (h *Handler) ExecuteCommand(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

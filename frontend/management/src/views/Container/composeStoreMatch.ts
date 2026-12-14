@@ -23,13 +23,13 @@ const STORE_MAX_PAGES = 8;
 /** 拉取全部已安装应用（含离线导入；不过滤 type，避免离线记录 type 为空被漏掉） */
 export async function loadStoreInstalled(): Promise<StoreInstalledItem[]> {
   const first = await getStoreInstalled({ page: 1, size: STORE_PAGE_SIZE });
-  const rows = [...(first?.list ?? [])];
+  const rows = [...(first?.items ?? [])];
   const total = first?.total ?? rows.length;
   const pages = Math.min(Math.ceil(total / STORE_PAGE_SIZE), STORE_MAX_PAGES);
   const seen = new Set(rows.map((r) => r.id));
   for (let page = 2; page <= pages; page++) {
     const res = await getStoreInstalled({ page, size: STORE_PAGE_SIZE });
-    for (const row of res?.list ?? []) {
+    for (const row of res?.items ?? []) {
       if (seen.has(row.id)) continue;
       seen.add(row.id);
       rows.push(row);

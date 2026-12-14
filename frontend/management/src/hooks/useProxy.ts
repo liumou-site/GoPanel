@@ -59,7 +59,7 @@ async function fetchNodeRows(
       page,
       size: NODE_PAGE_SIZE,
     });
-    const list = res.list || [];
+    const list = res.items || [];
     rows.push(...list);
     total = res.total || rows.length;
     if (rows.length >= total || list.length === 0) break;
@@ -138,7 +138,7 @@ export function useProxy() {
         }
         const res = await getProxyList({ ...params, page: p, size: ps });
         setAllRows([]);
-        setData(res.list || []);
+        setData(res.items || []);
         setTotal(res.total || 0);
       } catch (err) {
         message.error(reportError(err, "加载失败"));

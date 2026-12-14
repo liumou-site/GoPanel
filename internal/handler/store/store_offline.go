@@ -11,7 +11,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
@@ -32,8 +32,8 @@ import (
 // @Accept multipart/form-data
 // @Produce json
 // @Param package formData file true "单文件离线安装组合包（-offline.tar.gz，内含配置与主应用包）"
-// @Success 200 {object} response.Body{data=storesvc.StoreOfflineUploadResult} "操作成功"
-// @Failure 400 {object} response.Body "配置文件或主应用包校验失败"
+// @Success 200 {object} response.Response{data=storesvc.StoreOfflineUploadResult} "操作成功"
+// @Failure 400 {object} response.Response "配置文件或主应用包校验失败"
 // @Router /store/offline/upload [post]
 func (h *Handler) StoreOfflineUpload(c *gin.Context) {
 	pkgHdr, err := c.FormFile(`package`)
@@ -62,7 +62,7 @@ func (h *Handler) uploadOfflineBundle(c *gin.Context, pkgHdr *multipart.FileHead
 		respondOfflineError(c, uerr, "导入离线安装组合包失败")
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // respondOfflineError 离线上传的统一错误响应：参数类错误转 400，其余 500
@@ -108,7 +108,7 @@ func (h *Handler) stageOfflineArchive(header *multipart.FileHeader) (string, err
 // @Description 列出通过离线安装包导入的应用（含安装状态），供重复安装 / 升级
 // @Tags store
 // @Produce json
-// @Success 200 {object} response.Body{data=[]storesvc.StoreAppView} "操作成功"
+// @Success 200 {object} response.Response{data=[]storesvc.StoreAppView} "操作成功"
 // @Router /store/offline/apps [get]
 func (h *Handler) StoreOfflineApps(c *gin.Context) {
 	views, err := h.svc.OfflineApps()
@@ -117,7 +117,7 @@ func (h *Handler) StoreOfflineApps(c *gin.Context) {
 		response.ServerError(c, "读取离线应用列表失败")
 		return
 	}
-	response.OK(c, views)
+	response.Success(c, "操作成功", views)
 }
 
 // StoreOfflineAppDelete 删除离线导入的应用（应用记录 + 归档目录）。
@@ -128,9 +128,9 @@ func (h *Handler) StoreOfflineApps(c *gin.Context) {
 // @Tags store
 // @Produce json
 // @Param id path int true "应用ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "应用已安装或非离线导入应用"
-// @Failure 404 {object} response.Body "应用不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "应用已安装或非离线导入应用"
+// @Failure 404 {object} response.Response "应用不存在"
 // @Router /store/offline/apps/{id} [delete]
 func (h *Handler) StoreOfflineAppDelete(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -149,5 +149,5 @@ func (h *Handler) StoreOfflineAppDelete(c *gin.Context) {
 		response.ServerError(c, "删除离线应用失败: "+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

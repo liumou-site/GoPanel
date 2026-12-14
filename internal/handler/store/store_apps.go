@@ -11,7 +11,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
@@ -21,7 +21,7 @@ import (
 // @Description 返回应用市场总览（仓库数、应用数、已安装数）
 // @Tags store
 // @Produce json
-// @Success 200 {object} response.Body{data=storesvc.StoreOverview} "操作成功"
+// @Success 200 {object} response.Response{data=storesvc.StoreOverview} "操作成功"
 // @Router /store/overview [get]
 func (h *Handler) Overview(c *gin.Context) {
 	overview, err := h.svc.Overview()
@@ -30,7 +30,7 @@ func (h *Handler) Overview(c *gin.Context) {
 		response.ServerError(c, "读取商店概览失败")
 		return
 	}
-	response.OK(c, overview)
+	response.Success(c, "操作成功", overview)
 }
 
 // Apps 应用列表。
@@ -50,7 +50,7 @@ func (h *Handler) Overview(c *gin.Context) {
 // @Param sort query string false "排序方式：空=按名称；installs=按安装次数；updated=按更新时间倒序"
 // @Param page query int false "页码（默认 1）"
 // @Param size query int false "每页条数（默认 10）"
-// @Success 200 {object} response.Body{data=response.ListData{list=[]storesvc.StoreAppView}} "操作成功"
+// @Success 200 {object} response.Response{data=response.ListResponse{list=[]storesvc.StoreAppView}} "操作成功"
 // @Router /store/apps [get]
 func (h *Handler) Apps(c *gin.Context) {
 	req := &storedata.AppQueryRequest{
@@ -72,7 +72,7 @@ func (h *Handler) Apps(c *gin.Context) {
 		response.ServerError(c, "查询商店应用失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: page.Rows, Total: int64(page.Total), Page: req.Page, Size: req.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: page.Rows, Total: int64(page.Total), Page: req.Page, PageSize: req.Size}))
 }
 
 // AppDetail 应用详情。
@@ -82,7 +82,7 @@ func (h *Handler) Apps(c *gin.Context) {
 // @Tags store
 // @Produce json
 // @Param id path int true "应用ID"
-// @Success 200 {object} response.Body{data=storesvc.StoreAppView} "操作成功"
+// @Success 200 {object} response.Response{data=storesvc.StoreAppView} "操作成功"
 // @Router /store/apps/{id} [get]
 func (h *Handler) AppDetail(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -98,7 +98,7 @@ func (h *Handler) AppDetail(c *gin.Context) {
 		response.ServerError(c, "读取应用详情失败")
 		return
 	}
-	response.OK(c, detail)
+	response.Success(c, "操作成功", detail)
 }
 
 // AppTags 读取应用的版本 tag 列表（本地快照优先）。
@@ -111,8 +111,8 @@ func (h *Handler) AppDetail(c *gin.Context) {
 // @Param force query boolean false "立即刷新（true / 1：忽略本地快照同步重新取数，切换镜像源或网络恢复后重试）"
 // @Param image query string false "当前选择的完整镜像地址（含镜像源）；传了就按该仓库实时取数，不回落到应用默认镜像的快照"
 // @Param type query string false "本次安装的部署类型（docker / binary / package）；多类型应用按向导所选，决定取镜像 tag 还是源码 Git tag"
-// @Success 200 {object} response.Body{data=storesvc.StoreRepoTagsResult} "操作成功"
-// @Failure 400 {object} response.Body "离线应用 / 缺少可识别的项目地址"
+// @Success 200 {object} response.Response{data=storesvc.StoreRepoTagsResult} "操作成功"
+// @Failure 400 {object} response.Response "离线应用 / 缺少可识别的项目地址"
 // @Router /store/apps/{id}/tags [get]
 func (h *Handler) AppTags(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -144,7 +144,7 @@ func (h *Handler) AppTags(c *gin.Context) {
 		response.ServerError(c, "拉取版本列表失败")
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // AppPlan 预演安装计划（dry-run）。
@@ -154,7 +154,7 @@ func (h *Handler) AppTags(c *gin.Context) {
 // @Tags store
 // @Produce json
 // @Param id path int true "应用ID"
-// @Success 200 {object} response.Body{data=storesvc.StoreInstallPlan} "操作成功"
+// @Success 200 {object} response.Response{data=storesvc.StoreInstallPlan} "操作成功"
 // @Router /store/apps/{id}/plan [post]
 func (h *Handler) AppPlan(c *gin.Context) {
 	app, ok := h.appByID(c)
@@ -190,5 +190,5 @@ func (h *Handler) AppPlan(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, plan)
+	response.Success(c, "操作成功", plan)
 }

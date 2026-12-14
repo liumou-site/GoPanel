@@ -9,7 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 )
 
@@ -20,7 +20,7 @@ import (
 // @Tags bastion
 // @Produce json
 // @Param id path string true "会话号"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/sessions/{id}/monitor [post]
 func (h *Handler) SessionMonitorTicket(c *gin.Context) {
 	if !h.requireGate(c) {
@@ -31,7 +31,7 @@ func (h *Handler) SessionMonitorTicket(c *gin.Context) {
 		sessionError(c, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // SessionMonitor 旁观 WebSocket（免登录路由，一次性票据鉴权，只读）。
@@ -50,7 +50,7 @@ func (h *Handler) SessionMonitor(c *gin.Context) {
 		switch {
 		case errors.Is(err, bastion.ErrTicketInvalid),
 			errors.Is(err, bastion.ErrTicketExpired):
-			response.Error(c, 403, err.Error())
+			response.ErrorResponse(c, 403, err.Error())
 		case errors.Is(err, bastion.ErrSessionOffline):
 			response.Conflict(c, bastionError(err))
 		default:

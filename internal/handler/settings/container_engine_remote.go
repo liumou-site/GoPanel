@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
@@ -21,8 +21,8 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body object true "引擎名称、类型与 tcp 端点"
-// @Success 200 {object} response.Body "操作成功（data 为纳管条目）"
-// @Failure 400 {object} response.Body "参数错误 / 引擎不可达"
+// @Success 200 {object} response.Response "操作成功（data 为纳管条目）"
+// @Failure 400 {object} response.Response "参数错误 / 引擎不可达"
 // @Router /manager/settings/container_engine/remote_engines [post]
 func (h *Handler) ContainerEngineRemoteAdd(c *gin.Context) {
 	req := &struct {
@@ -52,7 +52,7 @@ func (h *Handler) ContainerEngineRemoteAdd(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, engine)
+	response.Success(c, "操作成功", engine)
 }
 
 // ContainerEngineRemoteRemove 移除远程引擎纳管。
@@ -63,8 +63,8 @@ func (h *Handler) ContainerEngineRemoteAdd(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body object true "引擎端点"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "端点未纳管"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "端点未纳管"
 // @Router /manager/settings/container_engine/remote_engines [delete]
 func (h *Handler) ContainerEngineRemoteRemove(c *gin.Context) {
 	req := &struct {
@@ -79,5 +79,5 @@ func (h *Handler) ContainerEngineRemoteRemove(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

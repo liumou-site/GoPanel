@@ -17,7 +17,7 @@ export default function LogsTab() {
     setLoading(true);
     try {
       const res = await waf.listLogs({ page, size: 10 });
-      setRows(res.list);
+      setRows(res.items);
       setTotal(res.total);
     } catch (err) {
       message.error(reportError(err, "读取审计日志失败"));

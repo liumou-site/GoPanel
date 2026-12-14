@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
@@ -53,7 +53,7 @@ type runtimeState struct {
 // @Description 返回当前生效的引擎端点、类型、版本、连通状态与 Docker 专属能力开关
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/runtime [get]
 func (h *Handler) Runtime(c *gin.Context) {
 	// 当前引擎决定安装向导按哪个端点取网络列表，必须实时反映设置切换。
@@ -85,7 +85,7 @@ func (h *Handler) Runtime(c *gin.Context) {
 		state.Endpoint = cfg.Endpoint
 		state.Kind = cfg.Kind
 	}
-	response.OK(c, state)
+	response.Success(c, "操作成功", state)
 }
 
 // requireDockerOnly 在服务端拦截 Docker 专属操作，返回 false 时路由已写出错误响应。

@@ -6,7 +6,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerQuickCommandRoutes 挂载快捷命令端点。
@@ -24,7 +24,7 @@ func (h *Handler) registerQuickCommandRoutes(g *gin.RouterGroup) {
 // @Tags database
 // @Produce json
 // @Param db_type query string false "数据库类型(mysql/postgresql/redis/mongodb，空=全部)"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/terminal/commands [get]
 func (h *Handler) QuickCommands(c *gin.Context) {
 	rows, err := h.svc.ListQuickCommands(c.Query(`db_type`))
@@ -32,7 +32,7 @@ func (h *Handler) QuickCommands(c *gin.Context) {
 		respondDatabaseError(c, err, `读取快捷命令失败`)
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // QuickCommandCreate 新增自定义快捷命令。
@@ -43,8 +43,8 @@ func (h *Handler) QuickCommands(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.DBQuickCommandCreate true "命令内容"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数不合法"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数不合法"
 // @Router /database/terminal/commands [post]
 func (h *Handler) QuickCommandCreate(c *gin.Context) {
 	var req database.DBQuickCommandCreate
@@ -57,7 +57,7 @@ func (h *Handler) QuickCommandCreate(c *gin.Context) {
 		respondDatabaseError(c, err, `新增快捷命令失败`)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // QuickCommandUpdate 修改自定义快捷命令。
@@ -69,8 +69,8 @@ func (h *Handler) QuickCommandCreate(c *gin.Context) {
 // @Produce json
 // @Param uuid path string true "命令UUID"
 // @Param body body database.DBQuickCommandUpdate true "命令内容"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数不合法"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数不合法"
 // @Router /database/terminal/commands/{uuid} [put]
 func (h *Handler) QuickCommandUpdate(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "uuid")
@@ -88,7 +88,7 @@ func (h *Handler) QuickCommandUpdate(c *gin.Context) {
 		respondDatabaseError(c, err, `修改快捷命令失败`)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // QuickCommandDelete 删除自定义快捷命令。
@@ -98,8 +98,8 @@ func (h *Handler) QuickCommandUpdate(c *gin.Context) {
 // @Tags database
 // @Produce json
 // @Param uuid path string true "命令UUID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数不合法"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数不合法"
 // @Router /database/terminal/commands/{uuid} [delete]
 func (h *Handler) QuickCommandDelete(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "uuid")
@@ -110,5 +110,5 @@ func (h *Handler) QuickCommandDelete(c *gin.Context) {
 		respondDatabaseError(c, err, `删除快捷命令失败`)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

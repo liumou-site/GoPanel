@@ -20,7 +20,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // NodeTokenAuth 校验 X-Node-API-Key 是否与本机保存的专属 API Key 一致。
@@ -45,7 +45,7 @@ func NodeTokenAuth(verify func(token string) nodeagentdata.VerifyReason) gin.Han
 		}
 		if reason != nodeagentdata.VerifyOK {
 			_ = c.Error(errors.New(`节点 API Key 鉴权失败：` + reason.String()))
-			response.Error(c, http.StatusUnauthorized, "节点 API Key 无效，或本机尚未通过主节点接入审批")
+			response.ErrorResponse(c, http.StatusUnauthorized, "节点 API Key 无效，或本机尚未通过主节点接入审批")
 			c.Abort()
 			return
 		}

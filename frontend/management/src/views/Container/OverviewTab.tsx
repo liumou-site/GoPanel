@@ -19,6 +19,7 @@ import { pruneDockerBuildCache } from "@/api/container";
 import { useDockerInfo } from "@/hooks/useContainer";
 import { reportError } from "@/utils/error";
 import ContainerEventsPanel from "./ContainerEventsPanel";
+import TaskProgressModal from "./TaskProgressModal";
 
 /** 磁盘占用表格行 */
 type DiskRow = {
@@ -48,8 +49,9 @@ export default function OverviewTab({ engine }: { engine?: string }) {
   const { info, loading, error, refresh } = useDockerInfo();
   const { modal, message } = App.useApp();
   const [pruning, setPruning] = useState(false);
+  const [pruneTaskId, setPruneTaskId] = useState<string | null>(null);
 
-  /** 清理未使用的构建缓存；成功后刷新概览，让占用与时间戳回到引擎实测值 */
+  /** 清理未使用的构建缓存：创建后台任务（缓存大时可达分钟级），弹窗跟踪进度，完成后刷新概览 */
   const pruneBuildCache = () => {
     modal.confirm({
       title: "清理构建缓存？",
@@ -62,17 +64,12 @@ export default function OverviewTab({ engine }: { engine?: string }) {
       onOk: async () => {
         setPruning(true);
         try {
-          const res = await pruneDockerBuildCache();
-          if (res.deleted > 0) {
-            message.success(
-              `已清理 ${res.deleted} 条构建缓存，释放 ${formatSize(res.reclaimed_bytes)}`,
-            );
-          } else {
-            message.info("没有可清理的构建缓存");
-          }
-          void refresh();
+          const { task_id } = await pruneDockerBuildCache();
+          setPruneTaskId(task_id);
+          return true;
         } catch (err) {
           message.error(reportError(err, "清理构建缓存失败"));
+          return false;
         } finally {
           setPruning(false);
         }
@@ -252,6 +249,17 @@ export default function OverviewTab({ engine }: { engine?: string }) {
 
         <ContainerEventsPanel engine={engine} />
       </Space>
+      <TaskProgressModal
+        taskId={pruneTaskId}
+        title="清理构建缓存"
+        onClose={() => setPruneTaskId(null)}
+        onTerminal={(task) => {
+          if (task.status === "success") {
+            message.success(task.result || "构建缓存清理完成");
+          }
+          void refresh();
+        }}
+      />
     </Spin>
   );
 }

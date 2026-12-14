@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	dashboarddata "cnb.cool/liumou178/GoPanel/internal/model/dashboard"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	dashboardsvc "cnb.cool/liumou178/GoPanel/internal/service/dashboard"
 	systemchecksvc "cnb.cool/liumou178/GoPanel/internal/service/systemcheck"
 )
@@ -38,10 +38,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 一台都没采到时 available=false（不返回好看的分数）。
 // @Tags dashboard
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /dashboard/check [get]
 func (h *Handler) Check(c *gin.Context) {
-	response.OK(c, checkSummaryOf(h.svc.CheckOverview()))
+	response.Success(c, "操作成功", checkSummaryOf(h.svc.CheckOverview()))
 }
 
 // CheckRefresh 首页「重新体检」：强制采集并更新快照。
@@ -52,10 +52,10 @@ func (h *Handler) Check(c *gin.Context) {
 // @Description 采集耗时随节点数增长（单节点失败只影响该行），失败节点数见 failed。
 // @Tags dashboard
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /dashboard/check [post]
 func (h *Handler) CheckRefresh(c *gin.Context) {
-	response.OK(c, checkSummaryOf(h.svc.RefreshCheckOverview()))
+	response.Success(c, "操作成功", checkSummaryOf(h.svc.RefreshCheckOverview()))
 }
 
 // Summary 首页资源统计。
@@ -68,7 +68,7 @@ func (h *Handler) CheckRefresh(c *gin.Context) {
 // @Description Docker 引擎未安装或不可达时 docker_available=false 且 Docker 数值为 0，其余统计照常返回。
 // @Tags dashboard
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /dashboard/summary [get]
 func (h *Handler) Summary(c *gin.Context) {
 	data, err := h.svc.Summary()
@@ -76,7 +76,7 @@ func (h *Handler) Summary(c *gin.Context) {
 		response.ServerError(c, "获取资源统计失败: "+err.Error())
 		return
 	}
-	response.OK(c, data)
+	response.Success(c, "操作成功", data)
 }
 
 // checkSummaryOf 把体检总览折算成首页卡片摘要（字段裁剪到卡片真正要用的那些）。

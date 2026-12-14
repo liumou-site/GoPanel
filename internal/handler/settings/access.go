@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 )
 
@@ -15,10 +15,10 @@ import (
 // @Description 返回已保存的访问地址（用于已安装应用端口点击跳转的 URL 拼接）
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/access [get]
 func (h *Handler) AccessGet(c *gin.Context) {
-	response.OK(c, settingssvc.AccessGet())
+	response.Success(c, "操作成功", settingssvc.AccessGet())
 }
 
 // AccessSave 保存访问地址（留空表示清除）。
@@ -28,7 +28,7 @@ func (h *Handler) AccessGet(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body settingsdata.SaveAccessRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/access [post]
 func (h *Handler) AccessSave(c *gin.Context) {
 	req := &settingsdata.SaveAccessRequest{}
@@ -41,5 +41,5 @@ func (h *Handler) AccessSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, settingssvc.AccessGet())
+	response.Success(c, "操作成功", settingssvc.AccessGet())
 }

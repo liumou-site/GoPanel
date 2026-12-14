@@ -8,7 +8,7 @@ package systemcheck
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	hostconfigsvc "cnb.cool/liumou178/GoPanel/internal/service/hostconfig"
 )
 
@@ -18,10 +18,10 @@ import (
 // @Description 返回当前生效的 SystemMaxUse / SystemKeepFree（含来源文件）、是否面板托管与日志目录占用，供体检页「去配置」弹窗预填
 // @Tags system
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /system/check/config/journal [get]
 func (h *Handler) JournalConfigGet(c *gin.Context) {
-	response.OK(c, hostconfigsvc.JournalConfigGet())
+	response.Success(c, "操作成功", hostconfigsvc.JournalConfigGet())
 }
 
 // journalConfigSaveRequest 保存 journald 上限的入参。
@@ -39,8 +39,8 @@ type journalConfigSaveRequest struct {
 // @Accept json
 // @Produce json
 // @Param body body journalConfigSaveRequest true "上限配置（system_max_use 必填，如 1G / infinity）"
-// @Success 200 {object} response.Body "操作成功（已生效）"
-// @Failure 400 {object} response.Body "参数不合法 / 非 systemd 宿主"
+// @Success 200 {object} response.Response "操作成功（已生效）"
+// @Failure 400 {object} response.Response "参数不合法 / 非 systemd 宿主"
 // @Router /system/check/config/journal [post]
 func (h *Handler) JournalConfigSave(c *gin.Context) {
 	var req journalConfigSaveRequest
@@ -56,5 +56,5 @@ func (h *Handler) JournalConfigSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

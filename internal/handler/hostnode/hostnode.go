@@ -14,7 +14,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 )
 
@@ -62,7 +62,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Param status query string false "在线状态(online/offline/unknown)"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /hostnode [get]
 func (h *Handler) Index(c *gin.Context) {
 	req := &hostnodedata.QueryRequest{
@@ -78,7 +78,7 @@ func (h *Handler) Index(c *gin.Context) {
 		response.ServerError(c, "查询主机节点失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
 }
 
 // Edit 编辑主机节点。
@@ -90,7 +90,7 @@ func (h *Handler) Index(c *gin.Context) {
 // @Produce json
 // @Param id path int true "节点ID"
 // @Param body body hostnodedata.UpdateInput true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /hostnode/{id} [put]
 func (h *Handler) Edit(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -111,7 +111,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		response.ServerError(c, "更新主机节点失败")
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Get 查询单个节点。
@@ -121,9 +121,9 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Tags hostnode
 // @Produce json
 // @Param id path int true "节点ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 404 {object} response.Body "节点不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 404 {object} response.Response "节点不存在"
 // @Router /hostnode/{id} [get]
 func (h *Handler) Get(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -139,7 +139,7 @@ func (h *Handler) Get(c *gin.Context) {
 		response.ServerError(c, "查询主机节点失败")
 		return
 	}
-	response.OK(c, node)
+	response.Success(c, "操作成功", node)
 }
 
 // Delete 删除主机节点。
@@ -149,7 +149,7 @@ func (h *Handler) Get(c *gin.Context) {
 // @Tags hostnode
 // @Produce json
 // @Param id path int true "节点ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /hostnode/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -165,7 +165,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		response.ServerError(c, "删除主机节点失败")
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Check 立即探测节点在线状态。
@@ -175,7 +175,7 @@ func (h *Handler) Delete(c *gin.Context) {
 // @Tags hostnode
 // @Produce json
 // @Param id path int true "节点ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /hostnode/{id}/check [post]
 func (h *Handler) Check(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -198,7 +198,7 @@ func (h *Handler) Check(c *gin.Context) {
 	if strings.EqualFold(status, hostnodedata.StatusOnline) {
 		h.svc.SampleAsync(uuid)
 	}
-	response.OK(c, hostnodedata.StatusResult{Status: status})
+	response.Success(c, "操作成功", hostnodedata.StatusResult{Status: status})
 }
 
 func strPtr(s string) *string { return &s }

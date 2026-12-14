@@ -47,17 +47,17 @@ export function applyWaf() {
   });
 }
 
-/** 安装 coraza-nginx 引擎（Linux 原生 nginx/openresty） */
+/** 创建 coraza-nginx 引擎安装后台任务（编译注入耗时可达数分钟，返回 task_id） */
 export function installWafEngine() {
-  return request<WafActionResult>({
+  return request<{ task_id: string }>({
     url: "/waf/engine/install",
     method: "POST",
   });
 }
 
-/** 下载安装 OWASP CRS 规则集 */
+/** 创建 OWASP CRS 规则集安装后台任务（返回 task_id） */
 export function installWafCrs() {
-  return request<WafActionResult>({
+  return request<{ task_id: string }>({
     url: "/waf/crs/install",
     method: "POST",
   });

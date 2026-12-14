@@ -13,7 +13,7 @@ import (
 
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // daemonRestartRequest 重启确认请求体。
@@ -29,8 +29,8 @@ type daemonRestartRequest struct {
 // @Tags container
 // @Produce json
 // @Param body body daemonRestartRequest true "确认信息"
-// @Success 200 {object} response.Body "返回 status / restarted / restored / steps / report / logs"
-// @Failure 400 {object} response.Body "确认文案不匹配"
+// @Success 200 {object} response.Response "返回 status / restarted / restored / steps / report / logs"
+// @Failure 400 {object} response.Response "确认文案不匹配"
 // @Router /manager/container/daemon_restart [post]
 func (h *Handler) DaemonRestart(c *gin.Context) {
 	if !requireDockerOnly(c) {
@@ -52,7 +52,7 @@ func (h *Handler) DaemonRestart(c *gin.Context) {
 		response.ServerError(c, "重启 Docker 失败")
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // DaemonLogs 读取 Docker 守护进程最近 200 条日志。
@@ -61,11 +61,11 @@ func (h *Handler) DaemonRestart(c *gin.Context) {
 // @Description 返回 docker.service 最近 200 条日志（journald 优先，/var/log/docker.log 兜底）；取不到时返回空内容与说明
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "返回 lines / source / line_count"
+// @Success 200 {object} response.Response "返回 lines / source / line_count"
 // @Router /manager/container/daemon_logs [get]
 func (h *Handler) DaemonLogs(c *gin.Context) {
 	if !requireDockerOnlyRead(c) {
 		return
 	}
-	response.OK(c, h.svc.DaemonServiceLogs())
+	response.Success(c, "操作成功", h.svc.DaemonServiceLogs())
 }

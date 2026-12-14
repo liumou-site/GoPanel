@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // LxcContainerBinds 列出 LXC 容器宿主机目录绑定挂载。
@@ -17,7 +17,7 @@ import (
 // @Tags container
 // @Produce json
 // @Param name query string true "容器名"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_container_binds [get]
 func (h *Handler) LxcContainerBinds(c *gin.Context) {
 	if !requireLXC(c) {
@@ -34,7 +34,7 @@ func (h *Handler) LxcContainerBinds(c *gin.Context) {
 		response.BadRequest(c, `查询目录绑定失败：`+err.Error())
 		return
 	}
-	response.OK(c, items)
+	response.Success(c, "操作成功", items)
 }
 
 // LxcContainerBindAdd 新增 LXC 宿主机目录绑定挂载。
@@ -45,7 +45,7 @@ func (h *Handler) LxcContainerBinds(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containermodel.LXCBindMountAddOptions true "绑定参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_container_bind_add [post]
 func (h *Handler) LxcContainerBindAdd(c *gin.Context) {
 	if !requireLXC(c) {
@@ -62,7 +62,7 @@ func (h *Handler) LxcContainerBindAdd(c *gin.Context) {
 		response.BadRequest(c, `添加目录绑定失败：`+err.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // LxcContainerBindRemove 移除 LXC 宿主机目录绑定挂载。
@@ -73,7 +73,7 @@ func (h *Handler) LxcContainerBindAdd(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containermodel.LXCBindMountRemoveOptions true "移除参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_container_bind_remove [post]
 func (h *Handler) LxcContainerBindRemove(c *gin.Context) {
 	if !requireLXC(c) {
@@ -90,5 +90,5 @@ func (h *Handler) LxcContainerBindRemove(c *gin.Context) {
 		response.BadRequest(c, `移除目录绑定失败：`+err.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }

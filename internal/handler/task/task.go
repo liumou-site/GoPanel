@@ -11,7 +11,7 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
@@ -75,7 +75,7 @@ func taskError(err error) string {
 // @Param keyword query string false "任务名关键字"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /tasks [get]
 func (h *Handler) List(c *gin.Context) {
 	query := &taskdata.QueryRequest{
@@ -90,7 +90,7 @@ func (h *Handler) List(c *gin.Context) {
 		response.ServerError(c, "查询任务列表失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: query.Page, Size: query.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
 }
 
 // Get 任务详情（含日志）。
@@ -100,8 +100,8 @@ func (h *Handler) List(c *gin.Context) {
 // @Tags task
 // @Produce json
 // @Param id path string true "任务ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 404 {object} response.Body "任务不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 404 {object} response.Response "任务不存在"
 // @Router /tasks/{id} [get]
 func (h *Handler) Get(c *gin.Context) {
 	id, ok := taskParam(c)
@@ -113,7 +113,7 @@ func (h *Handler) Get(c *gin.Context) {
 		response.NotFound(c, taskError(err))
 		return
 	}
-	response.OK(c, m)
+	response.Success(c, "操作成功", m)
 }
 
 // Logs 读取任务日志（实时进度）。
@@ -128,8 +128,8 @@ func (h *Handler) Get(c *gin.Context) {
 // @Produce json
 // @Param id path string true "任务ID"
 // @Param offset query int false "增量偏移（首次不传）"
-// @Success 200 {object} response.Body "操作成功（logs 为日志文本；offset/size/reset 用于增量轮询）"
-// @Failure 404 {object} response.Body "任务不存在"
+// @Success 200 {object} response.Response "操作成功（logs 为日志文本；offset/size/reset 用于增量轮询）"
+// @Failure 404 {object} response.Response "任务不存在"
 // @Router /tasks/{id}/logs [get]
 func (h *Handler) Logs(c *gin.Context) {
 	id, ok := taskParam(c)
@@ -150,12 +150,7 @@ func (h *Handler) Logs(c *gin.Context) {
 		response.NotFound(c, taskError(err))
 		return
 	}
-	response.OK(c, gin.H{
-		"logs":   chunk.Content,
-		"offset": chunk.Offset,
-		"size":   chunk.Size,
-		"reset":  chunk.Reset,
-	})
+	response.Success(c, "操作成功", chunk)
 }
 
 // Cancel 取消运行中的任务。
@@ -165,7 +160,7 @@ func (h *Handler) Logs(c *gin.Context) {
 // @Tags task
 // @Produce json
 // @Param id path string true "任务ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /tasks/{id}/cancel [post]
 func (h *Handler) Cancel(c *gin.Context) {
 	id, ok := taskParam(c)
@@ -176,7 +171,7 @@ func (h *Handler) Cancel(c *gin.Context) {
 		response.BadRequest(c, taskError(err))
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // ForceStop 强制终止运行中的任务。
@@ -188,8 +183,8 @@ func (h *Handler) Cancel(c *gin.Context) {
 // @Tags task
 // @Produce json
 // @Param id path string true "任务ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "任务不支持强制终止 / 未在执行"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "任务不支持强制终止 / 未在执行"
 // @Router /tasks/{id}/force-stop [post]
 func (h *Handler) ForceStop(c *gin.Context) {
 	id, ok := taskParam(c)
@@ -200,7 +195,7 @@ func (h *Handler) ForceStop(c *gin.Context) {
 		response.BadRequest(c, taskError(err))
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Delete 删除任务记录。
@@ -210,7 +205,7 @@ func (h *Handler) ForceStop(c *gin.Context) {
 // @Tags task
 // @Produce json
 // @Param id path string true "任务ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /tasks/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	id, ok := taskParam(c)
@@ -221,7 +216,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		response.BadRequest(c, taskError(err))
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // RunningCount 运行中的任务数。
@@ -230,7 +225,7 @@ func (h *Handler) Delete(c *gin.Context) {
 // @Description 统计运行中的任务数（角标展示）
 // @Tags task
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /tasks/running-count [get]
 func (h *Handler) RunningCount(c *gin.Context) {
 	count, err := h.svc.RunningCount()
@@ -239,5 +234,5 @@ func (h *Handler) RunningCount(c *gin.Context) {
 		response.ServerError(c, "查询运行中任务数失败")
 		return
 	}
-	response.OK(c, gin.H{"count": count})
+	response.Success(c, "操作成功", taskdata.RunningTaskCountResponse{Count: count})
 }

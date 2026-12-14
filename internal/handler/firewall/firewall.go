@@ -13,7 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/firewall"
 )
 
@@ -50,7 +50,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回当前防火墙实现（firewalld/ufw/nftables/iptables）与开启状态、是否支持规则管理
 // @Tags firewall
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /firewall/status [get]
 func (h *Handler) Status(c *gin.Context) {
 	status, env, err := h.svc.Status()
@@ -63,7 +63,7 @@ func (h *Handler) Status(c *gin.Context) {
 		response.ServerError(c, firewallError(permErr))
 		return
 	}
-	response.OK(c, firewalldata.StatusResult{Status: status, Environment: env, Permission: perm})
+	response.Success(c, "操作成功", firewalldata.StatusResult{Status: status, Environment: env, Permission: perm})
 }
 
 // Rules 规则列表（分页）。
@@ -82,7 +82,7 @@ func (h *Handler) Status(c *gin.Context) {
 // @Param exclude_docker query bool false "是否剔除 Docker 自动规则（默认 false）"
 // @Param page query int false "页码（默认 1）"
 // @Param size query int false "每页条数（默认 20；-1 表示不分页）"
-// @Success 200 {object} response.Body{data=firewalldata.RuleListResult} "操作成功"
+// @Success 200 {object} response.Response{data=firewalldata.RuleListResult} "操作成功"
 // @Router /firewall/rules [get]
 func (h *Handler) Rules(c *gin.Context) {
 	page := &firewalldata.RulePageQuery{
@@ -96,7 +96,7 @@ func (h *Handler) Rules(c *gin.Context) {
 		response.ServerError(c, firewallError(err))
 		return
 	}
-	response.OK(c, firewalldata.RuleListResult{
+	response.Success(c, "操作成功", firewalldata.RuleListResult{
 		List:           result.List,
 		Total:          result.Total,
 		Page:           page.Page,
@@ -138,7 +138,7 @@ func ruleQuery(c *gin.Context) *firewall.RuleQuery {
 // @Param port query string false "端口（单端口/列表/范围均可命中）"
 // @Param source query string false "来源地址（IP 或 CIDR 片段）"
 // @Param keyword query string false "关键字（端口/IP/表链/备注/原始文本）"
-// @Success 200 {object} response.Body{data=firewalldata.RuleCheckResult} "操作成功"
+// @Success 200 {object} response.Response{data=firewalldata.RuleCheckResult} "操作成功"
 // @Router /firewall/rules/check [get]
 func (h *Handler) RuleCheck(c *gin.Context) {
 	result, err := h.svc.CheckRules(strings.TrimSpace(c.Query("backend")), ruleQuery(c))
@@ -146,7 +146,7 @@ func (h *Handler) RuleCheck(c *gin.Context) {
 		response.ServerError(c, firewallError(err))
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // RuleAdd 新增规则（action=allow/deny/reject）。
@@ -157,7 +157,7 @@ func (h *Handler) RuleCheck(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body firewalldata.Rule true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /firewall/rules [post]
 func (h *Handler) RuleAdd(c *gin.Context) {
 	opt := &firewall.CreateRuleOption{}
@@ -175,7 +175,7 @@ func (h *Handler) RuleAdd(c *gin.Context) {
 	// 只有用户显式关掉开关时才传 false
 	switch err := h.svc.AddRule(strings.TrimSpace(c.Query("backend")), opt); {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case errors.Is(err, firewall.ErrInvalidInput):
 		response.BadRequest(c, firewallError(err))
 	case isPermissionError(err):
@@ -193,7 +193,7 @@ func (h *Handler) RuleAdd(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body firewalldata.Rule true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /firewall/rules [delete]
 func (h *Handler) RuleDelete(c *gin.Context) {
 	form := firewalldata.Rule{}
@@ -204,7 +204,7 @@ func (h *Handler) RuleDelete(c *gin.Context) {
 	}
 	switch err := h.svc.RemoveRule(strings.TrimSpace(c.Query("backend")), &form); {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case errors.Is(err, firewall.ErrInvalidRuleID):
 		response.BadRequest(c, firewallError(err))
 	case isPermissionError(err):
@@ -220,7 +220,7 @@ func (h *Handler) RuleDelete(c *gin.Context) {
 // @Description 开启或关闭防火墙服务
 // @Tags firewall
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /firewall/toggle [post]
 func (h *Handler) Toggle(c *gin.Context) {
 	action := strings.TrimSpace(c.Query("action"))
@@ -230,7 +230,7 @@ func (h *Handler) Toggle(c *gin.Context) {
 	}
 	switch err := h.svc.Toggle(strings.TrimSpace(c.Query("backend")), action); {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case errors.Is(err, firewall.ErrUnsupported):
 		response.BadRequest(c, firewallError(err))
 	case isPermissionError(err):
@@ -246,8 +246,8 @@ func (h *Handler) Toggle(c *gin.Context) {
 // @Description 返回系统上可用的防火墙实现列表与当前生效实现
 // @Tags firewall
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /firewall/backends [get]
 func (h *Handler) Backends(c *gin.Context) {
-	response.OK(c, firewalldata.BackendListResult{List: firewall.FirewallBackends()})
+	response.Success(c, "操作成功", firewalldata.BackendListResult{List: firewall.FirewallBackends()})
 }

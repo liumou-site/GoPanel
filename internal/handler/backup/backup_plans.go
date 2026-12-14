@@ -3,7 +3,7 @@ package backup
 
 import (
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 
 	"github.com/gin-gonic/gin"
 )
@@ -19,7 +19,7 @@ type planEnableReq struct {
 // @Description 返回全部定时备份计划（含下次执行时间）
 // @Tags backup
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/plans [get]
 func (h *Handler) Plans(c *gin.Context) {
 	rows, err := h.svc.ListPlans()
@@ -27,7 +27,7 @@ func (h *Handler) Plans(c *gin.Context) {
 		fail(c, `查询备份计划`, err)
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // PlanCreate 新建计划。
@@ -38,7 +38,7 @@ func (h *Handler) Plans(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body backupdata.PlanCreate true "计划信息"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/plans [post]
 func (h *Handler) PlanCreate(c *gin.Context) {
 	var req backupdata.PlanCreate
@@ -51,7 +51,7 @@ func (h *Handler) PlanCreate(c *gin.Context) {
 		fail(c, `新建备份计划`, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // PlanUpdate 修改计划。
@@ -63,7 +63,7 @@ func (h *Handler) PlanCreate(c *gin.Context) {
 // @Produce json
 // @Param id path int true "计划 ID"
 // @Param body body backupdata.PlanUpdate true "计划信息"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/plans/{id} [put]
 func (h *Handler) PlanUpdate(c *gin.Context) {
 	var req backupdata.PlanUpdate
@@ -76,7 +76,7 @@ func (h *Handler) PlanUpdate(c *gin.Context) {
 		fail(c, `修改备份计划`, err)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // PlanDelete 删除计划。
@@ -86,14 +86,14 @@ func (h *Handler) PlanUpdate(c *gin.Context) {
 // @Tags backup
 // @Produce json
 // @Param id path int true "计划 ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/plans/{id} [delete]
 func (h *Handler) PlanDelete(c *gin.Context) {
 	if err := h.svc.DeletePlan(pathID(c)); err != nil {
 		fail(c, `删除备份计划`, err)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // PlanEnable 启停计划。
@@ -105,7 +105,7 @@ func (h *Handler) PlanDelete(c *gin.Context) {
 // @Produce json
 // @Param id path int true "计划 ID"
 // @Param body body planEnableReq true "启停状态"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/plans/{id}/enable [post]
 func (h *Handler) PlanEnable(c *gin.Context) {
 	var req planEnableReq
@@ -117,7 +117,7 @@ func (h *Handler) PlanEnable(c *gin.Context) {
 		fail(c, `切换计划状态`, err)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // PlanRun 立即执行一次计划。
@@ -127,9 +127,9 @@ func (h *Handler) PlanEnable(c *gin.Context) {
 // @Tags backup
 // @Produce json
 // @Param id path int true "计划 ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/plans/{id}/run [post]
 func (h *Handler) PlanRun(c *gin.Context) {
 	h.svc.RunPlanOnce(pathID(c))
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

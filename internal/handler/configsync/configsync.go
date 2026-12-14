@@ -11,7 +11,7 @@ import (
 	configsyncdata "cnb.cool/liumou178/GoPanel/internal/model/configsync"
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configpath"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 )
@@ -66,7 +66,7 @@ func (h *Handler) Scan(c *gin.Context) {
 		return
 	}
 	paths := configpath.EffectivePaths()
-	response.OK(c, configsyncdata.ScanResult{
+	response.Success(c, "操作成功", configsyncdata.ScanResult{
 		Dir:      configpath.LocalConfigDir(),
 		Kind:     k,
 		Targets:  configsync.SyncTargets(),
@@ -103,7 +103,7 @@ func scanDirs(k string, paths configpathdata.Paths) map[string]string {
 // @Description 从本地文件导入配置
 // @Tags config_sync
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /config-sync/import_local [post]
 func (h *Handler) ImportLocal(c *gin.Context) {
 	result, err := h.svc.ImportFromLocalByKind(kind(c))
@@ -112,7 +112,7 @@ func (h *Handler) ImportLocal(c *gin.Context) {
 		response.ServerError(c, "本地配置导入失败")
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // ExportLocal 数据库配置同步到本地（增量导出 Caddyfile，不覆盖已有文件）。
@@ -121,7 +121,7 @@ func (h *Handler) ImportLocal(c *gin.Context) {
 // @Description 把当前配置导出到本地文件
 // @Tags config_sync
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /config-sync/export_local [post]
 func (h *Handler) ExportLocal(c *gin.Context) {
 	result, err := h.svc.ExportToLocal()
@@ -130,5 +130,5 @@ func (h *Handler) ExportLocal(c *gin.Context) {
 		response.ServerError(c, "配置导出到本地失败")
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

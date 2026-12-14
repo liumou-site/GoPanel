@@ -7,7 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	crontabsvc "cnb.cool/liumou178/GoPanel/internal/service/crontab"
 )
 
@@ -43,10 +43,10 @@ func jobID(c *gin.Context) string {
 // @Param user query string false "执行用户精确匹配（如 root），留空为全部"
 // @Param enabled query string false "状态筛选：true=已启用 / false=已禁用，留空为全部"
 // @Param keyword query string false "关键字筛选：命令 / 备注 / 调度表达式 / 来源文件"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /cron/list [get]
 func (h *Handler) List(c *gin.Context) {
-	response.OK(c, crontabsvc.Svc.List(&crontabsvc.CronQuery{
+	response.Success(c, "操作成功", crontabsvc.Svc.List(&crontabsvc.CronQuery{
 		Keyword: strings.TrimSpace(c.Query("keyword")),
 		Type:    strings.TrimSpace(c.Query("type")),
 		User:    strings.TrimSpace(c.Query("user")),
@@ -62,8 +62,8 @@ func (h *Handler) List(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body crontabsvc.CreateRequest true "任务参数"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /cron/job [post]
 func (h *Handler) Create(c *gin.Context) {
 	var req crontabsvc.CreateRequest
@@ -75,7 +75,7 @@ func (h *Handler) Create(c *gin.Context) {
 	job, err := crontabsvc.Svc.Create(&req)
 	switch {
 	case err == nil:
-		response.OK(c, job)
+		response.Success(c, "操作成功", job)
 	case errors.Is(err, crontabsvc.ErrInvalidInput):
 		response.BadRequest(c, err.Error())
 	default:
@@ -92,8 +92,8 @@ func (h *Handler) Create(c *gin.Context) {
 // @Produce json
 // @Param id query string true "任务标识（列表返回的 id）"
 // @Param body body crontabsvc.UpdateRequest true "任务参数"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误或任务不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误或任务不存在"
 // @Router /cron/job [put]
 func (h *Handler) Update(c *gin.Context) {
 	var req crontabsvc.UpdateRequest
@@ -105,7 +105,7 @@ func (h *Handler) Update(c *gin.Context) {
 	job, err := crontabsvc.Svc.Update(jobID(c), &req)
 	switch {
 	case err == nil:
-		response.OK(c, job)
+		response.Success(c, "操作成功", job)
 	case errors.Is(err, crontabsvc.ErrInvalidInput),
 		errors.Is(err, crontabsvc.ErrNotFound):
 		response.BadRequest(c, err.Error())
@@ -123,8 +123,8 @@ func (h *Handler) Update(c *gin.Context) {
 // @Produce json
 // @Param id query string true "任务标识（列表返回的 id）"
 // @Param body body crontabsvc.UpdateRequest false "仅需 enabled 字段"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "任务不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "任务不存在"
 // @Router /cron/job/toggle [post]
 func (h *Handler) Toggle(c *gin.Context) {
 	var req crontabsvc.UpdateRequest
@@ -132,7 +132,7 @@ func (h *Handler) Toggle(c *gin.Context) {
 	job, err := crontabsvc.Svc.Toggle(jobID(c), req.Enabled)
 	switch {
 	case err == nil:
-		response.OK(c, job)
+		response.Success(c, "操作成功", job)
 	case errors.Is(err, crontabsvc.ErrNotFound):
 		response.BadRequest(c, err.Error())
 	default:
@@ -147,14 +147,14 @@ func (h *Handler) Toggle(c *gin.Context) {
 // @Tags cron
 // @Produce json
 // @Param id query string true "任务标识（列表返回的 id）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "任务不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "任务不存在"
 // @Router /cron/job [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	err := crontabsvc.Svc.Delete(jobID(c))
 	switch {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case errors.Is(err, crontabsvc.ErrNotFound):
 		response.BadRequest(c, err.Error())
 	default:

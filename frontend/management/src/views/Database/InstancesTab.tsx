@@ -52,9 +52,9 @@ export default function InstancesTab() {
       const data = await listDatabases({ keyword, type, from, page, size });
       console.info("[GoPanel][Database] 实例列表加载完成", {
         total: data.total,
-        rows: data.list.length,
+        rows: data.items.length,
       });
-      setRows(data.list);
+      setRows(data.items);
       setTotal(data.total);
     } catch (err) {
       message.error(reportError(err, "加载实例失败"));

@@ -14,7 +14,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 )
 
@@ -27,7 +27,7 @@ import (
 // @Param status query string false "状态筛选(pending/approved/rejected)"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /hostnode/applies [get]
 func (h *Handler) Applies(c *gin.Context) {
 	q := &hostnodedata.ApplyQuery{
@@ -42,7 +42,7 @@ func (h *Handler) Applies(c *gin.Context) {
 		response.ServerError(c, "查询接入申请失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: q.Page, Size: q.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: q.Page, PageSize: q.Size}))
 }
 
 // Approve 同意接入申请：创建节点并下发与该节点 UUID 绑定的专属 API Key。
@@ -52,7 +52,7 @@ func (h *Handler) Applies(c *gin.Context) {
 // @Tags hostnode
 // @Produce json
 // @Param id path string true "申请ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /hostnode/applies/{id}/approve [post]
 func (h *Handler) Approve(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -63,7 +63,7 @@ func (h *Handler) Approve(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, hostnodesvc.ErrChildNode):
-			response.Error(c, 403, err.Error())
+			response.ErrorResponse(c, 403, err.Error())
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "接入申请不存在")
 		case errors.Is(err, berrors.ErrInvalidInput):
@@ -74,7 +74,7 @@ func (h *Handler) Approve(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Reject 拒绝接入申请（备注会回传给申请方展示）。
@@ -85,7 +85,7 @@ func (h *Handler) Approve(c *gin.Context) {
 // @Produce json
 // @Param id path string true "申请ID"
 // @Param body body hostnodedata.RejectInput false "拒绝原因"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /hostnode/applies/{id}/reject [post]
 func (h *Handler) Reject(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -106,5 +106,5 @@ func (h *Handler) Reject(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

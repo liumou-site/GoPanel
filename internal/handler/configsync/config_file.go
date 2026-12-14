@@ -11,7 +11,7 @@ import (
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 )
@@ -23,11 +23,11 @@ import (
 // @Tags config_sync
 // @Produce json
 // @Param kind query string true "服务类型：all / nginx / openresty / caddy"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /config-sync/files [get]
 func (h *Handler) ConfigFileList(c *gin.Context) {
 	if strings.EqualFold(strings.TrimSpace(c.Query(`kind`)), `all`) {
-		response.OK(c, h.fileListAll())
+		response.Success(c, "操作成功", h.fileListAll())
 		return
 	}
 	list, err := h.svc.ConfigFileList(kind(c))
@@ -35,7 +35,7 @@ func (h *Handler) ConfigFileList(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, list)
+	response.Success(c, "操作成功", list)
 }
 
 // fileListAll 聚合全部已安装服务目标（原生 + 容器形态）的站点配置文件。
@@ -83,8 +83,8 @@ func targetDirs(targetKey string) (kind string, dirs []string) {
 // @Param kind query string true "服务类型"
 // @Param path query string true "配置文件绝对路径"
 // @Param target query string false "落盘目标键（kind@run_mode[:container]，聚合视图的文件按其目标校验目录白名单）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "路径不合法"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "路径不合法"
 // @Router /config-sync/file [get]
 func (h *Handler) ConfigFileRead(c *gin.Context) {
 	targetKind, dirs := targetDirs(c.Query(`target`))
@@ -92,7 +92,7 @@ func (h *Handler) ConfigFileRead(c *gin.Context) {
 		content, err := h.svc.ConfigFileReadForTarget(targetKind, c.Query("path"), dirs)
 		switch {
 		case err == nil:
-			response.OK(c, content)
+			response.Success(c, "操作成功", content)
 		case errors.Is(err, configsync.ErrInvalidPath):
 			response.BadRequest(c, err.Error())
 		default:
@@ -103,7 +103,7 @@ func (h *Handler) ConfigFileRead(c *gin.Context) {
 	content, err := h.svc.ConfigFileRead(kind(c), c.Query("path"))
 	switch {
 	case err == nil:
-		response.OK(c, content)
+		response.Success(c, "操作成功", content)
 	case errors.Is(err, configsync.ErrUnsupportedKind), errors.Is(err, configsync.ErrInvalidPath):
 		response.BadRequest(c, err.Error())
 	default:
@@ -119,8 +119,8 @@ func (h *Handler) ConfigFileRead(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body configsyncdata.ConfigFileSaveRequest true "保存请求（target 非空时按目标目录白名单校验路径）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "语法校验未通过或路径不合法"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "语法校验未通过或路径不合法"
 // @Router /config-sync/file [post]
 func (h *Handler) ConfigFileSave(c *gin.Context) {
 	var req configsyncdata.ConfigFileSaveRequest
@@ -173,10 +173,10 @@ func (h *Handler) respondFileSave(c *gin.Context, result *configsyncdata.ConfigF
 		return
 	}
 	if result.Validated && !result.ValidatePassed {
-		response.Error(c, 400, "语法校验未通过，文件未保存：\n"+result.ValidateOutput)
+		response.ErrorResponse(c, 400, "语法校验未通过，文件未保存：\n"+result.ValidateOutput)
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // ConfigFileReload 重载网站服务。
@@ -187,7 +187,7 @@ func (h *Handler) respondFileSave(c *gin.Context, result *configsyncdata.ConfigF
 // @Accept json
 // @Produce json
 // @Param body body configsyncdata.ConfigFileReloadRequest true "重载请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /config-sync/reload [post]
 func (h *Handler) ConfigFileReload(c *gin.Context) {
 	var req configsyncdata.ConfigFileReloadRequest
@@ -200,7 +200,7 @@ func (h *Handler) ConfigFileReload(c *gin.Context) {
 		response.BadRequest(c, "重载失败: "+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Scan 扫描本地配置文件。
@@ -209,5 +209,5 @@ func (h *Handler) ConfigFileReload(c *gin.Context) {
 // @Description 扫描本地配置文件，返回可同步的配置项列表
 // @Tags config_sync
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /config-sync/scan [get]

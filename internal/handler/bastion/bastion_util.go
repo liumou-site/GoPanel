@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	"github.com/gin-gonic/gin"
 )
@@ -39,7 +39,7 @@ func gateSession(c *gin.Context) string {
 // requireGate 断言当前会话已通过安全码校验；未通过时写入 403 并中断。
 func (h *Handler) requireGate(c *gin.Context) bool {
 	if err := bastion.RequireGate(gateSession(c)); err != nil {
-		response.Error(c, 403, bastionError(err))
+		response.ErrorResponse(c, 403, bastionError(err))
 		return false
 	}
 	return true

@@ -13,7 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 )
 
@@ -60,7 +60,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回堡垒机可用性、已托管主机数量与安全码防护开关
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/status [get]
 func (h *Handler) Status(c *gin.Context) {
 	view, err := bastion.BastionStatus()
@@ -69,7 +69,7 @@ func (h *Handler) Status(c *gin.Context) {
 		response.ServerError(c, "读取堡垒机概览失败")
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // HostIndex 受管主机列表。
@@ -82,7 +82,7 @@ func (h *Handler) Status(c *gin.Context) {
 // @Param group query string false "分组"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /bastion/hosts [get]
 func (h *Handler) HostIndex(c *gin.Context) {
 	groupUuid := c.Query("group_uuid")
@@ -101,7 +101,7 @@ func (h *Handler) HostIndex(c *gin.Context) {
 		response.ServerError(c, "查询主机列表失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
 }
 
 // HostAdd 新增受管主机。
@@ -110,7 +110,7 @@ func (h *Handler) HostIndex(c *gin.Context) {
 // @Description 新增受管主机（认证方式支持密码或密钥，凭据 AES-256-GCM 加密落库）
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/hosts [post]
 func (h *Handler) HostAdd(c *gin.Context) {
 	in := &bastion.HostInput{}
@@ -122,7 +122,7 @@ func (h *Handler) HostAdd(c *gin.Context) {
 	view, err := bastion.BastionHostCreate(in)
 	switch {
 	case err == nil:
-		response.OK(c, view)
+		response.Success(c, "操作成功", view)
 	case errors.Is(err, bastion.ErrConflict),
 		errors.Is(err, bastion.ErrInvalidInput),
 		errors.Is(err, bastion.ErrCredentialMissing):
@@ -139,7 +139,7 @@ func (h *Handler) HostAdd(c *gin.Context) {
 // @Tags bastion
 // @Produce json
 // @Param id path int true "主机ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/hosts/{id} [put]
 func (h *Handler) HostEdit(c *gin.Context) {
 	in := &bastion.HostInput{}
@@ -155,7 +155,7 @@ func (h *Handler) HostEdit(c *gin.Context) {
 	view, err := bastion.BastionHostUpdate(uuid, in)
 	switch {
 	case err == nil:
-		response.OK(c, view)
+		response.Success(c, "操作成功", view)
 	case errors.Is(err, bastion.ErrNotFound):
 		response.NotFound(c, bastionError(err))
 	case errors.Is(err, bastion.ErrConflict),
@@ -174,7 +174,7 @@ func (h *Handler) HostEdit(c *gin.Context) {
 // @Tags bastion
 // @Produce json
 // @Param id path int true "主机ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/hosts/{id} [delete]
 func (h *Handler) HostDelete(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -189,7 +189,7 @@ func (h *Handler) HostDelete(c *gin.Context) {
 		response.ServerError(c, "删除主机失败: "+bastionError(err))
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // HostCheck 检测主机连通性（需通过安全码门禁）。
@@ -199,7 +199,7 @@ func (h *Handler) HostDelete(c *gin.Context) {
 // @Tags bastion
 // @Produce json
 // @Param id path int true "主机ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/hosts/{id}/check [post]
 func (h *Handler) HostCheck(c *gin.Context) {
 	if !h.requireGate(c) {
@@ -219,10 +219,10 @@ func (h *Handler) HostCheck(c *gin.Context) {
 			response.BadRequest(c, bastionError(err))
 			return
 		}
-		response.Error(c, 502, "检测主机失败: "+bastionError(err))
+		response.ErrorResponse(c, 502, "检测主机失败: "+bastionError(err))
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // HostPassphrase 读取主机已托管的私钥口令（解密回传，供前端复制）。
@@ -231,8 +231,8 @@ func (h *Handler) HostCheck(c *gin.Context) {
 // @Description 解密回传主机已托管的私钥口令（AES-256-GCM 密文入库，仅此接口按需解密）；未设置时返回空串
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 404 {object} response.Body "主机不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 404 {object} response.Response "主机不存在"
 // @Router /bastion/hosts/{id}/passphrase [get]
 func (h *Handler) HostPassphrase(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -248,7 +248,7 @@ func (h *Handler) HostPassphrase(c *gin.Context) {
 		response.BadRequest(c, bastionError(err))
 		return
 	}
-	response.OK(c, gin.H{`passphrase`: pass})
+	response.Success(c, "操作成功", bastiondata.HostPassphraseResponse{Passphrase: pass})
 }
 
 // Groups 主机分组列表。
@@ -257,7 +257,7 @@ func (h *Handler) HostPassphrase(c *gin.Context) {
 // @Description 返回全部分组及其主机数
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/groups [get]
 func (h *Handler) Groups(c *gin.Context) {
 	groups, err := bastion.BastionGroupList()
@@ -266,5 +266,5 @@ func (h *Handler) Groups(c *gin.Context) {
 		response.ServerError(c, "读取分组失败")
 		return
 	}
-	response.OK(c, bastiondata.GroupListResult{List: groups})
+	response.Success(c, "操作成功", bastiondata.GroupListResult{List: groups})
 }

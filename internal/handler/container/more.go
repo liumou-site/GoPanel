@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
@@ -18,7 +18,7 @@ import (
 // @Tags container
 // @Produce json
 // @Param engine query string false "引擎类型过滤（留空=全部引擎）"
-// @Success 200 {object} response.Body
+// @Success 200 {object} response.Response
 // @Router /manager/container/compose [get]
 func (h *Handler) Composes(c *gin.Context) {
 	rows, err := h.svc.ListComposeProjectsFiltered(c.Query(`engine`))
@@ -26,7 +26,7 @@ func (h *Handler) Composes(c *gin.Context) {
 		response.ServerError(c, "查询编排项目失败: "+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // ComposeAction 编排操作（start / stop / down）。
@@ -38,7 +38,7 @@ func (h *Handler) Composes(c *gin.Context) {
 // @Param name query string true "项目名"
 // @Param action query string true "操作: start/stop/down"
 // @Param endpoint query string false "项目所属引擎端点（多引擎聚合时必填，留空=默认引擎）"
-// @Success 200 {object} response.Body
+// @Success 200 {object} response.Response
 // @Router /manager/container/compose_action [post]
 func (h *Handler) ComposeAction(c *gin.Context) {
 	name, action := c.Query("name"), c.Query("action")
@@ -50,7 +50,7 @@ func (h *Handler) ComposeAction(c *gin.Context) {
 		response.ServerError(c, "编排操作失败: "+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // ComposeContainers 编排项目下的容器列表。
@@ -61,7 +61,7 @@ func (h *Handler) ComposeAction(c *gin.Context) {
 // @Produce json
 // @Param name query string true "项目名"
 // @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
-// @Success 200 {object} response.Body
+// @Success 200 {object} response.Response
 // @Router /manager/container/compose_containers [get]
 func (h *Handler) ComposeContainers(c *gin.Context) {
 	name := c.Query("name")
@@ -74,7 +74,7 @@ func (h *Handler) ComposeContainers(c *gin.Context) {
 		response.ServerError(c, "查询编排容器失败: "+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // ComposeFile 读取编排项目的 YAML 文件内容。
@@ -85,7 +85,7 @@ func (h *Handler) ComposeContainers(c *gin.Context) {
 // @Produce json
 // @Param name query string true "项目名"
 // @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
-// @Success 200 {object} response.Body
+// @Success 200 {object} response.Response
 // @Router /manager/container/compose_file [get]
 func (h *Handler) ComposeFile(c *gin.Context) {
 	name := c.Query("name")
@@ -98,7 +98,7 @@ func (h *Handler) ComposeFile(c *gin.Context) {
 		response.ServerError(c, "读取编排文件失败: "+err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // DaemonConfigGet 读取 Docker 守护进程配置。
@@ -107,7 +107,7 @@ func (h *Handler) ComposeFile(c *gin.Context) {
 // @Description 读取 /etc/docker/daemon.json（镜像加速、cgroup driver 等）
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body
+// @Success 200 {object} response.Response
 // @Router /manager/container/daemon_config [get]
 func (h *Handler) DaemonConfigGet(c *gin.Context) {
 	if !requireDockerOnlyRead(c) {
@@ -118,7 +118,7 @@ func (h *Handler) DaemonConfigGet(c *gin.Context) {
 		response.ServerError(c, "读取 Docker 配置失败: "+err.Error())
 		return
 	}
-	response.OK(c, cfg)
+	response.Success(c, "操作成功", cfg)
 }
 
 // DaemonStatusGet 查询 Docker 守护进程配置的实际生效状态。
@@ -127,13 +127,13 @@ func (h *Handler) DaemonConfigGet(c *gin.Context) {
 // @Description 比对 daemon.json（配置值）与引擎 /info（实际生效值），逐项返回 label / status / configured / runtime；status 取值 active 已生效、pending_restart 待重启、unknown 状态未知。同时返回引擎版本 engine_version / version_supported / version_note，以及每项的 applicable / deprecated / min_version（版本不适用或已废弃时给出说明）
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body
+// @Success 200 {object} response.Response
 // @Router /manager/container/daemon_status [get]
 func (h *Handler) DaemonStatusGet(c *gin.Context) {
 	if !requireDockerOnlyRead(c) {
 		return
 	}
-	response.OK(c, h.svc.GetDaemonStatus())
+	response.Success(c, "操作成功", h.svc.GetDaemonStatus())
 }
 
 // DaemonConfigUpdate 更新 Docker 守护进程配置。
@@ -147,8 +147,8 @@ func (h *Handler) DaemonStatusGet(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param body body containersvc.DaemonConfig true "配置"
-// @Success 200 {object} response.Body
-// @Failure 400 {object} response.Body "配置项互斥或取值不合法"
+// @Success 200 {object} response.Response
+// @Failure 400 {object} response.Response "配置项互斥或取值不合法"
 // @Router /manager/container/daemon_config [put]
 func (h *Handler) DaemonConfigUpdate(c *gin.Context) {
 	if !requireDockerOnly(c) {
@@ -169,5 +169,5 @@ func (h *Handler) DaemonConfigUpdate(c *gin.Context) {
 		response.ServerError(c, "更新 Docker 配置失败: "+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

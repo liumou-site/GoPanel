@@ -2,6 +2,7 @@
 package store
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"strings"
 
@@ -11,7 +12,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -31,7 +32,7 @@ import (
 // @Param sort query string false "排序方式：空=安装时间倒序；name=按名称；installed=按安装时间；upgraded=可升级在前"
 // @Param page query int false "页码（默认 1）"
 // @Param size query int false "每页条数（默认 20）"
-// @Success 200 {object} response.Body{data=[]storedata.InstalledView} "操作成功"
+// @Success 200 {object} response.Response{data=[]storedata.InstalledView} "操作成功"
 // @Router /store/installed [get]
 func (h *Handler) Installed(c *gin.Context) {
 	req := &storedata.InstalledQueryRequest{
@@ -52,7 +53,7 @@ func (h *Handler) Installed(c *gin.Context) {
 		response.ServerError(c, "查询已安装应用失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
 }
 
 // InstalledCheckUpdates 创建「检测已安装应用更新」后台任务。
@@ -63,13 +64,13 @@ func (h *Handler) Installed(c *gin.Context) {
 // @Description task_id，前端轮询 /tasks/{id} 查看进度与日志
 // @Tags store
 // @Produce json
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
 // @Router /store/installed-updates/check [post]
 func (h *Handler) InstalledCheckUpdates(c *gin.Context) {
 	taskID, err := h.svc.CheckInstalledUpdatesTask()
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": taskID})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 	case errors.Is(err, berrors.ErrInvalidInput):
 		response.BadRequest(c, "暂无已安装应用，无需检测更新")
 	case errors.Is(err, tasksvc.ErrTaskRunning):
@@ -87,7 +88,7 @@ func (h *Handler) InstalledCheckUpdates(c *gin.Context) {
 // @Tags store
 // @Produce json
 // @Param id path int true "安装ID"
-// @Success 200 {object} response.Body{data=storesvc.StoreInstalledDetail} "操作成功"
+// @Success 200 {object} response.Response{data=storesvc.StoreInstalledDetail} "操作成功"
 // @Router /store/installed/{id} [get]
 func (h *Handler) InstalledDetail(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -103,7 +104,7 @@ func (h *Handler) InstalledDetail(c *gin.Context) {
 		response.ServerError(c, "读取安装记录失败")
 		return
 	}
-	response.OK(c, detail)
+	response.Success(c, "操作成功", detail)
 }
 
 // InstalledLogs 应用容器日志。
@@ -117,7 +118,7 @@ func (h *Handler) InstalledDetail(c *gin.Context) {
 // @Param tail query int false "末尾行数（1-1000，默认 200）"
 // @Param since query string false "时间范围：all / 24h / 4h / 1h / 10m（默认 all=全部）"
 // @Param timestamps query int false "是否显示时间戳（1=显示，默认不显示）"
-// @Success 200 {object} response.Body{data=storesvc.StoreLogsResult} "操作成功"
+// @Success 200 {object} response.Response{data=storesvc.StoreLogsResult} "操作成功"
 // @Router /store/installed/{id}/logs [get]
 func (h *Handler) InstalledLogs(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -132,11 +133,11 @@ func (h *Handler) InstalledLogs(c *gin.Context) {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "安装记录不存在")
 		default:
-			response.Error(c, 500, err.Error())
+			response.ErrorResponse(c, 500, err.Error())
 		}
 		return
 	}
-	response.OK(c, storesvc.StoreLogsResult{Logs: logs})
+	response.Success(c, "操作成功", storesvc.StoreLogsResult{Logs: logs})
 }
 
 // InstalledPower 启动 / 停止 / 重启已安装应用。
@@ -148,7 +149,7 @@ func (h *Handler) InstalledLogs(c *gin.Context) {
 // @Produce json
 // @Param id path int true "安装ID"
 // @Param action query string true "操作：start / stop / restart"
-// @Success 200 {object} response.Body{data=storesvc.StoreUninstallResult} "操作成功"
+// @Success 200 {object} response.Response{data=storesvc.StoreUninstallResult} "操作成功"
 // @Router /store/installed/{id}/power [post]
 func (h *Handler) InstalledPower(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -164,11 +165,11 @@ func (h *Handler) InstalledPower(c *gin.Context) {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "安装记录不存在")
 		default:
-			response.Error(c, 500, err.Error())
+			response.ErrorResponse(c, 500, err.Error())
 		}
 		return
 	}
-	response.OK(c, storesvc.StoreUninstallResult{Logs: logs})
+	response.Success(c, "操作成功", storesvc.StoreUninstallResult{Logs: logs})
 }
 
 // InstalledUninstall 卸载应用。
@@ -193,7 +194,7 @@ func (h *Handler) InstalledPower(c *gin.Context) {
 // @Param cleanup_upstreams query int false "1=级联删除关联上游（默认 0）"
 // @Param cleanup_nodes query int false "1=级联删除关联后端节点（默认 0）"
 // @Param cleanup_databases query int false "1=级联删除安装时创建的关联数据库与专属账号（默认 0；Redis 关联不建库无需删除）"
-// @Success 200 {object} response.Body{data=storesvc.StoreUninstallResult} "操作成功"
+// @Success 200 {object} response.Response{data=storesvc.StoreUninstallResult} "操作成功"
 // @Router /store/installed/{id}/uninstall [post]
 func (h *Handler) InstalledUninstall(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -219,11 +220,11 @@ func (h *Handler) InstalledUninstall(c *gin.Context) {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "安装记录不存在")
 		default:
-			response.Error(c, 500, err.Error())
+			response.ErrorResponse(c, 500, err.Error())
 		}
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // InstalledEnv 读取已安装应用的变量文件（.env）。
@@ -234,7 +235,7 @@ func (h *Handler) InstalledUninstall(c *gin.Context) {
 // @Tags store
 // @Produce json
 // @Param id path int true "安装ID"
-// @Success 200 {object} response.Body{data=storesvc.InstalledEnv} "操作成功"
+// @Success 200 {object} response.Response{data=storesvc.InstalledEnv} "操作成功"
 // @Router /store/installed/{id}/env [get]
 func (h *Handler) InstalledEnv(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -250,7 +251,7 @@ func (h *Handler) InstalledEnv(c *gin.Context) {
 		response.ServerError(c, "读取变量文件失败")
 		return
 	}
-	response.OK(c, env)
+	response.Success(c, "操作成功", env)
 }
 
 // InstalledEnvSave 保存已安装应用的变量文件（.env）。
@@ -261,7 +262,7 @@ func (h *Handler) InstalledEnv(c *gin.Context) {
 // @Produce json
 // @Param id path int true "安装ID"
 // @Param body body storesvc.InstalledEnvForm true "变量文件内容"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /store/installed/{id}/env [put]
 func (h *Handler) InstalledEnvSave(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -285,5 +286,5 @@ func (h *Handler) InstalledEnvSave(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

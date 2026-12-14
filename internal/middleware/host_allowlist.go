@@ -12,7 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/hostallowlist"
 )
 
@@ -27,7 +27,7 @@ func HostAllowlist() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		response.Error(c, 403, "当前访问 URL 不在白名单中")
+		response.ErrorResponse(c, 403, "当前访问 URL 不在白名单中")
 		RecordBlock(c, ngingdata.OperationActionBlockOther, `访问 Host 不在白名单：`+c.Request.Host, http.StatusForbidden)
 		c.Abort()
 	}

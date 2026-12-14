@@ -51,7 +51,7 @@ export function useForwards() {
       try {
         const res = await getPortForwardsAt(uuid, { page: 1, size: -1 });
         return {
-          items: (res.list || []).map((item) => ({
+          items: (res.items || []).map((item) => ({
             ...item,
             node_uuid: uuid,
             node_name: name,
@@ -95,7 +95,7 @@ export function useForwards() {
         const res = await getPortForwards({ page: p, size: ps });
         setAllRows([]);
         setFailedNodes(0);
-        setRows(res.list || []);
+        setRows(res.items || []);
         setTotal(res.total || 0);
         return res.total || 0;
       } catch (err) {

@@ -14,7 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	notifysvc "cnb.cool/liumou178/GoPanel/internal/service/notify"
 )
 
@@ -48,8 +48,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Param size query int false "每页条数（默认 20，最大 100）"
 // @Param level query string false "级别筛选 info / warn / error"
 // @Param read query string false "已读筛选 unread / read（空为全部）"
-// @Success 200 {object} response.Body "查询成功"
-// @Failure 500 {object} response.Body "查询失败"
+// @Success 200 {object} response.Response "查询成功"
+// @Failure 500 {object} response.Response "查询失败"
 // @Router /notify/messages [get]
 func (h *Handler) List(c *gin.Context) {
 	query := &notifydata.QueryRequest{
@@ -63,7 +63,7 @@ func (h *Handler) List(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // Unread 未读消息数。
@@ -72,10 +72,10 @@ func (h *Handler) List(c *gin.Context) {
 // @Description 供前端角标轮询
 // @Tags notify
 // @Produce json
-// @Success 200 {object} response.Body "查询成功"
+// @Success 200 {object} response.Response "查询成功"
 // @Router /notify/unread [get]
 func (h *Handler) Unread(c *gin.Context) {
-	response.OK(c, notifydata.UnreadResponse{Count: h.svc.UnreadCount()})
+	response.Success(c, "操作成功", notifydata.UnreadResponse{Count: h.svc.UnreadCount()})
 }
 
 // MarkRead 标记已读（body.id=0 表示全部）。
@@ -84,8 +84,8 @@ func (h *Handler) Unread(c *gin.Context) {
 // @Description id=0 标记全部，否则标记单条；返回本次标记条数与剩余未读
 // @Tags notify
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 500 {object} response.Body "操作失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 500 {object} response.Response "操作失败"
 // @Router /notify/read [post]
 func (h *Handler) MarkRead(c *gin.Context) {
 	var req notifydata.ReadRequest
@@ -96,7 +96,7 @@ func (h *Handler) MarkRead(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // Delete 删除单条消息。
@@ -106,10 +106,10 @@ func (h *Handler) MarkRead(c *gin.Context) {
 // @Tags notify
 // @Produce json
 // @Param id path int true "消息 ID"
-// @Success 200 {object} response.Body "删除成功"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 404 {object} response.Body "消息不存在"
-// @Failure 500 {object} response.Body "删除失败"
+// @Success 200 {object} response.Response "删除成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 404 {object} response.Response "消息不存在"
+// @Failure 500 {object} response.Response "删除失败"
 // @Router /notify/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param(`id`), 10, 64)
@@ -126,5 +126,5 @@ func (h *Handler) Delete(c *gin.Context) {
 		response.ServerError(c, derr.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }

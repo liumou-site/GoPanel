@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // SaveContent 保存文本文件内容。
@@ -16,7 +16,7 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body filedata.WriteRequest true "路径与内容"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/content [put]
 func (h *Handler) SaveContent(c *gin.Context) {
 	var req filedata.WriteRequest
@@ -29,7 +29,7 @@ func (h *Handler) SaveContent(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Mkdir 新建目录。
@@ -40,7 +40,7 @@ func (h *Handler) SaveContent(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body filedata.MkdirRequest true "目录路径"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/mkdir [post]
 func (h *Handler) Mkdir(c *gin.Context) {
 	var req filedata.MkdirRequest
@@ -53,7 +53,7 @@ func (h *Handler) Mkdir(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Create 新建空文件。
@@ -64,7 +64,7 @@ func (h *Handler) Mkdir(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body filedata.CreateRequest true "文件路径"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/create [post]
 func (h *Handler) Create(c *gin.Context) {
 	var req filedata.CreateRequest
@@ -77,7 +77,7 @@ func (h *Handler) Create(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Rename 重命名。
@@ -88,7 +88,7 @@ func (h *Handler) Create(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body filedata.RenameRequest true "原路径与新名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/rename [post]
 func (h *Handler) Rename(c *gin.Context) {
 	var req filedata.RenameRequest
@@ -101,7 +101,7 @@ func (h *Handler) Rename(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Delete 批量删除。
@@ -112,7 +112,7 @@ func (h *Handler) Rename(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body filedata.DeleteRequest true "路径列表"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/delete [post]
 func (h *Handler) Delete(c *gin.Context) {
 	var req filedata.DeleteRequest
@@ -125,7 +125,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Copy 批量复制。
@@ -136,7 +136,7 @@ func (h *Handler) Delete(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body filedata.TransferRequest true "源列表与目标目录"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/copy [post]
 func (h *Handler) Copy(c *gin.Context) {
 	var req filedata.TransferRequest
@@ -149,7 +149,7 @@ func (h *Handler) Copy(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Move 批量移动。
@@ -160,7 +160,7 @@ func (h *Handler) Copy(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body filedata.TransferRequest true "源列表与目标目录"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/move [post]
 func (h *Handler) Move(c *gin.Context) {
 	var req filedata.TransferRequest
@@ -173,7 +173,7 @@ func (h *Handler) Move(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Chmod 修改权限。
@@ -184,7 +184,7 @@ func (h *Handler) Move(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body filedata.ChmodRequest true "路径列表与权限值"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/chmod [post]
 func (h *Handler) Chmod(c *gin.Context) {
 	var req filedata.ChmodRequest
@@ -197,5 +197,5 @@ func (h *Handler) Chmod(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

@@ -2,11 +2,12 @@
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -20,9 +21,9 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body containersvc.ContainerCreateInput true "容器配置"
-// @Success 200 {object} response.Body "返回 {name, task_id}"
-// @Failure 400 {object} response.Body "参数不合法 / 容器已存在"
-// @Failure 409 {object} response.Body "同名容器任务进行中"
+// @Success 200 {object} response.Response "返回 {name, task_id}"
+// @Failure 400 {object} response.Response "参数不合法 / 容器已存在"
+// @Failure 409 {object} response.Response "同名容器任务进行中"
 // @Router /manager/container/container_create [post]
 func (h *Handler) ContainerCreate(c *gin.Context) {
 	var req containersvc.ContainerCreateInput
@@ -34,7 +35,7 @@ func (h *Handler) ContainerCreate(c *gin.Context) {
 	taskID, err := h.svc.CreateContainer(&req)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"name": req.Name, "task_id": taskID})
+		response.Success(c, "操作成功", taskdata.TaskNameStartResponse{Name: req.Name, TaskID: taskID})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "同名容器创建任务正在进行中，请稍后再试")
 	case codedError(c, err):

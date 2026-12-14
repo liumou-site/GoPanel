@@ -89,7 +89,7 @@ export default function ProxyForm({
         .catch(() => setTargets([]));
       getUpstreamList({ page: 1, size: UPSTREAM_DIRECT_LIMIT })
         .then((res) => {
-          setUpstreamList(res.list || []);
+          setUpstreamList(res.items || []);
           setUpstreamTotal(res.total || 0);
         })
         .catch((e) => message.error(reportError(e, "加载上游列表")));

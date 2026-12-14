@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	proxyserverdata "cnb.cool/liumou178/GoPanel/internal/model/proxyserver"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/proxyserver"
 )
 
@@ -15,11 +15,11 @@ import (
 // @Description 检测 nginx / caddy 的安装与运行状态，并返回当前默认服务
 // @Tags proxy
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /proxy/server-status [get]
 func (h *Handler) ServerStatus(c *gin.Context) {
 	def, auto := proxyserver.Resolve()
-	response.OK(c, proxyserverdata.ServerStatusResult{
+	response.Success(c, "操作成功", proxyserverdata.ServerStatusResult{
 		Status:  proxyserver.Detect(),
 		Default: def,
 		Auto:    auto,
@@ -34,7 +34,7 @@ func (h *Handler) ServerStatus(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body proxyserverdata.SaveDefaultRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /proxy/server-default [post]
 func (h *Handler) SetServerDefault(c *gin.Context) {
 	var req proxyserverdata.SaveDefaultRequest
@@ -48,7 +48,7 @@ func (h *Handler) SetServerDefault(c *gin.Context) {
 		return
 	}
 	def, auto := proxyserver.Resolve()
-	response.OK(c, proxyserverdata.ServerStatusResult{
+	response.Success(c, "操作成功", proxyserverdata.ServerStatusResult{
 		Status:  proxyserver.Detect(),
 		Default: def,
 		Auto:    auto,

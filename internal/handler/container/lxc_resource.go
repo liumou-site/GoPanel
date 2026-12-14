@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // LxcContainerResource 查询 LXC 容器资源规格。
@@ -17,7 +17,7 @@ import (
 // @Tags container
 // @Produce json
 // @Param name query string true "容器名"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_container_resource [get]
 func (h *Handler) LxcContainerResource(c *gin.Context) {
 	if !requireLXC(c) {
@@ -34,7 +34,7 @@ func (h *Handler) LxcContainerResource(c *gin.Context) {
 		response.BadRequest(c, `查询 LXC 容器规格失败：`+err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // LxcContainerResourceUpdate 调整 LXC 容器资源规格。
@@ -45,7 +45,7 @@ func (h *Handler) LxcContainerResource(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containerdata.LXCResourceUpdate true "规格参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_container_resource_update [post]
 func (h *Handler) LxcContainerResourceUpdate(c *gin.Context) {
 	if !requireLXC(c) {
@@ -62,5 +62,5 @@ func (h *Handler) LxcContainerResourceUpdate(c *gin.Context) {
 		response.BadRequest(c, `调整 LXC 容器规格失败：`+err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }

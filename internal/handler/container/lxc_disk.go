@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
 )
 
@@ -18,7 +18,7 @@ import (
 // @Tags container
 // @Produce json
 // @Param name query string true "容器名"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_container_disk [get]
 func (h *Handler) LxcContainerDisk(c *gin.Context) {
 	if !requireLXC(c) {
@@ -35,7 +35,7 @@ func (h *Handler) LxcContainerDisk(c *gin.Context) {
 		response.BadRequest(c, `查询 LXC 容器磁盘失败：`+err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // LxcContainerDiskResize 扩容 LXC 容器磁盘。
@@ -46,7 +46,7 @@ func (h *Handler) LxcContainerDisk(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body lxcapi.DiskResizeOptions true "扩容参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_container_disk_resize [post]
 func (h *Handler) LxcContainerDiskResize(c *gin.Context) {
 	if !requireLXC(c) {
@@ -63,7 +63,7 @@ func (h *Handler) LxcContainerDiskResize(c *gin.Context) {
 		response.BadRequest(c, `LXC 容器磁盘扩容失败：`+err.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // LxcContainerDisks 列出 LXC 容器附加磁盘。
@@ -73,7 +73,7 @@ func (h *Handler) LxcContainerDiskResize(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param name query string true "容器名"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_disks [get]
 func (h *Handler) LxcContainerDisks(c *gin.Context) {
 	if !requireLXC(c) {
@@ -90,7 +90,7 @@ func (h *Handler) LxcContainerDisks(c *gin.Context) {
 		response.BadRequest(c, `查询 LXC 容器磁盘失败：`+err.Error())
 		return
 	}
-	response.OK(c, items)
+	response.Success(c, "操作成功", items)
 }
 
 // LxcDiskCreate 创建 LXC 附加磁盘。
@@ -101,7 +101,7 @@ func (h *Handler) LxcContainerDisks(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containermodel.LXCDiskCreateOptions true "创建参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_disk_create [post]
 func (h *Handler) LxcDiskCreate(c *gin.Context) {
 	if !requireLXC(c) {
@@ -118,7 +118,7 @@ func (h *Handler) LxcDiskCreate(c *gin.Context) {
 		response.BadRequest(c, `创建 LXC 磁盘失败：`+err.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // LxcDiskAttach 挂载 LXC 附加磁盘。
@@ -129,7 +129,7 @@ func (h *Handler) LxcDiskCreate(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containermodel.LXCDiskAttachOptions true "挂载参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_disk_attach [post]
 func (h *Handler) LxcDiskAttach(c *gin.Context) {
 	if !requireLXC(c) {
@@ -146,7 +146,7 @@ func (h *Handler) LxcDiskAttach(c *gin.Context) {
 		response.BadRequest(c, `挂载 LXC 磁盘失败：`+err.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // LxcDiskDetach 卸载 LXC 附加磁盘。
@@ -157,7 +157,7 @@ func (h *Handler) LxcDiskAttach(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containermodel.LXCDiskDetachOptions true "卸载参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_disk_detach [post]
 func (h *Handler) LxcDiskDetach(c *gin.Context) {
 	if !requireLXC(c) {
@@ -174,7 +174,7 @@ func (h *Handler) LxcDiskDetach(c *gin.Context) {
 		response.BadRequest(c, `卸载 LXC 磁盘失败：`+err.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // LxcDiskRemove 删除 LXC 附加磁盘。
@@ -185,7 +185,7 @@ func (h *Handler) LxcDiskDetach(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containermodel.LXCDiskRemoveOptions true "删除参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_disk_remove [post]
 func (h *Handler) LxcDiskRemove(c *gin.Context) {
 	if !requireLXC(c) {
@@ -202,5 +202,5 @@ func (h *Handler) LxcDiskRemove(c *gin.Context) {
 		response.BadRequest(c, `删除 LXC 磁盘失败：`+err.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }

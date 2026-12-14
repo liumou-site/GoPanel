@@ -19,7 +19,7 @@ export default function QuarantineTab({ virus }: { virus: VirusApi }) {
     setLoading(true);
     try {
       const res = await virus.listQuarantine({ page, size: 10 });
-      setRows(res.list);
+      setRows(res.items);
       setTotal(res.total);
     } catch (err) {
       message.error(reportError(err, "读取隔离区失败"));

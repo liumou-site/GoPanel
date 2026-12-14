@@ -15,6 +15,7 @@ import {
 } from "@/api/waf";
 import type { WafSettings, WafStatus } from "@/types/manager/waf";
 import { reportError } from "@/utils/error";
+import { waitTaskTerminal } from "@/utils/taskFollow";
 
 export function useWaf() {
   const [status, setStatus] = useState<WafStatus | null>(null);
@@ -74,8 +75,16 @@ export function useWaf() {
   const installEngine = useCallback(async () => {
     setActing(true);
     try {
-      const res = await installWafEngine();
-      message.success(res.output || "引擎安装完成");
+      const { task_id } = await installWafEngine();
+      // 安装转后台任务（下载源码并编译，可达数分钟），原地等待终态后刷新
+      const task = await waitTaskTerminal(task_id, {
+        timeoutMs: 20 * 60 * 1000,
+      });
+      if (task.status !== "success") {
+        message.error(task.error_msg || "引擎安装任务未成功，请查看任务详情");
+        return false;
+      }
+      message.success(task.result || "引擎安装完成");
       load();
       return true;
     } catch (err) {
@@ -89,8 +98,15 @@ export function useWaf() {
   const installCrs = useCallback(async () => {
     setActing(true);
     try {
-      const res = await installWafCrs();
-      message.success(res.message || "CRS 安装完成");
+      const { task_id } = await installWafCrs();
+      const task = await waitTaskTerminal(task_id, {
+        timeoutMs: 10 * 60 * 1000,
+      });
+      if (task.status !== "success") {
+        message.error(task.error_msg || "CRS 安装任务未成功，请查看任务详情");
+        return false;
+      }
+      message.success(task.result || "CRS 安装完成");
       load();
       return true;
     } catch (err) {

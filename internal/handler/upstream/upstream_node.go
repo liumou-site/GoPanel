@@ -12,7 +12,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Edit 编辑上游（重建节点绑定）。
@@ -24,7 +24,7 @@ import (
 // @Produce json
 // @Param id path int true "上游ID"
 // @Param body body upstreamdata.SaveInput true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /upstream/{id} [put]
 func (h *Handler) Edit(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -50,7 +50,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Delete 删除上游（解除绑定）。
@@ -60,7 +60,7 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Tags upstream
 // @Produce json
 // @Param id path int true "上游ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /upstream/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -73,7 +73,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		response.ServerError(c, "删除上游失败")
 		return
 	}
-	response.OK(c, upstreamdata.DeleteResult{Unbound: unbound})
+	response.Success(c, "操作成功", upstreamdata.DeleteResult{Unbound: unbound})
 }
 
 // NodeList 分页查询后端节点资源。
@@ -89,7 +89,7 @@ func (h *Handler) Delete(c *gin.Context) {
 // @Param protocol query string false "节点协议(http/https/tcp/grpc)"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /upstream/nodes [get]
 func (h *Handler) NodeList(c *gin.Context) {
 	req := &upstreamdata.NodeQueryRequest{
@@ -108,7 +108,7 @@ func (h *Handler) NodeList(c *gin.Context) {
 		response.ServerError(c, "查询后端节点失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
 }
 
 // NodeAdd 新增后端节点资源。
@@ -119,7 +119,7 @@ func (h *Handler) NodeList(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body upstreamdata.NodeInput true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /upstream/nodes [post]
 func (h *Handler) NodeAdd(c *gin.Context) {
 	var payload upstreamdata.NodeInput
@@ -140,7 +140,7 @@ func (h *Handler) NodeAdd(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, upstreamdata.NodeCreateResult{Uuid: uuid})
+	response.Success(c, "操作成功", upstreamdata.NodeCreateResult{Uuid: uuid})
 }
 
 // NodeEdit 编辑后端节点资源。
@@ -152,7 +152,7 @@ func (h *Handler) NodeAdd(c *gin.Context) {
 // @Produce json
 // @Param nodeID path int true "节点ID"
 // @Param body body upstreamdata.NodeInput true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /upstream/nodes/{nodeID} [put]
 func (h *Handler) NodeEdit(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "nodeID")
@@ -178,7 +178,7 @@ func (h *Handler) NodeEdit(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // NodeDelete 删除后端节点资源。
@@ -188,8 +188,8 @@ func (h *Handler) NodeEdit(c *gin.Context) {
 // @Tags upstream
 // @Produce json
 // @Param nodeID path int true "节点ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "节点已被上游绑定"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "节点已被上游绑定"
 // @Router /upstream/nodes/{nodeID} [delete]
 func (h *Handler) NodeDelete(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "nodeID")
@@ -207,5 +207,5 @@ func (h *Handler) NodeDelete(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

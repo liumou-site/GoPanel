@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 )
 
@@ -21,10 +21,10 @@ func (h *Handler) registerHosts(g *gin.RouterGroup) {
 // @Description 返回 /etc/hosts 的全部行：解析记录（entry，可结构化编辑）与原样保留行（raw，注释 / 空行），附写权限探测
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/hosts [get]
 func (h *Handler) HostsGet(c *gin.Context) {
-	response.OK(c, settingssvc.HostsGet())
+	response.Success(c, "操作成功", settingssvc.HostsGet())
 }
 
 // HostsSave 保存 /etc/hosts。
@@ -35,8 +35,8 @@ func (h *Handler) HostsGet(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body settingsdata.HostsSaveRequest true "全部行（与查询同构）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数或记录校验失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数或记录校验失败"
 // @Router /manager/settings/hosts [post]
 func (h *Handler) HostsSave(c *gin.Context) {
 	var req settingsdata.HostsSaveRequest
@@ -51,5 +51,5 @@ func (h *Handler) HostsSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }

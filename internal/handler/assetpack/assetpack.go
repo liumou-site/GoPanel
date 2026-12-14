@@ -17,7 +17,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	assetpacksvc "cnb.cool/liumou178/GoPanel/internal/service/assetpack"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	taskartifact "cnb.cool/liumou178/GoPanel/internal/service/taskartifact"
@@ -51,15 +51,15 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Tags assetpack
 // @Produce json
 // @Param scope query string false "导出范围：assets / full"
-// @Success 200 {object} response.Body "操作成功（返回 task_id）"
-// @Failure 409 {object} response.Body "已有导出任务进行中"
+// @Success 200 {object} response.Response "操作成功（返回 task_id）"
+// @Failure 409 {object} response.Response "已有导出任务进行中"
 // @Router /assetpack/export [post]
 func (h *Handler) Export(c *gin.Context) {
 	scope := assetpacksvc.NormalizeScope(c.Query(`scope`))
 	taskID, err := assetpacksvc.ExportTask(scope)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": taskID, "scope": scope})
+		response.Success(c, "操作成功", taskdata.TaskScopeStartResponse{TaskID: taskID, Scope: scope})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "已有导出任务进行中，请等待其完成")
 	default:
@@ -75,7 +75,7 @@ func (h *Handler) Export(c *gin.Context) {
 // @Produce octet-stream
 // @Param task_id query string true "导出任务 ID"
 // @Success 200 {object} string "文件下载"
-// @Failure 404 {object} response.Body "任务不存在 / 产物已过期"
+// @Failure 404 {object} response.Response "任务不存在 / 产物已过期"
 // @Router /assetpack/download [get]
 func (h *Handler) Download(c *gin.Context) {
 	taskID := c.Query(`task_id`)
@@ -129,7 +129,7 @@ func (h *Handler) Validate(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, report)
+	response.Success(c, "操作成功", report)
 }
 
 // Import 校验并导入（后台任务）。
@@ -141,8 +141,8 @@ func (h *Handler) Validate(c *gin.Context) {
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "JSON 资产包或全量 ZIP"
-// @Success 200 {object} response.Body "操作成功（返回 task_id）"
-// @Failure 409 {object} response.Body "已有导入任务进行中"
+// @Success 200 {object} response.Response "操作成功（返回 task_id）"
+// @Failure 409 {object} response.Response "已有导入任务进行中"
 // @Router /assetpack/import [post]
 func (h *Handler) Import(c *gin.Context) {
 	fh, err := c.FormFile(`file`)
@@ -178,7 +178,7 @@ func (h *Handler) Import(c *gin.Context) {
 	taskID, err := assetpacksvc.ImportTask(tmpPath)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": taskID, "message": "导入任务已创建"})
+		response.Success(c, "操作成功", taskdata.TaskMessageStartResponse{TaskID: taskID, Message: "导入任务已创建"})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "已有导入任务进行中，请等待其完成")
 	default:

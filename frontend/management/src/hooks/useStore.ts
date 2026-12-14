@@ -96,7 +96,7 @@ export function useStore() {
           page: pageNo,
           size,
         });
-        setRows(res.list || []);
+        setRows(res.items || []);
         setTotal(res.total || 0);
         setPage(pageNo);
         setPageSize(size);

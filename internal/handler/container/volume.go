@@ -9,7 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
@@ -21,9 +21,9 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body containersvc.VolumeCreateInput true "卷配置"
-// @Success 200 {object} response.Body "返回 {name, driver, mountpoint}"
-// @Failure 400 {object} response.Body "卷名不合法 / 同名卷已存在(DOCKER.VOLUME.NAME_CONFLICT) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)"
-// @Failure 503 {object} response.Body "Docker 引擎不可用"
+// @Success 200 {object} response.Response "返回 {name, driver, mountpoint}"
+// @Failure 400 {object} response.Response "卷名不合法 / 同名卷已存在(DOCKER.VOLUME.NAME_CONFLICT) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)"
+// @Failure 503 {object} response.Response "Docker 引擎不可用"
 // @Router /manager/container/volume_create [post]
 func (h *Handler) VolumeCreate(c *gin.Context) {
 	var req containersvc.VolumeCreateInput
@@ -37,7 +37,7 @@ func (h *Handler) VolumeCreate(c *gin.Context) {
 		infraError(c, err, "创建卷")
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // VolumeRemove 删除卷。
@@ -49,10 +49,10 @@ func (h *Handler) VolumeCreate(c *gin.Context) {
 // @Param name query string true "卷名"
 // @Param force query bool false "是否强制删除（默认 false）"
 // @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "卷名不合法 / 卷被容器占用(DOCKER.VOLUME.IN_USE) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)"
-// @Failure 404 {object} response.Body "卷不存在(DOCKER.VOLUME.NOT_FOUND)"
-// @Failure 503 {object} response.Body "Docker 引擎不可用"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "卷名不合法 / 卷被容器占用(DOCKER.VOLUME.IN_USE) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)"
+// @Failure 404 {object} response.Response "卷不存在(DOCKER.VOLUME.NOT_FOUND)"
+// @Failure 503 {object} response.Response "Docker 引擎不可用"
 // @Router /manager/container/volume_remove [post]
 func (h *Handler) VolumeRemove(c *gin.Context) {
 	name := c.Query("name")
@@ -64,5 +64,5 @@ func (h *Handler) VolumeRemove(c *gin.Context) {
 		infraError(c, err, "删除卷")
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

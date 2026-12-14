@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 )
 
@@ -34,10 +34,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 查询安全入口开关与当前随机路径（需登录）
 // @Tags safe_entry
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/safe_entry [get]
 func (h *Handler) Get(c *gin.Context) {
-	response.OK(c, safesvc.SafeEntry.Info())
+	response.Success(c, "操作成功", safesvc.SafeEntry.Info())
 }
 
 // Toggle 启用/禁用安全入口。
@@ -46,7 +46,7 @@ func (h *Handler) Get(c *gin.Context) {
 // @Description 开启或关闭安全入口（登录页将只能通过随机路径访问）
 // @Tags safe_entry
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/safe_entry [post]
 func (h *Handler) Toggle(c *gin.Context) {
 	var req struct {
@@ -62,7 +62,7 @@ func (h *Handler) Toggle(c *gin.Context) {
 		response.ServerError(c, `设置安全入口失败`)
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // Reset 重置安全入口路径（path 为空时自动生成新路径）。
@@ -71,7 +71,7 @@ func (h *Handler) Toggle(c *gin.Context) {
 // @Description 重新生成随机入口路径，或使用自定义路径（仅小写字母与数字，长度 6-32 位）
 // @Tags safe_entry
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/safe_entry/reset [post]
 func (h *Handler) Reset(c *gin.Context) {
 	var req struct {
@@ -95,5 +95,5 @@ func (h *Handler) Reset(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }

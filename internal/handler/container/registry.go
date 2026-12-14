@@ -16,7 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
@@ -28,7 +28,7 @@ import (
 // @Produce json
 // @Param page query int false "页码，默认 1"
 // @Param page_size query int false "每页条数，默认 20，最大 100"
-// @Success 200 {object} response.Body "操作成功（data 含 list/total/page/size）"
+// @Success 200 {object} response.Response "操作成功（data 含 list/total/page/size）"
 // @Router /manager/container/registry [get]
 func (h *Handler) RegistryList(c *gin.Context) {
 	page := intQuery(c, `page`, 1)
@@ -41,7 +41,7 @@ func (h *Handler) RegistryList(c *gin.Context) {
 		response.ServerError(c, "查询镜像仓库失败: "+err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // RegistryCreate 新增镜像仓库。
@@ -51,8 +51,8 @@ func (h *Handler) RegistryList(c *gin.Context) {
 // @Tags container
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误 / 名称重复"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误 / 名称重复"
 // @Router /manager/container/registry [post]
 func (h *Handler) RegistryCreate(c *gin.Context) {
 	in := &containersvc.RegistryInput{}
@@ -66,7 +66,7 @@ func (h *Handler) RegistryCreate(c *gin.Context) {
 		registryRespondError(c, err, `新增`)
 		return
 	}
-	response.OK(c, item)
+	response.Success(c, "操作成功", item)
 }
 
 // RegistryUpdate 编辑镜像仓库。
@@ -76,9 +76,9 @@ func (h *Handler) RegistryCreate(c *gin.Context) {
 // @Tags container
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误 / 名称重复"
-// @Failure 404 {object} response.Body "仓库不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误 / 名称重复"
+// @Failure 404 {object} response.Response "仓库不存在"
 // @Router /manager/container/registry_update [post]
 func (h *Handler) RegistryUpdate(c *gin.Context) {
 	in := &struct {
@@ -95,7 +95,7 @@ func (h *Handler) RegistryUpdate(c *gin.Context) {
 		registryRespondError(c, err, `编辑`)
 		return
 	}
-	response.OK(c, item)
+	response.Success(c, "操作成功", item)
 }
 
 // RegistryRemove 删除镜像仓库。
@@ -105,8 +105,8 @@ func (h *Handler) RegistryUpdate(c *gin.Context) {
 // @Tags container
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 404 {object} response.Body "仓库不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 404 {object} response.Response "仓库不存在"
 // @Router /manager/container/registry_remove [post]
 func (h *Handler) RegistryRemove(c *gin.Context) {
 	in := &struct {
@@ -121,7 +121,7 @@ func (h *Handler) RegistryRemove(c *gin.Context) {
 		registryRespondError(c, err, `删除`)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // RegistryTest 测试未保存（或编辑中）的镜像仓库配置。
@@ -131,9 +131,9 @@ func (h *Handler) RegistryRemove(c *gin.Context) {
 // @Tags container
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "操作成功（data 为 network_status/auth_status 及说明）"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 404 {object} response.Body "编辑目标仓库不存在"
+// @Success 200 {object} response.Response "操作成功（data 为 network_status/auth_status 及说明）"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 404 {object} response.Response "编辑目标仓库不存在"
 // @Router /manager/container/registry_test [post]
 func (h *Handler) RegistryTest(c *gin.Context) {
 	in := &struct {
@@ -151,7 +151,7 @@ func (h *Handler) RegistryTest(c *gin.Context) {
 		registryRespondError(c, err, `测试`)
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // RegistryCheck 镜像仓库连接检测。
@@ -161,8 +161,8 @@ func (h *Handler) RegistryTest(c *gin.Context) {
 // @Tags container
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "操作成功（data 为最新条目）"
-// @Failure 404 {object} response.Body "仓库不存在"
+// @Success 200 {object} response.Response "操作成功（data 为最新条目）"
+// @Failure 404 {object} response.Response "仓库不存在"
 // @Router /manager/container/registry_check [post]
 func (h *Handler) RegistryCheck(c *gin.Context) {
 	in := &struct {
@@ -179,7 +179,7 @@ func (h *Handler) RegistryCheck(c *gin.Context) {
 		registryRespondError(c, err, `检测`)
 		return
 	}
-	response.OK(c, item)
+	response.Success(c, "操作成功", item)
 }
 
 // RegistryCheckSettings 读取镜像仓库连接定时检测设置。
@@ -188,10 +188,10 @@ func (h *Handler) RegistryCheck(c *gin.Context) {
 // @Description 返回后台连接定时检测的开关与周期
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功（data 为 settings）"
+// @Success 200 {object} response.Response "操作成功（data 为 settings）"
 // @Router /manager/container/registry_check_settings [get]
 func (h *Handler) RegistryCheckSettings(c *gin.Context) {
-	response.OK(c, containersvc.RegistryCheckSettingsGet())
+	response.Success(c, "操作成功", containersvc.RegistryCheckSettingsGet())
 }
 
 // RegistryCheckSettingsSave 保存镜像仓库连接定时检测设置。
@@ -201,8 +201,8 @@ func (h *Handler) RegistryCheckSettings(c *gin.Context) {
 // @Tags container
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "操作成功（data 为 settings）"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response "操作成功（data 为 settings）"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /manager/container/registry_check_settings [put]
 func (h *Handler) RegistryCheckSettingsSave(c *gin.Context) {
 	in := &containersvc.RegistryCheckSettings{}
@@ -217,7 +217,7 @@ func (h *Handler) RegistryCheckSettingsSave(c *gin.Context) {
 		return
 	}
 	containersvc.GlobalRegistryCheckScheduler.Wake()
-	response.OK(c, settings)
+	response.Success(c, "操作成功", settings)
 }
 
 // registryRespondError 仓库领域错误统一映射（已写响应时返回 true）。

@@ -5,6 +5,7 @@
 package file
 
 import (
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 	"errors"
 	"net/url"
 	"path/filepath"
@@ -13,7 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
 )
 
@@ -29,7 +30,7 @@ import (
 // @Param name formData string false "文件名（默认取上传文件名）"
 // @Param overwrite formData bool false "是否覆盖同名文件"
 // @Param append formData bool false "是否追加写入（分片续传）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/upload [post]
 func (h *Handler) Upload(c *gin.Context) {
 	header, err := c.FormFile(`file`)
@@ -65,7 +66,7 @@ func (h *Handler) Upload(c *gin.Context) {
 			_ = c.Error(errors.New(coded.Detail()))
 			switch coded.Code {
 			case berrors.CodeVirusUploadOversize:
-				response.Error(c, 413, coded.Error())
+				response.ErrorResponse(c, 413, coded.Error())
 			default:
 				response.BadRequest(c, coded.Error())
 			}
@@ -74,7 +75,7 @@ func (h *Handler) Upload(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{"path": rel, "name": name})
+	response.Success(c, "操作成功", filedata.FileSavedResponse{Path: rel, Name: name})
 }
 
 // boolForm 解析表单布尔字段（1/true/yes/on 均为真）。

@@ -30,6 +30,8 @@ interface Props {
   /** 弹窗标题（如「更新编排：demo」「更新镜像：nginx:1.27」） */
   title: string;
   onClose: () => void;
+  /** 任务到终态时回调一次（success / failed / canceled），父组件可借此刷新列表 */
+  onTerminal?: (task: TaskItem) => void;
 }
 
 /** 状态标签文案与颜色 */
@@ -40,7 +42,12 @@ const STATUS_META: Record<string, { color: string; text: string }> = {
   canceled: { color: "default", text: "已取消" },
 };
 
-export default function TaskProgressModal({ taskId, title, onClose }: Props) {
+export default function TaskProgressModal({
+  taskId,
+  title,
+  onClose,
+  onTerminal,
+}: Props) {
   const [task, setTask] = useState<TaskItem | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const logsRef = useRef<HTMLPreElement | null>(null);
@@ -48,16 +55,29 @@ export default function TaskProgressModal({ taskId, title, onClose }: Props) {
   const { stopping, cancel, forceStop } = useTaskStop(() =>
     setReloadKey((k) => k + 1),
   );
+  // 终态回调只触发一次：用 ref 记录已触发的任务 ID，轮询重试不会重复回调
+  const firedRef = useRef<string | null>(null);
+  const onTerminalRef = useRef(onTerminal);
+  onTerminalRef.current = onTerminal;
 
   // 轮询任务详情：执行中每 3 秒刷新，终态后停止
   useEffect(() => {
     setTask(null);
+    firedRef.current = null;
     if (!taskId) return;
     let cancelled = false;
     const poll = async () => {
       try {
         const detail = await getTaskDetail(taskId);
         if (!cancelled) setTask(detail);
+        if (
+          !cancelled &&
+          detail.status !== "running" &&
+          firedRef.current !== detail.id
+        ) {
+          firedRef.current = detail.id;
+          onTerminalRef.current?.(detail);
+        }
       } catch {
         // 忽略单次刷新失败
       }
@@ -166,7 +186,7 @@ export default function TaskProgressModal({ taskId, title, onClose }: Props) {
                     icon={<DownloadOutlined />}
                     onClick={() => void handleDownload()}
                   >
-                    下载镜像
+                    下载产物
                   </Button>
                 ) : undefined
               }

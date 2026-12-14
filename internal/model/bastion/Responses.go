@@ -34,3 +34,28 @@ type SecurityStatusResult struct {
 type SecurityVerifiedResult struct {
 	Verified bool `json:"verified"` // 是否已验证
 }
+
+// CommandRuleListResult 命令规则列表响应。
+type CommandRuleListResult struct {
+	List []*CommandRule `json:"list"` // 规则列表
+}
+
+// SessionCommandListResult 会话命令流水响应。
+type SessionCommandListResult struct {
+	List []*CommandHit `json:"list"` // 命令记录（按时间正序）
+}
+
+// CommandRuleDeleteResult 命令规则删除响应。
+type CommandRuleDeleteResult struct {
+	Deleted bool `json:"deleted"` // 是否删除成功
+}
+
+// CommandRuleToggleResult 命令规则启停响应。
+type CommandRuleToggleResult struct {
+	Enable bool `json:"enable"` // 当前启用状态
+}
+
+// HostPassphraseResponse 主机托管凭据口令响应。
+type HostPassphraseResponse struct {
+	Passphrase string `json:"passphrase"` // 一次性口令
+}

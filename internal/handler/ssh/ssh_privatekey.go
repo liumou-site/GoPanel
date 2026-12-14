@@ -12,7 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 	"cnb.cool/liumou178/GoPanel/internal/service/sshmanager"
 )
@@ -24,7 +24,7 @@ import (
 // @Tags ssh
 // @Produce json
 // @Param user query string false "目标用户（默认 root）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/private-keys [get]
 func (h *Handler) PrivateKeyIndex(c *gin.Context) {
 	userName := strings.TrimSpace(c.Query("user"))
@@ -36,7 +36,7 @@ func (h *Handler) PrivateKeyIndex(c *gin.Context) {
 	if list == nil {
 		list = []*sshdata.PrivateKey{}
 	}
-	response.OK(c, sshdata.PrivateKeyListResult{
+	response.Success(c, "操作成功", sshdata.PrivateKeyListResult{
 		List:        list,
 		Total:       len(list),
 		User:        firstNonEmpty(userName, `root`),
@@ -53,8 +53,8 @@ func (h *Handler) PrivateKeyIndex(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body sshdata.CreatePrivateKeyRequest true "私钥参数"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误或私钥名已存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误或私钥名已存在"
 // @Router /ssh/private-keys [post]
 func (h *Handler) PrivateKeyCreate(c *gin.Context) {
 	var req sshdata.CreatePrivateKeyRequest
@@ -85,7 +85,7 @@ func (h *Handler) PrivateKeyCreate(c *gin.Context) {
 		response.ServerError(c, "创建私钥失败: "+sshError(err))
 		return
 	}
-	response.OK(c, sshdata.PrivateKeyCreateResult{Key: key, Item: item})
+	response.Success(c, "操作成功", sshdata.PrivateKeyCreateResult{Key: key, Item: item})
 }
 
 // PrivateKeyImport 导入已有私钥（手动粘贴 / 文件上传共用入口）。
@@ -96,8 +96,8 @@ func (h *Handler) PrivateKeyCreate(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body sshdata.ImportPrivateKeyRequest true "导入参数"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误、私钥内容无法识别或名称冲突"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误、私钥内容无法识别或名称冲突"
 // @Router /ssh/private-keys/import [post]
 func (h *Handler) PrivateKeyImport(c *gin.Context) {
 	var req sshdata.ImportPrivateKeyRequest
@@ -123,7 +123,7 @@ func (h *Handler) PrivateKeyImport(c *gin.Context) {
 		response.ServerError(c, "导入私钥失败: "+sshError(err))
 		return
 	}
-	response.OK(c, sshdata.PrivateKeyCreateResult{Key: key, Item: item})
+	response.Success(c, "操作成功", sshdata.PrivateKeyCreateResult{Key: key, Item: item})
 }
 
 // PrivateKeyDetail 读取私钥详情（含 PEM 私钥内容、同名公钥与托管口令）。
@@ -134,14 +134,14 @@ func (h *Handler) PrivateKeyImport(c *gin.Context) {
 // @Produce json
 // @Param name path string true "私钥文件名"
 // @Param user query string false "目标用户（默认 root）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 404 {object} response.Body "私钥不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 404 {object} response.Response "私钥不存在"
 // @Router /ssh/private-keys/{name} [get]
 func (h *Handler) PrivateKeyDetail(c *gin.Context) {
 	item, priv, pub, pass, passSaved, err := sshs.SSHGetPrivateKey(strings.TrimSpace(c.Query("user")), c.Param("name"))
 	switch {
 	case err == nil:
-		response.OK(c, sshdata.PrivateKeyDetailResult{
+		response.Success(c, "操作成功", sshdata.PrivateKeyDetailResult{
 			Item: item, PrivateKey: priv, PublicKey: pub,
 			Passphrase: pass, PassphraseSaved: passSaved,
 		})
@@ -162,14 +162,14 @@ func (h *Handler) PrivateKeyDetail(c *gin.Context) {
 // @Produce json
 // @Param name path string true "私钥文件名"
 // @Param user query string false "目标用户（默认 root）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 404 {object} response.Body "私钥不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 404 {object} response.Response "私钥不存在"
 // @Router /ssh/private-keys/{name} [delete]
 func (h *Handler) PrivateKeyDelete(c *gin.Context) {
 	err := sshs.SSHDeletePrivateKey(strings.TrimSpace(c.Query("user")), c.Param("name"))
 	switch {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case errors.Is(err, sshmanager.ErrNotFound):
 		response.NotFound(c, sshError(err))
 	case errors.Is(err, sshmanager.ErrInvalidInput):

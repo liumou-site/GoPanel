@@ -17,13 +17,6 @@ type Identity struct {
 	KeyID string
 }
 
-// Verify 校验请求携带的 Key：总开关开启、Key 存在且启用、来源 IP 命中白名单。
-// 通过时返回 Key 所属用户 ID（兼容旧调用方）。
-func Verify(key, clientIP string) (string, bool) {
-	identity, ok := VerifyIdentity(key, clientIP)
-	return identity.User, ok
-}
-
 // VerifyIdentity 与 Verify 同口径，同时返回 Key 标识，供后续按 Key 权限判定。
 func VerifyIdentity(key, clientIP string) (Identity, bool) {
 	if strings.Compare(key, ``) == 0 {

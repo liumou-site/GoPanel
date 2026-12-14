@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webengine"
 )
 
@@ -17,10 +17,10 @@ import (
 // @Produce json
 // @Param deploy_target query string false "部署目标键（来自 /proxy/targets；空按历史默认 caddy）"
 // @Param type query string false "站点类型（reverse/static/sub_site/tcp_udp，默认 reverse）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /proxy/capabilities [get]
 func (h *Handler) Capabilities(c *gin.Context) {
 	engine := webengine.EngineFromTargetKey(c.Query("deploy_target"))
 	siteType := proxydata.SiteType(c.DefaultQuery("type", string(proxydata.SiteTypeReverse)))
-	response.OK(c, webengine.CapabilitiesFor(engine, siteType))
+	response.Success(c, "操作成功", webengine.CapabilitiesFor(engine, siteType))
 }

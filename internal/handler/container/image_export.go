@@ -2,12 +2,13 @@
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
@@ -19,8 +20,8 @@ import (
 // @Produce json
 // @Param image query string true "镜像引用（优先标签，无标签时用镜像 ID）"
 // @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
-// @Failure 409 {object} response.Body "同一镜像已有导出任务进行中"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 409 {object} response.Response "同一镜像已有导出任务进行中"
 // @Router /manager/container/image_export [post]
 func (h *Handler) ImageExport(c *gin.Context) {
 	image := c.Query(`image`)
@@ -31,7 +32,7 @@ func (h *Handler) ImageExport(c *gin.Context) {
 	taskID, err := h.svc.ExportImageTask(image, c.Query(`endpoint`))
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": taskID})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "该镜像已有导出任务进行中，请等待其完成")
 	default:

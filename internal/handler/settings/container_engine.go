@@ -13,7 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
@@ -38,11 +38,11 @@ type containerEngineOverview struct {
 // @Description 返回面板纳管容器时使用的 Docker Engine API 兼容端点、引擎类型、本机引擎候选列表与是否需要显式选择
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/container_engine [get]
 func (h *Handler) ContainerEngineGet(c *gin.Context) {
 	cfg := containersettings.RuntimeGet()
-	response.OK(c, containerEngineOverview{
+	response.Success(c, "操作成功", containerEngineOverview{
 		RuntimeSettings: cfg,
 		Engines:         containersettings.DetectEngines(),
 		RequiresChoice:  containersettings.RequiresEngineChoice(),
@@ -58,8 +58,8 @@ func (h *Handler) ContainerEngineGet(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body settingsdata.SaveRuntimeRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "端点或引擎类型不合法"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "端点或引擎类型不合法"
 // @Router /manager/settings/container_engine [post]
 func (h *Handler) ContainerEngineSave(c *gin.Context) {
 	req := &settingsdata.SaveRuntimeRequest{}
@@ -103,7 +103,7 @@ func (h *Handler) ContainerEngineSave(c *gin.Context) {
 	containersvc.Svc.RefreshAfterEngineSwitch()
 	containersvc.ResetContainerRouting()
 	containersettings.ResetEndpointAccessibilityCache()
-	response.OK(c, cfg)
+	response.Success(c, "操作成功", cfg)
 }
 
 // ContainerEngineUsers 列出可选的系统用户（已有用户；面板不创建用户）。
@@ -112,10 +112,10 @@ func (h *Handler) ContainerEngineSave(c *gin.Context) {
 // @Description 读取宿主机 /etc/passwd 中可登录用户，供「添加用户级引擎」下拉选择
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功（data 为用户名数组）"
+// @Success 200 {object} response.Response "操作成功（data 为用户名数组）"
 // @Router /manager/settings/container_engine/users [get]
 func (h *Handler) ContainerEngineUsers(c *gin.Context) {
-	response.OK(c, containersettings.ListLoginUsers())
+	response.Success(c, "操作成功", containersettings.ListLoginUsers())
 }
 
 // ContainerEngineUserAdd 添加用户级（非 root）Kiri / Podman 引擎。
@@ -126,8 +126,8 @@ func (h *Handler) ContainerEngineUsers(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body object true "引擎类型（kiri / podman）与系统用户名"
-// @Success 200 {object} response.Body "操作成功（data 为纳管条目，initialized 标记本次是否自动初始化）"
-// @Failure 400 {object} response.Body "用户不存在 / 类型不支持 / 引擎未运行"
+// @Success 200 {object} response.Response "操作成功（data 为纳管条目，initialized 标记本次是否自动初始化）"
+// @Failure 400 {object} response.Response "用户不存在 / 类型不支持 / 引擎未运行"
 // @Router /manager/settings/container_engine/user_engines [post]
 func (h *Handler) ContainerEngineUserAdd(c *gin.Context) {
 	in := &struct {
@@ -168,7 +168,7 @@ func (h *Handler) ContainerEngineUserAdd(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, struct {
+	response.Success(c, "操作成功", struct {
 		settingsdata.UserEngine
 		Initialized bool `json:"initialized"`
 	}{UserEngine: engine, Initialized: initialized})
@@ -182,8 +182,8 @@ func (h *Handler) ContainerEngineUserAdd(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body object true "引擎端点"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "端点未纳管"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "端点未纳管"
 // @Router /manager/settings/container_engine/user_engines [delete]
 func (h *Handler) ContainerEngineUserRemove(c *gin.Context) {
 	in := &struct {
@@ -198,7 +198,7 @@ func (h *Handler) ContainerEngineUserRemove(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // ContainerEngineProbe 测试容器引擎连通性（不修改当前设置）。
@@ -208,10 +208,10 @@ func (h *Handler) ContainerEngineUserRemove(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body settingsdata.SaveRuntimeRequest false "待测试端点（可为空）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/container_engine/probe [post]
 func (h *Handler) ContainerEngineProbe(c *gin.Context) {
 	req := &settingsdata.SaveRuntimeRequest{}
 	_ = c.ShouldBindJSON(req) // 允许空 body：测试当前端点
-	response.OK(c, containersvc.ProbeWithTLS(req.Endpoint, req.TLS))
+	response.Success(c, "操作成功", containersvc.ProbeWithTLS(req.Endpoint, req.TLS))
 }

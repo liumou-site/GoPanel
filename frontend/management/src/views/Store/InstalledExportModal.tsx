@@ -23,14 +23,15 @@ import {
 } from "antd";
 import { DownloadOutlined, ExportOutlined } from "@ant-design/icons";
 import {
-  downloadStoreExportPackage,
+  createExportPackageTask,
   getStoreExportPreview,
 } from "@/api/storeInstalled";
+import { downloadTaskArtifact } from "@/api/task";
+import { waitTaskTerminal } from "@/utils/taskFollow";
 import type {
   StoreExportPreview,
   StoreInstalledItem,
 } from "@/types/store/response";
-import { downloadBlob } from "@/utils/format";
 import { storeVersionText } from "@/utils/storeChannel";
 import { reportError } from "@/utils/error";
 
@@ -72,16 +73,30 @@ export default function InstalledExportModal({ record, onClose }: Props) {
 
   const blocked = !!preview && (preview.problems?.length ?? 0) > 0;
 
-  /** 下载组合包：docker 需在服务器上打包镜像，可能耗时数分钟（按钮持续 loading） */
+  /**
+   * 下载组合包：创建后台打包任务（docker 需在服务器上 docker save，
+   * 可能耗时数分钟），等待任务成功后凭票据自动下载产物。
+   * 等待期间按钮持续 loading；中途关闭弹窗不影响任务，可稍后在任务中心下载。
+   */
   const doDownload = async () => {
     if (!record) return;
     setDownloading(true);
     try {
-      const blob = await downloadStoreExportPackage(record.id);
-      downloadBlob(blob, preview?.package_name || "offline.tar.gz");
+      const { task_id } = await createExportPackageTask(record.id);
+      const task = await waitTaskTerminal(task_id);
+      if (task.status !== "success") {
+        message.error(
+          reportError(
+            new Error(task.error_msg || "打包任务未成功"),
+            "导出离线安装组合包失败",
+          ),
+        );
+        return;
+      }
+      await downloadTaskArtifact(task.id);
       message.success("离线安装组合包已开始下载");
     } catch (err) {
-      message.error(reportError(err, "下载离线安装组合包失败"));
+      message.error(reportError(err, "导出离线安装组合包失败"));
     } finally {
       setDownloading(false);
     }

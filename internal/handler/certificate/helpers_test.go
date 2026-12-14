@@ -9,21 +9,6 @@ import (
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 )
 
-func TestParseSwitch(t *testing.T) {
-	cases := []struct {
-		in   string
-		want bool
-	}{
-		{"on", true}, {"ON", true}, {" true ", true}, {"1", true}, {"yes", true},
-		{"off", false}, {"false", false}, {"0", false}, {"", false}, {"random", false},
-	}
-	for _, tc := range cases {
-		if got := parseSwitch(tc.in); got != tc.want {
-			t.Errorf("parseSwitch(%q) = %v，期望 %v", tc.in, got, tc.want)
-		}
-	}
-}
-
 func TestSplitDomains(t *testing.T) {
 	cases := []struct {
 		in   string

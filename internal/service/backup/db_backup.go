@@ -100,11 +100,7 @@ func (s *Service) restoreDatabasePackage(rec *backupdata.BackupRecord) error {
 	// 包内 dump 文件名由类型决定（dump.sql.gz / dump.rdb / dump.gz）
 	dumpFile := filepath.Join(extractDir, `db`, dbDumpFileName(manifest.DbType)) // #nosec G304 -- 包内固定路径
 	if _, err = os.Stat(dumpFile); err != nil {
-		// 兼容：引擎扩展名差异时取 db/ 下唯一文件回退
-		dumpFile, err = soleFileIn(filepath.Join(extractDir, `db`))
-		if err != nil {
-			return ErrManifestInvalid
-		}
+		return ErrManifestInvalid
 	}
 	return dbSvc().RecoverFromFile(manifest.InstanceUuid, manifest.DbName, dumpFile)
 }
@@ -119,28 +115,6 @@ func dbDumpFileName(dbType string) string {
 	default:
 		return `dump.sql.gz`
 	}
-}
-
-// soleFileIn 返回目录内唯一文件（无文件或多个文件时报错）。
-func soleFileIn(dir string) (string, error) {
-	items, err := os.ReadDir(dir)
-	if err != nil {
-		return ``, err
-	}
-	var found string
-	for _, item := range items {
-		if item.IsDir() {
-			continue
-		}
-		if strings.Compare(found, ``) != 0 {
-			return ``, fmt.Errorf(`db 目录内存在多个 dump 文件，无法定位`)
-		}
-		found = filepath.Join(dir, item.Name())
-	}
-	if strings.Compare(found, ``) == 0 {
-		return ``, fmt.Errorf(`db 目录内没有 dump 文件`)
-	}
-	return found, nil
 }
 
 // marshalJSONText JSON 序列化为字符串。

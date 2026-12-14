@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 )
 
@@ -31,10 +31,10 @@ func (h *Handler) registerSessionRoutes(g *gin.RouterGroup) {
 // @Description 返回当前进行中的 SSH 会话（含旁观人数与空闲时长）
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/live-sessions [get]
 func (h *Handler) SessionOnline(c *gin.Context) {
-	response.OK(c, gin.H{`list`: bastion.BastionSessionOnline()})
+	response.Success(c, "操作成功", bastion.SessionOnlineListResult{List: bastion.BastionSessionOnline()})
 }
 
 // SessionIndex 历史会话分页查询。
@@ -43,7 +43,7 @@ func (h *Handler) SessionOnline(c *gin.Context) {
 // @Description 分页查询历史会话（支持状态、操作者、主机、时间区间与关键字过滤）
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /bastion/sessions [get]
 func (h *Handler) SessionIndex(c *gin.Context) {
 	req := &bastiondata.SessionQuery{
@@ -64,7 +64,7 @@ func (h *Handler) SessionIndex(c *gin.Context) {
 		response.ServerError(c, `查询会话记录失败`)
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
 }
 
 // SessionDetail 会话详情。
@@ -74,7 +74,7 @@ func (h *Handler) SessionIndex(c *gin.Context) {
 // @Tags bastion
 // @Produce json
 // @Param id path string true "会话号"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/sessions/{id} [get]
 func (h *Handler) SessionDetail(c *gin.Context) {
 	view, err := bastion.BastionSessionGet(c.Param(`id`))
@@ -82,7 +82,7 @@ func (h *Handler) SessionDetail(c *gin.Context) {
 		sessionError(c, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // SessionClose 强制下线（仅对在线会话生效）。
@@ -92,7 +92,7 @@ func (h *Handler) SessionDetail(c *gin.Context) {
 // @Tags bastion
 // @Produce json
 // @Param id path string true "会话号"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/sessions/{id}/close [post]
 func (h *Handler) SessionClose(c *gin.Context) {
 	if !h.requireGate(c) {
@@ -102,7 +102,7 @@ func (h *Handler) SessionClose(c *gin.Context) {
 		sessionError(c, err)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // sessionError 统一映射会话相关错误。

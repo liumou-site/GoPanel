@@ -20,7 +20,7 @@ import (
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
 )
@@ -89,8 +89,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 查询系统是否已完成安装（存在任意管理员账号即为已安装），安装向导据此决定是否展示管理员设置步骤
 // @Tags setup
 // @Produce json
-// @Success 200 {object} response.Body{data=setup.setupStateResponse} "查询成功"
-// @Failure 500 {object} response.Body "查询安装状态失败"
+// @Success 200 {object} response.Response{data=setup.setupStateResponse} "查询成功"
+// @Failure 500 {object} response.Response "查询安装状态失败"
 // @Router /setup/state [get]
 func (h *Handler) State(c *gin.Context) {
 	installed, err := h.svc.Installed()
@@ -107,7 +107,7 @@ func (h *Handler) State(c *gin.Context) {
 		zap.Bool(`installed`, installed),
 		zap.String(`client_ip`, c.ClientIP()),
 		zap.String(`request_id`, requestid.FromContext(c)))
-	response.OK(c, setupStateResponse{Installed: installed})
+	response.Success(c, "操作成功", setupStateResponse{Installed: installed})
 }
 
 // Admin 创建管理员账号（安装第二步，完成后系统即进入已安装状态）。
@@ -118,9 +118,9 @@ func (h *Handler) State(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body setup.adminRequest true "管理员账号密码"
-// @Success 200 {object} response.Body{data=setup.adminResponse} "安装成功"
-// @Failure 400 {object} response.Body "参数错误或密码强度不足"
-// @Failure 409 {object} response.Body "用户名已经存在"
+// @Success 200 {object} response.Response{data=setup.adminResponse} "安装成功"
+// @Failure 400 {object} response.Response "参数错误或密码强度不足"
+// @Failure 409 {object} response.Response "用户名已经存在"
 // @Router /setup/admin [post]
 func (h *Handler) Admin(c *gin.Context) {
 	var req adminRequest
@@ -146,7 +146,7 @@ func (h *Handler) Admin(c *gin.Context) {
 		loginPath = info.LoginURL
 		entranceToken = info.Path
 	}
-	response.OK(c, adminResponse{Message: "ok", LoginPath: loginPath, EntranceToken: entranceToken})
+	response.Success(c, "操作成功", adminResponse{Message: "ok", LoginPath: loginPath, EntranceToken: entranceToken})
 }
 
 // Progress 安装进度（新后端安装为即时完成，返回完成态，兼容前端轮询契约）。
@@ -155,10 +155,10 @@ func (h *Handler) Admin(c *gin.Context) {
 // @Description 轮询返回当前安装进度（已完成步骤数 / 总步骤数 / 状态说明）。新后端安装为即时完成，恒返回完成态，供安装向导在提交管理员后轮询至成功
 // @Tags setup
 // @Produce json
-// @Success 200 {object} response.Body{data=setup.progressResponse} "安装已完成"
+// @Success 200 {object} response.Response{data=setup.progressResponse} "安装已完成"
 // @Router /progress [get]
 func (h *Handler) Progress(c *gin.Context) {
-	response.OK(c, progressResponse{TotalSize: 1, Finished: 1, Summary: "安装完成"})
+	response.Success(c, "操作成功", progressResponse{TotalSize: 1, Finished: 1, Summary: "安装完成"})
 }
 
 // 保持 net/http 引用（Swagger 注解中的状态码语义与 handler 实现一致，

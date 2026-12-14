@@ -1,13 +1,16 @@
-// backup_records.go 备份记录接口：分页 / 详情 / 删除 / 下载。
+// backup_records.go 备份记录接口：分页 / 详情 / 删除 / 下载任务。
 package backup
 
 import (
-	"os"
-	"path/filepath"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	"errors"
 	"strings"
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liuyi178/library/response"
+	backupsvc "cnb.cool/liumou178/GoPanel/internal/service/backup"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
 	"github.com/gin-gonic/gin"
 )
@@ -26,7 +29,7 @@ import (
 // @Param account_id query int false "账号 ID"
 // @Param plan_id query int false "计划 ID"
 // @Param keyword query string false "关键字"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/records [get]
 func (h *Handler) Records(c *gin.Context) {
 	query := &backupdata.RecordQuery{
@@ -44,7 +47,7 @@ func (h *Handler) Records(c *gin.Context) {
 		fail(c, `查询备份记录`, err)
 		return
 	}
-	response.OK(c, gin.H{`rows`: rows, `total`: total})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
 }
 
 // RecordDetail 记录详情（含 manifest）。
@@ -54,7 +57,7 @@ func (h *Handler) Records(c *gin.Context) {
 // @Tags backup
 // @Produce json
 // @Param id path int true "记录 ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/records/{id} [get]
 func (h *Handler) RecordDetail(c *gin.Context) {
 	rec, err := h.svc.RecordDetail(pathID(c))
@@ -62,7 +65,7 @@ func (h *Handler) RecordDetail(c *gin.Context) {
 		fail(c, `查询记录详情`, err)
 		return
 	}
-	response.OK(c, rec)
+	response.Success(c, "操作成功", rec)
 }
 
 // RecordDelete 删除记录（含远端对象）。
@@ -72,43 +75,43 @@ func (h *Handler) RecordDetail(c *gin.Context) {
 // @Tags backup
 // @Produce json
 // @Param id path int true "记录 ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/records/{id} [delete]
 func (h *Handler) RecordDelete(c *gin.Context) {
 	if err := h.svc.DeleteRecord(pathID(c)); err != nil {
 		fail(c, `删除备份记录`, err)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
-// RecordDownload 下载备份包（本地直接流式发送；远端先落缓存再发送）。
+// RecordDownload 创建备份包下载后台任务（远端账号的包先由任务拉回本地）。
 //
-// @Summary 下载备份包
-// @Description 远端账号的包先下载到本地缓存目录，再以附件形式下发
+// @Summary 下载备份包（后台任务）
+// @Description 创建下载任务：远端账号的包先拉回本地（进度见任务日志），本地账号直接复制；
+// @Description 接口立即返回任务 ID，任务成功后从任务中心或进度弹窗凭票据下载
 // @Tags backup
-// @Produce octet-stream
+// @Produce json
 // @Param id path int true "记录 ID"
-// @Success 200 {file} file "备份包"
-// @Router /backup/records/{id}/download [get]
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "记录未成功或缺少包文件名"
+// @Failure 404 {object} response.Response "记录不存在"
+// @Failure 409 {object} response.Response "该记录已有下载任务进行中"
+// @Router /backup/records/{id}/download [post]
 func (h *Handler) RecordDownload(c *gin.Context) {
-	rec, err := h.svc.RecordDetail(pathID(c))
-	if err != nil {
-		fail(c, `查询记录详情`, err)
-		return
+	taskID, err := h.svc.RecordDownloadTask(pathID(c))
+	switch {
+	case err == nil:
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, `该备份包已有下载任务进行中，请等待完成`)
+	case errors.Is(err, berrors.ErrNotFound):
+		response.NotFound(c, `备份记录不存在`)
+	case errors.Is(err, backupsvc.ErrRecordNotSuccess):
+		response.BadRequest(c, `备份记录未成功完成，无法下载`)
+	case errors.Is(err, backupsvc.ErrManifestInvalid):
+		response.BadRequest(c, `备份记录缺少包文件名，无法下载`)
+	default:
+		fail(c, `创建备份包下载任务`, err)
 	}
-	localPath, err := h.svc.MaterializeRecord(rec, filepath.Join(`data`, `backup`, `download`))
-	if err != nil {
-		fail(c, `获取备份包`, err)
-		return
-	}
-	if _, statErr := os.Stat(localPath); statErr != nil {
-		response.NotFound(c, `备份包不存在或已过期`)
-		return
-	}
-	name := rec.FileName
-	if strings.Compare(name, ``) == 0 {
-		name = filepath.Base(localPath)
-	}
-	c.FileAttachment(localPath, name)
 }

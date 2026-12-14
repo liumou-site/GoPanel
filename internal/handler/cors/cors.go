@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig"
 )
 
@@ -36,10 +36,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 查询跨域（CORS）配置
 // @Tags safe_entry
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /cors [get]
 func (h *Handler) Index(c *gin.Context) {
-	response.OK(c, corsdata.StateResponse{
+	response.Success(c, "操作成功", corsdata.StateResponse{
 		Effective: sysconfig.EffectiveCORS(),
 		Defaults:  sysconfig.CORSDefaults(),
 		Source:    sysconfig.CORSSource(),
@@ -52,7 +52,7 @@ func (h *Handler) Index(c *gin.Context) {
 // @Description 保存跨域（CORS）配置
 // @Tags safe_entry
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /cors [post]
 func (h *Handler) Save(c *gin.Context) {
 	form := &corsdata.SaveRequest{}
@@ -71,7 +71,7 @@ func (h *Handler) Save(c *gin.Context) {
 		response.ServerError(c, "保存跨域设置失败")
 		return
 	}
-	response.OK(c, corsdata.StateResponse{
+	response.Success(c, "操作成功", corsdata.StateResponse{
 		Effective: sysconfig.EffectiveCORS(),
 		Defaults:  sysconfig.CORSDefaults(),
 		Source:    sysconfig.CORSSource(),
@@ -84,14 +84,14 @@ func (h *Handler) Save(c *gin.Context) {
 // @Description 重置跨域（CORS）配置为默认值
 // @Tags safe_entry
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /cors/reset [post]
 func (h *Handler) Reset(c *gin.Context) {
 	if err := sysconfig.ResetCORS(); err != nil {
 		response.ServerError(c, "重置跨域设置失败")
 		return
 	}
-	response.OK(c, corsdata.StateResponse{
+	response.Success(c, "操作成功", corsdata.StateResponse{
 		Effective: sysconfig.EffectiveCORS(),
 		Defaults:  sysconfig.CORSDefaults(),
 		Source:    sysconfig.CORSSource(),

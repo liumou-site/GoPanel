@@ -4,7 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 )
 
@@ -14,10 +14,10 @@ import (
 // @Description 返回当前生效的采集地址、guacd 地址、guacd 视角采集地址与自动拉起开关；口令只返回是否已设置
 // @Tags desktop
 // @Produce json
-// @Success 200 {object} response.Body{data=desktopdata.ConfigView} "操作成功"
+// @Success 200 {object} response.Response{data=desktopdata.ConfigView} "操作成功"
 // @Router /desktop/config [get]
 func (h *Handler) Config(c *gin.Context) {
-	response.OK(c, desktopsvc.CurrentConfig())
+	response.Success(c, "操作成功", desktopsvc.CurrentConfig())
 }
 
 // SaveConfig 保存 [desktop] 连接参数并热应用。
@@ -28,20 +28,20 @@ func (h *Handler) Config(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body desktopdata.ConfigUpdate true "连接参数"
-// @Success 200 {object} response.Body{data=desktopdata.ConfigView} "操作成功"
+// @Success 200 {object} response.Response{data=desktopdata.ConfigView} "操作成功"
 // @Router /desktop/config [post]
 func (h *Handler) SaveConfig(c *gin.Context) {
 	var req desktopdata.ConfigUpdate
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, 400, `请求参数解析失败: `+err.Error())
+		response.ErrorResponse(c, 400, `请求参数解析失败: `+err.Error())
 		return
 	}
 	view, err := desktopsvc.SaveConfig(req)
 	if err != nil {
-		response.Error(c, 400, err.Error())
+		response.ErrorResponse(c, 400, err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // ResetVNCPassword 重置 VNC 口令为随机值并重启 x11vnc。
@@ -50,12 +50,12 @@ func (h *Handler) SaveConfig(c *gin.Context) {
 // @Description 生成新的随机 VNC 口令并重启 x11vnc，清除 config.toml 中的自定义口令
 // @Tags desktop
 // @Produce json
-// @Success 200 {object} response.Body{data=desktopdata.ConfigView} "操作成功"
+// @Success 200 {object} response.Response{data=desktopdata.ConfigView} "操作成功"
 // @Router /desktop/reset-vnc-password [post]
 func (h *Handler) ResetVNCPassword(c *gin.Context) {
 	if err := desktopsvc.ResetVNCPassword(); err != nil {
-		response.Error(c, 400, err.Error())
+		response.ErrorResponse(c, 400, err.Error())
 		return
 	}
-	response.OK(c, desktopsvc.CurrentConfig())
+	response.Success(c, "操作成功", desktopsvc.CurrentConfig())
 }

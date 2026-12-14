@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 )
 
@@ -18,10 +18,10 @@ import (
 // @Description 探测本机可用 Web 服务（宿主机安装与容器运行分别列出），返回配置目录、可写性与运行状态
 // @Tags proxy
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /proxy/targets [get]
 func (h *Handler) Targets(c *gin.Context) {
-	response.OK(c, websvcsrv.Targets())
+	response.Success(c, "操作成功", websvcsrv.Targets())
 }
 
 // Scan 扫描已安装 Web 服务的站点片段并同步到站点库（磁盘 → 库）。
@@ -30,10 +30,10 @@ func (h *Handler) Targets(c *gin.Context) {
 // @Description 解析已安装 Web 服务的站点配置目录，外部创建的站点自动入库纳管，配置文件已消失的记录一并清理
 // @Tags proxy
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /proxy/scan [post]
 func (h *Handler) Scan(c *gin.Context) {
-	response.OK(c, h.svc.SyncSites())
+	response.Success(c, "操作成功", h.svc.SyncSites())
 }
 
 // toggleRequest 启停请求体。
@@ -51,7 +51,7 @@ type toggleRequest struct {
 // @Produce json
 // @Param id path int true "站点ID"
 // @Param body body toggleRequest true "目标状态"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /proxy/{id}/toggle [post]
 func (h *Handler) Toggle(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -69,5 +69,5 @@ func (h *Handler) Toggle(c *gin.Context) {
 		response.BadRequest(c, "切换站点状态失败："+err.Error())
 		return
 	}
-	response.OK(c, m)
+	response.Success(c, "操作成功", m)
 }

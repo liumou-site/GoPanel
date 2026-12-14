@@ -43,7 +43,7 @@ const (
 	applySecretBytes = 32
 )
 
-// applyEnvelope 主节点统一响应信封（与 response.Body 同形）。
+// applyEnvelope 主节点统一响应信封（与 response.Response 同形）。
 type applyEnvelope struct {
 	Code    int             `json:"code"`
 	Message string          `json:"message"`

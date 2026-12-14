@@ -45,7 +45,7 @@ export function useCertificate() {
           keyword: kw,
           source: src,
         });
-        setRows(res.list || []);
+        setRows(res.items || []);
         setTotal(res.total || 0);
       } catch (err) {
         message.error(reportError(err, "加载证书列表失败"));
@@ -140,12 +140,9 @@ export function useCertificate() {
       setRenewSaving(true);
       try {
         const res = await saveRenewSettings({
-          enabled: (patch.enabled ?? current?.enabled ?? true) ? "on" : "off",
+          enabled: patch.enabled ?? current?.enabled ?? true,
           before_days: patch.before_days ?? current?.before_days ?? 7,
-          retry_enabled:
-            (patch.retry_enabled ?? current?.retry_enabled ?? true)
-              ? "on"
-              : "off",
+          retry_enabled: patch.retry_enabled ?? current?.retry_enabled ?? true,
           interval_minutes: current?.interval_minutes ?? 60,
         });
         setRenew(res);

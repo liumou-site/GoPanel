@@ -8,6 +8,7 @@
 package configsync
 
 import (
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	"fmt"
 	"path"
 	"strings"
@@ -40,7 +41,7 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 			fmt.Fprintf(&sb, "\tserver %s;\n", dial)
 		}
 		switch proxy.LoadBalance {
-		case proxydata.LoadBalanceIPHash:
+		case enum.LoadBalanceIPHash:
 			sb.WriteString("\tip_hash;\n")
 		case `least_conn`:
 			sb.WriteString("\tleast_conn;\n")

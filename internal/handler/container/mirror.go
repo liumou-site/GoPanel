@@ -13,7 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
@@ -62,7 +62,7 @@ type MirrorSystemApplyRequest struct {
 // @Description 返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirrors 镜像池 / panel_mirror_auto 是否自动）、系统加速（system_mirrors）的当前配置；同时带上游原始响应（raw_response）与原始错误（raw_error）
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功（上游失败时 raw_error / raw_response 说明原因）"
+// @Success 200 {object} response.Response "操作成功（上游失败时 raw_error / raw_response 说明原因）"
 // @Router /manager/container/mirror_sources [get]
 func (h *Handler) MirrorSources(c *gin.Context) {
 	result, err := h.svc.FetchMirrorSources(false)
@@ -82,7 +82,7 @@ func (h *Handler) MirrorSources(c *gin.Context) {
 	if cfg, gerr := h.svc.GetDaemonConfig(); gerr == nil {
 		view.SystemMirrors = cfg.RegistryMirrors
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // MirrorSourcesRefresh 强制刷新加速源列表。
@@ -94,7 +94,7 @@ func (h *Handler) MirrorSources(c *gin.Context) {
 // @Description 忽略缓存直接请求上游并刷新 KV 缓存，返回最新列表与获取时间；失败时 raw_error / raw_response 带上游原始返回
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功（上游失败时 raw_error / raw_response 说明原因）"
+// @Success 200 {object} response.Response "操作成功（上游失败时 raw_error / raw_response 说明原因）"
 // @Router /manager/container/mirror_sources_refresh [post]
 func (h *Handler) MirrorSourcesRefresh(c *gin.Context) {
 	result, err := h.svc.FetchMirrorSources(true)
@@ -102,7 +102,7 @@ func (h *Handler) MirrorSourcesRefresh(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // MirrorPoolSave 保存面板加速镜像池（支持增删站点 / 恢复自动站点池）。
@@ -112,8 +112,8 @@ func (h *Handler) MirrorSourcesRefresh(c *gin.Context) {
 // @Tags container
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "镜像站地址不合法 / 超过池上限"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "镜像站地址不合法 / 超过池上限"
 // @Router /manager/container/mirror_pool [post]
 func (h *Handler) MirrorPoolSave(c *gin.Context) {
 	req := &MirrorPoolSaveRequest{}
@@ -136,7 +136,7 @@ func (h *Handler) MirrorPoolSave(c *gin.Context) {
 			return
 		}
 		storesvc.InvalidateVersionTagCache()
-		response.OK(c, cfg)
+		response.Success(c, "操作成功", cfg)
 		return
 	}
 	if req.Mirrors == nil {
@@ -150,7 +150,7 @@ func (h *Handler) MirrorPoolSave(c *gin.Context) {
 	}
 	// 镜像池变了：旧的版本 tag 缓存对应切换前的取数链路，立即失效
 	storesvc.InvalidateVersionTagCache()
-	response.OK(c, cfg)
+	response.Success(c, "操作成功", cfg)
 }
 
 // MirrorSystemApply 应用为系统加速：写入 daemon.json registry-mirrors 并安全重启 Docker。
@@ -160,8 +160,8 @@ func (h *Handler) MirrorPoolSave(c *gin.Context) {
 // @Tags container
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "重启结果（status: success / restored / failed / precheck_failed）"
-// @Failure 400 {object} response.Body "参数错误 / 加速地址不合法 / 确认文案不匹配"
+// @Success 200 {object} response.Response "重启结果（status: success / restored / failed / precheck_failed）"
+// @Failure 400 {object} response.Response "参数错误 / 加速地址不合法 / 确认文案不匹配"
 // @Router /manager/container/mirror_system [post]
 func (h *Handler) MirrorSystemApply(c *gin.Context) {
 	if !requireDockerOnly(c) {
@@ -182,5 +182,5 @@ func (h *Handler) MirrorSystemApply(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

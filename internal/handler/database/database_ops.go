@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Containers 本机容器探测。
@@ -17,7 +17,7 @@ import (
 // @Tags database
 // @Produce json
 // @Param type query string true "数据库类型"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/containers [get]
 func (h *Handler) Containers(c *gin.Context) {
 	rows, err := h.svc.ContainerDetect(c.Query("type"))
@@ -25,7 +25,7 @@ func (h *Handler) Containers(c *gin.Context) {
 		response.ServerError(c, "容器探测失败："+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // Sync 同步库列表（mysql/postgresql/mongodb）。
@@ -36,7 +36,7 @@ func (h *Handler) Containers(c *gin.Context) {
 // @Produce json
 // @Param type path string true "数据库类型(mysql/postgresql/mongodb)"
 // @Param database query string true "实例名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/sync/{type} [post]
 func (h *Handler) Sync(c *gin.Context) {
 	instanceUuid := c.Query("instance_uuid")
@@ -60,7 +60,7 @@ func (h *Handler) Sync(c *gin.Context) {
 		response.ServerError(c, "同步失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Backups 备份文件列表。
@@ -71,7 +71,7 @@ func (h *Handler) Sync(c *gin.Context) {
 // @Produce json
 // @Param type query string true "数据库类型"
 // @Param database query string true "实例名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/backups [get]
 func (h *Handler) Backups(c *gin.Context) {
 	rows, err := h.svc.Backups(c.Query("type"), c.Query("database"))
@@ -79,7 +79,7 @@ func (h *Handler) Backups(c *gin.Context) {
 		response.ServerError(c, "查询备份失败："+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // Backup 执行备份。
@@ -90,7 +90,7 @@ func (h *Handler) Backups(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.BackupCreate true "备份请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/backup [post]
 func (h *Handler) Backup(c *gin.Context) {
 	var req database.BackupCreate
@@ -104,7 +104,7 @@ func (h *Handler) Backup(c *gin.Context) {
 		response.ServerError(c, "备份失败："+err.Error())
 		return
 	}
-	response.OK(c, gin.H{"file_name": file})
+	response.Success(c, "操作成功", database.BackupFileNameResponse{FileName: file})
 }
 
 // Recover 从备份恢复。
@@ -115,7 +115,7 @@ func (h *Handler) Backup(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.BackupRecover true "恢复请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/recover [post]
 func (h *Handler) Recover(c *gin.Context) {
 	var req database.BackupRecover
@@ -128,7 +128,7 @@ func (h *Handler) Recover(c *gin.Context) {
 		response.ServerError(c, "恢复失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // BackupDelete 删除备份文件。
@@ -140,12 +140,12 @@ func (h *Handler) Recover(c *gin.Context) {
 // @Param type query string true "数据库类型"
 // @Param database query string true "实例名称"
 // @Param file_name query string true "备份文件名"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/backup [delete]
 func (h *Handler) BackupDelete(c *gin.Context) {
 	if err := h.svc.BackupDelete(c.Query("type"), c.Query("database"), c.Query("file_name")); err != nil {
 		response.ServerError(c, "删除备份失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

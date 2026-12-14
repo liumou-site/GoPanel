@@ -12,7 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	logexportsvc "cnb.cool/liumou178/GoPanel/internal/service/logexport"
 )
 
@@ -28,10 +28,10 @@ func (h *Handler) registerLogExport(g *gin.RouterGroup) {
 // @Description 返回日志目录、轮转上限、日志级别，以及本次导出会收录的文件与未收录原因
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/log_export [get]
 func (h *Handler) LogExportState(c *gin.Context) {
-	response.OK(c, logexportsvc.StatusNow())
+	response.Success(c, "操作成功", logexportsvc.StatusNow())
 }
 
 // LogExportDownload 导出运行日志 ZIP（附件下载，流式写出）。
@@ -41,7 +41,7 @@ func (h *Handler) LogExportState(c *gin.Context) {
 // @Tags settings
 // @Produce application/zip
 // @Success 200 {object} string "ZIP 附件下载"
-// @Failure 500 {object} response.Body "打包失败"
+// @Failure 500 {object} response.Response "打包失败"
 // @Router /manager/settings/log_export/download [get]
 func (h *Handler) LogExportDownload(c *gin.Context) {
 	st := logexportsvc.StatusNow()

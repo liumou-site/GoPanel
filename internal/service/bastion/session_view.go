@@ -98,3 +98,8 @@ func NewLiveSessionViews(items []*LiveSession) []*SessionView {
 	}
 	return out
 }
+
+// SessionOnlineListResult 在线会话列表响应。
+type SessionOnlineListResult struct {
+	List []*SessionView `json:"list"` // 在线会话
+}

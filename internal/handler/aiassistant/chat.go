@@ -21,7 +21,7 @@ import (
 // @Tags aiassistant
 // @Produce json
 // @Param body body aiassistantdata.ChatRequest true "对话请求"
-// @Success 200 {object} response.Body "SSE 事件流"
+// @Success 200 {object} response.Response "SSE 事件流"
 // @Router /ai/chat [post]
 func (h *Handler) Chat(c *gin.Context) {
 	req := &aiassistantdata.ChatRequest{}

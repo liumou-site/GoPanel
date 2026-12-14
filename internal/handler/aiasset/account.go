@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // AccountList 账户列表（含最近一次连接状态与余额）。
@@ -19,7 +19,7 @@ import (
 // @Param keyword query string false "名称/模型/备注关键字"
 // @Param platform_uuid query string false "平台 UUID"
 // @Param verified_only query bool false "仅已验证账户"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/accounts [get]
 func (h *Handler) AccountList(c *gin.Context) {
 	query := &aiassetdata.AccountQuery{
@@ -33,7 +33,7 @@ func (h *Handler) AccountList(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, views)
+	response.Success(c, "操作成功", views)
 }
 
 // AccountSave 新增或编辑账户。
@@ -44,7 +44,7 @@ func (h *Handler) AccountList(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body aiassetdata.SaveAccountRequest true "账户信息"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/accounts [post]
 func (h *Handler) AccountSave(c *gin.Context) {
 	req := &aiassetdata.SaveAccountRequest{}
@@ -56,7 +56,7 @@ func (h *Handler) AccountSave(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // AccountDelete 删除账户。
@@ -66,14 +66,14 @@ func (h *Handler) AccountSave(c *gin.Context) {
 // @Tags aiasset
 // @Produce json
 // @Param uuid path string true "账户 UUID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/accounts/{uuid} [delete]
 func (h *Handler) AccountDelete(c *gin.Context) {
 	if err := h.svc.DeleteAccount(c.Param(`uuid`)); err != nil {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // AccountVerify 检测连接并标记账户已验证。
@@ -83,7 +83,7 @@ func (h *Handler) AccountDelete(c *gin.Context) {
 // @Tags aiasset
 // @Produce json
 // @Param uuid path string true "账户 UUID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/accounts/{uuid}/verify [post]
 func (h *Handler) AccountVerify(c *gin.Context) {
 	view, err := h.svc.VerifyAccount(c.Param(`uuid`))
@@ -91,5 +91,5 @@ func (h *Handler) AccountVerify(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }

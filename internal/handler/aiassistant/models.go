@@ -6,7 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	aiassistantdata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
 )
 
@@ -17,7 +17,7 @@ import (
 // @Tags aiassistant
 // @Produce json
 // @Param body body aiassistantdata.AiDraft true "配置草稿"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ai/models [post]
 func (h *Handler) Models(c *gin.Context) {
 	draft := &aiassistantdata.AiDraft{}
@@ -41,7 +41,7 @@ func (h *Handler) Models(c *gin.Context) {
 		}
 		view.Models = models
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Test 配置弹窗「测试连接」：验证地址、密钥与模型可用性。
@@ -51,7 +51,7 @@ func (h *Handler) Models(c *gin.Context) {
 // @Tags aiassistant
 // @Produce json
 // @Param body body aiassistantdata.AiDraft true "配置草稿"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ai/test [post]
 func (h *Handler) Test(c *gin.Context) {
 	draft := &aiassistantdata.AiDraft{}
@@ -67,5 +67,5 @@ func (h *Handler) Test(c *gin.Context) {
 		response.BadRequest(c, `请先填写模型名称`)
 		return
 	}
-	response.OK(c, h.svc.Test(rc))
+	response.Success(c, "操作成功", h.svc.Test(rc))
 }

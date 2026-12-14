@@ -2,6 +2,7 @@
 package certificate
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"strings"
 
@@ -11,7 +12,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -25,8 +26,8 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body certificate.payload true "请求体"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
-// @Failure 400 {object} response.Body "参数错误 / 证书名重复 / 同一证书已有任务在执行"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "参数错误 / 证书名重复 / 同一证书已有任务在执行"
 // @Router /certificate/acme [post]
 func (h *Handler) IssueACME(c *gin.Context) {
 	in := &sslsvc.ACMEInput{}
@@ -51,7 +52,7 @@ func (h *Handler) IssueACME(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, gin.H{"task_id": taskID})
+	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 }
 
 // RenewACME 续期云平台证书——创建后台任务并立即返回任务 ID。
@@ -61,7 +62,7 @@ func (h *Handler) IssueACME(c *gin.Context) {
 // @Tags certificate
 // @Produce json
 // @Param id path int true "证书ID"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
 // @Router /certificate/{id}/renew-acme [post]
 func (h *Handler) RenewACME(c *gin.Context) {
 	var req struct {
@@ -88,7 +89,7 @@ func (h *Handler) RenewACME(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, gin.H{"task_id": taskID})
+	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 }
 
 // CADownload 下载私有 CA 根证书。
@@ -119,15 +120,15 @@ func (h *Handler) CADownload(c *gin.Context) {
 // @Tags certificate
 // @Produce json
 // @Param provider query string false "DNS 账号厂商（alidns/dnspod/cloudflare/huaweicloud/namesilo）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /certificate/cas [get]
 func (h *Handler) CAs(c *gin.Context) {
 	if provider := strings.TrimSpace(c.Query(`provider`)); strings.Compare(provider, ``) != 0 {
 		list := certificatedata.CAsForProvider(provider)
-		response.OK(c, certificatedata.CAListResult{List: list, Total: len(list)})
+		response.Success(c, "操作成功", certificatedata.CAListResult{List: list, Total: len(list)})
 		return
 	}
-	response.OK(c, certificatedata.CAListResult{List: certificatedata.CAs, Total: len(certificatedata.CAs)})
+	response.Success(c, "操作成功", certificatedata.CAListResult{List: certificatedata.CAs, Total: len(certificatedata.CAs)})
 }
 
 // RenewSettings 读取自动续签设置。
@@ -136,10 +137,10 @@ func (h *Handler) CAs(c *gin.Context) {
 // @Description 查询证书自动续签设置
 // @Tags certificate
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /certificate/renew-settings [get]
 func (h *Handler) RenewSettings(c *gin.Context) {
-	response.OK(c, sslsvc.NewRenewSettingsView(sslsvc.RenewSettingsGet(), sslsvc.RenewNodeLabel()))
+	response.Success(c, "操作成功", sslsvc.NewRenewSettingsView(sslsvc.RenewSettingsGet(), sslsvc.RenewNodeLabel()))
 }
 
 // RenewSettingsSave 保存自动续签设置（以当前值为基线，仅覆盖显式传入字段）。
@@ -150,7 +151,7 @@ func (h *Handler) RenewSettings(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body sslsvc.RenewSettings true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /certificate/renew-settings [post]
 func (h *Handler) RenewSettingsSave(c *gin.Context) {
 	current := sslsvc.RenewSettingsGet()
@@ -161,17 +162,17 @@ func (h *Handler) RenewSettingsSave(c *gin.Context) {
 		IntervalMinutes: current.IntervalMinutes,
 	}
 	var req struct {
-		Enabled         *string `json:"enabled"`          // 自动续期总开关（on/off）
-		RetryEnabled    *string `json:"retry_enabled"`    // 失败自动重试开关（on/off）
-		BeforeDays      int     `json:"before_days"`      // 到期前多少天触发续期
-		IntervalMinutes int     `json:"interval_minutes"` // 重试间隔（分钟）
+		Enabled         *bool `json:"enabled"`         // 自动续期总开关
+		RetryEnabled    *bool `json:"retry_enabled"`   // 失败自动重试开关
+		BeforeDays      int   `json:"before_days"`     // 到期前多少天触发续期
+		IntervalMinutes int   `json:"interval_minutes"` // 重试间隔（分钟）
 	}
 	_ = c.ShouldBindJSON(&req)
 	if req.Enabled != nil {
-		settings.Enabled = parseSwitch(*req.Enabled)
+		settings.Enabled = *req.Enabled
 	}
 	if req.RetryEnabled != nil {
-		settings.RetryEnabled = parseSwitch(*req.RetryEnabled)
+		settings.RetryEnabled = *req.RetryEnabled
 	}
 	if req.BeforeDays != 0 {
 		settings.BeforeDays = req.BeforeDays
@@ -188,7 +189,7 @@ func (h *Handler) RenewSettingsSave(c *gin.Context) {
 		response.ServerError(c, "保存自动续签设置失败: "+err.Error())
 		return
 	}
-	response.OK(c, sslsvc.NewRenewSettingsView(saved, sslsvc.RenewNodeLabel()))
+	response.Success(c, "操作成功", sslsvc.NewRenewSettingsView(saved, sslsvc.RenewNodeLabel()))
 }
 
 // RenewCheck 立即执行一轮到期检查与续签。
@@ -197,11 +198,11 @@ func (h *Handler) RenewSettingsSave(c *gin.Context) {
 // @Description 立即执行一次证书续签检查并返回结果
 // @Tags certificate
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /certificate/renew-check [post]
 func (h *Handler) RenewCheck(c *gin.Context) {
 	renewed := sslsvc.GlobalRenewer.RunOnce()
-	response.OK(c, certificatedata.RenewResult{Renewed: renewed, Label: sslsvc.RenewNodeLabel()})
+	response.Success(c, "操作成功", certificatedata.RenewResult{Renewed: renewed, Label: sslsvc.RenewNodeLabel()})
 }
 
 // respondCodedError 处理带业务错误码的失败：写日志详情 + 400 回码文案。
@@ -230,12 +231,3 @@ func acmeCertError(err error) string {
 	return err.Error()
 }
 
-// parseSwitch 解析开关值：兼容 on/off、true/false、1/0。
-func parseSwitch(raw string) bool {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case `on`, `true`, `1`, `yes`:
-		return true
-	default:
-		return false
-	}
-}

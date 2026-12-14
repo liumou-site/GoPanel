@@ -1,16 +1,17 @@
-// 已安装应用导出离线安装包：预览 + 单文件组合包下载（打包可能耗时较长）。
+// 已安装应用导出离线安装包：预览 + 组合包打包后台任务（打包可能耗时较长）。
 package store
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"net/url"
-	"os"
 
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // InstalledExportPreview 导出预览：应用信息、架构限定与组合包规范文件名。
@@ -22,8 +23,8 @@ import (
 // @Tags store
 // @Produce json
 // @Param id path int true "安装ID"
-// @Success 200 {object} response.Body{data=service.StoreExportPreview} "操作成功"
-// @Failure 404 {object} response.Body "安装记录不存在"
+// @Success 200 {object} response.Response{data=service.StoreExportPreview} "操作成功"
+// @Failure 404 {object} response.Response "安装记录不存在"
 // @Router /store/installed/{id}/export/preview [get]
 func (h *Handler) InstalledExportPreview(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -35,40 +36,38 @@ func (h *Handler) InstalledExportPreview(c *gin.Context) {
 		exportErrorResponse(c, err, "读取导出预览失败")
 		return
 	}
-	response.OK(c, preview)
+	response.Success(c, "操作成功", preview)
 }
 
-// InstalledExportPackage 下载导出的单文件离线安装组合包
-// （gzip 压缩 tar，内含专用配置 app.toml 与主应用包）。
+// InstalledExportPackage 创建离线安装组合包导出后台任务。
 //
-// @Summary 下载离线安装组合包
-// @Description 打包单文件离线安装组合包（gopanel-<ident>-<version>-<arch>-offline.tar.gz）：
-// @Description docker 应用为 docker save 打包本机实际运行镜像的归档 + 专用配置
-// @Description （大镜像打包可能耗时数分钟）；binary 应用为工作目录重打包 + 专用配置
-// @Description （排除变量文件；离线导入的应用直接复用原始安装包）。
+// @Summary 导出离线安装组合包（后台任务）
+// @Description 创建打包任务：docker 应用为 docker save 打包本机实际运行镜像的归档
+// @Description + 专用配置（大镜像打包可能耗时数分钟）；binary 应用为工作目录重打包
+// @Description + 专用配置（排除变量文件；离线导入的应用直接复用原始安装包）。
+// @Description 接口立即返回后台任务 ID，任务成功后从任务中心或进度弹窗下载组合包
 // @Tags store
-// @Produce application/gzip
+// @Produce json
 // @Param id path int true "安装ID"
-// @Success 200 {object} string "组合包 tar.gz 附件下载"
-// @Failure 400 {object} response.Body "应用不可导出（镜像缺失 / 文件缺失等）"
-// @Failure 404 {object} response.Body "安装记录不存在"
-// @Router /store/installed/{id}/export/package [get]
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "应用不可导出（镜像缺失 / 文件缺失等）"
+// @Failure 404 {object} response.Response "安装记录不存在"
+// @Failure 409 {object} response.Response "同一应用已有导出任务进行中"
+// @Router /store/installed/{id}/export/package [post]
 func (h *Handler) InstalledExportPackage(c *gin.Context) {
 	id, ok := params.ID(c, "id")
 	if !ok {
 		return
 	}
-	pkg, err := h.svc.InstalledExportPackage(uint(id))
-	if err != nil {
+	taskID, err := h.svc.InstalledExportPackageTask(uint(id))
+	switch {
+	case err == nil:
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, "该应用已有导出任务进行中，请等待完成")
+	default:
 		exportErrorResponse(c, err, "打包离线安装组合包失败")
-		return
 	}
-	// 组合包为临时文件，下载完成即删
-	defer func() { _ = os.Remove(pkg.Path) }()
-	contentDisposition(c, pkg.FileName)
-	c.Header(`Content-Type`, `application/gzip`)
-	c.Header(`Cache-Control`, `no-store`)
-	c.File(pkg.Path)
 }
 
 // exportErrorResponse 导出接口的统一错误响应：404（记录不存在）/ 400（不可导出）/ 500

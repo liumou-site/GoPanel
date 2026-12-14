@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // ContainerDetail 容器详情。
@@ -16,7 +16,7 @@ import (
 // @Tags container
 // @Produce json
 // @Param id query string true "容器ID或名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/container_detail [get]
 func (h *Handler) ContainerDetail(c *gin.Context) {
 	ref := c.Query(`id`)
@@ -30,7 +30,7 @@ func (h *Handler) ContainerDetail(c *gin.Context) {
 		response.ServerError(c, "读取容器详情失败: "+err.Error())
 		return
 	}
-	response.OK(c, detail)
+	response.Success(c, "操作成功", detail)
 }
 
 // ImageDetail 镜像详情。
@@ -41,7 +41,7 @@ func (h *Handler) ContainerDetail(c *gin.Context) {
 // @Produce json
 // @Param id query string true "镜像ID或标签"
 // @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/image_detail [get]
 func (h *Handler) ImageDetail(c *gin.Context) {
 	ref := c.Query(`id`)
@@ -55,7 +55,7 @@ func (h *Handler) ImageDetail(c *gin.Context) {
 		response.ServerError(c, "读取镜像详情失败: "+err.Error())
 		return
 	}
-	response.OK(c, detail)
+	response.Success(c, "操作成功", detail)
 }
 
 // NetworkDetail 网络详情。
@@ -66,7 +66,7 @@ func (h *Handler) ImageDetail(c *gin.Context) {
 // @Produce json
 // @Param id query string true "网络ID或名称"
 // @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/network_detail [get]
 func (h *Handler) NetworkDetail(c *gin.Context) {
 	ref := c.Query(`id`)
@@ -80,7 +80,7 @@ func (h *Handler) NetworkDetail(c *gin.Context) {
 		response.ServerError(c, "读取网络详情失败: "+err.Error())
 		return
 	}
-	response.OK(c, detail)
+	response.Success(c, "操作成功", detail)
 }
 
 // VolumeDetail 卷详情。
@@ -91,7 +91,7 @@ func (h *Handler) NetworkDetail(c *gin.Context) {
 // @Produce json
 // @Param name query string true "卷名"
 // @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/volume_detail [get]
 func (h *Handler) VolumeDetail(c *gin.Context) {
 	ref := c.Query(`name`)
@@ -105,5 +105,5 @@ func (h *Handler) VolumeDetail(c *gin.Context) {
 		response.ServerError(c, "读取卷详情失败: "+err.Error())
 		return
 	}
-	response.OK(c, detail)
+	response.Success(c, "操作成功", detail)
 }

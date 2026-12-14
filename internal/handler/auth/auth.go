@@ -27,7 +27,7 @@ import (
 	authdata "cnb.cool/liumou178/GoPanel/internal/model/auth"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	authsvc "cnb.cool/liumou178/GoPanel/internal/service/auth"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
 	"github.com/gin-gonic/gin"
@@ -80,15 +80,15 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 生成全新的验证码ID并返回验证码信息。响应 data：captchaID（按 captchaIdent 字段名回传）、captchaIdent（ID 在表单中的字段名）、captchaName（验证码输入框字段名）、captchaType（类型）、captchaURL（图片地址，image 缺失时的回退）、image（base64 data URL，可直接渲染）
 // @Tags auth
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 500 {object} response.Body "验证码生成失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 500 {object} response.Response "验证码生成失败"
 // @Router /auth/captcha [get]
 func (h *Handler) Captcha(c *gin.Context) {
 	// 验证码 ID 是一次性凭证：一旦被任何中间层（浏览器/反代/CDN）缓存复用，
 	// 用户就会拿着已消费的 ID 反复提交，表现为「怎么输都验证码错误」。
 	c.Header(`Cache-Control`, `no-store`)
 	if h.captcha == nil {
-		response.Error(c, http.StatusServiceUnavailable, "验证码服务不可用")
+		response.ErrorResponse(c, http.StatusServiceUnavailable, "验证码服务不可用")
 		return
 	}
 	id, b64, err := h.captcha.Generate()
@@ -101,7 +101,7 @@ func (h *Handler) Captcha(c *gin.Context) {
 	if !strings.HasPrefix(b64, `data:`) {
 		image = `data:image/png;base64,` + b64
 	}
-	response.OK(c, authdata.CaptchaResponse{
+	response.Success(c, "操作成功", authdata.CaptchaResponse{
 		CaptchaType:  `default`,
 		CaptchaName:  `code`,
 		CaptchaIdent: `captchaId`,
@@ -117,7 +117,7 @@ func (h *Handler) Captcha(c *gin.Context) {
 // @Description 返回 SM2 公钥（hex）与环境密钥，前端提交登录前用其对密码加密（登录请求体 pass 为密文）
 // @Tags auth
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /auth/sm2-key [get]
 func (h *Handler) SM2Key(c *gin.Context) {
 	pub, err := auth.SM2PublicKeyHex()
@@ -125,7 +125,7 @@ func (h *Handler) SM2Key(c *gin.Context) {
 		response.ServerError(c, `加密服务不可用，请稍后重试`)
 		return
 	}
-	response.OK(c, authdata.SM2KeyResponse{
+	response.Success(c, "操作成功", authdata.SM2KeyResponse{
 		PublicKey: pub,
 		EnvKey:    auth.SM2EnvKey(c.GetHeader(`User-Agent`)),
 	})
@@ -137,10 +137,10 @@ func (h *Handler) SM2Key(c *gin.Context) {
 // @Description 返回已启用的 OAuth2 登录提供商列表（name/title/url）；未启用时返回空数组
 // @Tags auth
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /auth/oauth_providers [get]
 func (h *Handler) OAuthProviders(c *gin.Context) {
-	response.OK(c, []any{})
+	response.Success(c, "操作成功", []any{})
 }
 
 // Logout 登出：吊销令牌并销毁会话。
@@ -149,7 +149,7 @@ func (h *Handler) OAuthProviders(c *gin.Context) {
 // @Description 吊销当前令牌并销毁会话，前端清除本地 token 后跳转登录页
 // @Tags auth
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /logout [post]
 func (h *Handler) Logout(c *gin.Context) {
 	uid := ``
@@ -178,5 +178,5 @@ func (h *Handler) Logout(c *gin.Context) {
 		Status:   200,
 		Message:  `用户登出`,
 	})
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

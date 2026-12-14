@@ -19,7 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
 	"cnb.cool/liumou178/GoPanel/internal/service/dnslink"
 )
@@ -49,10 +49,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 聚合 dns-go 联动与已启用云平台账号：逐一真实探测，仅 OK=true 的源可查询
 // @Tags dns
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/dns/sources [get]
 func (h *Handler) Sources(c *gin.Context) {
-	response.OK(c, dnslinkdata.SourcesResult{
+	response.Success(c, "操作成功", dnslinkdata.SourcesResult{
 		List: dnslink.Sources(c.Request.Context(), h.accounts),
 	})
 }
@@ -63,11 +63,11 @@ func (h *Handler) Sources(c *gin.Context) {
 // @Description 返回 dns-go 服务地址、联动是否可用与打码后的 API Key（不泄露完整密钥）
 // @Tags dns
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/dns/config [get]
 func (h *Handler) Config(c *gin.Context) {
 	baseURL, configured, keyMasked := h.svc.Info()
-	response.OK(c, dnslinkdata.ConfigResult{
+	response.Success(c, "操作成功", dnslinkdata.ConfigResult{
 		BaseURL:    baseURL,
 		Configured: configured,
 		KeyMasked:  keyMasked,
@@ -90,9 +90,9 @@ func (h *Handler) Config(c *gin.Context) {
 // @Param type query string false "记录类型 A/AAAA/CNAME/MX/TXT/NS/SRV/PTR"
 // @Param page query int false "页码"
 // @Param page_size query int false "每页数量"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 502 {object} response.Body "上游服务调用失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 502 {object} response.Response "上游服务调用失败"
 // @Router /manager/dns/records [get]
 func (h *Handler) Records(c *gin.Context) {
 	query := dnslinkdata.RecordQuery{
@@ -123,10 +123,10 @@ func (h *Handler) dnsgoRecords(c *gin.Context, query dnslinkdata.RecordQuery) {
 	if err != nil {
 		// 未配置联动时返回空列表（页面按数据源状态提示引导），其余错误透出
 		if strings.Contains(err.Error(), `未配置`) {
-			response.OK(c, dnslinkdata.RecordPage{List: []dnslinkdata.RecordView{}, Page: query.Page, Size: query.PageSize})
+			response.Success(c, "操作成功", dnslinkdata.RecordPage{List: []dnslinkdata.RecordView{}, Page: query.Page, Size: query.PageSize})
 			return
 		}
-		response.Error(c, 502, err.Error())
+		response.ErrorResponse(c, 502, err.Error())
 		return
 	}
 	list := make([]dnslinkdata.RecordView, 0, len(records))
@@ -154,7 +154,7 @@ func (h *Handler) dnsgoRecords(c *gin.Context, query dnslinkdata.RecordQuery) {
 			Remark:     item.Remark,
 		})
 	}
-	response.OK(c, dnslinkdata.RecordPage{List: list, Total: total, Page: query.Page, Size: query.PageSize})
+	response.Success(c, "操作成功", dnslinkdata.RecordPage{List: list, Total: total, Page: query.Page, Size: query.PageSize})
 }
 
 // accountRecords 云平台源：账号 + 域名必填，类型内存过滤，分页内存切片
@@ -165,7 +165,7 @@ func (h *Handler) accountRecords(c *gin.Context, query dnslinkdata.RecordQuery) 
 	}
 	records, err := h.accounts.ListRecords(c.Request.Context(), query.Account, query.Domain, query.Host)
 	if err != nil {
-		response.Error(c, 502, err.Error())
+		response.ErrorResponse(c, 502, err.Error())
 		return
 	}
 	filtered := make([]dnsaccount.DNSRecordItem, 0, len(records))
@@ -196,7 +196,7 @@ func (h *Handler) accountRecords(c *gin.Context, query dnslinkdata.RecordQuery) 
 			Value: item.Value, TTL: item.TTL, Status: item.Status, Remark: item.Remark,
 		})
 	}
-	response.OK(c, dnslinkdata.RecordPage{List: list, Total: int64(total), Page: query.Page, Size: query.PageSize})
+	response.Success(c, "操作成功", dnslinkdata.RecordPage{List: list, Total: int64(total), Page: query.Page, Size: query.PageSize})
 }
 
 // RecordDomains 云平台账号下的域名列表。
@@ -206,9 +206,9 @@ func (h *Handler) accountRecords(c *gin.Context, query dnslinkdata.RecordQuery) 
 // @Tags dns
 // @Produce json
 // @Param account query string true "DNS 账号 UUID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 502 {object} response.Body "云厂商接口调用失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 502 {object} response.Response "云厂商接口调用失败"
 // @Router /manager/dns/record-domains [get]
 func (h *Handler) RecordDomains(c *gin.Context) {
 	uuid := c.Query(`account`)
@@ -218,11 +218,11 @@ func (h *Handler) RecordDomains(c *gin.Context) {
 	}
 	domains, err := h.accounts.ListDomains(c.Request.Context(), uuid)
 	if err != nil {
-		response.Error(c, 502, err.Error())
+		response.ErrorResponse(c, 502, err.Error())
 		return
 	}
 	if domains == nil {
 		domains = []string{}
 	}
-	response.OK(c, dnslinkdata.DomainListResult{Domains: domains})
+	response.Success(c, "操作成功", dnslinkdata.DomainListResult{Domains: domains})
 }

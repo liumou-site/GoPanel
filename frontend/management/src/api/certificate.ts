@@ -78,11 +78,11 @@ export function getRenewSettings() {
 
 export function saveRenewSettings(data: {
   /** 上行参数：是否启用自动续期，可选 */
-  enabled?: string;
+  enabled?: boolean;
   /** 上行参数：提前多少天续期 */
   before_days: number;
   /** 上行参数：失败后是否重试，可选 */
-  retry_enabled?: string;
+  retry_enabled?: boolean;
   /** 上行参数：重试间隔（分钟），可选 */
   interval_minutes?: number;
 }) {

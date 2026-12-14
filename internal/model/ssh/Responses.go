@@ -114,3 +114,8 @@ type TerminalSecurityStatus struct {
 	// UpdatedAt 安全码最近更新时间（Unix 秒，未设置时为 0）
 	UpdatedAt int64 `json:"updated_at"`
 }
+
+// GuardianLogsResponse SSH 守护日志响应。
+type GuardianLogsResponse struct {
+	Logs string `json:"logs"` // 守护模块最近日志
+}

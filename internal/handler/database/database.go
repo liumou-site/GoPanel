@@ -17,7 +17,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 )
 
@@ -61,7 +61,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Tags database
 // @Produce json
 // @Param type query string false "数据库类型(mysql/postgresql/redis/mongodb，空=全部)"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/options [get]
 func (h *Handler) Options(c *gin.Context) {
 	logger.Debug(`数据库实例选项查询`, zap.String(`type`, c.Query("type")), zap.String(`request_id`, requestid.FromContext(c)))
@@ -76,7 +76,7 @@ func (h *Handler) Options(c *gin.Context) {
 		return
 	}
 	logger.Debug(`数据库实例选项查询完成`, zap.Int(`count`, len(rows)), zap.String(`request_id`, requestid.FromContext(c)))
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // Index 分页查询实例。
@@ -90,7 +90,7 @@ func (h *Handler) Options(c *gin.Context) {
 // @Param from query string false "来源(local/remote)"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /database/list [get]
 func (h *Handler) Index(c *gin.Context) {
 	query := &database.QueryRequest{
@@ -118,7 +118,7 @@ func (h *Handler) Index(c *gin.Context) {
 		zap.String(`keyword`, query.Keyword),
 		zap.String(`type`, query.Type),
 		zap.String(`request_id`, requestid.FromContext(c)))
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: query.Page, Size: query.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
 }
 
 // Check 连接测试。
@@ -129,7 +129,7 @@ func (h *Handler) Index(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.DBCheck true "连接信息"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/check [post]
 func (h *Handler) Check(c *gin.Context) {
 	var req database.DBCheck
@@ -144,7 +144,7 @@ func (h *Handler) Check(c *gin.Context) {
 		response.BadRequest(c, "连接失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Add 新增实例。
@@ -155,7 +155,7 @@ func (h *Handler) Check(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.DatabaseCreate true "实例配置"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database [post]
 func (h *Handler) Add(c *gin.Context) {
 	var req database.DatabaseCreate
@@ -171,7 +171,7 @@ func (h *Handler) Add(c *gin.Context) {
 		respondDatabaseError(c, err, "创建实例失败")
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Edit 编辑实例。
@@ -183,7 +183,7 @@ func (h *Handler) Add(c *gin.Context) {
 // @Produce json
 // @Param id path int true "实例ID"
 // @Param body body database.DatabaseUpdate true "实例配置"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/{id} [put]
 func (h *Handler) Edit(c *gin.Context) {
 	var req database.DatabaseUpdate
@@ -202,7 +202,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		response.ServerError(c, "更新实例失败："+err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Delete 删除实例。
@@ -214,7 +214,7 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Produce json
 // @Param id path int true "实例ID"
 // @Param force query bool false "强制删除"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -230,5 +230,5 @@ func (h *Handler) Delete(c *gin.Context) {
 		response.ServerError(c, "删除实例失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

@@ -13,7 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 	"cnb.cool/liumou178/GoPanel/internal/service/sshmanager"
 )
@@ -66,10 +66,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回本机 sshd 服务状态与关键配置（root 登录、密码/公钥认证开关）
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/status [get]
 func (h *Handler) Status(c *gin.Context) {
-	response.OK(c, sshdata.StatusResult{
+	response.Success(c, "操作成功", sshdata.StatusResult{
 		Status:      sshs.SSHStatus(),
 		Environment: sshs.SSHEnvironment(),
 	})
@@ -81,7 +81,7 @@ func (h *Handler) Status(c *gin.Context) {
 // @Description 重载 sshd（reload 失败时自动回退 restart）以应用配置改动
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/restart [post]
 func (h *Handler) Restart(c *gin.Context) {
 	action := strings.TrimSpace(c.Query("action"))
@@ -96,7 +96,7 @@ func (h *Handler) Restart(c *gin.Context) {
 		response.ServerError(c, "SSH 服务操作失败: "+sshError(err))
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // KeyIndex 列出目标用户 authorized_keys 中的公钥。
@@ -105,7 +105,7 @@ func (h *Handler) Restart(c *gin.Context) {
 // @Description 返回 authorized_keys 中的公钥列表（含 SHA256 指纹与算法类型）
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/keys [get]
 func (h *Handler) KeyIndex(c *gin.Context) {
 	userName := strings.TrimSpace(c.Query("user"))
@@ -117,7 +117,7 @@ func (h *Handler) KeyIndex(c *gin.Context) {
 	if keys == nil {
 		keys = []*sshdata.AuthorizedKey{}
 	}
-	response.OK(c, sshdata.KeyListResult{
+	response.Success(c, "操作成功", sshdata.KeyListResult{
 		List:        keys,
 		Total:       len(keys),
 		User:        firstNonEmpty(userName, `root`),
@@ -132,7 +132,7 @@ func (h *Handler) KeyIndex(c *gin.Context) {
 // @Description 向 authorized_keys 追加一条公钥
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/keys [post]
 func (h *Handler) KeyAdd(c *gin.Context) {
 	var req sshdata.KeyAddRequest
@@ -150,7 +150,7 @@ func (h *Handler) KeyAdd(c *gin.Context) {
 		response.ServerError(c, "新增公钥失败: "+sshError(err))
 		return
 	}
-	response.OK(c, sshdata.KeyResult{Key: key})
+	response.Success(c, "操作成功", sshdata.KeyResult{Key: key})
 }
 
 // KeyToggle 启用/禁用一条公钥。
@@ -160,7 +160,7 @@ func (h *Handler) KeyAdd(c *gin.Context) {
 // @Tags ssh
 // @Produce json
 // @Param id path int true "公钥ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/keys/{id}/toggle [post]
 func (h *Handler) KeyToggle(c *gin.Context) {
 	var req sshdata.ToggleKeyRequest
@@ -172,7 +172,7 @@ func (h *Handler) KeyToggle(c *gin.Context) {
 	err := sshs.SSHToggleKey(strings.TrimSpace(c.Query("user")), c.Param("id"), disabled)
 	switch {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case errors.Is(err, sshmanager.ErrNotFound):
 		response.NotFound(c, sshError(err))
 	default:
@@ -187,13 +187,13 @@ func (h *Handler) KeyToggle(c *gin.Context) {
 // @Tags ssh
 // @Produce json
 // @Param id path int true "公钥ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/keys/{id} [delete]
 func (h *Handler) KeyDelete(c *gin.Context) {
 	err := sshs.SSHRemoveKey(strings.TrimSpace(c.Query("user")), c.Param("id"))
 	switch {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case errors.Is(err, sshmanager.ErrNotFound):
 		response.NotFound(c, sshError(err))
 	default:
@@ -207,7 +207,7 @@ func (h *Handler) KeyDelete(c *gin.Context) {
 // @Description 在线生成 ed25519 / RSA / ECDSA 密钥对（私钥仅返回一次，不落盘）
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/keys/generate [post]
 func (h *Handler) KeyGenerate(c *gin.Context) {
 	var req sshdata.GenerateKeyRequest
@@ -226,7 +226,7 @@ func (h *Handler) KeyGenerate(c *gin.Context) {
 		response.ServerError(c, "生成密钥对失败: "+sshError(err))
 		return
 	}
-	response.OK(c, sshdata.GeneratedKeyResult{Key: key})
+	response.Success(c, "操作成功", sshdata.GeneratedKeyResult{Key: key})
 }
 
 func firstNonEmpty(values ...string) string {

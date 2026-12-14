@@ -13,7 +13,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 )
 
@@ -66,7 +66,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Param node query string false "后端节点地址/名称模糊匹配"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /upstream [get]
 func (h *Handler) Index(c *gin.Context) {
 	req := &upstreamdata.QueryRequest{
@@ -86,7 +86,7 @@ func (h *Handler) Index(c *gin.Context) {
 		response.ServerError(c, "查询上游列表失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
 }
 
 // All 获取所有启用的上游（下拉选择）。
@@ -95,7 +95,7 @@ func (h *Handler) Index(c *gin.Context) {
 // @Description 返回全部上游配置（不分页），供下拉选择使用
 // @Tags upstream
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /upstream/all [get]
 func (h *Handler) All(c *gin.Context) {
 	rows, err := h.svc.ListEnabled()
@@ -104,7 +104,7 @@ func (h *Handler) All(c *gin.Context) {
 		response.ServerError(c, "查询上游列表失败")
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // Get 查询单个上游（含节点）。
@@ -114,9 +114,9 @@ func (h *Handler) All(c *gin.Context) {
 // @Tags upstream
 // @Produce json
 // @Param id path int true "上游ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 404 {object} response.Body "上游不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 404 {object} response.Response "上游不存在"
 // @Router /upstream/{id} [get]
 func (h *Handler) Get(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -132,7 +132,7 @@ func (h *Handler) Get(c *gin.Context) {
 		response.ServerError(c, "查询上游失败")
 		return
 	}
-	response.OK(c, up)
+	response.Success(c, "操作成功", up)
 }
 
 // Add 新增上游（含节点）。
@@ -143,7 +143,7 @@ func (h *Handler) Get(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body upstreamdata.Upstream true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /upstream [post]
 func (h *Handler) Add(c *gin.Context) {
 	var payload upstreamdata.SaveInput
@@ -164,5 +164,5 @@ func (h *Handler) Add(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, upstreamdata.CreateResult{Uuid: uuid})
+	response.Success(c, "操作成功", upstreamdata.CreateResult{Uuid: uuid})
 }

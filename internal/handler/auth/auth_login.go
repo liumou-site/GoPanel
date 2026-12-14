@@ -18,7 +18,7 @@ import (
 	authdata "cnb.cool/liumou178/GoPanel/internal/model/auth"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	authsvc "cnb.cool/liumou178/GoPanel/internal/service/auth"
 	"cnb.cool/liumou178/GoPanel/internal/service/loginlock"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
@@ -34,11 +34,11 @@ import (
 // @Tags auth
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误、验证码错误/已失效或缺少数据库配置"
-// @Failure 401 {object} response.Body "账号或密码错误"
-// @Failure 429 {object} response.Body "登录失败次数过多，IP 已被锁定"
-// @Failure 503 {object} response.Body "验证码服务不可用，密码登录已关闭"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误、验证码错误/已失效或缺少数据库配置"
+// @Failure 401 {object} response.Response "账号或密码错误"
+// @Failure 429 {object} response.Response "登录失败次数过多，IP 已被锁定"
+// @Failure 503 {object} response.Response "验证码服务不可用，密码登录已关闭"
 // @Router /login [post]
 func (h *Handler) Login(c *gin.Context) {
 	ip := c.ClientIP()
@@ -59,7 +59,7 @@ func (h *Handler) Login(c *gin.Context) {
 			Status:   http.StatusTooManyRequests,
 			Message:  `客户端 IP 处于登录锁定期，剩余 ` + remaining.Round(time.Second).String(),
 		})
-		response.Error(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
+		response.ErrorResponse(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
 		return
 	}
 	var req authdata.LoginRequest
@@ -125,10 +125,10 @@ func (h *Handler) Login(c *gin.Context) {
 			Message:  failMsg,
 		})
 		if state.Locked() {
-			response.Error(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
+			response.ErrorResponse(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
 			return
 		}
-		response.Error(c, http.StatusUnauthorized, msg)
+		response.ErrorResponse(c, http.StatusUnauthorized, msg)
 		return
 	}
 	// 登录成功：清零该 IP 的失败计数
@@ -158,7 +158,7 @@ func (h *Handler) Login(c *gin.Context) {
 			setEntranceCookie(c, entry, h.cfg.Server.CookieSecure)
 		}
 	}
-	response.OK(c, authdata.LoginResponse{
+	response.Success(c, "操作成功", authdata.LoginResponse{
 		Token:    token,
 		Username: u.Username,
 		Name:     u.Username,
@@ -187,7 +187,7 @@ func rejectCaptcha(c *gin.Context, req *authdata.LoginRequest, ip string, res au
 			Status:   http.StatusServiceUnavailable,
 			Message:  reason,
 		})
-		response.Error(c, http.StatusServiceUnavailable, reason)
+		response.ErrorResponse(c, http.StatusServiceUnavailable, reason)
 		return
 	}
 	switch res {

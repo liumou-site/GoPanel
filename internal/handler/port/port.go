@@ -12,7 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	"cnb.cool/liumou178/GoPanel/internal/service/port"
 )
@@ -46,7 +46,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Param firewall query string false "防火墙筛选：ok=已放行 / unprotected=未放行 / allowed / denied / unknown / disabled / none，留空为全部"
 // @Param user query string false "进程所属用户精确匹配（如 root）；unowned=未关联进程，留空为全部"
 // @Param keyword query string false "关键字筛选：端口 / 监听地址 / 进程名 / 进程路径 / 用户"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /port/list [get]
 func (h *Handler) List(c *gin.Context) {
 	query := &port.Query{
@@ -56,7 +56,7 @@ func (h *Handler) List(c *gin.Context) {
 		Firewall: strings.TrimSpace(c.Query("firewall")),
 		User:     strings.TrimSpace(c.Query("user")),
 	}
-	response.OK(c, h.svc.List(query))
+	response.Success(c, "操作成功", h.svc.List(query))
 }
 
 // NetSpeed 进程实时网速。
@@ -65,10 +65,10 @@ func (h *Handler) List(c *gin.Context) {
 // @Description 按 PID 聚合返回当前有流量的进程的上传 / 下载速度（TCP，基于 ss 逐连接字节计数差值）
 // @Tags port
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /port/net-speed [get]
 func (h *Handler) NetSpeed(c *gin.Context) {
-	response.OK(c, h.svc.NetSpeed())
+	response.Success(c, "操作成功", h.svc.NetSpeed())
 }
 
 // Detail 监听端口详情。
@@ -79,9 +79,9 @@ func (h *Handler) NetSpeed(c *gin.Context) {
 // @Produce json
 // @Param port query int true "端口号（1~65535）"
 // @Param protocol query string false "协议 tcp/udp"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "端口号不合法"
-// @Failure 404 {object} response.Body "未找到该监听端口"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "端口号不合法"
+// @Failure 404 {object} response.Response "未找到该监听端口"
 // @Router /port/detail [get]
 func (h *Handler) Detail(c *gin.Context) {
 	portNum, err := strconv.Atoi(strings.TrimSpace(c.Query("port")))
@@ -95,7 +95,7 @@ func (h *Handler) Detail(c *gin.Context) {
 		response.NotFound(c, "未找到该监听端口")
 		return
 	}
-	response.OK(c, detail)
+	response.Success(c, "操作成功", detail)
 }
 
 // Release 一键放行监听端口（联动防火墙）。
@@ -106,10 +106,10 @@ func (h *Handler) Detail(c *gin.Context) {
 // @Produce json
 // @Param port body int true "端口号（1~65535）"
 // @Param protocol body string false "协议 tcp/udp（缺省 tcp）"
-// @Success 200 {object} response.Body{data=port.ReleaseResult} "操作成功"
-// @Failure 400 {object} response.Body "端口不合法 / 当前防火墙不支持规则管理"
-// @Failure 403 {object} response.Body "权限不足，无法修改防火墙规则"
-// @Failure 500 {object} response.Body "防火墙操作失败"
+// @Success 200 {object} response.Response{data=port.ReleaseResult} "操作成功"
+// @Failure 400 {object} response.Response "端口不合法 / 当前防火墙不支持规则管理"
+// @Failure 403 {object} response.Response "权限不足，无法修改防火墙规则"
+// @Failure 500 {object} response.Response "防火墙操作失败"
 // @Router /port/release [post]
 func (h *Handler) Release(c *gin.Context) {
 	form := struct {
@@ -123,7 +123,7 @@ func (h *Handler) Release(c *gin.Context) {
 	}
 	switch result, err := h.svc.Release(form.Protocol, form.Port); {
 	case err == nil:
-		response.OK(c, result)
+		response.Success(c, "操作成功", result)
 	case errors.Is(err, port.ErrPortInvalid):
 		response.BadRequest(c, "端口号不合法，取值范围 1~65535；协议需为 tcp 或 udp")
 	case errors.Is(err, port.ErrNoFirewall):
@@ -131,7 +131,7 @@ func (h *Handler) Release(c *gin.Context) {
 	case errors.Is(err, port.ErrUnsupported):
 		response.BadRequest(c, "当前防火墙实现不支持规则管理，请手动放行该端口")
 	case isPermissionError(err):
-		response.Error(c, http.StatusForbidden, firewallHint(err))
+		response.ErrorResponse(c, http.StatusForbidden, firewallHint(err))
 	default:
 		response.ServerError(c, "防火墙操作失败："+err.Error())
 	}

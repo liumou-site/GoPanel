@@ -39,7 +39,7 @@ export function useDnsAccounts() {
           enabled,
           provider,
         });
-        setRows(res.list || []);
+        setRows(res.items || []);
         setTotal(res.total || 0);
         return res.total || 0;
       } catch (err) {

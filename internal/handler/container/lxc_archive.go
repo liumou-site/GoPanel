@@ -1,15 +1,13 @@
-// lxc_archive.go LXC 容器模板、克隆与镜像导出接口。
+// lxc_archive.go LXC 容器模板、克隆与镜像导出接口（后台任务）。
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
-	"fmt"
-	"os"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -22,9 +20,9 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body lxcapi.TemplateContainerOptions true "模板参数"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
-// @Failure 400 {object} response.Body "模板参数非法"
-// @Failure 409 {object} response.Body "已有模板制作任务进行中"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "模板参数非法"
+// @Failure 409 {object} response.Response "已有模板制作任务进行中"
 // @Router /manager/container/lxc_container_template [post]
 func (h *Handler) LxcContainerTemplate(c *gin.Context) {
 	if !requireLXC(c) {
@@ -38,7 +36,7 @@ func (h *Handler) LxcContainerTemplate(c *gin.Context) {
 	taskID, err := h.svc.LXCTemplateCreateTask(opt)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{`task_id`: taskID})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, `已有模板制作任务进行中，请等待其完成`)
 	default:
@@ -47,15 +45,18 @@ func (h *Handler) LxcContainerTemplate(c *gin.Context) {
 	}
 }
 
-// LxcContainerClone 克隆 LXC 容器。
+// LxcContainerClone 克隆 LXC 容器（后台任务）。
 //
 // @Summary LXC 克隆容器
-// @Description 复制 rootfs、面板附加磁盘与配置，分配新的数字 ID；默认不启动新容器
+// @Description 复制 rootfs、面板附加磁盘与配置，分配新的数字 ID；默认不启动新容器；
+// @Description rootfs 较大时耗时可能达分钟级，接口立即返回后台任务 ID
 // @Tags container
 // @Accept json
 // @Produce json
 // @Param body body lxcapi.CloneContainerOptions true "克隆参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "容器名不合法 / 已被占用等"
+// @Failure 409 {object} response.Response "同一容器已有克隆任务进行中"
 // @Router /manager/container/lxc_container_clone [post]
 func (h *Handler) LxcContainerClone(c *gin.Context) {
 	if !requireLXC(c) {
@@ -66,24 +67,30 @@ func (h *Handler) LxcContainerClone(c *gin.Context) {
 		response.BadRequest(c, `请求参数错误：`+err.Error())
 		return
 	}
-	res, err := h.svc.CloneLXCContainer(opt)
-	if err != nil {
+	taskID, err := h.svc.CloneLXCContainerTask(opt)
+	switch {
+	case err == nil:
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, `该容器已有克隆任务进行中，请等待完成`)
+	default:
 		_ = c.Error(err)
 		response.BadRequest(c, `克隆容器失败：`+err.Error())
-		return
 	}
-	response.OK(c, res)
 }
 
-// LxcContainerExport 导出 LXC 容器 rootfs 归档。
+// LxcContainerExport 导出 LXC 容器 rootfs 归档（后台任务）。
 //
 // @Summary LXC 导出容器镜像
-// @Description 停止容器后把 rootfs 打包为 tar.gz，以附件下载；完成后恢复原运行状态
+// @Description 停止容器后把 rootfs 打包为 tar.gz 写入任务产物目录，完成后恢复原运行状态；
+// @Description 接口立即返回后台任务 ID，任务成功后在任务中心或进度弹窗下载归档
 // @Tags container
 // @Accept json
-// @Produce application/gzip
+// @Produce json
 // @Param body body lxcapi.ExportContainerOptions true "导出参数"
-// @Success 200 {file} binary "rootfs tar.gz 归档"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "容器名不合法 / 容器不存在"
+// @Failure 409 {object} response.Response "同一容器已有导出任务进行中"
 // @Router /manager/container/lxc_container_export [post]
 func (h *Handler) LxcContainerExport(c *gin.Context) {
 	if !requireLXC(c) {
@@ -94,15 +101,14 @@ func (h *Handler) LxcContainerExport(c *gin.Context) {
 		response.BadRequest(c, `请求参数错误：`+err.Error())
 		return
 	}
-	res, err := h.svc.ExportLXCContainer(strings.TrimSpace(opt.Name))
-	if err != nil {
+	taskID, err := h.svc.ExportLXCContainerTask(opt.Name)
+	switch {
+	case err == nil:
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, `该容器已有导出任务进行中，请等待完成`)
+	default:
 		_ = c.Error(err)
 		response.BadRequest(c, `导出容器镜像失败：`+err.Error())
-		return
 	}
-	// c.File 同步写完后删除临时归档，避免大文件长期占用 /tmp。
-	defer func() { _ = os.Remove(res.Path) }()
-	c.Header(`Content-Disposition`, fmt.Sprintf(`attachment; filename="%s"`, res.FileName))
-	c.Header(`Content-Type`, `application/gzip`)
-	c.File(res.Path)
 }

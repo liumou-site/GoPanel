@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 )
 
@@ -28,10 +28,10 @@ func (h *Handler) registerLoginBg(g *gin.RouterGroup) {
 // @Description 返回已保存配置、当前生效图片地址、已上传文件信息与环境提示
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/login-bg [get]
 func (h *Handler) LoginBgState(c *gin.Context) {
-	response.OK(c, settingssvc.LoginBgState())
+	response.Success(c, "操作成功", settingssvc.LoginBgState())
 }
 
 // LoginBgSave 保存登录背景配置（启用/来源/外链地址/遮罩浓度）。
@@ -41,8 +41,8 @@ func (h *Handler) LoginBgState(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body settingsdata.LoginBgSaveRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误 / 缺少图片"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误 / 缺少图片"
 // @Router /manager/settings/login-bg [post]
 func (h *Handler) LoginBgSave(c *gin.Context) {
 	req := &settingsdata.LoginBgSaveRequest{}
@@ -55,7 +55,7 @@ func (h *Handler) LoginBgSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, settingssvc.LoginBgState())
+	response.Success(c, "操作成功", settingssvc.LoginBgState())
 }
 
 // LoginBgUpload 上传登录背景图（PNG/JPG/WebP/GIF/AVIF/BMP/SVG，上限 8MB）。
@@ -66,8 +66,8 @@ func (h *Handler) LoginBgSave(c *gin.Context) {
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "背景图文件"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "未选择文件 / 非图片 / 体积超限"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "未选择文件 / 非图片 / 体积超限"
 // @Router /manager/settings/login-bg/upload [post]
 func (h *Handler) LoginBgUpload(c *gin.Context) {
 	fileHeader, err := c.FormFile(`file`)
@@ -94,10 +94,7 @@ func (h *Handler) LoginBgUpload(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{
-		"upload": result,
-		"state":  settingssvc.LoginBgState(),
-	})
+	response.Success(c, "操作成功", settingsdata.LoginBgUploadResult{Upload: result, State: settingssvc.LoginBgState()})
 }
 
 // LoginBgClear 清除登录背景：停止启用并删除已上传图片。
@@ -106,12 +103,12 @@ func (h *Handler) LoginBgUpload(c *gin.Context) {
 // @Description 关闭自定义背景（登录页回退内置光斑背景），并删除面板上已上传的图片文件
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/login-bg [delete]
 func (h *Handler) LoginBgClear(c *gin.Context) {
 	if _, err := settingssvc.LoginBgClear(); err != nil {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, settingssvc.LoginBgState())
+	response.Success(c, "操作成功", settingssvc.LoginBgState())
 }

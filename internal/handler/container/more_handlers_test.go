@@ -142,7 +142,6 @@ func TestWriteHandlersEngineError(t *testing.T) {
 	}{
 		{http.MethodPost, `/api/manager/container/container_action?id=c1&action=remove`, `容器操作失败`},
 		{http.MethodGet, `/api/manager/container/container_logs?id=c1`, `读取容器日志失败`},
-		{http.MethodPost, `/api/manager/container/build_cache_prune`, `清理构建缓存失败`},
 	}
 	for _, tc := range cases {
 		w := doRequest(r, tc.method, tc.path)
@@ -157,6 +156,12 @@ func TestWriteHandlersEngineError(t *testing.T) {
 		if !strings.Contains(body, `nonexistent`) {
 			t.Errorf("%s %s 应透出底层错误原因，实际 %s", tc.method, tc.path, body)
 		}
+	}
+	// build_cache_prune 已转为后台任务：引擎不可达不再让 HTTP 请求报错，
+	// 而是立即返回任务 ID，失败原因写进任务记录（见 PruneBuildCacheTask）
+	wPrune := doRequest(r, http.MethodPost, `/api/manager/container/build_cache_prune`)
+	if wPrune.Code != http.StatusOK || !strings.Contains(wPrune.Body.String(), `task_id`) {
+		t.Errorf("build_cache_prune 应返回 200 + task_id，实际 %d（%s）", wPrune.Code, wPrune.Body.String())
 	}
 	// image_remove 按现状只报通用错误（未透出底层原因，与其它接口不一致）
 	w := doRequest(r, http.MethodPost, `/api/manager/container/image_remove?id=i1`)

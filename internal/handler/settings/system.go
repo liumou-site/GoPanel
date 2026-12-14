@@ -12,7 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -35,10 +35,10 @@ func (h *Handler) registerSystem(g *gin.RouterGroup) {
 // @Description 返回静态主机名（/etc/hostname）、内核瞬态名、pretty 名与一致性状态
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/hostname [get]
 func (h *Handler) HostnameGet(c *gin.Context) {
-	response.OK(c, settingssvc.HostnameGet())
+	response.Success(c, "操作成功", settingssvc.HostnameGet())
 }
 
 // HostnameSave 修改主机名。
@@ -49,8 +49,8 @@ func (h *Handler) HostnameGet(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body settingsdata.HostnameRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "主机名不合法或写入失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "主机名不合法或写入失败"
 // @Router /manager/settings/hostname [post]
 func (h *Handler) HostnameSave(c *gin.Context) {
 	req := &settingsdata.HostnameRequest{}
@@ -64,7 +64,7 @@ func (h *Handler) HostnameSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // TimezoneGet 查询时区。
@@ -73,10 +73,10 @@ func (h *Handler) HostnameSave(c *gin.Context) {
 // @Description 返回当前时区（IANA 名称）与 /etc/localtime 指向是否一致
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/timezone [get]
 func (h *Handler) TimezoneGet(c *gin.Context) {
-	response.OK(c, settingssvc.TimezoneGet())
+	response.Success(c, "操作成功", settingssvc.TimezoneGet())
 }
 
 // TimezoneListGet 枚举可用时区。
@@ -85,10 +85,10 @@ func (h *Handler) TimezoneGet(c *gin.Context) {
 // @Description 枚举 zoneinfo 下全部可用时区（IANA 名称），Asia/Shanghai 置顶、UTC 次之，供前端下拉模糊搜索
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/timezone/list [get]
 func (h *Handler) TimezoneListGet(c *gin.Context) {
-	response.OK(c, settingssvc.TimezoneList())
+	response.Success(c, "操作成功", settingssvc.TimezoneList())
 }
 
 // TimezoneSave 修改时区。
@@ -99,8 +99,8 @@ func (h *Handler) TimezoneListGet(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body settingsdata.TimezoneRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "时区不合法或设置失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "时区不合法或设置失败"
 // @Router /manager/settings/timezone [post]
 func (h *Handler) TimezoneSave(c *gin.Context) {
 	req := &settingsdata.TimezoneRequest{}
@@ -114,7 +114,7 @@ func (h *Handler) TimezoneSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // TimeSyncGet 查询时间与同步状态。
@@ -123,10 +123,10 @@ func (h *Handler) TimezoneSave(c *gin.Context) {
 // @Description 返回本机时间、UTC 时间、时区、系统 NTP 同步状态与已保存的 NTP 服务器及最近同步记录
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/time_sync [get]
 func (h *Handler) TimeSyncGet(c *gin.Context) {
-	response.OK(c, settingssvc.TimeSyncGetState())
+	response.Success(c, "操作成功", settingssvc.TimeSyncGetState())
 }
 
 // TimeSyncApply 手动同步时间。
@@ -137,8 +137,8 @@ func (h *Handler) TimeSyncGet(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body settingsdata.TimeSyncRequest false "NTP 服务器列表"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数不合法或同步失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数不合法或同步失败"
 // @Router /manager/settings/time_sync [post]
 func (h *Handler) TimeSyncApply(c *gin.Context) {
 	req := &settingsdata.TimeSyncRequest{}
@@ -148,7 +148,7 @@ func (h *Handler) TimeSyncApply(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, state)
+	response.Success(c, "操作成功", state)
 }
 
 // TimeSyncTest NTP 连通性测试（创建后台任务）。
@@ -159,9 +159,9 @@ func (h *Handler) TimeSyncApply(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body settingsdata.TimeSyncTestRequest true "请求体"
-// @Success 200 {object} response.Body{data=settingsdata.TimeSyncTestTaskResponse} "操作成功（返回 task_id）"
-// @Failure 400 {object} response.Body "服务器地址不合法"
-// @Failure 409 {object} response.Body "该服务器已有正在执行的测试任务"
+// @Success 200 {object} response.Response{data=settingsdata.TimeSyncTestTaskResponse} "操作成功（返回 task_id）"
+// @Failure 400 {object} response.Response "服务器地址不合法"
+// @Failure 409 {object} response.Response "该服务器已有正在执行的测试任务"
 // @Router /manager/settings/time_sync/test [post]
 func (h *Handler) TimeSyncTest(c *gin.Context) {
 	req := &settingsdata.TimeSyncTestRequest{}
@@ -173,7 +173,7 @@ func (h *Handler) TimeSyncTest(c *gin.Context) {
 	taskID, err := settingssvc.TimeSyncTestTask(strings.TrimSpace(req.Server))
 	switch {
 	case err == nil && strings.Compare(taskID, ``) != 0:
-		response.OK(c, settingsdata.TimeSyncTestTaskResponse{TaskID: taskID})
+		response.Success(c, "操作成功", settingsdata.TimeSyncTestTaskResponse{TaskID: taskID})
 	case err == nil:
 		response.ServerError(c, `创建 NTP 测试任务失败`)
 	case errors.Is(err, tasksvc.ErrTaskRunning):

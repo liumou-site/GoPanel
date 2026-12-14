@@ -9,7 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
@@ -22,9 +22,9 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body containersvc.NetworkCreateInput true "网络配置"
-// @Success 200 {object} response.Body "返回 {id, name, warning}"
-// @Failure 400 {object} response.Body "参数不合法 / 地址池耗尽(DOCKER.NETWORK.IPV6_POOL_EXHAUSTED) / 子网重叠 / 同名网络已存在"
-// @Failure 503 {object} response.Body "Docker 引擎不可用"
+// @Success 200 {object} response.Response "返回 {id, name, warning}"
+// @Failure 400 {object} response.Response "参数不合法 / 地址池耗尽(DOCKER.NETWORK.IPV6_POOL_EXHAUSTED) / 子网重叠 / 同名网络已存在"
+// @Failure 503 {object} response.Response "Docker 引擎不可用"
 // @Router /manager/container/network_create [post]
 func (h *Handler) NetworkCreate(c *gin.Context) {
 	if !requireNetworkWrite(c) {
@@ -41,7 +41,7 @@ func (h *Handler) NetworkCreate(c *gin.Context) {
 		infraError(c, err, "创建网络")
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // NetworkRemove 删除网络。
@@ -52,8 +52,8 @@ func (h *Handler) NetworkCreate(c *gin.Context) {
 // @Produce json
 // @Param id query string true "网络ID或名称"
 // @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "删除失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "删除失败"
 // @Router /manager/container/network_remove [post]
 func (h *Handler) NetworkRemove(c *gin.Context) {
 	if !requireNetworkWrite(c) {
@@ -68,7 +68,7 @@ func (h *Handler) NetworkRemove(c *gin.Context) {
 		infraError(c, err, "删除网络")
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // NetworkConnect 连接容器到网络。
@@ -80,8 +80,8 @@ func (h *Handler) NetworkRemove(c *gin.Context) {
 // @Produce json
 // @Param id query string true "网络ID或名称"
 // @Param body body containersvc.NetworkConnectInput true "容器与端点配置"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数不合法 / 连接失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数不合法 / 连接失败"
 // @Router /manager/container/network_connect [post]
 func (h *Handler) NetworkConnect(c *gin.Context) {
 	if !requireNetworkWrite(c) {
@@ -102,7 +102,7 @@ func (h *Handler) NetworkConnect(c *gin.Context) {
 		infraError(c, err, "连接容器到网络")
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // NetworkDisconnect 断开容器与网络。
@@ -114,8 +114,8 @@ func (h *Handler) NetworkConnect(c *gin.Context) {
 // @Param id query string true "网络ID或名称"
 // @Param container query string true "容器ID或名称"
 // @Param force query bool false "是否强制断开（默认 false）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数不合法 / 断开失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数不合法 / 断开失败"
 // @Router /manager/container/network_disconnect [post]
 func (h *Handler) NetworkDisconnect(c *gin.Context) {
 	if !requireNetworkWrite(c) {
@@ -136,7 +136,7 @@ func (h *Handler) NetworkDisconnect(c *gin.Context) {
 		infraError(c, err, "断开容器与网络")
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // NetworkUpdate 更新网络配置。
@@ -149,10 +149,10 @@ func (h *Handler) NetworkDisconnect(c *gin.Context) {
 // @Produce json
 // @Param id query string true "网络ID或名称"
 // @Param body body containersvc.NetworkUpdateInput true "要修改的字段（未传的字段保持原值）"
-// @Success 200 {object} response.Body "返回 {id, name, ipv4, ipv6, changed, recreated, warning}"
-// @Failure 400 {object} response.Body "参数不合法 / 网络被占用(DOCKER.NETWORK.IN_USE) / 重建失败(DOCKER.NETWORK.RECREATE_FAILED)"
-// @Failure 404 {object} response.Body "网络不存在(DOCKER.NETWORK.NOT_FOUND)"
-// @Failure 503 {object} response.Body "Docker 引擎不可用"
+// @Success 200 {object} response.Response "返回 {id, name, ipv4, ipv6, changed, recreated, warning}"
+// @Failure 400 {object} response.Response "参数不合法 / 网络被占用(DOCKER.NETWORK.IN_USE) / 重建失败(DOCKER.NETWORK.RECREATE_FAILED)"
+// @Failure 404 {object} response.Response "网络不存在(DOCKER.NETWORK.NOT_FOUND)"
+// @Failure 503 {object} response.Response "Docker 引擎不可用"
 // @Router /manager/container/network_update [post]
 func (h *Handler) NetworkUpdate(c *gin.Context) {
 	if !requireNetworkWrite(c) {
@@ -174,5 +174,5 @@ func (h *Handler) NetworkUpdate(c *gin.Context) {
 		infraError(c, err, "更新网络")
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }

@@ -2,12 +2,13 @@
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
@@ -28,9 +29,9 @@ type ComposeRecreateRequest struct {
 // @Accept json
 // @Produce json
 // @Param body body ComposeRecreateRequest true "项目名与是否拉取最新镜像"
-// @Success 200 {object} response.Body "操作成功（返回 task_id）"
-// @Failure 400 {object} response.Body "参数错误 / 未找到编排配置文件"
-// @Failure 409 {object} response.Body "同名编排任务进行中"
+// @Success 200 {object} response.Response "操作成功（返回 task_id）"
+// @Failure 400 {object} response.Response "参数错误 / 未找到编排配置文件"
+// @Failure 409 {object} response.Response "同名编排任务进行中"
 // @Router /manager/container/compose_recreate [post]
 func (h *Handler) ComposeRecreate(c *gin.Context) {
 	var req ComposeRecreateRequest
@@ -46,7 +47,7 @@ func (h *Handler) ComposeRecreate(c *gin.Context) {
 	taskID, err := h.svc.RecreateComposeTaskAt(req.Name, req.Pull, req.Endpoint)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": taskID})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "该编排已有进行中的任务，请稍后再试")
 	default:

@@ -61,7 +61,7 @@ export function useUpstream() {
           protocol: f.protocol,
           node: f.node || undefined,
         });
-        setData(res.list || []);
+        setData(res.items || []);
         setTotal(res.total || 0);
       } catch (err) {
         message.error(reportError(err, "加载失败"));

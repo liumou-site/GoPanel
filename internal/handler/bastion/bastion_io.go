@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 )
 
@@ -70,7 +70,7 @@ func (h *Handler) Export(c *gin.Context) {
 		result.Encoding = `base64`
 		result.Name = zipName(result.Name)
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Import 上传清单并批量导入主机（支持文件上传与直接粘贴两种方式）。
@@ -79,7 +79,7 @@ func (h *Handler) Export(c *gin.Context) {
 // @Description 上传 ssh_config / txt / csv 清单批量导入主机，可统一指定登录用户与凭据
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/import [post]
 func (h *Handler) Import(c *gin.Context) {
 	opts, err := importOptions(c)
@@ -102,7 +102,7 @@ func (h *Handler) Import(c *gin.Context) {
 		response.ServerError(c, "导入主机失败")
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // exportGateCheck 导出凭据前的安全码校验。
@@ -114,7 +114,7 @@ func (h *Handler) exportGateCheck(c *gin.Context, opts *bastion.ExportOptions) b
 		return h.requireGate(c)
 	}
 	if !bastion.BastionCheckSecurityCode(opts.SecurityCode) {
-		response.Error(c, 403, bastionError(bastion.ErrSecurityCodeWrong))
+		response.ErrorResponse(c, 403, bastionError(bastion.ErrSecurityCodeWrong))
 		return false
 	}
 	bastion.BastionMarkGatePassed(gateSession(c))

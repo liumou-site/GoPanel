@@ -2,6 +2,7 @@
 package store
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"strings"
 
@@ -9,7 +10,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	"github.com/gin-gonic/gin"
 )
@@ -21,8 +22,8 @@ import (
 // @Tags store
 // @Produce json
 // @Param id path int true "应用ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误 / 已有运行中的安装任务"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误 / 已有运行中的安装任务"
 // @Router /store/apps/{id}/apply [post]
 func (h *Handler) AppApply(c *gin.Context) {
 	app, ok := h.appByID(c)
@@ -63,20 +64,20 @@ func (h *Handler) AppApply(c *gin.Context) {
 			response.BadRequest(c, err.Error())
 			return
 		}
-		response.OK(c, gin.H{"task_id": taskID})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 		return
 	}
 	// 仅生成计划（不落盘、不启动）：保持同步返回
 	result, err := h.svc.ApplyStore(app, req)
 	if err != nil {
 		if result != nil && strings.Compare(result.Logs, ``) != 0 {
-			response.Error(c, 500, err.Error())
+			response.ErrorResponse(c, 500, err.Error())
 			return
 		}
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, result.ToApplyResult())
+	response.Success(c, "操作成功", result.ToApplyResult())
 }
 
 // appByID 解析并校验 id 参数对应的商店应用。

@@ -10,7 +10,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // CheckAll 全量检测全部启用的上游。
@@ -19,7 +19,7 @@ import (
 // @Description 并发探测全部启用上游的启用节点（TCP 拨测 + 可选 HTTP 健康路径），结果落库
 // @Tags upstream
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /upstream/check [post]
 func (h *Handler) CheckAll(c *gin.Context) {
 	summary, err := h.svc.CheckAll()
@@ -28,7 +28,7 @@ func (h *Handler) CheckAll(c *gin.Context) {
 		response.ServerError(c, "全量检测上游失败")
 		return
 	}
-	response.OK(c, summary)
+	response.Success(c, "操作成功", summary)
 }
 
 // Check 单组针对性检测。
@@ -38,8 +38,8 @@ func (h *Handler) CheckAll(c *gin.Context) {
 // @Tags upstream
 // @Produce json
 // @Param id path int true "上游ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 404 {object} response.Body "上游不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 404 {object} response.Response "上游不存在"
 // @Router /upstream/{id}/check [post]
 func (h *Handler) Check(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -56,7 +56,7 @@ func (h *Handler) Check(c *gin.Context) {
 		response.ServerError(c, "检测上游失败")
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // NodeCheck 单节点针对性检测（节点管理页行内按钮）。
@@ -66,8 +66,8 @@ func (h *Handler) Check(c *gin.Context) {
 // @Tags upstream
 // @Produce json
 // @Param nodeID path int true "节点ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 404 {object} response.Body "节点不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 404 {object} response.Response "节点不存在"
 // @Router /upstream/nodes/{nodeID}/check [post]
 func (h *Handler) NodeCheck(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "nodeID")
@@ -84,5 +84,5 @@ func (h *Handler) NodeCheck(c *gin.Context) {
 		response.ServerError(c, "检测节点失败")
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

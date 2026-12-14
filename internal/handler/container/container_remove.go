@@ -2,11 +2,12 @@
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
@@ -24,8 +25,8 @@ type ContainerRemoveRequest struct {
 // @Accept json
 // @Produce json
 // @Param body body ContainerRemoveRequest true "待删除容器 ID 列表"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
-// @Failure 409 {object} response.Body "已有批量删除任务进行中"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 409 {object} response.Response "已有批量删除任务进行中"
 // @Router /manager/container/containers_remove [post]
 func (h *Handler) ContainerRemoveSubmit(c *gin.Context) {
 	var p ContainerRemoveRequest
@@ -41,7 +42,7 @@ func (h *Handler) ContainerRemoveSubmit(c *gin.Context) {
 	id, err := h.svc.ContainerRemoveTask(p.IDs)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": id})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: id})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "已有批量删除任务正在进行中，请稍后再试")
 	default:

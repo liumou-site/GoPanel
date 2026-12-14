@@ -2,11 +2,12 @@
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // ImageUpdateCheck 镜像更新检测（对比本地与远端 manifest 摘要）。
@@ -17,7 +18,7 @@ import (
 // @Produce json
 // @Param id query string false "镜像 ID（缺省时检测全部带标签镜像）"
 // @Param endpoint query string false "目标引擎端点；聚合列表按引擎分组传入"
-// @Success 200 {object} response.Body "操作成功（data 为检测结果数组）"
+// @Success 200 {object} response.Response "操作成功（data 为检测结果数组）"
 // @Router /manager/container/image_update_check [get]
 func (h *Handler) ImageUpdateCheck(c *gin.Context) {
 	var ids []string
@@ -30,7 +31,7 @@ func (h *Handler) ImageUpdateCheck(c *gin.Context) {
 		response.ServerError(c, "镜像更新检测失败")
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // ImageUpdate 拉取镜像更新（创建后台任务，逐层进度经任务中心轮询）。
@@ -41,7 +42,7 @@ func (h *Handler) ImageUpdateCheck(c *gin.Context) {
 // @Produce json
 // @Param id query string true "镜像 ID"
 // @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
 // @Router /manager/container/image_update [post]
 func (h *Handler) ImageUpdate(c *gin.Context) {
 	id := c.Query("id")
@@ -54,5 +55,5 @@ func (h *Handler) ImageUpdate(c *gin.Context) {
 		response.ServerError(c, "创建镜像更新任务失败: "+err.Error())
 		return
 	}
-	response.OK(c, gin.H{"task_id": taskID})
+	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 }

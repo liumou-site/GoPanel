@@ -14,7 +14,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
 )
 
@@ -77,7 +77,7 @@ func (p *payload) encodeAuthUsers() error {
 // @Param like_domain query string false "域名模糊匹配"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /proxy [get]
 func (h *Handler) Index(c *gin.Context) {
 	req := &proxydata.QueryRequest{
@@ -97,7 +97,7 @@ func (h *Handler) Index(c *gin.Context) {
 		response.ServerError(c, "查询反向代理列表失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
 }
 
 // Add 新增网站。
@@ -108,7 +108,7 @@ func (h *Handler) Index(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body proxy.payload true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /proxy [post]
 func (h *Handler) Add(c *gin.Context) {
 	var p payload
@@ -125,7 +125,7 @@ func (h *Handler) Add(c *gin.Context) {
 		proxyError(c, err, "新增网站失败")
 		return
 	}
-	response.OK(c, proxydata.CreateResult{Uuid: p.Uuid})
+	response.Success(c, "操作成功", proxydata.CreateResult{Uuid: p.Uuid})
 }
 
 // Edit 编辑网站。
@@ -137,8 +137,8 @@ func (h *Handler) Add(c *gin.Context) {
 // @Produce json
 // @Param id path int true "代理ID"
 // @Param body body proxy.payload true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /proxy/{id} [put]
 func (h *Handler) Edit(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -159,7 +159,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		proxyError(c, err, "更新网站失败")
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Delete 删除反向代理。
@@ -169,8 +169,8 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Tags proxy
 // @Produce json
 // @Param id path int true "代理ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /proxy/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -181,7 +181,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		response.ServerError(c, "删除反向代理失败")
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // View 查看反向代理详情。
@@ -191,9 +191,9 @@ func (h *Handler) Delete(c *gin.Context) {
 // @Tags proxy
 // @Produce json
 // @Param id path int true "代理ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 404 {object} response.Body "代理不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 404 {object} response.Response "代理不存在"
 // @Router /proxy/{id} [get]
 func (h *Handler) View(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -209,7 +209,7 @@ func (h *Handler) View(c *gin.Context) {
 		response.ServerError(c, "查询反向代理详情失败")
 		return
 	}
-	response.OK(c, proxydata.ViewResult{Proxy: m, Upstream: upstream})
+	response.Success(c, "操作成功", proxydata.ViewResult{Proxy: m, Upstream: upstream})
 }
 
 // GatewayDetail 查看网站当前 Web 网关服务详情与进程性能。
@@ -219,9 +219,9 @@ func (h *Handler) View(c *gin.Context) {
 // @Tags proxy
 // @Produce json
 // @Param id path int true "代理ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 404 {object} response.Body "代理不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 404 {object} response.Response "代理不存在"
 // @Router /proxy/{id}/gateway [get]
 func (h *Handler) GatewayDetail(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -238,7 +238,7 @@ func (h *Handler) GatewayDetail(c *gin.Context) {
 		response.ServerError(c, "查询 Web 网关服务详情失败")
 		return
 	}
-	response.OK(c, detail)
+	response.Success(c, "操作成功", detail)
 }
 
 func strPtr(s string) *string { return &s }
@@ -257,10 +257,10 @@ func proxyError(c *gin.Context, err error, fallback string) {
 		case berrors.CodeSiteTargetNotInstalled, berrors.CodeSiteTargetNotRunning,
 			berrors.CodeSiteTargetNotWritable, berrors.CodeSiteTargetMissing,
 			berrors.CodeSiteRootMissing, berrors.CodeSiteRootNotMounted:
-			response.Error(c, 409, coded.Error())
+			response.ErrorResponse(c, 409, coded.Error())
 			return
 		case berrors.CodeSiteApplyFailed:
-			response.Error(c, 500, coded.Error())
+			response.ErrorResponse(c, 500, coded.Error())
 			return
 		}
 		response.BadRequest(c, coded.Error())

@@ -8,7 +8,7 @@ package container
 import (
 	"strings"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	lxcapi "cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 	"github.com/gin-gonic/gin"
@@ -22,7 +22,7 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body lxcapi.CreateContainerOptions true "创建参数"
-// @Success 200 {object} response.Body "预检结果"
+// @Success 200 {object} response.Response "预检结果"
 // @Router /manager/container/lxc_container_preflight [post]
 func (h *Handler) LxcContainerPreflight(c *gin.Context) {
 	if !requireLXC(c) {
@@ -33,7 +33,7 @@ func (h *Handler) LxcContainerPreflight(c *gin.Context) {
 		response.BadRequest(c, `请求体非法: `+err.Error())
 		return
 	}
-	response.OK(c, lxcapi.PreflightContainer(req))
+	response.Success(c, "操作成功", lxcapi.PreflightContainer(req))
 }
 
 // LxcContainerCreate 从缓存镜像或本地镜像创建 LXC 容器。
@@ -44,7 +44,7 @@ func (h *Handler) LxcContainerPreflight(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body lxcapi.CreateContainerOptions true "创建参数"
-// @Success 200 {object} response.Body "创建结果（含步骤与启动日志）"
+// @Success 200 {object} response.Response "创建结果（含步骤与启动日志）"
 // @Router /manager/container/lxc_container_create [post]
 func (h *Handler) LxcContainerCreate(c *gin.Context) {
 	if !requireLXC(c) {
@@ -63,5 +63,5 @@ func (h *Handler) LxcContainerCreate(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

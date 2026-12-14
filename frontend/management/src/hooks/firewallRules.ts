@@ -78,7 +78,7 @@ export async function fetchNodeRules(
       exclude_docker: true,
     });
     return {
-      items: (res.list || []).map((item) => ({
+      items: (res.items || []).map((item) => ({
         ...item,
         node_uuid: uuid,
         node_name: name,

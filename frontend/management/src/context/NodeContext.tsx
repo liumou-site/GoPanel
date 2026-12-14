@@ -74,7 +74,7 @@ export function NodeProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       const res = await getHostNodeList({ page: 1, size: 200 });
-      const list = res.list || [];
+      const list = res.items || [];
       setNodes(list);
       const active = getActiveNode();
       // 没有纳管任何子节点时「综合视图」没有意义：归位本机，

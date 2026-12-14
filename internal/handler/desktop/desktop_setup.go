@@ -15,7 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 	"cnb.cool/liumou178/GoPanel/scripts"
 )
@@ -33,10 +33,10 @@ func (h *Handler) RegisterSetup(g *gin.RouterGroup) {
 // @Description 返回环境判定（root / 包管理器 / bash）、各依赖组件已装情况、将执行的适配脚本调用口径与风险提示；guacd 由应用商店的 guacd 应用提供（组件带 store_ident，缺失时引导前往商店安装），仅做探测，不修改系统
 // @Tags desktop
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /desktop/setup/plan [get]
 func (h *Handler) SetupPlan(c *gin.Context) {
-	response.OK(c, desktopsvc.SetupPlanNow(desktopdata.SetupRequest{}))
+	response.Success(c, "操作成功", desktopsvc.SetupPlanNow(desktopdata.SetupRequest{}))
 }
 
 // Setup 创建一键配置后台任务。
@@ -47,8 +47,8 @@ func (h *Handler) SetupPlan(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body desktopdata.SetupRequest false "可选：force 强制重装"
-// @Success 200 {object} response.Body "操作成功（含 task_id 与计划）"
-// @Failure 400 {object} response.Body "当前环境不支持快捷配置"
+// @Success 200 {object} response.Response "操作成功（含 task_id 与计划）"
+// @Failure 400 {object} response.Response "当前环境不支持快捷配置"
 // @Router /desktop/setup [post]
 func (h *Handler) Setup(c *gin.Context) {
 	var req desktopdata.SetupRequest
@@ -63,7 +63,7 @@ func (h *Handler) Setup(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, desktopdata.SetupTaskResult{TaskID: taskID, Plan: *plan})
+	response.Success(c, "操作成功", desktopdata.SetupTaskResult{TaskID: taskID, Plan: *plan})
 }
 
 // SetupScript 下载桌面适配脚本（kind：x11 / wayland）。
@@ -74,7 +74,7 @@ func (h *Handler) Setup(c *gin.Context) {
 // @Produce text/plain
 // @Param kind path string true "脚本类型：x11 / wayland"
 // @Success 200 {string} string "脚本原文（附件下载）"
-// @Failure 404 {object} response.Body "未知脚本类型"
+// @Failure 404 {object} response.Response "未知脚本类型"
 // @Router /desktop/setup/script/{kind} [get]
 func (h *Handler) SetupScript(c *gin.Context) {
 	name, content, err := scripts.SetupScript(c.Param(`kind`))

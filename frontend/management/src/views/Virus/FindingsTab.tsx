@@ -24,7 +24,7 @@ export default function FindingsTab({ virus }: { virus: VirusApi }) {
         size: 10,
         keyword: keyword.trim() || undefined,
       });
-      setRows(res.list);
+      setRows(res.items);
       setTotal(res.total);
     } catch (err) {
       message.error(reportError(err, "读取命中记录失败"));

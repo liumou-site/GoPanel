@@ -2,11 +2,12 @@
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -19,9 +20,9 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body containersvc.SyncImagesOptions true "镜像列表与源 / 目标引擎端点"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
-// @Failure 400 {object} response.Body "参数不合法 / 源与目标相同 / 非 Docker 兼容引擎"
-// @Failure 409 {object} response.Body "同一批镜像已有同步任务进行中"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "参数不合法 / 源与目标相同 / 非 Docker 兼容引擎"
+// @Failure 409 {object} response.Response "同一批镜像已有同步任务进行中"
 // @Router /manager/container/image_sync [post]
 func (h *Handler) ImageSync(c *gin.Context) {
 	var req containersvc.SyncImagesOptions
@@ -33,7 +34,7 @@ func (h *Handler) ImageSync(c *gin.Context) {
 	taskID, err := h.svc.SyncImagesTask(req)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{`task_id`: taskID})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, `该批镜像已有同步任务进行中，请等待完成`)
 	default:

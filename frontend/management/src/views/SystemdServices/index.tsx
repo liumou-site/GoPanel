@@ -2,17 +2,22 @@
  * systemd 服务（宿主机）
  *
  * 与「服务管理」的区别：服务管理是 catalog 内的常用服务卡片；
- * 本页直接枚举 systemd 实际加载 / 安装的全部 .service，支持搜索、
- * 状态筛选、启停重启、开机自启与 status / journalctl 排障。
+ * 本页直接枚举 systemd 实际加载 / 安装的全部 .service 与 .timer，
+ * 支持搜索、状态筛选、启停重启、开机自启与 status / journalctl 排障。
  */
 import { useMemo, useState } from "react";
 import { Alert, Button, Card, Empty, Input, Select, Space } from "antd";
-import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import {
+  ClockCircleOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
 import Table from "antd/es/table";
 import PageTitle from "@/components/PageTitle";
 import { useSystemdServices } from "@/hooks/useSystemdServices";
 import SystemdDetailDrawer from "./SystemdDetailDrawer";
 import { SystemdColumns } from "./SystemdColumns";
+import { timerColumns } from "./TimerColumns";
 import "./systemd.css";
 
 const STATE_OPTIONS = [
@@ -29,6 +34,16 @@ export default function ManagerSystemdServices() {
   const [state, setState] = useState("all");
 
   const units = data.inventory?.units ?? [];
+  const timers = data.inventory?.timers ?? [];
+  const timerKeyword = keyword.trim().toLowerCase();
+  const timerRows = useMemo(() => {
+    if (!timerKeyword) return timers;
+    return timers.filter(
+      (t) =>
+        t.name.toLowerCase().includes(timerKeyword) ||
+        t.description.toLowerCase().includes(timerKeyword),
+    );
+  }, [timerKeyword, timers]);
   const summary = useMemo(
     () => ({
       total: units.length,
@@ -98,6 +113,42 @@ export default function ManagerSystemdServices() {
           </Card>
         ))}
       </div>
+
+      <Card
+        size="small"
+        className="sd-list-card"
+        title={
+          <Space size={6}>
+            <ClockCircleOutlined />
+            <span>定时任务（systemd timer）</span>
+            <span className="sd-count">{timerRows.length}</span>
+          </Space>
+        }
+      >
+        <Table
+          rowKey="name"
+          size="small"
+          loading={data.loading}
+          columns={timerColumns(
+            data.busyUnit,
+            data.openDetail,
+            (name, action, label) => {
+              void data.run(name, action, label);
+            },
+          )}
+          dataSource={timerRows}
+          pagination={false}
+          scroll={{ x: 980 }}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="宿主机没有 systemd 定时任务"
+              />
+            ),
+          }}
+        />
+      </Card>
 
       <Card size="small" className="sd-list-card">
         <div className="sd-toolbar">

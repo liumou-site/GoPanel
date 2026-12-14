@@ -65,3 +65,9 @@ type LoginBgUploadResponse struct {
 	// URL 前端可直接渲染的地址（固定接口地址 + 缓存戳）
 	URL string `json:"url"`
 }
+
+// LoginBgUploadResult 登录背景上传结果（含最新状态，免去二次查询）。
+type LoginBgUploadResult struct {
+	Upload *LoginBgUploadResponse `json:"upload"` // 本次上传结果
+	State  *LoginBgStateResponse  `json:"state"`  // 上传后的完整状态
+}

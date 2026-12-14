@@ -1,4 +1,4 @@
-/** LXC 容器模板 / 克隆 / 导出镜像弹窗。 */
+/** LXC 容器模板 / 克隆 / 导出镜像弹窗（操作转后台任务，弹窗内展示进度）。 */
 import { useEffect, useState } from "react";
 import { Alert, Checkbox, Form, Input, message, Modal } from "antd";
 import {
@@ -7,7 +7,7 @@ import {
   exportLXCContainer,
 } from "@/api/lxc_archive";
 import type { DockerContainerItem } from "@/types/container/response";
-import { downloadBlob, formatBytes } from "@/utils/format";
+import TaskProgressModal from "./TaskProgressModal";
 import { reportError } from "@/utils/error";
 
 const NAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
@@ -25,7 +25,7 @@ function defaultCloneName(name: string) {
   return `${name.slice(0, 110)}-clone`;
 }
 
-/** 把容器制作为本地模板镜像（后台任务）。 */
+/** 把容器制作为本地模板镜像（后台任务；进度弹窗由父组件统一渲染）。 */
 export function LXCTemplateModal({
   target,
   onClose,
@@ -117,6 +117,7 @@ export function LXCCloneModal({
   const [name, setName] = useState("");
   const [start, setStart] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [taskId, setTaskId] = useState<string | null>(null);
   useEffect(() => {
     if (target) {
       setName(defaultCloneName(target.name));
@@ -138,16 +139,10 @@ export function LXCCloneModal({
         new_name: value,
         start,
       });
-      if (res.warnings?.length) {
-        message.warning(res.warnings.join("；"));
-      }
-      if (res.start_error) {
-        message.warning(`克隆完成但启动失败：${res.start_error}`);
-      } else {
-        message.success(`已克隆为 ${res.new_name}（#${res.container_id}）`);
-      }
-      onDone();
+      setSubmitting(false);
       onClose();
+      setTaskId(res.task_id);
+      return;
     } catch (err) {
       message.error(reportError(err, "克隆容器失败"));
     } finally {
@@ -156,51 +151,64 @@ export function LXCCloneModal({
   };
 
   return (
-    <Modal
-      title={`克隆容器 · ${target?.name ?? ""}`}
-      open={!!target}
-      width={540}
-      okText="开始克隆"
-      cancelText="取消"
-      confirmLoading={submitting}
-      onOk={() => void submit()}
-      onCancel={() => {
-        if (!submitting) onClose();
-      }}
-      mask={{ closable: false }}
-      destroyOnHidden
-    >
-      <Alert
-        type="info"
-        showIcon
-        message="克隆会复制 rootfs 与面板附加磁盘"
-        description="新容器分配独立数字 ID，磁盘落在 disk/<新 ID>/；源容器运行中会被短暂停止，完成后自动恢复。"
-        style={{ marginBottom: 12 }}
+    <>
+      <Modal
+        title={`克隆容器 · ${target?.name ?? ""}`}
+        open={!!target}
+        width={540}
+        okText="开始克隆"
+        cancelText="取消"
+        confirmLoading={submitting}
+        onOk={() => void submit()}
+        onCancel={() => {
+          if (!submitting) onClose();
+        }}
+        mask={{ closable: false }}
+        destroyOnHidden
+      >
+        <Alert
+          type="info"
+          showIcon
+          message="克隆会复制 rootfs 与面板附加磁盘"
+          description="新容器分配独立数字 ID，磁盘落在 disk/<新 ID>/；源容器运行中会被短暂停止，完成后自动恢复。复制在后台任务执行，rootfs 较大时可能耗时数分钟。"
+          style={{ marginBottom: 12 }}
+        />
+        <Form layout="vertical">
+          <Form.Item label="新容器名">
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={128}
+              placeholder="new-container"
+              allowClear
+            />
+          </Form.Item>
+          <Form.Item>
+            <Checkbox
+              checked={start}
+              onChange={(e) => setStart(e.target.checked)}
+            >
+              克隆完成后立即启动（静态 IP 容器建议先改网络配置）
+            </Checkbox>
+          </Form.Item>
+        </Form>
+      </Modal>
+      <TaskProgressModal
+        taskId={taskId}
+        title={`克隆容器 · ${target?.name ?? ""}`}
+        onClose={() => setTaskId(null)}
+        onTerminal={(task) => {
+          if (task.status === "success") {
+            message.success("容器克隆完成");
+          }
+          onDone();
+        }}
       />
-      <Form layout="vertical">
-        <Form.Item label="新容器名">
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={128}
-            placeholder="new-container"
-            allowClear
-          />
-        </Form.Item>
-        <Form.Item>
-          <Checkbox
-            checked={start}
-            onChange={(e) => setStart(e.target.checked)}
-          >
-            克隆完成后立即启动（静态 IP 容器建议先改网络配置）
-          </Checkbox>
-        </Form.Item>
-      </Form>
-    </Modal>
+    </>
   );
 }
 
-/** 导出容器 rootfs 为 tar.gz 下载。 */
+/** 导出容器 rootfs 为 tar.gz（后台任务打包，任务中心 / 进度弹窗下载）。 */
 export function LXCExportModal({
   target,
   onClose,
@@ -209,16 +217,17 @@ export function LXCExportModal({
   onClose: () => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
+  const [taskId, setTaskId] = useState<string | null>(null);
 
   const submit = async () => {
     if (!target) return;
     setSubmitting(true);
     try {
-      const blob = await exportLXCContainer(target.name);
-      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
-      downloadBlob(blob, `${target.name}-${stamp}.tar.gz`);
-      message.success(`镜像已导出（${formatBytes(blob.size)}）`);
+      const res = await exportLXCContainer(target.name);
+      setSubmitting(false);
       onClose();
+      setTaskId(res.task_id);
+      return;
     } catch (err) {
       message.error(reportError(err, "导出镜像失败"));
     } finally {
@@ -227,26 +236,33 @@ export function LXCExportModal({
   };
 
   return (
-    <Modal
-      title={`导出镜像 · ${target?.name ?? ""}`}
-      open={!!target}
-      width={500}
-      okText="开始导出"
-      cancelText="取消"
-      confirmLoading={submitting}
-      onOk={() => void submit()}
-      onCancel={() => {
-        if (!submitting) onClose();
-      }}
-      mask={{ closable: false }}
-      destroyOnHidden
-    >
-      <Alert
-        type="warning"
-        showIcon
-        message="导出期间容器会短暂停止"
-        description="rootfs 打包为 tar.gz 后通过浏览器下载，完成后自动恢复容器运行。镜像较大时请保持页面打开。"
+    <>
+      <Modal
+        title={`导出镜像 · ${target?.name ?? ""}`}
+        open={!!target}
+        width={500}
+        okText="开始导出"
+        cancelText="取消"
+        confirmLoading={submitting}
+        onOk={() => void submit()}
+        onCancel={() => {
+          if (!submitting) onClose();
+        }}
+        mask={{ closable: false }}
+        destroyOnHidden
+      >
+        <Alert
+          type="warning"
+          showIcon
+          message="导出期间容器会短暂停止"
+          description="rootfs 打包为 tar.gz 后台任务执行，完成后在进度弹窗或任务中心下载归档（保留 24 小时），可随时关闭页面。"
+        />
+      </Modal>
+      <TaskProgressModal
+        taskId={taskId}
+        title={`导出镜像 · ${target?.name ?? ""}`}
+        onClose={() => setTaskId(null)}
       />
-    </Modal>
+    </>
   );
 }

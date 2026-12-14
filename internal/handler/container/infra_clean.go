@@ -7,7 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -20,7 +21,7 @@ import (
 // @Produce json
 // @Param kind query string true "container / network / volume"
 // @Param engine query string false "引擎类型筛选（网络 / 卷聚合时生效）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/infra_clean [get]
 func (h *Handler) InfraClean(c *gin.Context) {
 	kind := c.Query("kind")
@@ -35,7 +36,7 @@ func (h *Handler) InfraClean(c *gin.Context) {
 			response.ServerError(c, "查询可清理资源失败")
 			return
 		}
-		response.OK(c, containersvc.CleanInfraListResult{Items: rows, Degraded: degraded})
+		response.Success(c, "操作成功", containersvc.CleanInfraListResult{Items: rows, Degraded: degraded})
 		return
 	}
 	rows, err := h.svc.ListCleanInfra(kind)
@@ -44,7 +45,7 @@ func (h *Handler) InfraClean(c *gin.Context) {
 		response.ServerError(c, "查询可清理资源失败")
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // InfraCleanRequest 批量清理请求体。
@@ -62,8 +63,8 @@ type InfraCleanRequest struct {
 // @Accept json
 // @Produce json
 // @Param body body InfraCleanRequest true "清理类型与标识列表"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
-// @Failure 409 {object} response.Body "同类清理任务进行中"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 409 {object} response.Response "同类清理任务进行中"
 // @Router /manager/container/infra_clean [post]
 func (h *Handler) InfraCleanSubmit(c *gin.Context) {
 	var p InfraCleanRequest
@@ -83,7 +84,7 @@ func (h *Handler) InfraCleanSubmit(c *gin.Context) {
 	id, err := h.svc.InfraCleanTask(p.Kind, p.IDs)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": id})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: id})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "已有清理任务正在进行中，请稍后再试")
 	default:

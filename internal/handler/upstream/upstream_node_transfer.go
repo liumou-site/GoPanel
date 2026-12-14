@@ -10,7 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 )
 
@@ -52,7 +52,7 @@ func (h *Handler) NodeImportTemplate(c *gin.Context) {
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "按模板填写的 CSV 文件"
-// @Success 200 {object} response.Body "操作成功（data 为导入统计）"
+// @Success 200 {object} response.Response "操作成功（data 为导入统计）"
 // @Router /upstream/nodes/import [post]
 func (h *Handler) NodeImport(c *gin.Context) {
 	fh, err := c.FormFile(`file`)
@@ -76,5 +76,5 @@ func (h *Handler) NodeImport(c *gin.Context) {
 		response.BadRequest(c, "导入失败: "+err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

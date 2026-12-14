@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 	"cnb.cool/liumou178/GoPanel/internal/service/sshmanager"
 )
@@ -21,7 +21,7 @@ import (
 // @Description 返回全局 PasswordAuthentication 对应的登录方式（password / key-only），以及当前 root 档位是否与其冲突
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/login-mode [get]
 func (h *Handler) LoginMode(c *gin.Context) {
 	info, err := sshs.SSHLoginMode()
@@ -29,7 +29,7 @@ func (h *Handler) LoginMode(c *gin.Context) {
 		response.ServerError(c, "读取全局登录方式失败: "+sshError(err))
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // SetLoginMode 设置全局 SSH 登录方式。
@@ -40,7 +40,7 @@ func (h *Handler) LoginMode(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body sshdata.LoginModeRequest true "登录方式"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/login-mode [post]
 func (h *Handler) SetLoginMode(c *gin.Context) {
 	var req sshdata.LoginModeRequest
@@ -63,7 +63,7 @@ func (h *Handler) SetLoginMode(c *gin.Context) {
 		response.ServerError(c, "设置全局登录方式失败: "+sshError(err))
 		return
 	}
-	response.OK(c, sshdata.LoginModeResult{
+	response.Success(c, "操作成功", sshdata.LoginModeResult{
 		Backup:       backup,
 		Value:        mode,
 		Label:        mode.Label(),
@@ -80,7 +80,7 @@ func (h *Handler) SetLoginMode(c *gin.Context) {
 // @Description 返回 PermitRootLogin / PasswordAuthentication / PubkeyAuthentication 当前取值，并按全局登录方式标记不可选的 root 档位
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/root-login [get]
 func (h *Handler) RootLogin(c *gin.Context) {
 	info, err := sshs.SSHRootLogin()
@@ -88,7 +88,7 @@ func (h *Handler) RootLogin(c *gin.Context) {
 		response.ServerError(c, "读取 root 登录配置失败: "+sshError(err))
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // SetRootLogin 设置 root 登录权限。
@@ -97,7 +97,7 @@ func (h *Handler) RootLogin(c *gin.Context) {
 // @Description 设置 PermitRootLogin（禁止 / 仅密钥 / 允许）；写入前自动备份 sshd_config
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/root-login [post]
 func (h *Handler) SetRootLogin(c *gin.Context) {
 	var req sshdata.RootLoginRequest
@@ -120,7 +120,7 @@ func (h *Handler) SetRootLogin(c *gin.Context) {
 		response.ServerError(c, "设置 root 登录权限失败: "+sshError(err))
 		return
 	}
-	response.OK(c, sshdata.RootLoginResult{
+	response.Success(c, "操作成功", sshdata.RootLoginResult{
 		Backup: backup,
 		Value:  value,
 		Label:  value.Label(),
@@ -134,7 +134,7 @@ func (h *Handler) SetRootLogin(c *gin.Context) {
 // @Description 返回 AllowUsers / DenyUsers 当前配置
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/whitelist [get]
 func (h *Handler) Whitelist(c *gin.Context) {
 	wl, err := sshs.SSHWhitelist()
@@ -142,7 +142,7 @@ func (h *Handler) Whitelist(c *gin.Context) {
 		response.ServerError(c, "读取登录白名单失败: "+sshError(err))
 		return
 	}
-	response.OK(c, wl)
+	response.Success(c, "操作成功", wl)
 }
 
 // SetWhitelist 设置登录白名单。
@@ -151,7 +151,7 @@ func (h *Handler) Whitelist(c *gin.Context) {
 // @Description 设置 AllowUsers / DenyUsers；支持 user@来源（IP、CIDR、主机名或 *）
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/whitelist [post]
 func (h *Handler) SetWhitelist(c *gin.Context) {
 	var req sshdata.WhitelistRequest
@@ -177,7 +177,7 @@ func (h *Handler) SetWhitelist(c *gin.Context) {
 		response.ServerError(c, "设置登录白名单失败: "+sshError(err))
 		return
 	}
-	response.OK(c, sshdata.WhitelistResult{Backup: backup, Mode: mode})
+	response.Success(c, "操作成功", sshdata.WhitelistResult{Backup: backup, Mode: mode})
 }
 
 // LoginLog 查询 SSH 登录日志。
@@ -189,7 +189,7 @@ func (h *Handler) SetWhitelist(c *gin.Context) {
 // @Param keyword query string false "账号或 IP 关键字"
 // @Param result query string false "登录结果 success/failed"
 // @Param days query int false "查询天数，默认 7"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/login-log [get]
 func (h *Handler) LoginLog(c *gin.Context) {
 	q := &sshdata.LoginQuery{
@@ -207,7 +207,7 @@ func (h *Handler) LoginLog(c *gin.Context) {
 		response.ServerError(c, sshError(err))
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // atoi 解析查询参数为 int（非法输入回退 0）。

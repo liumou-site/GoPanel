@@ -4,7 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // PlatformList 平台列表。
@@ -13,7 +13,7 @@ import (
 // @Description 返回内置与自定义平台（含账户数、模型清单与同步时间）
 // @Tags aiasset
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/platforms [get]
 func (h *Handler) PlatformList(c *gin.Context) {
 	views, err := h.svc.ListPlatforms()
@@ -21,7 +21,7 @@ func (h *Handler) PlatformList(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, views)
+	response.Success(c, "操作成功", views)
 }
 
 // PlatformSave 新增或编辑平台。
@@ -32,7 +32,7 @@ func (h *Handler) PlatformList(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body aiassetdata.SavePlatformRequest true "平台信息"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/platforms [post]
 func (h *Handler) PlatformSave(c *gin.Context) {
 	req := &aiassetdata.SavePlatformRequest{}
@@ -44,7 +44,7 @@ func (h *Handler) PlatformSave(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // PlatformDelete 删除平台。
@@ -54,14 +54,14 @@ func (h *Handler) PlatformSave(c *gin.Context) {
 // @Tags aiasset
 // @Produce json
 // @Param uuid path string true "平台 UUID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/platforms/{uuid} [delete]
 func (h *Handler) PlatformDelete(c *gin.Context) {
 	if err := h.svc.DeletePlatform(c.Param(`uuid`)); err != nil {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // PlatformProbeModels 实时拉取官方模型清单（只读，不落库）。
@@ -73,7 +73,7 @@ func (h *Handler) PlatformDelete(c *gin.Context) {
 // @Produce json
 // @Param uuid path string true "平台 UUID"
 // @Param body body aiassetdata.ProbeModelsRequest false "密钥或账户 UUID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/platforms/{uuid}/models [post]
 func (h *Handler) PlatformProbeModels(c *gin.Context) {
 	req := &aiassetdata.ProbeModelsRequest{}
@@ -85,7 +85,7 @@ func (h *Handler) PlatformProbeModels(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, models)
+	response.Success(c, "操作成功", models)
 }
 
 // SyncModelsRequest 同步模型清单时需要一个已配置密钥的账户。
@@ -102,7 +102,7 @@ type SyncModelsRequest struct {
 // @Produce json
 // @Param uuid path string true "平台 UUID"
 // @Param body body SyncModelsRequest true "账户 UUID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/platforms/{uuid}/sync-models [post]
 func (h *Handler) PlatformSyncModels(c *gin.Context) {
 	req := &SyncModelsRequest{}
@@ -114,5 +114,5 @@ func (h *Handler) PlatformSyncModels(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, models)
+	response.Success(c, "操作成功", models)
 }

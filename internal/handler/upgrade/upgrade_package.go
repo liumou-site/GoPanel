@@ -12,7 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 	"cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 )
@@ -38,8 +38,8 @@ func safeEntryLoginURL() string {
 // @Param file formData file true "升级包文件（.tar.gz 压缩包）"
 // @Param checksum formData string false "预期 SHA256 摘要文本（整份 SHA256SUMS，或「摘要 + 文件名」一行）"
 // @Param checksum_file formData file false "SHA256SUMS 文件（与 checksum 等价，二选一）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "未选择文件 / 部署方式不支持 / 校验失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "未选择文件 / 部署方式不支持 / 校验失败"
 // @Router /upgrade/upload [post]
 func (h *Handler) Upload(c *gin.Context) {
 	fileHeader, err := c.FormFile(`file`)
@@ -65,7 +65,7 @@ func (h *Handler) Upload(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, upgradedata.UploadResponse{
+	response.Success(c, "操作成功", upgradedata.UploadResponse{
 		Path:     result.Path,
 		Size:     result.Size,
 		SHA256:   result.SHA256,
@@ -107,10 +107,10 @@ const maxChecksumFileSize = 64 << 10
 // @Description 返回程序版本、构建时间、发行包等构建期信息
 // @Tags upgrade
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /upgrade/about [get]
 func (h *Handler) About(c *gin.Context) {
-	response.OK(c, h.svc.About())
+	response.Success(c, "操作成功", h.svc.About())
 }
 
 // Restart 重启面板使下载的升级包生效。
@@ -119,7 +119,7 @@ func (h *Handler) About(c *gin.Context) {
 // @Description 重启面板服务以应用更新
 // @Tags upgrade
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /upgrade/restart [post]
 func (h *Handler) Restart(c *gin.Context) {
 	if !h.svc.HasPending() {
@@ -131,7 +131,7 @@ func (h *Handler) Restart(c *gin.Context) {
 		time.Sleep(1200 * time.Millisecond)
 		_ = upgrade.RestartProcess()
 	}()
-	response.OK(c, upgradedata.RestartResponse{
+	response.Success(c, "操作成功", upgradedata.RestartResponse{
 		Restart:  true,
 		Message:  "面板即将重启，重启后自动完成程序替换（页面数据可能短暂不可用）",
 		LoginURL: safeEntryLoginURL(),
@@ -146,8 +146,8 @@ func (h *Handler) Restart(c *gin.Context) {
 // @Tags upgrade
 // @Produce json
 // @Param confirm query string true "二次确认信息，必须为「重启」"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "确认信息不符或当前平台不支持自重启"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "确认信息不符或当前平台不支持自重启"
 // @Router /upgrade/service_restart [post]
 func (h *Handler) ServiceRestart(c *gin.Context) {
 	if strings.Compare(strings.TrimSpace(c.Query("confirm")), `重启`) != 0 {
@@ -163,7 +163,7 @@ func (h *Handler) ServiceRestart(c *gin.Context) {
 		time.Sleep(1200 * time.Millisecond)
 		_ = upgrade.RestartProcess()
 	}()
-	response.OK(c, upgradedata.RestartResponse{
+	response.Success(c, "操作成功", upgradedata.RestartResponse{
 		Restart:  true,
 		Message:  "面板即将重启，期间页面数据可能短暂不可用",
 		LoginURL: safeEntryLoginURL(),

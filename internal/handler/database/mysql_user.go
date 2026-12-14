@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // MysqlUsers MySQL 账号列表。
@@ -16,7 +16,7 @@ import (
 // @Tags database-mysql
 // @Produce json
 // @Param database query string true "实例名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/users [get]
 func (h *Handler) MysqlUsers(c *gin.Context) {
 	rows, err := h.svc.ListMysqlUsers(c.Query("instance_uuid"))
@@ -24,7 +24,7 @@ func (h *Handler) MysqlUsers(c *gin.Context) {
 		response.ServerError(c, "查询账号失败："+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // MysqlUserCreate 创建 MySQL 账号。
@@ -35,7 +35,7 @@ func (h *Handler) MysqlUsers(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MysqlUserCreate true "建账号请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/user [post]
 func (h *Handler) MysqlUserCreate(c *gin.Context) {
 	var req database.MysqlUserCreate
@@ -48,7 +48,7 @@ func (h *Handler) MysqlUserCreate(c *gin.Context) {
 		response.ServerError(c, "创建账号失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MysqlUserUpdate 更新 MySQL 账号。
@@ -59,7 +59,7 @@ func (h *Handler) MysqlUserCreate(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MysqlUserUpdate true "更新请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/user/update [post]
 func (h *Handler) MysqlUserUpdate(c *gin.Context) {
 	var req database.MysqlUserUpdate
@@ -72,7 +72,7 @@ func (h *Handler) MysqlUserUpdate(c *gin.Context) {
 		response.ServerError(c, "更新账号失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MysqlUserPassword 修改 MySQL 账号密码。
@@ -83,7 +83,7 @@ func (h *Handler) MysqlUserUpdate(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MysqlUserPassword true "改密请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/user/password [post]
 func (h *Handler) MysqlUserPassword(c *gin.Context) {
 	var req database.MysqlUserPassword
@@ -96,7 +96,7 @@ func (h *Handler) MysqlUserPassword(c *gin.Context) {
 		response.ServerError(c, "修改密码失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MysqlUserDelete 删除 MySQL 账号。
@@ -107,7 +107,7 @@ func (h *Handler) MysqlUserPassword(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MysqlUserDelete true "删账号请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/user/delete [post]
 func (h *Handler) MysqlUserDelete(c *gin.Context) {
 	var req database.MysqlUserDelete
@@ -120,7 +120,7 @@ func (h *Handler) MysqlUserDelete(c *gin.Context) {
 		response.ServerError(c, "删除账号失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MysqlGrant 授权 MySQL 账号。
@@ -131,7 +131,7 @@ func (h *Handler) MysqlUserDelete(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MysqlGrantCreate true "授权请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/grant [post]
 func (h *Handler) MysqlGrant(c *gin.Context) {
 	var req database.MysqlGrantCreate
@@ -144,7 +144,7 @@ func (h *Handler) MysqlGrant(c *gin.Context) {
 		response.ServerError(c, "授权失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MysqlGrantDelete 回收 MySQL 授权。
@@ -155,7 +155,7 @@ func (h *Handler) MysqlGrant(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MysqlGrantDelete true "回收请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/grant/delete [post]
 func (h *Handler) MysqlGrantDelete(c *gin.Context) {
 	var req database.MysqlGrantDelete
@@ -168,5 +168,5 @@ func (h *Handler) MysqlGrantDelete(c *gin.Context) {
 		response.ServerError(c, "回收授权失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

@@ -8,7 +8,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Metrics 查询节点历史性能指标（按区间分桶聚合）。
@@ -19,9 +19,9 @@ import (
 // @Produce json
 // @Param id path string true "节点UUID"
 // @Param range query string false "时间区间：1h / 6h / 24h / 7d（缺省 1h）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "区间非法"
-// @Failure 404 {object} response.Body "节点不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "区间非法"
+// @Failure 404 {object} response.Response "节点不存在"
 // @Router /hostnode/{id}/metrics [get]
 func (h *Handler) Metrics(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -41,5 +41,5 @@ func (h *Handler) Metrics(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, series)
+	response.Success(c, "操作成功", series)
 }

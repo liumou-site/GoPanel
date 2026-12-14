@@ -11,7 +11,7 @@ import (
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Monitor 数据库实例监控。
@@ -20,7 +20,7 @@ import (
 // @Description 按实例返回运行指标；不区分本机容器/宿主机/远程，指标随实际数据库类型变化
 // @Tags database
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/monitor [get]
 func (h *Handler) Monitor(c *gin.Context) {
 	rows, err := h.svc.MonitorInstances(c.Request.Context())
@@ -35,5 +35,5 @@ func (h *Handler) Monitor(c *gin.Context) {
 	logger.Debug(`数据库监控采集完成`,
 		zap.Int(`count`, len(rows)),
 		zap.String(`request_id`, requestid.FromContext(c)))
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }

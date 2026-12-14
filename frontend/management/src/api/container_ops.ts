@@ -63,7 +63,7 @@ export function renameDockerContainer(id: string, name: string) {
   });
 }
 
-/** 提交容器为镜像（等效 docker commit，大容器耗时较长） */
+/** 提交容器为镜像（后台任务：大容器耗时可达分钟级，返回 task_id 供进度跟踪） */
 export function commitDockerContainer(data: {
   id: string;
   repo: string;
@@ -71,11 +71,11 @@ export function commitDockerContainer(data: {
   author?: string;
   comment?: string;
 }) {
-  return request<{ image_id: string }>({
+  return request<{ task_id: string }>({
     url: "/manager/container/container_commit",
     method: "POST",
     data,
-    timeout: 320000,
+    timeout: 0,
   });
 }
 

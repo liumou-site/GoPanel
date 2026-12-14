@@ -6,12 +6,13 @@ package container
 // 读本地文件，只有点“同步索引”时才访问镜像站。
 
 import (
+	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
 	"context"
 	"strconv"
 	"strings"
 	"time"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	lxcapi "cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 	"github.com/gin-gonic/gin"
@@ -35,7 +36,7 @@ type lxcIndexResponse struct {
 // @Param variant query string false "变体精确过滤"
 // @Param page query int false "页码，默认 1"
 // @Param page_size query int false "每页条数，默认 20，最大 200"
-// @Success 200 {object} response.Body "索引分页结果"
+// @Success 200 {object} response.Response "索引分页结果"
 // @Router /manager/container/lxc_image_index [get]
 func (h *Handler) LxcImageIndex(c *gin.Context) {
 	if !requireLXCImages(c) {
@@ -59,7 +60,7 @@ func (h *Handler) LxcImageIndex(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, lxcIndexResponse{Page: page, Facets: facets})
+	response.Success(c, "操作成功", lxcIndexResponse{Page: page, Facets: facets})
 }
 
 // lxcIndexSyncRequest 同步索引请求体。
@@ -75,7 +76,7 @@ type lxcIndexSyncRequest struct {
 // @Accept json
 // @Produce json
 // @Param body body lxcIndexSyncRequest false "镜像站（留空用当前设置）"
-// @Success 200 {object} response.Body "同步结果"
+// @Success 200 {object} response.Response "同步结果"
 // @Router /manager/container/lxc_image_index_sync [post]
 func (h *Handler) LxcImageIndexSync(c *gin.Context) {
 	if !requireLXCImages(c) {
@@ -95,11 +96,7 @@ func (h *Handler) LxcImageIndexSync(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{
-		"mirror":     snap.Mirror,
-		"fetched_at": snap.FetchedAt,
-		"count":      snap.Count,
-	})
+	response.Success(c, "操作成功", containermodel.LXCIndexSyncResponse{Mirror: snap.Mirror, FetchedAt: snap.FetchedAt, Count: snap.Count})
 }
 
 // atoiDefault 解析整型查询参数，非法值用默认值兜底。

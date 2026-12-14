@@ -18,7 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 )
 
@@ -76,10 +76,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回已保存配置、是否已应用、当前生效 nameserver 与路径提示
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/dns [get]
 func (h *Handler) DnsState(c *gin.Context) {
-	response.OK(c, settingssvc.DnsState())
+	response.Success(c, "操作成功", settingssvc.DnsState())
 }
 
 // DnsSaveAndApply 保存自定义 DNS 配置并立即应用到系统。
@@ -89,7 +89,7 @@ func (h *Handler) DnsState(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body settingsdata.SaveRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/dns [post]
 func (h *Handler) DnsSaveAndApply(c *gin.Context) {
 	req := &settingsdata.SaveRequest{}
@@ -103,7 +103,7 @@ func (h *Handler) DnsSaveAndApply(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, state)
+	response.Success(c, "操作成功", state)
 }
 
 // DnsRevert 恢复系统默认 DNS（还原 resolv.conf 并关闭自定义）。
@@ -112,7 +112,7 @@ func (h *Handler) DnsSaveAndApply(c *gin.Context) {
 // @Description 移除自定义 DNS 块、还原被注释的原 nameserver，并将配置置为关闭
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/dns/revert [post]
 func (h *Handler) DnsRevert(c *gin.Context) {
 	state, err := settingssvc.DnsRevert()
@@ -120,7 +120,7 @@ func (h *Handler) DnsRevert(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, state)
+	response.Success(c, "操作成功", state)
 }
 
 // DnsTest 连通性检测：对给定服务器执行真实 DNS 查询。
@@ -130,7 +130,7 @@ func (h *Handler) DnsRevert(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body settingsdata.TestRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/dns/test [post]
 func (h *Handler) DnsTest(c *gin.Context) {
 	req := &settingsdata.TestRequest{}
@@ -144,5 +144,5 @@ func (h *Handler) DnsTest(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

@@ -9,6 +9,7 @@
 package services
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"strings"
 
@@ -17,7 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
 )
 
@@ -45,10 +46,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回执行环境信息与清单内全部服务状态（原生与容器统一探测：安装/运行/自启/版本/配置）；容器生命周期由容器管理负责
 // @Tags services
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/services [get]
 func (h *Handler) Index(c *gin.Context) {
-	response.OK(c, servicemgr.Svc.Snapshot())
+	response.Success(c, "操作成功", servicemgr.Svc.Snapshot())
 }
 
 // Show 单服务状态查询（容器感知口径）。
@@ -58,7 +59,7 @@ func (h *Handler) Index(c *gin.Context) {
 // @Tags services
 // @Produce json
 // @Param name path string true "服务名（nginx / openresty / caddy / fail2ban）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/services/{name} [get]
 func (h *Handler) Show(c *gin.Context) {
 	st := servicemgr.Svc.Status(c.Param(`name`))
@@ -66,7 +67,7 @@ func (h *Handler) Show(c *gin.Context) {
 		response.NotFound(c, serviceError(servicemgr.ErrNotFound))
 		return
 	}
-	response.OK(c, st)
+	response.Success(c, "操作成功", st)
 }
 
 // Install 创建宿主机服务在线安装任务（glpm 探测包管理器，安装输出经任务日志实时回传）。
@@ -77,9 +78,9 @@ func (h *Handler) Show(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body servicemgr.InstallRequest true "安装参数（服务名）"
-// @Success 200 {object} response.Body "操作成功（返回 task_id）"
-// @Failure 400 {object} response.Body "服务不支持在线安装 / 已安装 / 参数错误"
-// @Failure 409 {object} response.Body "环境不满足（非 root）"
+// @Success 200 {object} response.Response "操作成功（返回 task_id）"
+// @Failure 400 {object} response.Response "服务不支持在线安装 / 已安装 / 参数错误"
+// @Failure 409 {object} response.Response "环境不满足（非 root）"
 // @Router /manager/services/install [post]
 func (h *Handler) Install(c *gin.Context) {
 	var req servicemgrdata.InstallRequest
@@ -91,7 +92,7 @@ func (h *Handler) Install(c *gin.Context) {
 	taskID, err := servicemgr.Svc.InstallTask(strings.TrimSpace(req.Name))
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": taskID})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 	case errors.Is(err, servicemgr.ErrNotFound),
 		errors.Is(err, servicemgr.ErrInvalidInput):
 		response.BadRequest(c, serviceError(err))
@@ -110,9 +111,9 @@ func (h *Handler) Install(c *gin.Context) {
 // @Tags services
 // @Produce json
 // @Param name path string true "服务名（固定 fail2ban）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "仅支持 fail2ban"
-// @Failure 404 {object} response.Body "Fail2ban 未安装"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "仅支持 fail2ban"
+// @Failure 404 {object} response.Response "Fail2ban 未安装"
 // @Router /manager/services/{name}/jails [get]
 func (h *Handler) Fail2banJails(c *gin.Context) {
 	if strings.Compare(c.Param(`name`), `fail2ban`) != 0 {
@@ -122,7 +123,7 @@ func (h *Handler) Fail2banJails(c *gin.Context) {
 	overview, err := servicemgr.Svc.Fail2banOverview()
 	switch {
 	case err == nil:
-		response.OK(c, overview)
+		response.Success(c, "操作成功", overview)
 	case errors.Is(err, servicemgr.ErrNotFound):
 		response.NotFound(c, serviceError(err))
 	default:
@@ -139,7 +140,7 @@ func (h *Handler) Fail2banJails(c *gin.Context) {
 // @Param name query string true "服务名（nginx / openresty / caddy）"
 // @Param path query string true "配置文件逻辑路径"
 // @Param container query string false "选中的容器 ID（多实例手动选择）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/services/{name}/config [get]
 func (h *Handler) Config(c *gin.Context) {
 	name := c.Param(`name`)
@@ -157,7 +158,7 @@ func (h *Handler) Config(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, out)
+	response.Success(c, "操作成功", out)
 }
 
 // Action 对指定服务执行生命周期操作。
@@ -168,7 +169,7 @@ func (h *Handler) Config(c *gin.Context) {
 // @Produce json
 // @Param name path string true "服务名（nginx / caddy）"
 // @Param action path string true "操作（start/stop/restart/reload/enable/disable）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/services/{name}/{action} [post]
 func (h *Handler) Action(c *gin.Context) {
 	name := c.Param(`name`)
@@ -187,7 +188,7 @@ func (h *Handler) Action(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, servicemgrdata.ActionResult{Name: name, Action: action, Status: servicemgr.Svc.Status(name)})
+	response.Success(c, "操作成功", servicemgrdata.ActionResult{Name: name, Action: action, Status: servicemgr.Svc.Status(name)})
 }
 
 // serviceError 把 service 层错误翻译为友好的中文提示。

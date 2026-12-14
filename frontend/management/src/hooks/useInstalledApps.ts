@@ -55,7 +55,7 @@ export function useInstalledApps(refreshKey: number) {
           sort: toInstalledSortParam(f.sort) || undefined,
         });
         if (current !== seq.current) return;
-        setRows(res.list || []);
+        setRows(res.items || []);
         setTotal(res.total || 0);
       } catch (err) {
         if (current !== seq.current) return;

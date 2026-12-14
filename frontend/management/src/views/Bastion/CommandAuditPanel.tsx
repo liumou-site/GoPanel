@@ -29,7 +29,7 @@ export default function CommandAuditPanel() {
           keyword: kw,
           blocked: bl,
         });
-        setRows(res.list || []);
+        setRows(res.items || []);
         setTotal(res.total || 0);
       } catch (err) {
         message.error(reportError(err, "加载命令审计失败"));

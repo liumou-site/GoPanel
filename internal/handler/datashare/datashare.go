@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	sharedata "cnb.cool/liumou178/GoPanel/internal/model/datashare"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/datashare"
 )
 
@@ -31,10 +31,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回是否参与数据共享、上报地址、本机安装 ID 与最近上报结果
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/datashare [get]
 func (h *Handler) Status(c *gin.Context) {
-	response.OK(c, datashare.Svc.Status())
+	response.Success(c, "操作成功", datashare.Svc.Status())
 }
 
 // Save 保存数据共享设置。
@@ -45,8 +45,8 @@ func (h *Handler) Status(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body sharedata.SaveRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误 / 地址非法"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误 / 地址非法"
 // @Router /manager/settings/datashare [post]
 func (h *Handler) Save(c *gin.Context) {
 	req := &sharedata.SaveRequest{}
@@ -62,14 +62,14 @@ func (h *Handler) Save(c *gin.Context) {
 	}
 	reporter := datashare.Svc
 	if reporter == nil {
-		response.OK(c, cfg)
+		response.Success(c, "操作成功", cfg)
 		return
 	}
 	// 关闭 → 上报循环下一轮自行退出；开启 → 立刻重启循环（Start 幂等）
 	if cfg.Share {
 		reporter.EnsureStarted()
 	}
-	response.OK(c, reporter.Status())
+	response.Success(c, "操作成功", reporter.Status())
 }
 
 // ReportNow 立即上报一次（设置页「立即上报」按钮，便于当场验证地址是否可用）。
@@ -78,8 +78,8 @@ func (h *Handler) Save(c *gin.Context) {
 // @Description 立刻向统计端上报一次（用于验证地址与连通性）；未开启数据共享时直接返回失败
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "上报失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "上报失败"
 // @Router /manager/settings/datashare/report [post]
 func (h *Handler) ReportNow(c *gin.Context) {
 	reporter := datashare.Svc
@@ -95,5 +95,5 @@ func (h *Handler) ReportNow(c *gin.Context) {
 		response.BadRequest(c, `上报失败：`+reporter.Status().LastError)
 		return
 	}
-	response.OK(c, reporter.Status())
+	response.Success(c, "操作成功", reporter.Status())
 }

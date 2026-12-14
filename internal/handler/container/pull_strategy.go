@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
 
@@ -18,10 +18,10 @@ import (
 // @Description 返回面板拉取镜像时的多站策略：parallel（并行竞速，默认）/ serial（串行兜底）
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/pull_strategy [get]
 func (h *Handler) PullStrategyGet(c *gin.Context) {
-	response.OK(c, containersettings.PullStrategyGet())
+	response.Success(c, "操作成功", containersettings.PullStrategyGet())
 }
 
 // PullStrategySave 保存拉取策略。
@@ -32,8 +32,8 @@ func (h *Handler) PullStrategyGet(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body settingsdata.SavePullStrategyRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "策略取值不合法"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "策略取值不合法"
 // @Router /manager/container/pull_strategy [post]
 func (h *Handler) PullStrategySave(c *gin.Context) {
 	req := &settingsdata.SavePullStrategyRequest{}
@@ -47,5 +47,5 @@ func (h *Handler) PullStrategySave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, cfg)
+	response.Success(c, "操作成功", cfg)
 }

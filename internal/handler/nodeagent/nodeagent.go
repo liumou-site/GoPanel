@@ -17,7 +17,7 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	nodeagentsvc "cnb.cool/liumou178/GoPanel/internal/service/nodeagent"
 )
 
@@ -56,10 +56,10 @@ func (h *Handler) RegisterSelf(g *gin.RouterGroup) {
 // @Tags agent
 // @Produce json
 // @Param X-Node-Token header string true "节点接入令牌"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /agent/status [get]
 func (h *Handler) Status(c *gin.Context) {
-	response.OK(c, h.svc.Status())
+	response.Success(c, "操作成功", h.svc.Status())
 }
 
 // Hello 握手：返回节点身份与协议版本。
@@ -69,10 +69,10 @@ func (h *Handler) Status(c *gin.Context) {
 // @Tags agent
 // @Produce json
 // @Param X-Node-Token header string true "节点接入令牌"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /agent/hello [get]
 func (h *Handler) Hello(c *gin.Context) {
-	response.OK(c, h.svc.Hello())
+	response.Success(c, "操作成功", h.svc.Hello())
 }
 
 // Metrics 节点实时性能指标（主节点采样数据源）。
@@ -82,10 +82,10 @@ func (h *Handler) Hello(c *gin.Context) {
 // @Tags agent
 // @Produce json
 // @Param X-Node-Token header string true "节点接入令牌"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /agent/metrics [get]
 func (h *Handler) Metrics(c *gin.Context) {
-	response.OK(c, h.svc.Metrics())
+	response.Success(c, "操作成功", h.svc.Metrics())
 }
 
 // UpgradeStatus 节点升级状态（主节点「检查更新」的数据源）。
@@ -95,10 +95,10 @@ func (h *Handler) Metrics(c *gin.Context) {
 // @Tags agent
 // @Produce json
 // @Param X-Node-Token header string true "节点接入令牌"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /agent/upgrade [get]
 func (h *Handler) UpgradeStatus(c *gin.Context) {
-	response.OK(c, h.svc.UpgradeStatus())
+	response.Success(c, "操作成功", h.svc.UpgradeStatus())
 }
 
 // Upgrade 受理主节点下发的升级指令（后台下载，可选自动重启）。
@@ -110,7 +110,7 @@ func (h *Handler) UpgradeStatus(c *gin.Context) {
 // @Produce json
 // @Param X-Node-Token header string true "节点接入令牌"
 // @Param body body nodeagentdata.UpgradeRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /agent/upgrade [post]
 func (h *Handler) Upgrade(c *gin.Context) {
 	in := nodeagentdata.UpgradeRequest{}
@@ -120,7 +120,7 @@ func (h *Handler) Upgrade(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	response.OK(c, h.svc.StartUpgrade(in.Restart))
+	response.Success(c, "操作成功", h.svc.StartUpgrade(in.Restart))
 }
 
 // Self 查询本机接入状态。
@@ -132,7 +132,7 @@ func (h *Handler) Upgrade(c *gin.Context) {
 // @Description 返回本机主机名、版本、申请状态与「是否已领取 API Key」
 // @Tags nodeagent
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /nodeagent/self [get]
 func (h *Handler) Self(c *gin.Context) {
 	if _, err := h.svc.RefreshApply(); err != nil {
@@ -144,7 +144,7 @@ func (h *Handler) Self(c *gin.Context) {
 		response.ServerError(c, "查询本机接入状态失败")
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // SetSelf 保存主节点地址并发起接入申请。
@@ -159,7 +159,7 @@ func (h *Handler) Self(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body nodeagentdata.JoinInput true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /nodeagent/self [put]
 func (h *Handler) SetSelf(c *gin.Context) {
 	in := nodeagentdata.JoinInput{}
@@ -186,7 +186,7 @@ func (h *Handler) SetSelf(c *gin.Context) {
 	} else {
 		*result = *applied
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Refresh 主动轮询审批结果（同意后领取 API Key）。
@@ -195,7 +195,7 @@ func (h *Handler) SetSelf(c *gin.Context) {
 // @Description 向主节点查询最近一次申请的审批结果；通过时保存专属 API Key
 // @Tags nodeagent
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /nodeagent/self/refresh [post]
 func (h *Handler) Refresh(c *gin.Context) {
 	state, err := h.svc.RefreshApply()
@@ -208,7 +208,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 		response.BadRequest(c, "本机尚未提交过接入申请")
 		return
 	}
-	response.OK(c, state)
+	response.Success(c, "操作成功", state)
 }
 
 // ClearSelf 清除本机接入信息（本机不再接受任何主节点管理）。
@@ -217,7 +217,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 // @Description 清除主节点地址与接入令牌，本机立即停止响应 /api/agent/* 请求
 // @Tags nodeagent
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /nodeagent/self [delete]
 func (h *Handler) ClearSelf(c *gin.Context) {
 	if err := h.svc.Leave(); err != nil {
@@ -225,5 +225,5 @@ func (h *Handler) ClearSelf(c *gin.Context) {
 		response.ServerError(c, "解除本机接入失败")
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

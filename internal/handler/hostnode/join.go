@@ -18,7 +18,7 @@ import (
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 )
 
@@ -36,7 +36,7 @@ func (h *Handler) RegisterJoin(g *gin.RouterGroup) {
 // @Accept json
 // @Produce json
 // @Param body body hostnodedata.ApplyInput true "申请信息"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /agent/apply [post]
 func (h *Handler) ApplyNode(c *gin.Context) {
 	in := &hostnodedata.ApplyInput{}
@@ -48,10 +48,10 @@ func (h *Handler) ApplyNode(c *gin.Context) {
 	result, err := h.svc.Apply(in)
 	switch {
 	case err == nil:
-		response.OK(c, result)
+		response.Success(c, "操作成功", result)
 	case errors.Is(err, hostnodesvc.ErrChildNode):
 		// 本机已是别人的子节点：明确告知申请方「这里不能再挂节点」
-		response.Error(c, 403, err.Error())
+		response.ErrorResponse(c, 403, err.Error())
 	case errors.Is(err, berrors.ErrInvalidInput):
 		response.BadRequest(c, "申请标识与申请凭据不能为空")
 	default:
@@ -71,16 +71,16 @@ func (h *Handler) ApplyNode(c *gin.Context) {
 // @Produce json
 // @Param id path string true "申请ID"
 // @Param X-Apply-Secret header string true "申请凭据"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /agent/apply/{id} [get]
 func (h *Handler) ApplyState(c *gin.Context) {
 	applySecret := strings.TrimSpace(c.GetHeader(nodeagentdata.HeaderApplySecret))
 	view, err := h.svc.ApplyState(c.Param(`id`), applySecret)
 	switch {
 	case err == nil:
-		response.OK(c, view)
+		response.Success(c, "操作成功", view)
 	case errors.Is(err, berrors.ErrUnauthorized):
-		response.Error(c, 401, `申请凭据无效`)
+		response.ErrorResponse(c, 401, `申请凭据无效`)
 	case errors.Is(err, berrors.ErrNotFound):
 		response.NotFound(c, `接入申请不存在`)
 	case errors.Is(err, berrors.ErrInvalidInput):

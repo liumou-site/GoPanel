@@ -98,7 +98,7 @@ export function useFirewallRules({ backend, disabled }: Options) {
         });
         setAllRows([]);
         setFailedNodes(0);
-        setRows(res.list || []);
+        setRows(res.items || []);
         setTotal(res.total || 0);
         setDockerFiltered(res.docker_filtered || 0);
         return res.total || 0;

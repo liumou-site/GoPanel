@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
 )
 
@@ -18,9 +18,9 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body dnsaccount.TestInput true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 404 {object} response.Body "账号不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 404 {object} response.Response "账号不存在"
 // @Router /dnsaccount/test [post]
 func (h *Handler) Test(c *gin.Context) {
 	in := &dnsaccount.TestInput{}
@@ -42,5 +42,5 @@ func (h *Handler) Test(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }

@@ -11,7 +11,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
@@ -27,7 +27,7 @@ import (
 // @Param id path int true "安装ID"
 // @Param operator query string false "操作人（用于安装记录/任务审计）"
 // @Param version query string false "目标版本 tag（建议传预览返回的 target_tag；空=平台最新 tag）"
-// @Success 200 {object} response.Body{data=storesvc.StoreUpgradeResult} "操作成功"
+// @Success 200 {object} response.Response{data=storesvc.StoreUpgradeResult} "操作成功"
 // @Router /store/installed/{id}/upgrade [post]
 func (h *Handler) InstalledUpgrade(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -42,11 +42,11 @@ func (h *Handler) InstalledUpgrade(c *gin.Context) {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "安装记录不存在")
 		default:
-			response.Error(c, 500, err.Error())
+			response.ErrorResponse(c, 500, err.Error())
 		}
 		return
 	}
-	response.OK(c, storesvc.StoreUpgradeResult{TaskID: taskID})
+	response.Success(c, "操作成功", storesvc.StoreUpgradeResult{TaskID: taskID})
 }
 
 // InstalledUpgradePreview 一键更新预览。
@@ -59,7 +59,7 @@ func (h *Handler) InstalledUpgrade(c *gin.Context) {
 // @Tags store
 // @Produce json
 // @Param id path int true "安装ID"
-// @Success 200 {object} response.Body{data=store.UpgradePreview} "操作成功"
+// @Success 200 {object} response.Response{data=store.UpgradePreview} "操作成功"
 // @Router /store/installed/{id}/upgrade/preview [get]
 func (h *Handler) InstalledUpgradePreview(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -74,9 +74,9 @@ func (h *Handler) InstalledUpgradePreview(c *gin.Context) {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "安装记录不存在")
 		default:
-			response.Error(c, 500, err.Error())
+			response.ErrorResponse(c, 500, err.Error())
 		}
 		return
 	}
-	response.OK(c, preview)
+	response.Success(c, "操作成功", preview)
 }

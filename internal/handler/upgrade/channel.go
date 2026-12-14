@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 )
 
@@ -16,11 +16,11 @@ import (
 // @Description 返回当前更新检测使用的通道：stable（稳定版，只检测正式发布版本）/ dev（开发版，包含预发布版本）
 // @Tags upgrade
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /upgrade/channel [get]
 func (h *Handler) Channel(c *gin.Context) {
 	channel := h.svc.Channel()
-	response.OK(c, upgradedata.ChannelResponse{
+	response.Success(c, "操作成功", upgradedata.ChannelResponse{
 		Channel: channel,
 		Label:   upgrade.ChannelLabel(channel),
 	})
@@ -34,8 +34,8 @@ func (h *Handler) Channel(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body object true "通道参数（channel: stable / dev）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误 / 通道无效"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误 / 通道无效"
 // @Router /upgrade/channel [post]
 func (h *Handler) SetChannel(c *gin.Context) {
 	var req struct {
@@ -51,7 +51,7 @@ func (h *Handler) SetChannel(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, upgradedata.ChannelResponse{
+	response.Success(c, "操作成功", upgradedata.ChannelResponse{
 		Channel: channel,
 		Label:   upgrade.ChannelLabel(channel),
 	})

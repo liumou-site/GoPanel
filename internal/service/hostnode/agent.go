@@ -38,7 +38,7 @@ const agentTimeout = 10 * time.Second
 // 而「令牌解密失败」是本机配置问题（不回写、直接报错）——两者必须区分。
 var errNodeUnreachable = errors.New(`节点不可达`)
 
-// agentEnvelope 节点 agent 接口的统一响应信封（与 response.Body 同形）。
+// agentEnvelope 节点 agent 接口的统一响应信封（与 response.Response 同形）。
 type agentEnvelope struct {
 	Code int             `json:"code"` // 业务码
 	Data json.RawMessage `json:"data"` // 业务数据

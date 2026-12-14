@@ -14,7 +14,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
 	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 )
@@ -40,7 +40,7 @@ func desktopGuard(c *gin.Context) bool {
 	if sshs.TerminalIPAllowed(c.ClientIP()) {
 		return true
 	}
-	response.Error(c, 403, sshs.TerminalDenyReason(c.ClientIP()))
+	response.ErrorResponse(c, 403, sshs.TerminalDenyReason(c.ClientIP()))
 	return false
 }
 
@@ -50,10 +50,10 @@ func desktopGuard(c *gin.Context) bool {
 // @Description 返回运行环境 / X11 桌面 / x11vnc / guacd / 画面链路五项检查结果（依赖缺失时给出安装提示；画面链路用真实握手判断，容器化的 guacd 连不到采集端时在这一项报出原文）
 // @Tags desktop
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /desktop/status [get]
 func (h *Handler) Status(c *gin.Context) {
-	response.OK(c, desktopsvc.Status())
+	response.Success(c, "操作成功", desktopsvc.Status())
 }
 
 // Access 远程桌面访问管控信息（与宿主机终端共用同一份白名单）。
@@ -62,7 +62,7 @@ func (h *Handler) Status(c *gin.Context) {
 // @Description 返回当前客户端 IP 的准入状态与 [terminal] allow_ips 生效名单（白名单仅能经 shell 修改）
 // @Tags desktop
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /desktop/access [get]
 func (h *Handler) Access(c *gin.Context) {
 	clientIP := c.ClientIP()
@@ -82,7 +82,7 @@ func (h *Handler) Access(c *gin.Context) {
 	if !info.Allowed {
 		info.Reason = sshs.TerminalDenyReason(clientIP)
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // Ticket 签发远程桌面一次性票据。
@@ -91,9 +91,9 @@ func (h *Handler) Access(c *gin.Context) {
 // @Description 签发一次性 WebSocket 票据（60 秒有效；需 Linux root 宿主机、X11 桌面、x11vnc 与 guacd ≥ 1.5.0，且画面链路真实握手通过；来源 IP 须在 [terminal] allow_ips 白名单内）
 // @Tags desktop
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "当前环境不满足远程桌面条件"
-// @Failure 403 {object} response.Body "来源 IP 不在终端白名单内"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "当前环境不满足远程桌面条件"
+// @Failure 403 {object} response.Response "来源 IP 不在终端白名单内"
 // @Router /desktop/ticket [post]
 func (h *Handler) Ticket(c *gin.Context) {
 	if !desktopGuard(c) {
@@ -104,7 +104,7 @@ func (h *Handler) Ticket(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, desktopdata.TicketResult{Ticket: ticket, ExpiresAt: expires})
+	response.Success(c, "操作成功", desktopdata.TicketResult{Ticket: ticket, ExpiresAt: expires})
 }
 
 // wsErrorStatus 把建连失败映射为 HTTP 状态码：票据类错误 403，其余按环境问题 400。

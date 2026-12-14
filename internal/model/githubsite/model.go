@@ -62,3 +62,8 @@ func (m *Site) InCooldown(now uint) bool {
 func (m *Site) Available(now uint) bool {
 	return m.Enabled && !m.InCooldown(now)
 }
+
+// AccelSiteCreatedResponse 自定义加速站点创建响应。
+type AccelSiteCreatedResponse struct {
+	Uuid string `json:"uuid"` // 新站点 UUID
+}

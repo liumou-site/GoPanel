@@ -29,6 +29,7 @@ var (
 func activateLogger(l *zap.Logger) {
 	Logger = l
 	zap.ReplaceGlobals(l)
+	bridgeSlog(l) // 标准响应库走 log/slog，接到同一 zap 输出链路
 	flushLogChainIssues(l)
 }
 

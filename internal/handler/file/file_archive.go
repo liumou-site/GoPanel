@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Compress 压缩文件或目录。
@@ -16,7 +16,7 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body filedata.CompressRequest true "源列表、目标目录、归档名与格式"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/compress [post]
 func (h *Handler) Compress(c *gin.Context) {
 	var req filedata.CompressRequest
@@ -29,7 +29,7 @@ func (h *Handler) Compress(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Extract 解压归档文件。
@@ -40,7 +40,7 @@ func (h *Handler) Compress(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body filedata.ExtractRequest true "压缩包路径与目标目录"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/extract [post]
 func (h *Handler) Extract(c *gin.Context) {
 	var req filedata.ExtractRequest
@@ -53,5 +53,5 @@ func (h *Handler) Extract(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

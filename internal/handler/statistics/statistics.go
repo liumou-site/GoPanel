@@ -19,7 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	statsvc "cnb.cool/liumou178/GoPanel/internal/service/statistics"
 )
 
@@ -64,15 +64,15 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Accept json
 // @Produce json
 // @Param body body statdata.ReportRequest true "上报内容"
-// @Success 200 {object} response.Body "上报成功"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 429 {object} response.Body "上报过于频繁"
+// @Success 200 {object} response.Response "上报成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 429 {object} response.Response "上报过于频繁"
 // @Router /statistics/report [post]
 func (h *Handler) Report(c *gin.Context) {
 	ip := c.ClientIP()
 	if !h.lim.allow(ip) {
 		// 走统一错误响应：429 也要在日志里留痕（按 IP 的限流命中是排查上报风暴的唯一线索）
-		response.Error(c, http.StatusTooManyRequests, `上报过于频繁，请稍后再试`)
+		response.ErrorResponse(c, http.StatusTooManyRequests, `上报过于频繁，请稍后再试`)
 		return
 	}
 	req := &statdata.ReportRequest{}
@@ -91,7 +91,7 @@ func (h *Handler) Report(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Overview 统计概览。
@@ -100,7 +100,7 @@ func (h *Handler) Report(c *gin.Context) {
 // @Description 返回安装次数 / 实例数 / 升级次数 / 升级失败数 / 活跃实例 / 应用安装总数
 // @Tags statistics
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /statistics/overview [get]
 func (h *Handler) Overview(c *gin.Context) {
 	data, err := h.svc.Overview()
@@ -109,7 +109,7 @@ func (h *Handler) Overview(c *gin.Context) {
 		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
-	response.OK(c, data)
+	response.Success(c, "操作成功", data)
 }
 
 // Versions 版本号分布（分页）。
@@ -120,7 +120,7 @@ func (h *Handler) Overview(c *gin.Context) {
 // @Produce json
 // @Param page query int false "页码（默认 1）"
 // @Param page_size query int false "每页条数（默认 10，上限 100）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /statistics/versions [get]
 func (h *Handler) Versions(c *gin.Context) {
 	data, err := h.svc.PagedVersions(queryInt(c, `page`), queryInt(c, `page_size`))
@@ -129,7 +129,7 @@ func (h *Handler) Versions(c *gin.Context) {
 		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
-	response.OK(c, data)
+	response.Success(c, "操作成功", data)
 }
 
 // Archs 架构分布（分页）。
@@ -140,7 +140,7 @@ func (h *Handler) Versions(c *gin.Context) {
 // @Produce json
 // @Param page query int false "页码（默认 1）"
 // @Param page_size query int false "每页条数（默认 10，上限 100）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /statistics/archs [get]
 func (h *Handler) Archs(c *gin.Context) {
 	data, err := h.svc.PagedArchs(queryInt(c, `page`), queryInt(c, `page_size`))
@@ -149,7 +149,7 @@ func (h *Handler) Archs(c *gin.Context) {
 		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
-	response.OK(c, data)
+	response.Success(c, "操作成功", data)
 }
 
 // Apps 应用安装次数排行（分页）。
@@ -160,7 +160,7 @@ func (h *Handler) Archs(c *gin.Context) {
 // @Produce json
 // @Param page query int false "页码（默认 1）"
 // @Param page_size query int false "每页条数（默认 10，上限 100）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /statistics/apps [get]
 func (h *Handler) Apps(c *gin.Context) {
 	data, err := h.svc.PagedApps(queryInt(c, `page`), queryInt(c, `page_size`))
@@ -169,7 +169,7 @@ func (h *Handler) Apps(c *gin.Context) {
 		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
-	response.OK(c, data)
+	response.Success(c, "操作成功", data)
 }
 
 // AppCounts 批量查询应用安装次数（主程序商店页按安装次数排序用）。
@@ -179,7 +179,7 @@ func (h *Handler) Apps(c *gin.Context) {
 // @Tags statistics
 // @Produce json
 // @Param idents query string true "应用标识，逗号分隔（单次上限 200 个）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /statistics/apps/counts [get]
 func (h *Handler) AppCounts(c *gin.Context) {
 	idents := splitIdents(c.Query(`idents`))
@@ -189,7 +189,7 @@ func (h *Handler) AppCounts(c *gin.Context) {
 		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
-	response.OK(c, data)
+	response.Success(c, "操作成功", data)
 }
 
 // Trend 新增安装趋势。
@@ -199,7 +199,7 @@ func (h *Handler) AppCounts(c *gin.Context) {
 // @Tags statistics
 // @Produce json
 // @Param days query int false "天数（默认 30，上限 100）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /statistics/trend [get]
 func (h *Handler) Trend(c *gin.Context) {
 	data, err := h.svc.Trend(queryInt(c, `days`))
@@ -208,7 +208,7 @@ func (h *Handler) Trend(c *gin.Context) {
 		response.ServerError(c, msgServiceUnavailable)
 		return
 	}
-	response.OK(c, data)
+	response.Success(c, "操作成功", data)
 }
 
 // splitIdents 拆分逗号分隔的应用标识（去空、去重、限 200 个）。

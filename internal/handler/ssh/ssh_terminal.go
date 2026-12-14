@@ -22,7 +22,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 )
 
@@ -62,10 +62,10 @@ func terminalDenyReason(clientIP string) string {
 // @Accept json
 // @Produce json
 // @Param body body sshdata.TerminalSecurityVerifyRequest false "安全码（来源 IP 不在白名单时需要）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "当前环境不支持"
-// @Failure 403 {object} response.Body "来源 IP 不在白名单且未通过安全码校验"
-// @Failure 429 {object} response.Body "安全码失败次数过多，暂时锁定"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "当前环境不支持"
+// @Failure 403 {object} response.Response "来源 IP 不在白名单且未通过安全码校验"
+// @Failure 429 {object} response.Response "安全码失败次数过多，暂时锁定"
 // @Router /ssh/terminal_ticket [post]
 func (h *Handler) TerminalTicket(c *gin.Context) {
 	code, ok := bindTerminalSecurityCode(c)
@@ -86,7 +86,7 @@ func (h *Handler) TerminalTicket(c *gin.Context) {
 		response.ServerError(c, "签发终端票据失败: "+err.Error())
 		return
 	}
-	response.OK(c, HostTerminalTicket{Ticket: ticket, ExpiresAt: expires})
+	response.Success(c, "操作成功", HostTerminalTicket{Ticket: ticket, ExpiresAt: expires})
 }
 
 // Terminal WebSocket 宿主机终端（一次性票据鉴权，注册在免登录路由组）。
@@ -104,7 +104,7 @@ func (h *Handler) Terminal(c *gin.Context) {
 	// 票据由安全码放行时不再要求 IP 命中白名单：准入判定已在签发时完成
 	byCode := sshs.HostTerminalTicketByCode(c.Query(`ticket`))
 	if !byCode && !terminalAuthorized(c) {
-		response.Error(c, http.StatusForbidden, terminalDenyReason(c.ClientIP()))
+		response.ErrorResponse(c, http.StatusForbidden, terminalDenyReason(c.ClientIP()))
 		return
 	}
 	if err := sshs.ServeHostTerminal(c.Writer, c.Request); err != nil {
@@ -112,7 +112,7 @@ func (h *Handler) Terminal(c *gin.Context) {
 		if c.Writer.Written() {
 			return
 		}
-		response.Error(c, http.StatusForbidden, err.Error())
+		response.ErrorResponse(c, http.StatusForbidden, err.Error())
 	}
 }
 
@@ -122,7 +122,7 @@ func (h *Handler) Terminal(c *gin.Context) {
 // @Description 返回当前客户端 IP 的准入状态、[terminal] allow_ips 生效名单与宿主机终端安全码状态（0.0.0.0 / :: 等任意来源条目被忽略并在 ignored_ips 中告知；白名单仅能经 shell 修改）
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/terminal_access [get]
 func (h *Handler) TerminalAccess(c *gin.Context) {
 	clientIP := c.ClientIP()
@@ -145,7 +145,7 @@ func (h *Handler) TerminalAccess(c *gin.Context) {
 	if !info.Allowed {
 		info.Reason = terminalDenyReason(clientIP)
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // RegisterPublic 注册免登录路由（宿主机 WebSocket 终端，一次性票据鉴权）。

@@ -63,7 +63,7 @@ export default function CertificateForm({
       .then((res) => setCas(res.list || []))
       .catch(() => setCas([]));
     getDNSAccountList({ page: 1, size: 100 })
-      .then((res) => setAccounts(res.list || []))
+      .then((res) => setAccounts(res.items || []))
       .catch(() => setAccounts([]));
   }, []);
 

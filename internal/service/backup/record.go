@@ -61,15 +61,6 @@ func (s *Service) RecordDetail(id uint) (*backupdata.BackupRecord, error) {
 	return s.records.GetBy(id)
 }
 
-// MaterializeRecord 把记录对应的备份包落到本地路径（远端先下载到缓存目录）。
-// 供下载接口使用。
-func (s *Service) MaterializeRecord(rec *backupdata.BackupRecord, cacheDir string) (string, error) {
-	if err := os.MkdirAll(cacheDir, 0o750); err != nil {
-		return ``, err
-	}
-	return s.materializeRecord(rec, cacheDir)
-}
-
 // DeleteRecord 删除记录：先删本地 / 远端备份对象，再删记录行。
 func (s *Service) DeleteRecord(id uint) error {
 	rec, err := s.records.GetBy(id)

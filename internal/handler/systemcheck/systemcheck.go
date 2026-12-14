@@ -14,7 +14,7 @@ package systemcheck
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	systemchecksvc "cnb.cool/liumou178/GoPanel/internal/service/systemcheck"
 )
 
@@ -55,10 +55,10 @@ func (h *Handler) RegisterAgent(g *gin.RouterGroup) {
 // @Description 返回宿主机体检结论：挂载点是否写入 /etc/fstab、防火墙是否开启、各挂载点磁盘容量与 inode 使用率、ESP / 引导分区，以及 0~100 的总体分值与各维度明细；结果缓存 30 秒
 // @Tags system
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /system/check [get]
 func (h *Handler) Check(c *gin.Context) {
-	response.OK(c, systemchecksvc.CachedReport())
+	response.Success(c, "操作成功", systemchecksvc.CachedReport())
 }
 
 // Recheck 强制重新体检（跳过缓存）。
@@ -67,10 +67,10 @@ func (h *Handler) Check(c *gin.Context) {
 // @Description 忽略 30 秒缓存重新采集，供页面「重新体检」按钮使用
 // @Tags system
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /system/check [post]
 func (h *Handler) Recheck(c *gin.Context) {
-	response.OK(c, systemchecksvc.ForceCollect())
+	response.Success(c, "操作成功", systemchecksvc.ForceCollect())
 }
 
 // Nodes 多节点体检总览（本机 + 全部在线受管节点）。
@@ -79,8 +79,8 @@ func (h *Handler) Recheck(c *gin.Context) {
 // @Description 并发采集本机与全部在线受管节点的体检结论，返回逐节点分值、平均分与最低分；单节点不可达只影响该行，不阻断其余节点
 // @Tags system
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /system/check/nodes [get]
 func (h *Handler) Nodes(c *gin.Context) {
-	response.OK(c, systemchecksvc.AggregateOverview(h.nodes))
+	response.Success(c, "操作成功", systemchecksvc.AggregateOverview(h.nodes))
 }

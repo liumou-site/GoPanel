@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 )
 
@@ -20,7 +20,7 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body object true "分组名称" SchemaExample({"name":"生产环境"})
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/groups [post]
 func (h *Handler) GroupAdd(c *gin.Context) {
 	var in struct {
@@ -34,7 +34,7 @@ func (h *Handler) GroupAdd(c *gin.Context) {
 	item, err := bastion.BastionGroupCreate(strings.TrimSpace(in.Name))
 	switch {
 	case err == nil:
-		response.OK(c, item)
+		response.Success(c, "操作成功", item)
 	case errors.Is(err, bastion.ErrConflict),
 		errors.Is(err, bastion.ErrInvalidInput):
 		response.BadRequest(c, bastionError(err))
@@ -52,7 +52,7 @@ func (h *Handler) GroupAdd(c *gin.Context) {
 // @Produce json
 // @Param id path int true "分组ID"
 // @Param body body object true "新分组名称" SchemaExample({"name":"生产-线上"})
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/groups/{id} [put]
 func (h *Handler) GroupEdit(c *gin.Context) {
 	var in struct {
@@ -70,7 +70,7 @@ func (h *Handler) GroupEdit(c *gin.Context) {
 	item, err := bastion.BastionGroupRename(id, strings.TrimSpace(in.Name))
 	switch {
 	case err == nil:
-		response.OK(c, item)
+		response.Success(c, "操作成功", item)
 	case errors.Is(err, bastion.ErrNotFound):
 		response.NotFound(c, bastionError(err))
 	case errors.Is(err, bastion.ErrConflict),
@@ -88,7 +88,7 @@ func (h *Handler) GroupEdit(c *gin.Context) {
 // @Tags bastion
 // @Produce json
 // @Param id path int true "分组ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/groups/{id} [delete]
 func (h *Handler) GroupDelete(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -103,5 +103,5 @@ func (h *Handler) GroupDelete(c *gin.Context) {
 		response.ServerError(c, "删除分组失败: "+bastionError(err))
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

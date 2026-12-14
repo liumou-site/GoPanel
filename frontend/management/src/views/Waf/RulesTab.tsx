@@ -41,7 +41,7 @@ export default function RulesTab() {
         size: 10,
         enabled: enabledFilter,
       });
-      setRows(res.list);
+      setRows(res.items);
       setTotal(res.total);
     } catch (err) {
       message.error(reportError(err, "读取规则失败"));

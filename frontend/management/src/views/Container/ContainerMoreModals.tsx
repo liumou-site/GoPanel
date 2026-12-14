@@ -8,6 +8,7 @@ import {
   renameDockerContainer,
 } from "@/api/container_ops";
 import type { DockerContainerItem } from "@/types/container/response";
+import TaskProgressModal from "./TaskProgressModal";
 import { reportError } from "@/utils/error";
 
 /** 容器名规则（与创建容器一致） */
@@ -89,8 +90,8 @@ interface CommitModalProps {
   /** 待提交的容器（null 关闭） */
   target: DockerContainerItem | null;
   onClose: () => void;
-  /** 提交成功（携带新镜像 ID，父组件刷新） */
-  onDone: (imageId: string) => void;
+  /** 提交任务创建成功 / 终态后（父组件刷新列表） */
+  onDone: () => void;
 }
 
 interface CommitFormValues {
@@ -100,7 +101,7 @@ interface CommitFormValues {
   comment?: string;
 }
 
-/** 提交容器为镜像弹窗（等效 docker commit） */
+/** 提交容器为镜像弹窗（后台任务执行 docker commit，弹窗内跟踪进度） */
 export function ContainerCommitModal({
   target,
   onClose,
@@ -108,6 +109,7 @@ export function ContainerCommitModal({
 }: CommitModalProps) {
   const [form] = Form.useForm<CommitFormValues>();
   const [submitting, setSubmitting] = useState(false);
+  const [taskId, setTaskId] = useState<string | null>(null);
 
   const submit = async () => {
     if (!target) {
@@ -123,9 +125,11 @@ export function ContainerCommitModal({
         author: v.author || undefined,
         comment: v.comment || undefined,
       });
-      message.success(`已提交为镜像 ${v.repo}:${v.tag || "latest"}`);
-      onDone(res.image_id);
+      // 提交转入后台任务：关掉参数弹窗，用进度弹窗跟踪提交过程
+      setSubmitting(false);
       onClose();
+      setTaskId(res.task_id);
+      return;
     } catch (err) {
       message.error(reportError(err, "提交容器为镜像失败"));
     } finally {
@@ -134,42 +138,57 @@ export function ContainerCommitModal({
   };
 
   return (
-    <Modal
-      title={`提交为镜像：${target?.name ?? ""}`}
-      open={!!target}
-      onCancel={() => {
-        if (!submitting) {
-          onClose();
-        }
-      }}
-      onOk={submit}
-      okText="提交"
-      cancelText="取消"
-      confirmLoading={submitting}
-      width={480}
-      mask={{ closable: false }}
-      destroyOnHidden
-    >
-      <Form form={form} layout="vertical" preserve={false}>
-        <Form.Item
-          name="repo"
-          label="镜像仓库名"
-          rules={[{ required: true, message: "请输入镜像仓库名" }]}
-          extra="可含 registry 前缀，例如 my-registry.com/ops/web"
-        >
-          <Input placeholder="例如 ops/web-backup" allowClear />
-        </Form.Item>
-        <Form.Item name="tag" label="标签" extra="留空默认 latest">
-          <Input placeholder="latest" allowClear />
-        </Form.Item>
-        <Form.Item name="author" label="作者（可选）">
-          <Input placeholder="例如 ops-team" allowClear />
-        </Form.Item>
-        <Form.Item name="comment" label="提交说明（可选）">
-          <Input.TextArea rows={2} placeholder="记录本次提交的改动" />
-        </Form.Item>
-      </Form>
-    </Modal>
+    <>
+      <Modal
+        title={`提交为镜像：${target?.name ?? ""}`}
+        open={!!target}
+        onCancel={() => {
+          if (!submitting) {
+            onClose();
+          }
+        }}
+        onOk={submit}
+        okText="提交"
+        cancelText="取消"
+        confirmLoading={submitting}
+        width={480}
+        mask={{ closable: false }}
+        destroyOnHidden
+      >
+        <Form form={form} layout="vertical" preserve={false}>
+          <Form.Item
+            name="repo"
+            label="镜像仓库名"
+            rules={[{ required: true, message: "请输入镜像仓库名" }]}
+            extra="可含 registry 前缀，例如 my-registry.com/ops/web"
+          >
+            <Input placeholder="例如 ops/web-backup" allowClear />
+          </Form.Item>
+          <Form.Item name="tag" label="标签" extra="留空默认 latest">
+            <Input placeholder="latest" allowClear />
+          </Form.Item>
+          <Form.Item name="author" label="作者（可选）">
+            <Input placeholder="例如 ops-team" allowClear />
+          </Form.Item>
+          <Form.Item name="comment" label="提交说明（可选）">
+            <Input.TextArea rows={2} placeholder="记录本次提交的改动" />
+          </Form.Item>
+        </Form>
+      </Modal>
+      <TaskProgressModal
+        taskId={taskId}
+        title={`提交为镜像：${target?.name ?? ""}`}
+        onClose={() => setTaskId(null)}
+        onTerminal={(task) => {
+          if (task.status === "success") {
+            message.success(
+              task.result || `已提交为镜像 ${target?.name ?? ""}`,
+            );
+          }
+          onDone();
+        }}
+      />
+    </>
   );
 }
 

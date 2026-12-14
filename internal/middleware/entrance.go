@@ -14,7 +14,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	"cnb.cool/liumou178/GoPanel/internal/internalinvoke"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 )
 
@@ -123,7 +123,7 @@ func EntranceGuard() gin.HandlerFunc {
 			// 路径，把请求里带的明文写进日志文件等于让口令落到磁盘上。
 			reason := fmt.Sprintf(`安全入口校验失败：请求%s`, entranceCarrier(c))
 			_ = c.Error(fmt.Errorf(`%s`, reason))
-			response.Error(c, 401, "安全入口路径无效")
+			response.ErrorResponse(c, 401, "安全入口路径无效")
 			RecordBlock(c, ngingdata.OperationActionBlockEntry, reason, http.StatusUnauthorized)
 			c.Abort()
 			return

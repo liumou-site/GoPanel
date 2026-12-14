@@ -11,7 +11,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 )
 
@@ -22,7 +22,7 @@ import (
 // @Tags bastion
 // @Produce json
 // @Param body body bastiondata.FormCheckRequest true "表单数据"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/hosts/check [post]
 func (h *Handler) HostCheckInput(c *gin.Context) {
 	req := &bastiondata.FormCheckRequest{}
@@ -38,14 +38,14 @@ func (h *Handler) HostCheckInput(c *gin.Context) {
 	result, err := bastion.BastionHostCheckInput(req)
 	switch {
 	case err == nil:
-		response.OK(c, result)
+		response.Success(c, "操作成功", result)
 	case errors.Is(err, bastion.ErrNotFound):
 		response.NotFound(c, bastionError(err))
 	case errors.Is(err, bastion.ErrInvalidInput),
 		errors.Is(err, bastion.ErrCredentialMissing):
 		response.BadRequest(c, bastionError(err))
 	default:
-		response.Error(c, 502, "检测主机失败: "+bastionError(err))
+		response.ErrorResponse(c, 502, "检测主机失败: "+bastionError(err))
 	}
 }
 
@@ -59,7 +59,7 @@ func (h *Handler) HostCheckInput(c *gin.Context) {
 // @Produce json
 // @Param id path int true "主机ID"
 // @Param body body bastiondata.ConnectRequest false "临时凭据（主机未托管凭据时必填）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/hosts/{id}/connect [post]
 func (h *Handler) HostConnect(c *gin.Context) {
 	if !h.requireGate(c) {
@@ -84,7 +84,7 @@ func (h *Handler) HostConnect(c *gin.Context) {
 	})
 	switch {
 	case err == nil:
-		response.OK(c, view)
+		response.Success(c, "操作成功", view)
 	case errors.Is(err, bastion.ErrNotFound):
 		response.NotFound(c, bastionError(err))
 	case errors.Is(err, bastion.ErrCredentialMissing),
@@ -115,13 +115,13 @@ func (h *Handler) Terminal(c *gin.Context) {
 		case errors.Is(err, bastion.ErrTicketInvalid),
 			errors.Is(err, bastion.ErrTicketExpired),
 			errors.Is(err, bastion.ErrSecurityCodeRequired):
-			response.Error(c, 403, err.Error())
+			response.ErrorResponse(c, 403, err.Error())
 		case errors.Is(err, bastion.ErrNotFound):
 			response.NotFound(c, bastionError(err))
 		case errors.Is(err, bastion.ErrCredentialMissing):
 			response.BadRequest(c, bastionError(err))
 		default:
-			response.Error(c, 502, "建立终端连接失败: "+bastionError(err))
+			response.ErrorResponse(c, 502, "建立终端连接失败: "+bastionError(err))
 		}
 	}
 }

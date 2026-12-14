@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 )
 
@@ -28,8 +28,8 @@ type payloadImport struct {
 // @Accept json
 // @Produce json
 // @Param body body certificate.payloadImport true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /certificate/import [post]
 func (h *Handler) Import(c *gin.Context) {
 	var p payloadImport
@@ -52,7 +52,7 @@ func (h *Handler) Import(c *gin.Context) {
 		response.ServerError(c, "导入证书失败: "+importCertError(err))
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Export 导出证书（format=pem 合并 PEM（默认）/ zip 分离文件压缩包 / pfx PKCS#12）。
@@ -66,8 +66,8 @@ func (h *Handler) Import(c *gin.Context) {
 // @Param format query string false "导出格式：pem（默认）/ zip / pfx"
 // @Param password query string false "PFX 打开密码（format=pfx 时必填）"
 // @Success 200 {object} string "操作成功"
-// @Failure 400 {object} response.Body "参数错误（缺私钥 / 缺密码 / 格式不支持）"
-// @Failure 404 {object} response.Body "证书不存在"
+// @Failure 400 {object} response.Response "参数错误（缺私钥 / 缺密码 / 格式不支持）"
+// @Failure 404 {object} response.Response "证书不存在"
 // @Router /certificate/{id}/export [get]
 func (h *Handler) Export(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")

@@ -17,7 +17,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sshguard"
 )
 
@@ -27,10 +27,10 @@ import (
 // @Description 返回 ssh-guardian 守护功能模块的初始化/开关/监控状态与生效的 SSH 服务名、配置源目录；available 仅在非 Linux root 或缺失 systemd 时为 false
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/guardian [get]
 func (h *Handler) GuardianStatus(c *gin.Context) {
-	response.OK(c, sshguard.GetStatus())
+	response.Success(c, "操作成功", sshguard.GetStatus())
 }
 
 // GuardianValidate 校验自定义 SSH 服务名与配置源目录（不落盘、不改运行状态）。
@@ -41,7 +41,7 @@ func (h *Handler) GuardianStatus(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body sshdata.GuardianEnableRequest false "自定义服务名与配置源目录"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/guardian/validate [post]
 func (h *Handler) GuardianValidate(c *gin.Context) {
 	var req sshdata.GuardianEnableRequest
@@ -59,7 +59,7 @@ func (h *Handler) GuardianValidate(c *gin.Context) {
 		result.Valid = false
 		result.Errors = append(result.Errors, guardianReason(err))
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // GuardianEnable 开启 SSH 守护。
@@ -70,8 +70,8 @@ func (h *Handler) GuardianValidate(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body sshdata.GuardianEnableRequest false "检测间隔与自定义 SSH 服务名 / 配置源目录"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "当前环境不支持或自定义配置校验未通过"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "当前环境不支持或自定义配置校验未通过"
 // @Router /ssh/guardian/enable [post]
 func (h *Handler) GuardianEnable(c *gin.Context) {
 	var req sshdata.GuardianEnableRequest
@@ -80,7 +80,7 @@ func (h *Handler) GuardianEnable(c *gin.Context) {
 		guardianFail(c, "开启 SSH 守护失败", err)
 		return
 	}
-	response.OK(c, sshguard.GetStatus())
+	response.Success(c, "操作成功", sshguard.GetStatus())
 }
 
 // GuardianDisable 关闭 SSH 守护。
@@ -89,15 +89,15 @@ func (h *Handler) GuardianEnable(c *gin.Context) {
 // @Description 停止面板进程内的 ssh-guardian 监控循环并清除开关（配置与备份保留）
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "当前环境不支持"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "当前环境不支持"
 // @Router /ssh/guardian/disable [post]
 func (h *Handler) GuardianDisable(c *gin.Context) {
 	if err := sshguard.Disable(); err != nil {
 		guardianFail(c, "关闭 SSH 守护失败", err)
 		return
 	}
-	response.OK(c, sshguard.GetStatus())
+	response.Success(c, "操作成功", sshguard.GetStatus())
 }
 
 // GuardianRestart 应用守护参数并重启监控（守护已开启时用于改配置）。
@@ -108,8 +108,8 @@ func (h *Handler) GuardianDisable(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body sshdata.GuardianEnableRequest false "检测间隔与自定义 SSH 服务名 / 配置源目录"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "当前环境不支持、守护未开启或自定义配置校验未通过"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "当前环境不支持、守护未开启或自定义配置校验未通过"
 // @Router /ssh/guardian/restart [post]
 func (h *Handler) GuardianRestart(c *gin.Context) {
 	var req sshdata.GuardianEnableRequest
@@ -118,7 +118,7 @@ func (h *Handler) GuardianRestart(c *gin.Context) {
 		guardianFail(c, "重启 SSH 守护失败", err)
 		return
 	}
-	response.OK(c, sshguard.GetStatus())
+	response.Success(c, "操作成功", sshguard.GetStatus())
 }
 
 // GuardianLogs 查询 SSH 守护日志。
@@ -128,8 +128,8 @@ func (h *Handler) GuardianRestart(c *gin.Context) {
 // @Tags ssh
 // @Produce json
 // @Param lines query int false "行数（默认 100，上限 1000）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "当前环境不支持"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "当前环境不支持"
 // @Router /ssh/guardian/logs [get]
 func (h *Handler) GuardianLogs(c *gin.Context) {
 	lines := 100
@@ -146,7 +146,7 @@ func (h *Handler) GuardianLogs(c *gin.Context) {
 	if strings.Compare(logs, ``) == 0 {
 		logs = `(暂无日志)`
 	}
-	response.OK(c, gin.H{"logs": logs})
+	response.Success(c, "操作成功", sshdata.GuardianLogsResponse{Logs: logs})
 }
 
 // guardianParams 请求体 → 守护服务参数。

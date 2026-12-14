@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
 )
 
@@ -34,10 +34,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 合并已加载 unit 与 unit file，返回运行态、自启态与是否可操作
 // @Tags systemd
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/systemd [get]
 func (h *Handler) Index(c *gin.Context) {
-	response.OK(c, servicemgr.Svc.SystemdInventory())
+	response.Success(c, "操作成功", servicemgr.Svc.SystemdInventory())
 }
 
 // Show 单 unit 详情。
@@ -47,8 +47,8 @@ func (h *Handler) Index(c *gin.Context) {
 // @Tags systemd
 // @Produce json
 // @Param name path string true "unit 名（如 nginx.service）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 404 {object} response.Body "unit 不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 404 {object} response.Response "unit 不存在"
 // @Router /manager/systemd/{name} [get]
 func (h *Handler) Show(c *gin.Context) {
 	detail, err := servicemgr.Svc.SystemdDetail(c.Param(`name`))
@@ -56,7 +56,7 @@ func (h *Handler) Show(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, detail)
+	response.Success(c, "操作成功", detail)
 }
 
 // Action 生命周期操作。
@@ -67,10 +67,10 @@ func (h *Handler) Show(c *gin.Context) {
 // @Produce json
 // @Param name path string true "unit 名（如 nginx.service）"
 // @Param action path string true "操作（start/stop/restart/reload/enable/disable）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "unit 名或操作不合法"
-// @Failure 404 {object} response.Body "unit 不存在"
-// @Failure 409 {object} response.Body "当前环境无 systemd"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "unit 名或操作不合法"
+// @Failure 404 {object} response.Response "unit 不存在"
+// @Failure 409 {object} response.Response "当前环境无 systemd"
 // @Router /manager/systemd/{name}/{action} [post]
 func (h *Handler) Action(c *gin.Context) {
 	result, err := servicemgr.Svc.SystemdAction(c.Param(`name`), c.Param(`action`))
@@ -78,7 +78,7 @@ func (h *Handler) Action(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // writeError 把 service 层错误映射为 HTTP 状态与可读提示。

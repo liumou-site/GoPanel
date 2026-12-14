@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
@@ -16,10 +16,10 @@ import (
 // @Description 返回安装端口默认值（创建上游 / 创建后端节点 / 放开防火墙）、应用版本列表最多展示的 tag 数（默认 3，最大 10），以及 Docker Hub 镜像 tag 取数优先方式（mirror_first 加速站点优先 / direct_first 直连优先 / mirror_only 仅加速站点）
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body{data=settingsdata.StoreSettings} "操作成功"
+// @Success 200 {object} response.Response{data=settingsdata.StoreSettings} "操作成功"
 // @Router /manager/settings/store [get]
 func (h *Handler) StoreSettingsGet(c *gin.Context) {
-	response.OK(c, settingssvc.StoreSettingsGet())
+	response.Success(c, "操作成功", settingssvc.StoreSettingsGet())
 }
 
 // StoreSettingsSave 保存商店设置。
@@ -30,8 +30,8 @@ func (h *Handler) StoreSettingsGet(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body settingsdata.SaveStoreSettingsRequest true "请求体"
-// @Success 200 {object} response.Body{data=settingsdata.StoreSettings} "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response{data=settingsdata.StoreSettings} "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /manager/settings/store [post]
 func (h *Handler) StoreSettingsSave(c *gin.Context) {
 	req := &settingsdata.SaveStoreSettingsRequest{}
@@ -48,5 +48,5 @@ func (h *Handler) StoreSettingsSave(c *gin.Context) {
 	}
 	// 优先方式可能变了：旧 tag 缓存对应切换前的取数链路，立即失效
 	storesvc.InvalidateVersionTagCache()
-	response.OK(c, cfg)
+	response.Success(c, "操作成功", cfg)
 }

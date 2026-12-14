@@ -2,10 +2,15 @@
 package container
 
 import (
+	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	"errors"
+
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // ContainerRename 容器重命名（新名称重复或非法时拒绝）。
@@ -16,8 +21,8 @@ import (
 // @Produce json
 // @Param id query string true "容器 ID 或名称"
 // @Param name query string true "新容器名（字母数字开头，仅含字母数字 _ . -）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "名称为空 / 不合法 / 已被占用"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "名称为空 / 不合法 / 已被占用"
 // @Router /manager/container/container_rename [post]
 func (h *Handler) ContainerRename(c *gin.Context) {
 	id, name := c.Query(`id`), c.Query(`name`)
@@ -26,7 +31,7 @@ func (h *Handler) ContainerRename(c *gin.Context) {
 		return
 	}
 	h.svc.RenameContainerEgress(id, name)
-	response.OK(c, gin.H{"name": name})
+	response.Success(c, "操作成功", containermodel.ContainerNameResponse{Name: name})
 }
 
 // ContainerCommitRequest 提交容器为镜像请求体。
@@ -38,16 +43,18 @@ type ContainerCommitRequest struct {
 	Comment string `json:"comment"` // 提交说明（可选）
 }
 
-// ContainerCommit 提交容器为镜像（等效 docker commit，可能较耗时）。
+// ContainerCommit 提交容器为镜像（后台任务）。
 //
 // @Summary 提交容器为镜像
-// @Description 把容器当前文件系统状态提交为新镜像，返回镜像 ID；大容器耗时较长
+// @Description 把容器当前文件系统状态提交为新镜像；大容器耗时可达分钟级，
+// @Description 接口立即返回后台任务 ID，结果与进度见任务中心或进度弹窗
 // @Tags container
 // @Accept json
 // @Produce json
 // @Param body body ContainerCommitRequest true "容器 ID 与目标镜像名"
-// @Success 200 {object} response.Body "返回 {image_id}"
-// @Failure 400 {object} response.Body "参数缺失"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "参数缺失"
+// @Failure 409 {object} response.Response "同容器同目标镜像已有提交任务进行中"
 // @Router /manager/container/container_commit [post]
 func (h *Handler) ContainerCommit(c *gin.Context) {
 	var req ContainerCommitRequest
@@ -56,16 +63,20 @@ func (h *Handler) ContainerCommit(c *gin.Context) {
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
-	imageID, err := h.svc.CommitContainer(&containersvc.CommitContainerRequest{
+	taskID, err := h.svc.CommitContainerTask(&containersvc.CommitContainerRequest{
 		ID:      req.ID,
 		Repo:    req.Repo,
 		Tag:     req.Tag,
 		Author:  req.Author,
 		Comment: req.Comment,
 	})
+	if errors.Is(err, tasksvc.ErrTaskRunning) {
+		response.Conflict(c, "该容器已有提交任务进行中，请等待完成")
+		return
+	}
 	if err != nil {
 		response.BadRequest(c, "提交容器为镜像失败: "+err.Error())
 		return
 	}
-	response.OK(c, gin.H{"image_id": imageID})
+	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 }

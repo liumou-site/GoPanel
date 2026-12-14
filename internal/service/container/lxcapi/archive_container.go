@@ -133,34 +133,24 @@ func CreateContainerTemplateWithLog(opt TemplateContainerOptions, logf func(form
 	return TemplateContainerResult{Image: entry, Restarted: restarted}, nil
 }
 
-// ExportContainerRootfs 导出容器 rootfs 为临时 tar.gz，供 HTTP 下载。
-// 文件由调用方在响应结束后删除。
-func ExportContainerRootfs(name string) (ExportContainerResult, error) {
+// ExportContainerRootfsTo 导出容器 rootfs 到指定目标路径（后台任务用：
+// 归档直接写进任务产物目录，避免临时目录二次搬移）。
+// dest 必须是完整文件路径；fileName 为规范下载名。
+func ExportContainerRootfsTo(name, dest string) (fileName string, restarted bool, err error) {
 	name = strings.TrimSpace(name)
 	if !validContainerName(name) {
-		return ExportContainerResult{}, fmt.Errorf(`容器名不合法`)
+		return ``, false, fmt.Errorf(`容器名不合法`)
 	}
 	exists, err := containerExists(name)
 	if err != nil {
-		return ExportContainerResult{}, err
+		return ``, false, err
 	}
 	if !exists {
-		return ExportContainerResult{}, fmt.Errorf(`容器 %s 不存在`, name)
+		return ``, false, fmt.Errorf(`容器 %s 不存在`, name)
 	}
-	stamp := time.Now().Format(`20060102-150405`)
-	fileName := name + `-` + stamp + `.tar.gz`
-	dest := filepath.Join(os.TempDir(), `gopanel-lxc-export-`+fileName)
-	restarted, err := archiveContainerRootfs(name, dest, nil)
+	restarted, err = archiveContainerRootfs(name, dest, nil)
 	if err != nil {
-		_ = os.Remove(dest)
-		return ExportContainerResult{}, err
+		return ``, restarted, err
 	}
-	info, err := os.Stat(dest)
-	if err != nil {
-		_ = os.Remove(dest)
-		return ExportContainerResult{}, fmt.Errorf(`读取导出归档失败: %w`, err)
-	}
-	return ExportContainerResult{
-		Name: name, Path: dest, FileName: fileName, Size: info.Size(), Restarted: restarted,
-	}, nil
+	return name + `-` + time.Now().Format(`20060102-150405`) + `.tar.gz`, restarted, nil
 }

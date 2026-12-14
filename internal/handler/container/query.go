@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
@@ -28,7 +28,7 @@ func intQuery(c *gin.Context, key string, def int) int {
 // @Description 返回 Docker 引擎信息与资源统计（容器/镜像/网络/卷数量）
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/info [get]
 func (h *Handler) Info(c *gin.Context) {
 	info, err := h.svc.Info()
@@ -39,7 +39,7 @@ func (h *Handler) Info(c *gin.Context) {
 		response.ServerError(c, "连接容器引擎失败："+err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // InfoRefresh 显式刷新 Docker 概览（同步采集一次），供用户手动点击刷新使用。
@@ -48,7 +48,7 @@ func (h *Handler) Info(c *gin.Context) {
 // @Description 同步采集一次引擎静态信息与动态统计并更新内存缓存，返回最新概览
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/info/refresh [post]
 func (h *Handler) InfoRefresh(c *gin.Context) {
 	info, err := h.svc.RefreshInfo()
@@ -59,7 +59,7 @@ func (h *Handler) InfoRefresh(c *gin.Context) {
 		response.ServerError(c, "连接容器引擎失败："+err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // Containers 容器列表。
@@ -72,7 +72,7 @@ func (h *Handler) InfoRefresh(c *gin.Context) {
 // @Param name query string false "容器名称关键字"
 // @Param status query string false "容器状态(running/paused/exited/created/dead)"
 // @Param engine query string false "引擎类型筛选：docker/kiri/podman/nerdctl/lxc；留空为全部"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/containers [get]
 func (h *Handler) Containers(c *gin.Context) {
 	result, err := h.svc.ListContainersResultFiltered(c.Query("name"), strings.Compare(c.Query("all"), `1`) == 0, c.Query("status"), c.Query("engine"))
@@ -82,7 +82,7 @@ func (h *Handler) Containers(c *gin.Context) {
 		return
 	}
 	h.svc.FillContainerEgress(result.Items)
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // ContainerAction 容器操作（start / stop / restart / pause / unpause / kill / remove）。
@@ -95,7 +95,7 @@ func (h *Handler) Containers(c *gin.Context) {
 // @Param action query string true "动作：start/stop/restart/pause/unpause/kill/remove"
 // @Param timeout query int false "停止等待秒数（-1 表示不强制超时，0 表示引擎默认）"
 // @Param signal query string false "停止或 kill 信号，如 SIGTERM / SIGKILL"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/container_action [post]
 func (h *Handler) ContainerAction(c *gin.Context) {
 	id, action := c.Query("id"), c.Query("action")
@@ -125,7 +125,7 @@ func (h *Handler) ContainerAction(c *gin.Context) {
 	case `remove`:
 		h.svc.DropContainerEgress(id)
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // ContainerLogs 容器日志（一次性拉取；实时追踪走 log_stream WebSocket）。
@@ -139,7 +139,7 @@ func (h *Handler) ContainerAction(c *gin.Context) {
 // @Param since query string false "起始时间：all/24h/4h/1h/10m、RFC3339 或 Unix 秒"
 // @Param until query string false "截止时间：RFC3339 或 Unix 秒"
 // @Param timestamps query bool false "是否显示守护进程时间戳"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/container_logs [get]
 func (h *Handler) ContainerLogs(c *gin.Context) {
 	id := c.Query("id")
@@ -153,7 +153,7 @@ func (h *Handler) ContainerLogs(c *gin.Context) {
 		response.ServerError(c, "读取容器日志失败: "+err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Images 镜像列表。
@@ -166,7 +166,7 @@ func (h *Handler) ContainerLogs(c *gin.Context) {
 // @Param dangling query string false "悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，留空为全部"
 // @Param engine query string false "引擎类型筛选：docker/kiri/podman/nerdctl；留空为全部"
 // @Param endpoint query string false "指定目标引擎端点；留空聚合全部兼容引擎（创建容器弹窗按目标引擎传入）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/images [get]
 func (h *Handler) Images(c *gin.Context) {
 	rows, err := h.svc.ListImagesAggregated(c.Query("endpoint"), c.Query("name"), c.Query("dangling"), c.Query("engine"))
@@ -175,7 +175,7 @@ func (h *Handler) Images(c *gin.Context) {
 		response.ServerError(c, "查询镜像列表失败："+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // ImageRemove 删除镜像。
@@ -186,7 +186,7 @@ func (h *Handler) Images(c *gin.Context) {
 // @Produce json
 // @Param id query string true "镜像 ID"
 // @Param endpoint query string false "目标引擎端点；聚合列表按行传入"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/image_remove [post]
 func (h *Handler) ImageRemove(c *gin.Context) {
 	id := c.Query("id")
@@ -198,7 +198,7 @@ func (h *Handler) ImageRemove(c *gin.Context) {
 		response.ServerError(c, "删除镜像失败")
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Networks 网络列表。
@@ -209,7 +209,7 @@ func (h *Handler) ImageRemove(c *gin.Context) {
 // @Produce json
 // @Param endpoint query string false "目标引擎端点；留空时聚合全部 Docker 兼容引擎"
 // @Param engine query string false "引擎类型筛选：docker/kiri/podman/nerdctl；留空为设置中的可见引擎"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/networks [get]
 func (h *Handler) Networks(c *gin.Context) {
 	// 网络列表用于安装向导等实时选择场景：禁止浏览器/代理缓存，删除或新增
@@ -221,7 +221,7 @@ func (h *Handler) Networks(c *gin.Context) {
 		response.ServerError(c, "查询网络列表失败："+err.Error())
 		return
 	}
-	response.OK(c, containersvc.NetworkListResult{Items: rows, Degraded: degraded})
+	response.Success(c, "操作成功", containersvc.NetworkListResult{Items: rows, Degraded: degraded})
 }
 
 // Volumes 卷列表。
@@ -232,7 +232,7 @@ func (h *Handler) Networks(c *gin.Context) {
 // @Produce json
 // @Param endpoint query string false "目标引擎端点；留空时聚合全部 Docker 兼容引擎"
 // @Param engine query string false "引擎类型筛选：docker/kiri/podman/nerdctl；留空为设置中的可见引擎"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/volumes [get]
 func (h *Handler) Volumes(c *gin.Context) {
 	rows, degraded, err := h.svc.ListVolumesAggregated(c.Query("endpoint"), c.Query("engine"))
@@ -241,5 +241,5 @@ func (h *Handler) Volumes(c *gin.Context) {
 		response.ServerError(c, "查询卷列表失败："+err.Error())
 		return
 	}
-	response.OK(c, containersvc.VolumeListResult{Items: rows, Degraded: degraded})
+	response.Success(c, "操作成功", containersvc.VolumeListResult{Items: rows, Degraded: degraded})
 }

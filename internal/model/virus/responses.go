@@ -101,3 +101,18 @@ type StartResult struct {
 	TaskId string `json:"task_id"`
 	ScanId uint   `json:"scan_id"`
 }
+
+// QuarantineRestoreResponse 隔离区恢复响应。
+type QuarantineRestoreResponse struct {
+	Restored bool `json:"restored"` // 是否恢复成功
+}
+
+// QuarantineDeleteResponse 隔离区删除响应。
+type QuarantineDeleteResponse struct {
+	Deleted bool `json:"deleted"` // 是否删除成功
+}
+
+// QuarantineSaveResponse 隔离区加入白名单响应。
+type QuarantineSaveResponse struct {
+	Saved bool `json:"saved"` // 是否保存成功
+}

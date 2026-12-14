@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 
 	"github.com/gin-gonic/gin"
@@ -25,7 +25,7 @@ type ContainerEgressRequest struct {
 // @Accept json
 // @Produce json
 // @Param body body ContainerEgressRequest true "容器标识与开关"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/container_egress [post]
 func (h *Handler) ContainerEgress(c *gin.Context) {
 	var req ContainerEgressRequest
@@ -48,5 +48,5 @@ func (h *Handler) ContainerEgress(c *gin.Context) {
 		response.ServerError(c, "设置容器出站隔离失败: "+err.Error())
 		return
 	}
-	response.OK(c, status)
+	response.Success(c, "操作成功", status)
 }

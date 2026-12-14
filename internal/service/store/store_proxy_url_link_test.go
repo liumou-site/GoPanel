@@ -112,7 +112,7 @@ func createLinkSite(t *testing.T, in linkSite) {
 		Uuid: in.uuid, Name: in.uuid, Type: proxydata.SiteTypeReverse, Domain: in.domain,
 		ListenPort: in.port, Path: `/`, UpstreamUuid: in.upstreamUUID, Status: enum.Enabled,
 		SslEnabled: sslEnabled, Protocol: proxydata.SiteProtocolHTTP,
-		LoadBalance: proxydata.LoadBalanceRoundRobin, AuthEnabled: enum.Off,
+		LoadBalance: enum.LoadBalanceRoundRobin, AuthEnabled: enum.Off,
 	}
 	if err := db.Create(row).Error; err != nil {
 		t.Fatalf("创建站点失败: %v", err)

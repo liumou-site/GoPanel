@@ -19,7 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 )
 
@@ -53,8 +53,8 @@ func (h *Handler) TransferExport(c *gin.Context) {
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "此前导出的 gopanel-settings-*.json"
-// @Success 200 {object} response.Body "操作成功（返回逐项差异）"
-// @Failure 400 {object} response.Body "配置包非法或版本不匹配"
+// @Success 200 {object} response.Response "操作成功（返回逐项差异）"
+// @Failure 400 {object} response.Response "配置包非法或版本不匹配"
 // @Router /manager/settings/transfer/preview [post]
 func (h *Handler) TransferPreview(c *gin.Context) {
 	raw, ok := readTransferUpload(c)
@@ -66,7 +66,7 @@ func (h *Handler) TransferPreview(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, plan)
+	response.Success(c, "操作成功", plan)
 }
 
 // TransferImport 应用配置包中选中的配置项。
@@ -78,8 +78,8 @@ func (h *Handler) TransferPreview(c *gin.Context) {
 // @Produce json
 // @Param file formData file true "此前导出的 gopanel-settings-*.json"
 // @Param keys formData string false "要应用的配置项（逗号分隔；留空表示全部）"
-// @Success 200 {object} response.Body "操作成功（返回已应用 / 未应用明细）"
-// @Failure 400 {object} response.Body "配置包非法或配置项未知"
+// @Success 200 {object} response.Response "操作成功（返回已应用 / 未应用明细）"
+// @Failure 400 {object} response.Response "配置包非法或配置项未知"
 // @Router /manager/settings/transfer/import [post]
 func (h *Handler) TransferImport(c *gin.Context) {
 	raw, ok := readTransferUpload(c)
@@ -91,7 +91,7 @@ func (h *Handler) TransferImport(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // readTransferUpload 读取上传的配置包：优先 multipart 文件，其次 JSON 请求体。

@@ -4,7 +4,7 @@ package container
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // EngineCapabilities 返回当前或指定引擎的能力矩阵。
@@ -15,7 +15,7 @@ import (
 // @Produce json
 // @Param endpoint query string false "引擎端点，留空为当前默认引擎"
 // @Param engine query string false "引擎类型；endpoint 为空时按类型选择可用引擎"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/engine_capabilities [get]
 func (h *Handler) EngineCapabilities(c *gin.Context) {
 	caps, err := h.svc.EngineCapabilities(c.Query("engine"), c.Query("endpoint"))
@@ -23,5 +23,5 @@ func (h *Handler) EngineCapabilities(c *gin.Context) {
 		response.ServerError(c, "读取引擎能力失败: "+err.Error())
 		return
 	}
-	response.OK(c, caps)
+	response.Success(c, "操作成功", caps)
 }

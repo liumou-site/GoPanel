@@ -12,7 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
 )
 
@@ -39,7 +39,7 @@ func IPWhitelist() gin.HandlerFunc {
 			`IP 不在白名单中：解析得到的 client_ip=%s（remote_addr=%s, x-forwarded-for=%q, x-real-ip=%q）`,
 			c.ClientIP(), c.Request.RemoteAddr,
 			c.GetHeader(`X-Forwarded-For`), c.GetHeader(`X-Real-IP`)))
-		response.Error(c, 403, "IP 不在白名单中")
+		response.ErrorResponse(c, 403, "IP 不在白名单中")
 		RecordBlock(c, ngingdata.OperationActionBlockOther, `来源 IP 不在白名单：`+c.ClientIP(), http.StatusForbidden)
 		c.Abort()
 	}

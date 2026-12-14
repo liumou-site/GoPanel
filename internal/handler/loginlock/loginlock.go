@@ -10,7 +10,7 @@ import (
 	loginlockdata "cnb.cool/liumou178/GoPanel/internal/model/loginlock"
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/loginlock"
 )
 
@@ -34,7 +34,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回当前被锁定的客户端 IP 列表与锁定剩余时间
 // @Tags login_lock
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /login-lock [get]
 func (h *Handler) Index(c *gin.Context) {
 	states := loginlock.LoginLock.LockedList()
@@ -48,7 +48,7 @@ func (h *Handler) Index(c *gin.Context) {
 		})
 	}
 	cfg := loginlock.LoginLock.Config()
-	response.OK(c, loginlockdata.StateResponse{
+	response.Success(c, "操作成功", loginlockdata.StateResponse{
 		List:    rows,
 		Total:   len(rows),
 		Enabled: cfg.Enabled,
@@ -65,7 +65,7 @@ func (h *Handler) Index(c *gin.Context) {
 // @Description 解锁指定 IP，或传入 all 解锁全部被锁定 IP
 // @Tags login_lock
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /login-lock/unlock [post]
 func (h *Handler) Unlock(c *gin.Context) {
 	var form loginlockdata.UnlockRequest
@@ -76,12 +76,12 @@ func (h *Handler) Unlock(c *gin.Context) {
 	}
 	if strings.Compare(form.IP, ``) == 0 || strings.EqualFold(form.IP, `all`) {
 		unlocked := loginlock.LoginLock.UnlockAll()
-		response.OK(c, loginlockdata.UnlockResponse{Unlocked: unlocked})
+		response.Success(c, "操作成功", loginlockdata.UnlockResponse{Unlocked: unlocked})
 		return
 	}
 	if !loginlock.LoginLock.Unlock(form.IP) {
 		response.NotFound(c, "该 IP 未被锁定")
 		return
 	}
-	response.OK(c, loginlockdata.UnlockResponse{Unlocked: []string{form.IP}})
+	response.Success(c, "操作成功", loginlockdata.UnlockResponse{Unlocked: []string{form.IP}})
 }

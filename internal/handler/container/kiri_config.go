@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
 
@@ -15,7 +15,7 @@ import (
 // @Description 读取 Kiri daemon 服务 HOME 下 ~/.kiri/daemon.json 中由面板管理的字段，以及面板保存的镜像拉取安全策略
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/kiri_config [get]
 func (h *Handler) KiriConfigGet(c *gin.Context) {
 	if !requireKiri(c) {
@@ -26,7 +26,7 @@ func (h *Handler) KiriConfigGet(c *gin.Context) {
 		response.ServerError(c, `读取 Kiri 配置失败: `+err.Error())
 		return
 	}
-	response.OK(c, cfg)
+	response.Success(c, "操作成功", cfg)
 }
 
 // KiriConfigSave 保存 Kiri 引擎配置；Kiri 自动热加载，无需重启。
@@ -37,8 +37,8 @@ func (h *Handler) KiriConfigGet(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body settingsdata.SaveKiriConfigRequest true "Kiri 配置"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /manager/container/kiri_config [put]
 func (h *Handler) KiriConfigSave(c *gin.Context) {
 	if !requireKiri(c) {
@@ -55,5 +55,5 @@ func (h *Handler) KiriConfigSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, cfg)
+	response.Success(c, "操作成功", cfg)
 }

@@ -8,7 +8,7 @@ package hostallowlist
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	hostsvc "cnb.cool/liumou178/GoPanel/internal/service/hostallowlist"
 )
 
@@ -30,10 +30,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 查询访问 URL 白名单开关与白名单主机列表（需登录）
 // @Tags host_allowlist
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/host-allowlist [get]
 func (h *Handler) Get(c *gin.Context) {
-	response.OK(c, hostsvc.Svc.Get())
+	response.Success(c, "操作成功", hostsvc.Svc.Get())
 }
 
 // Save 保存访问白名单配置（开关 + 主机列表一次性提交）。
@@ -43,8 +43,8 @@ func (h *Handler) Get(c *gin.Context) {
 // @Tags host_allowlist
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /manager/host-allowlist [post]
 func (h *Handler) Save(c *gin.Context) {
 	var req struct {
@@ -61,5 +61,5 @@ func (h *Handler) Save(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, cfg)
+	response.Success(c, "操作成功", cfg)
 }

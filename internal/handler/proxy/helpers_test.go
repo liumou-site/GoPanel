@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 func TestConfigSyncTypeOf(t *testing.T) {
@@ -80,7 +80,7 @@ func TestProxyErrorSiteCodes(t *testing.T) {
 			if w.Code != tc.status {
 				t.Fatalf(`HTTP 状态 = %d，期望 %d`, w.Code, tc.status)
 			}
-			var body response.Body
+			var body response.Response
 			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 				t.Fatalf(`响应解析失败: %v`, err)
 			}
@@ -103,7 +103,7 @@ func TestProxyErrorFallback(t *testing.T) {
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf(`HTTP 状态 = %d，期望 500`, w.Code)
 	}
-	var body response.Body
+	var body response.Response
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatalf(`响应解析失败: %v`, err)
 	}

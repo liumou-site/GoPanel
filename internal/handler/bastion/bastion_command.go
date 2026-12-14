@@ -13,7 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 )
 
@@ -34,7 +34,7 @@ func (h *Handler) registerCommandRoutes(g *gin.RouterGroup) {
 // @Description 返回全部敏感命令规则（含系统预置项与启用状态）
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/command-rules [get]
 func (h *Handler) CommandRuleIndex(c *gin.Context) {
 	rows, err := bastion.CommandRuleList()
@@ -43,7 +43,7 @@ func (h *Handler) CommandRuleIndex(c *gin.Context) {
 		response.ServerError(c, `查询命令规则失败`)
 		return
 	}
-	response.OK(c, gin.H{`list`: rows})
+	response.Success(c, "操作成功", bastiondata.CommandRuleListResult{List: rows})
 }
 
 // CommandRuleSave 新增或修改命令规则。
@@ -52,7 +52,7 @@ func (h *Handler) CommandRuleIndex(c *gin.Context) {
 // @Description Id 为 0 时新增，否则修改；正则规则保存前校验可编译
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/command-rules [post]
 func (h *Handler) CommandRuleSave(c *gin.Context) {
 	in := &bastiondata.CommandRule{}
@@ -72,7 +72,7 @@ func (h *Handler) CommandRuleSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // CommandRuleDelete 删除命令规则（预置项拒绝）。
@@ -80,13 +80,13 @@ func (h *Handler) CommandRuleSave(c *gin.Context) {
 // @Summary 删除敏感命令规则
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/command-rules/{id} [delete]
 func (h *Handler) CommandRuleDelete(c *gin.Context) {
 	err := bastion.CommandRuleDelete(uint(atoi(c, `id`)))
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{`deleted`: true})
+		response.Success(c, "操作成功", bastiondata.CommandRuleDeleteResult{Deleted: true})
 	case errors.Is(err, bastion.ErrRuleNotFound), errors.Is(err, bastion.ErrBuiltinRuleReadonly):
 		response.BadRequest(c, err.Error())
 	default:
@@ -101,7 +101,7 @@ func (h *Handler) CommandRuleDelete(c *gin.Context) {
 // @Description 请求体 {enable: bool}；变更对下一次建立的会话生效
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/command-rules/{id}/toggle [post]
 func (h *Handler) CommandRuleToggle(c *gin.Context) {
 	var body struct {
@@ -114,7 +114,7 @@ func (h *Handler) CommandRuleToggle(c *gin.Context) {
 	err := bastion.CommandRuleToggle(uint(atoi(c, `id`)), *body.Enable)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{`enable`: *body.Enable})
+		response.Success(c, "操作成功", bastiondata.CommandRuleToggleResult{Enable: *body.Enable})
 	case errors.Is(err, bastion.ErrRuleNotFound):
 		response.BadRequest(c, err.Error())
 	default:
@@ -129,7 +129,7 @@ func (h *Handler) CommandRuleToggle(c *gin.Context) {
 // @Description 分页查询会话命令流水（含拦截记录），支持操作者/主机/会话/关键字/时间区间过滤
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /bastion/command-audits [get]
 func (h *Handler) CommandAuditIndex(c *gin.Context) {
 	q := &bastiondata.CommandQuery{
@@ -153,7 +153,7 @@ func (h *Handler) CommandAuditIndex(c *gin.Context) {
 		return
 	}
 	q.Normalize()
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: q.Page, Size: q.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: q.Page, PageSize: q.Size}))
 }
 
 // SessionCommands 某次会话的命令流水（会话详情回看）。
@@ -162,7 +162,7 @@ func (h *Handler) CommandAuditIndex(c *gin.Context) {
 // @Description 返回指定会话内的全部命令记录（按时间正序，含拦截标记）
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/sessions/{id}/commands [get]
 func (h *Handler) SessionCommands(c *gin.Context) {
 	rows, err := bastion.CommandHitBySession(c.Param(`id`))
@@ -171,5 +171,5 @@ func (h *Handler) SessionCommands(c *gin.Context) {
 		response.BadRequest(c, `会话号不合法`)
 		return
 	}
-	response.OK(c, gin.H{`list`: rows})
+	response.Success(c, "操作成功", bastiondata.SessionCommandListResult{List: rows})
 }

@@ -15,6 +15,7 @@ import { useHostApplies } from "@/hooks/useHostApplies";
 import type { HostNodeFormData } from "@/types/host/request";
 import type { HostNodeItem } from "@/types/host/response";
 import { reportError } from "@/utils/error";
+import { waitTaskTerminal } from "@/utils/taskFollow";
 
 export function useHostNodes() {
   const [rows, setRows] = useState<HostNodeItem[]>([]);
@@ -44,7 +45,7 @@ export function useHostNodes() {
           name,
           status,
         });
-        const list = res.list || [];
+        const list = res.items || [];
         setRows(list);
         setTotal(res.total || 0);
         return list;
@@ -157,23 +158,24 @@ export function useHostNodes() {
     [load],
   );
 
-  /** 批量检查全部在线节点的升级状态 */
+  /** 批量检查全部在线节点的升级状态（后台任务，完成后刷新列表） */
   const checkUpgradeAll = useCallback(async () => {
     setCheckingUpgrade(true);
     try {
-      const result = await checkAllHostNodeUpgrade();
+      const { task_id } = await checkAllHostNodeUpgrade();
+      const task = await waitTaskTerminal(task_id, {
+        timeoutMs: 10 * 60 * 1000,
+      });
       const list = await load();
       const upgradable = list.filter((item) => item.upgradable).length;
-      if (result.failed > 0) {
-        message.warning(
-          `已检查 ${result.succeeded} 台，${result.failed} 台不可达；其中 ${upgradable} 台可升级`,
-        );
-      } else {
-        message.success(
-          `已检查 ${result.succeeded} 台，其中 ${upgradable} 台可升级`,
-        );
+      if (task.status !== "success") {
+        message.error(task.error_msg || "批量检查任务未成功，请查看任务详情");
+        return null;
       }
-      return result;
+      message.success(
+        `检查完成${task.result ? `：${task.result}` : ""}，其中 ${upgradable} 台可升级`,
+      );
+      return { succeeded: upgradable, failed: 0 };
     } catch (err) {
       message.error(reportError(err, "批量检查升级失败"));
       return null;
@@ -183,35 +185,28 @@ export function useHostNodes() {
   }, [load]);
 
   /**
-   * 下发升级指令（uuids 为空表示由服务端自动挑选「在线且可升级」的节点）。
+   * 批量下发升级指令（uuids 为空表示由服务端自动挑选「在线且可升级」的节点）。
    *
-   * restart 固定为 true：用户点「更新 Agent」的意图就是升上去，
-   * 只下载不重启反而会留下一个「升级包就绪但版本没变」的迷惑状态。
+   * 下发转后台任务执行（并发上限 8，节点多时可达分钟级），原地等待终态后刷新；
+   * 逐节点结果在任务中心可查。
    */
   const upgrade = useCallback(
     async (uuids: string[]) => {
       setUpgrading(true);
       try {
-        const result = await upgradeHostNodes(uuids, true);
+        const { task_id } = await upgradeHostNodes(uuids, true);
+        const task = await waitTaskTerminal(task_id, {
+          timeoutMs: 10 * 60 * 1000,
+        });
         await load();
-        if (result.failed === 0) {
-          message.success(
-            `已向 ${result.succeeded} 台节点下发升级指令，后台下载完成后自动重启生效`,
-          );
-          return result;
+        if (task.status !== "success") {
+          message.error(task.error_msg || "批量升级任务未成功，请查看任务详情");
+          return null;
         }
-        // 失败明细直接摆出来：批量场景下「有几台失败」比「全都成功」更需要立即看到
-        const detail = result.items
-          .filter((item) => !item.success)
-          .slice(0, 5)
-          .map((item) => `${item.name}：${item.message}`)
-          .join("；");
-        message.warning(
-          `已下发 ${result.succeeded} 台，${result.failed} 台失败 —— ${detail}${
-            result.failed > 5 ? " …" : ""
-          }`,
+        message.success(
+          task.result || "已下发升级指令，节点后台下载完成后自动重启生效",
         );
-        return result;
+        return { succeeded: 0, failed: 0 };
       } catch (err) {
         message.error(reportError(err, "下发升级指令失败"));
         return null;

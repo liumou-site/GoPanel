@@ -18,7 +18,7 @@ import (
 	"go.uber.org/zap"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
@@ -107,5 +107,5 @@ func Run(s *Server, addr string, tlsConfig *tls.Config) error {
 
 // healthz 健康检查（标准信封：探针只看 HTTP 200，前端 probe 额外校验 data.status）。
 func healthz(c *gin.Context) {
-	response.OK(c, gin.H{"status": "ok", "time": time.Now().Unix()})
+	response.Success(c, "操作成功", gin.H{"status": "ok", "time": time.Now().Unix()})
 }

@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // LxcBindGroups 列出 LXC 绑定组。
@@ -14,7 +14,7 @@ import (
 // @Description 返回全部可复用的宿主机目录绑定组
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_bind_groups [get]
 func (h *Handler) LxcBindGroups(c *gin.Context) {
 	if !requireLXC(c) {
@@ -26,7 +26,7 @@ func (h *Handler) LxcBindGroups(c *gin.Context) {
 		response.BadRequest(c, `查询绑定组失败：`+err.Error())
 		return
 	}
-	response.OK(c, items)
+	response.Success(c, "操作成功", items)
 }
 
 // LxcBindGroupSave 新建或更新 LXC 绑定组。
@@ -37,7 +37,7 @@ func (h *Handler) LxcBindGroups(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containermodel.LXCBindGroupSaveOptions true "绑定组参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_bind_group_save [post]
 func (h *Handler) LxcBindGroupSave(c *gin.Context) {
 	if !requireLXC(c) {
@@ -62,7 +62,7 @@ func (h *Handler) LxcBindGroupSave(c *gin.Context) {
 		response.BadRequest(c, `保存绑定组失败：`+err.Error())
 		return
 	}
-	response.OK(c, group)
+	response.Success(c, "操作成功", group)
 }
 
 // LxcBindGroupRemove 删除 LXC 绑定组。
@@ -73,7 +73,7 @@ func (h *Handler) LxcBindGroupSave(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containermodel.LXCBindGroupRemoveOptions true "删除参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_bind_group_remove [post]
 func (h *Handler) LxcBindGroupRemove(c *gin.Context) {
 	if !requireLXC(c) {
@@ -89,7 +89,7 @@ func (h *Handler) LxcBindGroupRemove(c *gin.Context) {
 		response.BadRequest(c, `删除绑定组失败：`+err.Error())
 		return
 	}
-	response.OK(c, gin.H{`id`: opt.ID})
+	response.Success(c, "操作成功", containermodel.LXCBindGroupIDResponse{ID: opt.ID})
 }
 
 // LxcBindGroupApply 把绑定组应用到容器。
@@ -100,7 +100,7 @@ func (h *Handler) LxcBindGroupRemove(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containermodel.LXCBindGroupApplyOptions true "应用参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_bind_group_apply [post]
 func (h *Handler) LxcBindGroupApply(c *gin.Context) {
 	if !requireLXC(c) {
@@ -117,5 +117,5 @@ func (h *Handler) LxcBindGroupApply(c *gin.Context) {
 		response.BadRequest(c, `应用绑定组失败：`+err.Error())
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }

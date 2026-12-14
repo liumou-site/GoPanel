@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // ContainerHealPolicyGet 读取容器自愈策略。
@@ -20,7 +20,7 @@ import (
 // @Produce json
 // @Param id query string true "容器 ID"
 // @Param endpoint query string false "目标引擎端点"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/container_heal_policy [get]
 func (h *Handler) ContainerHealPolicyGet(c *gin.Context) {
 	id := strings.TrimSpace(c.Query(`id`))
@@ -33,7 +33,7 @@ func (h *Handler) ContainerHealPolicyGet(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, policy)
+	response.Success(c, "操作成功", policy)
 }
 
 // ContainerHealPolicySave 保存容器自愈策略。
@@ -44,7 +44,7 @@ func (h *Handler) ContainerHealPolicyGet(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body container.ContainerHealPolicy true "容器 ID、开关、重启上限与统计窗口"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/container_heal_policy [post]
 func (h *Handler) ContainerHealPolicySave(c *gin.Context) {
 	var req containerdata.ContainerHealPolicy
@@ -61,5 +61,5 @@ func (h *Handler) ContainerHealPolicySave(c *gin.Context) {
 		response.ServerError(c, `保存自愈策略失败: `+err.Error())
 		return
 	}
-	response.OK(c, policy)
+	response.Success(c, "操作成功", policy)
 }

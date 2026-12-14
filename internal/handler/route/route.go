@@ -18,7 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
 )
 
@@ -50,10 +50,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回 iproute2 可用性、读写权限、内核转发与反向路径过滤开关、网卡清单
 // @Tags route
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /route/status [get]
 func (h *Handler) Status(c *gin.Context) {
-	response.OK(c, h.svc.Status())
+	response.Success(c, "操作成功", h.svc.Status())
 }
 
 // List 路由表。
@@ -64,10 +64,10 @@ func (h *Handler) Status(c *gin.Context) {
 // @Produce json
 // @Param family query string false "地址族 ipv4/ipv6，留空为全部"
 // @Param table query string false "路由表 main/local/自定义表名或表号，留空为全部"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /route/list [get]
 func (h *Handler) List(c *gin.Context) {
-	response.OK(c, h.svc.List(c.Query(`family`), c.Query(`table`)))
+	response.Success(c, "操作成功", h.svc.List(c.Query(`family`), c.Query(`table`)))
 }
 
 // Devices 网卡清单。
@@ -76,10 +76,10 @@ func (h *Handler) List(c *gin.Context) {
 // @Description 返回网卡名、UP 状态、已配置地址与是否为默认出口
 // @Tags route
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /route/devices [get]
 func (h *Handler) Devices(c *gin.Context) {
-	response.OK(c, routedata.DeviceListResult{List: h.svc.Devices()})
+	response.Success(c, "操作成功", routedata.DeviceListResult{List: h.svc.Devices()})
 }
 
 // PolicyList 策略路由列表。
@@ -89,10 +89,10 @@ func (h *Handler) Devices(c *gin.Context) {
 // @Tags route
 // @Produce json
 // @Param family query string false "地址族 ipv4/ipv6，留空为全部"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /route/policies [get]
 func (h *Handler) PolicyList(c *gin.Context) {
-	response.OK(c, h.svc.Policies(c.Query(`family`)))
+	response.Success(c, "操作成功", h.svc.Policies(c.Query(`family`)))
 }
 
 // Add 新增静态路由。
@@ -103,9 +103,9 @@ func (h *Handler) PolicyList(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body routedata.CreateRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数不合法"
-// @Failure 403 {object} response.Body "权限不足"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数不合法"
+// @Failure 403 {object} response.Response "权限不足"
 // @Router /route/rules [post]
 func (h *Handler) Add(c *gin.Context) {
 	req := &routedata.CreateRequest{}
@@ -116,7 +116,7 @@ func (h *Handler) Add(c *gin.Context) {
 	}
 	switch err := h.svc.Add(req); {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case routesvc.IsInvalidInput(err):
 		response.BadRequest(c, routeError(err))
 	case isPermissionError(err):
@@ -134,9 +134,9 @@ func (h *Handler) Add(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body routedata.DeleteRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数不合法"
-// @Failure 403 {object} response.Body "权限不足"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数不合法"
+// @Failure 403 {object} response.Response "权限不足"
 // @Router /route/rules [delete]
 func (h *Handler) Remove(c *gin.Context) {
 	req := &routedata.DeleteRequest{}
@@ -147,7 +147,7 @@ func (h *Handler) Remove(c *gin.Context) {
 	}
 	switch err := h.svc.Remove(req); {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case routesvc.IsInvalidInput(err):
 		response.BadRequest(c, routeError(err))
 	case isPermissionError(err):
@@ -165,9 +165,9 @@ func (h *Handler) Remove(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body routedata.PolicyCreateRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数不合法"
-// @Failure 403 {object} response.Body "权限不足"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数不合法"
+// @Failure 403 {object} response.Response "权限不足"
 // @Router /route/policies [post]
 func (h *Handler) AddPolicy(c *gin.Context) {
 	req := &routedata.PolicyCreateRequest{}
@@ -178,7 +178,7 @@ func (h *Handler) AddPolicy(c *gin.Context) {
 	}
 	switch err := h.svc.AddPolicy(req); {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case routesvc.IsInvalidInput(err):
 		response.BadRequest(c, routeError(err))
 	case isPermissionError(err):
@@ -196,9 +196,9 @@ func (h *Handler) AddPolicy(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body routedata.PolicyDeleteRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数不合法"
-// @Failure 403 {object} response.Body "权限不足"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数不合法"
+// @Failure 403 {object} response.Response "权限不足"
 // @Router /route/policies [delete]
 func (h *Handler) RemovePolicy(c *gin.Context) {
 	req := &routedata.PolicyDeleteRequest{}
@@ -209,7 +209,7 @@ func (h *Handler) RemovePolicy(c *gin.Context) {
 	}
 	switch err := h.svc.RemovePolicy(req); {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case routesvc.IsInvalidInput(err):
 		response.BadRequest(c, routeError(err))
 	case isPermissionError(err):
@@ -226,7 +226,7 @@ func isPermissionError(err error) bool {
 
 // forbidden 权限不足：返回 403 并说明缺什么、怎么补。
 func forbidden(c *gin.Context, err error) {
-	response.Error(c, 403, routeError(err))
+	response.ErrorResponse(c, 403, routeError(err))
 }
 
 // routeError 把服务层错误翻译为友好的中文提示。

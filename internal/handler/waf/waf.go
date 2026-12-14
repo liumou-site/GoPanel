@@ -12,7 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	wafsvc "cnb.cool/liumou178/GoPanel/internal/service/waf"
 )
 
@@ -49,7 +49,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 引擎安装状态 / CRS 状态 / 自定义规则数 / 审计日志数
 // @Tags waf
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /waf/status [get]
 func (h *Handler) Status(c *gin.Context) {
 	status, err := h.svc.Status()
@@ -57,7 +57,7 @@ func (h *Handler) Status(c *gin.Context) {
 		response.ServerError(c, `查询 WAF 状态失败`)
 		return
 	}
-	response.OK(c, status)
+	response.Success(c, "操作成功", status)
 }
 
 // GetSettings 全局设置。
@@ -65,7 +65,7 @@ func (h *Handler) Status(c *gin.Context) {
 // @Summary 全局设置
 // @Tags waf
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /waf/settings [get]
 func (h *Handler) GetSettings(c *gin.Context) {
 	settings, err := h.svc.GetSettings()
@@ -73,7 +73,7 @@ func (h *Handler) GetSettings(c *gin.Context) {
 		response.ServerError(c, `读取 WAF 设置失败`)
 		return
 	}
-	response.OK(c, settings)
+	response.Success(c, "操作成功", settings)
 }
 
 // SaveSettings 保存全局设置。
@@ -84,7 +84,7 @@ func (h *Handler) GetSettings(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body wafdata.WafSettingsSave true "全局设置"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /waf/settings [put]
 func (h *Handler) SaveSettings(c *gin.Context) {
 	var body wafdata.WafSettingsSave
@@ -97,7 +97,7 @@ func (h *Handler) SaveSettings(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, settings)
+	response.Success(c, "操作成功", settings)
 }
 
 // Apply 生成规则文件并重载 Web 服务。
@@ -105,7 +105,7 @@ func (h *Handler) SaveSettings(c *gin.Context) {
 // @Summary 应用 WAF 配置
 // @Tags waf
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /waf/apply [post]
 func (h *Handler) Apply(c *gin.Context) {
 	message, err := h.svc.Apply()
@@ -113,39 +113,7 @@ func (h *Handler) Apply(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{`message`: message})
-}
-
-// InstallEngine 安装 coraza-nginx 引擎（Linux 原生 nginx/openresty）。
-//
-// @Summary 安装 WAF 引擎
-// @Tags waf
-// @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Router /waf/engine/install [post]
-func (h *Handler) InstallEngine(c *gin.Context) {
-	output, err := h.svc.InstallEngine()
-	if err != nil {
-		response.BadRequest(c, err.Error())
-		return
-	}
-	response.OK(c, gin.H{`output`: output})
-}
-
-// InstallCrs 下载安装 OWASP CRS 规则集。
-//
-// @Summary 安装 OWASP CRS
-// @Tags waf
-// @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Router /waf/crs/install [post]
-func (h *Handler) InstallCrs(c *gin.Context) {
-	message, err := h.svc.InstallCrs()
-	if err != nil {
-		response.BadRequest(c, err.Error())
-		return
-	}
-	response.OK(c, gin.H{`message`: message})
+	response.Success(c, "操作成功", wafdata.WafApplyResponse{Message: message})
 }
 
 // Rules 自定义规则分页列表。
@@ -156,7 +124,7 @@ func (h *Handler) InstallCrs(c *gin.Context) {
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
 // @Param enabled query string false "开关筛选（on/off/all）"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /waf/rules [get]
 func (h *Handler) Rules(c *gin.Context) {
 	query := &wafdata.WafRuleQuery{
@@ -169,7 +137,7 @@ func (h *Handler) Rules(c *gin.Context) {
 		response.ServerError(c, `查询自定义规则失败`)
 		return
 	}
-	response.List(c, &response.ListParams{List: items, Total: total, Page: query.Page, Size: query.PageSize})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: items, Total: total, Page: query.Page, PageSize: query.PageSize}))
 }
 
 // CreateRule 新增自定义规则。
@@ -179,7 +147,7 @@ func (h *Handler) Rules(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body wafdata.WafCustomRuleSave true "规则内容"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /waf/rules [post]
 func (h *Handler) CreateRule(c *gin.Context) {
 	var body wafdata.WafCustomRuleSave
@@ -192,7 +160,7 @@ func (h *Handler) CreateRule(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, rule)
+	response.Success(c, "操作成功", rule)
 }
 
 // UpdateRule 更新自定义规则。
@@ -203,7 +171,7 @@ func (h *Handler) CreateRule(c *gin.Context) {
 // @Produce json
 // @Param id path int true "规则 ID"
 // @Param body body wafdata.WafCustomRuleSave true "规则内容"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /waf/rules/{id} [put]
 func (h *Handler) UpdateRule(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param(`id`), 10, 64)
@@ -221,7 +189,7 @@ func (h *Handler) UpdateRule(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, rule)
+	response.Success(c, "操作成功", rule)
 }
 
 // DeleteRule 删除自定义规则。
@@ -230,7 +198,7 @@ func (h *Handler) UpdateRule(c *gin.Context) {
 // @Tags waf
 // @Produce json
 // @Param id path int true "规则 ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /waf/rules/{id} [delete]
 func (h *Handler) DeleteRule(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param(`id`), 10, 64)
@@ -242,7 +210,7 @@ func (h *Handler) DeleteRule(c *gin.Context) {
 		response.ServerError(c, `删除自定义规则失败`)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Sites 站点级 WAF 列表。
@@ -251,7 +219,7 @@ func (h *Handler) DeleteRule(c *gin.Context) {
 // @Description 全部反向代理站点 + WAF 绑定状态（未绑定跟随全局）
 // @Tags waf
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /waf/sites [get]
 func (h *Handler) Sites(c *gin.Context) {
 	items, err := h.svc.Sites()
@@ -259,7 +227,7 @@ func (h *Handler) Sites(c *gin.Context) {
 		response.ServerError(c, `查询站点 WAF 状态失败`)
 		return
 	}
-	response.OK(c, items)
+	response.Success(c, "操作成功", items)
 }
 
 // SaveSite 保存站点级 WAF 设置。
@@ -270,7 +238,7 @@ func (h *Handler) Sites(c *gin.Context) {
 // @Produce json
 // @Param uuid path string true "站点 uuid"
 // @Param body body wafdata.WafSiteSave true "站点设置"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /waf/sites/{uuid} [put]
 func (h *Handler) SaveSite(c *gin.Context) {
 	var body wafdata.WafSiteSave
@@ -282,5 +250,5 @@ func (h *Handler) SaveSite(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

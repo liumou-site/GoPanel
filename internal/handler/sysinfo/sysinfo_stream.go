@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 )
 
@@ -29,7 +29,7 @@ type MetricsTicket struct {
 // @Description 签发一次性 WebSocket 实时指标票据（60 秒有效）；WS 凭票据连接后服务端按间隔推送指标
 // @Tags system
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /system/metrics_ticket [post]
 func (h *Handler) MetricsTicket(c *gin.Context) {
 	ticket, expires, err := sysinfosvc.IssueMetricsTicket()
@@ -37,7 +37,7 @@ func (h *Handler) MetricsTicket(c *gin.Context) {
 		response.ServerError(c, "签发实时指标票据失败: "+err.Error())
 		return
 	}
-	response.OK(c, MetricsTicket{
+	response.Success(c, "操作成功", MetricsTicket{
 		Ticket:     ticket,
 		ExpiresAt:  expires,
 		IntervalMs: int(sysinfosvc.DefaultPushInterval.Milliseconds()),
@@ -61,7 +61,7 @@ func (h *Handler) MetricsStream(c *gin.Context) {
 		}
 		if errors.Is(err, sysinfosvc.ErrMetricsTicketInvalid) ||
 			errors.Is(err, sysinfosvc.ErrMetricsTicketExpired) {
-			response.Error(c, 403, err.Error())
+			response.ErrorResponse(c, 403, err.Error())
 			return
 		}
 		response.ServerError(c, err.Error())

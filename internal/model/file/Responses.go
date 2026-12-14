@@ -76,3 +76,14 @@ type ArchiveEntry struct {
 	Size  int64  `json:"size"`   // 大小
 	IsDir bool   `json:"is_dir"` // 是否目录
 }
+
+// FilePathResponse 相对路径定位响应。
+type FilePathResponse struct {
+	Path string `json:"path"` // 相对根目录的路径
+}
+
+// FileSavedResponse 保存/落盘结果响应。
+type FileSavedResponse struct {
+	Path string `json:"path"` // 相对根目录的路径
+	Name string `json:"name"` // 文件名
+}

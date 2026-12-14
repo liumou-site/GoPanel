@@ -33,6 +33,8 @@ cnb.cool/liuyi178/library/license v1.4.5 h1:OSIHzx2nrKB6u9QWvqCvbt7o2NPae7YWWeSn
 cnb.cool/liuyi178/library/license v1.4.5/go.mod h1:2hvlYdvMKyy6dklrwjH2NdQPfcyEhBTy9F7EsYDCTqE=
 cnb.cool/liuyi178/library/logger v1.3.5 h1:EiFIUqSEgJ0NrVISImEndP8lsY1fQ/HHEMXJ4FGu8Q8=
 cnb.cool/liuyi178/library/logger v1.3.5/go.mod h1:xGqUygW221M7CURCc3Ghx3/LevJusv+fyuzwwIsmN1w=
+cnb.cool/liuyi178/library/response v1.1.0 h1:E+tZA+0RgG9cK+5dutq/EKYSt4m7xZY6vVKWNSfrq7s=
+cnb.cool/liuyi178/library/response v1.1.0/go.mod h1:QZ3TwcXfbgtCH57pBltKPlWnLewRRnYQELdn9niks3Q=
 cnb.cool/liuyi178/ssh-guardian v1.5.10 h1:0/EXrPmjIu929zw/3LuNFUGNJmlxfpwHNEtkP8y/X1E=
 cnb.cool/liuyi178/ssh-guardian v1.5.10/go.mod h1:R+mx1sbw8c0MzBZp00+izinitl+i84C/uznWLyVShWI=
 code.pfad.fr/check v1.1.0 h1:GWvjdzhSEgHvEHe2uJujDcpmZoySKuHQNrZMfzfO0bE=

@@ -10,7 +10,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 	servicemgrsvc "cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
 )
@@ -28,7 +28,7 @@ func (h *Handler) registerHost(g *gin.RouterGroup) {
 // @Description 探测本机安装/运行的数据库服务（MySQL/MariaDB/PostgreSQL/Redis/Valkey/MongoDB），返回安装、运行、端口监听与纳管状态
 // @Tags database
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/host-services [get]
 func (h *Handler) HostServices(c *gin.Context) {
 	rows, err := h.svc.HostServices()
@@ -37,7 +37,7 @@ func (h *Handler) HostServices(c *gin.Context) {
 		response.ServerError(c, "探测宿主机数据库服务失败")
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // AdoptHost 一键纳管宿主机数据库服务。
@@ -48,7 +48,7 @@ func (h *Handler) HostServices(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.HostAdopt true "纳管请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/host-adopt [post]
 func (h *Handler) AdoptHost(c *gin.Context) {
 	var req database.HostAdopt
@@ -62,7 +62,7 @@ func (h *Handler) AdoptHost(c *gin.Context) {
 		respondDatabaseError(c, err, "纳管失败")
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // InstanceServiceAction 对实例绑定的宿主机服务执行 systemd 操作。
@@ -74,7 +74,7 @@ func (h *Handler) AdoptHost(c *gin.Context) {
 // @Produce json
 // @Param id path int true "实例ID"
 // @Param body body database.HostServiceAction true "操作请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/{id}/service [post]
 func (h *Handler) InstanceServiceAction(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -99,5 +99,5 @@ func (h *Handler) InstanceServiceAction(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }

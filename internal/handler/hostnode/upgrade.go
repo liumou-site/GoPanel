@@ -6,6 +6,7 @@
 package hostnode
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"io"
 	"net/http"
@@ -15,7 +16,8 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // UpgradeStatus 查询节点升级状态（当前版本 / 最新版本 / 是否可升级）。
@@ -25,8 +27,8 @@ import (
 // @Tags hostnode
 // @Produce json
 // @Param id path string true "节点UUID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 502 {object} response.Body "节点不可达"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 502 {object} response.Response "节点不可达"
 // @Router /hostnode/{id}/upgrade [get]
 func (h *Handler) UpgradeStatus(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -38,7 +40,7 @@ func (h *Handler) UpgradeStatus(c *gin.Context) {
 		h.upgradeError(c, err, "查询节点升级状态失败")
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Upgrade 向节点下发升级指令（后台下载，restart=true 时自动重启生效）。
@@ -50,8 +52,8 @@ func (h *Handler) UpgradeStatus(c *gin.Context) {
 // @Produce json
 // @Param id path string true "节点UUID"
 // @Param body body hostnodedata.UpgradeInput false "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 502 {object} response.Body "节点不可达"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 502 {object} response.Response "节点不可达"
 // @Router /hostnode/{id}/upgrade [post]
 func (h *Handler) Upgrade(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -70,31 +72,46 @@ func (h *Handler) Upgrade(c *gin.Context) {
 		h.upgradeError(c, err, "下发升级指令失败")
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
-// UpgradeCheckAll 批量检查全部在线节点的升级状态。
+// UpgradeCheckAll 批量检查全部在线节点的升级状态（后台任务）。
 //
-// @Summary 检查全部节点升级状态
-// @Description 并发检查所有在线节点的升级状态并刷新缓存（不影响离线节点）
+// @Summary 批量检查节点升级状态
+// @Description 并发检查所有在线节点的升级状态并刷新缓存（不影响离线节点）；
+// @Description 节点较多或部分节点网络差时耗时可达分钟级，接口立即返回后台任务 ID，
+// @Description 逐节点结果见任务日志
 // @Tags hostnode
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 409 {object} response.Response "已有批量检查任务进行中"
 // @Router /hostnode/upgrade/check [post]
 func (h *Handler) UpgradeCheckAll(c *gin.Context) {
-	response.OK(c, h.svc.CheckUpgradeAll())
+	taskID, err := h.svc.CheckUpgradeAllTask()
+	if errors.Is(err, tasksvc.ErrTaskRunning) {
+		response.Conflict(c, "已有批量检查任务进行中，请等待完成")
+		return
+	}
+	if err != nil {
+		_ = c.Error(err)
+		response.ServerError(c, "创建批量检查任务失败")
+		return
+	}
+	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 }
 
-// UpgradeBatch 批量升级节点 Agent。
+// UpgradeBatch 批量升级节点 Agent（后台任务）。
 //
 // @Summary 批量升级节点 Agent
-// @Description uuids 为空时自动挑选「在线且可升级」的节点；显式指定时按 uuid 下发，不存在或离线的节点如实报失败
+// @Description uuids 为空时自动挑选「在线且可升级」的节点；显式指定时按 uuid 下发，
+// @Description 不存在或离线的节点如实报失败；接口立即返回后台任务 ID，逐节点结果见任务日志
 // @Tags hostnode
 // @Accept json
 // @Produce json
 // @Param body body hostnodedata.UpgradeInput true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "没有符合条件的节点"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "没有符合条件的节点"
+// @Failure 409 {object} response.Response "已有批量升级任务进行中"
 // @Router /hostnode/upgrade [post]
 func (h *Handler) UpgradeBatch(c *gin.Context) {
 	in := hostnodedata.UpgradeInput{}
@@ -103,17 +120,18 @@ func (h *Handler) UpgradeBatch(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	result, err := h.svc.StartUpgradeBatch(&in)
-	if err != nil {
-		if errors.Is(err, berrors.ErrInvalidInput) {
-			response.BadRequest(c, "没有符合条件的节点：请先「检查更新」，或勾选在线且可升级的节点")
-			return
-		}
+	taskID, err := h.svc.StartUpgradeBatchTask(&in)
+	switch {
+	case err == nil:
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, "已有批量升级任务进行中，请等待完成")
+	case errors.Is(err, berrors.ErrInvalidInput):
+		response.BadRequest(c, "没有符合条件的节点：请先「检查更新」，或勾选在线且可升级的节点")
+	default:
 		_ = c.Error(err)
-		response.ServerError(c, "批量升级失败")
-		return
+		response.ServerError(c, "创建批量升级任务失败")
 	}
-	response.OK(c, result)
 }
 
 // upgradeError 升级类接口的统一错误映射：节点不存在 404，其余按网关错误返回原文。
@@ -123,5 +141,5 @@ func (h *Handler) upgradeError(c *gin.Context, err error, message string) {
 		return
 	}
 	_ = c.Error(err)
-	response.Error(c, http.StatusBadGateway, message+"："+err.Error())
+	response.ErrorResponse(c, http.StatusBadGateway, message+"："+err.Error())
 }

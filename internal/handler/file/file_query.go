@@ -2,11 +2,12 @@
 package file
 
 import (
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Info 文件管理根目录信息（前端用于展示「当前管理范围」与只读提示）。
@@ -15,7 +16,7 @@ import (
 // @Description 返回文件管理器的根目录、名称与是否只读
 // @Tags file
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/info [get]
 func (h *Handler) Info(c *gin.Context) {
 	info, err := h.svc.Info()
@@ -23,7 +24,7 @@ func (h *Handler) Info(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // List 目录浏览。
@@ -37,7 +38,7 @@ func (h *Handler) Info(c *gin.Context) {
 // @Param sort_by query string false "排序字段：name/size/mod_time"
 // @Param desc query bool false "是否降序"
 // @Param show_hidden query bool false "是否显示隐藏文件"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/list [get]
 func (h *Handler) List(c *gin.Context) {
 	view, err := h.svc.List(queryParams(c))
@@ -45,7 +46,7 @@ func (h *Handler) List(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // ReadContent 读取文本文件内容。
@@ -55,7 +56,7 @@ func (h *Handler) List(c *gin.Context) {
 // @Tags file
 // @Produce json
 // @Param path query string true "相对文件路径"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/content [get]
 func (h *Handler) ReadContent(c *gin.Context) {
 	path := c.Query(`path`)
@@ -68,7 +69,7 @@ func (h *Handler) ReadContent(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Usage 目录容量统计。
@@ -78,7 +79,7 @@ func (h *Handler) ReadContent(c *gin.Context) {
 // @Tags file
 // @Produce json
 // @Param path query string false "相对路径（默认根目录）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/usage [get]
 func (h *Handler) Usage(c *gin.Context) {
 	usage, err := h.svc.Usage(c.Query(`path`))
@@ -86,7 +87,7 @@ func (h *Handler) Usage(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, usage)
+	response.Success(c, "操作成功", usage)
 }
 
 // Locate 把绝对路径反向定位为「相对文件管理根目录」的路径。
@@ -98,7 +99,7 @@ func (h *Handler) Usage(c *gin.Context) {
 // @Tags file
 // @Produce json
 // @Param abs query string true "宿主机绝对路径"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/file/locate [get]
 func (h *Handler) Locate(c *gin.Context) {
 	abs := c.Query(`abs`)
@@ -111,5 +112,5 @@ func (h *Handler) Locate(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{"path": rel})
+	response.Success(c, "操作成功", filedata.FilePathResponse{Path: rel})
 }

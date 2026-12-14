@@ -36,7 +36,7 @@ export default function RepoPanel({
     setLoading(true);
     try {
       const res = await getStoreRepoList({ page: 1, size: 100 });
-      setRows(res.list || []);
+      setRows(res.items || []);
     } catch (err) {
       message.error(reportError(err, "加载仓库源失败"));
     } finally {

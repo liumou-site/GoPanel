@@ -2,12 +2,13 @@
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -19,7 +20,7 @@ import (
 // @Tags container
 // @Produce json
 // @Param mode query string true "untagged 或 unused"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/image_clean [get]
 func (h *Handler) ImageClean(c *gin.Context) {
 	mode := c.Query("mode")
@@ -33,7 +34,7 @@ func (h *Handler) ImageClean(c *gin.Context) {
 		response.ServerError(c, "查询可清理镜像失败")
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // CleanRequest 批量清理请求体。
@@ -50,8 +51,8 @@ type CleanRequest struct {
 // @Accept json
 // @Produce json
 // @Param body body CleanRequest true "待删除镜像 ID 列表与清理模式"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
-// @Failure 409 {object} response.Body "同类清理任务进行中"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 409 {object} response.Response "同类清理任务进行中"
 // @Router /manager/container/image_clean [post]
 func (h *Handler) ImageCleanSubmit(c *gin.Context) {
 	var p CleanRequest
@@ -67,7 +68,7 @@ func (h *Handler) ImageCleanSubmit(c *gin.Context) {
 	id, err := h.svc.CleanImagesTask(containersvc.ImageCleanRequest{IDs: p.IDs, Mode: p.Mode})
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": id})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: id})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "已有清理任务正在进行中，请稍后再试")
 	default:
@@ -75,20 +76,27 @@ func (h *Handler) ImageCleanSubmit(c *gin.Context) {
 	}
 }
 
-// BuildCachePrune 清理未使用的 Docker 构建缓存。
+// BuildCachePrune 清理未使用的 Docker 构建缓存（后台任务）。
 //
 // @Summary 清理构建缓存
-// @Description 删除未被构建引用的 Docker 构建缓存，返回清理条数与实际释放空间；不删除镜像层、容器或卷
+// @Description 删除未被构建引用的 Docker 构建缓存（不删除镜像层、容器或卷）；
+// @Description 缓存较大时耗时可达分钟级，接口立即返回后台任务 ID，
+// @Description 结果（清理条数与释放空间）见任务中心或进度弹窗
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功（data.deleted / data.reclaimed_bytes）"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 409 {object} response.Response "已有清理任务进行中"
 // @Router /manager/container/build_cache_prune [post]
 func (h *Handler) BuildCachePrune(c *gin.Context) {
-	res, err := h.svc.PruneBuildCache()
-	if err != nil {
-		_ = c.Error(err)
-		response.ServerError(c, "清理构建缓存失败："+err.Error())
+	taskID, err := h.svc.PruneBuildCacheTask()
+	if errors.Is(err, tasksvc.ErrTaskRunning) {
+		response.Conflict(c, "已有构建缓存清理任务进行中，请等待完成")
 		return
 	}
-	response.OK(c, res)
+	if err != nil {
+		_ = c.Error(err)
+		response.ServerError(c, "创建构建缓存清理任务失败："+err.Error())
+		return
+	}
+	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 }

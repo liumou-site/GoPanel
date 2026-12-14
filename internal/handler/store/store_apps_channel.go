@@ -4,7 +4,7 @@ package store
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
@@ -15,8 +15,8 @@ import (
 // @Tags store
 // @Produce json
 // @Param id path int true "应用ID"
-// @Success 200 {object} response.Body{data=storesvc.StoreChannelImageView} "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
+// @Success 200 {object} response.Response{data=storesvc.StoreChannelImageView} "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
 // @Router /store/apps/{id}/channel-image [post]
 func (h *Handler) AppChannelImage(c *gin.Context) {
 	app, ok := h.appByID(c)
@@ -34,5 +34,5 @@ func (h *Handler) AppChannelImage(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }

@@ -12,7 +12,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 )
 
@@ -31,10 +31,10 @@ func (h *Handler) registerTerminalExtra(g *gin.RouterGroup) {
 // @Description 列出当前节点进程内登记的终端会话（含实例、来源、开始/最近活动与连接状态）
 // @Tags database
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/terminal/sessions [get]
 func (h *Handler) TerminalSessions(c *gin.Context) {
-	response.OK(c, dbservice.TerminalSessionViews())
+	response.Success(c, "操作成功", dbservice.TerminalSessionViews())
 }
 
 // TerminalSessionClose 强制关闭单个终端会话。
@@ -44,8 +44,8 @@ func (h *Handler) TerminalSessions(c *gin.Context) {
 // @Tags database
 // @Produce json
 // @Param sid path string true "会话号"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "会话不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "会话不存在"
 // @Router /database/terminal/sessions/{sid}/close [post]
 func (h *Handler) TerminalSessionClose(c *gin.Context) {
 	sid := strings.TrimSpace(c.Param(`sid`))
@@ -61,7 +61,7 @@ func (h *Handler) TerminalSessionClose(c *gin.Context) {
 		respondDatabaseError(c, err, `关闭终端会话失败`)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // TerminalSessionsCloseAll 强制关闭全部终端会话。
@@ -70,10 +70,10 @@ func (h *Handler) TerminalSessionClose(c *gin.Context) {
 // @Description 结束当前节点全部终端会话，返回关闭数量
 // @Tags database
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/terminal/sessions/close_all [post]
 func (h *Handler) TerminalSessionsCloseAll(c *gin.Context) {
-	response.OK(c, gin.H{`closed`: dbservice.CloseAllTerminalSessions()})
+	response.Success(c, "操作成功", database.TerminalCloseAllResponse{Closed: dbservice.CloseAllTerminalSessions()})
 }
 
 // TerminalDatabases 直读实例内真实库名（终端切换库下拉）。
@@ -83,8 +83,8 @@ func (h *Handler) TerminalSessionsCloseAll(c *gin.Context) {
 // @Tags database
 // @Produce json
 // @Param id path string true "实例UUID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "连接实例失败"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "连接实例失败"
 // @Router /database/{id}/terminal/databases [get]
 func (h *Handler) TerminalDatabases(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -96,5 +96,5 @@ func (h *Handler) TerminalDatabases(c *gin.Context) {
 		respondDatabaseError(c, err, `读取实例库列表失败`)
 		return
 	}
-	response.OK(c, database.DBTerminalDatabasesView{Databases: names})
+	response.Success(c, "操作成功", database.DBTerminalDatabasesView{Databases: names})
 }

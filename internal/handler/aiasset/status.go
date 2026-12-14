@@ -4,7 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // RefreshRequest 单账户刷新请求。kind 支持 all / health / quota。
@@ -37,7 +37,7 @@ func normalizeKind(raw string) aiassetdata.RefreshKind {
 // @Accept json
 // @Produce json
 // @Param body body RefreshRequest true "刷新参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/status/refresh [post]
 func (h *Handler) StatusRefresh(c *gin.Context) {
 	req := &RefreshRequest{}
@@ -49,7 +49,7 @@ func (h *Handler) StatusRefresh(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // StatusRefreshAll 批量刷新全部启用账户。
@@ -60,7 +60,7 @@ func (h *Handler) StatusRefresh(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body RefreshAllRequest true "刷新参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /aiasset/status/refresh-all [post]
 func (h *Handler) StatusRefreshAll(c *gin.Context) {
 	req := &RefreshAllRequest{}
@@ -72,5 +72,5 @@ func (h *Handler) StatusRefreshAll(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, summary)
+	response.Success(c, "操作成功", summary)
 }

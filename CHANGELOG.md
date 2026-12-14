@@ -1,5 +1,35 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-12-14 标准响应切换公共库
+
+1. 统一标准返回由内置 `internal/response` 切换为公共库 `cnb.cool/liuyi178/library/response`（迁移自 AuthorizationManagement 标准返回函数），信封结构 `{code,message,data,timestamp,request_id}` 保持不变，响应库额外支持 `task_id` 透传（后台任务场景预留）；前端无契约变化。
+2. 全部调用点按库 API 语义适配：`OK` → `Success(c, msg, data)`（消息文案经 `msg` 参数透传前端，默认「操作成功」）、`List` → `Success` + `NewListResponse`（「查询成功」）、`OKMessage` → `SuccessWithMessage`、带日志的 `Error` → `ErrorResponse`（4xx WARN / 5xx ERROR 分级口径一致）；`BadRequest` / `NotFound` / `Conflict` / `ServerError` 快捷函数同名直用。
+3. 日志链路打通：响应库按 Go 生态惯例走 `log/slog`，新增 `internal/log/slog.go` 用 zap 官方 `zapslog` Handler 把 slog 默认日志器接到 zap 核心（`activateLogger` 每次重建时跟随），库内错误日志与应用日志共用同一 JSON 编码 / 双输出 / 轮转链路。
+4. `internal/response` 包删除；响应规范防回归门禁（禁 `gin.H` 与直接 `c.JSON`）迁移至 `internal/server` 继续生效；swagger 注解模型名同步（`response.Body` → `response.Response`、`response.ListEnvelope` / `ListData` → `response.ListResponse`）。
+5. 版本：backend `0.13.43`，management `0.14.36`，statistics `0.2.64`（版本门禁联动）。
+
+### 2026-12-14 响应统一对齐与历史兼容清理
+
+1. 响应规范对齐 AuthorizationManagement 标准返回：`internal/response` 新增 `OKMessage`（带自定义消息的成功响应）；分页数据结构由 `{list,total,page,size}` 全面切换为 `{items,total,page,page_size,total_pages}`，23 个分页接口与管理端 33 处消费点同步适配，`total_pages` 由后端统一计算。
+2. handler 层响应全面强类型化：66 处 `gin.H` map 响应全部替换为 model 包后缀强类型模型（任务类接口统一 `TaskStartResponse` 及 name/file/scope/message 变体，各域补齐专属响应结构），消除手写 map 键名漂移；`sysinfo` 面板流 2 处直接 `c.JSON` 收编为统一信封错误；配置包导出为附件下载，保留原生 JSON 输出。
+3. 新增响应规范防回归门禁：`internal/response` 扫描测试禁止 handler 层出现 `gin.H` 与直接 `c.JSON`（附件下载按文件名白名单放行），规范违规会在测试阶段直接失败。
+4. 移除历史兼容实现：`[db].file` 旧配置键不再识别（存量部署请改用 `[db].database`）；证书自动续期开关请求改收布尔（前后端同步，弃用 on/off 字符串）；`parseSwitch`、负载均衡历史别名常量、`apikey.Verify` 兼容包装、备份包 dump 文件名回退逻辑删除；systemd 双通道反代与 `enum.Switch`（on/off 数据库列类型）为现行设计保留。
+5. systemd 页新增「定时任务」：`SystemdInventory` 增加 `timers` 字段，列出全部 `.timer` 单元的调度表达式（OnCalendar / 间隔型）、上次 / 下次触发时间与触发的服务单元；unit 名校验放宽支持 `.timer`，详情与启停、自启操作复用现有链路。
+6. 版本：backend `0.13.41`，management `0.14.36`（statistics `0.2.63` 未动；版本门禁联动）。
+
+### 2026-12-14 长耗时操作全面后台任务化
+
+1. 新增一批分钟级长耗时操作的后台任务化，统一接入任务中心（进度、日志、终态通知、产物下载），消除同步 HTTP 长阻塞与前端超时：
+   - **LXC 容器**：克隆容器、导出 rootfs 归档（复制整盘 / 停容器打包，原为同步请求）；导出归档落任务产物目录，任务中心 / 进度弹窗下载（模板制作见上一条，已独立任务化）。
+   - **应用商店**：离线安装组合包导出（docker save + gzip 重压缩）改为后台任务，打包完成自动触发下载；接口由 GET 附件流改为 POST 创建任务（返回 task_id）。
+   - **备份中心**：备份包下载改为后台任务，远端对象存储的包由任务拉回本地后凭票据下载；接口由 GET 附件流改为 POST 创建任务。
+   - **WAF**：coraza-nginx 引擎安装（下载编译）与 OWASP CRS 规则集安装改为后台任务，脚本输出实时写入任务日志。
+   - **容器**：提交为镜像（docker commit）与构建缓存清理改为后台任务；提交弹窗内嵌任务进度弹窗。
+   - **主机节点**：批量检查更新与批量下发升级指令改为后台任务，逐节点结果写入任务日志。
+2. 任务产物下载链路通用化：`taskartifact` 支持友好文件名产物（`<任务ID>__<规范文件名>`，下载时还原），任务下载接口按产物类型返回正确的文件名与 Content-Type，镜像导出旧命名保持不变。
+3. 新增任务分组 `hostnode` / `waf` 与操作 `lxc_clone` / `lxc_export` / `export_package` / `container_commit` / `build_cache_prune` / `engine_install` / `crs_install` / `download` / `upgrade_check` / `upgrade_push`；同类操作按资源摘要键防重入（409 提示进行中）。
+4. 管理端：LXC 克隆 / 导出与容器提交弹窗内嵌任务进度弹窗（终态自动刷新列表）；商店导出、备份下载在原地等待任务终态后自动下载产物；节点批量操作完成后自动刷新并展示任务摘要。
+
 ### 2026-12-14 服务管理容器口径统一与单层卡片
 
 1. 服务管理的已安装 / 运行中判定与网站管理统一走容器感知口径：宿主机原生安装与容器实例任一存在即视为已安装，容器运行中优先展示容器形态；批量查询只列一次容器列表，Docker 不可达时降级为原生探测。

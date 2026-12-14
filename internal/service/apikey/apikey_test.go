@@ -58,13 +58,13 @@ func TestVerifyRequiresEnabledKeyAndWhitelist(t *testing.T) {
 		}},
 	})
 
-	if _, ok := Verify(KeyPrefix+`secret`, `192.168.1.10`); !ok {
-		t.Fatalf(`命中白名单的启用 Key 应通过`)
+	if id, ok := VerifyIdentity(KeyPrefix+`secret`, `192.168.1.10`); !ok || id.User != `1` {
+		t.Fatalf(`命中白名单的启用 Key 应通过且归属用户 1，实际 %+v ok=%v`, id, ok)
 	}
-	if _, ok := Verify(KeyPrefix+`secret`, `1.2.3.4`); ok {
+	if _, ok := VerifyIdentity(KeyPrefix+`secret`, `1.2.3.4`); ok {
 		t.Fatalf(`白名单外的 IP 不应通过`)
 	}
-	if _, ok := Verify(KeyPrefix+`other`, `192.168.1.10`); ok {
+	if _, ok := VerifyIdentity(KeyPrefix+`other`, `192.168.1.10`); ok {
 		t.Fatalf(`不存在的 Key 不应通过`)
 	}
 
@@ -73,13 +73,13 @@ func TestVerifyRequiresEnabledKeyAndWhitelist(t *testing.T) {
 	st := &state{Enabled: false, Keys: cache.Keys}
 	mu.Unlock()
 	setCacheForTest(st)
-	if _, ok := Verify(KeyPrefix+`secret`, `192.168.1.10`); ok {
+	if _, ok := VerifyIdentity(KeyPrefix+`secret`, `192.168.1.10`); ok {
 		t.Fatalf(`总开关关闭时不应通过`)
 	}
 
 	// Key 停用：拒绝
 	setCacheForTest(&state{Enabled: true, Keys: []Key{{ID: `k1`, Key: KeyPrefix + `secret`, Enabled: false, Whitelist: []string{`192.168.1.10`}}}})
-	if _, ok := Verify(KeyPrefix+`secret`, `192.168.1.10`); ok {
+	if _, ok := VerifyIdentity(KeyPrefix+`secret`, `192.168.1.10`); ok {
 		t.Fatalf(`停用的 Key 不应通过`)
 	}
 }

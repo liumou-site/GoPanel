@@ -2,13 +2,14 @@
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"io"
 	"os"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -31,8 +32,8 @@ const maxImageArchiveBytes = 2 << 30
 // @Produce json
 // @Param file formData file true "镜像归档（.tar / .tar.gz / .tgz / .tar.zst）"
 // @Param endpoint formData string false "目标引擎端点；留空使用当前默认引擎"
-// @Success 200 {object} response.Body "操作成功（返回 task_id）"
-// @Failure 409 {object} response.Body "已有导入任务进行中"
+// @Success 200 {object} response.Response "操作成功（返回 task_id）"
+// @Failure 409 {object} response.Response "已有导入任务进行中"
 // @Router /manager/container/image_import [post]
 func (h *Handler) ImageImport(c *gin.Context) {
 	file, err := c.FormFile(`file`)
@@ -70,7 +71,7 @@ func (h *Handler) ImageImport(c *gin.Context) {
 	taskID, err := h.svc.ImportImageTask(staged, c.PostForm(`endpoint`))
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": taskID, "file": file.Filename})
+		response.Success(c, "操作成功", taskdata.TaskFileStartResponse{TaskID: taskID, File: file.Filename})
 	case errors.Is(err, containersvc.ErrUnsupportedArchive):
 		response.BadRequest(c, "仅支持 .tar / .tar.gz / .tgz / .tar.zst 归档")
 	case errors.Is(err, tasksvc.ErrTaskRunning):

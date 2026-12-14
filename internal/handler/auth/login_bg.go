@@ -12,7 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	authdata "cnb.cool/liumou178/GoPanel/internal/model/auth"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 )
 
@@ -22,20 +22,20 @@ import (
 // @Description 返回管理员配置的登录页背景图（on=是否启用、url=图片地址、source=来源 url/upload、mask=遮罩浓度 0-100）；未配置或未启用时 on=false
 // @Tags auth
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /auth/login-bg [get]
 func (h *Handler) LoginBg(c *gin.Context) {
 	url := settingssvc.LoginBgEffectiveURL()
 	if strings.Compare(url, ``) == 0 {
-		response.OK(c, authdata.LoginBgResponse{On: false})
+		response.Success(c, "操作成功", authdata.LoginBgResponse{On: false})
 		return
 	}
 	cfg := settingssvc.LoginBgSettingsGet()
 	if cfg == nil {
-		response.OK(c, authdata.LoginBgResponse{On: false})
+		response.Success(c, "操作成功", authdata.LoginBgResponse{On: false})
 		return
 	}
-	response.OK(c, authdata.LoginBgResponse{
+	response.Success(c, "操作成功", authdata.LoginBgResponse{
 		On:     true,
 		URL:    url,
 		Source: cfg.Source,
@@ -50,7 +50,7 @@ func (h *Handler) LoginBg(c *gin.Context) {
 // @Tags auth
 // @Produce application/octet-stream
 // @Success 200 {file} file "图片内容"
-// @Failure 404 {object} response.Body "未配置背景图"
+// @Failure 404 {object} response.Response "未配置背景图"
 // @Router /auth/login-bg/image [get]
 func (h *Handler) LoginBgImage(c *gin.Context) {
 	data, contentType, modTime, err := settingssvc.OpenLoginBgImage()

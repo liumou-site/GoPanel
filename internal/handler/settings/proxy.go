@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 )
 
@@ -18,10 +18,10 @@ import (
 // @Description 返回代理开关与地址（面板对外请求经 internal/pkg/httpx 走该代理）
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/proxy [get]
 func (h *Handler) ProxyGet(c *gin.Context) {
-	response.OK(c, settingssvc.ProxyGet())
+	response.Success(c, "操作成功", settingssvc.ProxyGet())
 }
 
 // ProxySave 保存代理地址设置。
@@ -31,7 +31,7 @@ func (h *Handler) ProxyGet(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body settingsdata.SaveProxyRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/proxy [post]
 func (h *Handler) ProxySave(c *gin.Context) {
 	req := &settingsdata.SaveProxyRequest{}
@@ -45,7 +45,7 @@ func (h *Handler) ProxySave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, cfg)
+	response.Success(c, "操作成功", cfg)
 }
 
 // ProxyTest 代理连通性测试。
@@ -55,7 +55,7 @@ func (h *Handler) ProxySave(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body settingsdata.ProxyTestRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/proxy/test [post]
 func (h *Handler) ProxyTest(c *gin.Context) {
 	req := &settingsdata.ProxyTestRequest{}
@@ -65,5 +65,5 @@ func (h *Handler) ProxyTest(c *gin.Context) {
 		return
 	}
 	// 测不通不是接口错误：结果由 Success / Error 字段承载，前端原样展示
-	response.OK(c, settingssvc.ProxyTest(req))
+	response.Success(c, "操作成功", settingssvc.ProxyTest(req))
 }

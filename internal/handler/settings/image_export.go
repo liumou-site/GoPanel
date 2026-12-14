@@ -4,7 +4,7 @@ package settings
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/imageexport"
 )
 
@@ -20,10 +20,10 @@ type imageExportSaveRequest struct {
 // @Description 返回自定义目录、默认目录、生效目录、保留时长与只读权限说明
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/image_export [get]
 func (h *Handler) ImageExportGet(c *gin.Context) {
-	response.OK(c, imageexport.ViewOf())
+	response.Success(c, "操作成功", imageexport.ViewOf())
 }
 
 // ImageExportSave 保存镜像导出配置。
@@ -33,8 +33,8 @@ func (h *Handler) ImageExportGet(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body imageExportSaveRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "目录不可用或参数非法"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "目录不可用或参数非法"
 // @Router /manager/settings/image_export [post]
 func (h *Handler) ImageExportSave(c *gin.Context) {
 	req := &imageExportSaveRequest{}
@@ -48,5 +48,5 @@ func (h *Handler) ImageExportSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }

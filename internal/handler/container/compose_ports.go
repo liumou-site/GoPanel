@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // ComposePorts 查询编排项目宿主机映射端口的访问链接。
@@ -18,7 +18,7 @@ import (
 // @Produce json
 // @Param project query string true "编排项目名"
 // @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/compose_ports [get]
 func (h *Handler) ComposePorts(c *gin.Context) {
 	project := c.Query("project")
@@ -32,5 +32,5 @@ func (h *Handler) ComposePorts(c *gin.Context) {
 		response.ServerError(c, "查询编排访问端口失败")
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }

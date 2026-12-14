@@ -2,11 +2,12 @@
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
@@ -22,9 +23,9 @@ import (
 // @Param image query string true "镜像引用（如 nginx:1.27、bitnami/redis:7）"
 // @Param mirror query string false "本次拉取的镜像源：空=跟随系统设置，none=直连，否则为镜像加速地址（https://host[:port]）"
 // @Param endpoint query string false "目标引擎端点；留空为默认引擎"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
-// @Failure 400 {object} response.Body "镜像引用为空或不合法"
-// @Failure 409 {object} response.Body "同一镜像已有拉取任务进行中"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "镜像引用为空或不合法"
+// @Failure 409 {object} response.Response "同一镜像已有拉取任务进行中"
 // @Router /manager/container/image_pull [post]
 func (h *Handler) ImagePull(c *gin.Context) {
 	image := c.Query(`image`)
@@ -33,7 +34,7 @@ func (h *Handler) ImagePull(c *gin.Context) {
 	taskID, err := h.svc.PullImageTaskAt(endpoint, image, mirror)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{"task_id": taskID})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "该镜像已有拉取任务进行中，请等待其完成")
 	default:

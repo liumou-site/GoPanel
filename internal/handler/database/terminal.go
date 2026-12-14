@@ -12,7 +12,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 )
 
@@ -38,8 +38,8 @@ func (h *Handler) RegisterTerminalWS(g *gin.RouterGroup) {
 // @Tags database
 // @Produce json
 // @Param id path string true "实例UUID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 404 {object} response.Body "实例不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 404 {object} response.Response "实例不存在"
 // @Router /database/{id}/terminal/probe [get]
 func (h *Handler) TerminalProbe(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -51,7 +51,7 @@ func (h *Handler) TerminalProbe(c *gin.Context) {
 		respondDatabaseError(c, err, "探测终端失败")
 		return
 	}
-	response.OK(c, probe)
+	response.Success(c, "操作成功", probe)
 }
 
 // TerminalTicket 签发实例终端一次性票据。
@@ -63,8 +63,8 @@ func (h *Handler) TerminalProbe(c *gin.Context) {
 // @Produce json
 // @Param id path string true "实例UUID"
 // @Param body body database.DBTerminalTicketRequest false "重连会话号（首次连接可省略）"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 404 {object} response.Body "实例不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 404 {object} response.Response "实例不存在"
 // @Router /database/{id}/terminal_ticket [post]
 func (h *Handler) TerminalTicket(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -81,7 +81,7 @@ func (h *Handler) TerminalTicket(c *gin.Context) {
 		respondDatabaseError(c, err, "签发终端票据失败")
 		return
 	}
-	response.OK(c, ticket)
+	response.Success(c, "操作成功", ticket)
 }
 
 // Terminal WebSocket 数据库终端（一次性票据鉴权，注册在免登录路由组）。
@@ -104,9 +104,9 @@ func (h *Handler) Terminal(c *gin.Context) {
 		switch {
 		case errors.Is(err, dbservice.ErrTerminalTicketInvalid),
 			errors.Is(err, dbservice.ErrTerminalTicketExpired):
-			response.Error(c, http.StatusForbidden, err.Error())
+			response.ErrorResponse(c, http.StatusForbidden, err.Error())
 		default:
-			response.Error(c, http.StatusBadGateway, "建立终端连接失败: "+err.Error())
+			response.ErrorResponse(c, http.StatusBadGateway, "建立终端连接失败: "+err.Error())
 		}
 	}
 }

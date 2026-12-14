@@ -94,7 +94,7 @@ func TestApplyDefaults(t *testing.T) {
 	m := &ReverseProxy{Path: "api"}
 	m.ApplyDefaults()
 	if strings.Compare(m.Path, "/api") != 0 || m.Type != SiteTypeReverse || m.Protocol != SiteProtocolHTTP ||
-		m.LoadBalance != LoadBalanceRoundRobin || m.SslEnabled != enum.Off || m.Status != enum.Enabled || m.AuthEnabled != enum.Off {
+		m.LoadBalance != enum.LoadBalanceRoundRobin || m.SslEnabled != enum.Off || m.Status != enum.Enabled || m.AuthEnabled != enum.Off {
 		t.Fatalf("ApplyDefaults() = %+v", m)
 	}
 

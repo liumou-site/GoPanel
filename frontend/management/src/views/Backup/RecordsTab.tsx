@@ -7,13 +7,15 @@ import type { ColumnsType } from "antd/es/table";
 import { DownloadOutlined, UndoOutlined } from "@ant-design/icons";
 import { reportError } from "@/utils/error";
 import {
-  backupRecordDownloadUrl,
+  createRecordDownloadTask,
   deleteBackupRecord,
   getBackupAccounts,
   getBackupPlans,
   getBackupRecords,
   type RecordQuery,
 } from "@/api/backup";
+import { downloadTaskArtifact } from "@/api/task";
+import { waitTaskTerminal } from "@/utils/taskFollow";
 import type {
   BackupAccount,
   BackupPlan,
@@ -42,6 +44,7 @@ export default function RecordsTab({
   const [restoreTarget, setRestoreTarget] = useState<BackupRecordView | null>(
     null,
   );
+  const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [filters, setFilters] = useState<RecordQuery>({
     target_type: preselect?.targetType,
     keyword: preselect?.keyword,
@@ -53,7 +56,7 @@ export default function RecordsTab({
       setLoading(true);
       try {
         const data = await getBackupRecords(query);
-        setRows(data.rows || []);
+        setRows(data.items || []);
         setTotal(data.total || 0);
       } catch (err) {
         reportError(err, "查询备份记录");
@@ -85,6 +88,25 @@ export default function RecordsTab({
       onChanged();
     } catch (err) {
       message.error(reportError(err, "删除备份记录"));
+    }
+  };
+
+  /** 下载备份包：创建后台下载任务（远端包先拉回本地），成功后自动下载产物 */
+  const handleDownload = async (record: BackupRecordView) => {
+    setDownloadingId(record.id);
+    try {
+      const { task_id } = await createRecordDownloadTask(record.id);
+      const task = await waitTaskTerminal(task_id);
+      if (task.status !== "success") {
+        message.error(task.error_msg || "下载任务未成功，请查看任务详情");
+        return;
+      }
+      await downloadTaskArtifact(task.id);
+      message.success("备份包已开始下载");
+    } catch (err) {
+      message.error(reportError(err, "下载备份包失败"));
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -143,9 +165,8 @@ export default function RecordsTab({
             size="small"
             icon={<DownloadOutlined />}
             disabled={record.status !== "success"}
-            onClick={() =>
-              window.open(backupRecordDownloadUrl(record.id), "_blank")
-            }
+            loading={downloadingId === record.id}
+            onClick={() => void handleDownload(record)}
           >
             下载
           </Button>

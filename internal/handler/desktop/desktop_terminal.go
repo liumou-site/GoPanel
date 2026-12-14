@@ -8,7 +8,7 @@ package desktop
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 )
 
@@ -35,7 +35,7 @@ func (h *Handler) WS(c *gin.Context) {
 		if c.Writer.Written() {
 			return
 		}
-		response.Error(c, wsErrorStatus(err), err.Error())
+		response.ErrorResponse(c, wsErrorStatus(err), err.Error())
 	}
 }
 

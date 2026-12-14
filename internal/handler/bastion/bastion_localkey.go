@@ -7,7 +7,7 @@ package bastion
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 )
 
@@ -18,7 +18,7 @@ import (
 // @Tags bastion
 // @Produce json
 // @Param user query string false "目标用户（默认面板进程所属用户，通常为 root）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/local-keys [get]
 func (h *Handler) LocalKeys(c *gin.Context) {
 	res, err := bastion.LocalKeyList(c.Query(`user`))
@@ -26,5 +26,5 @@ func (h *Handler) LocalKeys(c *gin.Context) {
 		response.ServerError(c, "读取本机私钥失败: "+bastionError(err))
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }

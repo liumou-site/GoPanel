@@ -7,7 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
@@ -31,7 +31,7 @@ type TerminalTicket struct {
 // @Tags container
 // @Produce json
 // @Param id query []string true "容器ID或名称（可重复或逗号分隔）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/container_stats [get]
 func (h *Handler) ContainerStats(c *gin.Context) {
 	ids := splitIDs(c.QueryArray("id"))
@@ -50,7 +50,7 @@ func (h *Handler) ContainerStats(c *gin.Context) {
 		response.ServerError(c, "查询容器资源使用率失败: "+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // ContainerSize 容器磁盘占用（按需查询）。
@@ -60,7 +60,7 @@ func (h *Handler) ContainerStats(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param id query string true "容器ID或名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/container_size [get]
 func (h *Handler) ContainerSize(c *gin.Context) {
 	id := strings.TrimSpace(c.Query("id"))
@@ -73,7 +73,7 @@ func (h *Handler) ContainerSize(c *gin.Context) {
 		response.ServerError(c, "查询容器磁盘占用失败: "+err.Error())
 		return
 	}
-	response.OK(c, size)
+	response.Success(c, "操作成功", size)
 }
 
 // splitIDs 展开查询参数中的容器 ID（支持重复 key 与逗号分隔两种写法）。
@@ -100,7 +100,7 @@ func splitIDs(raw []string) []string {
 // @Tags container
 // @Produce json
 // @Param body body TerminalTicketRequest true "容器ID或名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/terminal_ticket [post]
 func (h *Handler) TerminalTicket(c *gin.Context) {
 	var req TerminalTicketRequest
@@ -119,7 +119,7 @@ func (h *Handler) TerminalTicket(c *gin.Context) {
 		response.ServerError(c, "签发终端票据失败: "+err.Error())
 		return
 	}
-	response.OK(c, TerminalTicket{Ticket: ticket, Name: container, ExpiresAt: expires})
+	response.Success(c, "操作成功", TerminalTicket{Ticket: ticket, Name: container, ExpiresAt: expires})
 }
 
 // Terminal WebSocket 容器终端（一次性票据鉴权，注册在免登录路由组）。
@@ -141,9 +141,9 @@ func (h *Handler) Terminal(c *gin.Context) {
 		switch {
 		case errors.Is(err, containersvc.ErrTerminalTicketInvalid),
 			errors.Is(err, containersvc.ErrTerminalTicketExpired):
-			response.Error(c, 403, err.Error())
+			response.ErrorResponse(c, 403, err.Error())
 		default:
-			response.Error(c, 502, "建立终端连接失败: "+err.Error())
+			response.ErrorResponse(c, 502, "建立终端连接失败: "+err.Error())
 		}
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	aiassistantdata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // ToolSettings 查看数据工具权限开关与 MCP 接入地址。
@@ -14,12 +14,12 @@ import (
 // @Description 返回 db_query / api_request 两个权限开关的当前状态与 MCP 接入地址
 // @Tags aiassistant
 // @Produce json
-// @Success 200 {object} response.Body{data=aiassistantdata.ToolSettingsView} "工具权限视图"
+// @Success 200 {object} response.Response{data=aiassistantdata.ToolSettingsView} "工具权限视图"
 // @Router /ai/tools/settings [get]
 func (h *Handler) ToolSettings(c *gin.Context) {
 	view := h.svc.ToolSettingsView()
 	view.MCPEndpoint = mcpEndpoint(c)
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // ToolSettingsSave 更新数据工具权限开关（nil 字段保持原值）。
@@ -29,7 +29,7 @@ func (h *Handler) ToolSettings(c *gin.Context) {
 // @Tags aiassistant
 // @Produce json
 // @Param body body aiassistantdata.SaveToolSettingsRequest true "权限开关"
-// @Success 200 {object} response.Body{data=aiassistantdata.ToolSettingsView} "更新后的权限视图"
+// @Success 200 {object} response.Response{data=aiassistantdata.ToolSettingsView} "更新后的权限视图"
 // @Router /ai/tools/settings [put]
 func (h *Handler) ToolSettingsSave(c *gin.Context) {
 	req := &aiassistantdata.SaveToolSettingsRequest{}
@@ -42,7 +42,7 @@ func (h *Handler) ToolSettingsSave(c *gin.Context) {
 		return
 	}
 	view.MCPEndpoint = mcpEndpoint(c)
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // mcpEndpoint 按当前请求推导 MCP 接入地址（外部 AI 工具配置用）。

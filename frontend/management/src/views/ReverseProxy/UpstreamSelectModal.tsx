@@ -46,7 +46,7 @@ export default function UpstreamSelectModal({
         size: PAGE_SIZE,
         like_name: kw || undefined,
       });
-      setRows(res.list || []);
+      setRows(res.items || []);
       setTotal(res.total || 0);
     } catch (err) {
       message.error(reportError(err, "加载上游列表失败"));

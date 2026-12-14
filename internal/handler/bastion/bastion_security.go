@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 )
 
@@ -18,14 +18,14 @@ import (
 // @Description 返回堡垒机安全码防护开关与本次会话免校验剩余时间
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/security [get]
 func (h *Handler) Security(c *gin.Context) {
 	enabled := bastion.BastionSecurityEnabled()
 	hasCode := bastion.BastionHasSecurityCode()
 	token := gateSession(c)
 	verified := enabled && !bastion.BastionGateRequired(token)
-	response.OK(c, bastiondata.SecurityStatusResult{
+	response.Success(c, "操作成功", bastiondata.SecurityStatusResult{
 		Enabled:  enabled,
 		HasCode:  hasCode,
 		Verified: verified,
@@ -39,7 +39,7 @@ func (h *Handler) Security(c *gin.Context) {
 // @Description 校验安全码，通过后本次会话 30 分钟内免重复输入
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/security/verify [post]
 func (h *Handler) SecurityVerify(c *gin.Context) {
 	var req struct {
@@ -55,11 +55,11 @@ func (h *Handler) SecurityVerify(c *gin.Context) {
 		return
 	}
 	if !bastion.BastionCheckSecurityCode(req.Code) {
-		response.Error(c, 403, bastionError(bastion.ErrSecurityCodeWrong))
+		response.ErrorResponse(c, 403, bastionError(bastion.ErrSecurityCodeWrong))
 		return
 	}
 	bastion.BastionMarkGatePassed(gateSession(c))
-	response.OK(c, bastiondata.SecurityVerifiedResult{Verified: true})
+	response.Success(c, "操作成功", bastiondata.SecurityVerifiedResult{Verified: true})
 }
 
 // SecuritySet 首次设置或重置安全码。
@@ -68,7 +68,7 @@ func (h *Handler) SecurityVerify(c *gin.Context) {
 // @Description 设置或修改安全码（需先通过校验；仅保存加盐摘要，无法找回）
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/security/set [post]
 func (h *Handler) SecuritySet(c *gin.Context) {
 	var req struct {
@@ -86,7 +86,7 @@ func (h *Handler) SecuritySet(c *gin.Context) {
 		enabled = *req.Enabled
 	}
 	if bastion.BastionHasSecurityCode() && !bastion.BastionCheckSecurityCode(req.OldCode) {
-		response.Error(c, 403, bastionError(bastion.ErrSecurityCodeWrong))
+		response.ErrorResponse(c, 403, bastionError(bastion.ErrSecurityCodeWrong))
 		return
 	}
 	view, err := bastion.BastionSetSecurityCode(req.Code, enabled)
@@ -100,7 +100,7 @@ func (h *Handler) SecuritySet(c *gin.Context) {
 	}
 	// 设置成功即视为本次会话已通过校验，避免立刻再次输入
 	bastion.BastionMarkGatePassed(gateSession(c))
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // SecurityToggle 开启或关闭安全码防护。
@@ -109,7 +109,7 @@ func (h *Handler) SecuritySet(c *gin.Context) {
 // @Description 开启或关闭安全码防护（关闭同样需要校验）
 // @Tags bastion
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /bastion/security/toggle [post]
 func (h *Handler) SecurityToggle(c *gin.Context) {
 	var req struct {
@@ -131,7 +131,7 @@ func (h *Handler) SecurityToggle(c *gin.Context) {
 			return
 		}
 		if !bastion.BastionCheckSecurityCode(req.Code) {
-			response.Error(c, 403, bastionError(bastion.ErrSecurityCodeWrong))
+			response.ErrorResponse(c, 403, bastionError(bastion.ErrSecurityCodeWrong))
 			return
 		}
 	}
@@ -144,5 +144,5 @@ func (h *Handler) SecurityToggle(c *gin.Context) {
 		response.ServerError(c, "更新安全码开关失败")
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }

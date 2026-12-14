@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // ContainerEvents 返回指定引擎最近一小时的容器/镜像/网络事件。
@@ -20,7 +20,7 @@ import (
 // @Param engine query string false "引擎类型"
 // @Param endpoint query string false "引擎端点，留空为当前默认引擎"
 // @Param limit query int false "最多返回条数（默认 50，上限 200）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/events [get]
 func (h *Handler) ContainerEvents(c *gin.Context) {
 	limit := 50
@@ -39,5 +39,5 @@ func (h *Handler) ContainerEvents(c *gin.Context) {
 		response.ServerError(c, "读取引擎事件失败: "+err.Error())
 		return
 	}
-	response.OK(c, items)
+	response.Success(c, "操作成功", items)
 }

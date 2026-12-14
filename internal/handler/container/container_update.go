@@ -9,7 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // ContainerUpdate 在线更新容器 CPU / 内存 / 重启策略。
@@ -20,7 +20,7 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body container.ContainerUpdateOptions true "运行规格"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/container_update [post]
 func (h *Handler) ContainerUpdate(c *gin.Context) {
 	var req containerdata.ContainerUpdateOptions
@@ -37,5 +37,5 @@ func (h *Handler) ContainerUpdate(c *gin.Context) {
 		response.ServerError(c, "更新容器规格失败: "+err.Error())
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

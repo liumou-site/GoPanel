@@ -4,7 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	aiassetsvc "cnb.cool/liumou178/GoPanel/internal/service/aiasset"
 )
 
@@ -14,7 +14,7 @@ import (
 // @Description 返回当前绑定账户及其连接状态、余额；未绑定时 account 为空
 // @Tags aiassistant
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ai/binding [get]
 func (h *Handler) Binding(c *gin.Context) {
 	view, err := aiassetsvc.Svc.BindingView()
@@ -22,7 +22,7 @@ func (h *Handler) Binding(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // BindingSave 切换运维助手使用的账户。
@@ -33,7 +33,7 @@ func (h *Handler) Binding(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body aiassetdata.BindingRequest true "账户 UUID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ai/binding [put]
 func (h *Handler) BindingSave(c *gin.Context) {
 	req := &aiassetdata.BindingRequest{}
@@ -49,5 +49,5 @@ func (h *Handler) BindingSave(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }

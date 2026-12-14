@@ -11,7 +11,6 @@ import type {
   HostNodeListResult,
   HostNodeMetricRange,
   HostNodeMetricSeries,
-  HostNodeUpgradeBatchResult,
   HostNodeUpgradeView,
   NodeAgentApplyState,
   NodeAgentJoinResult,
@@ -166,20 +165,20 @@ export function upgradeHostNode(uuid: string, restart: boolean) {
   });
 }
 
-/** 批量检查全部在线节点的升级状态 */
+/** 创建「批量检查全部在线节点升级状态」后台任务（返回 task_id，逐节点结果见任务日志） */
 export function checkAllHostNodeUpgrade() {
-  return request<HostNodeUpgradeBatchResult>({
+  return request<{ task_id: string }>({
     url: "/hostnode/upgrade/check",
     method: "POST",
   });
 }
 
 /**
- * 批量下发升级指令。
+ * 创建「批量下发升级指令」后台任务。
  * uuids 为空表示由服务端自动挑选「在线且可升级」的节点。
  */
 export function upgradeHostNodes(uuids: string[], restart: boolean) {
-  return request<HostNodeUpgradeBatchResult>({
+  return request<{ task_id: string }>({
     url: "/hostnode/upgrade",
     method: "POST",
     data: { uuids, restart },

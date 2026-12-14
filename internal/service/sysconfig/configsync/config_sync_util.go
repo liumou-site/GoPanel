@@ -36,7 +36,7 @@ func (s *ConfigSyncService) proxyRuntime(proxy *proxydata.ReverseProxy) (*proxyd
 		}
 	}
 	if len(runtimeProxy.LoadBalance) == 0 {
-		runtimeProxy.LoadBalance = proxydata.LoadBalanceRoundRobin
+		runtimeProxy.LoadBalance = enum.LoadBalanceRoundRobin
 	}
 	return &runtimeProxy, dials, nil
 }

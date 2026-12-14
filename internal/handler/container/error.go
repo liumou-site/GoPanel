@@ -12,7 +12,7 @@ import (
 	"errors"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"github.com/gin-gonic/gin"
 )
 
@@ -39,7 +39,7 @@ func infraError(c *gin.Context, err error, action string) {
 			response.NotFound(c, coded.Error())
 			return
 		case berrors.CodeDockerDaemonUnavailable:
-			response.Error(c, 503, coded.Error())
+			response.ErrorResponse(c, 503, coded.Error())
 			return
 		}
 		response.BadRequest(c, coded.Error())

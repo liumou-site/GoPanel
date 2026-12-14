@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 )
 
@@ -22,10 +22,10 @@ func (h *Handler) registerTls(g *gin.RouterGroup) {
 // @Description 面板端口 HTTPS 运行态、当前证书源（自建 CA / 自定义）、两套证书摘要与实际生效证书
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/tls [get]
 func (h *Handler) TlsGet(c *gin.Context) {
-	response.OK(c, settingssvc.TlsState())
+	response.Success(c, "操作成功", settingssvc.TlsState())
 }
 
 // TlsSave 切换证书源（自定义证书粘贴 PEM 保存，热生效）。
@@ -36,8 +36,8 @@ func (h *Handler) TlsGet(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body settingssvc.TlsSaveRequest true "证书源切换请求"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误或证书与私钥不匹配"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误或证书与私钥不匹配"
 // @Router /manager/settings/tls [post]
 func (h *Handler) TlsSave(c *gin.Context) {
 	var req settingssvc.TlsSaveRequest
@@ -56,5 +56,5 @@ func (h *Handler) TlsSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, state)
+	response.Success(c, "操作成功", state)
 }

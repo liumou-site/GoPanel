@@ -10,7 +10,7 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	proxyserverdata "cnb.cool/liumou178/GoPanel/internal/model/proxyserver"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 )
@@ -57,7 +57,7 @@ func renderPreviewContent(files []configsync.SiteFile, fallback string) string {
 // @Param id path int true "代理ID"
 // @Param type query string false "服务类型：nginx / openresty / caddy（默认 caddy）"
 // @Param deploy_target query string false "部署目标键（来自 /proxy/targets；提供时按真实目标渲染）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /proxy/{id}/config [get]
 func (h *Handler) PreviewConfig(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -85,7 +85,7 @@ func (h *Handler) PreviewConfig(c *gin.Context) {
 		return
 	}
 	content := renderPreviewContent(files, ``)
-	response.OK(c, proxyserverdata.ConfigPreviewResult{
+	response.Success(c, "操作成功", proxyserverdata.ConfigPreviewResult{
 		Content:  content,
 		Type:     configSyncTypeOf(kind),
 		FileName: configsync.ConfigFileName(m, kind),
@@ -103,7 +103,7 @@ func (h *Handler) PreviewConfig(c *gin.Context) {
 // @Param type query string false "服务类型：nginx / openresty / caddy（默认 caddy）"
 // @Param deploy_target query string false "部署目标键（来自 /proxy/targets；提供时按真实目标渲染）"
 // @Param body body proxy.payload true "站点字段（含 upstream_uuid）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /proxy/preview [post]
 func (h *Handler) Preview(c *gin.Context) {
 	var p payload
@@ -121,7 +121,7 @@ func (h *Handler) Preview(c *gin.Context) {
 		return
 	}
 	content := renderPreviewContent(files, ``)
-	response.OK(c, proxyserverdata.ConfigPreviewResult{
+	response.Success(c, "操作成功", proxyserverdata.ConfigPreviewResult{
 		Content:  content,
 		Type:     configSyncTypeOf(kind),
 		FileName: configsync.ConfigFileName(&p.ReverseProxy, kind),

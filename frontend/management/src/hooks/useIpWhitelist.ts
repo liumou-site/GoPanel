@@ -21,7 +21,7 @@ export function useIpWhitelist() {
     setLoading(true);
     try {
       const res = await getIpWhitelist();
-      setData(res.list || []);
+      setData(res.items || []);
     } catch (err) {
       message.error(reportError(err, "加载失败"));
     } finally {

@@ -1,13 +1,14 @@
 /**
  * 备份中心 API
  *
- * - 记录：GET/DELETE /backup/records、GET /backup/records/:id、下载 :id/download
+ * - 记录：GET/DELETE /backup/records、GET /backup/records/:id、POST :id/download（后台下载任务）
  * - 账号：GET/POST /backup/accounts、PUT/DELETE /backup/accounts/:id、测试连通性
  * - 计划：GET/POST /backup/plans、PUT/DELETE /backup/plans/:id、启停、立即执行
  * - 任务：GET /backup/targets、GET /backup/stats、POST /backup/backup、POST /backup/restore
  */
 
 import { request } from "@/api/client";
+import type { ListResult } from "@/types/common";
 import type {
   AccountPayload,
   BackupCreatePayload,
@@ -37,7 +38,7 @@ export interface RecordQuery {
 }
 
 export function getBackupRecords(params: RecordQuery = {}) {
-  return request<{ rows: BackupRecordView[]; total: number }>({
+  return request<ListResult<BackupRecordView>>({
     url: "/backup/records",
     method: "GET",
     params,
@@ -55,8 +56,13 @@ export function deleteBackupRecord(id: number) {
   return request<void>({ url: `/backup/records/${id}`, method: "DELETE" });
 }
 
-export function backupRecordDownloadUrl(id: number) {
-  return `/api/backup/records/${id}/download`;
+/** 创建备份包下载后台任务：远端账号的包先由任务拉回本地，
+ * 任务成功后凭票据下载（返回 task_id 供进度跟踪） */
+export function createRecordDownloadTask(id: number) {
+  return request<{ task_id: string }>({
+    url: `/backup/records/${id}/download`,
+    method: "POST",
+  });
 }
 
 export function getBackupAccounts() {

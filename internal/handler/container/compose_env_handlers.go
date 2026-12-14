@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // ComposeEnv 编排项目 .env 环境变量（项目级，来自 compose 文件同目录的 .env）。
@@ -17,7 +17,7 @@ import (
 // @Produce json
 // @Param name query string true "项目名"
 // @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/compose_env [get]
 func (h *Handler) ComposeEnv(c *gin.Context) {
 	name := c.Query("name")
@@ -30,7 +30,7 @@ func (h *Handler) ComposeEnv(c *gin.Context) {
 		response.ServerError(c, "读取环境变量失败: "+err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // ComposeEnvSave 保存编排项目的 .env 环境变量文件（KEY=VALUE 文本）。
@@ -40,7 +40,7 @@ func (h *Handler) ComposeEnv(c *gin.Context) {
 // @Tags container
 // @Produce json
 // @Param body body ComposeEnvSaveRequest true "项目名与文本内容"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/compose_env [put]
 func (h *Handler) ComposeEnvSave(c *gin.Context) {
 	var req ComposeEnvSaveRequest
@@ -54,5 +54,5 @@ func (h *Handler) ComposeEnvSave(c *gin.Context) {
 		response.ServerError(c, "保存环境变量失败: "+err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }

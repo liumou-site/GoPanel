@@ -13,7 +13,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	opdata "cnb.cool/liumou178/GoPanel/internal/model/operationlog"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	opsvc "cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 )
 
@@ -50,7 +50,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Param day query string false "日期 YYYY-MM-DD"
 // @Param page query int false "页码"
 // @Param size query int false "每页条数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /operation-log [get]
 func (h *Handler) Index(c *gin.Context) {
 	params := &opdata.ListParams{
@@ -70,7 +70,7 @@ func (h *Handler) Index(c *gin.Context) {
 		response.ServerError(c, "查询操作日志失败")
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // Meta 筛选项元数据（分类与动作的中文名，前端筛选控件用）。
@@ -79,10 +79,10 @@ func (h *Handler) Index(c *gin.Context) {
 // @Description 返回事件分类与动作标识的取值及中文名，供前端筛选控件与文案映射
 // @Tags operation_log
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /operation-log/meta [get]
 func (h *Handler) Meta(c *gin.Context) {
-	response.OK(c, opdata.MetaResponse{
+	response.Success(c, "操作成功", opdata.MetaResponse{
 		Categories: opsvc.CategoryOptions(),
 		Actions:    opsvc.ActionOptions(),
 	})
@@ -95,7 +95,7 @@ func (h *Handler) Meta(c *gin.Context) {
 // @Tags operation_log
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /operation-log [delete]
 func (h *Handler) Clean(c *gin.Context) {
 	var req opdata.CleanRequest
@@ -108,7 +108,7 @@ func (h *Handler) Clean(c *gin.Context) {
 		response.ServerError(c, "清理操作日志失败")
 		return
 	}
-	response.OK(c, res)
+	response.Success(c, "操作成功", res)
 }
 
 // atoi 宽松解析查询串整数（非法值按 0 处理，交由 Normalize 补默认）。

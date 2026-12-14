@@ -76,6 +76,10 @@ const (
 	TypeLXC = `lxc`
 	// TypeVirus 病毒扫描（目录扫描 / 病毒库更新）
 	TypeVirus = `virus`
+	// TypeHostNode 主机节点（批量检查更新 / 批量下发升级）
+	TypeHostNode = `hostnode`
+	// TypeWaf WAF（引擎安装 / CRS 规则集安装）
+	TypeWaf = `waf`
 )
 
 // 任务操作（operate）
@@ -136,6 +140,26 @@ const (
 	OperateScan = `scan`
 	// OperateDefsUpdate 病毒库更新（freshclam / 重启 ClamAV 容器）
 	OperateDefsUpdate = `defs_update`
+	// OperateLXCClone LXC 克隆容器（复制 rootfs 与附加磁盘）
+	OperateLXCClone = `lxc_clone`
+	// OperateLXCExport LXC 导出容器 rootfs 归档（产物可下载）
+	OperateLXCExport = `lxc_export`
+	// OperateExportPackage 商店离线安装组合包导出（docker save + gzip，产物可下载）
+	OperateExportPackage = `export_package`
+	// OperateContainerCommit 容器提交为镜像（docker commit）
+	OperateContainerCommit = `container_commit`
+	// OperateBuildCachePrune Docker 构建缓存清理
+	OperateBuildCachePrune = `build_cache_prune`
+	// OperateWafEngineInstall WAF 引擎安装（coraza-nginx 编译注入）
+	OperateWafEngineInstall = `engine_install`
+	// OperateWafCrsInstall WAF CRS 规则集下载安装
+	OperateWafCrsInstall = `crs_install`
+	// OperateDownload 备份包下载（远端拉回本地，产物可下载）
+	OperateDownload = `download`
+	// OperateNodeUpgradeCheck 主机节点批量检查更新
+	OperateNodeUpgradeCheck = `upgrade_check`
+	// OperateNodeUpgradePush 主机节点批量下发升级指令
+	OperateNodeUpgradePush = `upgrade_push`
 )
 
 // InstallTaskRunning 安装任务进行中的状态值（安装记录 status 字段）：

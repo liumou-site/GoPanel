@@ -35,7 +35,7 @@ export default function MysqlDBs({
         page,
         size,
       });
-      setRows(data.list);
+      setRows(data.items);
       setTotal(data.total);
     } catch (err) {
       message.error(reportError(err, "加载数据库列表失败"));

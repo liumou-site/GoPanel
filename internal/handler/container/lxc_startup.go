@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // LxcContainerStartup 查询 LXC 容器开机自启与启动顺序。
@@ -17,7 +17,7 @@ import (
 // @Tags container
 // @Produce json
 // @Param name query string true "容器名"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_container_startup [get]
 func (h *Handler) LxcContainerStartup(c *gin.Context) {
 	if !requireLXC(c) {
@@ -34,7 +34,7 @@ func (h *Handler) LxcContainerStartup(c *gin.Context) {
 		response.BadRequest(c, `查询 LXC 启动策略失败：`+err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }
 
 // LxcContainerStartupUpdate 调整 LXC 容器开机自启与启动顺序。
@@ -45,7 +45,7 @@ func (h *Handler) LxcContainerStartup(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body containermodel.LXCStartupUpdate true "启动策略参数"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/lxc_container_startup_update [post]
 func (h *Handler) LxcContainerStartupUpdate(c *gin.Context) {
 	if !requireLXC(c) {
@@ -62,5 +62,5 @@ func (h *Handler) LxcContainerStartupUpdate(c *gin.Context) {
 		response.BadRequest(c, `调整 LXC 启动策略失败：`+err.Error())
 		return
 	}
-	response.OK(c, info)
+	response.Success(c, "操作成功", info)
 }

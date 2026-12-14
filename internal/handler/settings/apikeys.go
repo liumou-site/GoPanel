@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	apikeysvc "cnb.cool/liumou178/GoPanel/internal/service/apikey"
 )
 
@@ -38,14 +38,14 @@ type apiKeyUpsertForm struct {
 // @Description 返回总开关、全部 Key（含密钥明文，仅 API Key 管理页使用）、业务权限目录与当前请求来源 IP
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/apikey [get]
 func (h *Handler) ApiKeyState(c *gin.Context) {
-	response.OK(c, gin.H{
-		"enabled":   apikeysvc.Enabled(),
-		"keys":      apikeysvc.List(),
-		"catalog":   apikeysvc.Catalog(),
-		"client_ip": c.ClientIP(),
+	response.Success(c, "操作成功", apikeysvc.StateResponse{
+		Enabled:  apikeysvc.Enabled(),
+		Keys:     apikeysvc.List(),
+		Catalog:  apikeysvc.Catalog(),
+		ClientIP: c.ClientIP(),
 	})
 }
 
@@ -56,7 +56,7 @@ func (h *Handler) ApiKeyState(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body object{enabled=bool} true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/apikey/enabled [post]
 func (h *Handler) ApiKeyToggle(c *gin.Context) {
 	var form struct {
@@ -71,7 +71,7 @@ func (h *Handler) ApiKeyToggle(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{"enabled": form.Enabled})
+	response.Success(c, "操作成功", apikeysvc.EnabledResponse{Enabled: form.Enabled})
 }
 
 // ApiKeyCreate 新建 API Key（白名单必填，禁止为空与「任意地址」）。
@@ -81,7 +81,7 @@ func (h *Handler) ApiKeyToggle(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body apiKeyUpsertForm true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/apikey [post]
 func (h *Handler) ApiKeyCreate(c *gin.Context) {
 	form := &apiKeyUpsertForm{}
@@ -98,7 +98,7 @@ func (h *Handler) ApiKeyCreate(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, key)
+	response.Success(c, "操作成功", key)
 }
 
 // ApiKeyUpdate 修改 API Key（密钥不变）。
@@ -109,7 +109,7 @@ func (h *Handler) ApiKeyCreate(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Key ID"
 // @Param body body apiKeyUpsertForm true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/apikey/{id} [put]
 func (h *Handler) ApiKeyUpdate(c *gin.Context) {
 	id := c.Param(`id`)
@@ -127,7 +127,7 @@ func (h *Handler) ApiKeyUpdate(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, key)
+	response.Success(c, "操作成功", key)
 }
 
 // ApiKeyDelete 删除 API Key。
@@ -137,12 +137,12 @@ func (h *Handler) ApiKeyUpdate(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param id path string true "Key ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/apikey/{id} [delete]
 func (h *Handler) ApiKeyDelete(c *gin.Context) {
 	if err := apikeysvc.Delete(c.Param(`id`)); err != nil {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

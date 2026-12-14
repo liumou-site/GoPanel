@@ -20,7 +20,7 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	statsvc "cnb.cool/liumou178/GoPanel/internal/service/statistics"
 )
 
@@ -60,7 +60,7 @@ func statsSiteAssets(opts StatisticsSiteOptions) *statshandler.Site {
 
 // statsHealthz 统计端探活（与面板 /healthz 同信封，探针只看 HTTP 200）。
 func statsHealthz(c *gin.Context) {
-	response.OK(c, gin.H{`status`: `ok`, `service`: `statistics`})
+	response.Success(c, "操作成功", gin.H{`status`: `ok`, `service`: `statistics`})
 }
 
 // warnNoStatisticsAssets 统计前端产物缺失时的提示（页面 404，接口不受影响）。

@@ -13,7 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	ipwhitelistsvc "cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
 )
 
@@ -39,7 +39,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回 IP 白名单列表
 // @Tags ip_whitelist
 // @Produce json
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /ip-whitelist [get]
 func (h *Handler) Index(c *gin.Context) {
 	entries, err := ipwhitelistsvc.LoadEntries()
@@ -52,7 +52,7 @@ func (h *Handler) Index(c *gin.Context) {
 	for i, e := range entries {
 		rows = append(rows, ipwhitelistdata.Row{ID: i + 1, IP: e.IP, Remark: e.Remark, Created: e.Created})
 	}
-	response.OK(c, ipwhitelistdata.ListResult{List: rows, Total: len(rows)})
+	response.Success(c, "操作成功", ipwhitelistdata.ListResult{List: rows, Total: len(rows)})
 }
 
 // Add 添加单个 IP 或 CIDR 段到白名单。
@@ -61,7 +61,7 @@ func (h *Handler) Index(c *gin.Context) {
 // @Description 把指定 IP 加入白名单（白名单非空时仅名单内 IP 可访问后台）
 // @Tags ip_whitelist
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ip-whitelist [post]
 func (h *Handler) Add(c *gin.Context) {
 	var form struct {
@@ -85,7 +85,7 @@ func (h *Handler) Add(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, ipwhitelistdata.Result{IP: form.IP})
+	response.Success(c, "操作成功", ipwhitelistdata.Result{IP: form.IP})
 }
 
 // Delete 从白名单删除指定 IP。
@@ -94,7 +94,7 @@ func (h *Handler) Add(c *gin.Context) {
 // @Description 从白名单中移除指定 IP
 // @Tags ip_whitelist
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ip-whitelist [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	var form struct {
@@ -114,7 +114,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		response.ServerError(c, "保存白名单失败")
 		return
 	}
-	response.OK(c, ipwhitelistdata.Result{IP: form.IP})
+	response.Success(c, "操作成功", ipwhitelistdata.Result{IP: form.IP})
 }
 
 // CurrentIP 返回当前请求来源 IP。
@@ -123,8 +123,8 @@ func (h *Handler) Delete(c *gin.Context) {
 // @Description 返回当前请求的客户端出口 IP，便于一键加入白名单
 // @Tags ip_whitelist
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ip-whitelist/current_ip [get]
 func (h *Handler) CurrentIP(c *gin.Context) {
-	response.OK(c, ipwhitelistdata.Result{IP: c.ClientIP()})
+	response.Success(c, "操作成功", ipwhitelistdata.Result{IP: c.ClientIP()})
 }

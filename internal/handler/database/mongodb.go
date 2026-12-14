@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerMongodb 注册 MongoDB 子路由。
@@ -32,7 +32,7 @@ func (h *Handler) registerMongodb(g *gin.RouterGroup) {
 // @Param keyword query string false "库名关键字"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /database/mongodb/dbs [get]
 func (h *Handler) MongoDBs(c *gin.Context) {
 	query := &database.MongoQueryRequest{
@@ -50,7 +50,7 @@ func (h *Handler) MongoDBs(c *gin.Context) {
 		response.ServerError(c, "查询失败："+err.Error())
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: query.Page, Size: query.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
 }
 
 // MongoDBCreate 创建 MongoDB 数据库。
@@ -61,7 +61,7 @@ func (h *Handler) MongoDBs(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MongodbDBCreate true "建库请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mongodb/db [post]
 func (h *Handler) MongoDBCreate(c *gin.Context) {
 	var req database.MongodbDBCreate
@@ -74,7 +74,7 @@ func (h *Handler) MongoDBCreate(c *gin.Context) {
 		response.ServerError(c, "建库失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MongoDBDelete 删除 MongoDB 数据库。
@@ -85,7 +85,7 @@ func (h *Handler) MongoDBCreate(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MongodbDBDelete true "删库请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mongodb/db/delete [post]
 func (h *Handler) MongoDBDelete(c *gin.Context) {
 	var req database.MongodbDBDelete
@@ -98,7 +98,7 @@ func (h *Handler) MongoDBDelete(c *gin.Context) {
 		response.ServerError(c, "删库失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MongoBind 绑定账号到库。
@@ -109,7 +109,7 @@ func (h *Handler) MongoDBDelete(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MongodbBind true "绑定请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mongodb/bind [post]
 func (h *Handler) MongoBind(c *gin.Context) {
 	var req database.MongodbBind
@@ -122,7 +122,7 @@ func (h *Handler) MongoBind(c *gin.Context) {
 		response.ServerError(c, "绑定失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MongoPassword 修改 MongoDB 账号密码。
@@ -133,7 +133,7 @@ func (h *Handler) MongoBind(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MongodbPassword true "改密请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mongodb/password [post]
 func (h *Handler) MongoPassword(c *gin.Context) {
 	var req database.MongodbPassword
@@ -146,7 +146,7 @@ func (h *Handler) MongoPassword(c *gin.Context) {
 		response.ServerError(c, "修改密码失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MongoPrivileges 变更 MongoDB 账号权限。
@@ -157,7 +157,7 @@ func (h *Handler) MongoPassword(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MongodbPrivileges true "权限变更请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mongodb/privileges [post]
 func (h *Handler) MongoPrivileges(c *gin.Context) {
 	var req database.MongodbPrivileges
@@ -170,7 +170,7 @@ func (h *Handler) MongoPrivileges(c *gin.Context) {
 		response.ServerError(c, "变更权限失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MongoPrivilegesLoad 读取 MongoDB 账号权限。
@@ -182,7 +182,7 @@ func (h *Handler) MongoPrivileges(c *gin.Context) {
 // @Param database query string true "实例名称"
 // @Param name query string true "库名"
 // @Param username query string true "用户名"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mongodb/privileges [get]
 func (h *Handler) MongoPrivilegesLoad(c *gin.Context) {
 	perm, err := h.svc.LoadMongoPrivileges(c.Query("instance_uuid"), c.Query("name"), c.Query("user_uuid"))
@@ -190,5 +190,5 @@ func (h *Handler) MongoPrivilegesLoad(c *gin.Context) {
 		response.ServerError(c, "查询权限失败："+err.Error())
 		return
 	}
-	response.OK(c, gin.H{"permission": perm})
+	response.Success(c, "操作成功", database.MongoPrivilegesResponse{Permission: perm})
 }

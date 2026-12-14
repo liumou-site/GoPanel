@@ -4,7 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
@@ -17,7 +17,7 @@ import (
 // @Produce json
 // @Param id path int true "安装ID"
 // @Param body body storesvc.InstalledAIBindingForm true "账户 UUID 与模型"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /store/installed/{id}/ai-binding [put]
 func (h *Handler) InstalledAIBinding(c *gin.Context) {
 	id, ok := params.ID(c, "id")
@@ -36,5 +36,5 @@ func (h *Handler) InstalledAIBinding(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }

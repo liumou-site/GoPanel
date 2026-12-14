@@ -211,16 +211,18 @@ export interface DBTerminalProbe {
   message: string;
 }
 
-/** 分页响应 data（request 解包后） */
+/** 分页响应 data（request 解包后，对齐 AuthorizationManagement 分页口径） */
 export interface PagedData<T> {
   /** 下行数据：当前页数据 */
-  list: T[];
+  items: T[];
   /** 下行数据：总数 */
   total: number;
   /** 下行数据：页码 */
   page: number;
   /** 下行数据：页大小 */
-  size: number;
+  page_size: number;
+  /** 下行数据：总页数 */
+  total_pages: number;
 }
 
 /** 单条监控指标（值已由后端按类型格式化） */

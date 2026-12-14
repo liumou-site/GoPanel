@@ -17,7 +17,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 )
 
@@ -52,7 +52,7 @@ func terminalAttemptKey(c *gin.Context) string {
 func terminalSecurityGate(c *gin.Context, code string) bool {
 	if !sshs.TerminalSecurityHasCode() {
 		// 未设置安全码：不存在任何绕过白名单的通道（需求要求强制回落白名单）
-		response.Error(c, http.StatusForbidden, terminalDenyReason(c.ClientIP()))
+		response.ErrorResponse(c, http.StatusForbidden, terminalDenyReason(c.ClientIP()))
 		return false
 	}
 	session := terminalSession(c)
@@ -62,20 +62,20 @@ func terminalSecurityGate(c *gin.Context, code string) bool {
 	attemptKey := terminalAttemptKey(c)
 	if sshs.TerminalAttemptBlocked(attemptKey) {
 		remain := sshs.TerminalAttemptRemain(attemptKey)
-		response.Error(c, http.StatusTooManyRequests,
+		response.ErrorResponse(c, http.StatusTooManyRequests,
 			fmt.Sprintf(`安全码校验失败次数过多，请 %d 分钟后再试`, remain/60+1))
 		return false
 	}
 	code = strings.TrimSpace(code)
 	if strings.Compare(code, ``) == 0 {
-		response.Error(c, http.StatusForbidden,
+		response.ErrorResponse(c, http.StatusForbidden,
 			fmt.Sprintf(`当前 IP %s 不在宿主机终端白名单内，请输入宿主机终端安全码`, c.ClientIP()))
 		return false
 	}
 	if err := sshs.VerifyTerminalSecurityCode(code); err != nil {
 		sshs.NoteTerminalAttempt(attemptKey, false)
 		if errors.Is(err, sshs.ErrTerminalSecurityWrong) {
-			response.Error(c, http.StatusForbidden, `宿主机终端安全码不正确`)
+			response.ErrorResponse(c, http.StatusForbidden, `宿主机终端安全码不正确`)
 			return false
 		}
 		_ = c.Error(err)
@@ -93,13 +93,13 @@ func terminalSecurityGate(c *gin.Context, code string) bool {
 // @Description 返回是否已设置安全码、本次会话是否已通过校验、以及当前请求是否需要输入安全码
 // @Tags ssh
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /ssh/terminal_security [get]
 func (h *Handler) TerminalSecurity(c *gin.Context) {
 	state := sshs.TerminalSecurityState()
 	state.Verified = sshs.TerminalSecurityPassed(terminalSession(c))
 	state.Required = state.HasCode && !state.Verified && !sshs.TerminalIPAllowed(c.ClientIP())
-	response.OK(c, state)
+	response.Success(c, "操作成功", state)
 }
 
 // TerminalSecurityVerify 校验宿主机终端安全码（通过后本次会话 30 分钟免重复输入）。
@@ -110,10 +110,10 @@ func (h *Handler) TerminalSecurity(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body sshdata.TerminalSecurityVerifyRequest true "安全码"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "尚未设置安全码"
-// @Failure 403 {object} response.Body "安全码不正确"
-// @Failure 429 {object} response.Body "失败次数过多，暂时锁定"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "尚未设置安全码"
+// @Failure 403 {object} response.Response "安全码不正确"
+// @Failure 429 {object} response.Response "失败次数过多，暂时锁定"
 // @Router /ssh/terminal_security/verify [post]
 func (h *Handler) TerminalSecurityVerify(c *gin.Context) {
 	var req sshdata.TerminalSecurityVerifyRequest
@@ -126,7 +126,7 @@ func (h *Handler) TerminalSecurityVerify(c *gin.Context) {
 	attemptKey := terminalAttemptKey(c)
 	if sshs.TerminalAttemptBlocked(attemptKey) {
 		remain := sshs.TerminalAttemptRemain(attemptKey)
-		response.Error(c, http.StatusTooManyRequests,
+		response.ErrorResponse(c, http.StatusTooManyRequests,
 			fmt.Sprintf(`安全码校验失败次数过多，请 %d 分钟后再试`, remain/60+1))
 		return
 	}
@@ -136,7 +136,7 @@ func (h *Handler) TerminalSecurityVerify(c *gin.Context) {
 			response.BadRequest(c, `尚未设置宿主机终端安全码，当前只能通过 IP 白名单访问终端`)
 		case errors.Is(err, sshs.ErrTerminalSecurityWrong):
 			sshs.NoteTerminalAttempt(attemptKey, false)
-			response.Error(c, http.StatusForbidden, `宿主机终端安全码不正确`)
+			response.ErrorResponse(c, http.StatusForbidden, `宿主机终端安全码不正确`)
 		default:
 			_ = c.Error(err)
 			response.ServerError(c, "安全码校验失败: "+err.Error())
@@ -145,7 +145,7 @@ func (h *Handler) TerminalSecurityVerify(c *gin.Context) {
 	}
 	sshs.NoteTerminalAttempt(attemptKey, true)
 	sshs.MarkTerminalGatePassed(session)
-	response.OK(c, sshdata.TerminalSecurityStatus{HasCode: true, Verified: true})
+	response.Success(c, "操作成功", sshdata.TerminalSecurityStatus{HasCode: true, Verified: true})
 }
 
 // TerminalSecuritySet 首次设置或修改宿主机终端安全码。
@@ -156,9 +156,9 @@ func (h *Handler) TerminalSecurityVerify(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body sshdata.TerminalSecuritySetRequest true "新安全码与（修改时的）旧安全码"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "安全码长度不合法"
-// @Failure 403 {object} response.Body "旧安全码不正确 / 首次设置来源不在白名单"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "安全码长度不合法"
+// @Failure 403 {object} response.Response "旧安全码不正确 / 首次设置来源不在白名单"
 // @Router /ssh/terminal_security [post]
 func (h *Handler) TerminalSecuritySet(c *gin.Context) {
 	var req sshdata.TerminalSecuritySetRequest
@@ -169,7 +169,7 @@ func (h *Handler) TerminalSecuritySet(c *gin.Context) {
 	}
 	// 首次设置必须在白名单来源上操作：否则白名单被「先设码再绕行」直接击穿
 	if !sshs.TerminalSecurityHasCode() && !sshs.TerminalIPAllowed(c.ClientIP()) {
-		response.Error(c, http.StatusForbidden,
+		response.ErrorResponse(c, http.StatusForbidden,
 			`首次设置安全码要求来源 IP 在终端白名单内：请先登录宿主机 shell 把当前 IP 加入 `+
 				`[terminal] allow_ips，或使用命令行 -rsc=<新安全码> 直接设置`)
 		return
@@ -180,10 +180,10 @@ func (h *Handler) TerminalSecuritySet(c *gin.Context) {
 		case errors.Is(err, sshs.ErrTerminalSecurityInvalid):
 			response.BadRequest(c, `安全码长度需为 4-64 位`)
 		case errors.Is(err, sshs.ErrTerminalSecurityWrong):
-			response.Error(c, http.StatusForbidden, `旧安全码不正确`)
+			response.ErrorResponse(c, http.StatusForbidden, `旧安全码不正确`)
 		case errors.Is(err, sshs.ErrTerminalSecurityNotSet):
 			// 极端边界：检查与写入之间被命令行重置，按「重新提交」处理
-			response.Error(c, http.StatusConflict, `安全码状态已变化，请刷新后重试`)
+			response.ErrorResponse(c, http.StatusConflict, `安全码状态已变化，请刷新后重试`)
 		default:
 			_ = c.Error(err)
 			response.ServerError(c, "设置安全码失败: "+err.Error())
@@ -194,5 +194,5 @@ func (h *Handler) TerminalSecuritySet(c *gin.Context) {
 	sshs.MarkTerminalGatePassed(terminalSession(c))
 	state := *view
 	state.Verified = true
-	response.OK(c, state)
+	response.Success(c, "操作成功", state)
 }

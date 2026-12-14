@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerMysql 注册 MySQL 子路由。
@@ -41,7 +41,7 @@ func (h *Handler) registerMysql(g *gin.RouterGroup) {
 // @Param keyword query string false "库名关键字"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /database/mysql/dbs [get]
 func (h *Handler) MysqlDBs(c *gin.Context) {
 	query := &database.MysqlQueryRequest{
@@ -59,7 +59,7 @@ func (h *Handler) MysqlDBs(c *gin.Context) {
 		response.ServerError(c, "查询失败："+err.Error())
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: total, Page: query.Page, Size: query.Size})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
 }
 
 // MysqlDBCreate 创建 MySQL 数据库。
@@ -70,7 +70,7 @@ func (h *Handler) MysqlDBs(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MysqlDBCreate true "建库请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/db [post]
 func (h *Handler) MysqlDBCreate(c *gin.Context) {
 	var req database.MysqlDBCreate
@@ -83,7 +83,7 @@ func (h *Handler) MysqlDBCreate(c *gin.Context) {
 		response.ServerError(c, "建库失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MysqlDBDelete 删除 MySQL 数据库。
@@ -94,7 +94,7 @@ func (h *Handler) MysqlDBCreate(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MysqlDBDelete true "删库请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/db/delete [post]
 func (h *Handler) MysqlDBDelete(c *gin.Context) {
 	var req database.MysqlDBDelete
@@ -107,7 +107,7 @@ func (h *Handler) MysqlDBDelete(c *gin.Context) {
 		response.ServerError(c, "删库失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // atoi 解析分页查询参数（非法输入回退 0，由 QueryRequest.Normalize 兜默认值）。

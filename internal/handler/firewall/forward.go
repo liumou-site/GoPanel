@@ -13,7 +13,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/firewall"
 )
 
@@ -23,7 +23,7 @@ import (
 // @Description 返回 socat 可用性、systemd 恢复方式等引擎状态
 // @Tags firewall
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /firewall/forwards/status [get]
 func (h *Handler) ForwardStatus(c *gin.Context) {
 	st, err := firewall.ForwardSvc.Status()
@@ -31,7 +31,7 @@ func (h *Handler) ForwardStatus(c *gin.Context) {
 		response.ServerError(c, forwardError(err))
 		return
 	}
-	response.OK(c, firewalldata.ForwardStatusResult{Status: st})
+	response.Success(c, "操作成功", firewalldata.ForwardStatusResult{Status: st})
 }
 
 // ForwardList 转发规则列表（分页）。
@@ -42,7 +42,7 @@ func (h *Handler) ForwardStatus(c *gin.Context) {
 // @Produce json
 // @Param page query int false "页码（默认 1）"
 // @Param size query int false "每页条数（默认 20；-1 表示不分页）"
-// @Success 200 {object} response.Body{data=firewalldata.ForwardListResult} "操作成功"
+// @Success 200 {object} response.Response{data=firewalldata.ForwardListResult} "操作成功"
 // @Router /firewall/forwards [get]
 func (h *Handler) ForwardList(c *gin.Context) {
 	page := &firewalldata.ForwardPageQuery{
@@ -55,7 +55,7 @@ func (h *Handler) ForwardList(c *gin.Context) {
 		response.ServerError(c, forwardError(err))
 		return
 	}
-	response.OK(c, firewalldata.ForwardListResult{
+	response.Success(c, "操作成功", firewalldata.ForwardListResult{
 		List:  list,
 		Total: total,
 		Page:  page.Page,
@@ -71,7 +71,7 @@ func (h *Handler) ForwardList(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body firewalldata.PortForwardOption true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /firewall/forwards [post]
 func (h *Handler) ForwardAdd(c *gin.Context) {
 	opt := &firewalldata.PortForwardOption{}
@@ -82,7 +82,7 @@ func (h *Handler) ForwardAdd(c *gin.Context) {
 	}
 	switch err := firewall.ForwardSvc.Add(opt); {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case errors.Is(err, firewall.ErrInvalidInput), errors.Is(err, firewall.ErrPortInUse):
 		response.BadRequest(c, forwardError(err))
 	case errors.Is(err, firewall.ErrSocatMissing):
@@ -102,7 +102,7 @@ func (h *Handler) ForwardAdd(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body firewalldata.ForwardDeleteInput true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /firewall/forwards [delete]
 func (h *Handler) ForwardDelete(c *gin.Context) {
 	in := &firewalldata.ForwardDeleteInput{}
@@ -117,7 +117,7 @@ func (h *Handler) ForwardDelete(c *gin.Context) {
 	}
 	switch err := firewall.ForwardSvc.Remove(strings.TrimSpace(in.Uuid)); {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case errors.Is(err, firewall.ErrForwardNotFound):
 		response.NotFound(c, forwardError(err))
 	case isPermissionError(err):
@@ -135,7 +135,7 @@ func (h *Handler) ForwardDelete(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body firewalldata.ForwardOperateInput true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /firewall/forwards/operate [post]
 func (h *Handler) ForwardOperate(c *gin.Context) {
 	in := &firewalldata.ForwardOperateInput{}
@@ -150,7 +150,7 @@ func (h *Handler) ForwardOperate(c *gin.Context) {
 	}
 	switch err := firewall.ForwardSvc.Operate(in.Uuid, in.Action); {
 	case err == nil:
-		response.OK(c, nil)
+		response.Success(c, "操作成功", nil)
 	case errors.Is(err, firewall.ErrInvalidAction):
 		response.BadRequest(c, forwardError(err))
 	case errors.Is(err, firewall.ErrForwardNotFound):

@@ -10,7 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 )
 
@@ -25,7 +25,7 @@ import (
 // @Description 前端挂载时的首个公开接口：返回系统是否已完成安装（installed，未完成时 setupPath 为 /setup，前端据此跳转安装向导）、数据库类型与库名（dbType/dbDatabase，用于安装向导环境检测展示）以及安全入口是否启用（enabled）。出于安全考虑不返回安全入口地址
 // @Tags auth
 // @Produce json
-// @Success 200 {object} response.Body "查询成功"
+// @Success 200 {object} response.Response "查询成功"
 // @Router /auth/entry [get]
 func (h *Handler) Entry(c *gin.Context) {
 	installed, err := h.setup.Installed()
@@ -48,7 +48,7 @@ func (h *Handler) Entry(c *gin.Context) {
 	if !installed {
 		setupPath = `/setup`
 	}
-	response.OK(c, authdata.EntryResponse{
+	response.Success(c, "操作成功", authdata.EntryResponse{
 		Installed:  installed,
 		SetupPath:  setupPath,
 		DBType:     dbType,
@@ -63,10 +63,10 @@ func (h *Handler) Entry(c *gin.Context) {
 // @Description 安全入口启用后，未登录直接访问端口会看到引导页（不泄露入口地址）。本接口返回引导页所需文案：标题、说明、部署方式与「查看 / 重置安全入口」的操作步骤，前端渲染为 /error/safe-entry 页面
 // @Tags auth
 // @Produce json
-// @Success 200 {object} response.Body "查询成功"
+// @Success 200 {object} response.Response "查询成功"
 // @Router /auth/safe-entry-guide [get]
 func (h *Handler) SafeEntryGuide(c *gin.Context) {
-	response.OK(c, authdata.SafeEntryGuideResponse{
+	response.Success(c, "操作成功", authdata.SafeEntryGuideResponse{
 		Title:       `管理入口已受保护`,
 		Description: `该端口已启用安全入口：登录页不再从根路径进入，因此直接访问端口会看到本提示。`,
 		Deploy: authdata.SafeEntryGuideDeploy{

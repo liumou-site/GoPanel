@@ -83,6 +83,8 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	e.Use(middleware.Compress())
 	// 请求追踪：每个请求透传或生成 X-Request-ID（响应头回传 + 注入标准信封 request_id）
 	e.Use(requestid.Middleware())
+	// 标准响应库错误日志的宿主字段注入：client_ip / user_agent / 错误链根因 detail
+	middleware.SetupResponseLogFields()
 	e.Use(middleware.ErrorLog())
 	e.Use(middleware.CORS())
 	// 访问 URL 白名单：开启后仅白名单 Host 与回环地址可访问（其余来源 403）。

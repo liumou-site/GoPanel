@@ -49,7 +49,7 @@ export default function ScansTab({ virus }: { virus: VirusApi }) {
     setLoading(true);
     try {
       const res = await virus.listScans({ page, size: 10 });
-      setRows(res.list);
+      setRows(res.items);
       setTotal(res.total);
     } catch (err) {
       message.error(reportError(err, "读取扫描记录失败"));

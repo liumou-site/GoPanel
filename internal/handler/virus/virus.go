@@ -8,7 +8,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	virusdata "cnb.cool/liumou178/GoPanel/internal/model/virus"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	virussvc "cnb.cool/liumou178/GoPanel/internal/service/virus"
 )
 
@@ -42,7 +42,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description ClamAV 引擎探测结果、扫描设置与计数概览
 // @Tags virus
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/status [get]
 func (h *Handler) Status(c *gin.Context) {
 	result, err := h.svc.Status()
@@ -50,7 +50,7 @@ func (h *Handler) Status(c *gin.Context) {
 		response.ServerError(c, `读取病毒扫描状态失败`)
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // GetSettings 读取扫描设置。
@@ -58,7 +58,7 @@ func (h *Handler) Status(c *gin.Context) {
 // @Summary 读取扫描设置
 // @Tags virus
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/settings [get]
 func (h *Handler) GetSettings(c *gin.Context) {
 	settings, err := h.svc.Settings()
@@ -66,7 +66,7 @@ func (h *Handler) GetSettings(c *gin.Context) {
 		response.ServerError(c, `读取病毒扫描设置失败`)
 		return
 	}
-	response.OK(c, settings)
+	response.Success(c, "操作成功", settings)
 }
 
 // SaveSettings 保存扫描设置。
@@ -76,7 +76,7 @@ func (h *Handler) GetSettings(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body virus.Setting true "设置项（未提供的字段保持原值）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/settings [put]
 func (h *Handler) SaveSettings(c *gin.Context) {
 	req := &virusdata.SettingsSave{}
@@ -89,7 +89,7 @@ func (h *Handler) SaveSettings(c *gin.Context) {
 		virusError(c, err, `保存病毒扫描设置失败`)
 		return
 	}
-	response.OK(c, settings)
+	response.Success(c, "操作成功", settings)
 }
 
 // virusError 按业务错误码映射 HTTP 状态。
@@ -99,7 +99,7 @@ func virusError(c *gin.Context, err error, fallback string) {
 		_ = c.Error(errors.New(coded.Detail()))
 		switch coded.Code {
 		case berrors.CodeVirusEngineUnavailable:
-			response.Error(c, 503, coded.Error())
+			response.ErrorResponse(c, 503, coded.Error())
 		case berrors.CodeVirusUploadInfected, berrors.CodeVirusUploadOversize, berrors.CodeInvalidInput:
 			response.BadRequest(c, coded.Error())
 		default:

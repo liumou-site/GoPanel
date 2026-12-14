@@ -9,7 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 )
 
@@ -64,10 +64,10 @@ func (h *Handler) RegisterAgent(g *gin.RouterGroup) {
 // @Description 返回宿主机运行环境：操作系统与发行版、内核版本、CPU 架构与型号、逻辑核心数、主机名、出口 IP 与网卡、容器/物理机判定与开机时长
 // @Tags system
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /system/environment [get]
 func (h *Handler) Environment(c *gin.Context) {
-	response.OK(c, h.svc.Environment())
+	response.Success(c, "操作成功", h.svc.Environment())
 }
 
 // Metrics 实时性能指标。
@@ -76,10 +76,10 @@ func (h *Handler) Environment(c *gin.Context) {
 // @Description 返回实时性能数据：系统负载、CPU/内存/交换分区使用率、各挂载点硬盘使用率、网络累计收发流量（汇总与各网卡）、NVIDIA GPU 利用率/显存/温度/功耗
 // @Tags system
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /system/metrics [get]
 func (h *Handler) Metrics(c *gin.Context) {
-	response.OK(c, h.svc.Metrics())
+	response.Success(c, "操作成功", h.svc.Metrics())
 }
 
 // Overview 环境与性能概览。
@@ -88,10 +88,10 @@ func (h *Handler) Metrics(c *gin.Context) {
 // @Description 一次返回运行环境信息与实时性能指标（仪表盘首页使用）
 // @Tags system
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /system/overview [get]
 func (h *Handler) Overview(c *gin.Context) {
-	response.OK(c, h.svc.Overview())
+	response.Success(c, "操作成功", h.svc.Overview())
 }
 
 // Ports 监听端口列表。
@@ -102,10 +102,10 @@ func (h *Handler) Overview(c *gin.Context) {
 // @Produce json
 // @Param protocol query string false "协议 tcp/tcp6/udp/udp6/all"
 // @Param keyword query string false "关键字过滤"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /system/ports [get]
 func (h *Handler) Ports(c *gin.Context) {
 	protocol := strings.TrimSpace(c.Query("protocol"))
 	keyword := strings.TrimSpace(c.Query("keyword"))
-	response.OK(c, h.svc.PortsOverview(protocol, keyword))
+	response.Success(c, "操作成功", h.svc.PortsOverview(protocol, keyword))
 }

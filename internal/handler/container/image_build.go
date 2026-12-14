@@ -2,12 +2,13 @@
 package container
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 
 	"github.com/gin-gonic/gin"
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
@@ -19,9 +20,9 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body container.ImageBuildOptions true "构建上下文、Dockerfile、标签与构建参数"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
-// @Failure 400 {object} response.Body "上下文不存在、标签为空或引擎不支持构建"
-// @Failure 409 {object} response.Body "同一标签已有构建任务进行中"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "上下文不存在、标签为空或引擎不支持构建"
+// @Failure 409 {object} response.Response "同一标签已有构建任务进行中"
 // @Router /manager/container/image_build [post]
 func (h *Handler) ImageBuild(c *gin.Context) {
 	var req containerdata.ImageBuildOptions
@@ -33,7 +34,7 @@ func (h *Handler) ImageBuild(c *gin.Context) {
 	taskID, err := h.svc.BuildImageTask(req)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{`task_id`: taskID})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, `该镜像标签已有构建任务进行中，请等待完成`)
 	default:
@@ -49,9 +50,9 @@ func (h *Handler) ImageBuild(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body container.ImageScanOptions true "镜像引用、目标端点与关注等级"
-// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
-// @Failure 400 {object} response.Body "镜像引用非法、未安装 trivy 或远程引擎不支持"
-// @Failure 409 {object} response.Body "同一镜像已有扫描任务进行中"
+// @Success 200 {object} response.Response "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Response "镜像引用非法、未安装 trivy 或远程引擎不支持"
+// @Failure 409 {object} response.Response "同一镜像已有扫描任务进行中"
 // @Router /manager/container/image_scan [post]
 func (h *Handler) ImageScan(c *gin.Context) {
 	var req containerdata.ImageScanOptions
@@ -63,7 +64,7 @@ func (h *Handler) ImageScan(c *gin.Context) {
 	taskID, err := h.svc.ScanImageTask(req)
 	switch {
 	case err == nil:
-		response.OK(c, gin.H{`task_id`: taskID})
+		response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, `该镜像已有扫描任务进行中，请等待完成`)
 	default:

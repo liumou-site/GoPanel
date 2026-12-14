@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 )
 
@@ -19,7 +19,7 @@ import (
 // @Tags database-mysql
 // @Produce json
 // @Param database query string true "实例名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/status [get]
 func (h *Handler) MysqlStatus(c *gin.Context) {
 	status, err := h.svc.LoadMysqlStatus(c.Query("instance_uuid"))
@@ -27,7 +27,7 @@ func (h *Handler) MysqlStatus(c *gin.Context) {
 		response.ServerError(c, "查询状态失败："+err.Error())
 		return
 	}
-	response.OK(c, status)
+	response.Success(c, "操作成功", status)
 }
 
 // MysqlVariables MySQL 运行参数。
@@ -37,7 +37,7 @@ func (h *Handler) MysqlStatus(c *gin.Context) {
 // @Tags database-mysql
 // @Produce json
 // @Param database query string true "实例名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/variables [get]
 func (h *Handler) MysqlVariables(c *gin.Context) {
 	rows, err := h.svc.LoadMysqlVariables(c.Query("instance_uuid"))
@@ -45,7 +45,7 @@ func (h *Handler) MysqlVariables(c *gin.Context) {
 		response.ServerError(c, "查询参数失败："+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // MysqlVariablesUpdate 更新 MySQL 运行参数。
@@ -56,7 +56,7 @@ func (h *Handler) MysqlVariables(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body database.MysqlVariablesUpdate true "参数更新请求"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/variables [post]
 func (h *Handler) MysqlVariablesUpdate(c *gin.Context) {
 	var req database.MysqlVariablesUpdate
@@ -69,7 +69,7 @@ func (h *Handler) MysqlVariablesUpdate(c *gin.Context) {
 		response.ServerError(c, "更新参数失败："+err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // MysqlFormats 字符集选项。
@@ -79,7 +79,7 @@ func (h *Handler) MysqlVariablesUpdate(c *gin.Context) {
 // @Tags database-mysql
 // @Produce json
 // @Param database query string true "实例名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/formats [get]
 func (h *Handler) MysqlFormats(c *gin.Context) {
 	rows, err := h.svc.LoadMysqlFormatOptions(c.Query("instance_uuid"))
@@ -87,7 +87,7 @@ func (h *Handler) MysqlFormats(c *gin.Context) {
 		response.ServerError(c, "查询字符集失败："+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // MysqlRemoteAccess root 远程访问状态。
@@ -97,7 +97,7 @@ func (h *Handler) MysqlFormats(c *gin.Context) {
 // @Tags database-mysql
 // @Produce json
 // @Param database query string true "实例名称"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /database/mysql/remote-access [get]
 func (h *Handler) MysqlRemoteAccess(c *gin.Context) {
 	enabled, err := h.svc.LoadMysqlRemoteAccess(c.Query("instance_uuid"))
@@ -109,5 +109,5 @@ func (h *Handler) MysqlRemoteAccess(c *gin.Context) {
 		response.ServerError(c, "查询失败："+err.Error())
 		return
 	}
-	response.OK(c, gin.H{"enabled": enabled})
+	response.Success(c, "操作成功", database.RemoteAccessResponse{Enabled: enabled})
 }

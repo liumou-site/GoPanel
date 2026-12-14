@@ -2,11 +2,12 @@
 package virus
 
 import (
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	virusdata "cnb.cool/liumou178/GoPanel/internal/model/virus"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Quarantine 隔离区列表。
@@ -18,7 +19,7 @@ import (
 // @Param size query int false "每页条数"
 // @Param status query string false "状态筛选"
 // @Param keyword query string false "路径 / 签名关键字"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/quarantine [get]
 func (h *Handler) Quarantine(c *gin.Context) {
 	query := &virusdata.QuarantineQuery{
@@ -32,7 +33,7 @@ func (h *Handler) Quarantine(c *gin.Context) {
 		response.ServerError(c, `查询隔离区失败`)
 		return
 	}
-	response.List(c, &response.ListParams{List: list, Total: total, Page: query.Page, Size: query.PageSize})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: list, Total: total, Page: query.Page, PageSize: query.PageSize}))
 }
 
 // Restore 还原隔离文件。
@@ -41,7 +42,7 @@ func (h *Handler) Quarantine(c *gin.Context) {
 // @Tags virus
 // @Produce json
 // @Param id path int true "隔离记录 ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/quarantine/{id}/restore [post]
 func (h *Handler) Restore(c *gin.Context) {
 	id, ok := params.ID(c, `id`)
@@ -53,7 +54,7 @@ func (h *Handler) Restore(c *gin.Context) {
 		virusError(c, err, `还原失败`)
 		return
 	}
-	response.OK(c, gin.H{`restored`: true})
+	response.Success(c, "操作成功", virusdata.QuarantineRestoreResponse{Restored: true})
 }
 
 // DeleteQuarantine 从隔离区删除文件。
@@ -62,7 +63,7 @@ func (h *Handler) Restore(c *gin.Context) {
 // @Tags virus
 // @Produce json
 // @Param id path int true "隔离记录 ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/quarantine/{id} [delete]
 func (h *Handler) DeleteQuarantine(c *gin.Context) {
 	id, ok := params.ID(c, `id`)
@@ -74,7 +75,7 @@ func (h *Handler) DeleteQuarantine(c *gin.Context) {
 		virusError(c, err, `删除失败`)
 		return
 	}
-	response.OK(c, gin.H{`deleted`: true})
+	response.Success(c, "操作成功", virusdata.QuarantineDeleteResponse{Deleted: true})
 }
 
 // UpdateDefs 在线更新病毒库（异步任务）。
@@ -83,7 +84,7 @@ func (h *Handler) DeleteQuarantine(c *gin.Context) {
 // @Description 容器形态重启 ClamAV 触发 freshclam；宿主机形态执行 freshclam
 // @Tags virus
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/defs/update [post]
 func (h *Handler) UpdateDefs(c *gin.Context) {
 	taskID, err := h.svc.StartDefsUpdate()
@@ -91,7 +92,7 @@ func (h *Handler) UpdateDefs(c *gin.Context) {
 		virusError(c, err, `更新病毒库失败`)
 		return
 	}
-	response.OK(c, gin.H{`task_id`: taskID})
+	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
 }
 
 // UploadDefs 导入离线病毒库（.cvd / .cld）。
@@ -101,7 +102,7 @@ func (h *Handler) UpdateDefs(c *gin.Context) {
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "病毒库文件（.cvd / .cld）"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/defs/upload [post]
 func (h *Handler) UploadDefs(c *gin.Context) {
 	header, err := c.FormFile(`file`)
@@ -119,5 +120,5 @@ func (h *Handler) UploadDefs(c *gin.Context) {
 		virusError(c, err, `导入病毒库失败`)
 		return
 	}
-	response.OK(c, gin.H{`saved`: true})
+	response.Success(c, "操作成功", virusdata.QuarantineSaveResponse{Saved: true})
 }

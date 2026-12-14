@@ -12,7 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
@@ -51,7 +51,7 @@ func logQueryFromQuery(c *gin.Context, logType, target string) containerdata.Log
 // @Description 签发一次性 WebSocket 日志流票据（60 秒有效；日志配置在 WS 内下发，可随时切换）
 // @Tags container
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/logs_ticket [post]
 func (h *Handler) LogsTicket(c *gin.Context) {
 	ticket, expires, err := containersvc.IssueLogStreamTicket()
@@ -59,7 +59,7 @@ func (h *Handler) LogsTicket(c *gin.Context) {
 		response.ServerError(c, "签发日志流票据失败: "+err.Error())
 		return
 	}
-	response.OK(c, LogStreamTicket{Ticket: ticket, ExpiresAt: expires})
+	response.Success(c, "操作成功", LogStreamTicket{Ticket: ticket, ExpiresAt: expires})
 }
 
 // LogStream WebSocket 日志流（一次性票据鉴权，注册在免登录路由组）。
@@ -79,9 +79,9 @@ func (h *Handler) LogStream(c *gin.Context) {
 		switch {
 		case errors.Is(err, containersvc.ErrLogStreamTicketInvalid),
 			errors.Is(err, containersvc.ErrLogStreamTicketExpired):
-			response.Error(c, 403, err.Error())
+			response.ErrorResponse(c, 403, err.Error())
 		default:
-			response.Error(c, 502, "建立日志流连接失败: "+err.Error())
+			response.ErrorResponse(c, 502, "建立日志流连接失败: "+err.Error())
 		}
 	}
 }

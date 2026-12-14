@@ -6,7 +6,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Logs 审计日志分页查询。
@@ -17,7 +17,7 @@ import (
 // @Produce json
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
-// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Success 200 {object} response.ListResponse "操作成功"
 // @Router /waf/logs [get]
 func (h *Handler) Logs(c *gin.Context) {
 	query := &wafdata.WafLogQuery{
@@ -29,5 +29,5 @@ func (h *Handler) Logs(c *gin.Context) {
 		response.ServerError(c, `查询审计日志失败`)
 		return
 	}
-	response.List(c, &response.ListParams{List: items, Total: total, Page: query.Page, Size: query.PageSize})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: items, Total: total, Page: query.Page, PageSize: query.PageSize}))
 }

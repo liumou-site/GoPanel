@@ -11,7 +11,7 @@ import (
 	backupsvc "cnb.cool/liumou178/GoPanel/internal/service/backup"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 
 	"github.com/gin-gonic/gin"
 )
@@ -30,7 +30,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`records`, h.Records)
 	g.GET(`records/:id`, h.RecordDetail)
 	g.DELETE(`records/:id`, h.RecordDelete)
-	g.GET(`records/:id/download`, h.RecordDownload)
+	g.POST(`records/:id/download`, h.RecordDownload)
 	// 账号
 	g.GET(`accounts`, h.Accounts)
 	g.POST(`accounts`, h.AccountCreate)

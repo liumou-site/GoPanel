@@ -13,7 +13,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	usersvc "cnb.cool/liumou178/GoPanel/internal/service/user"
 )
 
@@ -39,14 +39,14 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Description 返回当前登录用户的基础信息（id、username、name、mobile 与 roles），供前端初始化用户状态；未登录返回 401
 // @Tags user
 // @Produce json
-// @Success 200 {object} response.Body "查询成功"
-// @Failure 401 {object} response.Body "未登录"
-// @Failure 404 {object} response.Body "用户不存在"
+// @Success 200 {object} response.Response "查询成功"
+// @Failure 401 {object} response.Response "未登录"
+// @Failure 404 {object} response.Response "用户不存在"
 // @Router /user/info [get]
 func (h *Handler) Info(c *gin.Context) {
 	uid := c.GetString(middleware.CtxUserID)
 	if strings.Compare(uid, ``) == 0 {
-		response.Error(c, http.StatusUnauthorized, `未登录`)
+		response.ErrorResponse(c, http.StatusUnauthorized, `未登录`)
 		return
 	}
 	info, err := h.svc.Info(uid)
@@ -54,7 +54,7 @@ func (h *Handler) Info(c *gin.Context) {
 		response.NotFound(c, `用户不存在`)
 		return
 	}
-	response.OK(c, *info)
+	response.Success(c, "操作成功", *info)
 }
 
 // ChangePassword 修改当前登录用户密码。
@@ -67,14 +67,14 @@ func (h *Handler) Info(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body userdata.PasswordChangeRequest true "原/新密码（SM2 密文）"
-// @Success 200 {object} response.Body "修改成功"
-// @Failure 400 {object} response.Body "参数错误或密码校验不通过"
-// @Failure 401 {object} response.Body "未登录"
+// @Success 200 {object} response.Response "修改成功"
+// @Failure 400 {object} response.Response "参数错误或密码校验不通过"
+// @Failure 401 {object} response.Response "未登录"
 // @Router /user/password [post]
 func (h *Handler) ChangePassword(c *gin.Context) {
 	uid := c.GetString(middleware.CtxUserID)
 	if strings.Compare(uid, ``) == 0 {
-		response.Error(c, http.StatusUnauthorized, `未登录`)
+		response.ErrorResponse(c, http.StatusUnauthorized, `未登录`)
 		return
 	}
 	var req userdata.PasswordChangeRequest
@@ -98,7 +98,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 	}
 	switch err := h.svc.ChangePassword(uid, oldPass, newPass); {
 	case err == nil:
-		response.OK(c, userdata.PasswordChangeResponse{Username: uid})
+		response.Success(c, "操作成功", userdata.PasswordChangeResponse{Username: uid})
 	case errors.Is(err, usersvc.ErrNotFound):
 		response.NotFound(c, `用户不存在`)
 	case errors.Is(err, usersvc.ErrInvalidPassword):

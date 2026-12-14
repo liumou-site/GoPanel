@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 )
 
@@ -21,9 +21,9 @@ import (
 // @Tags certificate
 // @Produce json
 // @Param id path int true "证书ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误"
-// @Failure 404 {object} response.Body "证书不存在"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Failure 404 {object} response.Response "证书不存在"
 // @Router /certificate/{id} [get]
 func (h *Handler) View(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -35,7 +35,7 @@ func (h *Handler) View(c *gin.Context) {
 		response.NotFound(c, certError(err))
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Issue 签发私有 CA 证书。
@@ -46,7 +46,7 @@ func (h *Handler) View(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body certificate.payload true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /certificate [post]
 func (h *Handler) Issue(c *gin.Context) {
 	var p payload
@@ -67,7 +67,7 @@ func (h *Handler) Issue(c *gin.Context) {
 		response.ServerError(c, "签发证书失败: "+certError(err))
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Edit 编辑证书。
@@ -79,7 +79,7 @@ func (h *Handler) Issue(c *gin.Context) {
 // @Produce json
 // @Param id path int true "证书ID"
 // @Param body body certificate.payload true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /certificate/{id} [put]
 func (h *Handler) Edit(c *gin.Context) {
 	var p payload
@@ -107,7 +107,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Renew 续期私有 CA 证书。
@@ -117,7 +117,7 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Tags certificate
 // @Produce json
 // @Param id path int true "证书ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /certificate/{id}/renew [post]
 func (h *Handler) Renew(c *gin.Context) {
 	var req struct {
@@ -140,7 +140,7 @@ func (h *Handler) Renew(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // Delete 删除证书。
@@ -150,7 +150,7 @@ func (h *Handler) Renew(c *gin.Context) {
 // @Tags certificate
 // @Produce json
 // @Param id path int true "证书ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /certificate/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	uuid, ok := params.Uuid(c, "id")
@@ -168,7 +168,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // Download 下载证书文件（PEM，不含私钥）。

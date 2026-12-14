@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
@@ -22,10 +22,10 @@ import (
 // @Description 返回面板加速镜像池（mirrors 为「主机[:端口]」列表；custom=false 表示未手动配置、运行时使用在线免登录的自动站点池）
 // @Tags settings
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /manager/settings/image_mirror [get]
 func (h *Handler) ImageMirrorGet(c *gin.Context) {
-	response.OK(c, containersettings.ImageMirrorGet())
+	response.Success(c, "操作成功", containersettings.ImageMirrorGet())
 }
 
 // ImageMirrorSave 保存镜像池配置（可增删站点；空池表示拉取直连，auto=true 恢复自动站点池）。
@@ -35,8 +35,8 @@ func (h *Handler) ImageMirrorGet(c *gin.Context) {
 // @Tags settings
 // @Produce json
 // @Param body body settingsdata.SaveImageMirrorRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "镜像站地址不合法"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "镜像站地址不合法"
 // @Router /manager/settings/image_mirror [post]
 func (h *Handler) ImageMirrorSave(c *gin.Context) {
 	req := &settingsdata.SaveImageMirrorRequest{}
@@ -71,5 +71,5 @@ func (h *Handler) ImageMirrorSave(c *gin.Context) {
 	}
 	// 镜像站切换后旧版本 tag 缓存失效，安装向导下一次取数走新镜像源
 	storesvc.InvalidateVersionTagCache()
-	response.OK(c, cfg)
+	response.Success(c, "操作成功", cfg)
 }

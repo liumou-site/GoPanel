@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // maxContainerUploadBytes multipart 请求体上限（含表单项开销）。
@@ -25,8 +25,8 @@ const maxContainerUploadBytes int64 = 260 << 20
 // @Param id query string true "容器 ID 或名称"
 // @Param path query string false "容器内目录路径，默认 /"
 // @Param endpoint query string false "目标引擎端点；留空为默认引擎"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "路径非法或引擎不支持"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "路径非法或引擎不支持"
 // @Router /manager/container/container_files [get]
 func (h *Handler) ContainerFiles(c *gin.Context) {
 	id := strings.TrimSpace(c.Query(`id`))
@@ -39,7 +39,7 @@ func (h *Handler) ContainerFiles(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, list)
+	response.Success(c, "操作成功", list)
 }
 
 // ContainerFileDownload 下载容器内单个文件。
@@ -52,7 +52,7 @@ func (h *Handler) ContainerFiles(c *gin.Context) {
 // @Param path query string true "容器内文件绝对路径"
 // @Param endpoint query string false "目标引擎端点"
 // @Success 200 {file} file "文件内容"
-// @Failure 400 {object} response.Body "路径非法、目录或超过大小上限"
+// @Failure 400 {object} response.Response "路径非法、目录或超过大小上限"
 // @Router /manager/container/container_file_download [get]
 func (h *Handler) ContainerFileDownload(c *gin.Context) {
 	id := strings.TrimSpace(c.Query(`id`))
@@ -85,8 +85,8 @@ func (h *Handler) ContainerFileDownload(c *gin.Context) {
 // @Param path formData string true "容器内目标目录"
 // @Param endpoint formData string false "目标引擎端点"
 // @Param file formData file true "文件内容"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "文件过大、目录不可写或引擎不支持"
+// @Success 200 {object} response.Response "操作成功"
+// @Failure 400 {object} response.Response "文件过大、目录不可写或引擎不支持"
 // @Router /manager/container/container_file_upload [post]
 func (h *Handler) ContainerFileUpload(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxContainerUploadBytes)
@@ -118,5 +118,5 @@ func (h *Handler) ContainerFileUpload(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }

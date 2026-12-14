@@ -3,7 +3,7 @@ package backup
 
 import (
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 
 	"github.com/gin-gonic/gin"
 )
@@ -14,7 +14,7 @@ import (
 // @Description 返回全部备份账号（凭据脱敏）
 // @Tags backup
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/accounts [get]
 func (h *Handler) Accounts(c *gin.Context) {
 	rows, err := h.svc.ListAccounts(nil)
@@ -22,7 +22,7 @@ func (h *Handler) Accounts(c *gin.Context) {
 		fail(c, `查询备份账号`, err)
 		return
 	}
-	response.OK(c, rows)
+	response.Success(c, "操作成功", rows)
 }
 
 // AccountCreate 新增账号。
@@ -33,7 +33,7 @@ func (h *Handler) Accounts(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body backupdata.AccountCreate true "账号信息"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/accounts [post]
 func (h *Handler) AccountCreate(c *gin.Context) {
 	var req backupdata.AccountCreate
@@ -46,7 +46,7 @@ func (h *Handler) AccountCreate(c *gin.Context) {
 		fail(c, `新增备份账号`, err)
 		return
 	}
-	response.OK(c, view)
+	response.Success(c, "操作成功", view)
 }
 
 // AccountUpdate 修改账号。
@@ -58,7 +58,7 @@ func (h *Handler) AccountCreate(c *gin.Context) {
 // @Produce json
 // @Param id path int true "账号 ID"
 // @Param body body backupdata.AccountUpdate true "账号信息"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/accounts/{id} [put]
 func (h *Handler) AccountUpdate(c *gin.Context) {
 	var req backupdata.AccountUpdate
@@ -71,7 +71,7 @@ func (h *Handler) AccountUpdate(c *gin.Context) {
 		fail(c, `修改备份账号`, err)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // AccountDelete 删除账号。
@@ -81,14 +81,14 @@ func (h *Handler) AccountUpdate(c *gin.Context) {
 // @Tags backup
 // @Produce json
 // @Param id path int true "账号 ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/accounts/{id} [delete]
 func (h *Handler) AccountDelete(c *gin.Context) {
 	if err := h.svc.DeleteAccount(pathID(c)); err != nil {
 		fail(c, `删除备份账号`, err)
 		return
 	}
-	response.OK(c, nil)
+	response.Success(c, "操作成功", nil)
 }
 
 // AccountTest 测试已保存账号连通性。
@@ -98,7 +98,7 @@ func (h *Handler) AccountDelete(c *gin.Context) {
 // @Tags backup
 // @Produce json
 // @Param id path int true "账号 ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/accounts/{id}/test [post]
 func (h *Handler) AccountTest(c *gin.Context) {
 	result, err := h.svc.TestAccount(pathID(c))
@@ -106,7 +106,7 @@ func (h *Handler) AccountTest(c *gin.Context) {
 		fail(c, `测试连通性`, err)
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // AccountTestForm 测试表单中的账号（未保存）。
@@ -117,7 +117,7 @@ func (h *Handler) AccountTest(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param body body backupdata.AccountCreate true "账号信息"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /backup/accounts/test [post]
 func (h *Handler) AccountTestForm(c *gin.Context) {
 	var req backupdata.AccountCreate
@@ -130,5 +130,5 @@ func (h *Handler) AccountTestForm(c *gin.Context) {
 		fail(c, `测试连通性`, err)
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }

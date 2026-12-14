@@ -26,7 +26,7 @@ export function useHostApplies(onChanged?: () => void) {
         size: 100,
         status: "pending",
       });
-      const list = res.list || [];
+      const list = res.items || [];
       setApplies(list);
       return list;
     } catch (err) {

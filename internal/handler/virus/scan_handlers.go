@@ -8,7 +8,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	virusdata "cnb.cool/liumou178/GoPanel/internal/model/virus"
-	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // StartScan 发起扫描（异步任务）。
@@ -19,7 +19,7 @@ import (
 // @Accept json
 // @Produce json
 // @Param body body virus.ScanRequest true "扫描目标"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/scan [post]
 func (h *Handler) StartScan(c *gin.Context) {
 	req := &virusdata.ScanRequest{}
@@ -32,7 +32,7 @@ func (h *Handler) StartScan(c *gin.Context) {
 		virusError(c, err, `发起扫描失败`)
 		return
 	}
-	response.OK(c, result)
+	response.Success(c, "操作成功", result)
 }
 
 // Scans 扫描记录列表。
@@ -45,7 +45,7 @@ func (h *Handler) StartScan(c *gin.Context) {
 // @Param status query string false "状态筛选"
 // @Param source query string false "来源筛选"
 // @Param keyword query string false "目标路径关键字"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/scans [get]
 func (h *Handler) Scans(c *gin.Context) {
 	query := &virusdata.ScanQuery{
@@ -60,7 +60,7 @@ func (h *Handler) Scans(c *gin.Context) {
 		response.ServerError(c, `查询扫描记录失败`)
 		return
 	}
-	response.List(c, &response.ListParams{List: list, Total: total, Page: query.Page, Size: query.PageSize})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: list, Total: total, Page: query.Page, PageSize: query.PageSize}))
 }
 
 // ScanDetail 扫描详情（记录 + 命中清单）。
@@ -69,7 +69,7 @@ func (h *Handler) Scans(c *gin.Context) {
 // @Tags virus
 // @Produce json
 // @Param id path int true "扫描记录 ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/scans/{id} [get]
 func (h *Handler) ScanDetail(c *gin.Context) {
 	id, ok := params.ID(c, `id`)
@@ -82,7 +82,7 @@ func (h *Handler) ScanDetail(c *gin.Context) {
 		virusError(c, err, `读取扫描详情失败`)
 		return
 	}
-	response.OK(c, detail)
+	response.Success(c, "操作成功", detail)
 }
 
 // Findings 命中记录列表。
@@ -94,7 +94,7 @@ func (h *Handler) ScanDetail(c *gin.Context) {
 // @Param size query int false "每页条数"
 // @Param scan_id query int false "按扫描记录筛选"
 // @Param keyword query string false "路径 / 签名关键字"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Response "操作成功"
 // @Router /virus/findings [get]
 func (h *Handler) Findings(c *gin.Context) {
 	query := &virusdata.FindingQuery{
@@ -112,5 +112,5 @@ func (h *Handler) Findings(c *gin.Context) {
 		response.ServerError(c, `查询命中记录失败`)
 		return
 	}
-	response.List(c, &response.ListParams{List: list, Total: total, Page: query.Page, Size: query.PageSize})
+	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: list, Total: total, Page: query.Page, PageSize: query.PageSize}))
 }
