@@ -2,8 +2,9 @@
 package file
 
 import (
-	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 	"strings"
+
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 
 	"github.com/gin-gonic/gin"
 

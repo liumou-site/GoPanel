@@ -12,8 +12,8 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
-	"cnb.cool/liuyi178/library/response"
 	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerTerminal 注册实例终端路由（随 Handler.Register 同时覆盖主节点与 agent 链）。

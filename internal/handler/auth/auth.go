@@ -27,9 +27,9 @@ import (
 	authdata "cnb.cool/liumou178/GoPanel/internal/model/auth"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liuyi178/library/response"
 	authsvc "cnb.cool/liumou178/GoPanel/internal/service/auth"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
+	"cnb.cool/liuyi178/library/response"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )

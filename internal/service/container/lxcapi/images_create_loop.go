@@ -55,6 +55,7 @@ func makeLoopRootfs(ctx context.Context, img string, sizeGB int) (string, error)
 	}
 	// mkfs.ext4：-F 强制对非块设备文件格式化，-q 精简输出；-m 0 保留全部
 	// 容量给容器（默认 5% 保留块对容器场景无意义）。
+	// #nosec G204 -- 固定 mkfs.ext4 二进制，参数为本地面板磁盘根目录内的镜像文件。
 	mkfs := exec.CommandContext(ctx, `mkfs.ext4`, `-q`, `-F`, `-m`, `0`, `-E`, `lazy_itable_init=1`, img)
 	if out, err := mkfs.CombinedOutput(); err != nil {
 		_ = os.Remove(img)
@@ -85,13 +86,4 @@ func umountRootfs(ctx context.Context, mnt string) error {
 	}
 	_ = os.Remove(mnt)
 	return nil
-}
-
-// rootfsTargetForCreate 返回 rootfs 准备阶段的目标路径：loop 模式为挂载点
-// （镜像内容直接解包进 ext4），目录模式为原 rootfs 目录。
-func rootfsTargetForCreate(o CreateContainerOptions, id int64) (target, imgPath string, loop bool) {
-	if o.RootfsSizeGB > 0 {
-		return rootfsMountPoint(id), rootfsImageFile(id), true
-	}
-	return containerRootfsPath(id), ``, false
 }

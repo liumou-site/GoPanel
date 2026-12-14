@@ -12,8 +12,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/hostallowlist"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // HostAllowlist 返回访问 URL 白名单中间件。

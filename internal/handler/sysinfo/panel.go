@@ -2,13 +2,13 @@
 package sysinfo
 
 import (
-	"net/http"
 	"errors"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Panel 主程序（面板进程自身）的运行信息与性能数据。

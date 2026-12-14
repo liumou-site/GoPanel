@@ -12,8 +12,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	authdata "cnb.cool/liumou178/GoPanel/internal/model/auth"
-	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // LoginBg 登录页背景配置（未启用时 on=false，其余字段不返回，不泄露配置）。

@@ -6,18 +6,19 @@
 package hostnode
 
 import (
-	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"io"
 	"net/http"
+
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
-	"cnb.cool/liuyi178/library/response"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // UpgradeStatus 查询节点升级状态（当前版本 / 最新版本 / 是否可升级）。

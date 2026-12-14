@@ -2,9 +2,10 @@
 package store
 
 import (
-	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"strings"
+
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
@@ -12,9 +13,9 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Installed 已安装应用列表。

@@ -15,8 +15,8 @@ import (
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
-	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 

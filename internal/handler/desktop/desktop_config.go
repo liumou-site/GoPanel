@@ -4,8 +4,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
-	"cnb.cool/liuyi178/library/response"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Config 读取 [desktop] 连接参数（采集地址 / guacd 地址 / 自动拉起等）。

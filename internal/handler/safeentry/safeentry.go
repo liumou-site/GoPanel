@@ -11,8 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler 安全入口管理处理器。

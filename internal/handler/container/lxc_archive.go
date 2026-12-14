@@ -2,14 +2,15 @@
 package container
 
 import (
-	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
+
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // LxcContainerTemplate 把容器制作为本地模板镜像（后台任务）。

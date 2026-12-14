@@ -5,8 +5,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	githubsitedata "cnb.cool/liumou178/GoPanel/internal/model/githubsite"
-	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // GithubSiteList 站点列表（内置 / 动态 / 自定义统一视图）。

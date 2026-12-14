@@ -6,8 +6,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	aiassistantdata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
-	"cnb.cool/liuyi178/library/response"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Models 获取模型清单：官方服务商代理各自官方 /models，自定义地址返回手填模式。

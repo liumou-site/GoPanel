@@ -5,9 +5,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsstore "cnb.cool/liumou178/GoPanel/internal/model/settings/store"
-	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings/store"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // GithubAccelProbeView 测速结果连同测试目标一并回给前端，便于核对口径。

@@ -7,8 +7,8 @@ package bastion
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // LocalKeys 列出本机私钥（不返回私钥内容）。

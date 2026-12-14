@@ -102,7 +102,6 @@ const (
 	SiteProtocolHTTPS SiteProtocol = `https`
 )
 
-
 // ApplyDefaults 新建时的业务默认值规范化
 func (m *ReverseProxy) ApplyDefaults() {
 	NormalizeProxyPath(m)

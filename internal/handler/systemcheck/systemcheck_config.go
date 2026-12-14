@@ -8,8 +8,8 @@ package systemcheck
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	hostconfigsvc "cnb.cool/liumou178/GoPanel/internal/service/hostconfig"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // JournalConfigGet journald 日志上限的当前生效配置与占用。

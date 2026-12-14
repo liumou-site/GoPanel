@@ -10,9 +10,9 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liuyi178/library/response"
 	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 	servicemgrsvc "cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerHost 注册宿主机服务纳管路由。

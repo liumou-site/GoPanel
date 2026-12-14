@@ -70,110 +70,32 @@ func CreateContainerWithLog(ctx context.Context, opt CreateContainerOptions, log
 		return CreateContainerResult{}, fmt.Errorf(`创建前预检未通过: %s`, errorSummary(report))
 	}
 	applyNetworkPlan(&o, report.Plan)
-	result := CreateContainerResult{Name: o.Name, ImageID: o.ImageID, Steps: []CreateStep{}}
-	stepNo := 0
-	addStep := func(key, label, status, detail string) {
-		stepNo++
-		result.Steps = append(result.Steps, CreateStep{Key: key, Label: label, Status: status, Detail: detail})
-		switch status {
-		case StepDone:
-			logf(`[步骤 %d] %s 完成：%s`, stepNo, label, detail)
-		case StepFailed:
-			logf(`[步骤 %d] %s 失败：%s`, stepNo, label, detail)
-		case StepSkipped:
-			logf(`[步骤 %d] %s 跳过：%s`, stepNo, label, detail)
-		}
-	}
-	logStepStart := func(label string) {
-		logf(`[步骤 %d] 开始 %s ...`, stepNo+1, label)
-	}
-	addStep(StepPreflight, `创建前预检`, StepDone, strings.TrimSpace(planSummary(report)))
-
-	if strings.Compare(o.Network.Mode, NetModeNone) == 0 {
-		addStep(StepNetworkSetup, `准备宿主机网络`, StepSkipped, `容器不使用网络`)
-	} else if strings.Compare(o.networkLinkType(), LinkTypeMacvlan) == 0 {
-		link := plannedBridge(o)
-		if !bridgeExists(link) {
-			addStep(StepNetworkSetup, `准备宿主机网络`, StepFailed, `物理网卡 `+link+` 不存在`)
-			return result, fmt.Errorf(`物理网卡 %s 不存在`, link)
-		}
-		addStep(StepNetworkSetup, `准备宿主机网络`, StepDone, `macvlan 直连 `+link)
-		result.Warnings = append(result.Warnings, `macvlan 容器与宿主机本机地址相互隔离，但可访问局域网与外部网络`)
-	} else {
-		logStepStart(`准备宿主机网络`)
-		status, err := EnsureLXCNetwork(NetworkCreateOptions{Bridge: plannedBridge(o)})
-		if err != nil {
-			addStep(StepNetworkSetup, `准备宿主机网络`, StepFailed, err.Error())
-			return result, err
-		}
-		detail := `桥 ` + status.Bridge
-		if !status.NAT || !status.Forward {
-			result.Warnings = append(result.Warnings, `宿主机网络规则仍不完整，容器可能无法正常联网`)
-		}
-		addStep(StepNetworkSetup, `准备宿主机网络`, StepDone, detail)
+	run := &createRun{o: o, logf: logf, result: CreateContainerResult{Name: o.Name, ImageID: o.ImageID, Steps: []CreateStep{}}}
+	run.addStep(StepPreflight, `创建前预检`, StepDone, strings.TrimSpace(planSummary(report)))
+	if err := run.setupNetwork(); err != nil {
+		return run.result, err
 	}
 
-	logStepStart(`准备容器 rootfs`)
-	id, image, rootfsDir, mounted, err := prepareRootfsForCreate(ctx, &o, &result, logf)
+	run.logStart(`准备容器 rootfs`)
+	id, image, rootfsDir, mounted, err := prepareRootfsForCreate(ctx, &run.o, &run.result, logf)
 	if err != nil {
-		return result, err
+		return run.result, err
 	}
 
 	// 配置改写失败时容器已存在但不完整，必须回滚，避免留下无法启动的半成品。
-	result.Warnings = append(result.Warnings, prepareCreateDisks(o.Name, id, o.Disks)...)
-	if err := applyCreateConfig(o.Name, o); err != nil {
-		cleanupFailedCreate(o.Name, id)
-		addStep(StepConfig, `写入容器配置`, StepFailed, err.Error())
-		return result, err
+	run.result.Warnings = append(run.result.Warnings, prepareCreateDisks(run.o.Name, id, run.o.Disks)...)
+	if err := run.writeConfig(id, image); err != nil {
+		return run.result, err
 	}
-	// 记录来源镜像，供列表 / 详情展示；写失败只影响展示，不阻断创建。
-	if err := writeImageMeta(o.Name, image); err != nil {
-		result.Warnings = append(result.Warnings, `记录镜像元数据失败: `+err.Error())
-	}
-	addStep(StepConfig, `写入容器配置`, StepDone, configDigest(o))
+	run.writeRuntimeNetwork(ctx, rootfsDir, mounted)
 
-	// rootfs 仍处于挂载状态时写入容器内 DNS；随后卸载，
-	// 启动阶段由 LXC 对镜像文件自行挂载。
-	result.Warnings = append(result.Warnings, writeContainerResolvConf(rootfsDir, o)...)
-	if mounted {
-		if uerr := umountRootfs(ctx, rootfsDir); uerr != nil {
-			result.Warnings = append(result.Warnings, uerr.Error())
-		}
+	if !run.o.Start {
+		run.addStep(StepStart, `启动容器`, StepSkipped, `未勾选“创建后立即启动”`)
+		run.result.State = `stopped`
+		return run.result, nil
 	}
-
-	netDetail := `无网络`
-	if o.Network != nil && strings.Compare(o.Network.Mode, NetModeNone) != 0 {
-		netDetail = networkPlanSummary(o.networkLinkType(), o.Network.Bridge) + ` · ` + o.Network.Mode
-		netDetail += ` · ` + containerNetworkConfSummary(o.Network)
-	}
-	result.Warnings = append(result.Warnings, writeContainerNetworkConf(o.Name, o)...)
-	addStep(StepNetwork, `配置网络与 DNS`, StepDone, netDetail)
-
-	if !o.Start {
-		addStep(StepStart, `启动容器`, StepSkipped, `未勾选“创建后立即启动”`)
-		result.State = `stopped`
-		return result, nil
-	}
-	logStepStart(`启动容器`)
-	startCtx, startCancel := context.WithTimeout(ctx, startWaitBudget+ipWaitBudget+30*time.Second)
-	defer startCancel()
-	start := startAndVerify(startCtx, o.Name)
-	result.Started = start.Started
-	result.State = start.State
-	result.PID = start.PID
-	result.IPs = start.IPs
-	if !start.Started {
-		result.StartError = start.Error
-		result.LogTail = start.LogTail
-		addStep(StepStart, `启动容器`, StepFailed, start.Error)
-		return result, nil
-	}
-	detail := fmt.Sprintf(`RUNNING · pid %d · 耗时 %d ms`, start.PID, start.Duration)
-	if len(start.IPs) > 0 {
-		detail += ` · ` + strings.Join(start.IPs, `, `)
-	}
-	addStep(StepStart, `启动容器`, StepDone, detail)
-	return result, nil
+	run.start(ctx)
+	return run.result, nil
 }
 
 // prepareRootfsForCreate 分配数字 ID 并准备容器 rootfs：

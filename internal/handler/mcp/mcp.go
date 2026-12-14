@@ -15,9 +15,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
-	"cnb.cool/liuyi178/library/response"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
 	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // MCP 协议常量。

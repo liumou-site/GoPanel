@@ -5,9 +5,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	dashboarddata "cnb.cool/liumou178/GoPanel/internal/model/dashboard"
-	"cnb.cool/liuyi178/library/response"
 	dashboardsvc "cnb.cool/liumou178/GoPanel/internal/service/dashboard"
 	systemchecksvc "cnb.cool/liumou178/GoPanel/internal/service/systemcheck"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler 仪表盘统计路由处理器。

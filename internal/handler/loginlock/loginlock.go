@@ -10,8 +10,8 @@ import (
 	loginlockdata "cnb.cool/liumou178/GoPanel/internal/model/loginlock"
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/loginlock"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler 登录锁定黑名单路由处理器。

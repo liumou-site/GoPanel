@@ -20,9 +20,9 @@ import (
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liuyi178/library/response"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // adminRequest 管理员设置请求体（对齐新前端 SetupAdminParams：admin_user/admin_pass）。

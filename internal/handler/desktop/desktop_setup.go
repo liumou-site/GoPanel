@@ -15,9 +15,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
-	"cnb.cool/liuyi178/library/response"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 	"cnb.cool/liumou178/GoPanel/scripts"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // RegisterSetup 注册快捷配置路由（需登录）。

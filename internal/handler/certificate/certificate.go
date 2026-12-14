@@ -11,8 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler 证书域路由处理器。

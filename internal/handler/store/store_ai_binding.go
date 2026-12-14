@@ -4,8 +4,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // InstalledAIBinding 更换已安装应用的 AI 平台账户绑定。

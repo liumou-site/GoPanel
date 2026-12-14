@@ -19,9 +19,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
 	"cnb.cool/liumou178/GoPanel/internal/service/dnslink"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler dns-go 联动域路由处理器。

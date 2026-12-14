@@ -8,9 +8,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	aiassetsvc "cnb.cool/liumou178/GoPanel/internal/service/aiasset"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler AI 助手域路由处理器。

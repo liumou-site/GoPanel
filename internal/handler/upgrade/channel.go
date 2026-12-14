@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/upgrade"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Channel 查询当前更新通道。

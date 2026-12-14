@@ -14,8 +14,8 @@ package systemcheck
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	systemchecksvc "cnb.cool/liumou178/GoPanel/internal/service/systemcheck"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler 体检域路由处理器。

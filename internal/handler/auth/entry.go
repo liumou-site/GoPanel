@@ -10,8 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Entry 入口状态：安装状态 + 数据库类型 + 安全入口开关。

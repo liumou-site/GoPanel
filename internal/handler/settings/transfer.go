@@ -19,8 +19,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerTransfer 注册配置导入导出路由（需登录）。

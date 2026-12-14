@@ -5,8 +5,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webengine"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Capabilities 按引擎与站点类型下发可用的高级能力（含参数 schema）。

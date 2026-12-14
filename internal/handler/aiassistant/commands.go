@@ -6,8 +6,8 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	aiassistantdata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liuyi178/library/response"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // ExecuteCommand 用户批准后的命令执行入口：先校验服务端签发的审批凭证，

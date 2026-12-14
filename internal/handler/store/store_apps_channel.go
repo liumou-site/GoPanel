@@ -4,8 +4,8 @@ package store
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // AppChannelImage 渲染所选渠道的完整镜像地址（安装向导第 1 步实时展示）。

@@ -12,9 +12,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerSystem 注册系统级设置端点（hostname / timezone / time_sync）。

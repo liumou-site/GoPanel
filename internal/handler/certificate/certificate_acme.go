@@ -2,9 +2,10 @@
 package certificate
 
 import (
-	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
 	"strings"
+
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 
@@ -12,9 +13,9 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liuyi178/library/response"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // IssueACME 云平台签发证书（ACME DNS-01）——创建后台任务并立即返回任务 ID。
@@ -162,9 +163,9 @@ func (h *Handler) RenewSettingsSave(c *gin.Context) {
 		IntervalMinutes: current.IntervalMinutes,
 	}
 	var req struct {
-		Enabled         *bool `json:"enabled"`         // 自动续期总开关
-		RetryEnabled    *bool `json:"retry_enabled"`   // 失败自动重试开关
-		BeforeDays      int   `json:"before_days"`     // 到期前多少天触发续期
+		Enabled         *bool `json:"enabled"`          // 自动续期总开关
+		RetryEnabled    *bool `json:"retry_enabled"`    // 失败自动重试开关
+		BeforeDays      int   `json:"before_days"`      // 到期前多少天触发续期
 		IntervalMinutes int   `json:"interval_minutes"` // 重试间隔（分钟）
 	}
 	_ = c.ShouldBindJSON(&req)
@@ -230,4 +231,3 @@ func acmeCertError(err error) string {
 	}
 	return err.Error()
 }
-

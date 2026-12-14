@@ -13,9 +13,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
 	rbacsvc "cnb.cool/liumou178/GoPanel/internal/service/rbac"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // APIKeyGuard 拒绝 API Key 访问未授权或非业务资源。

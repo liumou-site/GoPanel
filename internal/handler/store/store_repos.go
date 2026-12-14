@@ -2,8 +2,9 @@
 package store
 
 import (
-	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
+
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
@@ -11,8 +12,8 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liuyi178/library/response"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // RepoIndex 仓库源列表。

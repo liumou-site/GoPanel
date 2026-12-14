@@ -8,10 +8,11 @@
 package configsync
 
 import (
-	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 	"fmt"
 	"path"
 	"strings"
+
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
 
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webengine"

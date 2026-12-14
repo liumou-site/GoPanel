@@ -117,7 +117,9 @@ func TestWriteContainerResolvConfReplacesSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := CreateContainerOptions{Name: `demo`, Nameserver: `223.5.5.5`}.normalized()
-	if warns := writeContainerResolvConf(`demo`, o); len(warns) > 0 {
+	// writeContainerResolvConf 的第一个参数是 rootfs 目录本身，
+	// 只有留空时才回落到 configuredRootfsDir 解析。
+	if warns := writeContainerResolvConf(filepath.Join(root, `demo`, `rootfs`), o); len(warns) > 0 {
 		t.Fatalf(`写入 DNS 不应告警: %v`, warns)
 	}
 	info, err := os.Lstat(target)

@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // SessionMonitorTicket 为在线会话签发一次性旁观票据（需通过安全码门禁）。

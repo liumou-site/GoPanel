@@ -12,8 +12,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liuyi178/library/response"
 	wafsvc "cnb.cool/liumou178/GoPanel/internal/service/waf"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler WAF 域路由处理器。

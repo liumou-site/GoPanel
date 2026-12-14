@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	"cnb.cool/liuyi178/library/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerLoginBg 注册登录背景路由（挂在 /manager/settings/login-bg 下）。

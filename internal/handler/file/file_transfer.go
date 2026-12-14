@@ -5,17 +5,18 @@
 package file
 
 import (
-	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 	"errors"
 	"net/url"
 	"path/filepath"
 	"strings"
 
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
+
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
-	"cnb.cool/liuyi178/library/response"
 	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Upload 上传文件（支持分片追加：chunk_index>0 时以追加模式写入同名文件）。

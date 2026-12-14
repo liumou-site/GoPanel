@@ -20,8 +20,8 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
-	"cnb.cool/liuyi178/library/response"
 	statsvc "cnb.cool/liumou178/GoPanel/internal/service/statistics"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // StatisticsSiteOptions 统计端装配参数。

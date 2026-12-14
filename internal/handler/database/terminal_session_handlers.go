@@ -12,8 +12,8 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
-	"cnb.cool/liuyi178/library/response"
 	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerTerminalExtra 注册终端增强端点。

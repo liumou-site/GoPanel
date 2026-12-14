@@ -8,8 +8,8 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	virusdata "cnb.cool/liumou178/GoPanel/internal/model/virus"
-	"cnb.cool/liuyi178/library/response"
 	virussvc "cnb.cool/liumou178/GoPanel/internal/service/virus"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler 病毒扫描路由处理器。

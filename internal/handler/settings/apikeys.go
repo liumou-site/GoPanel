@@ -9,8 +9,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
-	"cnb.cool/liuyi178/library/response"
 	apikeysvc "cnb.cool/liumou178/GoPanel/internal/service/apikey"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // RegisterAPIKey 注册 API Key 路由（独立 manager/apikey 资源，便于按角色单独授权）。

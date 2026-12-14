@@ -19,8 +19,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
-	"cnb.cool/liuyi178/library/response"
 	statsvc "cnb.cool/liumou178/GoPanel/internal/service/statistics"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // RateLimitPerMinute 单 IP 每分钟允许的上报次数（心跳约每小时一次，20 倍余量）。

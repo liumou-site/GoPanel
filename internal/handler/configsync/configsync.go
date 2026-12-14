@@ -11,9 +11,9 @@ import (
 	configsyncdata "cnb.cool/liumou178/GoPanel/internal/model/configsync"
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configpath"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler 配置同步路由处理器。

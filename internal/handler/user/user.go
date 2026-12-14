@@ -13,8 +13,8 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
-	"cnb.cool/liuyi178/library/response"
 	usersvc "cnb.cool/liumou178/GoPanel/internal/service/user"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler 用户域路由处理器。

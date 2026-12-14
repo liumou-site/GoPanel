@@ -10276,7 +10276,7 @@
         },
         "/manager/container/lxc_container_create": {
             "post": {
-                "description": "remote 镜像使用 download 模板（优先命中缓存）；local 镜像解包 rootfs；创建后确认 RUNNING",
+                "description": "remote 镜像使用 download 模板（优先命中缓存）；local 镜像解包 rootfs；\n系统磁盘以 ext4 loop 镜像承载（rootfs_size_gb，默认 10 GiB），具备硬性容量限制；\n接口立即返回后台任务 ID，预检 / 网络 / rootfs / 配置 / DNS / 启动各步骤实时写入任务日志",
                 "consumes": [
                     "application/json"
                 ],
@@ -10286,7 +10286,7 @@
                 "tags": [
                     "container"
                 ],
-                "summary": "创建 LXC 容器",
+                "summary": "创建 LXC 容器（后台任务）",
                 "parameters": [
                     {
                         "description": "创建参数",
@@ -10300,7 +10300,19 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "创建结果（含步骤与启动日志）",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "参数或镜像不可用",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "已有 LXC 创建任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -10419,7 +10431,7 @@
         },
         "/manager/container/lxc_container_preflight": {
             "post": {
-                "description": "返回逐项检查结果与最终创建计划（补全默认桥、默认资源），不产生任何写操作",
+                "description": "返回逐项检查结果与最终创建计划（补全默认桥、默认资源与默认系统磁盘 10 GiB），不产生任何写操作",
                 "consumes": [
                     "application/json"
                 ],
@@ -24984,6 +24996,10 @@
                 "onboot": {
                     "description": "OnBoot 宿主机启动时自动拉起（lxc.start.auto）。",
                     "type": "boolean"
+                },
+                "rootfs_size_gb": {
+                    "description": "RootfsSizeGB 系统磁盘（rootfs）容量（GiB）：以稀疏 loop 镜像 + ext4 实现\n硬性容量限制，容器写入超限时报磁盘满；0 表示使用默认值 10 GiB。",
+                    "type": "integer"
                 },
                 "search_domain": {
                     "description": "SearchDomain 容器内 /etc/resolv.conf 的 search 域。",

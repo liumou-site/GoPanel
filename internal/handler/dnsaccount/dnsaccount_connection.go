@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Test 测试 DNS 账号连接。

@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // registerWatermarkRoutes 注册水印路由（由 Register 调用）。

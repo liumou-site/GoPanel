@@ -118,12 +118,14 @@ lxc.apparmor.profile = generated
 `
 	kept := filterConfigLines(text)
 	joined := strings.Join(kept, "\n")
-	for _, want := range []string{`# 模板注释`, `lxc.include`, `lxc.rootfs.path`, `lxc.apparmor.profile`} {
+	// lxc.rootfs.path 由创建流程按系统磁盘/目录模式重写，模板里的同名键必须清掉，
+	// 否则容器会带着两条 rootfs 声明启动。
+	for _, want := range []string{`# 模板注释`, `lxc.include`, `lxc.apparmor.profile`} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf(`应保留 %q: %s`, want, joined)
 		}
 	}
-	for _, drop := range []string{`lxc.uts.name`, `lxc.net.`, `lxc.cgroup`} {
+	for _, drop := range []string{`lxc.uts.name`, `lxc.rootfs.`, `lxc.net.`, `lxc.cgroup`} {
 		if strings.Contains(joined, drop) {
 			t.Fatalf(`应删除 %q: %s`, drop, joined)
 		}

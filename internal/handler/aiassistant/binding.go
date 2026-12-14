@@ -4,8 +4,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
-	"cnb.cool/liuyi178/library/response"
 	aiassetsvc "cnb.cool/liumou178/GoPanel/internal/service/aiasset"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Binding 查询运维助手当前绑定的 AI 平台账户。

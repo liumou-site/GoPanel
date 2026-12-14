@@ -14,8 +14,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	notifysvc "cnb.cool/liumou178/GoPanel/internal/service/notify"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler 消息通知路由处理器。

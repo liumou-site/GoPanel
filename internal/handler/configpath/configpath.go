@@ -11,8 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liuyi178/library/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configpath"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // Handler 服务路径配置路由处理器。
