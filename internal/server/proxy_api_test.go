@@ -152,7 +152,7 @@ func TestProxyAPI(t *testing.T) {
 					Name         string `json:"name"`
 					UpstreamUuid string `json:"upstream_uuid"`
 					Dial         string `json:"dial"`
-				} `json:"list"`
+				} `json:"items"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)

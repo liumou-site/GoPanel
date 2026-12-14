@@ -133,6 +133,7 @@ func TestImageCleanSubmitEmpty(t *testing.T) {
 // TestWriteHandlersEngineError 写操作（动作 / 日志 / 删镜像）引擎报错时透出底层原因。
 func TestWriteHandlersEngineError(t *testing.T) {
 	t.Setenv(`DOCKER_HOST`, `unix:///nonexistent/gopanel-test/docker.sock`)
+	setupTaskDB(t)
 	r := newTestRouter()
 
 	cases := []struct {

@@ -71,29 +71,6 @@ func TestOptBoolQuery(t *testing.T) {
 	}
 }
 
-func TestContentDisposition(t *testing.T) {
-	c, w := storeContext(t, "")
-	contentDisposition(c, "apps-export.zip")
-	got := w.Header().Get("Content-Disposition")
-	if !strings.Contains(got, `attachment; filename="apps-export.zip"`) {
-		t.Fatalf("缺少 ASCII 文件名: %q", got)
-	}
-	if !strings.Contains(got, "filename*=UTF-8''apps-export.zip") {
-		t.Fatalf("缺少 filename* 兜底: %q", got)
-	}
-
-	c2, w2 := storeContext(t, "")
-	contentDisposition(c2, "应用清单.zip")
-	got2 := w2.Header().Get("Content-Disposition")
-	// 与实现口径一致：filename= 保留原文，filename*= 用 PathEscape 编码非 ASCII
-	if !strings.Contains(got2, `filename="应用清单.zip"`) {
-		t.Fatalf("ASCII 段应保留原文件名: %q", got2)
-	}
-	if !strings.Contains(got2, "filename*=UTF-8''%E5%BA%94%E7%94%A8%E6%B8%85%E5%8D%95.zip") {
-		t.Fatalf("filename* 段应做 URL 编码: %q", got2)
-	}
-}
-
 func TestAtoi(t *testing.T) {
 	c, _ := storeContext(t, "?page=3")
 	if got := atoi(c, "page"); got != 3 {

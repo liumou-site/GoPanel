@@ -43,7 +43,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -79,7 +79,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -108,7 +108,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -137,7 +137,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -166,7 +166,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -195,7 +195,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -234,7 +234,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -254,7 +254,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -286,7 +286,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -317,7 +317,7 @@ const docTemplate = `{
                     "200": {
                         "description": "SSE 事件流",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -348,7 +348,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -379,7 +379,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -399,7 +399,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -430,7 +430,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -461,7 +461,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -483,7 +483,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -524,7 +524,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -574,7 +574,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -606,7 +606,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -635,7 +635,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -664,7 +664,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -684,7 +684,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -716,7 +716,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -745,7 +745,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -785,7 +785,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -826,7 +826,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -860,7 +860,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -894,7 +894,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -929,7 +929,7 @@ const docTemplate = `{
                     "404": {
                         "description": "任务不存在 / 产物已过期",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -957,13 +957,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（返回 task_id）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "已有导出任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -995,13 +995,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（返回 task_id）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "已有导入任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1053,13 +1053,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "500": {
                         "description": "验证码生成失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1079,7 +1079,7 @@ const docTemplate = `{
                     "200": {
                         "description": "查询成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1099,7 +1099,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1125,7 +1125,7 @@ const docTemplate = `{
                     "404": {
                         "description": "未配置背景图",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1145,7 +1145,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1165,7 +1165,7 @@ const docTemplate = `{
                     "200": {
                         "description": "查询成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1185,7 +1185,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1205,7 +1205,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1237,7 +1237,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1271,7 +1271,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1312,7 +1312,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1339,7 +1339,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1368,7 +1368,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1402,7 +1402,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1422,7 +1422,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1454,7 +1454,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1495,7 +1495,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1522,7 +1522,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1563,7 +1563,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1592,7 +1592,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1662,7 +1662,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1691,7 +1691,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1718,22 +1718,22 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
             }
         },
         "/backup/records/{id}/download": {
-            "get": {
-                "description": "远端账号的包先下载到本地缓存目录，再以附件形式下发",
+            "post": {
+                "description": "创建下载任务：远端账号的包先拉回本地（进度见任务日志），本地账号直接复制；\n接口立即返回任务 ID，任务成功后从任务中心或进度弹窗凭票据下载",
                 "produces": [
-                    "application/octet-stream"
+                    "application/json"
                 ],
                 "tags": [
                     "backup"
                 ],
-                "summary": "下载备份包",
+                "summary": "下载备份包（后台任务）",
                 "parameters": [
                     {
                         "type": "integer",
@@ -1745,9 +1745,27 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "备份包",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "type": "file"
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "记录未成功或缺少包文件名",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "记录不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "该记录已有下载任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1781,7 +1799,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1801,7 +1819,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1830,7 +1848,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1850,7 +1868,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -1870,7 +1888,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1888,7 +1906,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1907,7 +1925,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1927,7 +1945,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1967,7 +1985,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -1999,7 +2017,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2040,7 +2058,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2067,7 +2085,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2113,7 +2131,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -2131,7 +2149,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2162,7 +2180,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2191,7 +2209,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2218,7 +2236,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2247,7 +2265,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2284,7 +2302,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2304,13 +2322,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "主机不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2330,7 +2348,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2350,7 +2368,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2378,7 +2396,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2398,7 +2416,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2418,7 +2436,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2438,7 +2456,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2458,7 +2476,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2504,7 +2522,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -2533,7 +2551,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2562,7 +2580,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2582,7 +2600,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2611,7 +2629,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2660,7 +2678,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2718,7 +2736,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2736,7 +2754,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2776,7 +2794,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -2808,7 +2826,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2842,13 +2860,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 证书名重复 / 同一证书已有任务在执行",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2896,7 +2914,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2930,13 +2948,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2956,7 +2974,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2976,7 +2994,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2996,7 +3014,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3028,7 +3046,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3048,7 +3066,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3077,19 +3095,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "证书不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3128,7 +3146,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3155,7 +3173,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3231,13 +3249,13 @@ const docTemplate = `{
                     "400": {
                         "description": "参数错误（缺私钥 / 缺密码 / 格式不支持）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "证书不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3266,7 +3284,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3295,7 +3313,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3315,7 +3333,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3333,7 +3351,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3353,7 +3371,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3373,7 +3391,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3393,7 +3411,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3435,13 +3453,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "路径不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3473,13 +3491,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "语法校验未通过或路径不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3508,7 +3526,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3528,7 +3546,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3562,7 +3580,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3582,7 +3600,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3600,7 +3618,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3620,7 +3638,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3661,13 +3679,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误或任务不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3699,13 +3717,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3732,13 +3750,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "任务不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3778,13 +3796,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "任务不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3830,7 +3848,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3850,7 +3868,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3868,7 +3886,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3888,7 +3906,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3922,7 +3940,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3956,7 +3974,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3997,7 +4015,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4033,7 +4051,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4067,7 +4085,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4096,7 +4114,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4130,7 +4148,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4150,7 +4168,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4202,7 +4220,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -4236,7 +4254,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4270,7 +4288,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4304,7 +4322,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4351,7 +4369,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -4385,7 +4403,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4428,7 +4446,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4460,7 +4478,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4480,7 +4498,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4514,7 +4532,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4548,7 +4566,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4595,7 +4613,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -4624,7 +4642,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4658,7 +4676,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4692,7 +4710,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4721,7 +4739,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4750,7 +4768,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4784,7 +4802,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4818,7 +4836,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4852,7 +4870,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4886,7 +4904,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4915,7 +4933,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4944,7 +4962,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4976,7 +4994,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5004,7 +5022,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5038,7 +5056,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5067,7 +5085,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5099,7 +5117,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5133,7 +5151,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5162,7 +5180,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5194,7 +5212,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5223,7 +5241,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5259,7 +5277,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5331,7 +5349,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5363,13 +5381,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5410,13 +5428,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5443,13 +5461,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5469,7 +5487,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5489,7 +5507,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5518,13 +5536,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "会话不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5565,7 +5583,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5601,7 +5619,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5642,7 +5660,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5671,13 +5689,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "连接实例失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5706,13 +5724,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "实例不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5752,13 +5770,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "实例不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5778,7 +5796,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5800,7 +5818,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -5844,7 +5862,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -5876,7 +5894,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -5919,13 +5937,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（含 task_id 与计划）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "当前环境不支持快捷配置",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5945,7 +5963,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5980,7 +5998,7 @@ const docTemplate = `{
                     "404": {
                         "description": "未知脚本类型",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6000,7 +6018,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6020,19 +6038,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "当前环境不满足远程桌面条件",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "403": {
                         "description": "来源 IP 不在终端白名单内",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6143,7 +6161,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -6161,7 +6179,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6181,7 +6199,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6210,13 +6228,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "账号不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6236,7 +6254,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6257,13 +6275,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6283,7 +6301,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6317,19 +6335,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "账号不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6358,7 +6376,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6385,7 +6403,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6405,7 +6423,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6441,7 +6459,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -6483,7 +6501,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6515,7 +6533,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6549,7 +6567,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6569,7 +6587,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6653,7 +6671,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -6695,7 +6713,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6727,7 +6745,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6787,7 +6805,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -6817,7 +6835,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6837,7 +6855,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6883,7 +6901,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -6923,7 +6941,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -6952,7 +6970,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6991,7 +7009,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -6999,7 +7017,7 @@ const docTemplate = `{
         },
         "/hostnode/upgrade": {
             "post": {
-                "description": "uuids 为空时自动挑选「在线且可升级」的节点；显式指定时按 uuid 下发，不存在或离线的节点如实报失败",
+                "description": "uuids 为空时自动挑选「在线且可升级」的节点；显式指定时按 uuid 下发，\n不存在或离线的节点如实报失败；接口立即返回后台任务 ID，逐节点结果见任务日志",
                 "consumes": [
                     "application/json"
                 ],
@@ -7023,15 +7041,21 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "没有符合条件的节点",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "已有批量升级任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7039,19 +7063,25 @@ const docTemplate = `{
         },
         "/hostnode/upgrade/check": {
             "post": {
-                "description": "并发检查所有在线节点的升级状态并刷新缓存（不影响离线节点）",
+                "description": "并发检查所有在线节点的升级状态并刷新缓存（不影响离线节点）；\n节点较多或部分节点网络差时耗时可达分钟级，接口立即返回后台任务 ID，\n逐节点结果见任务日志",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "hostnode"
                 ],
-                "summary": "检查全部节点升级状态",
+                "summary": "批量检查节点升级状态",
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "已有批量检查任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7080,19 +7110,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "节点不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7131,7 +7161,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7158,7 +7188,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7187,7 +7217,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7222,19 +7252,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "区间非法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "节点不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7263,13 +7293,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "502": {
                         "description": "节点不可达",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7307,13 +7337,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "502": {
                         "description": "节点不可达",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7333,7 +7363,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -7351,7 +7381,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7369,7 +7399,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7389,7 +7419,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7412,31 +7442,31 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误、验证码错误/已失效或缺少数据库配置",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "401": {
                         "description": "账号或密码错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "429": {
                         "description": "登录失败次数过多，IP 已被锁定",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "503": {
                         "description": "验证码服务不可用，密码登录已关闭",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7456,7 +7486,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7476,7 +7506,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7496,7 +7526,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7516,7 +7546,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7545,7 +7575,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7581,7 +7611,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7619,7 +7649,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7646,7 +7676,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7654,7 +7684,7 @@ const docTemplate = `{
         },
         "/manager/container/build_cache_prune": {
             "post": {
-                "description": "删除未被构建引用的 Docker 构建缓存，返回清理条数与实际释放空间；不删除镜像层、容器或卷",
+                "description": "删除未被构建引用的 Docker 构建缓存（不删除镜像层、容器或卷）；\n缓存较大时耗时可达分钟级，接口立即返回后台任务 ID，\n结果（清理条数与释放空间）见任务中心或进度弹窗",
                 "produces": [
                     "application/json"
                 ],
@@ -7664,9 +7694,15 @@ const docTemplate = `{
                 "summary": "清理构建缓存",
                 "responses": {
                     "200": {
-                        "description": "操作成功（data.deleted / data.reclaimed_bytes）",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "已有清理任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7694,7 +7730,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7736,7 +7772,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7771,7 +7807,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7805,19 +7841,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（返回 task_id）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "项目名不合法 / 重名 / YAML 语法错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同名编排任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7864,7 +7900,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7905,7 +7941,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7940,7 +7976,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -7975,7 +8011,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8004,7 +8040,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8039,7 +8075,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8068,7 +8104,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8110,7 +8146,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8169,7 +8205,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8204,7 +8240,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8238,19 +8274,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（返回 task_id）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 未找到编排配置文件",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同名编排任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8298,7 +8334,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8306,7 +8342,7 @@ const docTemplate = `{
         },
         "/manager/container/container_commit": {
             "post": {
-                "description": "把容器当前文件系统状态提交为新镜像，返回镜像 ID；大容器耗时较长",
+                "description": "把容器当前文件系统状态提交为新镜像；大容器耗时可达分钟级，\n接口立即返回后台任务 ID，结果与进度见任务中心或进度弹窗",
                 "consumes": [
                     "application/json"
                 ],
@@ -8330,15 +8366,21 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "返回 {image_id}",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数缺失",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "同容器同目标镜像已有提交任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8372,19 +8414,19 @@ const docTemplate = `{
                     "200": {
                         "description": "返回 {name, task_id}",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法 / 容器已存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同名容器任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8413,7 +8455,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8447,7 +8489,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8544,7 +8586,7 @@ const docTemplate = `{
                     "400": {
                         "description": "路径非法、目录或超过大小上限",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8596,13 +8638,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "文件过大、目录不可写或引擎不支持",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8643,13 +8685,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "路径非法或引擎不支持",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8683,7 +8725,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8715,7 +8757,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8768,7 +8810,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8804,13 +8846,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "名称为空 / 不合法 / 已被占用",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8839,7 +8881,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8872,7 +8914,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8906,7 +8948,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8952,7 +8994,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -8986,13 +9028,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "已有批量删除任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9012,7 +9054,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9041,13 +9083,13 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "配置项互斥或取值不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9067,7 +9109,7 @@ const docTemplate = `{
                     "200": {
                         "description": "返回 lines / source / line_count",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9098,13 +9140,13 @@ const docTemplate = `{
                     "200": {
                         "description": "返回 status / restarted / restored / steps / report / logs",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "确认文案不匹配",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9124,7 +9166,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9158,7 +9200,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9198,7 +9240,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9232,19 +9274,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "上下文不存在、标签为空或引擎不支持构建",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同一标签已有构建任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9273,7 +9315,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9305,13 +9347,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同类清理任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9346,7 +9388,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9381,13 +9423,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同一镜像已有导出任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9425,13 +9467,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（返回 task_id）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "已有导入任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9472,19 +9514,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "镜像引用为空或不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同一镜像已有拉取任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9519,7 +9561,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9553,19 +9595,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "镜像引用非法、未安装 trivy 或远程引擎不支持",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同一镜像已有扫描任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9599,19 +9641,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法 / 源与目标相同 / 非 Docker 兼容引擎",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同一批镜像已有同步任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9646,7 +9688,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9680,7 +9722,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 为检测结果数组）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9726,7 +9768,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9746,7 +9788,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9766,7 +9808,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9801,7 +9843,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9833,13 +9875,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同类清理任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9859,7 +9901,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9891,13 +9933,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9943,7 +9985,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9977,7 +10019,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10011,7 +10053,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10045,7 +10087,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10065,7 +10107,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10085,7 +10127,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10119,7 +10161,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10153,7 +10195,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10182,7 +10224,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10190,7 +10232,7 @@ const docTemplate = `{
         },
         "/manager/container/lxc_container_clone": {
             "post": {
-                "description": "复制 rootfs、面板附加磁盘与配置，分配新的数字 ID；默认不启动新容器",
+                "description": "复制 rootfs、面板附加磁盘与配置，分配新的数字 ID；默认不启动新容器；\nrootfs 较大时耗时可能达分钟级，接口立即返回后台任务 ID",
                 "consumes": [
                     "application/json"
                 ],
@@ -10214,9 +10256,21 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "容器名不合法 / 已被占用等",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "同一容器已有克隆任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10250,7 +10304,7 @@ const docTemplate = `{
                     "200": {
                         "description": "创建结果（含步骤与启动日志）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10279,7 +10333,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10313,7 +10367,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10321,12 +10375,12 @@ const docTemplate = `{
         },
         "/manager/container/lxc_container_export": {
             "post": {
-                "description": "停止容器后把 rootfs 打包为 tar.gz，以附件下载；完成后恢复原运行状态",
+                "description": "停止容器后把 rootfs 打包为 tar.gz 写入任务产物目录，完成后恢复原运行状态；\n接口立即返回后台任务 ID，任务成功后在任务中心或进度弹窗下载归档",
                 "consumes": [
                     "application/json"
                 ],
                 "produces": [
-                    "application/gzip"
+                    "application/json"
                 ],
                 "tags": [
                     "container"
@@ -10345,9 +10399,21 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "rootfs tar.gz 归档",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "type": "file"
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "容器名不合法 / 容器不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "同一容器已有导出任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10381,7 +10447,7 @@ const docTemplate = `{
                     "200": {
                         "description": "预检结果",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10410,7 +10476,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10444,7 +10510,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10473,7 +10539,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10507,7 +10573,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10541,19 +10607,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "模板参数非法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "已有模板制作任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10587,7 +10653,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10621,7 +10687,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10655,7 +10721,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10689,7 +10755,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10718,7 +10784,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10756,7 +10822,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10814,7 +10880,7 @@ const docTemplate = `{
                     "200": {
                         "description": "索引分页结果",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10847,7 +10913,7 @@ const docTemplate = `{
                     "200": {
                         "description": "同步结果",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10881,19 +10947,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "镜像参数非法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "同一镜像已有拉取任务进行中",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10927,7 +10993,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10955,7 +11021,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10975,7 +11041,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11007,7 +11073,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11041,7 +11107,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11069,7 +11135,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11101,7 +11167,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11121,7 +11187,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11154,7 +11220,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11187,7 +11253,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11220,7 +11286,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11248,7 +11314,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11271,13 +11337,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "镜像站地址不合法 / 超过池上限",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11297,7 +11363,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（上游失败时 raw_error / raw_response 说明原因）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11317,7 +11383,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（上游失败时 raw_error / raw_response 说明原因）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11340,13 +11406,13 @@ const docTemplate = `{
                     "200": {
                         "description": "重启结果（status: success / restored / failed / precheck_failed）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 加速地址不合法 / 确认文案不匹配",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11387,13 +11453,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法 / 连接失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11427,19 +11493,19 @@ const docTemplate = `{
                     "200": {
                         "description": "返回 {id, name, warning}",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法 / 地址池耗尽(DOCKER.NETWORK.IPV6_POOL_EXHAUSTED) / 子网重叠 / 同名网络已存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "503": {
                         "description": "Docker 引擎不可用",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11474,7 +11540,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11516,13 +11582,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法 / 断开失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11557,13 +11623,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "删除失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11604,25 +11670,25 @@ const docTemplate = `{
                     "200": {
                         "description": "返回 {id, name, ipv4, ipv6, changed, recreated, warning}",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法 / 网络被占用(DOCKER.NETWORK.IN_USE) / 重建失败(DOCKER.NETWORK.RECREATE_FAILED)",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "网络不存在(DOCKER.NETWORK.NOT_FOUND)",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "503": {
                         "description": "Docker 引擎不可用",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11656,7 +11722,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11676,7 +11742,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11708,13 +11774,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "策略取值不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11748,7 +11814,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 含 list/total/page/size）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11769,13 +11835,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 名称重复",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11798,13 +11864,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 为最新条目）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "仓库不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11824,7 +11890,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 为 settings）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11845,13 +11911,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 为 settings）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11874,13 +11940,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "仓库不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11903,19 +11969,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 为 network_status/auth_status 及说明）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "编辑目标仓库不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11938,19 +12004,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 名称重复",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "仓库不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11970,7 +12036,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12039,7 +12105,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12073,19 +12139,19 @@ const docTemplate = `{
                     "200": {
                         "description": "返回 {name, driver, mountpoint}",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "卷名不合法 / 同名卷已存在(DOCKER.VOLUME.NAME_CONFLICT) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "503": {
                         "description": "Docker 引擎不可用",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12120,7 +12186,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12161,25 +12227,25 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "卷名不合法 / 卷被容器占用(DOCKER.VOLUME.IN_USE) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "卷不存在(DOCKER.VOLUME.NOT_FOUND)",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "503": {
                         "description": "Docker 引擎不可用",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12213,7 +12279,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12233,7 +12299,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12262,19 +12328,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "502": {
                         "description": "云厂商接口调用失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12338,19 +12404,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "502": {
                         "description": "上游服务调用失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12370,7 +12436,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12433,7 +12499,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12467,7 +12533,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12496,7 +12562,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12528,7 +12594,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12562,7 +12628,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12596,7 +12662,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12630,7 +12696,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12693,7 +12759,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12713,7 +12779,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12765,7 +12831,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12794,7 +12860,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12828,7 +12894,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12862,7 +12928,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12896,7 +12962,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12952,7 +13018,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12980,7 +13046,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13000,7 +13066,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13021,13 +13087,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13047,7 +13113,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13065,7 +13131,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13085,7 +13151,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13105,7 +13171,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13139,19 +13205,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（返回 task_id）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "服务不支持在线安装 / 已安装 / 参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "环境不满足（非 root）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13180,7 +13246,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13222,7 +13288,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13251,19 +13317,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "仅支持 fail2ban",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "Fail2ban 未安装",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13299,7 +13365,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13319,7 +13385,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13348,7 +13414,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13368,7 +13434,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13397,13 +13463,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "端点或引擎类型不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13433,7 +13499,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13467,13 +13533,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 为纳管条目）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 引擎不可达",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13505,13 +13571,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "端点未纳管",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13545,13 +13611,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 为纳管条目，initialized 标记本次是否自动初始化）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "用户不存在 / 类型不支持 / 引擎未运行",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13583,13 +13649,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "端点未纳管",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13609,7 +13675,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 为用户名数组）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13629,7 +13695,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13661,13 +13727,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 地址非法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13687,13 +13753,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "上报失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13713,7 +13779,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13742,7 +13808,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13762,7 +13828,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13793,7 +13859,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13815,7 +13881,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -13859,7 +13925,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -13875,7 +13941,7 @@ const docTemplate = `{
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13895,7 +13961,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13917,7 +13983,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -13947,7 +14013,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -13979,13 +14045,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14026,13 +14092,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14059,13 +14125,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "站点不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14094,13 +14160,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "站点不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14120,7 +14186,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14152,13 +14218,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "主机名不合法或写入失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14178,7 +14244,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14210,13 +14276,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数或记录校验失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14236,7 +14302,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14265,13 +14331,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "目录不可用或参数非法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14291,7 +14357,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14320,13 +14386,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "镜像站地址不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14346,7 +14412,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14372,7 +14438,7 @@ const docTemplate = `{
                     "500": {
                         "description": "打包失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14392,7 +14458,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14421,13 +14487,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 缺少图片",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14445,7 +14511,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14477,13 +14543,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "未选择文件 / 非图片 / 体积超限",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14503,7 +14569,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14532,7 +14598,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14563,7 +14629,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14585,7 +14651,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -14629,7 +14695,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -14645,7 +14711,7 @@ const docTemplate = `{
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14665,7 +14731,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14696,13 +14762,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法或同步失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14738,7 +14804,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -14754,13 +14820,13 @@ const docTemplate = `{
                     "400": {
                         "description": "服务器地址不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "该服务器已有正在执行的测试任务",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14780,7 +14846,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14812,13 +14878,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "时区不合法或设置失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14838,7 +14904,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14858,7 +14924,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14890,13 +14956,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误或证书与私钥不匹配",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14954,13 +15020,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（返回已应用 / 未应用明细）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "配置包非法或配置项未知",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14992,13 +15058,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（返回逐项差异）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "配置包非法或版本不匹配",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15018,7 +15084,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15047,13 +15113,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "unit 不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15089,25 +15155,25 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "unit 名或操作不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "unit 不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "当前环境无 systemd",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15127,7 +15193,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15159,7 +15225,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15177,7 +15243,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15197,7 +15263,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15243,13 +15309,13 @@ const docTemplate = `{
                     "200": {
                         "description": "查询成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "500": {
                         "description": "查询失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15269,13 +15335,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "500": {
                         "description": "操作失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15295,7 +15361,7 @@ const docTemplate = `{
                     "200": {
                         "description": "查询成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15324,25 +15390,25 @@ const docTemplate = `{
                     "200": {
                         "description": "删除成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "消息不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "500": {
                         "description": "删除失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15418,7 +15484,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15439,7 +15505,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15459,7 +15525,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15494,19 +15560,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "端口号不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "未找到该监听端口",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15558,7 +15624,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15578,7 +15644,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15619,7 +15685,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -15635,19 +15701,19 @@ const docTemplate = `{
                     "400": {
                         "description": "端口不合法 / 当前防火墙不支持规则管理",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "403": {
                         "description": "权限不足，无法修改防火墙规则",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "500": {
                         "description": "防火墙操作失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15669,7 +15735,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -15749,7 +15815,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -15781,7 +15847,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15815,7 +15881,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15861,7 +15927,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15881,7 +15947,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15915,7 +15981,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15935,7 +16001,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15955,7 +16021,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -15984,19 +16050,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "代理不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16035,13 +16101,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16068,13 +16134,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16115,7 +16181,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16144,19 +16210,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "代理不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16197,7 +16263,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16217,7 +16283,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16251,7 +16317,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16279,7 +16345,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16311,19 +16377,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "403": {
                         "description": "权限不足",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16355,19 +16421,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "403": {
                         "description": "权限不足",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16401,19 +16467,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "403": {
                         "description": "权限不足",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16445,19 +16511,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "403": {
                         "description": "权限不足",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16477,7 +16543,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16513,7 +16579,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -16529,13 +16595,13 @@ const docTemplate = `{
                     "400": {
                         "description": "参数错误或密码强度不足",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "409": {
                         "description": "用户名已经存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16557,7 +16623,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -16573,7 +16639,7 @@ const docTemplate = `{
                     "500": {
                         "description": "查询安装状态失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16593,7 +16659,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16613,13 +16679,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "当前环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16652,13 +16718,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "当前环境不支持或自定义配置校验未通过",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16686,13 +16752,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "当前环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16725,13 +16791,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "当前环境不支持、守护未开启或自定义配置校验未通过",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16764,7 +16830,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16784,7 +16850,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16802,7 +16868,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16822,7 +16888,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16851,7 +16917,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16880,7 +16946,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16920,7 +16986,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16940,7 +17006,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -16972,7 +17038,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17000,7 +17066,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17032,13 +17098,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误或私钥名已存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17072,13 +17138,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误、私钥内容无法识别或名称冲突",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17113,13 +17179,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "私钥不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17152,13 +17218,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "私钥不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17178,7 +17244,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17198,7 +17264,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17216,7 +17282,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17236,7 +17302,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17300,7 +17366,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17320,7 +17386,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17352,19 +17418,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "安全码长度不合法",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "403": {
                         "description": "旧安全码不正确 / 首次设置来源不在白名单",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17398,25 +17464,25 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "尚未设置安全码",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "403": {
                         "description": "安全码不正确",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "429": {
                         "description": "失败次数过多，暂时锁定",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17449,25 +17515,25 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "当前环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "403": {
                         "description": "来源 IP 不在白名单且未通过安全码校验",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "429": {
                         "description": "安全码失败次数过多，暂时锁定",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17487,7 +17553,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17505,7 +17571,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17539,7 +17605,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17568,7 +17634,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17602,7 +17668,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17622,7 +17688,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17656,19 +17722,19 @@ const docTemplate = `{
                     "200": {
                         "description": "上报成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "429": {
                         "description": "上报过于频繁",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17696,7 +17762,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17730,7 +17796,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17820,7 +17886,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -17828,7 +17894,7 @@ const docTemplate = `{
                                         "data": {
                                             "allOf": [
                                                 {
-                                                    "$ref": "#/definitions/response.ListData"
+                                                    "$ref": "#/definitions/response.ListResponse"
                                                 },
                                                 {
                                                     "type": "object",
@@ -17876,7 +17942,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -17915,13 +17981,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 已有运行中的安装任务",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17952,7 +18018,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -17968,7 +18034,7 @@ const docTemplate = `{
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17999,7 +18065,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18058,7 +18124,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18074,7 +18140,7 @@ const docTemplate = `{
                     "400": {
                         "description": "离线应用 / 缺少可识别的项目地址",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -18152,7 +18218,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18185,7 +18251,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -18216,7 +18282,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18267,7 +18333,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -18298,7 +18364,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18344,22 +18410,22 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
             }
         },
         "/store/installed/{id}/export/package": {
-            "get": {
-                "description": "打包单文件离线安装组合包（gopanel-\u003cident\u003e-\u003cversion\u003e-\u003carch\u003e-offline.tar.gz）：\ndocker 应用为 docker save 打包本机实际运行镜像的归档 + 专用配置\n（大镜像打包可能耗时数分钟）；binary 应用为工作目录重打包 + 专用配置\n（排除变量文件；离线导入的应用直接复用原始安装包）。",
+            "post": {
+                "description": "创建打包任务：docker 应用为 docker save 打包本机实际运行镜像的归档\n+ 专用配置（大镜像打包可能耗时数分钟）；binary 应用为工作目录重打包\n+ 专用配置（排除变量文件；离线导入的应用直接复用原始安装包）。\n接口立即返回后台任务 ID，任务成功后从任务中心或进度弹窗下载组合包",
                 "produces": [
-                    "application/gzip"
+                    "application/json"
                 ],
                 "tags": [
                     "store"
                 ],
-                "summary": "下载离线安装组合包",
+                "summary": "导出离线安装组合包（后台任务）",
                 "parameters": [
                     {
                         "type": "integer",
@@ -18371,21 +18437,27 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "组合包 tar.gz 附件下载",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "应用不可导出（镜像缺失 / 文件缺失等）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "安装记录不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "同一应用已有导出任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -18416,7 +18488,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18432,7 +18504,7 @@ const docTemplate = `{
                     "404": {
                         "description": "安装记录不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -18481,7 +18553,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18529,7 +18601,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18618,7 +18690,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18671,7 +18743,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18712,7 +18784,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18744,7 +18816,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18786,19 +18858,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "应用已安装或非离线导入应用",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "应用不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -18832,7 +18904,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18848,7 +18920,7 @@ const docTemplate = `{
                     "400": {
                         "description": "配置文件或主应用包校验失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -18870,7 +18942,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18902,7 +18974,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/response.Body"
+                                    "$ref": "#/definitions/response.Response"
                                 },
                                 {
                                     "type": "object",
@@ -18933,7 +19005,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -18953,7 +19025,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -18982,7 +19054,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19009,7 +19081,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19029,7 +19101,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19047,7 +19119,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19067,7 +19139,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19099,13 +19171,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（已生效）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数不合法 / 非 systemd 宿主",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19125,7 +19197,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19145,7 +19217,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19165,7 +19237,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19217,7 +19289,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19237,7 +19309,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19257,7 +19329,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19323,7 +19395,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19375,7 +19447,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -19395,7 +19467,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19424,13 +19496,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "任务不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19457,7 +19529,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19486,7 +19558,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19494,7 +19566,7 @@ const docTemplate = `{
         },
         "/tasks/{id}/download": {
             "get": {
-                "description": "凭 task_id + ticket 下载镜像 tar 归档；产物默认保留 24 小时，过期或任务删除后返回 404",
+                "description": "凭 task_id + ticket 下载任务产物（镜像 tar / LXC rootfs 归档 /\n离线安装组合包 / 备份包等）；产物默认保留 24 小时，过期或任务删除后返回 404",
                 "produces": [
                     "application/octet-stream"
                 ],
@@ -19528,13 +19600,13 @@ const docTemplate = `{
                     "401": {
                         "description": "票据无效或过期",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "产物已过期或任务不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19563,13 +19635,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data.ticket / data.expires_at）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "任务不存在或产物已过期",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19598,13 +19670,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "任务不支持强制终止 / 未在执行",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19639,13 +19711,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（logs 为日志文本；offset/size/reset 用于增量轮询）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "任务不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19665,7 +19737,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19685,7 +19757,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19717,13 +19789,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 通道无效",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19743,7 +19815,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19763,7 +19835,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19783,7 +19855,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19803,7 +19875,7 @@ const docTemplate = `{
                     "200": {
                         "description": "查询成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19823,7 +19895,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19843,7 +19915,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19863,7 +19935,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19883,7 +19955,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19901,13 +19973,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "无备份 / 环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19936,13 +20008,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "确认信息不符或当前平台不支持自重启",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -19962,7 +20034,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20006,13 +20078,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "未选择文件 / 部署方式不支持 / 校验失败",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20076,7 +20148,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -20108,7 +20180,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20128,7 +20200,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20148,7 +20220,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20200,7 +20272,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 为导入统计）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20284,7 +20356,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -20316,7 +20388,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20368,7 +20440,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功（data 为导入统计）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20429,7 +20501,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20456,13 +20528,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "节点已被上游绑定",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20491,13 +20563,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "节点不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20526,19 +20598,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "上游不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20577,7 +20649,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20604,7 +20676,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20633,13 +20705,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "上游不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20659,19 +20731,19 @@ const docTemplate = `{
                     "200": {
                         "description": "查询成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "401": {
                         "description": "未登录",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "404": {
                         "description": "用户不存在",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20705,19 +20777,19 @@ const docTemplate = `{
                     "200": {
                         "description": "修改成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "400": {
                         "description": "参数错误或密码校验不通过",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     },
                     "401": {
                         "description": "未登录",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20737,7 +20809,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20768,7 +20840,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20813,7 +20885,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20858,7 +20930,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20886,7 +20958,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20914,7 +20986,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20948,7 +21020,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -20999,7 +21071,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21027,7 +21099,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21046,7 +21118,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21077,7 +21149,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21097,7 +21169,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21116,7 +21188,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21124,18 +21196,25 @@ const docTemplate = `{
         },
         "/waf/crs/install": {
             "post": {
+                "description": "下载并安装 OWASP CRS 规则集，接口立即返回后台任务 ID",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "waf"
                 ],
-                "summary": "安装 OWASP CRS",
+                "summary": "安装 OWASP CRS（后台任务）",
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "已有 CRS 安装任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21143,18 +21222,25 @@ const docTemplate = `{
         },
         "/waf/engine/install": {
             "post": {
+                "description": "下载 coraza-nginx、编译 nginx 动态模块并注入，可能耗时数分钟；\n接口立即返回后台任务 ID，脚本输出可在任务中心实时查看",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "waf"
                 ],
-                "summary": "安装 WAF 引擎",
+                "summary": "安装 WAF 引擎（后台任务）",
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "已有引擎安装任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21188,7 +21274,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -21227,7 +21313,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListResponse"
                         }
                     }
                 }
@@ -21258,7 +21344,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21298,7 +21384,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21324,7 +21410,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21343,7 +21429,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21375,7 +21461,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21395,7 +21481,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21435,7 +21521,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -21455,7 +21541,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/response.Body"
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -25322,69 +25408,56 @@ const docTemplate = `{
                 }
             }
         },
-        "response.Body": {
+        "response.ListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "description": "数据列表"
+                },
+                "page": {
+                    "description": "当前页码",
+                    "type": "integer"
+                },
+                "page_size": {
+                    "description": "每页数量",
+                    "type": "integer"
+                },
+                "request_id": {
+                    "description": "请求ID",
+                    "type": "string"
+                },
+                "task_id": {
+                    "description": "任务ID（后台任务场景）",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "总数量",
+                    "type": "integer"
+                },
+                "total_pages": {
+                    "description": "总页数",
+                    "type": "integer"
+                }
+            }
+        },
+        "response.Response": {
             "type": "object",
             "properties": {
                 "code": {
-                    "description": "状态码（与 HTTP 状态码一致）",
-                    "type": "integer",
-                    "example": 200
+                    "type": "integer"
                 },
-                "data": {
-                    "description": "数据"
-                },
+                "data": {},
                 "message": {
-                    "description": "消息",
                     "type": "string"
                 },
                 "request_id": {
-                    "description": "请求追踪 ID",
+                    "type": "string"
+                },
+                "task_id": {
                     "type": "string"
                 },
                 "timestamp": {
-                    "description": "服务器时间戳（毫秒）",
                     "type": "integer"
-                }
-            }
-        },
-        "response.ListData": {
-            "type": "object",
-            "properties": {
-                "list": {
-                    "description": "List 当前页记录列表"
-                },
-                "page": {
-                    "description": "Page 当前页码（从 1 起）",
-                    "type": "integer"
-                },
-                "size": {
-                    "description": "Size 每页条数",
-                    "type": "integer"
-                },
-                "total": {
-                    "description": "Total 符合条件的总记录数",
-                    "type": "integer"
-                }
-            }
-        },
-        "response.ListEnvelope": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "description": "Code 业务状态码（与 HTTP 状态码一致）",
-                    "type": "integer"
-                },
-                "data": {
-                    "description": "Data 分页列表数据",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/response.ListData"
-                        }
-                    ]
-                },
-                "message": {
-                    "description": "Message 提示消息",
-                    "type": "string"
                 }
             }
         },

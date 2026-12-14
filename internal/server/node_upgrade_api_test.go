@@ -62,10 +62,11 @@ func TestNodeUpgradeAPI(t *testing.T) {
 	if code, _ := httpDo(t, httpReq{base: masterSrv.URL, cookie: cookie, method: http.MethodGet, path: "/api/hostnode/" + missing + "/upgrade"}); code != http.StatusNotFound {
 		t.Fatalf("不存在的节点应 404，实际 %d", code)
 	}
-	// 批量升级：点名的节点不存在 → 逐条如实报失败，整体仍 200
+	// 批量升级：长耗时动作转为后台任务，点名不存在的节点也立即返回 task_id，
+	// 逐节点结果写进任务日志（失败明细不再随同步响应返回）
 	code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: cookie, method: http.MethodPost, path: "/api/hostnode/upgrade", body: []byte(`{"uuids":["no-such-uuid"],"restart":true}`)})
-	if code != http.StatusOK || !strings.Contains(out, `"failed":1`) || !strings.Contains(out, `节点不存在`) {
-		t.Fatalf("点名不存在的节点应逐条报失败: %d %s", code, out)
+	if code != http.StatusOK || !strings.Contains(out, `"task_id"`) {
+		t.Fatalf("批量升级应返回后台任务 ID: %d %s", code, out)
 	}
 	// 批量升级：未指定 uuid 且没有可升级节点 → 400（前提未满足，不是「成功处理 0 台」）
 	if code, _ := httpDo(t, httpReq{base: masterSrv.URL, cookie: cookie, method: http.MethodPost, path: "/api/hostnode/upgrade", body: []byte(`{"uuids":[]}`)}); code != http.StatusBadRequest {

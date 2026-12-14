@@ -2,16 +2,16 @@
 package store
 
 import (
-	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"errors"
-	"net/url"
+
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
-	"cnb.cool/liuyi178/library/response"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // InstalledExportPreview 导出预览：应用信息、架构限定与组合包规范文件名。
@@ -80,11 +80,4 @@ func exportErrorResponse(c *gin.Context, err error, fallback string) {
 	default:
 		response.ServerError(c, fallback+": "+err.Error())
 	}
-}
-
-// contentDisposition 附件下载响应头（文件名全部为安全 ASCII 字符，
-// filename* 兜底非 ASCII 场景，与 docker 导出口径一致）
-func contentDisposition(c *gin.Context, filename string) {
-	c.Header(`Content-Disposition`,
-		`attachment; filename="`+filename+`"; filename*=UTF-8''`+url.PathEscape(filename))
 }
