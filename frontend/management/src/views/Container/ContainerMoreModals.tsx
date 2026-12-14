@@ -1,9 +1,10 @@
-/** 容器「更多」操作弹窗：重命名 / 提交为镜像（对齐 1Panel 更多菜单） */
+/** 容器「更多」操作弹窗：重命名 / 提交为镜像 / 优雅停止（对齐 1Panel 更多菜单） */
 
 import { useEffect, useState } from "react";
-import { Form, Input, message, Modal } from "antd";
+import { Form, Input, InputNumber, message, Modal } from "antd";
 import {
   commitDockerContainer,
+  dockerContainerAction,
   renameDockerContainer,
 } from "@/api/container_ops";
 import type { DockerContainerItem } from "@/types/container/response";
@@ -166,6 +167,91 @@ export function ContainerCommitModal({
         </Form.Item>
         <Form.Item name="comment" label="提交说明（可选）">
           <Input.TextArea rows={2} placeholder="记录本次提交的改动" />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+interface StopModalProps {
+  target: DockerContainerItem | null;
+  onClose: () => void;
+  onDone: () => void;
+}
+
+interface StopFormValues {
+  timeout: number;
+  signal: string;
+}
+
+/** 优雅停止：自定义超时与信号，避免默认等待时间不符合业务停机流程 */
+export function ContainerStopModal({
+  target,
+  onClose,
+  onDone,
+}: StopModalProps) {
+  const [form] = Form.useForm<StopFormValues>();
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (target) {
+      form.setFieldsValue({ timeout: 30, signal: "SIGTERM" });
+    }
+  }, [target, form]);
+
+  const submit = async () => {
+    if (!target) return;
+    const v = await form.validateFields();
+    setSubmitting(true);
+    try {
+      await dockerContainerAction(target.id, "stop", {
+        timeout: v.timeout,
+        signal: v.signal?.trim() || undefined,
+      });
+      message.success("已发送停止请求");
+      onDone();
+      onClose();
+    } catch (err) {
+      message.error(reportError(err, "停止容器失败"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={`停止容器：${target?.name ?? ""}`}
+      open={!!target}
+      onCancel={() => {
+        if (!submitting) onClose();
+      }}
+      onOk={submit}
+      okText="停止"
+      cancelText="取消"
+      confirmLoading={submitting}
+      width={460}
+      mask={{ closable: false }}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="timeout"
+          label="优雅等待（秒）"
+          extra="-1 表示一直等待；0 表示使用引擎默认；建议 10-60 秒"
+        >
+          <InputNumber
+            min={-1}
+            max={3600}
+            precision={0}
+            style={{ width: "100%" }}
+          />
+        </Form.Item>
+        <Form.Item
+          name="signal"
+          label="停止信号"
+          extra="默认 SIGTERM；部分服务可改用 SIGINT / SIGQUIT"
+        >
+          <Input placeholder="SIGTERM" allowClear />
         </Form.Item>
       </Form>
     </Modal>

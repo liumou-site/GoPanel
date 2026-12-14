@@ -212,6 +212,8 @@ func runFrameExec(conn net.Conn, c *exec.Cmd) {
 	wg.Add(2)
 	go func() { defer wg.Done(); _, _ = io.Copy(bw, stdout) }()
 	go func() { defer wg.Done(); _, _ = io.Copy(bw, stderr) }()
-	_ = c.Wait()
+	// 必须先等两个管道读到 EOF，再 Wait：Wait 会关闭 StdoutPipe/StderrPipe，
+	// 提前调用会偶发丢帧（测试里表现为 stdout 为空）。
 	wg.Wait()
+	_ = c.Wait()
 }

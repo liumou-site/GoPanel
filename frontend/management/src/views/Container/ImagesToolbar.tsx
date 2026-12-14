@@ -4,6 +4,7 @@ import {
   CloudDownloadOutlined,
   CloudUploadOutlined,
   ClearOutlined,
+  BuildOutlined,
   ReloadOutlined,
   SearchOutlined,
   SyncOutlined,
@@ -20,6 +21,9 @@ export default function ImagesToolbar(props: {
   onSearch: () => void;
   onPull: () => void;
   onImport: () => void;
+  onBuild: () => void;
+  /** 当前引擎不支持构建时禁用按钮 */
+  buildDisabled?: boolean;
   onCheck: () => void;
   checking: boolean;
   onClean: () => void;
@@ -74,6 +78,13 @@ export default function ImagesToolbar(props: {
       </Button>
       <Button icon={<CloudUploadOutlined />} onClick={props.onImport}>
         上传镜像
+      </Button>
+      <Button
+        icon={<BuildOutlined />}
+        onClick={props.onBuild}
+        disabled={props.buildDisabled}
+      >
+        构建镜像
       </Button>
       <Button
         icon={<SyncOutlined />}

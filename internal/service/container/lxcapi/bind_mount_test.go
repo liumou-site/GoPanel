@@ -21,6 +21,17 @@ func TestBindMountEntryUsesRelativeTarget(t *testing.T) {
 	}
 }
 
+func TestBindMountEntryUsesExplicitReadWriteMode(t *testing.T) {
+	line := bindMountEntry(`/srv/share`, `/mnt/share`, false)
+	if !strings.Contains(line, ` mnt/share none bind,create=dir,rw 0 0`) {
+		t.Fatalf(`读写挂载行应显式带 rw: %s`, line)
+	}
+	_, _, ro, ok := parseMountEntryMode(`/srv/share mnt/share none bind,create=dir,rw 0 0`)
+	if !ok || ro {
+		t.Fatalf(`rw 挂载不应解析为只读: ro=%v ok=%v`, ro, ok)
+	}
+}
+
 func TestValidateCreateBindsRejectsDuplicateTarget(t *testing.T) {
 	src := t.TempDir()
 	binds := []containermodel.LXCBindMount{

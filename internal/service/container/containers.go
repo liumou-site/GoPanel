@@ -3,25 +3,31 @@ package container
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 	"go.uber.org/zap"
 )
 
+// signalPattern 允许的终止信号格式（SIGTERM / TERM / RTMIN+3 等）。
+var signalPattern = regexp.MustCompile(`^[A-Za-z0-9+_-]+$`)
+
 // ContainerItem 容器列表项（属性语义与旧接口 docker/containers 逐个对齐）。
 type ContainerItem struct {
-	ID          string   `json:"id"`                     // 引擎侧容器 ID（Docker hash / LXC 名称）
-	ContainerID int64    `json:"container_id,omitempty"` // 面板数字 ID（LXC 从 100 自增）
-	Name        string   `json:"name"`                   // 容器名
-	Image       string   `json:"image"`                  // 镜像名
-	State       string   `json:"state"`                  // 容器状态（running/exited 等）
-	Status      string   `json:"status"`                 // 人类可读状态描述
-	Ports       []string `json:"ports"`                  // 端口映射摘要列表
-	Created     int64    `json:"created"`                // 创建时间戳（秒）
+	ID           string   `json:"id"`                      // 引擎侧容器 ID（Docker hash / LXC 名称）
+	ContainerID  int64    `json:"container_id,omitempty"`  // 面板数字 ID（LXC 从 100 自增）
+	Name         string   `json:"name"`                    // 容器名
+	Image        string   `json:"image"`                   // 镜像名
+	State        string   `json:"state"`                   // 容器状态（running/exited 等）
+	Status       string   `json:"status"`                  // 人类可读状态描述
+	HealthStatus string   `json:"health_status,omitempty"` // 健康检查状态
+	Ports        []string `json:"ports"`                   // 端口映射摘要列表
+	Created      int64    `json:"created"`                 // 创建时间戳（秒）
 	// Engine 容器所属引擎类型（docker / kiri / podman）；多引擎聚合列表用。
 	Engine string `json:"engine,omitempty"`
 	// Owner 容器所属引擎端点的宿主用户（rootless Podman / 用户态 Kiri）。
@@ -96,35 +102,69 @@ func portSummary(ports []container.PortSummary) []string {
 	return out
 }
 
-// ContainerAction 容器生命周期操作（start / stop / restart / remove）。
+// ContainerAction 容器生命周期操作（兼容旧调用：start / stop / restart / remove）。
 func (s *Service) ContainerAction(id, action string) error {
+	return s.ContainerActionWithOptions(containerdata.ContainerActionOptions{
+		Ref: id, Action: action,
+	})
+}
+
+// ContainerActionWithOptions 容器生命周期操作，支持停止超时与终止信号。
+//
+// pause / unpause / kill 与 start / stop / restart / remove 共用同一套引擎
+// 路由；LXC 适配桥已实现这些动作，nerdctl 适配桥不支持 pause / unpause，
+// 由能力矩阵在前端提前拦截，后端仍返回明确错误。
+func (s *Service) ContainerActionWithOptions(opt containerdata.ContainerActionOptions) error {
+	ref := strings.TrimSpace(opt.Ref)
+	action := strings.ToLower(strings.TrimSpace(opt.Action))
+	if strings.Compare(ref, ``) == 0 {
+		return fmt.Errorf(`容器 ID 不能为空`)
+	}
 	switch action {
-	case `start`, `stop`, `restart`, `remove`:
+	case `start`, `stop`, `restart`, `pause`, `unpause`, `kill`, `remove`:
 	default:
 		return fmt.Errorf(`不支持的操作: %s`, action)
 	}
+	if opt.TimeoutSeconds < -1 || opt.TimeoutSeconds > 3600 {
+		return fmt.Errorf(`停止超时须在 -1 到 3600 秒之间`)
+	}
+	signal := strings.TrimSpace(opt.Signal)
+	if strings.Compare(signal, ``) != 0 && (!signalPattern.MatchString(signal) || len(signal) > 32) {
+		return fmt.Errorf(`终止信号格式不合法: %s`, signal)
+	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.clientForRef(id)
+	cli, err := s.clientForRef(ref)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = cli.Close() }()
 	switch action {
 	case `start`:
-		_, err = cli.ContainerStart(ctx, id, client.ContainerStartOptions{})
+		_, err = cli.ContainerStart(ctx, ref, client.ContainerStartOptions{})
 	case `stop`:
-		_, err = cli.ContainerStop(ctx, id, client.ContainerStopOptions{})
+		stopOpt := client.ContainerStopOptions{Signal: signal}
+		if opt.TimeoutSeconds != 0 {
+			seconds := opt.TimeoutSeconds
+			stopOpt.Timeout = &seconds
+		}
+		_, err = cli.ContainerStop(ctx, ref, stopOpt)
 	case `restart`:
-		_, err = cli.ContainerRestart(ctx, id, client.ContainerRestartOptions{})
+		_, err = cli.ContainerRestart(ctx, ref, client.ContainerRestartOptions{Signal: signal})
+	case `pause`:
+		_, err = cli.ContainerPause(ctx, ref, client.ContainerPauseOptions{})
+	case `unpause`:
+		_, err = cli.ContainerUnpause(ctx, ref, client.ContainerUnpauseOptions{})
+	case `kill`:
+		_, err = cli.ContainerKill(ctx, ref, client.ContainerKillOptions{Signal: signal})
 	case `remove`:
-		_, err = cli.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true})
+		_, err = cli.ContainerRemove(ctx, ref, client.ContainerRemoveOptions{Force: true})
 	}
 	if err != nil {
-		logger.Error(`容器操作失败`, zap.String(`id`, id), zap.String(`action`, action), zap.Error(err))
+		logger.Error(`容器操作失败`, zap.String(`id`, ref), zap.String(`action`, action), zap.Error(err))
 		return err
 	}
-	logger.Info(`容器操作成功`, zap.String(`id`, id), zap.String(`action`, action))
+	logger.Info(`容器操作成功`, zap.String(`id`, ref), zap.String(`action`, action))
 	s.InvalidateInfo()
 	return nil
 }

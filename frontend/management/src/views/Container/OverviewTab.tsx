@@ -18,6 +18,7 @@ import { useState } from "react";
 import { pruneDockerBuildCache } from "@/api/container";
 import { useDockerInfo } from "@/hooks/useContainer";
 import { reportError } from "@/utils/error";
+import ContainerEventsPanel from "./ContainerEventsPanel";
 
 /** 磁盘占用表格行 */
 type DiskRow = {
@@ -43,7 +44,7 @@ function formatTime(ms?: number): string {
   return new Date(ms).toLocaleTimeString("zh-CN", { hour12: false });
 }
 
-export default function OverviewTab() {
+export default function OverviewTab({ engine }: { engine?: string }) {
   const { info, loading, error, refresh } = useDockerInfo();
   const { modal, message } = App.useApp();
   const [pruning, setPruning] = useState(false);
@@ -248,6 +249,8 @@ export default function OverviewTab() {
             </Col>
           </Row>
         </Card>
+
+        <ContainerEventsPanel engine={engine} />
       </Space>
     </Spin>
   );

@@ -398,3 +398,27 @@
   background: var(--modal-bg-strong);
   backdrop-filter: none;
 }
+
+.engine-capability-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+}
+
+.engine-capability-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border-secondary, #f0f0f0);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.engine-capability-reasons {
+  margin-top: 12px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}

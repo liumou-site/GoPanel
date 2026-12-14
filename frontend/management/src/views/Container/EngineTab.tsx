@@ -11,11 +11,17 @@ import {
   removeUserContainerEngine,
   saveContainerEngine,
 } from "@/api/container_engine";
-import type { ContainerEngineOverview } from "@/types/manager/settings/container_engine";
+import type {
+  ContainerEngineOverview,
+  RemoteEngineEntry,
+} from "@/types/manager/settings/container_engine";
 import { reportError } from "@/utils/error";
 import AddEngineModal from "./AddEngineModal";
+import EngineCapabilitiesModal from "./EngineCapabilitiesModal";
 import EngineDisplaySelect from "./EngineDisplaySelect";
 import EngineTable, { type EngineRow } from "./EngineTable";
+import RemoteEngineTLSModal from "./RemoteEngineTLSModal";
+import { useContainerCapabilities } from "./useContainerCapabilities";
 
 export default function EngineTab({
   onEngineChange,
@@ -31,6 +37,14 @@ export default function EngineTab({
   const [switching, setSwitching] = useState("");
   const [savingVisible, setSavingVisible] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [capTarget, setCapTarget] = useState<EngineRow | null>(null);
+  const [remoteTarget, setRemoteTarget] = useState<RemoteEngineEntry | null>(
+    null,
+  );
+  const capabilities = useContainerCapabilities(
+    capTarget?.kind,
+    capTarget?.endpoint,
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -198,7 +212,26 @@ export default function EngineTab({
         currentEndpoint={overview?.endpoint ?? ""}
         onSwitch={(row) => void switchTo(row)}
         onRemove={(row) => void remove(row)}
+        onEditRemote={(row) =>
+          setRemoteTarget(
+            (overview?.remote_engines ?? []).find(
+              (item) => item.endpoint === row.endpoint,
+            ) ?? null,
+          )
+        }
+        onCapabilities={setCapTarget}
         switching={switching}
+      />
+      <EngineCapabilitiesModal
+        open={!!capTarget}
+        caps={capabilities.caps}
+        loading={capabilities.loading}
+        onClose={() => setCapTarget(null)}
+      />
+      <RemoteEngineTLSModal
+        entry={remoteTarget}
+        onClose={() => setRemoteTarget(null)}
+        onSaved={() => void load()}
       />
       <AddEngineModal
         open={addOpen}

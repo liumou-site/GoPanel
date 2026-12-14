@@ -37,11 +37,22 @@ export interface UserEngineEntry {
   endpoint: string;
 }
 
+/** 远程引擎 TLS / mTLS 配置（证书只传宿主机路径） */
+export interface RemoteEngineTLS {
+  enabled: boolean;
+  ca_file?: string;
+  cert_file?: string;
+  key_file?: string;
+  server_name?: string;
+  insecure_skip_verify?: boolean;
+}
+
 /** 远程（tcp）引擎纳管条目 */
 export interface RemoteEngineEntry {
   label: string;
   kind: ContainerEngineKind;
   endpoint: string;
+  tls?: RemoteEngineTLS;
 }
 
 /** 设置页总览：已保存设置 + 引擎候选 + 是否需要显式选择 */

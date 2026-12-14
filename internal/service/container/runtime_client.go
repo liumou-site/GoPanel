@@ -9,7 +9,10 @@ package container
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -130,14 +133,71 @@ func NewClientAt(endpoint string) (*client.Client, error) {
 }
 
 // newClientAt 按给定端点构造 moby 客户端（API 版本协商已由客户端默认开启）。
+// 已纳管的远程端点若配置了 TLS / mTLS，优先使用面板保存的证书；未配置时
+// 保留 DOCKER_CERT_PATH 环境变量的兼容行为。
 func newClientAt(endpoint string) (*client.Client, error) {
+	if tlsConfig, ok := containersettings.RemoteEngineTLSFor(endpoint); ok {
+		return newClientAtWithTLS(endpoint, tlsConfig)
+	}
 	return client.New(client.WithHost(endpoint), client.WithTLSClientConfigFromEnv())
+}
+
+// newClientAtWithTLS 使用显式 TLS / mTLS 配置构造客户端；nil 表示沿用环境变量。
+func newClientAtWithTLS(endpoint string, tlsConfig *settingsdata.RemoteEngineTLS) (*client.Client, error) {
+	if tlsConfig == nil || !tlsConfig.Enabled {
+		return client.New(client.WithHost(endpoint), client.WithTLSClientConfigFromEnv())
+	}
+	config, err := buildRemoteTLSConfig(tlsConfig)
+	if err != nil {
+		return nil, err
+	}
+	return client.New(
+		client.WithHost(endpoint),
+		client.WithHTTPClient(&http.Client{
+			Transport:     &http.Transport{TLSClientConfig: config},
+			CheckRedirect: client.CheckRedirect,
+		}),
+	)
+}
+
+// buildRemoteTLSConfig 读取 CA / 客户端证书与私钥，构造 TLS 客户端配置。
+func buildRemoteTLSConfig(input *settingsdata.RemoteEngineTLS) (*tls.Config, error) {
+	config := &tls.Config{
+		MinVersion:         tls.VersionTLS12,
+		ServerName:         strings.TrimSpace(input.ServerName),
+		InsecureSkipVerify: input.InsecureSkipVerify, // #nosec G402 -- 管理员显式选择，校验器已在保存时要求确认
+	}
+	if strings.TrimSpace(input.CAFile) != `` {
+		pem, err := os.ReadFile(input.CAFile)
+		if err != nil {
+			return nil, fmt.Errorf(`读取 TLS CA 证书失败: %w`, err)
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, fmt.Errorf(`TLS CA 证书不含有效 PEM 证书: %s`, input.CAFile)
+		}
+		config.RootCAs = pool
+	}
+	if strings.TrimSpace(input.CertFile) != `` && strings.TrimSpace(input.KeyFile) != `` {
+		cert, err := tls.LoadX509KeyPair(input.CertFile, input.KeyFile)
+		if err != nil {
+			return nil, fmt.Errorf(`加载 mTLS 客户端证书失败: %w`, err)
+		}
+		config.Certificates = []tls.Certificate{cert}
+	}
+	return config, nil
 }
 
 // Probe 返回一次引擎探测的结果；endpoint 为空表示探测当前生效端点。
 // 网络 / 权限失败不返回 error，而是以 Reachable=false + Message 表达，
 // 方便设置页「测试连接」直接展示原因。
 func Probe(endpoint string) settingsdata.RuntimeProbe {
+	return ProbeWithTLS(endpoint, nil)
+}
+
+// ProbeWithTLS 使用显式 TLS 配置探测远程端点；tlsConfig 为 nil 时沿用
+// 已纳管端点的保存配置或环境变量。
+func ProbeWithTLS(endpoint string, tlsConfig *settingsdata.RemoteEngineTLS) settingsdata.RuntimeProbe {
 	resolved := endpoint
 	var kind string
 	if strings.Compare(strings.TrimSpace(resolved), ``) == 0 {
@@ -156,7 +216,13 @@ func Probe(endpoint string) settingsdata.RuntimeProbe {
 	out := settingsdata.RuntimeProbe{Endpoint: resolved, Kind: kind, Owner: containersettings.OwnerOfEndpoint(resolved)}
 	// 探测走真实解析（不经短缓存）：设置页「测试连接」要反映此刻的端点状态。
 
-	cli, err := newClientAt(resolved)
+	var cli *client.Client
+	var err error
+	if tlsConfig != nil && tlsConfig.Enabled {
+		cli, err = newClientAtWithTLS(resolved, tlsConfig)
+	} else {
+		cli, err = newClientAt(resolved)
+	}
 	if err != nil {
 		out.Message = err.Error()
 		return out

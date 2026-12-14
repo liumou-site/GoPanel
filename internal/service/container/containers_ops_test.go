@@ -129,6 +129,9 @@ func TestContainerAction(t *testing.T) {
 		{`start`, http.MethodPost, `/containers/c11111111111/start`},
 		{`stop`, http.MethodPost, `/containers/c11111111111/stop`},
 		{`restart`, http.MethodPost, `/containers/c11111111111/restart`},
+		{`pause`, http.MethodPost, `/containers/c11111111111/pause`},
+		{`unpause`, http.MethodPost, `/containers/c11111111111/unpause`},
+		{`kill`, http.MethodPost, `/containers/c11111111111/kill`},
 		{`remove`, http.MethodDelete, `/containers/c11111111111`},
 	}
 	for _, tc := range cases {
@@ -137,7 +140,9 @@ func TestContainerAction(t *testing.T) {
 			// 任一写端点命中都返回 204
 			for _, p := range []string{
 				`/containers/c11111111111/start`, `/containers/c11111111111/stop`,
-				`/containers/c11111111111/restart`, `/containers/c11111111111`,
+				`/containers/c11111111111/restart`, `/containers/c11111111111/pause`,
+				`/containers/c11111111111/unpause`, `/containers/c11111111111/kill`,
+				`/containers/c11111111111`,
 			} {
 				f.handle(`POST`, p, func(w http.ResponseWriter, _ *http.Request) {
 					w.WriteHeader(http.StatusNoContent)
@@ -165,7 +170,7 @@ func TestContainerActionInvalid(t *testing.T) {
 	f := newFakeEngine(t)
 	s := &Service{}
 
-	err := s.ContainerAction(`c11111111111`, `pause`)
+	err := s.ContainerAction(`c11111111111`, `explode`)
 	if err == nil {
 		t.Fatal("非法 action 应返回错误")
 	}

@@ -213,5 +213,5 @@ func (h *Handler) ContainerEngineUserRemove(c *gin.Context) {
 func (h *Handler) ContainerEngineProbe(c *gin.Context) {
 	req := &settingsdata.SaveRuntimeRequest{}
 	_ = c.ShouldBindJSON(req) // 允许空 body：测试当前端点
-	response.OK(c, containersvc.Probe(req.Endpoint))
+	response.OK(c, containersvc.ProbeWithTLS(req.Endpoint, req.TLS))
 }

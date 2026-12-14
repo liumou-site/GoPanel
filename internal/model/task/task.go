@@ -98,6 +98,10 @@ const (
 	OperateImagePull = `image_pull`
 	// OperateImageSync 镜像跨引擎同步（源引擎 save → 目标引擎 load）
 	OperateImageSync = `image_sync`
+	// OperateImageBuild 镜像构建（tar 上下文 + Dockerfile）
+	OperateImageBuild = `image_build`
+	// OperateImageScan 镜像漏洞扫描（Trivy JSON 输出）
+	OperateImageScan = `image_scan`
 	// OperateServiceInstall 宿主机服务在线安装
 	OperateServiceInstall = `service_install`
 	// OperateContainerCreate 创建容器（镜像检查/拉取 + 创建 + 启动）

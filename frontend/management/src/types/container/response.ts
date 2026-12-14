@@ -11,6 +11,8 @@ export interface DockerContainerItem {
   state: string;
   /** 下行数据：详细状态文本 */
   status: string;
+  /** 下行数据：健康检查状态（healthy/unhealthy/starting） */
+  health_status?: string;
   /** 下行数据：端口映射列表，可选 */
   ports?: string[];
   /** 下行数据：创建时间（Unix 秒） */

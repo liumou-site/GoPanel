@@ -51,6 +51,8 @@ export function useContainerTabState(defaultEngine = "") {
   const [createOpen, setCreateOpen] = useState(false);
   // 「更多」操作：重命名 / 磁盘扩容 / 提交为镜像（弹窗目标容器）
   const [renameTarget, setRenameTarget] = useState<ContainerTarget>(null);
+  const [stopTarget, setStopTarget] = useState<ContainerTarget>(null);
+  const [runtimeTarget, setRuntimeTarget] = useState<ContainerTarget>(null);
   const [diskTarget, setDiskTarget] = useState<ContainerTarget>(null);
   const [dataDiskTarget, setDataDiskTarget] = useState<ContainerTarget>(null);
   const [resourceTarget, setResourceTarget] = useState<ContainerTarget>(null);
@@ -143,6 +145,10 @@ export function useContainerTabState(defaultEngine = "") {
     setCreateOpen,
     renameTarget,
     setRenameTarget,
+    stopTarget,
+    setStopTarget,
+    runtimeTarget,
+    setRuntimeTarget,
     diskTarget,
     setDiskTarget,
     dataDiskTarget,

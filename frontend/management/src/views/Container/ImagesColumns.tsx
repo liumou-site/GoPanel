@@ -1,5 +1,6 @@
 /** Docker 镜像表格列定义（自 ImagesTab.tsx 拆分） */
 import { Button, Popconfirm, Tag, Tooltip } from "antd";
+import { SecurityScanOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import type {
   DockerImageItem,
@@ -53,12 +54,21 @@ export function ImagesColumns(opts: {
   onUpdate: (r: DockerImageItem) => void;
   onExport: (r: DockerImageItem) => void;
   onSync?: (r: DockerImageItem) => void;
+  onScan?: (r: DockerImageItem) => void;
   canSync?: boolean;
   /** 更新检测结果（endpoint + 镜像 ID → 检测条目，未检测时缺省） */
   updates?: Record<string, DockerImageUpdateCheck>;
 }): ColumnsType<DockerImageItem> {
-  const { onView, onRemove, onUpdate, onExport, onSync, canSync, updates } =
-    opts;
+  const {
+    onView,
+    onRemove,
+    onUpdate,
+    onExport,
+    onSync,
+    onScan,
+    canSync,
+    updates,
+  } = opts;
   return [
     {
       title: "标签",
@@ -122,7 +132,7 @@ export function ImagesColumns(opts: {
     {
       title: "操作",
       key: "actions",
-      width: 300,
+      width: 380,
       render: (_, r) => (
         <>
           <Tooltip title="后台导出为 tar；完成后可在任务中心下载，默认保留 24 小时">
@@ -163,6 +173,18 @@ export function ImagesColumns(opts: {
                 style={{ marginLeft: 8 }}
               >
                 同步
+              </Button>
+            </Tooltip>
+          )}
+          {onScan && (
+            <Tooltip title="使用 Trivy 扫描镜像漏洞（后台任务）">
+              <Button
+                size="small"
+                icon={<SecurityScanOutlined />}
+                onClick={() => onScan(r)}
+                style={{ marginLeft: 8 }}
+              >
+                扫描
               </Button>
             </Tooltip>
           )}

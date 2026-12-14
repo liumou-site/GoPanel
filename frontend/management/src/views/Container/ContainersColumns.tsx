@@ -1,22 +1,21 @@
 import type { ColumnsType } from "antd/es/table";
-import { Button, Dropdown, Space, Switch, Tag, Tooltip } from "antd";
-import { EditOutlined, SaveOutlined } from "@ant-design/icons";
-import { DownOutlined, DownloadOutlined } from "@ant-design/icons";
+import { Button, Space, Switch, Tag, Tooltip } from "antd";
 import type {
   DockerContainerItem,
   DockerContainerStat,
 } from "@/types/container/response";
+import type { ContainerEngineCapabilities } from "@/types/container/capabilities";
 import { formatDateTime } from "@/utils/format";
 import { stateColor } from "./detailShared";
 import NetworkCell from "./NetworkCell";
 import ResourceSpecCell from "./ResourceSpecCell";
 import {
   engineName,
-  lxcActionMenuItems,
   ownerLabel,
   shortImage,
   shortText,
 } from "./containerColumnsShared";
+import { containerActionsColumn } from "./ContainerActionsColumn";
 
 /** Docker 容器表格列定义（自 ContainersTab.tsx 拆分） */
 export function ContainersColumns(opts: {
@@ -26,6 +25,8 @@ export function ContainersColumns(opts: {
   onExport: (r: DockerContainerItem) => void;
   onView: (r: DockerContainerItem) => void;
   onRename: (r: DockerContainerItem) => void;
+  onStop: (r: DockerContainerItem) => void;
+  onUpdateRuntime: (r: DockerContainerItem) => void;
   onResizeDisk: (r: DockerContainerItem) => void;
   onManageDisks: (r: DockerContainerItem) => void;
   onAdjustResources: (r: DockerContainerItem) => void;
@@ -41,6 +42,7 @@ export function ContainersColumns(opts: {
   stats?: Record<string, DockerContainerStat>;
   canCommit?: boolean;
   canExport?: boolean;
+  capabilities?: ContainerEngineCapabilities | null;
 }): ColumnsType<DockerContainerItem> {
   const {
     onAction,
@@ -49,6 +51,8 @@ export function ContainersColumns(opts: {
     onExport,
     onView,
     onRename,
+    onStop,
+    onUpdateRuntime,
     onResizeDisk,
     onManageDisks,
     onAdjustResources,
@@ -64,6 +68,7 @@ export function ContainersColumns(opts: {
     stats = {},
     canCommit = true,
     canExport = true,
+    capabilities,
   } = opts;
   const columns: ColumnsType<DockerContainerItem> = [
     {
@@ -133,8 +138,25 @@ export function ContainersColumns(opts: {
       title: "状态",
       dataIndex: "state",
       key: "state",
-      width: 110,
-      render: (v: string, r) => <Tag color={stateColor(v)}>{r.status}</Tag>,
+      width: 150,
+      render: (v: string, r) => (
+        <Space size={4} wrap>
+          <Tag color={stateColor(v)}>{r.status}</Tag>
+          {r.health_status ? (
+            <Tag
+              color={
+                r.health_status === "healthy"
+                  ? "green"
+                  : r.health_status === "starting"
+                    ? "gold"
+                    : "red"
+              }
+            >
+              {r.health_status}
+            </Tag>
+          ) : null}
+        </Space>
+      ),
     },
     {
       title: "端口",
@@ -194,101 +216,28 @@ export function ContainersColumns(opts: {
       width: 150,
       render: (v: number) => formatDateTime(v * 1000),
     },
-    {
-      title: "操作",
-      key: "actions",
-      width: 170,
-      render: (_, r) => {
-        const menuItems = [];
-        if (r.state !== "running") {
-          menuItems.push({
-            key: "start",
-            label: "启动",
-            onClick: () => onAction(r.id, "start"),
-          });
-        } else {
-          menuItems.push({
-            key: "stop",
-            label: "停止",
-            onClick: () => onAction(r.id, "stop"),
-          });
-        }
-        menuItems.push({
-          key: "restart",
-          label: "重启",
-          onClick: () => onAction(r.id, "restart"),
-        });
-        menuItems.push({ type: "divider" as const });
-        menuItems.push({
-          key: "rename",
-          icon: <EditOutlined />,
-          label: "重命名",
-          onClick: () => onRename(r),
-        });
-        if (r.engine === "lxc") {
-          menuItems.push(
-            ...lxcActionMenuItems(r, {
-              onResizeDisk,
-              onManageDisks,
-              onAdjustResources,
-              onStartup,
-              onBind,
-              onTemplate,
-              onClone,
-              onExportImage,
-            }),
-          );
-        }
-        if (canCommit && r.engine !== "lxc") {
-          menuItems.push({
-            key: "commit",
-            icon: <SaveOutlined />,
-            label: "提交为镜像",
-            onClick: () => onCommit(r),
-          });
-        }
-        if (canExport) {
-          menuItems.push({
-            key: "export",
-            icon: <DownloadOutlined />,
-            label: "导出 YAML",
-            onClick: () => onExport(r),
-          });
-        }
-        menuItems.push({ type: "divider" as const });
-        menuItems.push({
-          key: "remove",
-          danger: true,
-          label: "删除",
-          onClick: () => onRemove(r),
-        });
-        return (
-          <Space>
-            {r.state === "running" && (
-              <Button size="small" onClick={() => onTerminal(r)}>
-                终端
-              </Button>
-            )}
-            {/* LXC 系统容器没有容器级 stdout/stderr 日志（/var/log/lxc 仅有
-                lxc 自身启动日志），日志入口对 LXC 不可用，直接不展示 */}
-            {r.engine !== "lxc" && (
-              <Button size="small" onClick={() => onLogs(r)}>
-                日志
-              </Button>
-            )}
-            <Dropdown
-              menu={{ items: menuItems }}
-              trigger={["click"]}
-              getPopupContainer={() => document.body}
-            >
-              <Button size="small">
-                更多 <DownOutlined />
-              </Button>
-            </Dropdown>
-          </Space>
-        );
-      },
-    },
+    containerActionsColumn({
+      onAction,
+      onLogs,
+      onTerminal,
+      onExport,
+      onRename,
+      onStop,
+      onUpdateRuntime,
+      onResizeDisk,
+      onManageDisks,
+      onAdjustResources,
+      onStartup,
+      onBind,
+      onTemplate,
+      onClone,
+      onExportImage,
+      onCommit,
+      onRemove,
+      canCommit,
+      canExport,
+      capabilities,
+    }),
   ];
   return columns;
 }

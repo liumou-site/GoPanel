@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Table, message } from "antd";
 import {
   checkDockerImageUpdates,
-  exportDockerImage,
   getDockerImageDetail,
   getDockerImages,
   removeDockerImage,
@@ -21,6 +20,9 @@ import LXCImagesTab from "./LXCImagesTab";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import { useListPagination } from "./listPagination";
 import ImagesTabModals from "./ImagesTabModals";
+import ImagesOpsModals from "./ImagesOpsModals";
+import { startImageExport, startImageScan } from "./imageOpsActions";
+import { useContainerCapabilities } from "./useContainerCapabilities";
 import { canSyncImage, useImageSync } from "./useImageSync";
 import ImagesSyncPanel from "./ImagesSyncPanel";
 import "./container.css";
@@ -40,6 +42,7 @@ export default function ImagesTab({
   const [engine, setEngine] = useState<string>(defaultEngine || "");
   const [pullOpen, setPullOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [buildOpen, setBuildOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
   // 更新检测结果（引擎端点 + 镜像 ID → 检测条目）与正在进行的拉取任务
   const [updates, setUpdates] = useState<
@@ -86,6 +89,11 @@ export default function ImagesTab({
 
   // 拉取更新 / 清理镜像的后台任务：弹窗 → 进度弹窗轮询（关闭后刷新列表）
   const updateTask = useBackgroundTask(load);
+  // 构建 / 漏洞扫描的后台任务共用同一个进度弹窗
+  const opsTask = useBackgroundTask(load);
+  const capabilities = useContainerCapabilities(engine);
+  const canBuild = capabilities.can("image.build");
+  const canScan = capabilities.can("image.scan");
   // 跨引擎同步：仅多 Docker 兼容引擎时可用，使用独立任务进度。
   const sync = useImageSync(load);
 
@@ -171,17 +179,6 @@ export default function ImagesTab({
     }
   };
 
-  /** 创建镜像导出任务：后台生成 tar，成功后可在弹窗或任务中心下载 */
-  const startExport = async (r: DockerImageItem) => {
-    const ref = r.tags?.[0] || r.id;
-    try {
-      const { task_id } = await exportDockerImage(ref, r.endpoint);
-      setExportTask({ id: task_id, title: `导出镜像：${ref}` });
-    } catch (err) {
-      message.error(reportError(err, "创建镜像导出任务失败"));
-    }
-  };
-
   /** 打开镜像详情抽屉（失败时关闭并提示原因） */
   const showDetail = async (r: DockerImageItem) => {
     setDetailOpen(true);
@@ -202,8 +199,9 @@ export default function ImagesTab({
     onView: showDetail,
     onRemove: removeImage,
     onUpdate: startUpdate,
-    onExport: startExport,
+    onExport: (r) => startImageExport(r, setExportTask),
     onSync: (r) => sync.openFor([r]),
+    onScan: canScan ? (r) => startImageScan(r, opsTask.open) : undefined,
     canSync: sync.hasMultiple,
     updates,
   });
@@ -235,6 +233,8 @@ export default function ImagesTab({
         }}
         onPull={() => setPullOpen(true)}
         onImport={() => setImportOpen(true)}
+        onBuild={() => setBuildOpen(true)}
+        buildDisabled={!canBuild}
         onCheck={checkUpdates}
         checking={checking}
         onClean={() => setCleanOpen(true)}
@@ -283,6 +283,15 @@ export default function ImagesTab({
           setExportTask(null);
           load();
         }}
+      />
+      <ImagesOpsModals
+        buildOpen={buildOpen}
+        engine={engine}
+        onCloseBuild={() => setBuildOpen(false)}
+        onTaskCreated={opsTask.open}
+        taskId={opsTask.task?.taskId ?? null}
+        taskTitle={opsTask.task?.title ?? ""}
+        onCloseTask={opsTask.close}
       />
       <ImagesSyncPanel sync={sync} />
     </div>

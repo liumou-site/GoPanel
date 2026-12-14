@@ -11,6 +11,7 @@ import {
   Radio,
   Select,
   Space,
+  Switch,
   Typography,
   message,
 } from "antd";
@@ -41,6 +42,7 @@ const kindOptions = (kinds: ContainerEngineKind[]) =>
 export default function AddEngineModal({ open, onCancel, onAdded }: Props) {
   const [form] = Form.useForm();
   const mode = Form.useWatch("mode", form) ?? "local";
+  const tlsEnabled = Form.useWatch("tls_enabled", form) ?? false;
   const [users, setUsers] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [probing, setProbing] = useState(false);
@@ -60,6 +62,20 @@ export default function AddEngineModal({ open, onCancel, onAdded }: Props) {
     }
   }, [open, form]);
 
+  /** 表单扁平字段转为后端 TLS 配置；启用 TLS 时才提交 */
+  const readTLS = (values: Record<string, unknown>) => {
+    if (!values.tls_enabled) return undefined;
+    const text = (key: string) => String(values[key] || "").trim();
+    return {
+      enabled: true,
+      ca_file: text("ca_file") || undefined,
+      cert_file: text("cert_file") || undefined,
+      key_file: text("key_file") || undefined,
+      server_name: text("server_name") || undefined,
+      insecure_skip_verify: Boolean(values.insecure_skip_verify),
+    };
+  };
+
   const test = async () => {
     const endpoint = String(form.getFieldValue("endpoint") || "").trim();
     const kind = form.getFieldValue("kind");
@@ -69,7 +85,13 @@ export default function AddEngineModal({ open, onCancel, onAdded }: Props) {
     }
     setProbing(true);
     try {
-      setProbe(await probeContainerEngine({ kind, endpoint }));
+      setProbe(
+        await probeContainerEngine({
+          kind,
+          endpoint,
+          tls: readTLS(form.getFieldsValue()),
+        }),
+      );
     } catch (err) {
       message.error(reportError(err, "测试连接失败"));
     } finally {
@@ -96,6 +118,7 @@ export default function AddEngineModal({ open, onCancel, onAdded }: Props) {
           label: values.label.trim(),
           kind: values.kind,
           endpoint: values.endpoint.trim(),
+          tls: readTLS(values),
         });
         message.success("已纳管远程引擎");
       }
@@ -176,10 +199,60 @@ export default function AddEngineModal({ open, onCancel, onAdded }: Props) {
                   message: "远程引擎仅支持 tcp://主机:端口",
                 },
               ]}
-              extra="仅支持 tcp://主机:端口，面板不保存用户名密码"
+              extra="仅支持 tcp://主机:端口；加密连接请开启下方 TLS"
             >
               <Input placeholder="tcp://10.0.0.2:2375" />
             </Form.Item>
+            <Form.Item
+              name="tls_enabled"
+              label="启用 TLS / mTLS"
+              valuePropName="checked"
+              extra="证书文件必须位于面板所在宿主机；mTLS 需同时填写客户端证书与私钥"
+            >
+              <Switch />
+            </Form.Item>
+            {tlsEnabled && (
+              <>
+                <Form.Item
+                  name="ca_file"
+                  label="CA 证书路径"
+                  extra="留空时使用系统根证书；勾选跳过校验时可留空"
+                >
+                  <Input placeholder="/opt/gopanel/data/tls/ca.pem" />
+                </Form.Item>
+                <Space size={12} style={{ width: "100%" }} align="start">
+                  <Form.Item
+                    name="cert_file"
+                    label="客户端证书"
+                    style={{ width: 240 }}
+                  >
+                    <Input placeholder="cert.pem 绝对路径" />
+                  </Form.Item>
+                  <Form.Item
+                    name="key_file"
+                    label="客户端私钥"
+                    style={{ width: 240 }}
+                  >
+                    <Input placeholder="key.pem 绝对路径" />
+                  </Form.Item>
+                </Space>
+                <Form.Item
+                  name="server_name"
+                  label="服务端名称（SNI）"
+                  extra="证书 SAN 与端点主机不一致时填写"
+                >
+                  <Input placeholder="docker.example.com" />
+                </Form.Item>
+                <Form.Item
+                  name="insecure_skip_verify"
+                  label="跳过服务端证书校验"
+                  valuePropName="checked"
+                  extra="仅排障用；开启后无法防御中间人攻击"
+                >
+                  <Switch />
+                </Form.Item>
+              </>
+            )}
             <Space>
               <Button loading={probing} onClick={() => void test()}>
                 测试连接

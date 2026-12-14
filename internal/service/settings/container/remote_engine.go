@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -135,7 +137,72 @@ func ValidateRemoteEngine(input settingsdata.RemoteEngine) (settingsdata.RemoteE
 	if err != nil || !strings.EqualFold(parsed.Scheme, `tcp`) {
 		return settingsdata.RemoteEngine{}, fmt.Errorf(`远程引擎仅支持 tcp://主机:端口 端点`)
 	}
-	return settingsdata.RemoteEngine{Label: label, Kind: kind, Endpoint: endpoint}, nil
+	tlsConfig, err := validateRemoteEngineTLS(input.TLS)
+	if err != nil {
+		return settingsdata.RemoteEngine{}, err
+	}
+	return settingsdata.RemoteEngine{Label: label, Kind: kind, Endpoint: endpoint, TLS: tlsConfig}, nil
+}
+
+// validateRemoteEngineTLS 校验证书路径与 mTLS 成对配置；证书只存路径，
+// 不把私钥内容写进 KV。启用 TLS 时至少要有 CA 或跳过校验，避免“以为加密
+// 了其实没验证服务端”的假安全。
+func validateRemoteEngineTLS(input *settingsdata.RemoteEngineTLS) (*settingsdata.RemoteEngineTLS, error) {
+	if input == nil || !input.Enabled {
+		return nil, nil
+	}
+	out := &settingsdata.RemoteEngineTLS{
+		Enabled:            true,
+		CAFile:             strings.TrimSpace(input.CAFile),
+		CertFile:           strings.TrimSpace(input.CertFile),
+		KeyFile:            strings.TrimSpace(input.KeyFile),
+		ServerName:         strings.TrimSpace(input.ServerName),
+		InsecureSkipVerify: input.InsecureSkipVerify,
+	}
+	if out.CAFile == `` && !out.InsecureSkipVerify {
+		return nil, fmt.Errorf(`启用 TLS 时必须提供 CA 证书，或显式勾选跳过证书校验`)
+	}
+	if (out.CertFile == ``) != (out.KeyFile == ``) {
+		return nil, fmt.Errorf(`mTLS 客户端证书与私钥必须同时提供`)
+	}
+	if out.ServerName != `` && len(out.ServerName) > 255 {
+		return nil, fmt.Errorf(`TLS 服务端名称过长`)
+	}
+	for name, path := range map[string]string{
+		`CA 证书`: out.CAFile,
+		`客户端证书`: out.CertFile,
+		`客户端私钥`: out.KeyFile,
+	} {
+		if path == `` {
+			continue
+		}
+		if !filepath.IsAbs(path) {
+			return nil, fmt.Errorf(`%s必须是宿主机绝对路径: %s`, name, path)
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			return nil, fmt.Errorf(`%s不可读: %v`, name, err)
+		}
+		if !info.Mode().IsRegular() {
+			return nil, fmt.Errorf(`%s不是普通文件: %s`, name, path)
+		}
+	}
+	return out, nil
+}
+
+// RemoteEngineTLSFor 返回指定远程端点的 TLS 配置副本；未纳管或未启用时
+// 返回 nil,false。客户端工厂据此决定是否走 TLS / mTLS。
+func RemoteEngineTLSFor(endpoint string) (*settingsdata.RemoteEngineTLS, bool) {
+	remoteEnginesMu.RLock()
+	defer remoteEnginesMu.RUnlock()
+	list := loadRemoteEnginesLocked()
+	for _, item := range list.Engines {
+		if strings.EqualFold(item.Endpoint, strings.TrimSpace(endpoint)) && item.TLS != nil && item.TLS.Enabled {
+			clone := *item.TLS
+			return &clone, true
+		}
+	}
+	return nil, false
 }
 
 // loadRemoteEnginesLocked 无锁读 KV（调用方必须已持有 remoteEnginesMu 写锁）。

@@ -26,9 +26,10 @@ import (
 // @Router /manager/settings/container_engine/remote_engines [post]
 func (h *Handler) ContainerEngineRemoteAdd(c *gin.Context) {
 	req := &struct {
-		Label    string `json:"label"`
-		Kind     string `json:"kind"`
-		Endpoint string `json:"endpoint"`
+		Label    string                        `json:"label"`
+		Kind     string                        `json:"kind"`
+		Endpoint string                        `json:"endpoint"`
+		TLS      *settingsdata.RemoteEngineTLS `json:"tls,omitempty"`
 	}{}
 	if err := c.ShouldBindJSON(req); err != nil {
 		_ = c.Error(err)
@@ -36,13 +37,13 @@ func (h *Handler) ContainerEngineRemoteAdd(c *gin.Context) {
 		return
 	}
 	engine, err := containersettings.ValidateRemoteEngine(settingsdata.RemoteEngine{
-		Label: req.Label, Kind: req.Kind, Endpoint: req.Endpoint,
+		Label: req.Label, Kind: req.Kind, Endpoint: req.Endpoint, TLS: req.TLS,
 	})
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	probe := containersvc.Probe(engine.Endpoint)
+	probe := containersvc.ProbeWithTLS(engine.Endpoint, engine.TLS)
 	if !probe.Reachable {
 		response.BadRequest(c, `远程引擎不可达：`+probe.Message)
 		return

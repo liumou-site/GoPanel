@@ -10,7 +10,6 @@ import (
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/image"
 	"github.com/moby/moby/api/types/network"
 )
 
@@ -21,6 +20,41 @@ func containerIDFromLabels(labels map[string]string) int64 {
 		return 0
 	}
 	return id
+}
+
+// buildContainerHealth 转换 Docker 健康检查摘要；未知状态返回 nil。
+func buildContainerHealth(h *container.Health) *containerdata.ContainerHealth {
+	if h == nil {
+		return nil
+	}
+	out := &containerdata.ContainerHealth{
+		Status: string(h.Status), FailingStreak: h.FailingStreak,
+		Log: make([]containerdata.ContainerHealthResult, 0, len(h.Log)),
+	}
+	for _, item := range h.Log {
+		if item == nil {
+			continue
+		}
+		result := containerdata.ContainerHealthResult{
+			ExitCode: item.ExitCode, Output: truncateHealthOutput(item.Output),
+		}
+		if !item.Start.IsZero() {
+			result.Start = item.Start.Format(time.RFC3339Nano)
+		}
+		if !item.End.IsZero() {
+			result.End = item.End.Format(time.RFC3339Nano)
+		}
+		out.Log = append(out.Log, result)
+	}
+	return out
+}
+
+func truncateHealthOutput(text string) string {
+	const max = 2048
+	if len(text) <= max {
+		return text
+	}
+	return text[:max] + `…`
 }
 
 // buildContainerDetail 由 inspect 结果构造容器详情视图。
@@ -42,8 +76,13 @@ func buildContainerDetail(c *container.InspectResponse) *ContainerDetail {
 		d.State = string(st.Status)
 		d.Running = st.Running
 		d.ExitCode = st.ExitCode
+		d.OOMKilled = st.OOMKilled
+		d.Error = st.Error
 		d.StartedAt = st.StartedAt
 		d.FinishedAt = st.FinishedAt
+		if st.Health != nil {
+			d.Health = buildContainerHealth(st.Health)
+		}
 	}
 	if cfg := c.Config; cfg != nil {
 		d.Hostname = cfg.Hostname
@@ -244,46 +283,4 @@ func formatTime(t time.Time) string {
 		return ``
 	}
 	return t.Format(time.RFC3339)
-}
-
-// buildImageDetail 由镜像 inspect 结果构造镜像详情视图。
-func buildImageDetail(res *image.InspectResponse) *ImageDetail {
-	if res == nil {
-		return &ImageDetail{}
-	}
-	d := &ImageDetail{
-		ID:           res.ID,
-		Tags:         append([]string{}, res.RepoTags...),
-		Digests:      append([]string{}, res.RepoDigests...),
-		SizeBytes:    res.Size,
-		Created:      res.Created,
-		Architecture: res.Architecture,
-		Variant:      res.Variant,
-		OS:           res.Os,
-		OSVersion:    res.OsVersion,
-		Author:       res.Author,
-		Comment:      res.Comment,
-		LastTagTime:  formatTime(res.Metadata.LastTagTime),
-	}
-	if cfg := res.Config; cfg != nil {
-		d.Entrypoint = joinSlice(cfg.Entrypoint)
-		d.Cmd = joinSlice(cfg.Cmd)
-		d.WorkingDir = cfg.WorkingDir
-		d.User = cfg.User
-		d.Env = append([]string{}, cfg.Env...)
-		d.Labels = kvStrings(cfg.Labels)
-		d.ExposedPorts = keySet(cfg.ExposedPorts)
-		d.Volumes = keySet(cfg.Volumes)
-	}
-	return d
-}
-
-// keySet 把 struct{} 集合的键渲染为排序后的字符串列表。
-func keySet(m map[string]struct{}) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }

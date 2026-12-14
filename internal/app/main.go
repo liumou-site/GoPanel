@@ -215,6 +215,8 @@ func run(opts Options) int {
 	}
 	// 按库中策略重放容器出站隔离规则：面板重启后 DOCKER-USER 可能被清空。
 	containersvc.Svc.ReconcileContainerEgress()
+	// 容器健康自愈：仅对显式开启策略的容器生效，默认关闭。
+	containersvc.Svc.StartAutoHeal()
 
 	// ---------- 4.5 注入安全入口「是否已完成初始化」判定 ----------
 	// 安全入口中间件（EntranceGuard）在启用且已初始化时拦截所有 /api 请求

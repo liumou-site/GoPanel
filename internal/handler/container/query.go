@@ -2,7 +2,10 @@
 package container
 
 import (
+	"strconv"
 	"strings"
+
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 
 	"github.com/gin-gonic/gin"
 
@@ -82,12 +85,16 @@ func (h *Handler) Containers(c *gin.Context) {
 	response.OK(c, result)
 }
 
-// ContainerAction 容器操作（start / stop / restart / remove）。
+// ContainerAction 容器操作（start / stop / restart / pause / unpause / kill / remove）。
 //
 // @Summary 容器操作
-// @Description 对容器执行 start/stop/restart/pause/unpause/remove 操作
+// @Description 对容器执行生命周期操作；stop/kill 可指定超时与信号
 // @Tags container
 // @Produce json
+// @Param id query string true "容器 ID 或名称"
+// @Param action query string true "动作：start/stop/restart/pause/unpause/kill/remove"
+// @Param timeout query int false "停止等待秒数（-1 表示不强制超时，0 表示引擎默认）"
+// @Param signal query string false "停止或 kill 信号，如 SIGTERM / SIGKILL"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/container_action [post]
 func (h *Handler) ContainerAction(c *gin.Context) {
@@ -96,13 +103,24 @@ func (h *Handler) ContainerAction(c *gin.Context) {
 		response.BadRequest(c, "id 与 action 参数不能为空")
 		return
 	}
-	if err := h.svc.ContainerAction(id, action); err != nil {
+	timeout := 0
+	if raw := strings.TrimSpace(c.Query("timeout")); strings.Compare(raw, ``) != 0 {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil {
+			response.BadRequest(c, "timeout 必须是整数")
+			return
+		}
+		timeout = parsed
+	}
+	if err := h.svc.ContainerActionWithOptions(containerdata.ContainerActionOptions{
+		Ref: id, Action: action, TimeoutSeconds: timeout, Signal: c.Query("signal"),
+	}); err != nil {
 		response.ServerError(c, "容器操作失败: "+err.Error())
 		return
 	}
-	switch action {
-	case `start`, `stop`, `restart`:
-		// 启停会改变容器 IP / 运行态：重放或清理出站隔离规则。
+	switch strings.ToLower(action) {
+	case `start`, `stop`, `restart`, `kill`:
+		// 启停 / 强制终止会改变容器 IP / 运行态：重放或清理出站隔离规则。
 		h.svc.SyncContainerEgress(id)
 	case `remove`:
 		h.svc.DropContainerEgress(id)

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 
 	"github.com/moby/moby/client"
 	"go.uber.org/zap"
@@ -52,18 +53,22 @@ type ContainerResourceSpec struct {
 
 // ContainerDetail 容器详情视图。
 type ContainerDetail struct {
-	ID           string `json:"id"`                     // 引擎侧容器 ID
-	ContainerID  int64  `json:"container_id,omitempty"` // 面板数字 ID（LXC）
-	Name         string `json:"name"`                   // 容器名（去掉前导 /）
-	Image        string `json:"image"`                  // 使用的镜像
-	ImageID      string `json:"image_id"`               // 镜像 ID
-	State        string `json:"state"`                  // 容器状态（running/exited 等）
-	Running      bool   `json:"running"`                // 是否运行中
-	RestartCount int    `json:"restart_count"`          // 重启次数
-	ExitCode     int    `json:"exit_code"`              // 退出码
-	Created      string `json:"created"`                // 创建时间（RFC3339）
-	StartedAt    string `json:"started_at"`             // 启动时间（RFC3339，未启动为空）
-	FinishedAt   string `json:"finished_at"`            // 结束时间（RFC3339，运行中为空）
+	ID           string                         `json:"id"`                     // 引擎侧容器 ID
+	Endpoint     string                         `json:"endpoint,omitempty"`     // 容器所属引擎端点（聚合视图下用于文件/自愈路由）
+	ContainerID  int64                          `json:"container_id,omitempty"` // 面板数字 ID（LXC）
+	Name         string                         `json:"name"`                   // 容器名（去掉前导 /）
+	Image        string                         `json:"image"`                  // 使用的镜像
+	ImageID      string                         `json:"image_id"`               // 镜像 ID
+	State        string                         `json:"state"`                  // 容器状态（running/exited 等）
+	Running      bool                           `json:"running"`                // 是否运行中
+	RestartCount int                            `json:"restart_count"`          // 重启次数
+	ExitCode     int                            `json:"exit_code"`              // 退出码
+	OOMKilled    bool                           `json:"oom_killed"`             // 是否因 OOM 被内核终止
+	Error        string                         `json:"error,omitempty"`        // 引擎记录的退出错误
+	Health       *containerdata.ContainerHealth `json:"health,omitempty"`       // 健康检查状态
+	Created      string                         `json:"created"`                // 创建时间（RFC3339）
+	StartedAt    string                         `json:"started_at"`             // 启动时间（RFC3339，未启动为空）
+	FinishedAt   string                         `json:"finished_at"`            // 结束时间（RFC3339，运行中为空）
 
 	Platform      string   `json:"platform"`       // 平台（如 linux/amd64）
 	Hostname      string   `json:"hostname"`       // 容器主机名
@@ -100,7 +105,14 @@ func (s *Service) ContainerDetail(ref string) (*ContainerDetail, error) {
 		logger.Error(`查询容器详情失败`, zap.String(`ref`, ref), zap.Error(err))
 		return nil, err
 	}
-	return buildContainerDetail(&res.Container), nil
+	detail := buildContainerDetail(&res.Container)
+	detail.Endpoint = endpointForContainer(ref)
+	if detail.Endpoint == `` {
+		if endpoint, _, resolveErr := ResolveEndpoint(); resolveErr == nil {
+			detail.Endpoint = endpoint
+		}
+	}
+	return detail, nil
 }
 
 // ImageDetail 镜像详情视图。

@@ -8256,7 +8256,7 @@
         },
         "/manager/container/container_action": {
             "post": {
-                "description": "对容器执行 start/stop/restart/pause/unpause/remove 操作",
+                "description": "对容器执行生命周期操作；stop/kill 可指定超时与信号",
                 "produces": [
                     "application/json"
                 ],
@@ -8264,6 +8264,34 @@
                     "container"
                 ],
                 "summary": "容器操作",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器 ID 或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "动作：start/stop/restart/pause/unpause/kill/remove",
+                        "name": "action",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "停止等待秒数（-1 表示不强制超时，0 表示引擎默认）",
+                        "name": "timeout",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "停止或 kill 信号，如 SIGTERM / SIGKILL",
+                        "name": "signal",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -8472,6 +8500,225 @@
                 }
             }
         },
+        "/manager/container/container_file_download": {
+            "get": {
+                "description": "流式返回容器内文件内容；目录需先进入目录选择文件",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "下载容器文件",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器 ID 或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "容器内文件绝对路径",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点",
+                        "name": "endpoint",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "文件内容",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "路径非法、目录或超过大小上限",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_file_upload": {
+            "post": {
+                "description": "multipart 上传单个文件到容器内目录，单文件上限 256MiB",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "上传容器文件",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器 ID 或名称",
+                        "name": "id",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "容器内目标目录",
+                        "name": "path",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点",
+                        "name": "endpoint",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "文件内容",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "文件过大、目录不可写或引擎不支持",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_files": {
+            "get": {
+                "description": "通过 Engine archive 接口读取目录条目；停止的容器同样可浏览",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "列出容器目录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器 ID 或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "容器内目录路径，默认 /",
+                        "name": "path",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；留空为默认引擎",
+                        "name": "endpoint",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "路径非法或引擎不支持",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_heal_policy": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "读取容器自愈策略",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器 ID",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点",
+                        "name": "endpoint",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "开启后每 30 秒巡检一次，unhealthy 自动重启；窗口内超过次数上限停止重启",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "保存容器自愈策略",
+                "parameters": [
+                    {
+                        "description": "容器 ID、开关、重启上限与统计窗口",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ContainerHealPolicy"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/container_logs": {
             "get": {
                 "description": "返回指定容器的日志（支持末尾行数、时间范围与时间戳；truncated 表示因大小上限截断）",
@@ -8617,6 +8864,40 @@
                         "name": "id",
                         "in": "query",
                         "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_update": {
+            "post": {
+                "description": "只更新可热生效字段；端口、环境变量、挂载、网络需走重建流程",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "在线更新容器规格",
+                "parameters": [
+                    {
+                        "description": "运行规格",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ContainerUpdateOptions"
+                        }
                     }
                 ],
                 "responses": {
@@ -8840,6 +9121,126 @@
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/engine_capabilities": {
+            "get": {
+                "description": "按引擎类型与运行事实返回可用功能、不可用原因与版本/存储/cgroup 信息",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "引擎能力矩阵",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "引擎端点，留空为当前默认引擎",
+                        "name": "endpoint",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "引擎类型；endpoint 为空时按类型选择可用引擎",
+                        "name": "engine",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/events": {
+            "get": {
+                "description": "读取 Docker Engine 最近一小时事件，按时间倒序返回",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "引擎最近事件",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "引擎类型",
+                        "name": "engine",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "引擎端点，留空为当前默认引擎",
+                        "name": "endpoint",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "最多返回条数（默认 50，上限 200）",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_build": {
+            "post": {
+                "description": "把宿主机上下文目录打包为 tar 交给目标引擎的 /build 接口；构建输出写入任务日志，成功后镜像落在目标引擎",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "构建镜像",
+                "parameters": [
+                    {
+                        "description": "构建上下文、Dockerfile、标签与构建参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ImageBuildOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "上下文不存在、标签为空或引擎不支持构建",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同一标签已有构建任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9115,6 +9516,52 @@
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_scan": {
+            "post": {
+                "description": "调用宿主机 Trivy 扫描本地 Docker 兼容引擎中的镜像，任务结果返回各等级计数与重点漏洞",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "扫描镜像漏洞",
+                "parameters": [
+                    {
+                        "description": "镜像引用、目标端点与关注等级",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ImageScanOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "镜像引用非法、未安装 trivy 或远程引擎不支持",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同一镜像已有扫描任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9490,6 +9937,128 @@
                     "container"
                 ],
                 "summary": "签发容器日志流票据",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_bind_group_apply": {
+            "post": {
+                "description": "将绑定组条目复制到容器配置；运行中的容器只重启一次，冲突条目会拒绝应用",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "应用 LXC 绑定组",
+                "parameters": [
+                    {
+                        "description": "应用参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCBindGroupApplyOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_bind_group_remove": {
+            "post": {
+                "description": "只删除绑定组配置，不影响已应用该组的容器",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "删除 LXC 绑定组",
+                "parameters": [
+                    {
+                        "description": "删除参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCBindGroupRemoveOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_bind_group_save": {
+            "post": {
+                "description": "id 为空时新建，否则更新；binds 为宿主机目录到容器路径的配置集合",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "保存 LXC 绑定组",
+                "parameters": [
+                    {
+                        "description": "绑定组参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCBindGroupSaveOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_bind_groups": {
+            "get": {
+                "description": "返回全部可复用的宿主机目录绑定组",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 绑定组列表",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -10534,6 +11103,133 @@
                     "container"
                 ],
                 "summary": "LXC 宿主网卡列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_snapshot_create": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "创建 LXC 快照",
+                "parameters": [
+                    {
+                        "description": "容器名",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCSnapshotAction"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_snapshot_remove": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "删除 LXC 快照",
+                "parameters": [
+                    {
+                        "description": "容器名与快照名",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCSnapshotAction"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_snapshot_restore": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "恢复 LXC 快照",
+                "parameters": [
+                    {
+                        "description": "容器名与快照名",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCSnapshotAction"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_snapshots": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "列出 LXC 快照",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "LXC 容器名",
+                        "name": "container",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -21858,6 +22554,29 @@
                 }
             }
         },
+        "container.ContainerHealPolicy": {
+            "type": "object",
+            "properties": {
+                "container_id": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "endpoint": {
+                    "type": "string"
+                },
+                "max_restarts": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "integer"
+                },
+                "window_minutes": {
+                    "type": "integer"
+                }
+            }
+        },
         "container.ContainerRemoveRequest": {
             "type": "object",
             "properties": {
@@ -21867,6 +22586,31 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "container.ContainerUpdateOptions": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "Ref 容器 ID 或名称。",
+                    "type": "string"
+                },
+                "memory_bytes": {
+                    "description": "MemoryBytes 内存上限字节数；0 表示不限。",
+                    "type": "integer"
+                },
+                "memory_swap_bytes": {
+                    "description": "MemorySwapBytes 内存 + swap 上限字节数；0 表示不限。",
+                    "type": "integer"
+                },
+                "nano_cpus": {
+                    "description": "NanoCPUs CPU 核数上限；0 表示不限。",
+                    "type": "number"
+                },
+                "restart_policy": {
+                    "description": "RestartPolicy no / always / on-failure / unless-stopped；留空不修改。",
+                    "type": "string"
                 }
             }
         },
@@ -21977,6 +22721,80 @@
                 }
             }
         },
+        "container.ImageBuildArg": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "container.ImageBuildOptions": {
+            "type": "object",
+            "properties": {
+                "build_args": {
+                    "description": "BuildArgs 构建参数。",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ImageBuildArg"
+                    }
+                },
+                "context_path": {
+                    "description": "ContextPath 构建上下文目录（宿主机绝对路径，仅本地引擎可用）。",
+                    "type": "string"
+                },
+                "dockerfile": {
+                    "description": "Dockerfile 相对于上下文目录的 Dockerfile 路径，默认 Dockerfile。",
+                    "type": "string"
+                },
+                "endpoint": {
+                    "description": "Endpoint 目标引擎端点；留空使用当前默认引擎。",
+                    "type": "string"
+                },
+                "no_cache": {
+                    "description": "NoCache 禁用构建缓存。",
+                    "type": "boolean"
+                },
+                "pull": {
+                    "description": "Pull 构建前拉取最新基础镜像。",
+                    "type": "boolean"
+                },
+                "tags": {
+                    "description": "Tags 构建后的镜像标签，至少一个。",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "target": {
+                    "description": "Target 多阶段构建的目标阶段。",
+                    "type": "string"
+                }
+            }
+        },
+        "container.ImageScanOptions": {
+            "type": "object",
+            "properties": {
+                "endpoint": {
+                    "description": "Endpoint 镜像所在引擎端点；留空使用当前默认引擎。",
+                    "type": "string"
+                },
+                "image": {
+                    "description": "Image 镜像引用（本地镜像名或缺省 latest 的仓库名）。",
+                    "type": "string"
+                },
+                "severities": {
+                    "description": "Severities 关注的漏洞等级，默认 CRITICAL,HIGH。",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "container.InfraCleanRequest": {
             "type": "object",
             "properties": {
@@ -21989,6 +22807,59 @@
                 },
                 "kind": {
                     "description": "container / network / volume",
+                    "type": "string"
+                }
+            }
+        },
+        "container.LXCBindGroupApplyOptions": {
+            "type": "object",
+            "required": [
+                "group_id",
+                "name"
+            ],
+            "properties": {
+                "group_id": {
+                    "description": "绑定组 ID",
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "容器名",
+                    "type": "string"
+                }
+            }
+        },
+        "container.LXCBindGroupRemoveOptions": {
+            "type": "object",
+            "required": [
+                "id"
+            ],
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "container.LXCBindGroupSaveOptions": {
+            "type": "object",
+            "required": [
+                "binds",
+                "name"
+            ],
+            "properties": {
+                "binds": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.LXCBindMount"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "0 表示新建",
+                    "type": "integer"
+                },
+                "name": {
                     "type": "string"
                 }
             }
@@ -22147,6 +23018,19 @@
                 }
             }
         },
+        "container.LXCSnapshotAction": {
+            "type": "object",
+            "properties": {
+                "container": {
+                    "description": "Container 容器名（LXC 引擎使用容器名作为 ID）。",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 快照名；创建时为空。",
+                    "type": "string"
+                }
+            }
+        },
         "container.LXCStartupUpdate": {
             "type": "object",
             "required": [
@@ -22294,6 +23178,35 @@
                 }
             }
         },
+        "container.RemoteEngineTLS": {
+            "type": "object",
+            "properties": {
+                "ca_file": {
+                    "description": "CAFile 服务端 CA 证书路径；留空使用系统根证书。",
+                    "type": "string"
+                },
+                "cert_file": {
+                    "description": "CertFile 客户端证书路径（mTLS）。",
+                    "type": "string"
+                },
+                "enabled": {
+                    "description": "Enabled 是否启用 TLS。",
+                    "type": "boolean"
+                },
+                "insecure_skip_verify": {
+                    "description": "InsecureSkipVerify 跳过服务端证书校验（仅排障用，默认 false）。",
+                    "type": "boolean"
+                },
+                "key_file": {
+                    "description": "KeyFile 客户端私钥路径（mTLS）。",
+                    "type": "string"
+                },
+                "server_name": {
+                    "description": "ServerName 证书校验使用的服务端名称；留空取端点主机名。",
+                    "type": "string"
+                }
+            }
+        },
         "container.SaveImageMirrorRequest": {
             "type": "object",
             "properties": {
@@ -22357,6 +23270,14 @@
                 "kind": {
                     "description": "Kind 引擎类型；留空时按端点路径推断。",
                     "type": "string"
+                },
+                "tls": {
+                    "description": "TLS 探测远程端点时使用的 TLS 配置（仅 Probe 使用，保存设置不接受）。",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/container.RemoteEngineTLS"
+                        }
+                    ]
                 },
                 "visible_engines": {
                     "description": "VisibleEngines 列表页默认展示的引擎类型；空数组（或不提交）表示全部。\n每次保存都以本次提交为准：不区分「未提交」与「提交空值」。",

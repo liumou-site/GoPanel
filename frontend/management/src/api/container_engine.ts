@@ -8,6 +8,7 @@ import type {
   ContainerEngineSettings,
   DockerRuntimeState,
   RemoteEngineEntry,
+  RemoteEngineTLS,
   SaveContainerEngineParams,
   UserEngineEntry,
 } from "@/types/manager/settings/container_engine";
@@ -29,8 +30,10 @@ export function saveContainerEngine(data: SaveContainerEngineParams) {
   });
 }
 
-/** 测试指定端点连通性；留空表示测试当前生效端点 */
-export function probeContainerEngine(data?: SaveContainerEngineParams) {
+/** 测试指定端点连通性；留空表示测试当前生效端点。tls 用于尚未保存的远程引擎 */
+export function probeContainerEngine(
+  data?: SaveContainerEngineParams & { tls?: RemoteEngineTLS },
+) {
   return request<ContainerEngineProbe>({
     url: "/manager/settings/container_engine/probe",
     method: "POST",
@@ -80,6 +83,7 @@ export function addRemoteContainerEngine(input: {
   label: string;
   kind: ContainerEngineKind;
   endpoint: string;
+  tls?: RemoteEngineTLS;
 }): Promise<RemoteEngineEntry> {
   return request<RemoteEngineEntry>({
     url: "/manager/settings/container_engine/remote_engines",

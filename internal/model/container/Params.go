@@ -4,6 +4,8 @@
 // 映射（见 service/docker 的 ContainerItem 等），本域暂无落库实体与查询参数。
 package container
 
+import "io"
+
 // BoolItemParams 布尔型配置项的生效比对入参。
 //
 // 收敛为结构体是因为四个布尔项（live-restore / iptables / ipv6 /
@@ -28,4 +30,17 @@ type EgressRuleParams struct {
 	Tag    string // 规则备注，用于后续清理
 	IPs    []string
 	Suffix string // /32 或 /128
+}
+
+// ContainerFileUploadParams 容器内文件上传入参。
+//
+// 六个参数收成一个结构体，避免调用处出现同类型字符串连续排列；Content 由
+// handler 直接给出 multipart 文件流，Size 用于 tar 头与大小上限校验。
+type ContainerFileUploadParams struct {
+	ContainerID string
+	TargetDir   string
+	Filename    string
+	Content     io.Reader
+	Size        int64
+	Endpoint    string
 }

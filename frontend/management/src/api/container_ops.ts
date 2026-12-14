@@ -1,13 +1,37 @@
 /** Docker 容器写操作 API（生命周期动作 / 重命名 / 提交为镜像） */
 
 import { request } from "@/api/client";
+import type {
+  DockerLogQuery,
+  DockerLogStreamTicket,
+  DockerLogsResult,
+} from "@/types/container/logs";
 
-/** 容器生命周期动作：start / stop / restart / pause / unpause / remove */
-export function dockerContainerAction(id: string, action: string) {
+/** 容器生命周期动作：start / stop / restart / pause / unpause / kill / remove */
+export function dockerContainerAction(
+  id: string,
+  action: string,
+  options?: { timeout?: number; signal?: string },
+) {
   return request<void>({
     url: "/manager/container/container_action",
     method: "POST",
-    params: { id, action },
+    params: { id, action, ...options },
+  });
+}
+
+/** 在线更新容器 CPU / 内存 / 重启策略（仅 Docker API 兼容引擎） */
+export function updateDockerContainer(data: {
+  id: string;
+  nano_cpus?: number;
+  memory_bytes?: number;
+  memory_swap_bytes?: number;
+  restart_policy?: string;
+}) {
+  return request<{ warnings?: string[] }>({
+    url: "/manager/container/container_update",
+    method: "POST",
+    data,
   });
 }
 
@@ -65,5 +89,22 @@ export function removeDockerContainersBatch(ids: string[]) {
     method: "POST",
     data: { ids },
     timeout: 0,
+  });
+}
+
+/** 容器日志（一次性拉取；实时追踪用 openDockerLogStream） */
+export function getDockerContainerLogs(id: string, opts: DockerLogQuery = {}) {
+  return request<DockerLogsResult>({
+    url: "/manager/container/container_logs",
+    method: "GET",
+    params: { id, ...opts },
+  });
+}
+
+/** 签发容器 / 编排日志流一次性票据（60 秒有效，WS 内可随时切换查询配置） */
+export function createDockerLogTicket() {
+  return request<DockerLogStreamTicket>({
+    url: "/manager/container/logs_ticket",
+    method: "POST",
   });
 }

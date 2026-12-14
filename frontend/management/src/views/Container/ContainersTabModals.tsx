@@ -21,7 +21,9 @@ import {
 import {
   ContainerCommitModal,
   ContainerRenameModal,
+  ContainerStopModal,
 } from "./ContainerMoreModals";
+import ContainerRuntimeUpdateModal from "./ContainerRuntimeUpdateModal";
 import type { ContainerTabState } from "./useContainerTabState";
 
 export default function ContainersTabModals({
@@ -85,6 +87,16 @@ export default function ContainersTabModals({
       <ContainerRenameModal
         target={s.renameTarget}
         onClose={() => s.setRenameTarget(null)}
+        onDone={() => s.load()}
+      />
+      <ContainerStopModal
+        target={s.stopTarget}
+        onClose={() => s.setStopTarget(null)}
+        onDone={() => s.load()}
+      />
+      <ContainerRuntimeUpdateModal
+        target={s.runtimeTarget}
+        onClose={() => s.setRuntimeTarget(null)}
         onDone={() => s.load()}
       />
       <LXCDiskResizeModal

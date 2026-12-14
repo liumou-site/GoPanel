@@ -8,11 +8,6 @@ import type {
   DockerVolumeDetail,
 } from "@/types/container/detail";
 import type {
-  DockerLogQuery,
-  DockerLogStreamTicket,
-  DockerLogsResult,
-} from "@/types/container/logs";
-import type {
   DockerContainerListResult,
   DockerContainerStat,
   DockerContainerSize,
@@ -74,23 +69,6 @@ export function getDockerImageDetail(id: string, endpoint?: string) {
     url: "/manager/container/image_detail",
     method: "GET",
     params: { id, endpoint },
-  });
-}
-
-/** 容器日志（一次性拉取；实时追踪用 openDockerLogStream） */
-export function getDockerContainerLogs(id: string, opts: DockerLogQuery = {}) {
-  return request<DockerLogsResult>({
-    url: "/manager/container/container_logs",
-    method: "GET",
-    params: { id, ...opts },
-  });
-}
-
-/** 签发容器 / 编排日志流一次性票据（60 秒有效，WS 内可随时切换查询配置） */
-export function createDockerLogTicket() {
-  return request<DockerLogStreamTicket>({
-    url: "/manager/container/logs_ticket",
-    method: "POST",
   });
 }
 
@@ -286,3 +264,21 @@ export function createDockerTerminalTicket(container: string) {
     data: { container },
   });
 }
+
+// 事件 / 文件 / 自愈 / LXC 快照 / 镜像构建扫描拆到 container_extras，
+// 这里统一再导出，调用方仍从 "@/api/container" 导入。
+export {
+  buildDockerImage,
+  createLXCSnapshot,
+  downloadContainerFile,
+  getContainerEvents,
+  getContainerFiles,
+  getContainerHealPolicy,
+  listLXCSnapshots,
+  removeLXCSnapshot,
+  restoreLXCSnapshot,
+  saveContainerHealPolicy,
+  scanDockerImage,
+  uploadContainerFile,
+} from "./container_extras";
+export { createDockerLogTicket, getDockerContainerLogs } from "./container_ops";

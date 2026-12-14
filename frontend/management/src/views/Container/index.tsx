@@ -10,6 +10,7 @@ import ConfigTab from "./ConfigTab";
 import ContainersTab from "./ContainersTab";
 import ImagesTab from "./ImagesTab";
 import LXCImagesTab from "./LXCImagesTab";
+import LXCBindGroupsTab from "./LXCBindGroupsTab";
 import NetworkTab from "./NetworkTab";
 import LXCBridgePanel from "./LXCBridgePanel";
 import VolumeTab from "./VolumeTab";
@@ -29,6 +30,7 @@ const TAB_KEYS = [
   "compose",
   "images",
   "lxc-images",
+  "bind-groups",
   "registry",
   "mirror",
   "network",
@@ -103,6 +105,7 @@ export default function ManagerDocker() {
     if (lxc && requested === "images") return "lxc-images";
     if (lxc && requested === "lxc-images") return "lxc-images";
     if (!lxc && requested === "lxc-images") return "overview";
+    if (!lxc && requested === "bind-groups") return "overview";
     if (!composeEnabled && requested === "compose") return "overview";
     if (lxc && ["registry", "mirror"].includes(requested)) return "overview";
     if (!imageEnabled && ["images", "registry", "mirror"].includes(requested)) {
@@ -164,7 +167,11 @@ export default function ManagerDocker() {
         activeKey={activeKey}
         onChange={changeTab}
         items={[
-          { key: "overview", label: "概览", children: <OverviewTab /> },
+          {
+            key: "overview",
+            label: "概览",
+            children: <OverviewTab engine={runtime?.kind} />,
+          },
           {
             key: "containers",
             label: "容器",
@@ -229,6 +236,11 @@ export default function ManagerDocker() {
                   key: "lxc-images",
                   label: "镜像",
                   children: <LXCImagesTab />,
+                },
+                {
+                  key: "bind-groups",
+                  label: "绑定组",
+                  children: <LXCBindGroupsTab />,
                 },
               ]
             : []),

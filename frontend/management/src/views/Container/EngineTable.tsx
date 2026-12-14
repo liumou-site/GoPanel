@@ -33,6 +33,8 @@ interface Props {
   currentEndpoint: string;
   onSwitch: (row: EngineRow) => void;
   onRemove: (row: EngineRow) => void;
+  onEditRemote: (row: EngineRow) => void;
+  onCapabilities: (row: EngineRow) => void;
   switching: string;
 }
 
@@ -47,6 +49,8 @@ export default function EngineTable({
   currentEndpoint,
   onSwitch,
   onRemove,
+  onEditRemote,
+  onCapabilities,
   switching,
 }: Props) {
   const [statuses, setStatuses] = useState<
@@ -151,10 +155,18 @@ export default function EngineTable({
       {
         title: "操作",
         key: "actions",
-        width: 150,
+        width: 260,
         fixed: "right",
         render: (_, row) => (
           <Space size={4}>
+            <Button size="small" onClick={() => onCapabilities(row)}>
+              能力
+            </Button>
+            {row.source === "远程" ? (
+              <Button size="small" onClick={() => onEditRemote(row)}>
+                TLS
+              </Button>
+            ) : null}
             <Tooltip title={row.restricted_reason}>
               <Button
                 size="small"
@@ -175,7 +187,7 @@ export default function EngineTable({
         ),
       },
     ],
-    [currentEndpoint, statuses, switching, onSwitch, onRemove],
+    [currentEndpoint, statuses, switching, onSwitch, onRemove, onCapabilities],
   );
 
   return (

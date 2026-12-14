@@ -87,6 +87,8 @@ type SaveRuntimeRequest struct {
 	Endpoint string `json:"endpoint"`
 	// Kind 引擎类型；留空时按端点路径推断。
 	Kind string `json:"kind,omitempty"`
+	// TLS 探测远程端点时使用的 TLS 配置（仅 Probe 使用，保存设置不接受）。
+	TLS *RemoteEngineTLS `json:"tls,omitempty"`
 	// VisibleEngines 列表页默认展示的引擎类型；空数组（或不提交）表示全部。
 	// 每次保存都以本次提交为准：不区分「未提交」与「提交空值」。
 	VisibleEngines []string `json:"visible_engines,omitempty"`

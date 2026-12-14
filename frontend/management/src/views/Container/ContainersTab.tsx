@@ -14,6 +14,7 @@ import { ContainersColumns } from "./ContainersColumns";
 import ContainersTabModals from "./ContainersTabModals";
 import { LXCCreateEntry } from "./LXCCreateEntry";
 import { useContainerTabState } from "./useContainerTabState";
+import { useContainerCapabilities } from "./useContainerCapabilities";
 import "./container.css";
 
 export default function ContainersTab({
@@ -56,7 +57,8 @@ export default function ContainersTab({
     selectedIds,
     setSelectedIds,
   } = s;
-  const act = async (id: string, action: string) => {
+  const capabilities = useContainerCapabilities(engine || defaultEngine);
+  const runAction = async (id: string, action: string) => {
     try {
       await dockerContainerAction(id, action);
       message.success("操作成功");
@@ -65,11 +67,25 @@ export default function ContainersTab({
       message.error(reportError(err, "操作失败"));
     }
   };
+  const act = (id: string, action: string) => {
+    if (action === "kill") {
+      modal.confirm({
+        title: "确认强制终止容器？",
+        content: "将立即发送 SIGKILL，容器内未落盘的数据可能丢失。",
+        okText: "强制终止",
+        okType: "danger",
+        cancelText: "取消",
+        onOk: () => runAction(id, action),
+      });
+      return;
+    }
+    void runAction(id, action);
+  };
   /** 批量操作 */
   const batchAct = async (action: string) => {
     if (selectedIds.length === 0) return;
     for (const id of selectedIds) {
-      await act(String(id), action);
+      await runAction(String(id), action);
     }
     setSelectedIds([]);
   };
@@ -122,6 +138,8 @@ export default function ContainersTab({
     onExport: s.openExport,
     onView: showDetail,
     onRename: s.setRenameTarget,
+    onStop: s.setStopTarget,
+    onUpdateRuntime: s.setRuntimeTarget,
     onResizeDisk: s.setDiskTarget,
     onManageDisks: s.setDataDiskTarget,
     onAdjustResources: s.setResourceTarget,
@@ -137,6 +155,7 @@ export default function ContainersTab({
     stats,
     canCommit: canExport,
     canExport,
+    capabilities: capabilities.caps,
   });
   return (
     <div>

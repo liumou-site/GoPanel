@@ -76,12 +76,16 @@ func AddContainerBind(opt containermodel.LXCBindMountAddOptions) (containermodel
 	}
 	cfg := readContainerConfig(name)
 	if current, mounted := diskMountTargetInConfig(cfg, source); mounted {
-		if current == target {
+		if current != target {
+			return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`目录 %s 已挂载到 %s，请先移除`, source, current)
+		}
+		currentRO := mountEntryReadOnly(cfg, source)
+		if currentRO == opt.ReadOnly {
 			return containermodel.LXCBindMountActionResult{
 				Name: name, Bind: containermodel.LXCBindMount{Source: source, Target: target, ReadOnly: opt.ReadOnly},
 			}, nil
 		}
-		return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`目录 %s 已挂载到 %s，请先移除`, source, current)
+		return updateContainerBindMode(name, source, target, opt.ReadOnly)
 	}
 	if targetInUse(cfg, source, target) {
 		return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`目标路径 %s 已被其他挂载占用`, target)
@@ -155,11 +159,43 @@ func RemoveContainerBind(opt containermodel.LXCBindMountRemoveOptions) (containe
 	}, nil
 }
 
+// updateContainerBindMode 改写已有绑定的读写模式；运行中容器短暂停止后自动恢复。
+func updateContainerBindMode(name, source, target string, readonly bool) (containermodel.LXCBindMountActionResult, error) {
+	currentRO := mountEntryReadOnly(readContainerConfig(name), source)
+	wasRunning := wasRunningState(name)
+	if wasRunning {
+		if _, err := runLXCTimeout(`stop`, 90*time.Second, `-n`, name); err != nil {
+			return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`停止容器失败: %w`, err)
+		}
+	}
+	if err := removeMountLinesBySource(name, source); err != nil {
+		restartContainerIf(name, wasRunning)
+		return containermodel.LXCBindMountActionResult{}, err
+	}
+	if err := appendMountLine(name, `lxc.mount.entry = `+bindMountEntry(source, target, readonly)); err != nil {
+		_ = appendMountLine(name, `lxc.mount.entry = `+bindMountEntry(source, target, currentRO))
+		restartContainerIf(name, wasRunning)
+		return containermodel.LXCBindMountActionResult{}, err
+	}
+	if wasRunning {
+		if _, err := runLXCTimeout(`start`, 90*time.Second, `-n`, name, `-d`); err != nil {
+			_ = removeMountLinesBySource(name, source)
+			_ = appendMountLine(name, `lxc.mount.entry = `+bindMountEntry(source, target, currentRO))
+			restartContainerIf(name, true)
+			return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`切换读写模式后启动容器失败: %w`, err)
+		}
+	}
+	return containermodel.LXCBindMountActionResult{
+		Name: name, Bind: containermodel.LXCBindMount{Source: source, Target: target, ReadOnly: readonly},
+		Restarted: wasRunning,
+	}, nil
+}
+
 // bindMountEntry 生成绑定挂载的 lxc.mount.entry 值。
 func bindMountEntry(source, target string, readonly bool) string {
-	opts := `bind,create=dir`
+	opts := `bind,create=dir,rw`
 	if readonly {
-		opts += `,ro`
+		opts = `bind,create=dir,ro`
 	}
 	return fmt.Sprintf(`%s %s none %s 0 0`, source, diskMountTarget(target), opts)
 }

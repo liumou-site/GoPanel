@@ -77,6 +77,9 @@ func migrateModels() []tabler {
 		&registrydata.RegistryEngine{},
 		// 容器主动出站隔离策略（规则在 DOCKER-USER，本表只存用户意图）
 		&containerdata.EgressPolicy{},
+		// LXC 宿主机目录绑定组（组是模板，应用时复制到容器配置）
+		&containerdata.LXCBindGroup{},
+		&containerdata.LXCBindGroupItem{},
 		&bastiondata.Host{},
 		&bastiondata.HostGroup{},
 		&bastiondata.Session{},
