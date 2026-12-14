@@ -141,12 +141,18 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		handleImagePull(w, r)
 	case strings.Compare(path, `/images/load`) == 0:
 		handleImageLoad(w, r)
+	case strings.Compare(path, `/images/get`) == 0:
+		handleImageGet(w, r)
 	case strings.Compare(path, `/images/prune`) == 0:
 		handleImagePrune(w, r)
 	case strings.HasPrefix(path, `/images/`):
 		handleImageSub(w, r, strings.TrimPrefix(path, `/images/`))
+	case strings.Compare(path, `/build`) == 0:
+		handleBuild(w, r)
+	case strings.Compare(path, `/events`) == 0:
+		handleEvents(w, r)
 	case strings.HasPrefix(path, `/distribution/`):
-		writeDockerError(w, http.StatusNotImplemented, `nerdctl 适配桥暂不支持 distribution inspect`)
+		handleDistribution(w, r, strings.TrimPrefix(path, `/distribution/`))
 	case strings.Compare(path, `/networks`) == 0 || strings.Compare(path, `/networks/`) == 0:
 		handleNetworkList(w, r)
 	case strings.Compare(path, `/networks/create`) == 0:

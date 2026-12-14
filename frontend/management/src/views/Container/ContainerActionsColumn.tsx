@@ -81,7 +81,7 @@ export function containerActionsColumn(
           label: "优雅停止…",
           onClick: () => onStop(r),
         });
-        if (canFeature("container.pause", r.engine !== "nerdctl")) {
+        if (canFeature("container.pause")) {
           menuItems.push({
             key: "pause",
             label: "暂停",
