@@ -8,10 +8,10 @@ import (
 
 // Chunk 增量读取结果。
 type Chunk struct {
-	Content string `json:"content"` // 本次新增的日志原文
-	Offset  int64  `json:"offset"`  // 下次请求应携带的偏移量
-	Size    int64  `json:"size"`    // 读取时文件大小
-	Reset   bool   `json:"reset"`   // 文件被截断/轮转，offset 已重置
+	Content string `json:"logs"`   // 本次新增的日志原文（前端按 logs 字段读取）
+	Offset  int64  `json:"offset"` // 下次请求应携带的偏移量
+	Size    int64  `json:"size"`   // 读取时文件大小
+	Reset   bool   `json:"reset"`  // 文件被截断/轮转，offset 已重置
 }
 
 // ReadFrom 从 offset 开始读取新增日志，单次最多 readLimitBytes。

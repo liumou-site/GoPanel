@@ -174,7 +174,7 @@ func TestLXCContainerLifecycle(t *testing.T) {
 	if rr.Code != http.StatusNoContent {
 		t.Fatalf(`stop 状态码 = %d, body=%s`, rr.Code, rr.Body.String())
 	}
-	rr = doRequest(t, http.MethodPost, `/containers/alpha/rename`, `{"name":"gamma"}`)
+	rr = doRequest(t, http.MethodPost, `/containers/alpha/rename?name=gamma`, ``)
 	if rr.Code != http.StatusNoContent {
 		t.Fatalf(`rename 状态码 = %d, body=%s`, rr.Code, rr.Body.String())
 	}

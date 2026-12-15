@@ -7,6 +7,7 @@ package datashare
 import (
 	"context"
 	"strings"
+	"time"
 
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
 
@@ -40,18 +41,25 @@ func Bootstrap(remote string, apps AppSourceFunc) *Reporter {
 	return reporter
 }
 
+// reportUpgradeTimeout 升级事件上报的超时上限（同步执行，给统计端留裕量
+// 的同时不让升级重启等太久）。
+const reportUpgradeTimeout = 5 * time.Second
+
 // ReportUpgrade 升级完成后主动上报一次（让「升级次数」当天就可见）。
 // 由升级链路在替换程序 / 重启前调用；失败只留痕，不阻断升级。
+//
+// ⚠️ 必须同步执行：调用方随后会 syscall.Exec 替换进程映像，异步 goroutine
+// 会被 exec 直接掐断，升级事件大概率丢失（统计端升级次数不涨的根因）。
 func ReportUpgrade() {
 	if Svc == nil {
 		return
 	}
-	go func() {
-		if Svc.ReportNow(context.Background(), statdata.EventUpgrade) {
-			return
-		}
-		logger.Debug(`升级事件上报未成功（不影响升级）`)
-	}()
+	ctx, cancel := context.WithTimeout(context.Background(), reportUpgradeTimeout)
+	defer cancel()
+	if Svc.ReportNow(ctx, statdata.EventUpgrade) {
+		return
+	}
+	logger.Debug(`升级事件上报未成功（不影响升级）`)
 }
 
 // maskInstallID 日志里只留前 8 位（安装 ID 不是密钥，但也没必要整条打出来）。

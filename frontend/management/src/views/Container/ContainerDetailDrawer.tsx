@@ -18,6 +18,7 @@ import ContainerFilesDrawer from "./ContainerFilesDrawer";
 import LXCSnapshotModal from "./LXCSnapshotModal";
 import ContainerHealModal from "./ContainerHealModal";
 import { LXCBindDetailTable } from "./LXCBindTable";
+import { LXCBindGroupCreateModal } from "./LXCBindGroupCreateModal";
 
 interface Props {
   open: boolean; /** 抽屉是否打开（必填） */
@@ -41,8 +42,18 @@ export default function ContainerDetailDrawer({
   const [filesOpen, setFilesOpen] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [healOpen, setHealOpen] = useState(false);
+  const [bindGroupOpen, setBindGroupOpen] = useState(false);
   const [binds, setBinds] = useState<LXCBindMount[]>([]);
   const [bindLoading, setBindLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setBindGroupOpen(false);
+      setFilesOpen(false);
+      setSnapshotOpen(false);
+      setHealOpen(false);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open || !lxc || !name) {
@@ -114,7 +125,11 @@ export default function ContainerDetailDrawer({
             <ContainerDetailContent detail={detail} lxc={lxc} stat={stat} />
             <ContainerDetailTables detail={detail} lxc={lxc} />
             {lxc ? (
-              <LXCBindDetailTable rows={binds} loading={bindLoading} />
+              <LXCBindDetailTable
+                rows={binds}
+                loading={bindLoading}
+                onCreateGroup={() => setBindGroupOpen(true)}
+              />
             ) : null}
           </Space>
         )}
@@ -142,6 +157,14 @@ export default function ContainerDetailDrawer({
           open={snapshotOpen}
           container={detail.id}
           onClose={() => setSnapshotOpen(false)}
+        />
+      ) : null}
+      {detail && lxc && bindGroupOpen ? (
+        <LXCBindGroupCreateModal
+          open
+          containerName={detail.name}
+          binds={binds}
+          onClose={() => setBindGroupOpen(false)}
         />
       ) : null}
     </>

@@ -1,7 +1,7 @@
 /** 目录绑定表格：编辑弹窗与详情抽屉共用的列定义。 */
 import { Button, Empty, Space, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { DeleteOutlined } from "@ant-design/icons";
+import { DeleteOutlined, SaveOutlined } from "@ant-design/icons";
 import type { LXCBindMount } from "@/types/container/lxc_image";
 import { DetailTable } from "./detailShared";
 
@@ -31,9 +31,12 @@ const bindColumns: ColumnsType<LXCBindMount> = [
 export function LXCBindDetailTable({
   rows,
   loading,
+  onCreateGroup,
 }: {
   rows: LXCBindMount[];
   loading: boolean;
+  /** 从当前绑定清单生成可复用绑定组 */
+  onCreateGroup?: () => void;
 }) {
   return (
     <DetailTable
@@ -43,6 +46,18 @@ export function LXCBindDetailTable({
       rowKey={(r) => r.source}
       empty="暂无目录绑定"
       loading={loading}
+      extra={
+        onCreateGroup ? (
+          <Button
+            size="small"
+            icon={<SaveOutlined />}
+            disabled={rows.length === 0 || loading}
+            onClick={onCreateGroup}
+          >
+            生成绑定组
+          </Button>
+        ) : undefined
+      }
     />
   );
 }

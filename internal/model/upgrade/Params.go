@@ -11,3 +11,12 @@ type Progress struct {
 	Active    bool   `json:"active"`     // 是否有升级任务正在执行
 	UpdatedAt int64  `json:"updated_at"` // 状态更新时间（Unix 秒）
 }
+
+// RecordParams 写入一条升级记录所需的字段。
+type RecordParams struct {
+	Action    string `json:"action"`     // 动作标识
+	Source    string `json:"source"`     // 触发来源
+	ToVersion string `json:"to_version"` // 目标版本（未知为空串）
+	Success   bool   `json:"success"`    // 是否成功
+	Message   string `json:"message"`    // 结果说明
+}

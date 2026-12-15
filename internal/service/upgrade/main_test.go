@@ -1,5 +1,5 @@
 // main_test.go 包级 goleak 断言：下载流程会起后台 goroutine，
-// 测试结束后不允许留下协程。
+// 测试结束后不允许留下协程。升级中心的所有子测试共用这一入口。
 package upgrade
 
 import (

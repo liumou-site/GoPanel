@@ -10,6 +10,7 @@ import (
 	"time"
 
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
 	upgradesvc "cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -66,7 +67,7 @@ func (s *Service) StartUpgrade(restart bool) *nodeagentdata.UpgradeView {
 // 不引入第二套升级实现。
 func runUpgrade(restart bool, latest string) {
 	svc := upgradesvc.UpgradeSvc
-	info, enqueued, err := svc.CheckAndDownload()
+	info, enqueued, err := svc.CheckAndDownload(upgradedata.RecordSourceNode)
 	switch {
 	case err != nil:
 		logger.UpgradeError(`节点升级下载失败`,

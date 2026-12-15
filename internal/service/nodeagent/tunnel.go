@@ -81,6 +81,18 @@ func (s *Service) StartTunnel() {
 	})
 }
 
+// StopTunnel 停止隧道循环并断开当前连接（测试清理、进程退出时使用）。
+// 幂等：未启动或已停止时只关闭当前连接。
+func (s *Service) StopTunnel() {
+	tunnelMu.Lock()
+	if tunnelStop != nil {
+		close(tunnelStop)
+		tunnelStop = nil
+	}
+	tunnelMu.Unlock()
+	s.closeTunnel()
+}
+
 // closeTunnel 主动断开当前活跃隧道（解除接入等场景调用）。
 func (s *Service) closeTunnel() {
 	s.tunnelMu.Lock()

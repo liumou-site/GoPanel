@@ -59,6 +59,10 @@ type Service struct {
 	progress upgradedata.Progress // 当前升级进度状态
 	// pendingPath 已下载待替换的附件路径（空表示没有待应用的更新）
 	pendingPath string
+	// pendingVersion / pendingSource 最近一次就绪的待替换升级包版本与触发来源
+	// （升级记录用；上传路径可能拿不到版本号，留空）
+	pendingVersion string
+	pendingSource  string
 	// initOnce 保证配置与忽略清单只初始化一次
 	initOnce sync.Once
 	// autoOnce 保证自动检查 goroutine 只启动一次（StartAutoCheck 幂等）

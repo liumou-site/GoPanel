@@ -44,9 +44,15 @@ func RestartProcess() error {
 		return errRestartUnsupported
 	}
 	// 升级完成即上报一次（安装统计的「升级次数」当天可见）。放在替换 / exec 之前：
-	// exec 后进程映像被换掉，之后再没有机会发出这次上报。
+	// exec 后进程映像被换掉，之后再没有机会发出这次上报；同步执行 + 5s 超时，
+	// 异步 goroutine 会被 exec 掐断（统计端升级次数不涨的根因，见 boot.go）。
 	datashare.ReportUpgrade()
 	if target, applied := applyPending(); applied {
+		// exec 新映像前派生升级看门狗：新版本起不来时自动回滚到备份版本
+		// （见 watchdog.go）。仅 applied 分支派生——回滚互换等普通重启不监控。
+		SpawnUpgradeWatchdog()
+		// 升级记录：待替换包已被落盘替换，本次重启后生效
+		svc.recordApply()
 		return execBinary(target)
 	}
 	// 回滚等场景已自行完成二进制互换：ExecutablePath 是启动时缓存的安装路径，

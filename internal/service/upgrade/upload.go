@@ -68,7 +68,10 @@ func (s *Service) SaveUpload(src io.Reader, filename string, checksum UploadChec
 	_ = os.Chmod(target, 0o755)
 	s.mu.Lock()
 	s.pendingPath = target
+	s.pendingSource = upgradedata.RecordSourceManual
 	s.mu.Unlock()
+	// 上传路径拿不到包内版本号（元数据版本留空），来源标记为手动
+	s.savePendingMeta(``, upgradedata.RecordSourceManual)
 	size := int64(0)
 	if info, statErr := os.Stat(target); statErr == nil {
 		size = info.Size()

@@ -43,7 +43,30 @@ func (s *Service) Rollback() error {
 	if !s.Restartable() {
 		return errRestartUnsupported
 	}
-	target := ExecutablePath()
+	if err := rollbackSwap(); err != nil {
+		return err
+	}
+	// 升级记录：手动回滚（互换后 exec 的是旧版本；看门狗回滚走标记补写，不在此记录）
+	s.record(upgradedata.RecordParams{
+		Action:  upgradedata.RecordActionRollback,
+		Source:  upgradedata.RecordSourceManual,
+		Success: true,
+		Message: `已回滚到备份版本`,
+	})
+	logger.UpgradeInfo(`程序已回滚到备份版本，即将重启`, zap.String(`target`, ExecutablePath()))
+	s.setProgress(upgradedata.Progress{Status: statusReplacing, Message: `正在回滚到上一版本并重启…`})
+	return nil
+}
+
+// rollbackSwap 落盘回滚互换：校验备份 → 互换 → 清理待替换升级包。
+// Rollback（面板内）与 RollbackBinarySwap（看门狗等外部进程）共用。
+// 看门狗子进程的 ExecutablePath() 是它自己被 exec 的路径（GoPanel.bak），
+// 必须改用父进程注入的安装路径（见 watchdog.go envWatchExe）。
+func rollbackSwap() error {
+	target := installPathOverride
+	if strings.Compare(strings.TrimSpace(target), ``) == 0 {
+		target = ExecutablePath()
+	}
 	if strings.Compare(target, ``) == 0 {
 		return errors.New(`无法确定程序路径，回滚失败`)
 	}
@@ -62,9 +85,14 @@ func (s *Service) Rollback() error {
 	if err := os.Remove(pendingFilePath()); err != nil && !os.IsNotExist(err) {
 		logger.UpgradeWarn(`清理待替换升级包失败`, zap.String(`path`, pendingFilePath()), zap.Error(err))
 	}
-	logger.UpgradeInfo(`程序已回滚到备份版本，即将重启`, zap.String(`target`, target))
-	s.setProgress(upgradedata.Progress{Status: statusReplacing, Message: `正在回滚到上一版本并重启…`})
 	return nil
+}
+
+// RollbackBinarySwap 外部进程的回滚互换入口（升级看门狗用）：校验备份 →
+// 互换 → 清理待替换升级包；不触碰进度状态、不重启——重启方式由调用方决定
+// （看门狗走 systemctl restart，面板内走 syscall.Exec）。
+func RollbackBinarySwap() error {
+	return rollbackSwap()
 }
 
 // swapBinary 原子交换当前程序与备份（三步 rename；中途失败会尽力恢复原状）

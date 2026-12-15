@@ -8,12 +8,14 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/secret"
 	"cnb.cool/liumou178/GoPanel/internal/store"
+	"go.uber.org/goleak"
 )
 
-// TestMain 固定测试主密钥为环境变量，避免测试依赖或污染本机密钥文件。
+// TestMain 固定测试主密钥为环境变量，避免测试依赖或污染本机密钥文件；
+// 同时用 goleak 断言测试结束后没有遗留 goroutine。
 func TestMain(m *testing.M) {
 	_ = os.Setenv(secret.EnvKey, `gopanel-nodeagent-test-key`)
-	os.Exit(m.Run())
+	goleak.VerifyTestMain(m)
 }
 
 // newTestService 起一个带独立临时库的服务实例（KV 表已迁移）。

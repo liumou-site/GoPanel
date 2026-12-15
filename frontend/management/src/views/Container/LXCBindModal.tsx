@@ -1,8 +1,9 @@
 /** 目录绑定编辑弹窗：列表 / 新增 / 切换 / 移除 / 应用组，均先预览再确认。 */
 import { useEffect, useState } from "react";
 import { Alert, Button, Checkbox, Input, Modal, Space } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined, SaveOutlined } from "@ant-design/icons";
 import type { DockerContainerItem } from "@/types/container/response";
+import { LXCBindGroupCreateModal } from "./LXCBindGroupCreateModal";
 import { LXCBindGroupManageModal } from "./LXCBindGroupManageModal";
 import { LXCBindGroupPicker } from "./LXCBindGroupPicker";
 import { LXCBindPreviewModal } from "./LXCBindPreviewModal";
@@ -22,6 +23,7 @@ export function LXCBindModal({
   const [targetPath, setTargetPath] = useState("");
   const [readonly, setReadonly] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [groupsReload, setGroupsReload] = useState(0);
 
   const resetForm = () => {
@@ -32,6 +34,7 @@ export function LXCBindModal({
 
   useEffect(() => {
     resetForm();
+    setCreateGroupOpen(false);
   }, [target]);
 
   const actions = useLXCBindActions({
@@ -58,13 +61,23 @@ export function LXCBindModal({
             message="面板只写入 lxc.mount.entry，不会创建或删除宿主机目录"
             description="点击添加、切换、移除或应用绑定组会先预览变更；确认后才写入配置，运行中的容器会按需重启生效。"
           />
-          <LXCBindGroupPicker
-            actionLabel="应用绑定组"
-            loading={busy}
-            refreshKey={groupsReload}
-            onAction={(group) => void actions.requestGroupPreview(group)}
-            onManage={() => setManageOpen(true)}
-          />
+          <Space wrap size={8} align="start">
+            <LXCBindGroupPicker
+              actionLabel="应用绑定组"
+              loading={busy}
+              refreshKey={groupsReload}
+              onAction={(group) => void actions.requestGroupPreview(group)}
+              onManage={() => setManageOpen(true)}
+            />
+            <Button
+              size="small"
+              icon={<SaveOutlined />}
+              disabled={busy || actions.rows.length === 0}
+              onClick={() => setCreateGroupOpen(true)}
+            >
+              生成绑定组
+            </Button>
+          </Space>
           <Space.Compact style={{ width: "100%" }}>
             <Input
               style={{ width: "36%" }}
@@ -116,6 +129,15 @@ export function LXCBindModal({
         onClose={() => setManageOpen(false)}
         onChanged={() => setGroupsReload((value) => value + 1)}
       />
+      {createGroupOpen && target ? (
+        <LXCBindGroupCreateModal
+          open
+          containerName={target.name}
+          binds={actions.rows}
+          onClose={() => setCreateGroupOpen(false)}
+          onCreated={() => setGroupsReload((value) => value + 1)}
+        />
+      ) : null}
     </>
   );
 }

@@ -1,9 +1,24 @@
 package tasklog
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
+
+func TestChunkJSONFieldIsLogs(t *testing.T) {
+	raw, err := json.Marshal(Chunk{Content: "line-1\n", Offset: 7, Size: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	if !strings.Contains(text, `"logs":"line-1\n"`) {
+		t.Fatalf("日志字段应序列化为 logs，实际 %s", text)
+	}
+	if strings.Contains(text, `"content"`) {
+		t.Fatalf("不应再输出 content 字段，实际 %s", text)
+	}
+}
 
 func TestReadFromIncremental(t *testing.T) {
 	SetDir(t.TempDir())

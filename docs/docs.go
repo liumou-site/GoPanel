@@ -19768,6 +19768,88 @@ const docTemplate = `{
                 }
             }
         },
+        "/upgrade/auto": {
+            "get": {
+                "description": "返回启用开关与检测时间窗（默认 00:00-06:00，窗口终点早于起点表示跨午夜）；更新通道走 /upgrade/channel",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upgrade"
+                ],
+                "summary": "闲时自动更新设置查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/upgrade.UpgradeAutoSettings"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "启用后，检测窗口内发现新版本会自动下载升级包并替换重启（默认窗口 00:00-06:00）；非法时间格式回退默认值；保存后立即按新配置执行一轮检测",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upgrade"
+                ],
+                "summary": "保存闲时自动更新设置",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/upgrade.SaveUpgradeAutoSettingsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/upgrade.UpgradeAutoSettings"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/upgrade/channel": {
             "get": {
                 "description": "返回当前更新检测使用的通道：stable（稳定版，只检测正式发布版本）/ dev（开发版，包含预发布版本）",
@@ -19941,6 +20023,70 @@ const docTemplate = `{
                         "description": "操作成功",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/upgrade/records": {
+            "get": {
+                "description": "分页返回升级记录（下载升级包 / 应用升级 / 回滚 / 看门狗自动回滚），按时间倒序，支持按更新通道、动作、来源过滤",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upgrade"
+                ],
+                "summary": "升级记录列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码（默认 1）",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数（默认 10，上限 100）",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "更新通道 stable/dev",
+                        "name": "channel",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "动作 download/apply/rollback/watch_rollback",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "来源 manual/auto/cli/node/watchdog",
+                        "name": "source",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/upgrade.UpgradeRecordListResult"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -28294,6 +28440,102 @@ const docTemplate = `{
                 "vacuum": {
                     "description": "保存后立即按新上限清理历史日志",
                     "type": "boolean"
+                }
+            }
+        },
+        "upgrade.SaveUpgradeAutoSettingsRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "window_end": {
+                    "type": "string"
+                },
+                "window_start": {
+                    "type": "string"
+                }
+            }
+        },
+        "upgrade.UpgradeAutoSettings": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "Enabled 是否启用：检测窗口内发现新版本时自动下载升级包并替换重启",
+                    "type": "boolean"
+                },
+                "updated_at": {
+                    "description": "UpdatedAt 最近一次修改时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "window_end": {
+                    "description": "WindowEnd 检测窗口终点（HH:MM，本地时区；早于起点表示跨午夜窗口）",
+                    "type": "string"
+                },
+                "window_start": {
+                    "description": "WindowStart 检测窗口起点（HH:MM，本地时区）",
+                    "type": "string"
+                }
+            }
+        },
+        "upgrade.UpgradeRecord": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "description": "Action 动作标识：download / apply / rollback / watch_rollback",
+                    "type": "string"
+                },
+                "channel": {
+                    "description": "Channel 触发时的更新通道（stable / dev）",
+                    "type": "string"
+                },
+                "created": {
+                    "description": "Created 发生时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "from_version": {
+                    "description": "FromVersion 触发时的运行版本（未知为空）",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID 自增主键",
+                    "type": "integer"
+                },
+                "message": {
+                    "description": "Message 结果说明（超长截断）",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source 触发来源：manual / auto / cli / node / watchdog",
+                    "type": "string"
+                },
+                "success": {
+                    "description": "Success 是否成功（记录的都是终态动作，失败留痕供排查）",
+                    "type": "boolean"
+                },
+                "to_version": {
+                    "description": "ToVersion 目标版本（下载 / 应用时为升级包版本；上传与回滚可能未知为空）",
+                    "type": "string"
+                }
+            }
+        },
+        "upgrade.UpgradeRecordListResult": {
+            "type": "object",
+            "properties": {
+                "list": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/upgrade.UpgradeRecord"
+                    }
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },

@@ -142,7 +142,7 @@ func runUpgradeCheck(svc *upgradesvc.Service) int {
 
 // runUpgradeInstall 检查 + 下载升级包（install 与 unignore 共用的主流程）
 func runUpgradeInstall(svc *upgradesvc.Service) int {
-	info, enqueued, err := svc.CheckAndDownload()
+	info, enqueued, err := svc.CheckAndDownload(upgradedata.RecordSourceCLI)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[升级] 下载升级包失败: %v\n", err)
 		printUpgradeInfo(info, false, err)

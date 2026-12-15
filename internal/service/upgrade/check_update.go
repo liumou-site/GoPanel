@@ -23,15 +23,16 @@ import (
 // 与面板路径的唯一差异：下载在当前 goroutine 内等待完成，调用方拿到结果即可
 // 判断「升级包是否已就绪」，不需要轮询进度接口。
 //
+//	source   — 升级记录的触发来源（auto / cli / node，见 model 常量）
 //	info     — 本次检查结果（含 HasUpdate / Message / DownloadURL）
 //	enqueued — 是否真的下载了升级包（已是最新、版本被忽略、非二进制形态时为 false）
 //	err      — 下载过程中的错误；检查本身失败不算错误（见 info.Message）
-func (s *Service) CheckAndDownload() (upgradedata.Info, bool, error) {
+func (s *Service) CheckAndDownload(source string) (upgradedata.Info, bool, error) {
 	info := s.Check()
 	if !s.shouldDownload(info) {
 		return info, false, nil
 	}
-	if err := s.downloadNow(info.DownloadURL); err != nil {
+	if err := s.downloadNow(info.DownloadURL, source); err != nil {
 		return info, false, err
 	}
 	return info, true, nil
@@ -54,7 +55,7 @@ func (s *Service) CheckAndDownloadForce() (upgradedata.Info, bool, error) {
 			`当前部署方式（%s）没有可用的发布附件，无法在线重装，请到发布页手动下载：%s`,
 			info.Method, info.ReleaseURL)
 	}
-	if err := s.downloadNow(info.DownloadURL); err != nil {
+	if err := s.downloadNow(info.DownloadURL, upgradedata.RecordSourceCLI); err != nil {
 		return info, false, err
 	}
 	// 强制语义下无论版本比较结果如何都算「已就绪」，HasUpdate 置位让
@@ -76,7 +77,8 @@ func (s *Service) shouldDownload(info upgradedata.Info) bool {
 
 // downloadNow 同步执行一次下载并把进度收敛到终态。
 // 下载失败时进度状态同步置为 error，与面板下载路径的语义一致。
-func (s *Service) downloadNow(url string) error {
+// 成功后记录下载升级包（source 作为升级记录的触发来源）。
+func (s *Service) downloadNow(url, source string) error {
 	if err := s.ensureDownloadable(url); err != nil {
 		return err
 	}
@@ -91,7 +93,17 @@ func (s *Service) downloadNow(url string) error {
 	}
 	s.mu.Lock()
 	s.pendingPath = result.Path
+	s.pendingVersion = result.Version
+	s.pendingSource = source
 	s.mu.Unlock()
+	s.savePendingMeta(result.Version, source)
+	s.record(upgradedata.RecordParams{
+		Action:    upgradedata.RecordActionDownload,
+		Source:    source,
+		ToVersion: result.Version,
+		Success:   true,
+		Message:   downloadMessage(result.Size, result.ChecksumVerified),
+	})
 	s.setProgress(upgradedata.Progress{
 		Status:  statusDownloaded,
 		Message: downloadMessage(result.Size, result.ChecksumVerified),
@@ -115,8 +127,11 @@ func (s *Service) ClearPending() bool {
 	path := pendingFilePath()
 	s.mu.Lock()
 	s.pendingPath = ``
+	s.pendingVersion = ``
+	s.pendingSource = ``
 	s.progress = upgradedata.Progress{Status: statusIdle, Message: `已取消待生效的升级包`}
 	s.mu.Unlock()
+	clearPendingMeta()
 	if strings.Compare(path, ``) == 0 {
 		return false
 	}

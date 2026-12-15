@@ -46,6 +46,7 @@ func testTunnelMaster(t *testing.T, nodeUuid, apiKey string) (*httptest.Server, 
 		conn.ReadLoop()
 	}))
 	t.Cleanup(srv.Close)
+	t.Cleanup(reg.Shutdown)
 	return srv, reg
 }
 
@@ -90,6 +91,7 @@ func TestTunnelClientDialAndRetry(t *testing.T) {
 	})
 	svc.SetLocalEngine(engine)
 	svc.StartTunnel()
+	t.Cleanup(svc.StopTunnel)
 
 	// 1) 出站拨号：模拟主节点收到连接并登记
 	conn := waitTunnelConn(t, reg, nodeUuid, 5*time.Second)
@@ -166,6 +168,7 @@ func TestTunnelClientWSBridge(t *testing.T) {
 		t.Fatalf("保存主节点地址失败: %v", err)
 	}
 	svc.StartTunnel()
+	t.Cleanup(svc.StopTunnel)
 	masterSide := waitTunnelConn(t, reg, nodeUuid, 8*time.Second)
 
 	// 主节点侧浏览器面：把 Upgrade 交给 ServeUpgrade（与网关行为一致）

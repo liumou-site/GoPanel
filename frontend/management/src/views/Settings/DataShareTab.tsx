@@ -20,6 +20,7 @@ import {
 } from "antd";
 import {
   CloudUploadOutlined,
+  LinkOutlined,
   SaveOutlined,
   SendOutlined,
 } from "@ant-design/icons";
@@ -119,19 +120,12 @@ export default function DataShareTab() {
         <Form.Item
           label="统计端地址"
           name="remote_url"
-          tooltip="默认官方统计端 https://statistics.gopanel.liumou.site；自建统计端时改成自己的地址，留空回退官方地址"
-          rules={[
-            { max: 200, message: "地址过长（最多 200 字符）" },
-            {
-              pattern: /^(https?:\/\/[^\s]+)?$/i,
-              message: "地址需以 http:// 或 https:// 开头",
-            },
-          ]}
+          tooltip="只读展示（只报版本、通道、系统架构与已安装应用清单，不做任何交互）；如需自建统计端，通过配置文件 [statistics] remote_url 或环境变量 GOPANEL_STATISTICS_REMOTE_URL 指定"
         >
           <Input
             prefix={<CloudUploadOutlined />}
             placeholder="https://statistics.gopanel.liumou.site"
-            allowClear
+            disabled
           />
         </Form.Item>
         <Form.Item wrapperCol={{ offset: 4, span: 14 }}>
@@ -151,6 +145,15 @@ export default function DataShareTab() {
               onClick={reportNow}
             >
               立即上报
+            </Button>
+            <Button
+              icon={<LinkOutlined />}
+              href={status?.remote_url || undefined}
+              target="_blank"
+              rel="noreferrer"
+              disabled={!status?.remote_url}
+            >
+              打开统计端
             </Button>
           </Space>
         </Form.Item>

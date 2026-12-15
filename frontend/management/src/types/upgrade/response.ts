@@ -193,3 +193,57 @@ export interface RollbackStatus {
   /** 备份时间（Unix 秒） */
   backup_mod_time: number;
 }
+
+/** 闲时自动更新设置（GET/POST /upgrade/auto） */
+export interface UpgradeAutoSettings {
+  /** 是否启用：检测窗口内发现新版本时自动下载升级包并替换重启 */
+  enabled: boolean;
+  /** 检测窗口起点（HH:MM，本地时区） */
+  window_start: string;
+  /** 检测窗口终点（HH:MM，本地时区；早于起点表示跨午夜窗口） */
+  window_end: string;
+  /** 最近一次修改时间（Unix 秒） */
+  updated_at: number;
+}
+
+/** 升级记录动作 */
+export type UpgradeRecordAction =
+  "download" | "apply" | "rollback" | "watch_rollback";
+
+/** 升级记录来源 */
+export type UpgradeRecordSource =
+  "manual" | "auto" | "cli" | "node" | "watchdog";
+
+/** 一条升级记录 */
+export interface UpgradeRecord {
+  /** 自增主键 */
+  id: number;
+  /** 发生时间（Unix 秒） */
+  created: number;
+  /** 触发时的更新通道（stable / dev） */
+  channel: string;
+  /** 动作：download 下载升级包 / apply 应用升级 / rollback 回滚 / watch_rollback 看门狗自动回滚 */
+  action: UpgradeRecordAction | string;
+  /** 来源：manual 手动 / auto 闲时自动 / cli 命令行 / node 子节点 / watchdog 看门狗 */
+  source: UpgradeRecordSource | string;
+  /** 触发时的运行版本（未知为空） */
+  from_version: string;
+  /** 目标版本（上传与回滚可能未知为空） */
+  to_version: string;
+  /** 是否成功 */
+  success: boolean;
+  /** 结果说明 */
+  message: string;
+}
+
+/** 升级记录分页结果（GET /upgrade/records） */
+export interface UpgradeRecordListResult {
+  /** 当前页记录 */
+  list: UpgradeRecord[];
+  /** 符合条件的总记录数 */
+  total: number;
+  /** 当前页码 */
+  page: number;
+  /** 每页条数 */
+  size: number;
+}

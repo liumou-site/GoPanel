@@ -1,6 +1,7 @@
 /** Docker 详情抽屉公用小工具（状态配色 / 时间与字节格式化 / 字符串列表 / 内嵌小表） */
 import { Empty, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
+import type { ReactNode } from "react";
 import { formatDateTime } from "@/utils/format";
 
 const { Text } = Typography;
@@ -86,6 +87,8 @@ export function DetailTable<T extends object>(props: {
   showTitle?: boolean;
   className?: string;
   loading?: boolean;
+  /** 标题右侧的快捷操作（如从当前清单生成绑定组） */
+  extra?: ReactNode;
 }) {
   const {
     title,
@@ -96,14 +99,31 @@ export function DetailTable<T extends object>(props: {
     showTitle = true,
     className,
     loading,
+    extra,
   } = props;
   return (
     <div className={className}>
-      {showTitle && (
-        <h4>
-          {title}（{rows.length}）
-        </h4>
-      )}
+      {showTitle &&
+        (extra ? (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              marginBottom: 8,
+            }}
+          >
+            <h4 style={{ margin: 0 }}>
+              {title}（{rows.length}）
+            </h4>
+            {extra}
+          </div>
+        ) : (
+          <h4>
+            {title}（{rows.length}）
+          </h4>
+        ))}
       <Table<T>
         rowKey={rowKey}
         size="small"

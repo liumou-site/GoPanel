@@ -152,15 +152,26 @@ func handleUnpause(w http.ResponseWriter, name string) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func handleRename(w http.ResponseWriter, r *http.Request, name string) {
+// renameTarget 解析重命名目标名。Docker Engine API 把新名称放在查询参数
+// name 中（Moby 客户端即如此发送），JSON body 仅作为旧调用方式的兼容回退。
+func renameTarget(r *http.Request) string {
+	if v := strings.TrimSpace(r.URL.Query().Get(`name`)); strings.Compare(v, ``) != 0 {
+		return v
+	}
+	if r.Body == nil {
+		return ``
+	}
 	var body struct {
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeDockerError(w, http.StatusBadRequest, `新容器名不能为空`)
-		return
+		return ``
 	}
-	newName := strings.TrimSpace(body.Name)
+	return strings.TrimSpace(body.Name)
+}
+
+func handleRename(w http.ResponseWriter, r *http.Request, name string) {
+	newName := renameTarget(r)
 	if strings.Compare(newName, ``) == 0 {
 		writeDockerError(w, http.StatusBadRequest, `新容器名不能为空`)
 		return

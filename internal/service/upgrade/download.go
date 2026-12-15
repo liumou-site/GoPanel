@@ -72,7 +72,17 @@ func (s *Service) DownloadLatest(url string) error {
 		}
 		s.mu.Lock()
 		s.pendingPath = result.Path
+		s.pendingVersion = result.Version
+		s.pendingSource = upgradedata.RecordSourceManual
 		s.mu.Unlock()
+		s.savePendingMeta(result.Version, upgradedata.RecordSourceManual)
+		s.record(upgradedata.RecordParams{
+			Action:    upgradedata.RecordActionDownload,
+			Source:    upgradedata.RecordSourceManual,
+			ToVersion: result.Version,
+			Success:   true,
+			Message:   downloadMessage(result.Size, result.ChecksumVerified),
+		})
 		logger.UpgradeInfo(`升级包已就绪`,
 			zap.String(`version`, result.Version),
 			zap.String(`path`, result.Path),

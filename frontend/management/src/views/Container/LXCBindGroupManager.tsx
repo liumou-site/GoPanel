@@ -18,8 +18,7 @@ import {
   type LXCBindGroupDraft,
 } from "./LXCBindGroupForm";
 import { LXCBindGroupTable } from "./LXCBindGroupTable";
-
-const ABS_PATH = /^\//;
+import { validateLXCBindGroupDraft } from "./lxc_bind_group_validate";
 
 /** 绑定组管理器；formMode=modal 时新建/编辑在弹窗中完成，inline 仅用于已处于弹窗的场景。 */
 export function LXCBindGroupManager({
@@ -71,35 +70,9 @@ export function LXCBindGroupManager({
     void load();
   }, []);
 
-  const validate = (value: LXCBindGroupDraft) => {
-    if (!value.name.trim()) return "请填写绑定组名称";
-    if (value.binds.length === 0) return "至少添加一条目录绑定";
-    for (const bind of value.binds) {
-      const source = bind.source.trim();
-      const target = bind.target.trim();
-      if (!ABS_PATH.test(source) || !ABS_PATH.test(target)) {
-        return "宿主机目录与容器内路径都必须是绝对路径";
-      }
-      if (source.includes("..") || target.includes("..")) {
-        return "路径不能包含 ..";
-      }
-    }
-    const sources = new Set<string>();
-    const targets = new Set<string>();
-    for (const bind of value.binds) {
-      const source = bind.source.trim();
-      const target = bind.target.trim();
-      if (sources.has(source)) return `宿主机目录 ${source} 重复`;
-      if (targets.has(target)) return `容器内路径 ${target} 重复`;
-      sources.add(source);
-      targets.add(target);
-    }
-    return "";
-  };
-
   const save = async () => {
     if (!draft) return;
-    const error = validate(draft);
+    const error = validateLXCBindGroupDraft(draft);
     if (error) {
       message.warning(error);
       return;

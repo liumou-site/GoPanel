@@ -12,10 +12,12 @@ import { request } from "@/api/client";
 import type {
   AboutInfo,
   RollbackStatus,
+  UpgradeAutoSettings,
   UpgradeChannelResult,
   UpgradeInfo,
   UpgradePreview,
   UpgradeProgressResult,
+  UpgradeRecordListResult,
 } from "@/types/upgrade/response";
 
 export function checkUpgrade() {
@@ -46,6 +48,53 @@ export function getUpgradeChannel() {
   return request<UpgradeChannelResult>({
     url: "/upgrade/channel",
     method: "GET",
+  });
+}
+
+/** 查询闲时自动更新设置（启用开关 + 检测时间窗；更新通道复用全局通道设置） */
+export function getUpgradeAutoSettings() {
+  return request<UpgradeAutoSettings>({
+    url: "/upgrade/auto",
+    method: "GET",
+  });
+}
+
+/**
+ * 保存闲时自动更新设置（保存后后端立即按新配置执行一轮检测）。
+ *
+ * 窗口为 HH:MM 字符串，终点早于起点表示跨午夜窗口；
+ * 非法格式由后端归一化回退默认窗口（00:00-06:00）。
+ */
+export function saveUpgradeAutoSettings(params: {
+  enabled: boolean;
+  window_start: string;
+  window_end: string;
+}) {
+  return request<UpgradeAutoSettings>({
+    url: "/upgrade/auto",
+    method: "POST",
+    data: params,
+  });
+}
+
+/** 升级记录分页查询参数（过滤项留空表示不过滤） */
+export interface UpgradeRecordQuery {
+  page?: number;
+  size?: number;
+  /** 更新通道 stable / dev */
+  channel?: string;
+  /** 动作 download / apply / rollback / watch_rollback */
+  action?: string;
+  /** 来源 manual / auto / cli / node / watchdog */
+  source?: string;
+}
+
+/** 升级记录分页列表（GET /upgrade/records，按时间倒序） */
+export function getUpgradeRecords(params: UpgradeRecordQuery = {}) {
+  return request<UpgradeRecordListResult>({
+    url: "/upgrade/records",
+    method: "GET",
+    params,
   });
 }
 

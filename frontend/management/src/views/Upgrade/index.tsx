@@ -16,6 +16,8 @@ import UpgradeModal from "@/views/Dashboard/UpgradeModal";
 import { useUpgrade } from "@/hooks/useUpgrade";
 import UpgradeCheckPanel from "./UpgradeCheckPanel";
 import UpgradeUploadPanel from "./UpgradeUploadPanel";
+import UpgradeAutoPanel from "./UpgradeAutoPanel";
+import UpgradeRecordPanel from "./UpgradeRecordPanel";
 import RollbackPanel from "./RollbackPanel";
 import "./upgrade.css";
 
@@ -50,7 +52,13 @@ export default function ManagerUpgrade() {
           </div>
         </Card>
         <Card>
+          <UpgradeAutoPanel />
+        </Card>
+        <Card>
           <RollbackPanel />
+        </Card>
+        <Card>
+          <UpgradeRecordPanel />
         </Card>
       </Space>
       <UpgradeModal

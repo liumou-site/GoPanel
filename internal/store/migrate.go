@@ -23,6 +23,7 @@ import (
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 	virusdata "cnb.cool/liumou178/GoPanel/internal/model/virus"
 	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
@@ -131,6 +132,8 @@ func migrateModels() []tabler {
 		&statdata.Installation{},
 		&statdata.AppInstall{},
 		&statdata.Notice{},
+		// 升级记录：下载 / 应用 / 回滚 / 看门狗自动回滚的审计留痕（升级页分页展示）
+		&upgradedata.UpgradeRecord{},
 		// nging 框架表（登录/权限/设置/任务）
 		&ngingdata.User{},
 		&ngingdata.LoginLog{},

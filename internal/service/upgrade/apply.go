@@ -20,6 +20,7 @@ import (
 	"os"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	datashare "cnb.cool/liumou178/GoPanel/internal/service/datashare"
 
 	"go.uber.org/zap"
 )
@@ -43,6 +44,14 @@ func ApplyPendingAndRestart() bool {
 	if !applied {
 		return false
 	}
+	// 升级完成即上报一次（升级次数当天可见）：启动应用升级包与面板内重启
+	// 是两条等价的升级路径，都必须在 exec 前同步上报（见 boot.go 说明）。
+	datashare.ReportUpgrade()
+	// exec 新映像前派生升级看门狗（systemctl restart 触发的启动升级同样受保护，
+	// 见 watchdog.go）
+	SpawnUpgradeWatchdog()
+	// 升级记录：待替换包已被落盘替换，本次重启后生效
+	UpgradeSvc.recordApply()
 	if err := execBinary(target); err != nil {
 		// exec 失败（如新程序无法执行）：不中断启动，旧版本进程继续服务
 		logger.UpgradeError(`升级包已替换但重新加载程序失败，本次仍运行旧版本（下次重启生效）`, zap.Error(err))
