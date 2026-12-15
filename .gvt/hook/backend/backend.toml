@@ -326,7 +326,7 @@ enabled = true
 # The two lines below are the values in effect; unset is equivalent to what they say
 # (unset percent = the default 80%, i.e. 80% of available memory).
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
-mem_cap = true
+mem_cap = false
 mem_cap_percent = 80
 # 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
 # - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
@@ -338,12 +338,17 @@ mem_cap_percent = 80
 # - A skipped check is not a pass and does not block, but is named at the end.
 min_available_memory_gb = 8
 # 资源收敛（2026-12-15）：GVT 的 23 项检查会同时开跑，`go test` 默认按
-# GOMAXPROCS 并发编译/链接测试二进制；构建容器内存被 cgroup 限住时，现场表现为
+# GOMAXPROCS 并发编译/链接测试二进制；并行检查压低可用内存时，现场表现为
 # `fork: cannot allocate memory`（gvt-backend 退出码 254）。
 # 固定 2 路包级并发 + 2 路测试内并发，并关掉与独立 go_vet 项重复的 vet；
 # `-timeout` 让真正卡住的测试以超时报错，而不是把整只容器的内存耗光。
 command = "go"
 args = ["test", "./...", "-count=1", "-p", "2", "-parallel", "2", "-vet=off", "-timeout=10m"]
+# GVT 默认按「当前可用内存 × 80%」给 go test 的每个子进程设 RLIMIT_AS。
+# go test 要为 238 个包编译/链接测试二进制，峰值虚拟地址空间会超过这个按
+# 瞬时可用内存算出的上限；2026-12-15 的 CI 现场在 tlscert 之后表现为
+# `fork: cannot allocate memory` / `xmalloc: cannot allocate memory`。
+# 宿主机 255 GiB，包级并发已由 -p 2 控住，这里关闭单项封顶，避免误伤链接器。
 
 [go_unparam]
 # 未使用参数检查 / Go unparam
