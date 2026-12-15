@@ -337,6 +337,13 @@ mem_cap_percent = 80
 # - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
 # - A skipped check is not a pass and does not block, but is named at the end.
 min_available_memory_gb = 8
+# 资源收敛（2026-12-15）：GVT 的 23 项检查会同时开跑，`go test` 默认按
+# GOMAXPROCS 并发编译/链接测试二进制；构建容器内存被 cgroup 限住时，现场表现为
+# `fork: cannot allocate memory`（gvt-backend 退出码 254）。
+# 固定 2 路包级并发 + 2 路测试内并发，并关掉与独立 go_vet 项重复的 vet；
+# `-timeout` 让真正卡住的测试以超时报错，而不是把整只容器的内存耗光。
+command = "go"
+args = ["test", "./...", "-count=1", "-p", "2", "-parallel", "2", "-vet=off", "-timeout=10m"]
 
 [go_unparam]
 # 未使用参数检查 / Go unparam
