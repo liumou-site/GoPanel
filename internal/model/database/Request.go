@@ -13,6 +13,12 @@ type DatabaseCreate struct {
 	Version string `json:"version"`
 	// Address 地址（远程 IP/域名，local 时填容器名）
 	Address string `json:"address"`
+	// Engine 容器所属引擎（local 来源；不填时后端按容器名自动探测）
+	Engine string `json:"engine"`
+	// EngineOwner 容器引擎所属宿主用户
+	EngineOwner string `json:"engine_owner"`
+	// EngineEndpoint 容器引擎端点（local 来源；用于同名容器精确路由，后端会校验）
+	EngineEndpoint string `json:"engine_endpoint"`
 	// Port 端口
 	Port uint `json:"port"`
 	// InitialDB 初始库（PG 默认 postgres，MongoDB 默认 admin；Redis/Valkey 无需填写）
@@ -49,6 +55,12 @@ type DatabaseUpdate struct {
 	Version string `json:"version"`
 	// Address 地址
 	Address string `json:"address"`
+	// Engine 容器所属引擎（local 来源；不填时按容器名重新探测）
+	Engine string `json:"engine"`
+	// EngineOwner 容器引擎所属宿主用户
+	EngineOwner string `json:"engine_owner"`
+	// EngineEndpoint 容器引擎端点（local 来源；用于同名容器精确路由）
+	EngineEndpoint string `json:"engine_endpoint"`
 	// Port 端口
 	Port uint `json:"port"`
 	// InitialDB 初始库

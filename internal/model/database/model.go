@@ -83,27 +83,30 @@ func NormalizeType(v string) string {
 
 // Database 数据库实例（连接配置）。
 type Database struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                             // 主键ID
-	Uuid        string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`              // 全局标识（UUIDv7）
-	Name        string `gorm:"column:name;size:100;uniqueIndex" json:"name" xml:"name"`             // 实例名称（唯一）
-	Type        string `gorm:"column:type;size:30" json:"type" xml:"type"`                          // 数据库类型（mysql/mariadb/postgresql/redis/valkey/mongodb）
-	From        string `gorm:"column:from;size:10" json:"from" xml:"from"`                          // 来源（local=本机容器 host=宿主机安装 remote=远程）
-	Version     string `gorm:"column:version;size:30" json:"version" xml:"version"`                 // 版本（远程连接时展示用，可为空）
-	Address     string `gorm:"column:address;size:255" json:"address" xml:"address"`                // 地址（远程 IP/域名，或 local 时容器名；host 通常为 127.0.0.1，免密 MariaDB/MySQL 纳管时会自动改为本机 unix socket 路径；以 / 开头按 unix socket 连接）
-	Port        uint   `gorm:"column:port" json:"port" xml:"port"`                                  // 端口
-	InitialDB   string `gorm:"column:initial_db;size:100" json:"initial_db" xml:"initial_db"`       // 初始库（PG 的 postgres / MongoDB 的 admin）
-	Username    string `gorm:"column:username;size:100" json:"username" xml:"username"`             // 管理账号
-	Password    string `gorm:"column:password;size:1024" json:"-" xml:"-"`                          // 管理密码（密文）
-	ServiceUnit string `gorm:"column:service_unit;size:100" json:"service_unit" xml:"service_unit"` // 绑定的宿主机 systemd unit（host 来源；如 mariadb.service）
-	SSL         bool   `gorm:"column:ssl" json:"ssl" xml:"ssl"`                                     // 是否启用 TLS
-	RootCert    string `gorm:"column:root_cert;type:text" json:"-" xml:"-"`                         // CA 证书 PEM（密文）
-	ClientKey   string `gorm:"column:client_key;type:text" json:"-" xml:"-"`                        // 客户端私钥 PEM（密文）
-	ClientCert  string `gorm:"column:client_cert;type:text" json:"-" xml:"-"`                       // 客户端证书 PEM（密文）
-	SkipVerify  bool   `gorm:"column:skip_verify" json:"skip_verify" xml:"skip_verify"`             // 跳过证书校验
-	Timeout     uint   `gorm:"column:timeout;default:30" json:"timeout" xml:"timeout"`              // 连接超时（秒）
-	Description string `gorm:"column:description;size:500" json:"description" xml:"description"`    // 描述
-	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                         // 创建时间（Unix 秒）
-	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                         // 更新时间（Unix 秒）
+	Id             uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                             // 主键ID
+	Uuid           string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`              // 全局标识（UUIDv7）
+	Name           string `gorm:"column:name;size:100;uniqueIndex" json:"name" xml:"name"`             // 实例名称（唯一）
+	Type           string `gorm:"column:type;size:30" json:"type" xml:"type"`                          // 数据库类型（mysql/mariadb/postgresql/redis/valkey/mongodb）
+	From           string `gorm:"column:from;size:10" json:"from" xml:"from"`                          // 来源（local=本机容器 host=宿主机安装 remote=远程）
+	Version        string `gorm:"column:version;size:30" json:"version" xml:"version"`                 // 版本（远程连接时展示用，可为空）
+	Address        string `gorm:"column:address;size:255" json:"address" xml:"address"`                // 地址（远程 IP/域名，或 local 时容器名；host 通常为 127.0.0.1，免密 MariaDB/MySQL 纳管时会自动改为本机 unix socket 路径；以 / 开头按 unix socket 连接）
+	Engine         string `gorm:"column:engine;size:20" json:"engine" xml:"engine"`                    // 容器所属引擎（local 来源；docker/kiri/podman/nerdctl/lxc）
+	EngineOwner    string `gorm:"column:engine_owner;size:64" json:"engine_owner" xml:"engine_owner"`  // 容器引擎所属宿主用户
+	EngineEndpoint string `gorm:"column:engine_endpoint;size:255" json:"-" xml:"-"`                    // 容器引擎端点（local 来源；仅内部路由，不对外返回）
+	Port           uint   `gorm:"column:port" json:"port" xml:"port"`                                  // 端口
+	InitialDB      string `gorm:"column:initial_db;size:100" json:"initial_db" xml:"initial_db"`       // 初始库（PG 的 postgres / MongoDB 的 admin）
+	Username       string `gorm:"column:username;size:100" json:"username" xml:"username"`             // 管理账号
+	Password       string `gorm:"column:password;size:1024" json:"-" xml:"-"`                          // 管理密码（密文）
+	ServiceUnit    string `gorm:"column:service_unit;size:100" json:"service_unit" xml:"service_unit"` // 绑定的宿主机 systemd unit（host 来源；如 mariadb.service）
+	SSL            bool   `gorm:"column:ssl" json:"ssl" xml:"ssl"`                                     // 是否启用 TLS
+	RootCert       string `gorm:"column:root_cert;type:text" json:"-" xml:"-"`                         // CA 证书 PEM（密文）
+	ClientKey      string `gorm:"column:client_key;type:text" json:"-" xml:"-"`                        // 客户端私钥 PEM（密文）
+	ClientCert     string `gorm:"column:client_cert;type:text" json:"-" xml:"-"`                       // 客户端证书 PEM（密文）
+	SkipVerify     bool   `gorm:"column:skip_verify" json:"skip_verify" xml:"skip_verify"`             // 跳过证书校验
+	Timeout        uint   `gorm:"column:timeout;default:30" json:"timeout" xml:"timeout"`              // 连接超时（秒）
+	Description    string `gorm:"column:description;size:500" json:"description" xml:"description"`    // 描述
+	Created        uint   `gorm:"column:created" json:"created" xml:"created"`                         // 创建时间（Unix 秒）
+	Updated        uint   `gorm:"column:updated" json:"updated" xml:"updated"`                         // 更新时间（Unix 秒）
 }
 
 // TableName 表名
@@ -116,6 +119,14 @@ func (m *Database) ApplyDefaults() {
 	m.Type = strings.ToLower(strings.TrimSpace(m.Type))
 	m.From = strings.ToLower(strings.TrimSpace(m.From))
 	m.ServiceUnit = strings.TrimSpace(m.ServiceUnit)
+	m.Engine = strings.ToLower(strings.TrimSpace(m.Engine))
+	m.EngineOwner = strings.TrimSpace(m.EngineOwner)
+	m.EngineEndpoint = strings.TrimSpace(m.EngineEndpoint)
+	if !strings.EqualFold(m.From, FromLocal) {
+		// 引擎信息只对本机容器实例有意义；来源改成远程/宿主机后必须清空，
+		// 避免旧端点残留导致后续误路由。
+		m.Engine, m.EngineOwner, m.EngineEndpoint = ``, ``, ``
+	}
 	switch m.From {
 	case FromHost:
 		// 宿主机安装：默认经本机回环地址连接；若该地址 TCP 免密失败，

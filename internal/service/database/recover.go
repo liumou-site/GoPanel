@@ -71,7 +71,7 @@ func (b *BackupService) recoverMysql(item *database.Database, dbName, file strin
 			return err
 		}
 		defer func() { _ = stdin.Close() }()
-		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address,
+		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address, Endpoint: item.EngineEndpoint,
 			Cmd: []string{`mysql`, `-uroot`, target}, Env: []string{`MYSQL_PWD=` + pass}, Stdin: stdin})
 		if err != nil {
 			return err
@@ -117,7 +117,7 @@ func (b *BackupService) recoverPg(item *database.Database, dbName, file string) 
 			return err
 		}
 		defer func() { _ = stdin.Close() }()
-		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address,
+		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address, Endpoint: item.EngineEndpoint,
 			Cmd: []string{`psql`, `-U`, `postgres`, `-d`, target}, Env: []string{`PGPASSWORD=` + pass}, Stdin: stdin})
 		if err != nil {
 			return err
@@ -151,7 +151,7 @@ func (b *BackupService) recoverRedis(item *database.Database, file string) error
 		return err
 	}
 	rdbPath := filepath.Join(conf[`dir`], conf[`dbfilename`])
-	if err := copyToContainer(item.Address, rdbPath, data); err != nil {
+	if err := copyToContainer(item.Address, item.EngineEndpoint, rdbPath, data); err != nil {
 		return err
 	}
 	return fmt.Errorf(`RDB 已写入 %s，请在容器内执行重启（如 redis-server 重载）后生效`, rdbPath)
@@ -175,17 +175,17 @@ func (b *BackupService) recoverMongo(item *database.Database, dbName, file strin
 	if strings.Compare(item.From, database.FromLocal) == 0 {
 		// 配置文件随 tar 复制进容器（0600），用完即删
 		const cfgPath = `/tmp/gopanel_mongo_cfg.json`
-		if err := copyToContainer(item.Address, cfgPath, mongoConfigData(item.Username, pass, host, item.Port)); err != nil {
+		if err := copyToContainer(item.Address, item.EngineEndpoint, cfgPath, mongoConfigData(item.Username, pass, host, item.Port)); err != nil {
 			return err
 		}
-		defer removeInContainer(item.Address, cfgPath)
+		defer removeInContainer(item.Address, item.EngineEndpoint, cfgPath)
 		args = append(args, `--config`, cfgPath)
 		stdin, err := openGzipFile(file)
 		if err != nil {
 			return err
 		}
 		defer func() { _ = stdin.Close() }()
-		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address, Cmd: args, Stdin: stdin})
+		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address, Endpoint: item.EngineEndpoint, Cmd: args, Stdin: stdin})
 		if err != nil {
 			return err
 		}

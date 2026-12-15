@@ -20,7 +20,7 @@ func redisExecFrom(item *database.Database) (*redisExec, error) {
 		timeout = 30
 	}
 	if strings.EqualFold(item.From, database.FromLocal) {
-		return &redisExec{container: item.Address, password: pass, timeout: timeout}, nil
+		return &redisExec{container: item.Address, endpoint: item.EngineEndpoint, password: pass, timeout: timeout}, nil
 	}
 	cli, err := (DBInfo{
 		Type: item.Type, Address: item.Address, Port: item.Port,

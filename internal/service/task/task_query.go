@@ -107,5 +107,18 @@ func (s *Service) RunningCount() (int64, error) {
 
 // MarkRunningFailed 启动恢复：遗留的运行中任务置为失败
 func (s *Service) MarkRunningFailed(reason string) (int64, error) {
-	return taskRepo().MarkRunningFailed(reason)
+	taskPersistMu.Lock()
+	defer taskPersistMu.Unlock()
+	count, err := taskRepo().MarkRunningFailed(reason)
+	if err != nil {
+		return count, err
+	}
+	// 运行器可能还没退出（测试 / 极端时序）：给它打上恢复标记，后续
+	// persist / finish 不得再把 failed 覆盖回 running / success。
+	s.mu.Lock()
+	for id := range s.cancels {
+		s.recovered[id] = reason
+	}
+	s.mu.Unlock()
+	return count, nil
 }

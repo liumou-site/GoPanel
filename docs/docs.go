@@ -23891,6 +23891,18 @@ const docTemplate = `{
                     "description": "Description 描述",
                     "type": "string"
                 },
+                "engine": {
+                    "description": "Engine 容器所属引擎（local 来源；不填时后端按容器名自动探测）",
+                    "type": "string"
+                },
+                "engine_endpoint": {
+                    "description": "EngineEndpoint 容器引擎端点（local 来源；用于同名容器精确路由，后端会校验）",
+                    "type": "string"
+                },
+                "engine_owner": {
+                    "description": "EngineOwner 容器引擎所属宿主用户",
+                    "type": "string"
+                },
                 "from": {
                     "description": "From 来源（local=本机容器 remote=远程）",
                     "type": "string"
@@ -23962,6 +23974,18 @@ const docTemplate = `{
                 },
                 "description": {
                     "description": "Description 描述",
+                    "type": "string"
+                },
+                "engine": {
+                    "description": "Engine 容器所属引擎（local 来源；不填时按容器名重新探测）",
+                    "type": "string"
+                },
+                "engine_endpoint": {
+                    "description": "EngineEndpoint 容器引擎端点（local 来源；用于同名容器精确路由）",
+                    "type": "string"
+                },
+                "engine_owner": {
+                    "description": "EngineOwner 容器引擎所属宿主用户",
                     "type": "string"
                 },
                 "initial_db": {

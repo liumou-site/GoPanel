@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 )
@@ -46,9 +47,11 @@ func (s *Service) Create(req *database.DatabaseCreate) (*database.DatabaseView, 
 	// 不能按 TCP 连接测试 → 校验容器存在且运行中；
 	// 其余来源按给出的连接信息做真实连接测试
 	if strings.Compare(req.From, database.FromLocal) == 0 {
-		if err := verifyLocalContainer(req.Address); err != nil {
-			return nil, err
+		target, verr := verifyLocalContainer(req.Address, req.EngineEndpoint)
+		if verr != nil {
+			return nil, verr
 		}
+		applyEngineTarget(req, target)
 	} else if err := s.Check(&database.DBCheck{
 		Type: req.Type, Address: req.Address, Port: req.Port, InitialDB: req.InitialDB,
 		Username: req.Username, Password: req.Password, SSL: req.SSL,
@@ -67,6 +70,13 @@ func (s *Service) Create(req *database.DatabaseCreate) (*database.DatabaseView, 
 	return toDatabaseView(item), nil
 }
 
+// applyEngineTarget 用真实解析结果覆盖表单里的引擎字段（不信任前端传值）。
+func applyEngineTarget(req *database.DatabaseCreate, target containersvc.RuntimeTarget) {
+	req.Engine = target.Kind
+	req.EngineOwner = target.Owner
+	req.EngineEndpoint = target.Endpoint
+}
+
 // CreateDirect 创建实例（跳过容器存在性 / 连接测试直接落库）：
 // 商店安装的数据库应用在容器仍在初始化等场景下连接测试不通过时兜底登记，
 // 避免自动纳管静默丢失；其余校验与加密逻辑与 Create 一致。
@@ -74,6 +84,13 @@ func (s *Service) CreateDirect(req *database.DatabaseCreate) (*database.Database
 	req.Name = strings.TrimSpace(req.Name)
 	if err := validateCreate(req); err != nil {
 		return nil, err
+	}
+	// 直写场景（商店安装容器仍在初始化）不因探测失败阻断登记；能解析到
+	// 归属引擎时补全标签，解析不到留空，后续编辑/监控会再自动识别。
+	if strings.Compare(req.From, database.FromLocal) == 0 && strings.Compare(req.EngineEndpoint, ``) == 0 {
+		if target, terr := containersvc.ResolveContainerTarget(req.Address); terr == nil {
+			applyEngineTarget(req, target)
+		}
 	}
 	item, err := s.buildItem(req)
 	if err != nil {
@@ -91,6 +108,7 @@ func (s *Service) buildItem(req *database.DatabaseCreate) (*database.Database, e
 		Name: req.Name, Type: req.Type, From: req.From, Version: req.Version,
 		Address: req.Address, Port: req.Port, InitialDB: req.InitialDB,
 		Username: req.Username, SSL: req.SSL, ServiceUnit: req.ServiceUnit,
+		Engine: req.Engine, EngineOwner: req.EngineOwner, EngineEndpoint: req.EngineEndpoint,
 		RootCert: req.RootCert, ClientKey: req.ClientKey, ClientCert: req.ClientCert,
 		SkipVerify: req.SkipVerify, Timeout: req.Timeout, Description: req.Description,
 	}
@@ -112,6 +130,7 @@ func (s *Service) Update(req *database.DatabaseUpdate) (*database.DatabaseView, 
 	if err != nil {
 		return nil, ErrNotFound
 	}
+	oldAddress := item.Address
 	if strings.Compare(req.Type, ``) != 0 {
 		item.Type = req.Type
 	}
@@ -157,21 +176,36 @@ func (s *Service) Update(req *database.DatabaseUpdate) (*database.DatabaseView, 
 	if strings.Compare(req.ClientCert, ``) != 0 {
 		item.ClientCert, _ = encryptValue(req.ClientCert)
 	}
-	// 连接校验（用最新凭据）
-	pass, err := decryptValue(item.Password)
-	if err != nil {
-		return nil, err
-	}
-	rootCert, _ := decryptValue(item.RootCert)
-	clientKey, _ := decryptValue(item.ClientKey)
-	clientCert, _ := decryptValue(item.ClientCert)
-	if err := s.ping(DBInfo{
-		Type: item.Type, Address: item.Address, Port: item.Port, InitialDB: item.InitialDB,
-		Username: item.Username, Password: pass, SSL: item.SSL,
-		RootCert: rootCert, ClientKey: clientKey, ClientCert: clientCert,
-		SkipVerify: item.SkipVerify, Timeout: item.Timeout,
-	}); err != nil {
-		return nil, err
+	// 连接校验（用最新凭据）：本机容器走归属引擎 inspect，不按 TCP 连接；
+	// 地址未变时沿用记录端点，避免同名容器跨引擎时解析歧义。
+	if strings.EqualFold(item.From, database.FromLocal) {
+		endpoint := req.EngineEndpoint
+		if strings.Compare(endpoint, ``) == 0 && strings.Compare(item.Address, oldAddress) == 0 {
+			endpoint = item.EngineEndpoint
+		}
+		target, verr := verifyLocalContainer(item.Address, endpoint)
+		if verr != nil {
+			return nil, verr
+		}
+		item.Engine = target.Kind
+		item.EngineOwner = target.Owner
+		item.EngineEndpoint = target.Endpoint
+	} else {
+		pass, perr := decryptValue(item.Password)
+		if perr != nil {
+			return nil, perr
+		}
+		rootCert, _ := decryptValue(item.RootCert)
+		clientKey, _ := decryptValue(item.ClientKey)
+		clientCert, _ := decryptValue(item.ClientCert)
+		if err := s.ping(DBInfo{
+			Type: item.Type, Address: item.Address, Port: item.Port, InitialDB: item.InitialDB,
+			Username: item.Username, Password: pass, SSL: item.SSL,
+			RootCert: rootCert, ClientKey: clientKey, ClientCert: clientCert,
+			SkipVerify: item.SkipVerify, Timeout: item.Timeout,
+		}); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.repo.Update(item); err != nil {
 		return nil, err

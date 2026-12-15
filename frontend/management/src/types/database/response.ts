@@ -23,6 +23,10 @@ export interface DatabaseView {
   version: string;
   /** 下行数据：连接地址 */
   address: string;
+  /** 下行数据：容器所属引擎（local 来源；docker/kiri/podman/nerdctl/lxc） */
+  engine?: string;
+  /** 下行数据：容器引擎所属宿主用户（local 来源） */
+  engine_owner?: string;
   /** 下行数据：连接端口 */
   port: number;
   /** 下行数据：初始数据库名 */
@@ -61,6 +65,8 @@ export interface DatabaseOption {
   name: string;
   /** 下行数据：连接地址 */
   address: string;
+  /** 下行数据：容器所属引擎（local 来源） */
+  engine?: string;
   /** 下行数据：连接端口 */
   port: number;
   /** 下行数据：版本 */
@@ -71,8 +77,16 @@ export interface DatabaseOption {
 
 /** 本机容器探测结果 */
 export interface ContainerInfo {
+  /** 下行数据：容器 ID（跨引擎同名时用于精确选择） */
+  container_id: string;
   /** 下行数据：容器名 */
   container_name: string;
+  /** 下行数据：容器所属引擎（docker/kiri/podman/nerdctl/lxc） */
+  engine: string;
+  /** 下行数据：容器引擎所属宿主用户 */
+  engine_owner: string;
+  /** 下行数据：容器引擎端点（内部路由用） */
+  engine_endpoint: string;
   /** 下行数据：镜像名 */
   image: string;
   /** 下行数据：映射端口 */
@@ -255,6 +269,10 @@ export interface DatabaseMonitor {
   type: DatabaseType;
   /** 下行数据：归一化类型（mysql / postgresql / redis / mongodb） */
   kind: "mysql" | "postgresql" | "redis" | "mongodb";
+  /** 下行数据：容器所属引擎（local 来源） */
+  engine?: string;
+  /** 下行数据：容器引擎所属宿主用户（local 来源） */
+  engine_owner?: string;
   /** 下行数据：连接目标（地址:端口，或容器名 / socket 路径） */
   target: string;
   /** 下行数据：版本（优先为实际采集值） */

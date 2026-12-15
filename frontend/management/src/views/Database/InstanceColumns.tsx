@@ -3,6 +3,7 @@ import { Button, Popconfirm, Space, Tag, Tooltip } from "antd";
 import { CodeOutlined, SyncOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import type { DatabaseView } from "@/types/database/response";
+import { engineColor, engineLabel } from "./engineLabel";
 
 const TYPE_LABEL: Record<string, string> = {
   mysql: "MySQL",
@@ -45,10 +46,21 @@ export function buildInstanceColumns(
     {
       title: "来源",
       dataIndex: "from",
-      width: 110,
-      render: (v: string) =>
+      width: 190,
+      render: (v: string, r: DatabaseView) =>
         v === "local" ? (
-          <Tag>本机容器</Tag>
+          <Space size={4} wrap>
+            <Tag>本机容器</Tag>
+            {r.engine ? (
+              <Tag color={engineColor(r.engine)}>
+                {engineLabel(r.engine, r.engine_owner)}
+              </Tag>
+            ) : (
+              <Tooltip title="历史实例未记录引擎，操作时按容器名自动解析；编辑保存后写入">
+                <Tag>自动</Tag>
+              </Tooltip>
+            )}
+          </Space>
         ) : v === "host" ? (
           <Tag color="purple">宿主机</Tag>
         ) : (

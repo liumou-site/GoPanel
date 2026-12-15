@@ -3,6 +3,7 @@ import { Badge, Card, Tag } from "antd";
 import dayjs from "dayjs";
 import type { DatabaseMonitor } from "@/types/database/response";
 import { TYPE_META, primaryMetrics } from "./monitorUtils";
+import { engineColor, engineLabel } from "./engineLabel";
 
 interface Props {
   row: DatabaseMonitor;
@@ -31,6 +32,11 @@ export function MonitorCard({ row, onDetail }: Props) {
           <Tag color={meta.color} className="db-monitor-type">
             {meta.label}
           </Tag>
+          {row.engine && (
+            <Tag color={engineColor(row.engine)}>
+              {engineLabel(row.engine, row.engine_owner)}
+            </Tag>
+          )}
         </div>
         <Badge
           status={row.online ? "processing" : "error"}

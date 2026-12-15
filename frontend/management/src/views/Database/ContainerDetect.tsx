@@ -13,10 +13,11 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { Button, Select, Space, Typography, message } from "antd";
+import { Button, Select, Space, Tag, Typography, message } from "antd";
 import type { FormInstance } from "antd";
 import { detectDatabaseContainers } from "@/api/database";
 import type { ContainerInfo, DatabaseType } from "@/types/database/response";
+import { engineColor, engineLabel } from "./engineLabel";
 
 /** 各类型容器内默认端口（容器未映射宿主机端口时回退） */
 const DEFAULT_PORTS: Record<DatabaseType, number> = {
@@ -27,6 +28,11 @@ const DEFAULT_PORTS: Record<DatabaseType, number> = {
   valkey: 6379,
   mongodb: 27017,
 };
+
+/** 下拉选项值：引擎端点 + 容器 ID，避免跨引擎同名容器互相覆盖 */
+function containerKey(c: ContainerInfo): string {
+  return `${c.engine_endpoint}|${c.container_id || c.container_name}`;
+}
 
 export default function ContainerDetect({
   form,
@@ -51,6 +57,9 @@ export default function ContainerDetect({
       const t = form.getFieldValue("type") as DatabaseType | undefined;
       const patch: Record<string, unknown> = {
         address: c.container_name,
+        engine: c.engine,
+        engine_owner: c.engine_owner,
+        engine_endpoint: c.engine_endpoint,
         port: c.port || (t ? DEFAULT_PORTS[t] : 0),
         version: c.image.split(":")[1] ?? c.image,
       };
@@ -106,8 +115,8 @@ export default function ContainerDetect({
     detect(true);
   }, [type, detect]);
 
-  const pick = (containerName: string) => {
-    const c = containers.find((x) => x.container_name === containerName);
+  const pick = (key: string) => {
+    const c = containers.find((x) => containerKey(x) === key);
     if (c) {
       apply(c);
     }
@@ -122,13 +131,18 @@ export default function ContainerDetect({
         <Select
           size="small"
           placeholder="多个容器，选择后自动填充连接信息与凭据"
-          style={{ width: 380 }}
+          style={{ width: 440 }}
           onChange={pick}
           options={containers.map((c) => ({
-            value: c.container_name,
-            label: `${c.container_name} (${c.image}, ${c.state})`,
+            value: containerKey(c),
+            label: `${c.container_name} (${engineLabel(c.engine, c.engine_owner) || "未知引擎"} · ${c.image}, ${c.state})`,
           }))}
         />
+      )}
+      {containers.length === 1 && (
+        <Tag color={engineColor(containers[0].engine)}>
+          {engineLabel(containers[0].engine, containers[0].engine_owner)}
+        </Tag>
       )}
       {containers.length === 0 && probed && !detecting && (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>

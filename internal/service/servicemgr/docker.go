@@ -85,14 +85,6 @@ func (s *Service) ContainerIsRemote(id string) bool {
 	return strings.Compare(endpoint, ``) != 0 && !strings.HasPrefix(endpoint, `unix://`)
 }
 
-// newDockerClientFor 按容器归属端点创建客户端；容器未登记时回退默认引擎。
-func (s *Service) newDockerClientFor(nameOrID string) (*client.Client, error) {
-	if endpoint := endpointForContainer(nameOrID); strings.Compare(endpoint, ``) != 0 {
-		return containersvc.NewClientAt(endpoint)
-	}
-	return s.newDockerClient()
-}
-
 // listAllContainers 列出全部容器（含已停止）；失败返回 nil（降级为原生探测）。
 //
 // 默认引擎未确定（本机多引擎并存且用户还没选择）时，容器列表按全部可连引擎

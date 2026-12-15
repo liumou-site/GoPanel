@@ -10,6 +10,7 @@ import { Badge, Drawer, Empty, Tag } from "antd";
 import dayjs from "dayjs";
 import type { DatabaseMonitor, MonitorGroup } from "@/types/database/response";
 import { TYPE_META } from "./monitorUtils";
+import { engineColor, engineLabel } from "./engineLabel";
 
 interface Props {
   /** 详情实例（null = 关闭） */
@@ -35,6 +36,11 @@ export function MonitorDetailModal({ row, onClose }: Props) {
           <Tag color={meta.color} className="db-monitor-type">
             {meta.label}
           </Tag>
+          {row.engine && (
+            <Tag color={engineColor(row.engine)}>
+              {engineLabel(row.engine, row.engine_owner)}
+            </Tag>
+          )}
           <Badge
             status={row.online ? "processing" : "error"}
             text={row.online ? "在线" : "离线"}

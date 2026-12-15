@@ -136,8 +136,11 @@ func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseV
 		create.From = database.FromLocal
 		create.Address = st.Container.Name
 		// 容器探测结果（含端口与从环境变量/启动参数/1Panel .env 解析的管理凭据）
-		probe := s.containerServiceProbe(dbType, st.Container.Name)
+		probe := s.containerServiceProbe(dbType, st.Container.ID, st.Container.Name)
 		if probe != nil {
+			create.Engine = probe.Engine
+			create.EngineOwner = probe.EngineOwner
+			create.EngineEndpoint = probe.EngineEndpoint
 			if create.Port == 0 {
 				create.Port = probe.Port
 			}
@@ -189,11 +192,16 @@ func (s *Service) InstanceServiceAction(uuid, action string) (*database.HostServ
 }
 
 // containerServiceProbe 探测指定数据库容器（含端口与解析出的管理凭据），
-// 匹配不到返回 nil。
-func (s *Service) containerServiceProbe(dbType, containerName string) *ContainerProbe {
+// 匹配不到返回 nil。优先按容器 ID 匹配，跨引擎同名时不会拿错容器。
+func (s *Service) containerServiceProbe(dbType, containerID, containerName string) *ContainerProbe {
 	probes, err := listDatabaseContainers(dbType)
 	if err != nil {
 		return nil
+	}
+	for i := range probes {
+		if strings.Compare(containerID, ``) != 0 && strings.Compare(probes[i].ContainerID, containerID) == 0 {
+			return &probes[i]
+		}
 	}
 	for i := range probes {
 		if strings.Compare(probes[i].ContainerName, containerName) == 0 {

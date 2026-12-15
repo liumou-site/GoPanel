@@ -16,6 +16,8 @@ type DatabaseView struct {
 	From        string `json:"from"`         // 来源（local=本机容器 host=宿主机安装 remote=远程）
 	Version     string `json:"version"`      // 版本
 	Address     string `json:"address"`      // 地址
+	Engine      string `json:"engine"`       // 容器所属引擎（local 来源）
+	EngineOwner string `json:"engine_owner"` // 容器引擎所属宿主用户（local 来源）
 	Port        uint   `json:"port"`         // 端口
 	InitialDB   string `json:"initial_db"`   // 初始库
 	Username    string `json:"username"`     // 管理账号
@@ -36,6 +38,7 @@ type DatabaseOption struct {
 	From     string `json:"from"`     // 来源
 	Name     string `json:"name"`     // 实例名称
 	Address  string `json:"address"`  // 地址
+	Engine   string `json:"engine"`   // 容器所属引擎（local 来源）
 	Port     uint   `json:"port"`     // 端口
 	Version  string `json:"version"`  // 版本
 	Username string `json:"username"` // 管理账号
@@ -203,10 +206,14 @@ type BackupFileView struct {
 
 // ContainerInfo 本机容器探测结果。
 type ContainerInfo struct {
-	ContainerName string `json:"container_name"` // 容器名
-	Image         string `json:"image"`          // 镜像名
-	Port          uint   `json:"port"`           // 对外端口
-	State         string `json:"state"`          // 运行状态
+	ContainerID    string `json:"container_id"`    // 容器 ID（跨引擎同名时用于精确选择）
+	ContainerName  string `json:"container_name"`  // 容器名
+	Engine         string `json:"engine"`          // 容器所属引擎（docker/kiri/podman/nerdctl/lxc）
+	EngineOwner    string `json:"engine_owner"`    // 容器引擎所属宿主用户
+	EngineEndpoint string `json:"engine_endpoint"` // 容器引擎端点（内部路由用）
+	Image          string `json:"image"`           // 镜像名
+	Port           uint   `json:"port"`            // 对外端口
+	State          string `json:"state"`           // 运行状态
 	// 从容器详情（环境变量 / 启动参数 / 1Panel .env）解析出的管理凭据，
 	// 选中容器自动填充纳管表单；无值为空
 	Username  string `json:"username"`
@@ -276,6 +283,8 @@ type DatabaseMonitorView struct {
 	Name        string         `json:"name"`         // 实例名称
 	Type        string         `json:"type"`         // 数据库类型（原始取值，如 mariadb/valkey）
 	Kind        string         `json:"kind"`         // 归一化类型（mysql/postgresql/redis/mongodb）
+	Engine      string         `json:"engine"`       // 容器所属引擎（local 来源）
+	EngineOwner string         `json:"engine_owner"` // 容器引擎所属宿主用户（local 来源）
 	Target      string         `json:"target"`       // 连接目标（地址:端口，或容器名 / socket 路径）
 	Version     string         `json:"version"`      // 版本（实例记录值；采集到实际版本时以实际值为准）
 	Online      bool           `json:"online"`       // 本次采集是否成功

@@ -29,7 +29,7 @@ func (b *BackupService) backupMysql(item *database.Database, dbName, fileBase st
 	}
 	if strings.Compare(item.From, database.FromLocal) == 0 {
 		// argv 直传容器（不经 sh -c），密码经环境变量；压缩在进程内完成
-		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Cmd: args, Env: []string{`MYSQL_PWD=` + pass}})
+		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Endpoint: item.EngineEndpoint, Cmd: args, Env: []string{`MYSQL_PWD=` + pass}})
 		if err != nil {
 			return ``, err
 		}
@@ -65,7 +65,7 @@ func (b *BackupService) backupPg(item *database.Database, dbName, fileBase strin
 		args = append(args, `--all-databases`)
 	}
 	if strings.Compare(item.From, database.FromLocal) == 0 {
-		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Cmd: args, Env: []string{`PGPASSWORD=` + pass}})
+		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Endpoint: item.EngineEndpoint, Cmd: args, Env: []string{`PGPASSWORD=` + pass}})
 		if err != nil {
 			return ``, err
 		}
@@ -105,7 +105,7 @@ func (b *BackupService) backupRedis(item *database.Database, fileBase string) (s
 		return ``, err
 	}
 	// 触发一次 SAVE（忽略持久化规则差异）
-	if _, code, err := execInContainer(context.Background(), &execParams{Container: item.Address,
+	if _, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Endpoint: item.EngineEndpoint,
 		Cmd: []string{`redis-cli`, `--no-auth-warning`, `SAVE`}, Env: []string{`REDISCLI_AUTH=` + pass}}); err != nil || code != 0 {
 		return ``, fmt.Errorf(`执行 Redis SAVE 失败: %v`, err)
 	}
@@ -114,7 +114,7 @@ func (b *BackupService) backupRedis(item *database.Database, fileBase string) (s
 		return ``, err
 	}
 	rdbPath := filepath.Join(conf[`dir`], conf[`dbfilename`])
-	out, err := copyFromContainer(item.Address, rdbPath)
+	out, err := copyFromContainer(item.Address, item.EngineEndpoint, rdbPath)
 	if err != nil {
 		return ``, err
 	}
@@ -140,12 +140,12 @@ func (b *BackupService) backupMongo(item *database.Database, dbName, fileBase st
 	if strings.Compare(item.From, database.FromLocal) == 0 {
 		// 配置文件随 tar 复制进容器（0600），用完即删
 		const cfgPath = `/tmp/gopanel_mongo_cfg.json`
-		if err := copyToContainer(item.Address, cfgPath, mongoConfigData(item.Username, pass, host, item.Port)); err != nil {
+		if err := copyToContainer(item.Address, item.EngineEndpoint, cfgPath, mongoConfigData(item.Username, pass, host, item.Port)); err != nil {
 			return ``, err
 		}
-		defer removeInContainer(item.Address, cfgPath)
+		defer removeInContainer(item.Address, item.EngineEndpoint, cfgPath)
 		args = append(args, `--config`, cfgPath)
-		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Cmd: args})
+		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Endpoint: item.EngineEndpoint, Cmd: args})
 		if err != nil {
 			return ``, err
 		}

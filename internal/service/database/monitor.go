@@ -50,6 +50,7 @@ func (s *Service) MonitorInstances(ctx context.Context) ([]*database.DatabaseMon
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
+			fillLegacyEngineView(item)
 			views[i] = monitorOne(item)
 		}(i, item)
 	}
@@ -64,6 +65,8 @@ func monitorOne(item *database.Database) *database.DatabaseMonitorView {
 		Name:        item.Name,
 		Type:        item.Type,
 		Kind:        database.NormalizeType(item.Type),
+		Engine:      item.Engine,
+		EngineOwner: item.EngineOwner,
 		Target:      monitorTarget(item),
 		Version:     item.Version,
 		CollectedAt: time.Now().Unix(),

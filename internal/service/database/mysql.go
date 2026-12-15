@@ -31,6 +31,7 @@ func IsMysqlSystemUser(username string) bool {
 type mysqlExec struct {
 	db        *sql.DB // 远程模式连接（nil 时走容器）
 	container string  // 本地容器名
+	endpoint  string  // 容器所属引擎端点（同名容器跨引擎时精确路由）
 	password  string  // 容器内 root 密码（本地模式）
 	version   string  // 版本（影响 SQL 方言）
 	timeout   uint    // 超时（秒）
@@ -49,7 +50,7 @@ func (e *mysqlExec) ExecSQL(sqlText string, timeout uint) error {
 	cmd := []string{`mysql`, `-uroot`, `-e`, sqlText}
 	ctx, cancel := context.WithTimeout(context.Background(), util.DurationSeconds(timeout))
 	defer cancel()
-	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`MYSQL_PWD=` + e.password}})
+	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Endpoint: e.endpoint, Cmd: cmd, Env: []string{`MYSQL_PWD=` + e.password}})
 	if err != nil {
 		return err
 	}
@@ -114,7 +115,7 @@ func (e *mysqlExec) queryContainer(query string, args []interface{}) ([][]string
 	cmd := []string{`mysql`, `-uroot`, `-N`, `-B`, `-e`, query}
 	ctx, cancel := context.WithTimeout(context.Background(), util.DurationSeconds(timeout))
 	defer cancel()
-	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`MYSQL_PWD=` + e.password}})
+	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Endpoint: e.endpoint, Cmd: cmd, Env: []string{`MYSQL_PWD=` + e.password}})
 	if err != nil {
 		return nil, err
 	}

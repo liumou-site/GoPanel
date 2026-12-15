@@ -80,6 +80,7 @@ func (s *Service) Search(query *database.QueryRequest) ([]*database.DatabaseView
 	}
 	views := make([]*database.DatabaseView, 0, len(rows))
 	for _, r := range rows {
+		fillLegacyEngineView(r)
 		views = append(views, toDatabaseView(r))
 	}
 	return views, total, nil
@@ -108,6 +109,7 @@ func (s *Service) Options(dbType string) ([]*database.DatabaseOption, error) {
 			From:     r.From,
 			Name:     r.Name,
 			Address:  r.Address,
+			Engine:   r.Engine,
 			Port:     r.Port,
 			Version:  r.Version,
 			Username: r.Username,

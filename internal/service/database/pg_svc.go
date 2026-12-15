@@ -18,7 +18,7 @@ func pgExecFrom(item *database.Database) (*pgExec, error) {
 		timeout = 30
 	}
 	if strings.Compare(item.From, database.FromLocal) == 0 {
-		return &pgExec{container: item.Address, password: pass, timeout: timeout}, nil
+		return &pgExec{container: item.Address, endpoint: item.EngineEndpoint, password: pass, timeout: timeout}, nil
 	}
 	db, err := (DBInfo{
 		Type: item.Type, Address: item.Address, Port: item.Port,

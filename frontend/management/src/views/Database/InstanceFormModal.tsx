@@ -62,6 +62,9 @@ const InstanceFormModal = forwardRef<
           from: row.from,
           version: row.version,
           address: row.address,
+          engine: row.engine,
+          engine_owner: row.engine_owner,
+          engine_endpoint: "",
           port: row.port,
           initial_db: row.initial_db,
           username: row.username,
@@ -216,6 +219,16 @@ const InstanceFormModal = forwardRef<
         </Form.Item>
         <ConnAddressFields />
         <ConnCredentialFields editing={!!editing} />
+        {/* 容器引擎字段：由探测结果写入，随创建/更新提交，后端会二次校验 */}
+        <Form.Item name="engine" hidden>
+          <Input />
+        </Form.Item>
+        <Form.Item name="engine_owner" hidden>
+          <Input />
+        </Form.Item>
+        <Form.Item name="engine_endpoint" hidden>
+          <Input />
+        </Form.Item>
         <Form.Item name="description" label="描述">
           <Input.TextArea rows={2} />
         </Form.Item>

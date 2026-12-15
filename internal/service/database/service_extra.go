@@ -9,6 +9,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
@@ -73,31 +74,44 @@ func (s *Service) ContainerDetect(dbType string) ([]database.ContainerInfo, erro
 	out := make([]database.ContainerInfo, 0, len(probes))
 	for _, p := range probes {
 		out = append(out, database.ContainerInfo{
-			ContainerName: p.ContainerName,
-			Image:         p.Image,
-			Port:          p.Port,
-			State:         p.State,
-			Username:      p.Username,
-			Password:      p.Password,
-			InitialDB:     p.InitialDB,
+			ContainerID:    p.ContainerID,
+			ContainerName:  p.ContainerName,
+			Engine:         p.Engine,
+			EngineOwner:    p.EngineOwner,
+			EngineEndpoint: p.EngineEndpoint,
+			Image:          p.Image,
+			Port:           p.Port,
+			State:          p.State,
+			Username:       p.Username,
+			Password:       p.Password,
+			InitialDB:      p.InitialDB,
 		})
 	}
 	return out, nil
 }
 
-// verifyLocalContainer 校验本机容器存在且正在运行（local 实例创建前置校验）。
+// verifyLocalContainer 校验本机容器存在且正在运行，并返回其真实归属引擎。
 //
 // 两种失败分开成码：「容器不存在」要用户改容器名，「容器没跑」要用户去启动它 ——
 // 合成一句「容器不可用」等于把下一步该做什么又推回给用户。
-// Docker 引擎连不上（面板没权限 / socket 不通）另算：那不是容器的问题，
-// 保持公开错原文，交给上层按内部错误处理。
-func verifyLocalContainer(name string) error {
-	if strings.Compare(strings.TrimSpace(name), ``) == 0 {
-		return ErrInvalidInput
+// endpoint 为表单探测到的精确端点（同名容器跨引擎时用它区分）；为空时按
+// 容器名解析。容器引擎切到 LXC 不影响 Docker 里的已有实例。
+func verifyLocalContainer(name, endpoint string) (containersvc.RuntimeTarget, error) {
+	name = strings.TrimSpace(name)
+	if strings.Compare(name, ``) == 0 {
+		return containersvc.RuntimeTarget{}, ErrInvalidInput
 	}
-	dcli, err := newDockerClient()
+	target, err := resolveTargetForVerify(name, endpoint)
 	if err != nil {
-		return err
+		if isContainerMissing(err) || strings.Contains(err.Error(), `容器不存在`) {
+			return containersvc.RuntimeTarget{}, berrors.Wrap(berrors.CodeDatabaseContainerNotFound,
+				fmt.Sprintf(`本机容器 %s 不存在，请检查容器名，或把实例来源改为「远程」/「宿主机安装」`, name), err)
+		}
+		return containersvc.RuntimeTarget{}, fmt.Errorf(`读取本机容器 %s 信息失败（容器引擎不可达）: %w`, name, err)
+	}
+	dcli, err := containersvc.NewClientAt(target.Endpoint)
+	if err != nil {
+		return containersvc.RuntimeTarget{}, fmt.Errorf(`读取本机容器 %s 信息失败（容器引擎不可达）: %w`, name, err)
 	}
 	defer func() { _ = dcli.Close() }()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -105,16 +119,26 @@ func verifyLocalContainer(name string) error {
 	info, err := dcli.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
 	if err != nil {
 		if isContainerMissing(err) {
-			return berrors.Wrap(berrors.CodeDatabaseContainerNotFound,
+			return containersvc.RuntimeTarget{}, berrors.Wrap(berrors.CodeDatabaseContainerNotFound,
 				fmt.Sprintf(`本机容器 %s 不存在，请检查容器名，或把实例来源改为「远程」/「宿主机安装」`, name), err)
 		}
-		return fmt.Errorf(`读取本机容器 %s 信息失败（Docker 不可达）: %w`, name, err)
+		return containersvc.RuntimeTarget{}, fmt.Errorf(`读取本机容器 %s 信息失败（容器引擎不可达）: %w`, name, err)
 	}
 	if !info.Container.State.Running {
-		return berrors.New(berrors.CodeDatabaseContainerNotRunning,
+		return containersvc.RuntimeTarget{}, berrors.New(berrors.CodeDatabaseContainerNotRunning,
 			fmt.Sprintf(`本机容器 %s 未运行，请先在容器页启动它后重试`, name))
 	}
-	return nil
+	return target, nil
+}
+
+// resolveTargetForVerify 优先按已记录端点精确解析，端点失效时按容器名回退。
+func resolveTargetForVerify(name, endpoint string) (containersvc.RuntimeTarget, error) {
+	if strings.Compare(strings.TrimSpace(endpoint), ``) != 0 {
+		if target, err := containersvc.TargetByEndpoint(endpoint); err == nil {
+			return target, nil
+		}
+	}
+	return containersvc.ResolveContainerTarget(name)
 }
 
 // isContainerMissing 判断 inspect 的报错是否为「容器不存在」。
@@ -159,6 +183,8 @@ func toDatabaseView(m *database.Database) *database.DatabaseView {
 		From:        m.From,
 		Version:     m.Version,
 		Address:     m.Address,
+		Engine:      m.Engine,
+		EngineOwner: m.EngineOwner,
 		Port:        m.Port,
 		InitialDB:   m.InitialDB,
 		Username:    m.Username,

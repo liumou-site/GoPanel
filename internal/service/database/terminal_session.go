@@ -141,7 +141,7 @@ func containerEnv(p *terminalParams, pass string) []string {
 // openContainerSession 在实例容器内 exec 一个 TTY 客户端。
 func openContainerSession(p *terminalParams, size terminalSize) (*terminalSession, error) {
 	ctx := context.Background()
-	dcli, err := newDockerClient()
+	dcli, err := newDockerClient(p.Container, p.Endpoint)
 	if err != nil {
 		return nil, err
 	}

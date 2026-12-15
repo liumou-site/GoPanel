@@ -18,7 +18,7 @@ func mysqlExecFrom(item *database.Database) (*mysqlExec, error) {
 		timeout = 30
 	}
 	if strings.Compare(item.From, database.FromLocal) == 0 {
-		return &mysqlExec{container: item.Address, password: pass, version: item.Version, timeout: timeout}, nil
+		return &mysqlExec{container: item.Address, endpoint: item.EngineEndpoint, password: pass, version: item.Version, timeout: timeout}, nil
 	}
 	db, err := (DBInfo{
 		Type: item.Type, Address: item.Address, Port: item.Port,

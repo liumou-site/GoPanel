@@ -126,6 +126,7 @@ type terminalParams struct {
 	Type      string         // 归一化后的数据库类型
 	From      string         // 实例来源
 	Container string         // 容器名（local 来源）
+	Endpoint  string         // 容器所属引擎端点（local 来源）
 	ShellPath string         // 实例 Shell（客户端不可用时的兜底）
 	CliPath   string         // 客户端路径或名字（空表示没有可用客户端）
 	CliArgs   []string       // 客户端参数（不含密码）
@@ -175,6 +176,7 @@ func (s *Service) BuildTerminalParams(item *database.Database) (*terminalParams,
 	if strings.Compare(item.From, database.FromLocal) == 0 {
 		// 容器内客户端随镜像自带（版本与实例一致），凭据走 exec 环境变量
 		p.Container = item.Address
+		p.Endpoint = item.EngineEndpoint
 		p.CliPath = containerCliName(dbType)
 	} else {
 		applyHostCli(p, item, dbType, pass)

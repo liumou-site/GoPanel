@@ -60,6 +60,8 @@ type Runner struct {
 	onFinish FinishHook
 	flush    time.Time // 上次状态落库时间
 	done     bool      // 是否已写入终态（防取消与完成竞态）
+	// recovered 返回本任务是否已被启动恢复标记为失败（非空即失败原因）。
+	recovered func() string
 	// logw 任务日志文件写入器（常驻句柄，任务结束时关闭）
 	logw *tasklog.Writer
 	// logBroken 日志文件不可写（已告警一次，避免刷屏）
@@ -126,6 +128,7 @@ func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step)
 	}
 	r.Logf(`任务创建：%s`, r.data.Name)
 	r.unreg = s.registerCancel(id, cancel, opt.ForceStop)
+	r.recovered = func() string { return s.recoveredReason(id) }
 	r.onFinish = opt.OnFinish
 	runnerWG.Add(1)
 	go func() {
@@ -135,10 +138,26 @@ func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step)
 	return id
 }
 
+// recoveredStatus 返回启动恢复标记（空串表示未被恢复）。
+func (r *Runner) recoveredStatus() string {
+	if r.recovered == nil {
+		return ``
+	}
+	return r.recovered()
+}
+
 // flushLocked 把当前状态写回数据库（调用方持锁）。
 // 任务行只存结构化字段与日志尾部片段，不再承载全量日志正文。
 func (r *Runner) flushLocked() {
 	r.flush = time.Now()
+	taskPersistMu.Lock()
+	defer taskPersistMu.Unlock()
+	// 启动恢复可能发生在运行器尚未退出时：已置 failed 的任务不能被
+	// 后续 persist 的 running 快照覆盖。
+	if reason := r.recoveredStatus(); reason != `` && strings.Compare(r.data.Status, taskdata.StatusRunning) == 0 {
+		r.data.Status = taskdata.StatusFailed
+		r.data.ErrorMsg = reason
+	}
 	if err := r.repo.Update(&r.data); err != nil {
 		logger.Warn(`任务状态落库失败`, zap.String(`id`, r.data.Id), zap.Error(err))
 	}
@@ -218,6 +237,10 @@ func (r *Runner) finish(status, msg string) {
 	if r.done {
 		r.mu.Unlock()
 		return
+	}
+	// 已被启动恢复标记为失败：后续即使步骤正常返回，也保留失败终态。
+	if reason := r.recoveredStatus(); reason != `` {
+		status, msg = taskdata.StatusFailed, reason
 	}
 	r.done = true
 	r.data.Status = status

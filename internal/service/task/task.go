@@ -31,10 +31,16 @@ var ErrTaskRunning = errors.New(`该资源已有正在执行的任务，请稍�
 // 半成品状态）。安装类等「无害任务」才开放强制终止。
 var ErrForceStopUnsupported = errors.New(`该任务不支持强制终止，请等待其执行结束`)
 
+// taskPersistMu 串行化「运行器状态落库」与「启动恢复置失败」：两者都写
+// 同一行任务状态，若不加锁，恢复写 failed 后运行器可能再把 running 快照
+// 覆盖回去（TestTaskRecover 的竞态）。
+var taskPersistMu sync.Mutex
+
 // Service 任务中心服务
 type Service struct {
-	mu      sync.Mutex
-	cancels map[string]cancelEntry // 运行中任务的取消能力（任务 ID → 取消函数 + 是否允许强杀）
+	mu        sync.Mutex
+	cancels   map[string]cancelEntry // 运行中任务的取消能力（任务 ID → 取消函数 + 是否允许强杀）
+	recovered map[string]string      // 本轮被恢复为失败的任务（任务 ID → 失败原因）
 }
 
 // FinishHook 任务终态回调：任务结束时（成功 / 失败 / 取消）调用一次，
@@ -52,7 +58,7 @@ var Svc = NewService()
 
 // NewService 创建服务
 func NewService() *Service {
-	return &Service{cancels: map[string]cancelEntry{}}
+	return &Service{cancels: map[string]cancelEntry{}, recovered: map[string]string{}}
 }
 
 // Recover 启动恢复：面板重启后，遗留的运行中任务不可能再有执行者，
@@ -123,14 +129,25 @@ func (s *Service) stop(id string, force bool) error {
 	return nil
 }
 
+// recoveredReason 查询任务是否已被启动恢复标记为失败。
+func (s *Service) recoveredReason(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.recovered[id]
+}
+
 // registerCancel 注册取消能力（返回去注册函数）
 func (s *Service) registerCancel(id string, cancel func(), forceStop bool) func() {
 	s.mu.Lock()
 	s.cancels[id] = cancelEntry{cancel: cancel, forceStop: forceStop}
+	if _, exists := s.recovered[id]; !exists {
+		s.recovered[id] = ``
+	}
 	s.mu.Unlock()
 	return func() {
 		s.mu.Lock()
 		delete(s.cancels, id)
+		delete(s.recovered, id)
 		s.mu.Unlock()
 	}
 }

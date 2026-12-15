@@ -19,6 +19,7 @@ import (
 type pgExec struct {
 	db        *sql.DB // 远程模式连接（nil 时走容器）
 	container string  // 本地容器名
+	endpoint  string  // 容器所属引擎端点
 	password  string  // 容器内 postgres 密码
 	timeout   uint    // 超时（秒）
 }
@@ -36,7 +37,7 @@ func (e *pgExec) ExecSQL(sqlText string, timeout uint) error {
 	cmd := []string{`psql`, `-U`, `postgres`, `-c`, sqlText}
 	ctx, cancel := context.WithTimeout(context.Background(), util.DurationSeconds(timeout))
 	defer cancel()
-	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`PGPASSWORD=` + e.password}})
+	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Endpoint: e.endpoint, Cmd: cmd, Env: []string{`PGPASSWORD=` + e.password}})
 	if err != nil {
 		return err
 	}
@@ -102,7 +103,7 @@ func (e *pgExec) queryContainer(query string, args []interface{}) ([][]string, e
 	cmd := []string{`psql`, `-U`, `postgres`, `-A`, `-t`, `-F`, "\t", `-c`, query}
 	ctx, cancel := context.WithTimeout(context.Background(), util.DurationSeconds(timeout))
 	defer cancel()
-	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`PGPASSWORD=` + e.password}})
+	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Endpoint: e.endpoint, Cmd: cmd, Env: []string{`PGPASSWORD=` + e.password}})
 	if err != nil {
 		return nil, err
 	}

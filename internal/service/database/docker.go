@@ -23,7 +23,35 @@ import (
 )
 
 // newDockerClient 建立容器引擎客户端（与容器管理域共用一个端点工厂）。
-func newDockerClient() (*client.Client, error) {
+//
+// 数据库实例只保存容器名，因此必须按容器真实归属引擎取客户端，不能直接
+// 使用「当前默认引擎」：默认引擎切到 LXC 后，Docker 里的实例不应失联。
+// endpoint 为实例记录中的精确端点（同名容器跨引擎时优先）；为空时按容器名
+// 解析。已给出容器时不再回退当前默认引擎，避免引擎切换后误报「容器不存在」；
+// 仅无容器引用的内部调用回退默认引擎。
+func newDockerClient(ref, endpoint string) (*client.Client, error) {
+	if strings.Compare(strings.TrimSpace(endpoint), ``) != 0 {
+		if target, err := containersvc.TargetByEndpoint(endpoint); err == nil {
+			cli, cerr := containersvc.NewClientAt(target.Endpoint)
+			if cerr == nil {
+				return cli, nil
+			}
+		}
+	}
+	if strings.Compare(strings.TrimSpace(ref), ``) != 0 {
+		cli, target, err := containersvc.NewClientForContainer(ref)
+		if err == nil {
+			logger.Debug(`数据库容器按归属引擎路由`,
+				zap.String(`container`, ref), zap.String(`engine`, target.Kind),
+				zap.String(`owner`, target.Owner))
+			return cli, nil
+		}
+		// 已指定容器时不再回退当前默认引擎：那正是引擎切换后「找不到容器」
+		// 的来源。把真实解析错误抛给上层，提示用户容器是否已删除/引擎不可达。
+		logger.Warn(`数据库容器归属引擎解析失败`,
+			zap.String(`container`, ref), zap.Error(err))
+		return nil, err
+	}
 	cli, _, err := containersvc.NewRuntimeClient()
 	if err != nil {
 		logger.Error(`连接容器引擎失败`, zap.Error(err))
@@ -56,6 +84,7 @@ func containerExecAttachConfig() client.ExecAttachOptions {
 // 且 container/cmd/env/stdin 类型各异却语义相邻，拆散更易在调用点接错。
 type execParams struct {
 	Container string    // 目标容器名或 ID
+	Endpoint  string    // 容器所属引擎端点（local 实例记录值；空时按容器名解析）
 	Cmd       []string  // 容器内执行的 argv（不经 shell 拼接）
 	Env       []string  // 可选环境变量（如 MYSQL_PWD，避免密码出现在进程命令行）
 	Stdin     io.Reader // 可选标准输入（备份恢复的 SQL/归档流；nil 表示不喂入）
@@ -72,7 +101,7 @@ func execInContainer(ctx context.Context, p *execParams) (string, int, error) {
 // 无需落盘临时文件、也不经 sh -c 拼接命令（无 shell 注入面）。
 func execInContainerStdin(ctx context.Context, p *execParams) (string, int, error) {
 	container, stdin := p.Container, p.Stdin
-	dcli, err := newDockerClient()
+	dcli, err := newDockerClient(container, p.Endpoint)
 	if err != nil {
 		return ``, -1, err
 	}
@@ -121,85 +150,19 @@ func execInContainerStdin(ctx context.Context, p *execParams) (string, int, erro
 	}
 }
 
-// listDatabaseContainers 探测本机运行中的数据库容器。
-// 返回与 dbType 匹配（按镜像名识别）的容器信息，并逐个从容器详情
-// （环境变量 / 启动参数 / 1Panel .env）解析管理凭据；
-// 容器详情读取失败不阻塞列表，仅凭据为空。
-func listDatabaseContainers(dbType string) ([]ContainerProbe, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	dcli, err := newDockerClient()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = dcli.Close() }()
-	containers, err := dcli.ContainerList(ctx, client.ContainerListOptions{All: false})
-	if err != nil {
-		return nil, errors.New(`容器列表获取失败: ` + err.Error())
-	}
-	probes := make([]ContainerProbe, 0, len(containers.Items))
-	// Valkey 与 Redis 协议兼容：镜像识别与凭据解析统一按 redis 口径，
-	// 否则以 valkey 类型探测时匹配不到容器、也解析不出 requirepass
-	credType := dbType
-	if strings.EqualFold(credType, `valkey`) {
-		credType = `redis`
-	}
-	for _, c := range containers.Items {
-		image := strings.ToLower(c.Image)
-		matched := false
-		switch credType {
-		case `mysql`, `mariadb`:
-			matched = strings.Contains(image, `mysql`) || strings.Contains(image, `mariadb`)
-		case `postgresql`:
-			matched = strings.Contains(image, `postgres`)
-		case `redis`:
-			// Valkey 与 Redis 协议兼容，镜像名含 redis / valkey 均可匹配
-			matched = strings.Contains(image, `redis`) || strings.Contains(image, `valkey`)
-		case `mongodb`:
-			matched = strings.Contains(image, `mongo`)
-		}
-		if !matched {
-			continue
-		}
-		port := uint(0)
-		for _, p := range c.Ports {
-			if p.PublicPort > 0 {
-				port = uint(p.PublicPort)
-				break
-			}
-		}
-		names := ""
-		if len(c.Names) > 0 {
-			names = strings.TrimPrefix(c.Names[0], `/`)
-		}
-		probe := ContainerProbe{
-			ContainerName: names,
-			Image:         c.Image,
-			Port:          port,
-			State:         string(c.State),
-		}
-		// 从容器详情解析管理凭据（inspect 失败仅记录，不影响列表）
-		if info, ierr := dcli.ContainerInspect(ctx, c.ID, client.ContainerInspectOptions{}); ierr == nil {
-			cred := credentialsFromContainer(credType, info.Container)
-			probe.Username, probe.Password, probe.InitialDB = cred.Username, cred.Password, cred.InitialDB
-		} else {
-			logger.Debug(`容器详情读取失败，跳过凭据填充`,
-				zap.String(`container`, names), zap.Error(ierr))
-		}
-		probes = append(probes, probe)
-	}
-	return probes, nil
-}
-
 // ContainerProbe 容器探测结果。
 type ContainerProbe struct {
-	ContainerName string // 容器名
-	Image         string // 镜像名
-	Port          uint   // 对外端口
-	State         string // 运行状态
-	Username      string // 解析出的管理账号
-	Password      string // 解析出的管理密码
-	InitialDB     string // 初始/默认库
+	ContainerID    string // 容器 ID
+	ContainerName  string // 容器名
+	Engine         string // 所属引擎
+	EngineOwner    string // 引擎所属宿主用户
+	EngineEndpoint string // 引擎端点
+	Image          string // 镜像名
+	Port           uint   // 对外端口
+	State          string // 运行状态
+	Username       string // 解析出的管理账号
+	Password       string // 解析出的管理密码
+	InitialDB      string // 初始/默认库
 }
 
 // extractTarFile 从单文件 tar 归档中提取文件内容。
@@ -225,7 +188,7 @@ func extractTarFile(reader io.Reader) ([]byte, error) {
 }
 
 // copyToContainer 将字节流以 tar 归档方式复制进容器指定路径。
-func copyToContainer(container, dstPath string, data []byte) error {
+func copyToContainer(container, endpoint, dstPath string, data []byte) error {
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
 	name := dstPath
@@ -243,7 +206,7 @@ func copyToContainer(container, dstPath string, data []byte) error {
 	if err := tw.Close(); err != nil {
 		return err
 	}
-	dcli, err := newDockerClient()
+	dcli, err := newDockerClient(container, endpoint)
 	if err != nil {
 		return err
 	}
@@ -260,8 +223,8 @@ func copyToContainer(container, dstPath string, data []byte) error {
 }
 
 // copyFromContainer 从容器复制文件（Docker API CopyFromContainer，返回单文件内容）。
-func copyFromContainer(container, path string) ([]byte, error) {
-	dcli, err := newDockerClient()
+func copyFromContainer(container, endpoint, path string) ([]byte, error) {
+	dcli, err := newDockerClient(container, endpoint)
 	if err != nil {
 		return nil, err
 	}

@@ -13,6 +13,12 @@ export interface DatabaseCreate {
   version?: string;
   /** 上行参数：连接地址（host） */
   address: string;
+  /** 上行参数：容器所属引擎（local 来源；留空由后端按容器名探测） */
+  engine?: string;
+  /** 上行参数：容器引擎所属宿主用户 */
+  engine_owner?: string;
+  /** 上行参数：容器引擎端点（local 来源；同名容器跨引擎时精确路由） */
+  engine_endpoint?: string;
   /** 上行参数：连接端口 */
   port: number;
   /** 上行参数：初始化数据库名，可选 */
@@ -49,6 +55,12 @@ export interface DatabaseUpdate {
   version?: string;
   /** 上行参数：连接地址 */
   address?: string;
+  /** 上行参数：容器所属引擎（local 来源） */
+  engine?: string;
+  /** 上行参数：容器引擎所属宿主用户 */
+  engine_owner?: string;
+  /** 上行参数：容器引擎端点（local 来源） */
+  engine_endpoint?: string;
   /** 上行参数：连接端口 */
   port?: number;
   /** 上行参数：初始化数据库名 */

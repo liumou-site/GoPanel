@@ -17,6 +17,7 @@ import (
 type redisExec struct {
 	cli       *redis.Client // 远程模式连接（nil 时走容器）
 	container string        // 本地容器名
+	endpoint  string        // 容器所属引擎端点
 	password  string        // 本地容器密码
 	timeout   uint          // 超时（秒）
 }
@@ -153,7 +154,7 @@ func (e *redisExec) execCli(args []string) (string, int, error) {
 	if strings.Compare(e.password, ``) != 0 {
 		env = append(env, `REDISCLI_AUTH=`+e.password)
 	}
-	return execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: env})
+	return execInContainer(ctx, &execParams{Container: e.container, Endpoint: e.endpoint, Cmd: cmd, Env: env})
 }
 
 // 常见状态键名。
