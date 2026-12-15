@@ -4211,13 +4211,6 @@ definitions:
           type: string
         type: array
     type: object
-  settings.imageExportSaveRequest:
-    properties:
-      dir:
-        type: string
-      retention_hours:
-        type: integer
-    type: object
   setup.adminRequest:
     properties:
       admin_pass:
@@ -14539,42 +14532,6 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: 主机 hosts 保存
-      tags:
-      - settings
-  /manager/settings/image_export:
-    get:
-      description: 返回自定义目录、默认目录、生效目录、保留时长与只读权限说明
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: 镜像导出配置查询
-      tags:
-      - settings
-    post:
-      description: 自定义保存目录（绝对路径，留空恢复默认）与保留时长（默认 24 小时，上限 720 小时）
-      parameters:
-      - description: 请求体
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/settings.imageExportSaveRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Response'
-        "400":
-          description: 目录不可用或参数非法
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: 保存镜像导出配置
       tags:
       - settings
   /manager/settings/image_mirror:

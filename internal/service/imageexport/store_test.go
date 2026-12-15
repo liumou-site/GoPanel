@@ -8,26 +8,6 @@ import (
 	"time"
 )
 
-func TestValidateDirRejectsRelative(t *testing.T) {
-	if _, err := validateDir(`relative/path`); err == nil {
-		t.Fatal(`相对路径应被拒绝`)
-	}
-}
-
-func TestValidateDirCreatesAndProbes(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), `nested`, `images`)
-	got, err := validateDir(dir)
-	if err != nil {
-		t.Fatalf(`validateDir: %v`, err)
-	}
-	if strings.Compare(got, filepath.Clean(dir)) != 0 {
-		t.Fatalf(`got %q want %q`, got, filepath.Clean(dir))
-	}
-	if info, err := os.Stat(dir); err != nil || info.IsDir() == false {
-		t.Fatalf(`目录未创建或类型错误: %v`, err)
-	}
-}
-
 func TestCleanupDirOnlyManagedExpired(t *testing.T) {
 	dir := t.TempDir()
 	expired := filepath.Join(dir, `11111111-1111-4111-8111-111111111111.tar`)

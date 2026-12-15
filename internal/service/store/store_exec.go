@@ -92,17 +92,18 @@ func runStoreCompose(timeout int, workDir string, args ...string) (string, error
 func runStoreComposeInTask(ctx context.Context, r *tasksvc.Runner, workDir string, args ...string) (string, error) {
 	composePath := filepath.Join(workDir, `compose.yaml`)
 	fullArgs := append([]string{`compose`, `-f`, composePath}, args...)
-	res := r.Exec(ctx, storeComposeTimeout, `docker`, storeDockerArgs(fullArgs...)...)
+	dockerArgs := storeDockerArgs(fullArgs...)
+	res := r.Exec(ctx, storeComposeTimeout, `docker`, dockerArgs...)
 	out := res.Output
 	if res.Err != nil {
+		command := tasksvc.CommandLine(`docker`, dockerArgs...)
 		if gcsexec.IsTimeout(res) {
-			return out, fmt.Errorf(`命令 %s 执行超时（%d 秒）`,
-				tasksvc.CommandLine(`docker`, fullArgs...), storeComposeTimeout)
+			return out, fmt.Errorf(`命令 %s 执行超时（%d 秒）`, command, storeComposeTimeout)
 		}
 		if gcsexec.IsNotFound(res) {
 			return out, fmt.Errorf(`宿主环境缺少 docker compose 命令，无法执行`)
 		}
-		return out, fmt.Errorf(`命令 %s 执行失败: %w`, tasksvc.CommandLine(`docker`, fullArgs...), res.Err)
+		return out, fmt.Errorf(`命令 %s 执行失败: %w`, command, res.Err)
 	}
 	return out, nil
 }

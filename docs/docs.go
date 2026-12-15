@@ -14368,61 +14368,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/manager/settings/image_export": {
-            "get": {
-                "description": "返回自定义目录、默认目录、生效目录、保留时长与只读权限说明",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "镜像导出配置查询",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "自定义保存目录（绝对路径，留空恢复默认）与保留时长（默认 24 小时，上限 720 小时）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "保存镜像导出配置",
-                "parameters": [
-                    {
-                        "description": "请求体",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/settings.imageExportSaveRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "400": {
-                        "description": "目录不可用或参数非法",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
         "/manager/settings/image_mirror": {
             "get": {
                 "description": "返回面板加速镜像池（mirrors 为「主机[:端口]」列表；custom=false 表示未手动配置、运行时使用在线免登录的自动站点池）",
@@ -27544,17 +27489,6 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
-                }
-            }
-        },
-        "settings.imageExportSaveRequest": {
-            "type": "object",
-            "properties": {
-                "dir": {
-                    "type": "string"
-                },
-                "retention_hours": {
-                    "type": "integer"
                 }
             }
         },

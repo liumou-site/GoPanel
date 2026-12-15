@@ -1,14 +1,11 @@
-// Package imageexport 镜像导出归档的保存配置：自定义目录、默认目录与保留时长。
+// Package imageexport 镜像导出归档的保存配置：保存目录与保留时长。
 //
-// 导出文件由后台任务生成，默认保存在工作目录 data/image-export 下，保留 24 小时；
-// 管理员可在「系统设置 → 镜像导出」改为绝对路径。配置落 nging_kv，重启后仍生效。
+// 导出文件由容器管理的后台任务生成，默认保存在工作目录 data/image-export 下，保留 24 小时。
+// 历史自定义目录与保留时长仍从 nging_kv 读取，以兼容旧配置。
 package imageexport
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -22,7 +19,7 @@ const (
 	DefaultDirName = `data/image-export`
 	// DefaultRetentionHours 默认保留时长（小时）。
 	DefaultRetentionHours = 24
-	// MaxRetentionHours 自定义保留时长上限（30 天）。
+	// MaxRetentionHours 保留时长上限（30 天），用于校正历史配置。
 	MaxRetentionHours = 720
 	// cleanupInterval 自动清理周期。
 	cleanupInterval = 10 * time.Minute
@@ -35,16 +32,6 @@ type Config struct {
 	Dir            string   `json:"dir"`
 	RetentionHours int      `json:"retention_hours"`
 	Dirs           []string `json:"dirs,omitempty"`
-}
-
-// View 前端设置页使用的生效视图。
-type View struct {
-	Dir                    string `json:"dir"`
-	DefaultDir             string `json:"default_dir"`
-	EffectiveDir           string `json:"effective_dir"`
-	RetentionHours         int    `json:"retention_hours"`
-	ReadOnly               bool   `json:"read_only"`
-	CleanupIntervalMinutes int    `json:"cleanup_interval_minutes"`
 }
 
 var (
@@ -108,55 +95,6 @@ func Get() Config {
 	return cfg
 }
 
-// ViewOf 构造设置页视图。
-func ViewOf() View {
-	cfg := Get()
-	return View{
-		Dir:                    cfg.Dir,
-		DefaultDir:             DefaultDir(),
-		EffectiveDir:           effectiveDir(cfg),
-		RetentionHours:         cfg.RetentionHours,
-		ReadOnly:               true,
-		CleanupIntervalMinutes: int(cleanupInterval / time.Minute),
-	}
-}
-
-// Save 保存目录与保留时长；dir 为空表示恢复默认目录。
-// 目录必须为绝对路径且可写，服务端会在保存时创建并做一次写探针。
-func Save(dir string, retentionHours int) (View, error) {
-	if retentionHours <= 0 {
-		retentionHours = DefaultRetentionHours
-	}
-	if retentionHours > MaxRetentionHours {
-		return View{}, fmt.Errorf(`保留时长不能超过 %d 小时`, MaxRetentionHours)
-	}
-	dir, err := validateDir(dir)
-	if err != nil {
-		return View{}, err
-	}
-	old := Get()
-	cfg := Config{
-		Dir:            dir,
-		RetentionHours: retentionHours,
-		Dirs:           cleanDirs(old.Dirs),
-	}
-	cfg.Dirs = appendDir(cfg.Dirs, effectiveDir(old))
-	cfg.Dirs = appendDir(cfg.Dirs, DefaultDir())
-	cfg.Dirs = appendDir(cfg.Dirs, effectiveDir(cfg))
-	raw, err := json.Marshal(cfg)
-	if err != nil {
-		return View{}, err
-	}
-	if err := kvrepo.New().SetValue(kvType, kvKey, string(raw), `json`); err != nil {
-		return View{}, err
-	}
-	cacheMu.Lock()
-	cached = &cfg
-	loaded = true
-	cacheMu.Unlock()
-	return ViewOf(), nil
-}
-
 // normalizeRetention 把非法值回退到默认；历史记录不因坏值失去清理能力。
 func normalizeRetention(v int) int {
 	if v <= 0 {
@@ -166,39 +104,6 @@ func normalizeRetention(v int) int {
 		return MaxRetentionHours
 	}
 	return v
-}
-
-// validateDir 校验自定义目录：绝对路径、存在且为目录、可写。
-func validateDir(dir string) (string, error) {
-	d := strings.TrimSpace(dir)
-	if strings.Compare(d, ``) == 0 {
-		return ``, nil
-	}
-	if !filepath.IsAbs(d) {
-		return ``, errors.New(`保存路径必须为绝对路径，例如 /data/gopanel-images`)
-	}
-	d = filepath.Clean(d)
-	if strings.Compare(d, string(filepath.Separator)) == 0 {
-		return ``, errors.New(`不能把镜像保存到根目录`)
-	}
-	if err := os.MkdirAll(d, 0o750); err != nil {
-		return ``, fmt.Errorf(`创建保存目录失败: %v`, err)
-	}
-	info, err := os.Stat(d)
-	if err != nil {
-		return ``, fmt.Errorf(`检查保存目录失败: %v`, err)
-	}
-	if !info.IsDir() {
-		return ``, errors.New(`保存路径不是目录`)
-	}
-	f, err := os.CreateTemp(d, `.gopanel-write-*`)
-	if err != nil {
-		return ``, fmt.Errorf(`目录不可写: %v`, err)
-	}
-	probe := f.Name()
-	_ = f.Close()
-	_ = os.Remove(probe)
-	return d, nil
 }
 
 // cleanDirs 去空、去重并清理路径。

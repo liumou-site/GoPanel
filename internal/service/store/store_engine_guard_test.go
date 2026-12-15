@@ -2,6 +2,7 @@
 package service
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -17,5 +18,14 @@ func TestCheckStoreDockerEngineRejectsLXC(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), `不支持 Docker Compose 应用`) {
 		t.Fatalf(`错误信息应说明不支持 Compose，实际 %v`, err)
+	}
+}
+
+func TestStoreDockerArgsRoutesToSelectedEngine(t *testing.T) {
+	t.Setenv(`DOCKER_HOST`, `unix:///run/kiri/docker.sock`)
+	got := storeDockerArgs(`compose`, `up`, `-d`)
+	want := []string{`--host`, `unix:///run/kiri/docker.sock`, `compose`, `up`, `-d`}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("storeDockerArgs() = %v, want %v", got, want)
 	}
 }
