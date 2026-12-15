@@ -44,6 +44,12 @@ version: "2"
 run:
   timeout: 30m
   tests: false
+  # CI 检查容器看到 96 核，golangci-lint 默认按核数并发加载包图；GoPanel
+  # 1000+ 文件会把内存与进程数一起拉满，2026-12-15 的 gvt-backend 现场因此
+  # 在 golangci_lint 项出现 `fork: cannot allocate memory`（退出码 254）。
+  # 固定 2 路并发：本地同参数全量扫描约 5 分钟内完成且 0 issue，优先保证
+  # 检查能稳定跑完，而不是把 96 核全部压上。
+  concurrency: 2
 
 linters:
   enable:
