@@ -29,3 +29,16 @@ export interface LXCBindGroupApplyResult {
   skipped: LXCBindMount[];
   restarted: boolean;
 }
+
+/** 绑定组应用的只读预览结果 */
+export interface LXCBindGroupApplyPreviewResult {
+  name: string;
+  group_id: number;
+  group_name: string;
+  added: LXCBindMount[];
+  updated: LXCBindMount[];
+  skipped: LXCBindMount[];
+  remove_sources: string[];
+  would_change: boolean;
+  would_restart: boolean;
+}

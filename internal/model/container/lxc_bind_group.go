@@ -71,3 +71,17 @@ type LXCBindGroupApplyResult struct {
 	Skipped   []LXCBindMount `json:"skipped"`
 	Restarted bool           `json:"restarted"`
 }
+
+// LXCBindGroupApplyPreviewResult 绑定组应用的只读预览结果。
+// RemoveSources 为更新模式时需要先移除旧配置行的宿主机目录。
+type LXCBindGroupApplyPreviewResult struct {
+	Name          string         `json:"name"`
+	GroupID       uint           `json:"group_id"`
+	GroupName     string         `json:"group_name"`
+	Added         []LXCBindMount `json:"added"`
+	Updated       []LXCBindMount `json:"updated"`
+	Skipped       []LXCBindMount `json:"skipped"`
+	RemoveSources []string       `json:"remove_sources"`
+	WouldChange   bool           `json:"would_change"`
+	WouldRestart  bool           `json:"would_restart"`
+}

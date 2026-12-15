@@ -2,6 +2,7 @@
 import { request } from "@/api/client";
 import type {
   LXCBindGroup,
+  LXCBindGroupApplyPreviewResult,
   LXCBindGroupApplyResult,
   LXCBindGroupSaveOptions,
 } from "@/types/container/lxc_bind_group";
@@ -26,6 +27,17 @@ export function removeLXCBindGroup(id: number) {
     url: "/manager/container/lxc_bind_group_remove",
     method: "POST",
     data: { id },
+  });
+}
+
+export function previewLXCBindGroupApply(data: {
+  name: string;
+  group_id: number;
+}) {
+  return request<LXCBindGroupApplyPreviewResult>({
+    url: "/manager/container/lxc_bind_group_apply_preview",
+    method: "POST",
+    data,
   });
 }
 

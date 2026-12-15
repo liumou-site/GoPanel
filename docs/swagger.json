@@ -10023,6 +10023,40 @@
                 }
             }
         },
+        "/manager/container/lxc_bind_group_apply_preview": {
+            "post": {
+                "description": "只读计算新增、更新、跳过条目与是否将重启容器，不写配置",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "预览应用 LXC 绑定组",
+                "parameters": [
+                    {
+                        "description": "预览参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCBindGroupApplyOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/lxc_bind_group_remove": {
             "post": {
                 "description": "只删除绑定组配置，不影响已应用该组的容器",
@@ -10152,6 +10186,40 @@
                         "required": true,
                         "schema": {
                             "$ref": "#/definitions/container.LXCBindMountAddOptions"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/lxc_container_bind_preview": {
+            "post": {
+                "description": "只读计算新增、切换读写或移除一条目录绑定的变更与是否将重启容器，不写配置",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "预览 LXC 目录绑定调整",
+                "parameters": [
+                    {
+                        "description": "预览参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.LXCBindPreviewOptions"
                         }
                     }
                 ],
@@ -23036,6 +23104,36 @@
                 },
                 "source": {
                     "description": "宿主机目录（精确匹配）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.LXCBindPreviewOptions": {
+            "type": "object",
+            "required": [
+                "action",
+                "name",
+                "source"
+            ],
+            "properties": {
+                "action": {
+                    "description": "add / remove",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "容器名",
+                    "type": "string"
+                },
+                "readonly": {
+                    "description": "是否只读（add 使用）",
+                    "type": "boolean"
+                },
+                "source": {
+                    "description": "宿主机目录",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "容器内路径（add 必填）",
                     "type": "string"
                 }
             }

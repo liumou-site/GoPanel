@@ -92,6 +92,34 @@ func (h *Handler) LxcBindGroupRemove(c *gin.Context) {
 	response.Success(c, "操作成功", containermodel.LXCBindGroupIDResponse{ID: opt.ID})
 }
 
+// LxcBindGroupApplyPreview 只读预览绑定组应用到容器的变更。
+//
+// @Summary 预览应用 LXC 绑定组
+// @Description 只读计算新增、更新、跳过条目与是否将重启容器，不写配置
+// @Tags container
+// @Accept json
+// @Produce json
+// @Param body body containermodel.LXCBindGroupApplyOptions true "预览参数"
+// @Success 200 {object} response.Response "操作成功"
+// @Router /manager/container/lxc_bind_group_apply_preview [post]
+func (h *Handler) LxcBindGroupApplyPreview(c *gin.Context) {
+	if !requireLXC(c) {
+		return
+	}
+	var opt containermodel.LXCBindGroupApplyOptions
+	if err := c.ShouldBindJSON(&opt); err != nil {
+		response.BadRequest(c, `请求参数错误：`+err.Error())
+		return
+	}
+	res, err := h.svc.PreviewLXCBindGroupApply(opt)
+	if err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, `预览绑定组应用失败：`+err.Error())
+		return
+	}
+	response.Success(c, "操作成功", res)
+}
+
 // LxcBindGroupApply 把绑定组应用到容器。
 //
 // @Summary 应用 LXC 绑定组

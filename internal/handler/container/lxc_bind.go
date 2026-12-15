@@ -37,6 +37,34 @@ func (h *Handler) LxcContainerBinds(c *gin.Context) {
 	response.Success(c, "操作成功", items)
 }
 
+// LxcContainerBindPreview 只读预览 LXC 目录绑定调整。
+//
+// @Summary 预览 LXC 目录绑定调整
+// @Description 只读计算新增、切换读写或移除一条目录绑定的变更与是否将重启容器，不写配置
+// @Tags container
+// @Accept json
+// @Produce json
+// @Param body body containermodel.LXCBindPreviewOptions true "预览参数"
+// @Success 200 {object} response.Response "操作成功"
+// @Router /manager/container/lxc_container_bind_preview [post]
+func (h *Handler) LxcContainerBindPreview(c *gin.Context) {
+	if !requireLXC(c) {
+		return
+	}
+	var opt containermodel.LXCBindPreviewOptions
+	if err := c.ShouldBindJSON(&opt); err != nil {
+		response.BadRequest(c, `请求参数错误：`+err.Error())
+		return
+	}
+	res, err := h.svc.PreviewLXCBind(opt)
+	if err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, `预览目录绑定失败：`+err.Error())
+		return
+	}
+	response.Success(c, "操作成功", res)
+}
+
 // LxcContainerBindAdd 新增 LXC 宿主机目录绑定挂载。
 //
 // @Summary 新增 LXC 目录绑定挂载

@@ -1,6 +1,10 @@
 /** LXC 宿主机目录绑定挂载 API。 */
 import { request } from "@/api/client";
-import type { LXCBindMount } from "@/types/container/lxc_image";
+import type {
+  LXCBindMount,
+  LXCBindPreviewOptions,
+  LXCBindPreviewResult,
+} from "@/types/container/lxc_image";
 
 export interface LXCBindResult {
   name: string;
@@ -13,6 +17,14 @@ export function getLXCBinds(name: string) {
     url: "/manager/container/lxc_container_binds",
     method: "GET",
     params: { name },
+  });
+}
+
+export function previewLXCBind(data: LXCBindPreviewOptions) {
+  return request<LXCBindPreviewResult>({
+    url: "/manager/container/lxc_container_bind_preview",
+    method: "POST",
+    data,
   });
 }
 

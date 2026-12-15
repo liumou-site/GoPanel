@@ -82,21 +82,48 @@ func (s *Service) DeleteLXCBindGroup(id uint) error {
 	return containerrepo.NewBindGroupRepo().Delete(id)
 }
 
+// loadBindGroupForApply 读取绑定组并映射为 lxcapi 可用的条目，执行与预览共用。
+func loadBindGroupForApply(groupID uint) (*containermodel.LXCBindGroup, []containermodel.LXCBindMount, error) {
+	group, err := containerrepo.NewBindGroupRepo().Get(groupID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if group == nil {
+		return nil, nil, fmt.Errorf(`绑定组 %d 不存在`, groupID)
+	}
+	binds := make([]containermodel.LXCBindMount, 0, len(group.Items))
+	for _, item := range group.Items {
+		binds = append(binds, containermodel.LXCBindMount{Source: item.Source, Target: item.Target, ReadOnly: item.ReadOnly})
+	}
+	return group, binds, nil
+}
+
+// PreviewLXCBindGroupApply 只读预览绑定组应用到容器的变更。
+func (s *Service) PreviewLXCBindGroupApply(opt containermodel.LXCBindGroupApplyOptions) (containermodel.LXCBindGroupApplyPreviewResult, error) {
+	if err := requireLXCServiceEngine(); err != nil {
+		return containermodel.LXCBindGroupApplyPreviewResult{}, err
+	}
+	group, binds, err := loadBindGroupForApply(opt.GroupID)
+	if err != nil {
+		return containermodel.LXCBindGroupApplyPreviewResult{}, err
+	}
+	res, err := lxcapi.PreviewBindGroupApply(strings.TrimSpace(opt.Name), binds)
+	if err != nil {
+		return containermodel.LXCBindGroupApplyPreviewResult{}, err
+	}
+	res.GroupID = group.ID
+	res.GroupName = group.Name
+	return res, nil
+}
+
 // ApplyLXCBindGroup 把绑定组复制到指定容器。
 func (s *Service) ApplyLXCBindGroup(opt containermodel.LXCBindGroupApplyOptions) (containermodel.LXCBindGroupApplyResult, error) {
 	if err := requireLXCServiceEngine(); err != nil {
 		return containermodel.LXCBindGroupApplyResult{}, err
 	}
-	group, err := containerrepo.NewBindGroupRepo().Get(opt.GroupID)
+	group, binds, err := loadBindGroupForApply(opt.GroupID)
 	if err != nil {
 		return containermodel.LXCBindGroupApplyResult{}, err
-	}
-	if group == nil {
-		return containermodel.LXCBindGroupApplyResult{}, fmt.Errorf(`绑定组 %d 不存在`, opt.GroupID)
-	}
-	binds := make([]containermodel.LXCBindMount, 0, len(group.Items))
-	for _, item := range group.Items {
-		binds = append(binds, containermodel.LXCBindMount{Source: item.Source, Target: item.Target, ReadOnly: item.ReadOnly})
 	}
 	res, err := lxcapi.ApplyContainerBindGroup(strings.TrimSpace(opt.Name), binds)
 	if err != nil {

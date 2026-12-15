@@ -1,7 +1,51 @@
-/** 目录绑定列表。 */
-import { Button, Empty, Popconfirm, Space, Table, Tag } from "antd";
+/** 目录绑定表格：编辑弹窗与详情抽屉共用的列定义。 */
+import { Button, Empty, Space, Table, Tag } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import { DeleteOutlined } from "@ant-design/icons";
 import type { LXCBindMount } from "@/types/container/lxc_image";
+import { DetailTable } from "./detailShared";
+
+const bindColumns: ColumnsType<LXCBindMount> = [
+  {
+    title: "宿主机目录",
+    dataIndex: "source",
+    ellipsis: true,
+    render: (v: string) => <Tag>{v}</Tag>,
+  },
+  {
+    title: "容器内路径",
+    dataIndex: "target",
+    width: 220,
+  },
+  {
+    title: "模式",
+    dataIndex: "readonly",
+    width: 90,
+    render: (v: boolean) => (
+      <Tag color={v ? "orange" : "green"}>{v ? "只读" : "读写"}</Tag>
+    ),
+  },
+];
+
+/** 详情抽屉中的只读目录绑定清单。 */
+export function LXCBindDetailTable({
+  rows,
+  loading,
+}: {
+  rows: LXCBindMount[];
+  loading: boolean;
+}) {
+  return (
+    <DetailTable
+      title="目录绑定"
+      rows={rows}
+      columns={bindColumns}
+      rowKey={(r) => r.source}
+      empty="暂无目录绑定"
+      loading={loading}
+    />
+  );
+}
 
 export function LXCBindTable({
   rows,
@@ -25,25 +69,7 @@ export function LXCBindTable({
       pagination={false}
       locale={{ emptyText: <Empty description="暂无目录绑定" /> }}
       columns={[
-        {
-          title: "宿主机目录",
-          dataIndex: "source",
-          ellipsis: true,
-          render: (v: string) => <Tag>{v}</Tag>,
-        },
-        {
-          title: "容器内路径",
-          dataIndex: "target",
-          width: 220,
-        },
-        {
-          title: "模式",
-          dataIndex: "readonly",
-          width: 90,
-          render: (v: boolean) => (
-            <Tag color={v ? "orange" : "green"}>{v ? "只读" : "读写"}</Tag>
-          ),
-        },
+        ...bindColumns,
         {
           title: "操作",
           width: 160,
@@ -57,23 +83,16 @@ export function LXCBindTable({
               >
                 {row.readonly ? "设为读写" : "设为只读"}
               </Button>
-              <Popconfirm
-                title="移除这条目录绑定？"
-                description="只删除容器配置，不会删除宿主机目录。"
-                okText="移除"
-                cancelText="取消"
-                onConfirm={() => onRemove(row)}
+              <Button
+                danger
+                type="link"
+                size="small"
+                icon={<DeleteOutlined />}
+                disabled={submitting}
+                onClick={() => onRemove(row)}
               >
-                <Button
-                  danger
-                  type="link"
-                  size="small"
-                  icon={<DeleteOutlined />}
-                  disabled={submitting}
-                >
-                  移除
-                </Button>
-              </Popconfirm>
+                移除
+              </Button>
             </Space>
           ),
         },

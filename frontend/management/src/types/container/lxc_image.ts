@@ -85,6 +85,25 @@ export interface LXCBindMount {
   readonly?: boolean;
 }
 
+/** 目录绑定调整的只读预览参数；切换读写复用 add，由后端识别为 update */
+export interface LXCBindPreviewOptions {
+  name: string;
+  action: "add" | "remove";
+  source: string;
+  target?: string;
+  readonly?: boolean;
+}
+
+/** 目录绑定调整预览结果 */
+export interface LXCBindPreviewResult {
+  name: string;
+  action: "add" | "update" | "remove" | "nochange";
+  current?: LXCBindMount;
+  desired?: LXCBindMount;
+  would_change: boolean;
+  would_restart: boolean;
+}
+
 /** 从镜像创建 LXC 容器参数 */
 export interface LXCCreateContainerOptions {
   name: string;

@@ -17,27 +17,11 @@ import (
 func ApplyContainerBindGroup(name string, binds []containermodel.LXCBindMount) (containermodel.LXCBindGroupApplyResult, error) {
 	lxcDiskMu.Lock()
 	defer lxcDiskMu.Unlock()
-	container, id, err := diskContainer(name)
+	prepared, err := prepareBindGroupApply(name, binds, diskContainer)
 	if err != nil {
 		return containermodel.LXCBindGroupApplyResult{}, err
 	}
-	normalized, err := NormalizeBindGroupBinds(binds)
-	if err != nil {
-		return containermodel.LXCBindGroupApplyResult{}, err
-	}
-	for _, bind := range normalized {
-		if bindSourceManaged(id, bind.Source) {
-			return containermodel.LXCBindGroupApplyResult{}, fmt.Errorf(`%s 属于面板管理的容器磁盘目录，请使用“磁盘管理”`, bind.Source)
-		}
-	}
-	existing, err := ListContainerBinds(container)
-	if err != nil {
-		return containermodel.LXCBindGroupApplyResult{}, err
-	}
-	plan, err := planBindGroupApply(existing, normalized)
-	if err != nil {
-		return containermodel.LXCBindGroupApplyResult{}, err
-	}
+	container, plan := prepared.Container, prepared.Plan
 	result := containermodel.LXCBindGroupApplyResult{
 		Name: container, Added: plan.Added, Updated: plan.Updated, Skipped: plan.Skipped,
 	}

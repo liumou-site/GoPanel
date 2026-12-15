@@ -85,6 +85,7 @@ export function DetailTable<T extends object>(props: {
   /** 标题已包含关联语义时（如子网状态紧随子网表）传 false 隐藏 */
   showTitle?: boolean;
   className?: string;
+  loading?: boolean;
 }) {
   const {
     title,
@@ -94,6 +95,7 @@ export function DetailTable<T extends object>(props: {
     empty,
     showTitle = true,
     className,
+    loading,
   } = props;
   return (
     <div className={className}>
@@ -105,6 +107,7 @@ export function DetailTable<T extends object>(props: {
       <Table<T>
         rowKey={rowKey}
         size="small"
+        loading={loading}
         pagination={false}
         dataSource={rows}
         columns={columns}

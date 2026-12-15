@@ -32,3 +32,24 @@ type LXCBindMountActionResult struct {
 	Bind      LXCBindMount `json:"bind"`
 	Restarted bool         `json:"restarted"` // 是否因配置变更重启过容器
 }
+
+// LXCBindPreviewOptions 预览一条目录绑定调整。
+// Action 取 add（新增或切换读写）或 remove（移除）；切换读写复用 add 入参，
+// 由后端按当前配置识别为 update。
+type LXCBindPreviewOptions struct {
+	Name     string `json:"name" binding:"required"`   // 容器名
+	Action   string `json:"action" binding:"required"` // add / remove
+	Source   string `json:"source" binding:"required"` // 宿主机目录
+	Target   string `json:"target,omitempty"`          // 容器内路径（add 必填）
+	ReadOnly bool   `json:"readonly,omitempty"`        // 是否只读（add 使用）
+}
+
+// LXCBindPreviewResult 目录绑定调整的只读预览结果。
+type LXCBindPreviewResult struct {
+	Name         string        `json:"name"`              // 容器名
+	Action       string        `json:"action"`            // add / update / remove / nochange
+	Current      *LXCBindMount `json:"current,omitempty"` // 当前绑定（已有绑定时返回）
+	Desired      *LXCBindMount `json:"desired,omitempty"` // 调整后的目标绑定（移除时为空）
+	WouldChange  bool          `json:"would_change"`      // 是否真的会改写配置
+	WouldRestart bool          `json:"would_restart"`     // 确认后是否将重启运行中的容器
+}

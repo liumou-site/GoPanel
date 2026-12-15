@@ -1,19 +1,23 @@
 /** 容器详情抽屉：状态 / 配置 / 端口 / 挂载 / 网络 / 环境变量 */
-import { Button, Drawer, Space } from "antd";
+import { Button, Drawer, Space, message } from "antd";
 import {
   CameraOutlined,
   FolderOpenOutlined,
   HeartOutlined,
 } from "@ant-design/icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getLXCBinds } from "@/api/lxc_bind";
 import type { DockerContainerDetail } from "@/types/container/detail";
+import type { LXCBindMount } from "@/types/container/lxc_image";
 import type { DockerContainerStat } from "@/types/container/response";
+import { reportError } from "@/utils/error";
 import ContainerDetailContent, {
   ContainerDetailTables,
 } from "./ContainerDetailContent";
 import ContainerFilesDrawer from "./ContainerFilesDrawer";
 import LXCSnapshotModal from "./LXCSnapshotModal";
 import ContainerHealModal from "./ContainerHealModal";
+import { LXCBindDetailTable } from "./LXCBindTable";
 
 interface Props {
   open: boolean; /** 抽屉是否打开（必填） */
@@ -33,9 +37,37 @@ export default function ContainerDetailDrawer({
   onClose,
 }: Props) {
   const lxc = engine === "lxc";
+  const name = detail?.id ?? "";
   const [filesOpen, setFilesOpen] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [healOpen, setHealOpen] = useState(false);
+  const [binds, setBinds] = useState<LXCBindMount[]>([]);
+  const [bindLoading, setBindLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open || !lxc || !name) {
+      setBinds([]);
+      setBindLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setBinds([]);
+    setBindLoading(true);
+    getLXCBinds(name)
+      .then((rows) => {
+        if (!cancelled) setBinds(rows);
+      })
+      .catch((err) => {
+        if (!cancelled) message.error(reportError(err, "加载目录绑定失败"));
+      })
+      .finally(() => {
+        if (!cancelled) setBindLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, lxc, name]);
+
   return (
     <>
       <Drawer
@@ -81,6 +113,9 @@ export default function ContainerDetailDrawer({
           <Space orientation="vertical" size={16} style={{ width: "100%" }}>
             <ContainerDetailContent detail={detail} lxc={lxc} stat={stat} />
             <ContainerDetailTables detail={detail} lxc={lxc} />
+            {lxc ? (
+              <LXCBindDetailTable rows={binds} loading={bindLoading} />
+            ) : null}
           </Space>
         )}
       </Drawer>

@@ -59,57 +59,40 @@ func ListContainerBinds(name string) ([]containermodel.LXCBindMount, error) {
 func AddContainerBind(opt containermodel.LXCBindMountAddOptions) (containermodel.LXCBindMountActionResult, error) {
 	lxcDiskMu.Lock()
 	defer lxcDiskMu.Unlock()
-	name, id, err := diskContainer(opt.Name)
+	plan, err := prepareAddBind(opt, diskContainer)
 	if err != nil {
 		return containermodel.LXCBindMountActionResult{}, err
 	}
-	source, err := normalizeBindSource(opt.Source, true)
-	if err != nil {
-		return containermodel.LXCBindMountActionResult{}, err
+	if !plan.WouldChange {
+		return containermodel.LXCBindMountActionResult{
+			Name: plan.Name,
+			Bind: containermodel.LXCBindMount{Source: plan.Source, Target: plan.Target, ReadOnly: plan.ReadOnly},
+		}, nil
 	}
-	if bindSourceManaged(id, source) {
-		return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`%s 属于面板管理的容器磁盘目录，请使用“磁盘管理”`, source)
-	}
-	target, err := normalizeDiskTarget(opt.Target)
-	if err != nil {
-		return containermodel.LXCBindMountActionResult{}, err
-	}
-	cfg := readContainerConfig(name)
-	if current, mounted := diskMountTargetInConfig(cfg, source); mounted {
-		if current != target {
-			return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`目录 %s 已挂载到 %s，请先移除`, source, current)
-		}
-		currentRO := mountEntryReadOnly(cfg, source)
-		if currentRO == opt.ReadOnly {
-			return containermodel.LXCBindMountActionResult{
-				Name: name, Bind: containermodel.LXCBindMount{Source: source, Target: target, ReadOnly: opt.ReadOnly},
-			}, nil
-		}
-		return updateContainerBindMode(name, source, target, opt.ReadOnly)
-	}
-	if targetInUse(cfg, source, target) {
-		return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`目标路径 %s 已被其他挂载占用`, target)
+	if plan.Action == `update` {
+		return updateContainerBindMode(plan.Name, plan.Source, plan.Target, plan.ReadOnly)
 	}
 
-	wasRunning := wasRunningState(name)
+	wasRunning := wasRunningState(plan.Name)
 	if wasRunning {
-		if _, err = runLXCTimeout(`stop`, 90*time.Second, `-n`, name); err != nil {
+		if _, err = runLXCTimeout(`stop`, 90*time.Second, `-n`, plan.Name); err != nil {
 			return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`停止容器失败: %w`, err)
 		}
 	}
-	if err = appendMountLine(name, `lxc.mount.entry = `+bindMountEntry(source, target, opt.ReadOnly)); err != nil {
-		restartContainerIf(name, wasRunning)
+	if err = appendMountLine(plan.Name, `lxc.mount.entry = `+bindMountEntry(plan.Source, plan.Target, plan.ReadOnly)); err != nil {
+		restartContainerIf(plan.Name, wasRunning)
 		return containermodel.LXCBindMountActionResult{}, err
 	}
 	if wasRunning {
-		if _, err = runLXCTimeout(`start`, 90*time.Second, `-n`, name, `-d`); err != nil {
-			_ = removeMountLinesBySource(name, source)
-			restartContainerIf(name, true)
+		if _, err = runLXCTimeout(`start`, 90*time.Second, `-n`, plan.Name, `-d`); err != nil {
+			_ = removeMountLinesBySource(plan.Name, plan.Source)
+			restartContainerIf(plan.Name, true)
 			return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`挂载后启动容器失败: %w`, err)
 		}
 	}
 	return containermodel.LXCBindMountActionResult{
-		Name: name, Bind: containermodel.LXCBindMount{Source: source, Target: target, ReadOnly: opt.ReadOnly},
+		Name:      plan.Name,
+		Bind:      containermodel.LXCBindMount{Source: plan.Source, Target: plan.Target, ReadOnly: plan.ReadOnly},
 		Restarted: wasRunning,
 	}, nil
 }
@@ -118,43 +101,31 @@ func AddContainerBind(opt containermodel.LXCBindMountAddOptions) (containermodel
 func RemoveContainerBind(opt containermodel.LXCBindMountRemoveOptions) (containermodel.LXCBindMountActionResult, error) {
 	lxcDiskMu.Lock()
 	defer lxcDiskMu.Unlock()
-	name, id, err := diskContainer(opt.Name)
+	plan, err := prepareRemoveBind(opt, diskContainer)
 	if err != nil {
 		return containermodel.LXCBindMountActionResult{}, err
 	}
-	source, err := normalizeBindSource(opt.Source, false)
-	if err != nil {
-		return containermodel.LXCBindMountActionResult{}, err
-	}
-	if bindSourceManaged(id, source) {
-		return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`%s 属于面板管理的容器磁盘目录，请使用“磁盘管理”`, source)
-	}
-	cfg := readContainerConfig(name)
-	target, mounted := diskMountTargetInConfig(cfg, source)
-	if !mounted {
-		return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`目录 %s 没有绑定到容器 %s`, source, name)
-	}
-	readonly := mountEntryReadOnly(cfg, source)
 
-	wasRunning := wasRunningState(name)
+	wasRunning := wasRunningState(plan.Name)
 	if wasRunning {
-		if _, err = runLXCTimeout(`stop`, 90*time.Second, `-n`, name); err != nil {
+		if _, err = runLXCTimeout(`stop`, 90*time.Second, `-n`, plan.Name); err != nil {
 			return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`停止容器失败: %w`, err)
 		}
 	}
-	if err = removeMountLinesBySource(name, source); err != nil {
-		restartContainerIf(name, wasRunning)
+	if err = removeMountLinesBySource(plan.Name, plan.Source); err != nil {
+		restartContainerIf(plan.Name, wasRunning)
 		return containermodel.LXCBindMountActionResult{}, err
 	}
 	if wasRunning {
-		if _, err = runLXCTimeout(`start`, 90*time.Second, `-n`, name, `-d`); err != nil {
-			_ = appendMountLine(name, `lxc.mount.entry = `+bindMountEntry(source, target, readonly))
-			restartContainerIf(name, true)
+		if _, err = runLXCTimeout(`start`, 90*time.Second, `-n`, plan.Name, `-d`); err != nil {
+			_ = appendMountLine(plan.Name, `lxc.mount.entry = `+bindMountEntry(plan.Source, plan.Target, plan.ReadOnly))
+			restartContainerIf(plan.Name, true)
 			return containermodel.LXCBindMountActionResult{}, fmt.Errorf(`移除挂载后启动容器失败: %w`, err)
 		}
 	}
 	return containermodel.LXCBindMountActionResult{
-		Name: name, Bind: containermodel.LXCBindMount{Source: source, Target: target, ReadOnly: readonly},
+		Name:      plan.Name,
+		Bind:      containermodel.LXCBindMount{Source: plan.Source, Target: plan.Target, ReadOnly: plan.ReadOnly},
 		Restarted: wasRunning,
 	}, nil
 }
