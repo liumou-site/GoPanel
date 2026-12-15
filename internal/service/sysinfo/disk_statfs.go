@@ -5,19 +5,41 @@ package sysinfo
 
 import (
 	"fmt"
+	"strings"
 	"syscall"
 
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
-// diskFsKey 返回挂载点所在文件系统的唯一标识。
+// overlayfsSuperMagic Linux overlayfs 的 statfs f_type 魔数
+const overlayfsSuperMagic = 0x794c7630
+
+// overlayResolveMaxDepth overlay 底层路径最大递归解析层数（防止异常挂载自引用）
+const overlayResolveMaxDepth = 4
+
+// diskFsKey 返回挂载点所在底层文件系统的唯一标识。
 //
 // 同一块物理磁盘可能同时以 /dev/vdb 和 Docker overlay 两种形态出现在
 // df 中，设备名不同但 Fsid 相同；按 Fsid 去重才能避免容量被重复累加。
+// 部分内核会给每个 overlay 挂载生成独立的 f_fsid，此时 overlay 自身的
+// Fsid 和底层分区对不上，需要借 mountinfo 的 upperdir/lowerdir 找到宿主
+// 路径，再按宿主路径的 Fsid 归并，否则同一分区仍会按挂载次数重复累加。
 func diskFsKey(path string) string {
+	return diskFsKeyDepth(path, 0)
+}
+
+// diskFsKeyDepth 递归解析 overlay 底层文件系统并返回 Fsid 标识。
+func diskFsKeyDepth(mountPath string, depth int) string {
 	var buf syscall.Statfs_t
-	if err := syscall.Statfs(path, &buf); err != nil {
+	if err := syscall.Statfs(mountPath, &buf); err != nil {
 		return ``
+	}
+	if int64(buf.Type) == overlayfsSuperMagic && depth < overlayResolveMaxDepth {
+		for _, backing := range readOverlayBackingCandidates(mountPath) {
+			if key := diskFsKeyDepth(backing, depth+1); strings.Compare(key, ``) != 0 {
+				return key
+			}
+		}
 	}
 	return fmt.Sprintf(`%d:%d`, buf.Fsid.X__val[0], buf.Fsid.X__val[1])
 }
@@ -54,7 +76,12 @@ func statfsDisks(q *diskQuery) []Disk {
 		}
 		result = append(result, disk)
 	}
-	return result
+	// 与 df 路径保持同一套去重规则：overlay/bind 挂载归并到真实底层分区
+	roots := make(map[string]bool, len(result))
+	for _, disk := range result {
+		roots[disk.Mount] = true
+	}
+	return refineDisksWith(result, roots, diskFsKey)
 }
 
 // statfsUsage 查询单个挂载点的容量（失败时返回 ok=false）

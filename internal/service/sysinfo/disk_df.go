@@ -112,6 +112,7 @@ func refineDisksWith(disks []Disk, roots map[string]bool, fsKey func(string) str
 	for _, key := range order {
 		result = append(result, byFS[key])
 	}
+	result = mergeOverlayByCapacity(result)
 	sort.Slice(result, func(i, j int) bool {
 		return result[i].Total > result[j].Total
 	})
@@ -119,6 +120,48 @@ func refineDisksWith(disks []Disk, roots map[string]bool, fsKey func(string) str
 		result = result[:maxDiskRows]
 	}
 	return result
+}
+
+// diskCapacityKey 容量指纹：同一底层分区的多次挂载/overlay 实例看到的
+// total/used/free 完全一致
+type diskCapacityKey struct {
+	total uint64
+	used  uint64
+	free  uint64
+}
+
+// mergeOverlayByCapacity 作为 Fsid 去重之外的最后一道保险。
+//
+// 某些内核给每个 overlay 挂载生成独立 f_fsid，且 upperdir 不在当前命名空间
+// 可访问路径中时，Fsid 解析会失败；但同属一个分区的 overlay 挂载容量数据
+// 与真实分区完全一致。这里仅把 overlay 条目与容量指纹相同的条目合并，
+// 两块容量数据恰好一样的物理盘不会互相合并。
+func mergeOverlayByCapacity(disks []Disk) []Disk {
+	byCap := make(map[diskCapacityKey]int, len(disks))
+	kept := make([]Disk, 0, len(disks))
+	for _, disk := range disks {
+		key := diskCapacityKey{total: disk.Total, used: disk.Used, free: disk.Free}
+		if idx, exists := byCap[key]; exists {
+			prev := kept[idx]
+			if isOverlayDisk(disk) || isOverlayDisk(prev) {
+				if betterMount(disk, prev, disk.RealMount) {
+					kept[idx] = disk
+				}
+				continue
+			}
+		} else {
+			byCap[key] = len(kept)
+		}
+		kept = append(kept, disk)
+	}
+	return kept
+}
+
+// isOverlayDisk 判断条目是否为 overlay / fuse-overlayfs 挂载
+func isOverlayDisk(disk Disk) bool {
+	fsType := strings.ToLower(strings.TrimSpace(disk.FSType))
+	device := strings.ToLower(strings.TrimSpace(disk.Device))
+	return strings.Contains(fsType, `overlay`) || strings.Contains(device, `overlay`)
 }
 
 // prepareDisk 记录该条目是否为真实挂载点（内部标记，不参与 JSON 输出）
