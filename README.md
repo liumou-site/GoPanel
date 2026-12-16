@@ -150,11 +150,15 @@ GoPanel 是一个**前后端分离的 Web 服务管理程序**：把站点、证
 
 一键脚本自动判断架构、下载并 SHA256 校验、生成配置、注册 systemd、放行端口：
 
-```bash
-# 正式版（默认取仓库最新正式 tag）
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+**正式版**（默认取仓库最新正式 tag）：
 
-# 开发版（跟随 master 最新构建）
+```bash
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+```
+
+**开发版**（跟随 master 最新构建）：
+
+```bash
 curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install -v dev
 ```
 
