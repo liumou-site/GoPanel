@@ -117,6 +117,8 @@
 #    GOGC_LIMIT              go 的 GOGC 上限（缺省 50；越大峰值内存越高）
 #    GOMEMLIMIT_LIMIT        go 的 GOMEMLIMIT（缺省 4GiB）
 #    GVT_CHECK_SHM_SIZE      检查容器 /dev/shm 大小（缺省 1g；容器默认 64M）
+#    GVT_CHECK_PIDS_LIMIT    检查容器最大进程数（缺省 4096；防测试进程洪水拖垮宿主）
+#    GVT_CHECK_MEM_LIMIT     检查容器内存硬上限（缺省 256g；超限容器内 OOM，宿主不受累）
 #    GVT_CHECK_DEPS_CACHE    设为 0 关闭依赖缓存挂载（排障：确认「慢」与缓存无关时用）
 #    GO_CACHE_ROOT           缓存根（口径同 build-binaries.sh；
 #                            **必须落在工作区之外**，缺省 /data/orange-ci/cache/…，
@@ -494,6 +496,11 @@ GOGC_LIMIT="${GOGC_LIMIT:-50}"
 GOMEMLIMIT_LIMIT="${GOMEMLIMIT_LIMIT:-4GiB}"
 # 检查容器的 /dev/shm 默认只有 64M，编译期临时映射争用会放大 SIGBUS 风险
 GVT_CHECK_SHM_SIZE="${GVT_CHECK_SHM_SIZE:-1g}"
+# 检查容器进程数 / 内存硬上限（宿主保护，缺省 4096 进程 / 256g）：
+# 测试进程洪水（如 *.test 指数派生）与单进程暴涨会被拦在容器内 OOM/拒绝 fork，
+# 不再把 509G 宿主打到 fork ENOMEM 连累同机全部流水线（现场 cnb-5a0 等）。
+GVT_CHECK_PIDS_LIMIT="${GVT_CHECK_PIDS_LIMIT:-4096}"
+GVT_CHECK_MEM_LIMIT="${GVT_CHECK_MEM_LIMIT:-256g}"
 
 # ------------------------------------------------------------
 # 工作目录：日志落盘 / 镜像缓存都用它，**必须落在仓库之外**。
@@ -604,7 +611,7 @@ go_limits_env_args() {
 # dry-run 只打印「将要做什么」，不真跑（本地排障；此时可以没有容器引擎）
 if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 	log "[dry-run] pull $IMG"
-	log "[dry-run] run --rm --init -t --shm-size=$GVT_CHECK_SHM_SIZE -v \"\$PWD\":\$PWD -w \"\$PWD\" -e WORKSPACE=\"\$PWD\" -e CI=true -e GVT_LANG=zh $(entry_env_args "$MODULE" | tr '\n' ' ') $(go_limits_env_args "$MODULE" | tr '\n' ' ') $(deps_cache_mount_args "$MODULE" | tr '\n' ' ')$IMG hook -m $MODULE"
+	log "[dry-run] run --rm --init -t --shm-size=$GVT_CHECK_SHM_SIZE --pids-limit=$GVT_CHECK_PIDS_LIMIT --memory=$GVT_CHECK_MEM_LIMIT -v \"\$PWD\":\$PWD -w \"\$PWD\" -e WORKSPACE=\"\$PWD\" -e CI=true -e GVT_LANG=zh $(entry_env_args "$MODULE" | tr '\n' ' ') $(go_limits_env_args "$MODULE" | tr '\n' ' ') $(deps_cache_mount_args "$MODULE" | tr '\n' ' ')$IMG hook -m $MODULE"
 	printf '[gvt-hook] ✅ %s（dry-run，未真正执行）\n' "$MODULE"
 	exit 0
 fi
@@ -944,6 +951,9 @@ run_module() {
 		IFS="$_old_ifs"
 		"$@" run --rm --init -t \
 			--shm-size="$GVT_CHECK_SHM_SIZE" \
+			--pids-limit="$GVT_CHECK_PIDS_LIMIT" \
+			--memory="$GVT_CHECK_MEM_LIMIT" \
+			--memory-swap="$GVT_CHECK_MEM_LIMIT" \
 			-u "$(id -u):$(id -g)" \
 			-v "$PWD:$PWD" -w "$PWD" \
 			-e WORKSPACE="$PWD" \

@@ -136,7 +136,7 @@
 #  · 构建期基础镜像统一走组织制品库 docker.cnb.cool/liumou_site/docker/*
 #    （node / go / alpine），取值原则见 .cnb/env.yml 的 .images-cn.build。
 #  · 发版链的镜像**各司其职**（2026-10-27 用户拍板，ISSUE #196）：
-#        docker.cnb.cool/liumou_site/docker/go:latest-alpine      ← 后端 / 交叉编译
+#        docker.cnb.cool/liumou_site/docker/go:1.27.5-alpine      ← 后端 / 交叉编译
 #        docker.cnb.cool/liumou_site/docker/node:latest           ← 前端 vite / npm ci
 #        docker.cnb.cool/liumou_site/docker/attachments:latest    ← Release 附件上传
 #    attachments 是 **CNB 官方「上传 Release 附件」插件镜像的同步镜像**：

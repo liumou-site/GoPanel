@@ -89,6 +89,14 @@ func SpawnUpgradeWatchdog() {
 	if watchDisabledByEnv() || !watchSupported() {
 		return
 	}
+	// 测试二进制（go test 产出的 *.test）一律不派生：applyPending / RestartProcess
+	// 的测试会走到这里，而派生出的 *.test 子进程会再次执行整套测试、再次派生 ——
+	// 指数级进程洪水（现场：构建机 bxy1 曾被 22576 个 upgrade.test 占满 509GiB
+	// 内存，宿主 fork ENOMEM 打爆同机全部流水线）。测试侧的双保险见 main_test.go
+	// 的 GOPANEL_UPGRADE_WATCH_DISABLED。
+	if os.Args[0] != "" && (strings.HasSuffix(os.Args[0], `.test`) || strings.HasSuffix(os.Args[0], `.test.exe`)) {
+		return
+	}
 	exe := ExecutablePath()
 	backup := exe + backupSuffix
 	if info, err := os.Stat(backup); err != nil || info.IsDir() || info.Size() <= 0 {
