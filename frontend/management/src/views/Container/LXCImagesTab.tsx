@@ -5,7 +5,6 @@ import {
   Popconfirm,
   Space,
   Table,
-  Tag,
   Tooltip,
   Typography,
   message,
@@ -167,17 +166,24 @@ export default function LXCImagesTab({
             title: "镜像",
             dataIndex: "id",
             render: (_, row) => (
-              <Space direction="vertical" size={0}>
-                <span>{row.name}</span>
-                {row.source === "remote" ? (
-                  <span className="text-secondary">
-                    {row.dist} / {row.release} / {row.arch} / {row.variant}
-                  </span>
-                ) : (
-                  <span className="text-secondary">{row.file || row.id}</span>
-                )}
-              </Space>
+              <span>{row.name.replace(/^lxc\//, "") || row.id}</span>
             ),
+          },
+          {
+            title: "架构",
+            dataIndex: "arch",
+            width: 110,
+            render: (_: string, row) =>
+              row.arch && row.arch !== "rootfs" ? (
+                <span>
+                  {row.arch}
+                  {row.variant && row.variant !== "default"
+                    ? ` (${row.variant})`
+                    : ""}
+                </span>
+              ) : (
+                <span className="text-secondary">-</span>
+              ),
           },
           {
             title: "绝对路径",
@@ -193,32 +199,6 @@ export default function LXCImagesTab({
                 </Typography.Text>
               ) : (
                 <span className="text-secondary">{row.file || "-"}</span>
-              ),
-          },
-          {
-            title: "来源",
-            dataIndex: "source",
-            width: 120,
-            render: (_, row) =>
-              row.source === "local" ? (
-                <Tag color="purple">{row.storage || "本地文件"}</Tag>
-              ) : (
-                <Tag color="blue">远程缓存</Tag>
-              ),
-          },
-          {
-            title: "构建号 / 镜像站",
-            width: 220,
-            render: (_, row) =>
-              row.source === "local" ? (
-                <span className="text-secondary">本地模板文件</span>
-              ) : (
-                <Space direction="vertical" size={0}>
-                  <span>{row.build || "-"}</span>
-                  <Tooltip title={row.server || "-"}>
-                    <span className="text-secondary">{row.server || "-"}</span>
-                  </Tooltip>
-                </Space>
               ),
           },
           {

@@ -3,7 +3,8 @@
  *
  * 展示 webserver.Targets() 下发的宿主机 / 容器两类目标：
  * 服务检测说明「装没装、跑没跑」，这里说明「站点配置能写到哪里」。
- * 目标不可用（未运行 / 配置目录不可写）时点名原因，避免用户到表单里才被拦。
+ * 口径（用户拍板）：不可用目标（未运行 / 配置目录不可写）**不展示**，
+ * 标签行只列真正能落盘的目标；全部不可用时才出整条告警点名原因。
  */
 import { Alert, Space, Tag, Tooltip } from "antd";
 import type { WebServerTarget } from "@/types/manager/network/proxy";
@@ -44,39 +45,33 @@ export default function ServerTargetHints({ targets }: Props) {
       />
     );
   }
+  // 口径：不可用目标不进标签行 —— 标签只列真正能落盘的目标；
+  // 已安装目标全部不可用时才需要整条提示，说明当前无法新增/落盘站点。
+  const usable = installed.filter((t) => t.running && t.writable);
   const unusable = installed.filter((t) => !t.running || !t.writable);
-  // 有可用目标时只在标签上标注不可用项，不再用整条黄色告警淹没页面；
-  // 所有已安装目标都不可用时才需要整条提示，说明当前无法新增/落盘站点。
+  if (usable.length === 0) {
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        style={{ marginTop: 12 }}
+        title="已安装的网站服务均无法落盘站点配置"
+        description={unusable
+          .map((t) => `${webServerTargetLabel(t)}：${targetReason(t)}`)
+          .join("；")}
+      />
+    );
+  }
   return (
     <div style={{ marginTop: 12 }}>
       <Space size={8} wrap>
         <span style={{ opacity: 0.75, fontSize: 12 }}>可落盘目标：</span>
-        {installed.map((t) => {
-          const usable = t.running && t.writable;
-          return (
-            <Tooltip
-              key={t.key}
-              title={usable ? targetTip(t) : targetReason(t)}
-            >
-              <Tag color={usable ? "blue" : "default"}>
-                {webServerTargetLabel(t)}
-                {usable ? "" : "（不可用）"}
-              </Tag>
-            </Tooltip>
-          );
-        })}
+        {usable.map((t) => (
+          <Tooltip key={t.key} title={targetTip(t)}>
+            <Tag color="blue">{webServerTargetLabel(t)}</Tag>
+          </Tooltip>
+        ))}
       </Space>
-      {unusable.length === installed.length && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginTop: 8 }}
-          title="已安装的网站服务均无法落盘站点配置"
-          description={unusable
-            .map((t) => `${webServerTargetLabel(t)}：${targetReason(t)}`)
-            .join("；")}
-        />
-      )}
     </div>
   );
 }

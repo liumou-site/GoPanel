@@ -35,6 +35,9 @@ type Task struct {
 	ForceStop         bool   `gorm:"column:force_stop" json:"force_stop"`                     // 是否允许强制终止（安装类等「无害任务」为 true；升级等中途终止可能留下半成品，不允许）
 	Created           uint   `gorm:"column:created" json:"created"`                           // 创建时间（Unix 秒）
 	Updated           uint   `gorm:"column:updated" json:"updated"`                           // 最近更新（Unix 秒）
+	// ServerTime 服务器当前时间（Unix 秒，仅查询时填充、不落库）：前端据此校准
+	// 任务耗时，避免浏览器与服务端时钟偏差时「已耗时」显示失准。
+	ServerTime uint `gorm:"-" json:"server_time,omitempty"`
 }
 
 // TableName 表名

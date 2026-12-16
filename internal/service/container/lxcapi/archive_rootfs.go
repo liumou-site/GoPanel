@@ -9,11 +9,12 @@
 package lxcapi
 
 import (
-	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -163,51 +164,121 @@ func mustContainerID(name string) int64 {
 	return id
 }
 
+// cloneRootfsParams cloneContainerRootfs 的入参。
+type cloneRootfsParams struct {
+	newName  string
+	newID    int64
+	kind     string
+	source   string
+	progress func(done, total int64)
+}
+
 // cloneContainerRootfs 把源 rootfs 复制到新容器 ID 的磁盘目录。
-func cloneContainerRootfs(newName string, newID int64, kind, source string) (string, error) {
-	switch kind {
+// progress 非空时按 2s 粒度汇报已复制字节数（克隆任务的过程进度）。
+func cloneContainerRootfs(p cloneRootfsParams) (string, error) {
+	switch p.kind {
 	case `dir`:
-		dest := containerRootfsPath(newID)
-		if err := copyTree(source, dest); err != nil {
+		dest := containerRootfsPath(p.newID)
+		if err := copyTreeWithProgress(p.source, dest, p.progress); err != nil {
 			return ``, err
 		}
 		return `dir:` + dest, nil
 	case `loop`:
-		dest := filepath.Join(containerDiskRoot(newID), `rootdev`)
-		if err := copySparseFile(source, dest); err != nil {
+		dest := filepath.Join(containerDiskRoot(p.newID), `rootdev`)
+		if err := copySparseFileWithProgress(p.source, dest, p.progress); err != nil {
 			return ``, err
 		}
 		// loop rootfs 需要一个挂载点目录（与扩容迁移后的目录布局一致）。
-		if err := os.MkdirAll(filepath.Join(lxcPath(), newName, `rootfs`), 0o755); err != nil { // #nosec G301 -- LXC 挂载点。
+		if err := os.MkdirAll(filepath.Join(lxcPath(), p.newName, `rootfs`), 0o755); err != nil { // #nosec G301 -- LXC 挂载点。
 			return ``, err
 		}
 		return `loop:` + dest, nil
 	default:
-		return ``, fmt.Errorf(`rootfs 后端 %s 暂不支持克隆`, kind)
+		return ``, fmt.Errorf(`rootfs 后端 %s 暂不支持克隆`, p.kind)
 	}
 }
 
-// cloneDataDisks 复制源容器的面板附加磁盘，并返回是否有磁盘被复制。
-func cloneDataDisks(sourceID, newID int64) error {
-	root := containerDiskRoot(sourceID)
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
+// rootfsCopyTotal 返回 rootfs 复制的总字节数（供进度百分比换算）。
+func rootfsCopyTotal(kind, source string) int64 {
+	if kind == `loop` {
+		if info, err := os.Stat(source); err == nil {
+			return info.Size()
+		}
+		return 0
+	}
+	return treeSize(source)
+}
+
+// treeSize 统计目录下普通文件的字节总数；不可读条目跳过（进度估算用）。
+func treeSize(root string) int64 {
+	var total int64
+	_ = filepath.WalkDir(root, func(_ string, entry fs.DirEntry, err error) error {
+		if err != nil || entry == nil || entry.IsDir() {
 			return nil
 		}
-		return fmt.Errorf(`读取源容器磁盘目录失败: %w`, err)
+		if info, statErr := entry.Info(); statErr == nil && info.Mode().IsRegular() {
+			total += info.Size()
+		}
+		return nil
+	})
+	return total
+}
+
+// copyTreeWithProgress 复制目录树并周期汇报进度；progress 为空时直接复制。
+func copyTreeWithProgress(source, dest string, progress func(done, total int64)) error {
+	if progress == nil {
+		return copyTree(source, dest)
 	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if strings.Compare(name, rootfsDiskName) == 0 || strings.Compare(name, `rootdev`) == 0 || strings.HasPrefix(name, `.`) {
-			continue
-		}
-		if !entry.IsDir() || !validDiskName(name) {
-			continue
-		}
-		if err := copyTree(containerDataDiskPath(sourceID, name), containerDataDiskPath(newID, name)); err != nil {
-			return fmt.Errorf(`复制数据磁盘 %s 失败: %w`, name, err)
-		}
+	total := treeSize(source)
+	return runWithProgress(total, func() int64 { return treeSize(dest) }, progress, func() error {
+		return copyTree(source, dest)
+	})
+}
+
+// copySparseFileWithProgress 复制稀疏 loop 镜像并周期汇报进度。
+func copySparseFileWithProgress(source, dest string, progress func(done, total int64)) error {
+	if progress == nil {
+		return copySparseFile(source, dest)
 	}
-	return nil
+	var total int64
+	if info, err := os.Stat(source); err == nil {
+		total = info.Size()
+	}
+	return runWithProgress(total, func() int64 {
+		if info, err := os.Stat(dest); err == nil {
+			return info.Size()
+		}
+		return 0
+	}, progress, func() error {
+		return copySparseFile(source, dest)
+	})
+}
+
+// runWithProgress 执行阻塞的复制动作，期间每 2s 用 measure 采样已复制字节数。
+// 采样协程在动作返回后经 stop 通道退出并 Wait，不会泄漏。
+func runWithProgress(total int64, measure func() int64, progress func(done, total int64), run func() error) error {
+	if progress == nil || total <= 0 {
+		return run()
+	}
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				progress(measure(), total)
+			}
+		}
+	}()
+	err := run()
+	close(stop)
+	wg.Wait()
+	progress(measure(), total)
+	return err
 }

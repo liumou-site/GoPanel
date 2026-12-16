@@ -4,6 +4,7 @@ package task
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
@@ -19,8 +20,19 @@ func (s *Service) List(query *taskdata.QueryRequest) ([]*taskdata.Task, int64, e
 	rows, total, err := taskRepo().List(query)
 	if err == nil {
 		fillArtifactExpiry(rows...)
+		stampServerTime(rows...)
 	}
 	return rows, total, err
+}
+
+// stampServerTime 给查询结果盖上服务器当前时间，供前端按服务端时钟计算耗时。
+func stampServerTime(rows ...*taskdata.Task) {
+	now := uint(time.Now().Unix()) // #nosec G115 -- 服务器当前 Unix 秒级时间戳恒为正且远小于 uint 上限
+	for _, row := range rows {
+		if row != nil {
+			row.ServerTime = now
+		}
+	}
 }
 
 // Get 查询任务详情。
@@ -37,6 +49,7 @@ func (s *Service) Get(id string) (*taskdata.Task, error) {
 		m.Logs = text
 	}
 	fillArtifactExpiry(m)
+	stampServerTime(m)
 	return m, nil
 }
 

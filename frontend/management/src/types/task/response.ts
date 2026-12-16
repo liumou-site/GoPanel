@@ -35,6 +35,11 @@ export interface TaskItem {
   created: number;
   /** 最近更新（Unix 秒） */
   updated: number;
+  /**
+   * 服务器当前时间（Unix 秒，仅查询接口返回）。
+   * 前端按服务端时钟校准「已耗时」，避免浏览器与服务端时钟偏差导致耗时失准。
+   */
+  server_time?: number;
   /** 是否允许强制终止（安装类等无害任务为 true；面板升级等为 false） */
   force_stop: boolean;
   /** 任务产物的过期时间（Unix 秒；无产物 / 已清理时缺省） */

@@ -19,6 +19,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"strings"
+	"time"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"cnb.cool/liumou178/GoPanel/internal/service/container/lxcapi"
@@ -33,32 +35,132 @@ func lxcTaskResource(prefix string, parts ...string) string {
 }
 
 // CloneLXCContainerTask 创建「克隆容器」后台任务，立即返回任务 ID。
+//
+// 克隆按阶段拆成多个步骤：准备（分配新 ID / 停源容器）、复制 rootfs（带
+// 已复制字节进度）、复制附加磁盘、生成配置、恢复源容器、按需启动新容器。
+// 每一步的开始 / 完成都会写入任务日志，current_step 与进度条随步骤推进。
 func (s *Service) CloneLXCContainerTask(opt lxcapi.CloneContainerOptions) (string, error) {
 	if err := requireLXCServiceEngine(); err != nil {
 		return ``, err
 	}
 	name := fmt.Sprintf(`克隆容器 [%s → %s]`, opt.Name, opt.NewName)
+	var (
+		sess     *lxcapi.CloneSession
+		started  bool
+		startErr string
+	)
+	finish := func(r *tasksvc.Runner) {
+		res := sess.Result(started, startErr)
+		r.SetResult(`已克隆为 %s（#%d，rootfs: %s）`, res.NewName, res.ContainerID, res.RootfsType)
+	}
+	steps := []tasksvc.Step{
+		{Name: `校验并准备（分配新 ID、停止源容器）`, Fn: func(_ context.Context, r *tasksvc.Runner) error {
+			session, err := lxcapi.PrepareClone(opt)
+			if err != nil {
+				return err
+			}
+			sess = session
+			r.Logf(`源容器：%s（rootfs: %s），新容器：%s（#%d）`, sess.SourceName(), sess.RootfsType(), sess.NewName(), sess.ContainerID())
+			if sess.SourceWasRunning() {
+				r.Logf(`已停止运行中的源容器，克隆完成后自动恢复`)
+			}
+			return nil
+		}},
+		{Name: `复制 rootfs`, Fn: func(_ context.Context, r *tasksvc.Runner) error {
+			if sess == nil {
+				return fmt.Errorf(`克隆会话未初始化`)
+			}
+			total := sess.RootfsCopyTotal()
+			r.Logf(`开始复制 %s rootfs，共 %s`, sess.RootfsType(), formatLXCSize(total))
+			begin := time.Now()
+			err := sess.CopyRootfs(func(done, all int64) {
+				if all <= 0 {
+					return
+				}
+				if done > all {
+					done = all
+				}
+				r.ReplaceLog(`lxc-clone-rootfs`, `复制 rootfs 进度：%s / %s（%d%%）`,
+					formatLXCSize(done), formatLXCSize(all), done*100/all)
+			})
+			if err != nil {
+				return sess.Abort(`复制 rootfs 失败`, err)
+			}
+			r.Logf(`rootfs 复制完成，耗时 %s`, time.Since(begin).Round(time.Second))
+			return nil
+		}},
+		{Name: `复制附加磁盘`, Fn: func(_ context.Context, r *tasksvc.Runner) error {
+			if sess == nil {
+				return fmt.Errorf(`克隆会话未初始化`)
+			}
+			copied, err := sess.CopyDataDisks()
+			if err != nil {
+				return sess.Abort(`复制附加磁盘失败`, err)
+			}
+			if len(copied) == 0 {
+				r.Logf(`源容器没有面板附加磁盘，无需复制`)
+				return nil
+			}
+			r.Logf(`已复制 %d 个附加磁盘：%s`, len(copied), strings.Join(copied, `、`))
+			return nil
+		}},
+		{Name: `生成克隆配置`, Fn: func(_ context.Context, r *tasksvc.Runner) error {
+			if sess == nil {
+				return fmt.Errorf(`克隆会话未初始化`)
+			}
+			warnings, err := sess.WriteConfig()
+			if err != nil {
+				return sess.Abort(`生成克隆配置失败`, err)
+			}
+			for _, w := range warnings {
+				r.Logf(`警告：%s`, w)
+			}
+			r.Logf(`克隆配置与镜像元数据已写入`)
+			return nil
+		}},
+		{Name: `恢复源容器运行`, Fn: func(_ context.Context, r *tasksvc.Runner) error {
+			if sess == nil {
+				return fmt.Errorf(`克隆会话未初始化`)
+			}
+			if !sess.SourceWasRunning() {
+				r.Logf(`源容器原本未运行，无需恢复`)
+			} else {
+				warnings := sess.RestoreSource()
+				for _, w := range warnings {
+					r.Logf(`警告：%s`, w)
+				}
+				if len(warnings) == 0 {
+					r.Logf(`源容器已恢复运行`)
+				}
+			}
+			if !opt.Start {
+				finish(r)
+			}
+			return nil
+		}},
+	}
+	if opt.Start {
+		steps = append(steps, tasksvc.Step{Name: `启动新容器`, Fn: func(_ context.Context, r *tasksvc.Runner) error {
+			if sess == nil {
+				return fmt.Errorf(`克隆会话未初始化`)
+			}
+			started, startErr = sess.StartNew()
+			if startErr != `` {
+				r.Logf(`警告：克隆完成但启动失败：%s`, startErr)
+			} else if started {
+				r.Logf(`新容器 %s 已启动`, sess.NewName())
+			}
+			finish(r)
+			return nil
+		}})
+	}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
 		Type:         taskdata.TypeLXC,
 		Operate:      taskdata.OperateLXCClone,
 		Name:         name,
 		ResourceUuid: lxcTaskResource(`lxc-clone`, opt.Name, opt.NewName),
 		ForceStop:    false,
-	}, tasksvc.Step{Name: `复制 rootfs 与附加磁盘`, Fn: func(_ context.Context, r *tasksvc.Runner) error {
-		r.Logf(`源容器：%s，新容器名：%s（start=%v）`, opt.Name, opt.NewName, opt.Start)
-		res, err := lxcapi.CloneContainer(opt)
-		if err != nil {
-			return err
-		}
-		for _, w := range res.Warnings {
-			r.Logf(`警告：%s`, w)
-		}
-		if res.StartError != `` {
-			r.Logf(`警告：克隆完成但启动失败：%s`, res.StartError)
-		}
-		r.SetResult(`已克隆为 %s（#%d，rootfs: %s）`, res.NewName, res.ContainerID, res.RootfsType)
-		return nil
-	}})
+	}, steps...)
 }
 
 // ExportLXCContainerTask 创建「导出容器镜像」后台任务，立即返回任务 ID。

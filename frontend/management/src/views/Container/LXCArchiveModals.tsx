@@ -118,6 +118,8 @@ export function LXCCloneModal({
   const [start, setStart] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [taskId, setTaskId] = useState<string | null>(null);
+  // 进度弹窗标题在提交时固化：父组件 onClose 会把 target 置空，实时读 target?.name 会变成空标题
+  const [taskTitle, setTaskTitle] = useState("");
   useEffect(() => {
     if (target) {
       setName(defaultCloneName(target.name));
@@ -140,6 +142,7 @@ export function LXCCloneModal({
         start,
       });
       setSubmitting(false);
+      setTaskTitle(`克隆容器 · ${target.name}`);
       onClose();
       setTaskId(res.task_id);
       return;
@@ -195,7 +198,7 @@ export function LXCCloneModal({
       </Modal>
       <TaskProgressModal
         taskId={taskId}
-        title={`克隆容器 · ${target?.name ?? ""}`}
+        title={taskTitle}
         onClose={() => setTaskId(null)}
         onTerminal={(task) => {
           if (task.status === "success") {
@@ -218,6 +221,7 @@ export function LXCExportModal({
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [taskId, setTaskId] = useState<string | null>(null);
+  const [taskTitle, setTaskTitle] = useState("");
 
   const submit = async () => {
     if (!target) return;
@@ -225,6 +229,7 @@ export function LXCExportModal({
     try {
       const res = await exportLXCContainer(target.name);
       setSubmitting(false);
+      setTaskTitle(`导出镜像 · ${target.name}`);
       onClose();
       setTaskId(res.task_id);
       return;
@@ -260,7 +265,7 @@ export function LXCExportModal({
       </Modal>
       <TaskProgressModal
         taskId={taskId}
-        title={`导出镜像 · ${target?.name ?? ""}`}
+        title={taskTitle}
         onClose={() => setTaskId(null)}
       />
     </>
