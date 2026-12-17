@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -18,6 +19,11 @@ type builderRunner struct{}
 
 // run 执行 docker 命令并返回标准输出；非零退出时把 stderr 原文透传给调用方。
 func (r *builderRunner) run(ctx context.Context, timeout time.Duration, args ...string) (string, error) {
+	return r.runWithEnv(ctx, timeout, nil, args...)
+}
+
+// runWithEnv 执行 docker 命令并允许附加环境变量覆盖。
+func (r *builderRunner) runWithEnv(ctx context.Context, timeout time.Duration, extraEnv []string, args ...string) (string, error) {
 	bin, err := exec.LookPath(`docker`)
 	if err != nil {
 		return ``, fmt.Errorf(`未找到 docker 命令，无法使用构建器管理`)
@@ -27,6 +33,9 @@ func (r *builderRunner) run(ctx context.Context, timeout time.Duration, args ...
 	// #nosec G204 -- docker 路径来自 LookPath，子命令与参数均来自本包校验后的白名单，不经过 shell。
 	cmd := exec.CommandContext(cctx, bin, args...)
 	cmd.Env = builderProcessEnv()
+	if len(extraEnv) > 0 {
+		cmd.Env = mergeEnvOverrides(cmd.Env, extraEnv)
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -58,7 +67,7 @@ func builderSubcommand(args []string) string {
 // 避免宿主机默认 docker context 与面板设置不一致时操作到另一套守护进程。
 func builderProcessEnv() []string {
 	env := os.Environ()
-	endpoint, _, err := resolveEndpointCached()
+	endpoint, err := resolveEndpointCached()
 	if err != nil || strings.TrimSpace(endpoint) == `` {
 		return env
 	}
@@ -171,4 +180,101 @@ func parseCurrentBuilder(output string) string {
 		}
 	}
 	return ``
+}
+
+// fillBuilderCacheSizes 汇总每个构建器的 BuildKit 缓存大小；单个失败不影响列表返回。
+func (r *builderRunner) fillBuilderCacheSizes(ctx context.Context, builders []Builder) {
+	for i := range builders {
+		args := builderDiskUsageArgs(builders[i])
+		var raw string
+		var err error
+		if builderIsDockerContext(builders[i]) {
+			raw, err = r.runContextIsolated(ctx, builderQueryTimeout, args...)
+		} else {
+			raw, err = r.run(ctx, builderQueryTimeout, args...)
+		}
+		if err != nil {
+			continue
+		}
+		if total, err := parseBuildxDUOutlet(raw); err == nil {
+			builders[i].CacheBytes = &total
+		}
+	}
+}
+
+// builderIsDockerContext 判断构建器是否为 Docker context 关联的构建器。
+func builderIsDockerContext(b Builder) bool {
+	return strings.EqualFold(b.Driver, `docker`) && b.Name != `default` &&
+		len(b.Nodes) > 0 && strings.Compare(b.Nodes[0].Endpoint, b.Name) == 0
+}
+
+// builderDiskUsageArgs 构造 buildx du 参数：docker context 构建器需显式指定 context。
+func builderDiskUsageArgs(b Builder) []string {
+	if builderIsDockerContext(b) {
+		return []string{`--context=` + b.Name, `buildx`, `du`}
+	}
+	return []string{`buildx`, `du`, `--builder`, b.Name}
+}
+
+// parseBuildxDUOutlet 从 buildx du 文本输出读取 Total 行的缓存总量。
+func parseBuildxDUOutlet(output string) (int64, error) {
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, `Total:`) {
+			continue
+		}
+		value := strings.TrimSpace(strings.TrimPrefix(line, `Total:`))
+		return parseBuilderHumanBytes(value)
+	}
+	return 0, fmt.Errorf(`未找到 Total 缓存统计`)
+}
+
+// parseBuilderHumanBytes 解析 docker/go-units 风格的人类可读容量（十进制单位）。
+func parseBuilderHumanBytes(raw string) (int64, error) {
+	text := strings.TrimSpace(raw)
+	if text == `` {
+		return 0, fmt.Errorf(`容量为空`)
+	}
+	split := 0
+	for split < len(text) && ((text[split] >= '0' && text[split] <= '9') || text[split] == '.') {
+		split++
+	}
+	if split == 0 {
+		return 0, fmt.Errorf(`容量格式无效: %s`, raw)
+	}
+	value, err := strconv.ParseFloat(text[:split], 64)
+	if err != nil {
+		return 0, fmt.Errorf(`容量数值无效: %s`, raw)
+	}
+	unit := strings.ToLower(strings.TrimSpace(text[split:]))
+	multipliers := map[string]float64{
+		``: 1, `b`: 1, `k`: 1e3, `kb`: 1e3, `kib`: 1024,
+		`m`: 1e6, `mb`: 1e6, `mib`: 1024 * 1024,
+		`g`: 1e9, `gb`: 1e9, `gib`: 1024 * 1024 * 1024,
+		`t`: 1e12, `tb`: 1e12, `tib`: 1024 * 1024 * 1024 * 1024,
+	}
+	mult, ok := multipliers[unit]
+	if !ok {
+		return 0, fmt.Errorf(`未知容量单位: %s`, raw)
+	}
+	return int64(value * mult), nil
+}
+
+// mergeEnvOverrides 用附加环境变量覆盖同名环境变量。
+func mergeEnvOverrides(env, overrides []string) []string {
+	keys := make(map[string]bool, len(overrides))
+	for _, item := range overrides {
+		if idx := strings.IndexByte(item, '='); idx > 0 {
+			keys[item[:idx]] = true
+		}
+	}
+	out := make([]string, 0, len(env)+len(overrides))
+	for _, item := range env {
+		idx := strings.IndexByte(item, '=')
+		if idx > 0 && keys[item[:idx]] {
+			continue
+		}
+		out = append(out, item)
+	}
+	return append(out, overrides...)
 }

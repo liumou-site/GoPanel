@@ -1,6 +1,6 @@
 /** 主布局 — 液态玻璃：背景光斑 + 悬浮玻璃头部 + 玻璃侧栏 + 玻璃内容区 */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Breadcrumb, Layout, Menu } from "antd";
 import { useAuth } from "@/context/AuthContext";
 import { useNode } from "@/context/NodeContext";
@@ -13,14 +13,7 @@ import AiAssistant from "@/components/AiAssistant";
 import { NodeBanner } from "@/components/NodeSwitcher";
 import { useSelectDropdownFix } from "@/hooks/useSelectDropdownFix";
 
-import {
-  findGroupByPath,
-  resolveActiveChildPath,
-  resolveActiveGroup,
-  resolveCrumbs,
-  resolveGroupEntryPath,
-  toAntdItems,
-} from "./nav";
+import { resolveActiveGroup, resolveCrumbs, toAntdItems } from "./nav";
 
 const { Header, Sider, Content, Footer } = Layout;
 
@@ -40,43 +33,22 @@ export default function AppLayout() {
   // 分页、筛选、WebSocket 都会按新节点重新初始化。
   const nodeKey = current?.uuid ?? "local";
 
-  const activeGroupNode = useMemo(
-    () => findGroupByPath(location.pathname),
-    [location.pathname],
-  );
   const activeGroup = useMemo(
     () => resolveActiveGroup(location.pathname),
     [location.pathname],
   );
-  const activeChildPath = useMemo(
-    () => resolveActiveChildPath(location.pathname, activeGroupNode),
-    [location.pathname, activeGroupNode],
-  );
+  const [openKeys, setOpenKeys] = useState<string[]>([activeGroup]);
   const menuItems = useMemo(() => toAntdItems(menuTree), []);
   const crumbs = useMemo(
     () => resolveCrumbs(location.pathname),
     [location.pathname],
   );
-  const subnavItems = activeGroupNode?.children ?? [];
-
-  // 记住每个一级分组最近访问的二级菜单，切回分组时回到上次页面。
-  const lastPathByGroup = useRef<Record<string, string>>({});
 
   useEffect(() => {
-    if (!activeGroupNode || !activeChildPath) return;
-    lastPathByGroup.current[activeGroupNode.path] = activeChildPath;
-  }, [activeGroupNode, activeChildPath]);
-
-  function onSelectGroup(groupPath: string) {
-    const group = menuTree.find((node) => node.path === groupPath);
-    if (!group) return;
-    const remembered = lastPathByGroup.current[group.path];
-    const target =
-      remembered && group.children?.some((c) => c.path === remembered)
-        ? remembered
-        : resolveGroupEntryPath(group.path);
-    if (target !== location.pathname) navigate(target);
-  }
+    setOpenKeys((prev) =>
+      prev.includes(activeGroup) ? prev : [...prev, activeGroup],
+    );
+  }, [activeGroup]);
 
   return (
     <Layout className="gpt-shell">
@@ -106,9 +78,15 @@ export default function AppLayout() {
           <Menu
             mode="inline"
             items={menuItems}
-            selectedKeys={[activeGroup]}
-            onClick={({ key }) => onSelectGroup(String(key))}
-            style={{ padding: 12 }}
+            selectedKeys={[location.pathname]}
+            openKeys={openKeys}
+            onOpenChange={(keys) => setOpenKeys(keys as string[])}
+            onClick={({ key }) => navigate(key)}
+            style={{
+              height: "calc(100vh - 100px)",
+              overflowY: "auto",
+              padding: 12,
+            }}
           />
         </Sider>
         <Layout className="gpt-content">
@@ -119,28 +97,6 @@ export default function AppLayout() {
             />
           )}
           <Content className="gpt-content-inner" style={{ overflow: "auto" }}>
-            {subnavItems.length > 1 && (
-              <nav
-                className="gpt-subnav"
-                aria-label={`${activeGroupNode?.title ?? "当前分组"}二级菜单`}
-              >
-                {subnavItems.map((item) => {
-                  const active = item.path === activeChildPath;
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      className={
-                        active ? "gpt-subnav-item active" : "gpt-subnav-item"
-                      }
-                      aria-current={active ? "page" : undefined}
-                    >
-                      {item.title}
-                    </Link>
-                  );
-                })}
-              </nav>
-            )}
             <NodeBanner pathname={location.pathname} />
             {/* nodeKey 变化即整页重挂载，保证切换节点后所有数据页面重新拉取 */}
             <Outlet key={nodeKey} />

@@ -41,3 +41,19 @@ type LXCIndexSyncResponse struct {
 	FetchedAt int64  `json:"fetched_at"` // 索引抓取时间（Unix 秒）
 	Count     int    `json:"count"`      // 索引条目数
 }
+
+// BuilderCreateResponse 创建构建器响应（回显名称）。
+type BuilderCreateResponse struct {
+	Name string `json:"name"`
+}
+
+// BuilderPruneResponse 清理构建器缓存响应（CLI 原始输出）。
+type BuilderPruneResponse struct {
+	Output string `json:"output"`
+}
+
+// BuilderActionResponse 构建器操作响应（回显动作与名称）。
+type BuilderActionResponse struct {
+	Action string `json:"action"`
+	Name   string `json:"name"`
+}

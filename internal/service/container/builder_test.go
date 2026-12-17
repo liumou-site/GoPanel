@@ -187,3 +187,136 @@ exit 0
 		t.Fatalf("操作命令不符\n实际: %s\n期望: %s", strings.Join(got, `|`), strings.Join(want, `|`))
 	}
 }
+
+func TestListBuildersCacheSize(t *testing.T) {
+	writeFakeBuilderDocker(t, `
+if [ "$1" = "buildx" ] && [ "$2" = "ls" ] && [ "$3" = "--format" ]; then
+  printf '%s\n' '{"Name":"ci","Driver":"docker-container","Nodes":[{"Name":"ci0","Endpoint":"unix:///var/run/docker.sock","Status":"running"}]}'
+  exit 0
+fi
+if [ "$1" = "buildx" ] && [ "$2" = "ls" ]; then
+  printf '%s\n' 'ci* docker-container'
+  exit 0
+fi
+if [ "$1" = "buildx" ] && [ "$2" = "du" ]; then
+  printf 'Reclaimable:\t1.5GB\nTotal:\t16.85GB\n'
+  exit 0
+fi
+exit 7
+`)
+	rows, err := Svc.ListBuilders()
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("ListBuilders 失败: rows=%+v err=%v", rows, err)
+	}
+	if rows[0].CacheBytes == nil || *rows[0].CacheBytes != 16850000000 {
+		t.Fatalf("缓存大小解析错误: %v", rows[0].CacheBytes)
+	}
+}
+
+func TestRemoveContextBuilderFallsBackToContextRemove(t *testing.T) {
+	dir := writeFakeBuilderDocker(t, `
+printf '%s\n' "$*" >> "$FAKE_DOCKER_LOG"
+if [ "$1" = "buildx" ] && [ "$2" = "rm" ]; then
+  echo "failed to remove arm64: context builder cannot be removed, run docker context rm arm64 to remove this context" >&2
+  exit 1
+fi
+exit 0
+`)
+	t.Setenv(`FAKE_DOCKER_LOG`, filepath.Join(dir, `rm.log`))
+	if err := Svc.RemoveBuilder(`arm64`); err != nil {
+		t.Fatalf("context 构建器删除失败: %v", err)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, `rm.log`))
+	if !strings.Contains(string(data), "context rm arm64") {
+		t.Fatalf("应回退执行 docker context rm: %s", data)
+	}
+}
+
+func TestParseBuilderHumanBytes(t *testing.T) {
+	cases := map[string]int64{
+		"0B": 0, "4.128kB": 4128, "933MB": 933000000, "16.85GB": 16850000000,
+	}
+	for in, want := range cases {
+		got, err := parseBuilderHumanBytes(in)
+		if err != nil || got != want {
+			t.Fatalf("parse %s = %d, err=%v, want %d", in, got, err, want)
+		}
+	}
+}
+
+func TestUseContextBuilderRejectsClearError(t *testing.T) {
+	dir := writeFakeBuilderDocker(t, `
+printf '%s\n' "$*" >> "$FAKE_DOCKER_LOG"
+if [ "$1" = "buildx" ] && [ "$2" = "use" ] && [ "$3" = "edge-ctx" ]; then
+  echo "ERROR: docker context use edge-ctx to switch to context edge-ctx" >&2
+  exit 1
+fi
+exit 0
+`)
+	t.Setenv(`FAKE_DOCKER_LOG`, filepath.Join(dir, `use.log`))
+	err := Svc.UseBuilder(`edge-ctx`)
+	if err == nil || !strings.Contains(err.Error(), `不支持设为当前`) {
+		t.Fatalf("应明确拒绝 Docker context 构建器设为当前: %v", err)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, `use.log`))
+	if strings.Contains(string(data), "context use edge-ctx") {
+		t.Fatalf("不应改动全局 Docker context: %s", data)
+	}
+}
+
+func TestPruneContextBuilderFallsBackToContextPrune(t *testing.T) {
+	dir := writeFakeBuilderDocker(t, `
+printf '%s\n' "$*" >> "$FAKE_DOCKER_LOG"
+if [ "$1" = "buildx" ] && [ "$2" = "prune" ] && [ "$4" = "edge-ctx" ]; then
+  echo "ERROR: use docker --context=edge-ctx buildx to switch" >&2
+  exit 1
+fi
+if [ "$1" = "--context=edge-ctx" ] && [ "$2" = "buildx" ] && [ "$3" = "prune" ]; then
+  echo "Total: 0B"
+  exit 0
+fi
+exit 7
+`)
+	t.Setenv(`FAKE_DOCKER_LOG`, filepath.Join(dir, `prune.log`))
+	out, err := Svc.PruneBuilder(`edge-ctx`)
+	if err != nil || !strings.Contains(out, `Total: 0B`) {
+		t.Fatalf("context 构建器清理失败: out=%q err=%v", out, err)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, `prune.log`))
+	if !strings.Contains(string(data), "--context=edge-ctx buildx prune --force") {
+		t.Fatalf("应回退执行 --context 清理: %s", data)
+	}
+}
+
+func TestIsolatedDockerConfigDirSeparatesBuildxState(t *testing.T) {
+	base := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(base, `contexts`), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, `config.json`), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(`DOCKER_CONFIG`, base)
+	dir, err := isolatedDockerConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	if info, err := os.Lstat(filepath.Join(dir, `buildx`)); err != nil || !info.IsDir() {
+		t.Fatalf("应创建独立 buildx 目录: %v", err)
+	}
+	if target, err := os.Readlink(filepath.Join(dir, `contexts`)); err != nil || target != filepath.Join(base, `contexts`) {
+		t.Fatalf("应共享 contexts 目录: target=%q err=%v", target, err)
+	}
+	if target, err := os.Readlink(filepath.Join(dir, `config.json`)); err != nil || target != filepath.Join(base, `config.json`) {
+		t.Fatalf("应共享 config.json: target=%q err=%v", target, err)
+	}
+}
+
+func TestMergeEnvOverrides(t *testing.T) {
+	got := mergeEnvOverrides([]string{`A=1`, `DOCKER_CONFIG=/old`}, []string{`DOCKER_CONFIG=/new`})
+	joined := strings.Join(got, `;`)
+	if strings.Contains(joined, `DOCKER_CONFIG=/old`) || !strings.Contains(joined, `DOCKER_CONFIG=/new`) || !strings.Contains(joined, `A=1`) {
+		t.Fatalf("环境变量覆盖结果异常: %v", got)
+	}
+}

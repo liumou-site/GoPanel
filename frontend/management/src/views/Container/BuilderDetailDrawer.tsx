@@ -7,6 +7,7 @@ import type {
 } from "@/types/container/builder";
 import { BuilderStatusTag } from "./builderMeta";
 import { DetailTable, detailTime } from "./detailShared";
+import { formatBytes } from "@/utils/format";
 
 const { Text } = Typography;
 
@@ -99,6 +100,11 @@ export default function BuilderDetailDrawer({ open, detail, onClose }: Props) {
             </Descriptions.Item>
             <Descriptions.Item label="节点数">
               {detail.node_count}
+            </Descriptions.Item>
+            <Descriptions.Item label="缓存大小">
+              {detail.cache_bytes === undefined
+                ? "-"
+                : formatBytes(detail.cache_bytes)}
             </Descriptions.Item>
             <Descriptions.Item label="动态构建器">
               {detail.dynamic ? "是" : "否"}

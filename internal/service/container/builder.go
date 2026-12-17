@@ -8,6 +8,7 @@ package container
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -39,6 +40,7 @@ type Builder struct {
 	Status       string        `json:"status"`
 	NodeCount    int           `json:"node_count"`
 	LastActivity string        `json:"last_activity,omitempty"`
+	CacheBytes   *int64        `json:"cache_bytes,omitempty"`
 	Nodes        []BuilderNode `json:"nodes"`
 }
 
@@ -80,6 +82,7 @@ func (s *Service) listBuildersLocked() ([]Builder, error) {
 			builders[i].Current = builders[i].Name == current
 		}
 	}
+	r.fillBuilderCacheSizes(context.Background(), builders)
 	return builders, nil
 }
 
@@ -115,6 +118,13 @@ func (s *Service) UseBuilder(rawName string) error {
 	defer s.builderMu.Unlock()
 	r := &builderRunner{}
 	_, err = r.run(context.Background(), builderActionTimeout, `buildx`, `use`, name)
+	if err == nil {
+		return nil
+	}
+	// docker context 关联的构建器依赖 Docker 当前上下文，无法作为 buildx 构建器设为当前。
+	if strings.Contains(err.Error(), `docker context use `+name) {
+		return fmt.Errorf(`Docker context 构建器 %s 不支持设为当前`, name)
+	}
 	return err
 }
 
@@ -154,6 +164,16 @@ func (s *Service) RemoveBuilder(rawName string) error {
 	defer s.builderMu.Unlock()
 	r := &builderRunner{}
 	_, err = r.run(context.Background(), builderActionTimeout, `buildx`, `rm`, `--force`, name)
+	if err == nil {
+		return nil
+	}
+	// docker context 关联的构建器不能直接 buildx rm，需要删除对应 context。
+	if strings.Contains(err.Error(), `context builder cannot be removed`) {
+		if _, cerr := r.run(context.Background(), builderActionTimeout, `context`, `rm`, name); cerr != nil {
+			return cerr
+		}
+		return nil
+	}
 	return err
 }
 
@@ -166,5 +186,14 @@ func (s *Service) PruneBuilder(rawName string) (string, error) {
 	s.builderMu.Lock()
 	defer s.builderMu.Unlock()
 	r := &builderRunner{}
-	return r.run(context.Background(), builderPruneTimeout, `buildx`, `prune`, `--builder`, name, `--force`)
+	out, err := r.run(context.Background(), builderPruneTimeout, `buildx`, `prune`, `--builder`, name, `--force`)
+	if err == nil {
+		return out, nil
+	}
+	// docker context 关联的构建器需要通过 --context 指定上下文后再清理缓存；
+	// 使用隔离 Docker 配置避免修改面板当前选中的构建器。
+	if strings.Contains(err.Error(), `--context=`+name) {
+		return r.runContextIsolated(context.Background(), builderPruneTimeout, `--context=`+name, `buildx`, `prune`, `--force`)
+	}
+	return out, err
 }

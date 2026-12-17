@@ -41,7 +41,6 @@ var (
 	resolveCachedAt time.Time
 	resolveEnvKey   string
 	resolveEndpoint string
-	resolveKind     string
 	resolveErr      error
 )
 
@@ -53,21 +52,21 @@ func ResetEndpointResolutionCache() {
 }
 
 // resolveEndpointCached ResolveEndpoint 的短 TTL 包装（见 resolveCacheTTL）。
-func resolveEndpointCached() (string, string, error) {
+func resolveEndpointCached() (string, error) {
 	env := os.Getenv(`DOCKER_HOST`)
 	resolveMu.Lock()
 	if strings.Compare(env, resolveEnvKey) == 0 && time.Since(resolveCachedAt) < resolveCacheTTL {
 		defer resolveMu.Unlock()
-		return resolveEndpoint, resolveKind, resolveErr
+		return resolveEndpoint, resolveErr
 	}
 	resolveMu.Unlock()
 
-	endpoint, kind, err := ResolveEndpoint()
+	endpoint, _, err := ResolveEndpoint()
 	resolveMu.Lock()
 	resolveEnvKey, resolveCachedAt = env, time.Now()
-	resolveEndpoint, resolveKind, resolveErr = endpoint, kind, err
+	resolveEndpoint, resolveErr = endpoint, err
 	resolveMu.Unlock()
-	return endpoint, kind, err
+	return endpoint, err
 }
 
 // ResolveEndpoint 解析当前生效的引擎地址与类型。
@@ -115,7 +114,7 @@ func ResolveEndpoint() (string, string, error) {
 
 // NewRuntimeClient 按当前设置创建客户端，并返回实际使用的端点。
 func NewRuntimeClient() (*client.Client, string, error) {
-	endpoint, _, err := resolveEndpointCached()
+	endpoint, err := resolveEndpointCached()
 	if err != nil {
 		return nil, ``, err
 	}

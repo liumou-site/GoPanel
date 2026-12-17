@@ -4,6 +4,7 @@ import type { ColumnsType } from "antd/es/table";
 import type { DockerBuilder } from "@/types/container/builder";
 import { BuilderStatusTag } from "./builderMeta";
 import { detailTime } from "./detailShared";
+import { formatBytes } from "@/utils/format";
 
 interface BuilderColumnOptions {
   onView: (r: DockerBuilder) => void;
@@ -68,6 +69,13 @@ export function BuilderColumns(
       width: 80,
     },
     {
+      title: "缓存大小",
+      dataIndex: "cache_bytes",
+      key: "cache_bytes",
+      width: 120,
+      render: (v?: number) => (v === undefined ? "-" : formatBytes(v)),
+    },
+    {
       title: "最近活动",
       dataIndex: "last_activity",
       key: "last_activity",
@@ -80,7 +88,7 @@ export function BuilderColumns(
       width: 340,
       render: (_: unknown, r: DockerBuilder) => (
         <Space size={0} wrap>
-          {!r.current ? (
+          {!r.current && (r.driver !== "docker" || r.name === "default") ? (
             <Button type="link" size="small" onClick={() => opts.onUse(r)}>
               设为当前
             </Button>

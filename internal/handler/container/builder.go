@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
@@ -85,7 +86,7 @@ func (h *Handler) BuilderCreate(c *gin.Context) {
 		builderError(c, err)
 		return
 	}
-	response.Success(c, "操作成功", gin.H{"name": name})
+	response.Success(c, "操作成功", containerdata.BuilderCreateResponse{Name: name})
 }
 
 // BuilderUse 切换当前构建器。
@@ -174,7 +175,7 @@ func (h *Handler) BuilderPrune(c *gin.Context) {
 		builderError(c, err)
 		return
 	}
-	response.Success(c, "操作成功", gin.H{"output": out})
+	response.Success(c, "操作成功", containerdata.BuilderPruneResponse{Output: out})
 }
 
 // builderNameAction 解析名称请求体并调用对应构建器操作。
@@ -192,5 +193,5 @@ func (h *Handler) builderNameAction(c *gin.Context, action string, fn func(strin
 		builderError(c, err)
 		return
 	}
-	response.Success(c, "操作成功", gin.H{"action": action, "name": req.Name})
+	response.Success(c, "操作成功", containerdata.BuilderActionResponse{Action: action, Name: req.Name})
 }

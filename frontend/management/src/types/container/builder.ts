@@ -36,6 +36,8 @@ export interface DockerBuilder {
   node_count: number;
   /** 最近活动时间（RFC3339，零值表示无活动） */
   last_activity?: string;
+  /** BuildKit 缓存总大小（字节，无数据时省略） */
+  cache_bytes?: number;
   /** 节点列表 */
   nodes: DockerBuilderNode[];
 }

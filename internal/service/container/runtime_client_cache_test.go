@@ -24,7 +24,7 @@ func TestResolveEndpointCachedHitsWithinTTL(t *testing.T) {
 	const ep = `unix:///tmp/gopanel-e2e-cache-hit.sock`
 	t.Setenv(`DOCKER_HOST`, ep)
 
-	if _, _, err := resolveEndpointCached(); err != nil {
+	if _, err := resolveEndpointCached(); err != nil {
 		t.Fatalf("首次解析不应报错: %v", err)
 	}
 	at1 := cacheStamp()
@@ -32,7 +32,7 @@ func TestResolveEndpointCachedHitsWithinTTL(t *testing.T) {
 		t.Fatal("首次解析后缓存时间戳应就位")
 	}
 	time.Sleep(10 * time.Millisecond)
-	if got, _, err := resolveEndpointCached(); err != nil || strings.Compare(got, ep) != 0 {
+	if got, err := resolveEndpointCached(); err != nil || strings.Compare(got, ep) != 0 {
 		t.Fatalf("缓存命中应返回同一端点: %v %s", err, got)
 	}
 	if at2 := cacheStamp(); !at2.Equal(at1) {
@@ -47,12 +47,12 @@ func TestResolveEndpointCachedEnvChangeBypasses(t *testing.T) {
 	t.Cleanup(ResetEndpointResolutionCache)
 
 	t.Setenv(`DOCKER_HOST`, `unix:///tmp/gopanel-e2e-cache-a.sock`)
-	if got, _, err := resolveEndpointCached(); err != nil || strings.Compare(got, `unix:///tmp/gopanel-e2e-cache-a.sock`) != 0 {
+	if got, err := resolveEndpointCached(); err != nil || strings.Compare(got, `unix:///tmp/gopanel-e2e-cache-a.sock`) != 0 {
 		t.Fatalf("首次解析异常: %v %s", err, got)
 	}
 
 	t.Setenv(`DOCKER_HOST`, `unix:///tmp/gopanel-e2e-cache-b.sock`)
-	got, _, err := resolveEndpointCached()
+	got, err := resolveEndpointCached()
 	if err != nil {
 		t.Fatalf("换 env 后解析不应报错: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestResolveEndpointCachedEnvChangeBypasses(t *testing.T) {
 // 引擎保存钩子在保存后立即调用它，保证同步预热落到新端点。
 func TestResetEndpointResolutionCache(t *testing.T) {
 	t.Setenv(`DOCKER_HOST`, `unix:///tmp/gopanel-e2e-cache-reset.sock`)
-	if _, _, err := resolveEndpointCached(); err != nil {
+	if _, err := resolveEndpointCached(); err != nil {
 		t.Fatalf("预热解析不应报错: %v", err)
 	}
 	if cacheStamp().IsZero() {
@@ -79,7 +79,7 @@ func TestResetEndpointResolutionCache(t *testing.T) {
 
 	const changed = `unix:///tmp/gopanel-e2e-cache-reset2.sock`
 	t.Setenv(`DOCKER_HOST`, changed)
-	got, _, err := resolveEndpointCached()
+	got, err := resolveEndpointCached()
 	if err != nil || strings.Compare(got, changed) != 0 {
 		t.Fatalf("Reset 后应重新解析: %v %s", err, got)
 	}
