@@ -9,6 +9,7 @@ package lxcapi
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -83,7 +84,7 @@ func CreateContainerWithLog(ctx context.Context, opt CreateContainerOptions, log
 	}
 
 	// 配置改写失败时容器已存在但不完整，必须回滚，避免留下无法启动的半成品。
-	run.result.Warnings = append(run.result.Warnings, prepareCreateDisks(run.o.Name, id, run.o.Disks)...)
+	run.result.Warnings = append(run.result.Warnings, prepareCreateDisks(run.o.DiskDir, id, run.o.Disks)...)
 	if err := run.writeConfig(id, image); err != nil {
 		return run.result, err
 	}
@@ -113,14 +114,15 @@ func prepareRootfsForCreate(ctx context.Context, o *CreateContainerOptions, resu
 	}
 	o.ContainerID, result.ContainerID = id, id
 
-	target := containerRootfsPath(id)
+	diskRoot := containerDiskRootAt(o.DiskDir, id)
+	target := filepath.Join(diskRoot, rootfsDiskName)
 	if o.RootfsSizeGB > 0 {
 		// 系统磁盘：稀疏 ext4 镜像 + loop 挂载，解包与 DNS 写入在挂载点进行。
-		img := rootfsImageFile(id)
+		img := rootfsImageFileAt(o.DiskDir, id)
 		logf(`创建 %d GiB 系统磁盘镜像 %s`, o.RootfsSizeGB, img)
 		mnt, merr := makeLoopRootfs(ctx, img, o.RootfsSizeGB)
 		if merr != nil {
-			cleanupFailedCreate(o.Name, id)
+			cleanupFailedCreate(o.Name, diskRoot)
 			result.Steps = append(result.Steps, CreateStep{Key: StepRootfs, Label: `准备容器 rootfs`, Status: StepFailed, Detail: merr.Error()})
 			return 0, image, ``, false, merr
 		}
@@ -141,7 +143,7 @@ func prepareRootfsForCreate(ctx context.Context, o *CreateContainerOptions, resu
 		if mounted {
 			_ = umountRootfs(ctx, target)
 		}
-		cleanupFailedCreate(o.Name, id)
+		cleanupFailedCreate(o.Name, diskRoot)
 		result.Steps = append(result.Steps, CreateStep{Key: StepRootfs, Label: `准备容器 rootfs`, Status: StepFailed, Detail: prepErr.Error()})
 		return 0, image, ``, false, prepErr
 	}
@@ -154,11 +156,11 @@ func prepareRootfsForCreate(ctx context.Context, o *CreateContainerOptions, resu
 }
 
 // cleanupFailedCreate 回滚创建失败的容器、ID、挂载与磁盘目录。
-func cleanupFailedCreate(name string, id int64) {
+func cleanupFailedCreate(name string, diskRoot string) {
 	// 挂载残留不阻塞回滚：镜像内容已无用，卸载失败由 RemoveAll 兜底。
-	_ = umountRootfs(context.Background(), rootfsMountPoint(id))
+	_ = umountRootfs(context.Background(), filepath.Join(diskRoot, `rootfs.mnt`))
 	_, _ = runLXCTimeout(`destroy`, 60*time.Second, `-n`, name, `-f`)
-	diskRootCleanup(id)
+	diskRootCleanupAt(diskRoot)
 	_ = releaseContainerID(name)
 }
 

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/network"
@@ -131,6 +132,9 @@ func inspectOf(name string) container.InspectResponse {
 	labels := containerLabels(cfg)
 	labels[`lxc.name`] = name
 	labels[`lxc.template`] = cfg.values[`lxc.template`]
+	if dir := containerDiskDir(name); strings.Compare(dir, ``) != 0 {
+		labels[containerdata.LabelLXCDiskDir] = dir
+	}
 	if id, err := containerID(name); err == nil && id > 0 {
 		labels[`gopanel.id`] = strconv.FormatInt(id, 10)
 	}

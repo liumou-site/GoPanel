@@ -98,15 +98,23 @@ func copySparseFile(source, dest string) error {
 
 // rewriteCloneConfig 生成克隆容器的 config：改 rootfs/名称、去 MAC 与自启，
 // 并把面板附加磁盘的源路径迁移到新容器 ID 目录。
-func rewriteCloneConfig(sourceName, newName string, newID int64, newRootfs string) ([]byte, []string, error) {
+type rewriteCloneConfigParams struct {
+	sourceName string
+	newName    string
+	newRootfs  string
+	oldRoot    string
+	newRoot    string
+}
+
+func rewriteCloneConfig(p rewriteCloneConfigParams) ([]byte, []string, error) {
+	sourceName, newName, oldRoot, newRoot := p.sourceName, p.newName, p.oldRoot, p.newRoot
+	newRootfs := p.newRootfs
 	path := filepath.Join(lxcPath(), sourceName, `config`)
 	// #nosec G304 -- 固定 LXC 目录与已校验容器名。
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, fmt.Errorf(`读取源容器配置失败: %w`, err)
 	}
-	oldRoot := containerDiskRoot(mustContainerID(sourceName))
-	newRoot := containerDiskRoot(newID)
 	var warnings []string
 	lines := strings.Split(string(data), "\n")
 	out := make([]string, 0, len(lines))
@@ -159,32 +167,32 @@ func mountEntryOptions(entry string) string {
 	return fields[3]
 }
 
-func mustContainerID(name string) int64 {
-	id, _ := containerID(name)
-	return id
-}
-
 // cloneRootfsParams cloneContainerRootfs 的入参。
 type cloneRootfsParams struct {
-	newName  string
-	newID    int64
-	kind     string
-	source   string
-	progress func(done, total int64)
+	newName     string
+	newID       int64
+	newDiskRoot string
+	kind        string
+	source      string
+	progress    func(done, total int64)
 }
 
 // cloneContainerRootfs 把源 rootfs 复制到新容器 ID 的磁盘目录。
 // progress 非空时按 2s 粒度汇报已复制字节数（克隆任务的过程进度）。
 func cloneContainerRootfs(p cloneRootfsParams) (string, error) {
+	newRoot := p.newDiskRoot
+	if strings.Compare(newRoot, ``) == 0 {
+		newRoot = containerDiskRoot(p.newID)
+	}
 	switch p.kind {
 	case `dir`:
-		dest := containerRootfsPath(p.newID)
+		dest := filepath.Join(newRoot, rootfsDiskName)
 		if err := copyTreeWithProgress(p.source, dest, p.progress); err != nil {
 			return ``, err
 		}
 		return `dir:` + dest, nil
 	case `loop`:
-		dest := filepath.Join(containerDiskRoot(p.newID), `rootdev`)
+		dest := filepath.Join(newRoot, `rootdev`)
 		if err := copySparseFileWithProgress(p.source, dest, p.progress); err != nil {
 			return ``, err
 		}

@@ -48,6 +48,7 @@ function toPayload(
     memory_mb: Number(values.memory_mb ?? 0),
     swap_mb: Number(values.swap_mb ?? 0),
     rootfs_size_gb: Number(values.rootfs_size_gb ?? 10),
+    disk_dir: String(values.disk_dir ?? "").trim() || undefined,
     onboot: Boolean(values.onboot),
     start_order: Number(values.start_order ?? 100),
     nameserver: String(values.nameserver ?? "") || undefined,

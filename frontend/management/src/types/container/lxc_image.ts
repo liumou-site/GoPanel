@@ -120,6 +120,8 @@ export interface LXCCreateContainerOptions {
   swap_mb?: number;
   /** 系统磁盘容量（GiB），ext4 镜像承载 rootfs；0/缺省表示默认 10 GiB */
   rootfs_size_gb?: number;
+  /** 宿主机存储根目录；留空使用安装目录下 data/lxc/disk，可按磁盘空间修改 */
+  disk_dir?: string;
   /** 宿主机开机时自动启动 */
   onboot?: boolean;
   /** 启动顺序（1-100，数字越小越先启动；onboot 开启时生效） */
@@ -131,6 +133,12 @@ export interface LXCCreateContainerOptions {
   /** 宿主机目录绑定挂载（不复制源目录） */
   binds?: LXCBindMount[];
   network?: LXCNetworkOptions;
+}
+
+/** LXC 默认存储配置 */
+export interface LXCStorageSettings {
+  /** 当前默认容器磁盘保存根目录 */
+  dir: string;
 }
 
 /** 预检条目 */
@@ -152,6 +160,7 @@ export interface LXCPreflightPlan {
   ip?: string;
   image_id: string;
   source: string;
+  disk_dir?: string;
 }
 
 /** 预检结果 */
@@ -164,6 +173,8 @@ export interface LXCPreflightResult {
     mem_avail_mb: number;
     swap_avail_mb: number;
     disk_free_mb: number;
+    disk_dir?: string;
+    default_disk_dir?: string;
     bridge?: string;
     /** 当前 GoPanel 进程是否启用了 NoNewPrivileges */
     no_new_privs: boolean;

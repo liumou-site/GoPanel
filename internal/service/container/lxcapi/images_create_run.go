@@ -76,7 +76,7 @@ func (r *createRun) setupNetwork() error {
 func (r *createRun) writeConfig(id int64, image ImageEntry) error {
 	o := r.o
 	if err := applyCreateConfig(o.Name, o); err != nil {
-		cleanupFailedCreate(o.Name, id)
+		cleanupFailedCreate(o.Name, containerDiskRootAt(o.DiskDir, id))
 		r.addStep(StepConfig, `写入容器配置`, StepFailed, err.Error())
 		return err
 	}

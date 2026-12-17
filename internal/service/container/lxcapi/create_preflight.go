@@ -29,12 +29,14 @@ type CheckItem struct {
 
 // HostCapacity 宿主机可分配资源，随预检结果一起返回供前端展示。
 type HostCapacity struct {
-	CPUs        int    `json:"cpus"`
-	MemTotalMB  int    `json:"mem_total_mb"`
-	MemAvailMB  int    `json:"mem_avail_mb"`
-	SwapAvailMB int    `json:"swap_avail_mb"`
-	DiskFreeMB  int    `json:"disk_free_mb"`
-	Bridge      string `json:"bridge,omitempty"`
+	CPUs           int    `json:"cpus"`
+	MemTotalMB     int    `json:"mem_total_mb"`
+	MemAvailMB     int    `json:"mem_avail_mb"`
+	SwapAvailMB    int    `json:"swap_avail_mb"`
+	DiskFreeMB     int    `json:"disk_free_mb"`
+	DiskDir        string `json:"disk_dir,omitempty"`
+	DefaultDiskDir string `json:"default_disk_dir,omitempty"`
+	Bridge         string `json:"bridge,omitempty"`
 	// NoNewPrivs 当前 GoPanel 进程是否启用了 NoNewPrivileges。
 	// 为 true 时 LXC 启动会在 AppArmor 切换阶段被内核拒绝。
 	NoNewPrivs bool `json:"no_new_privs"`
@@ -60,13 +62,14 @@ type PreflightPlan struct {
 	IP       string `json:"ip,omitempty"`
 	ImageID  string `json:"image_id"`
 	Source   string `json:"source"`
+	DiskDir  string `json:"disk_dir,omitempty"`
 }
 
 // PreflightContainer 对创建参数做完整预检。
 func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 	o := opt.normalized()
 	res := PreflightResult{Items: []CheckItem{}}
-	host := hostCapacity()
+	host := hostCapacity(o.DiskDir)
 	res.Host = host
 	add := func(level, key, msg, detail string) {
 		res.Items = append(res.Items, CheckItem{Key: key, Level: level, Message: msg, Detail: detail})
@@ -106,9 +109,9 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 			needMB = o.RootfsSizeGB * 1024
 		}
 		if host.DiskFreeMB > 0 && host.DiskFreeMB < needMB {
-			add(checkError, `disk`, `磁盘空间不足`, fmt.Sprintf(`预计需要 %d MB（含 %d GiB 系统磁盘），当前可用 %d MB`, needMB, o.RootfsSizeGB, host.DiskFreeMB))
+			add(checkError, `disk`, `磁盘空间不足`, fmt.Sprintf(`存储目录 %s 预计需要 %d MB（含 %d GiB 系统磁盘），当前可用 %d MB`, o.DiskDir, needMB, o.RootfsSizeGB, host.DiskFreeMB))
 		} else {
-			add(checkInfo, `disk`, `磁盘空间充足`, fmt.Sprintf(`系统磁盘 %d GiB，预计需要 %d MB，可用 %d MB`, o.RootfsSizeGB, needMB, host.DiskFreeMB))
+			add(checkInfo, `disk`, `磁盘空间充足`, fmt.Sprintf(`存储目录 %s · 系统磁盘 %d GiB · 预计需要 %d MB · 可用 %d MB`, o.DiskDir, o.RootfsSizeGB, needMB, host.DiskFreeMB))
 		}
 	}
 
@@ -176,6 +179,7 @@ func PreflightContainer(opt CreateContainerOptions) PreflightResult {
 		o.ImageID, o.Hostname, o.Cores, o.MemoryMB, o.SwapMB, networkPlanSummary(linkType, bridge)))
 
 	res.Plan.Hostname = o.Hostname
+	res.Plan.DiskDir = o.DiskDir
 	res.Plan.Cores = o.Cores
 	res.Plan.MemoryMB = o.MemoryMB
 	res.Plan.SwapMB = o.SwapMB

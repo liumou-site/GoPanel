@@ -20,18 +20,20 @@ import (
 
 // CloneSession 克隆过程中的分阶段状态。
 type CloneSession struct {
-	opt        CloneContainerOptions
-	name       string
-	newName    string
-	sourceID   int64
-	newID      int64
-	kind       string
-	sourceRoot string
-	wasRunning bool
-	targetDir  string
-	rootfsLine string
-	warnings   []string
-	aborted    bool
+	opt            CloneContainerOptions
+	name           string
+	newName        string
+	sourceID       int64
+	newID          int64
+	kind           string
+	sourceRoot     string
+	sourceDiskRoot string
+	newDiskRoot    string
+	wasRunning     bool
+	targetDir      string
+	rootfsLine     string
+	warnings       []string
+	aborted        bool
 }
 
 // PrepareClone 校验参数、分配新容器 ID、必要时停止源容器并创建目标目录。
@@ -71,10 +73,15 @@ func PrepareClone(opt CloneContainerOptions) (*CloneSession, error) {
 		_ = releaseContainerID(newName)
 		return nil, fmt.Errorf(`rootfs 后端 %s 暂不支持克隆`, kind)
 	}
+	sourceDiskRoot := containerDiskRootByName(name)
+	if strings.Compare(sourceDiskRoot, ``) == 0 {
+		sourceDiskRoot = containerDiskRoot(sourceID)
+	}
+	newDiskRoot := containerDiskRootAt(filepath.Dir(sourceDiskRoot), newID)
 	s := &CloneSession{
 		opt: opt, name: name, newName: newName, sourceID: sourceID, newID: newID,
-		kind: kind, sourceRoot: sourceRoot, wasRunning: wasRunningState(name),
-		targetDir: filepath.Join(lxcPath(), newName),
+		kind: kind, sourceRoot: sourceRoot, sourceDiskRoot: sourceDiskRoot, newDiskRoot: newDiskRoot,
+		wasRunning: wasRunningState(name), targetDir: filepath.Join(lxcPath(), newName),
 	}
 	if s.wasRunning {
 		if _, err = runLXCTimeout(`stop`, 90*time.Second, `-n`, name); err != nil {
@@ -113,7 +120,8 @@ func (s *CloneSession) RootfsCopyTotal() int64 {
 // CopyRootfs 复制源 rootfs 到新容器磁盘目录；progress 非空时按约 2s 汇报进度。
 func (s *CloneSession) CopyRootfs(progress func(done, total int64)) error {
 	line, err := cloneContainerRootfs(cloneRootfsParams{
-		newName: s.newName, newID: s.newID, kind: s.kind, source: s.sourceRoot, progress: progress,
+		newName: s.newName, newID: s.newID, newDiskRoot: s.newDiskRoot,
+		kind: s.kind, source: s.sourceRoot, progress: progress,
 	})
 	if err != nil {
 		return err
@@ -124,7 +132,7 @@ func (s *CloneSession) CopyRootfs(progress func(done, total int64)) error {
 
 // CopyDataDisks 复制源容器的面板附加磁盘，返回被复制的磁盘名列表。
 func (s *CloneSession) CopyDataDisks() ([]string, error) {
-	root := containerDiskRoot(s.sourceID)
+	root := s.sourceDiskRoot
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -141,7 +149,7 @@ func (s *CloneSession) CopyDataDisks() ([]string, error) {
 		if !entry.IsDir() || !validDiskName(name) {
 			continue
 		}
-		if err := copyTree(containerDataDiskPath(s.sourceID, name), containerDataDiskPath(s.newID, name)); err != nil {
+		if err := copyTree(filepath.Join(root, name), filepath.Join(s.newDiskRoot, name)); err != nil {
 			return copied, fmt.Errorf(`复制数据磁盘 %s 失败: %w`, name, err)
 		}
 		copied = append(copied, name)
@@ -152,7 +160,10 @@ func (s *CloneSession) CopyDataDisks() ([]string, error) {
 // WriteConfig 生成并写入克隆容器配置，同时复制面板镜像元数据。
 // 返回值 warnings 记录配置继承带来的冲突提示（如静态 IP 冲突）。
 func (s *CloneSession) WriteConfig() ([]string, error) {
-	cfgData, warnings, err := rewriteCloneConfig(s.name, s.newName, s.newID, s.rootfsLine)
+	cfgData, warnings, err := rewriteCloneConfig(rewriteCloneConfigParams{
+		sourceName: s.name, newName: s.newName, newRootfs: s.rootfsLine,
+		oldRoot: s.sourceDiskRoot, newRoot: s.newDiskRoot,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +209,7 @@ func (s *CloneSession) Abort(step string, cause error) error {
 	if !s.aborted {
 		s.aborted = true
 		_ = os.RemoveAll(filepath.Join(lxcPath(), s.newName))
-		_ = removeContainerDiskRoot(s.newID)
+		_ = removeContainerDiskRootAt(s.newDiskRoot)
 		_ = releaseContainerID(s.newName)
 		restartContainerIf(s.name, s.wasRunning)
 	}

@@ -41,7 +41,7 @@ func ListContainerBinds(name string) ([]containermodel.LXCBindMount, error) {
 	out := make([]containermodel.LXCBindMount, 0, len(cfg.mounts))
 	for _, entry := range cfg.mounts {
 		source, target, readonly, ok := parseMountEntryMode(entry)
-		if !ok || bindSourceManaged(id, source) {
+		if !ok || bindSourceManagedForContainer(name, id, source) {
 			continue
 		}
 		out = append(out, containermodel.LXCBindMount{Source: source, Target: target, ReadOnly: readonly})

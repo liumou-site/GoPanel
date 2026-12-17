@@ -86,7 +86,26 @@ func normalizeBindSource(source string, existing bool) (string, error) {
 
 // bindSourceManaged 判断源目录是否落在面板管理的容器磁盘根下。
 func bindSourceManaged(id int64, source string) bool {
-	root := containerDiskRoot(id)
+	return pathWithinRoot(containerDiskRoot(id), source)
+}
+
+// bindSourceManagedForContainer 同时检查容器当前实际磁盘目录与默认磁盘目录，
+// 兼容创建时自定义存储目录以及更换过默认存储根目录的容器。
+func bindSourceManagedForContainer(name string, id int64, source string) bool {
+	if bindSourceManaged(id, source) {
+		return true
+	}
+	if root := containerDiskRootByName(name); strings.Compare(root, ``) != 0 {
+		return pathWithinRoot(root, source)
+	}
+	return false
+}
+
+func pathWithinRoot(root, source string) bool {
+	if strings.Compare(root, ``) == 0 {
+		return false
+	}
 	clean := filepath.Clean(source)
+	root = filepath.Clean(root)
 	return clean == root || strings.HasPrefix(clean, root+string(filepath.Separator))
 }

@@ -200,6 +200,9 @@ export default function ContainerDetailContent({ detail, lxc, stat }: Props) {
           <Descriptions.Item label="启动顺序">
             {detail.onboot && detail.start_order > 0 ? detail.start_order : "-"}
           </Descriptions.Item>
+          <Descriptions.Item label="磁盘路径" span={2}>
+            <Text copyable={!!detail.disk_dir}>{detail.disk_dir || "-"}</Text>
+          </Descriptions.Item>
         </>
       )}
       <Descriptions.Item label="主机名">

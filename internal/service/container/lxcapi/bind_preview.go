@@ -64,7 +64,7 @@ func prepareAddBind(opt containermodel.LXCBindMountAddOptions, resolve container
 	if err != nil {
 		return addBindPlan{}, err
 	}
-	if bindSourceManaged(id, source) {
+	if bindSourceManagedForContainer(name, id, source) {
 		return addBindPlan{}, fmt.Errorf(`%s 属于面板管理的容器磁盘目录，请使用“磁盘管理”`, source)
 	}
 	target, err := normalizeDiskTarget(opt.Target)
@@ -106,7 +106,7 @@ func prepareRemoveBind(opt containermodel.LXCBindMountRemoveOptions, resolve con
 	if err != nil {
 		return removeBindPlan{}, err
 	}
-	if bindSourceManaged(id, source) {
+	if bindSourceManagedForContainer(name, id, source) {
 		return removeBindPlan{}, fmt.Errorf(`%s 属于面板管理的容器磁盘目录，请使用“磁盘管理”`, source)
 	}
 	cfg := readContainerConfig(name)
@@ -168,7 +168,7 @@ func prepareBindGroupApply(name string, binds []containermodel.LXCBindMount, res
 		return groupApplyPlan{}, err
 	}
 	for _, bind := range normalized {
-		if bindSourceManaged(id, bind.Source) {
+		if bindSourceManagedForContainer(container, id, bind.Source) {
 			return groupApplyPlan{}, fmt.Errorf(`%s 属于面板管理的容器磁盘目录，请使用“磁盘管理”`, bind.Source)
 		}
 	}

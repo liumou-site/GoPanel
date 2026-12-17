@@ -74,6 +74,9 @@ type CreateContainerOptions struct {
 	// RootfsSizeGB 系统磁盘（rootfs）容量（GiB）：以稀疏 loop 镜像 + ext4 实现
 	// 硬性容量限制，容器写入超限时报磁盘满；0 表示使用默认值 10 GiB。
 	RootfsSizeGB int `json:"rootfs_size_gb,omitempty"`
+	// DiskDir 系统磁盘与附加磁盘的宿主机存储根目录；空则使用安装目录下的
+	// data/lxc/disk。磁盘实际落在 <DiskDir>/<容器ID>/，可指向容量更大的数据盘。
+	DiskDir string `json:"disk_dir,omitempty"`
 	// OnBoot 宿主机启动时自动拉起（lxc.start.auto）。
 	OnBoot bool `json:"onboot,omitempty"`
 	// StartOrder 启动顺序（lxc.start.order），1-100，数字越小越先启动；
@@ -159,6 +162,9 @@ func (o CreateContainerOptions) validate() error {
 	}
 	if o.RootfsSizeGB > 0 && o.RootfsSizeGB < minRootfsSizeGB {
 		return fmt.Errorf(`系统磁盘大小不能小于 %d GiB`, minRootfsSizeGB)
+	}
+	if _, err := normalizeDiskStoreDir(o.DiskDir); err != nil {
+		return err
 	}
 	if o.Cores > runtime.NumCPU() {
 		return fmt.Errorf(`CPU 核数 %d 超过宿主机可用核数 %d`, o.Cores, runtime.NumCPU())

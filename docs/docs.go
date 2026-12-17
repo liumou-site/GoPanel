@@ -11666,6 +11666,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/container/lxc_storage": {
+            "get": {
+                "description": "返回当前默认的容器磁盘保存根目录（默认安装目录下 data/lxc/disk）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "LXC 默认存储配置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/mirror_pool": {
             "post": {
                 "description": "以完整列表覆盖面板加速镜像池（最多 3 个站点）；mirrors 为空数组表示清空（拉取直连）；auto=true 恢复在线免登录的自动站点池",
@@ -25509,6 +25529,10 @@ const docTemplate = `{
                 "cores": {
                     "description": "Cores CPU 核数（按 cpuset 绑定前 N 个逻辑核），0 表示不限制。",
                     "type": "integer"
+                },
+                "disk_dir": {
+                    "description": "DiskDir 系统磁盘与附加磁盘的宿主机存储根目录；空则使用安装目录下的\ndata/lxc/disk。磁盘实际落在 \u003cDiskDir\u003e/\u003c容器ID\u003e/，可指向容量更大的数据盘。",
+                    "type": "string"
                 },
                 "disks": {
                     "description": "Disks 创建时一并创建的数据磁盘，统一落在 disk/\u003c容器 ID\u003e/ 下。",

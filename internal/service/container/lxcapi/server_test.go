@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 	"github.com/moby/moby/api/types/container"
 )
 
@@ -146,6 +147,10 @@ func TestLXCContainerInspectAndStats(t *testing.T) {
 	}
 	if inspect.Config == nil || strings.Compare(inspect.Config.Image, `alpine`) != 0 {
 		t.Fatalf(`inspect image 不正确: %+v`, inspect.Config)
+	}
+	wantDiskDir := filepath.Join(os.Getenv(`LXC_PATH`), `alpha`)
+	if got := inspect.Config.Labels[containerdata.LabelLXCDiskDir]; strings.Compare(got, wantDiskDir) != 0 {
+		t.Fatalf(`inspect 磁盘路径不正确: %q, want %q`, got, wantDiskDir)
 	}
 	if inspect.NetworkSettings == nil || inspect.NetworkSettings.Networks[`lxcbr0`] == nil {
 		t.Fatalf(`网络未解析: %+v`, inspect.NetworkSettings)

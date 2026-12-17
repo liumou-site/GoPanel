@@ -8,6 +8,7 @@ import {
   InputNumber,
   Row,
   Space,
+  Typography,
 } from "antd";
 import type { LXCPreflightResult } from "@/types/container/lxc_image";
 import { LXCNetworkFields, type NetMode } from "./LXCNetworkFields";
@@ -98,7 +99,28 @@ export function LXCCreateFields({
             <InputNumber min={2} max={2048} style={{ width: "100%" }} />
           </Form.Item>
         </Col>
-        <Col span={16} />
+        <Col span={16}>
+          <Form.Item
+            name="disk_dir"
+            label="宿主机存储目录"
+            tooltip="系统磁盘与数据磁盘保存到该目录下的容器 ID 子目录；留空使用默认路径，可改为数据盘目录避免占满宿主机系统盘"
+            extra={
+              <span>
+                当前默认容器磁盘保存路径：
+                <Typography.Text copyable code>
+                  {host?.default_disk_dir || "加载中..."}
+                </Typography.Text>
+              </span>
+            }
+          >
+            <Input
+              placeholder={
+                host?.default_disk_dir || "留空使用默认容器磁盘保存路径"
+              }
+              allowClear
+            />
+          </Form.Item>
+        </Col>
       </Row>
 
       <LXCNetworkFields preflight={preflight} />
@@ -189,6 +211,7 @@ export const LXCCreateDefaults = {
   memory_mb: 512,
   swap_mb: 512,
   rootfs_size_gb: 10,
+  disk_dir: "",
   mode: "dhcp" as NetMode,
   link_type: "veth",
   bridge: "",

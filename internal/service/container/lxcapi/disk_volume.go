@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -32,11 +33,10 @@ func ListContainerDisks(name string) ([]containermodel.LXCDiskInfo, error) {
 	if !exists {
 		return nil, fmt.Errorf(`容器 %s 不存在`, name)
 	}
-	id, err := containerID(name)
-	if err != nil {
+	if _, err = containerID(name); err != nil {
 		return nil, err
 	}
-	root := containerDiskRoot(id)
+	root := containerDiskRootByName(name)
 	entries, err := os.ReadDir(root)
 	if errors.Is(err, os.ErrNotExist) {
 		return []containermodel.LXCDiskInfo{}, nil
@@ -53,7 +53,7 @@ func ListContainerDisks(name string) ([]containermodel.LXCDiskInfo, error) {
 		if !validDiskName(entry.Name()) {
 			continue
 		}
-		path := containerDataDiskPath(id, entry.Name())
+		path := filepath.Join(root, entry.Name())
 		target, attached := diskMountTargetInConfig(cfg, path)
 		info := containermodel.LXCDiskInfo{
 			Name: entry.Name(), Path: path, Target: target, Attached: attached,
@@ -87,7 +87,7 @@ func CreateContainerDisk(opt containermodel.LXCDiskCreateOptions) (containermode
 			return containermodel.LXCDiskActionResult{}, err
 		}
 	}
-	path := containerDataDiskPath(id, diskName)
+	path := containerDataDiskPathFor(name, diskName)
 	if _, statErr := os.Stat(path); statErr == nil {
 		return containermodel.LXCDiskActionResult{}, fmt.Errorf(`磁盘 %s 已存在`, diskName)
 	}
@@ -127,7 +127,7 @@ func AttachContainerDisk(opt containermodel.LXCDiskAttachOptions) (containermode
 }
 
 func attachDiskLocked(name string, id int64, diskName, target string) (containermodel.LXCDiskActionResult, error) {
-	path := containerDataDiskPath(id, diskName)
+	path := containerDataDiskPathFor(name, diskName)
 	if _, err := os.Stat(path); err != nil {
 		return containermodel.LXCDiskActionResult{}, fmt.Errorf(`磁盘 %s 不存在`, diskName)
 	}
@@ -180,7 +180,7 @@ func DetachContainerDisk(opt containermodel.LXCDiskDetachOptions) (containermode
 	if !validDiskName(diskName) {
 		return containermodel.LXCDiskActionResult{}, fmt.Errorf(`磁盘名非法`)
 	}
-	path := containerDataDiskPath(id, diskName)
+	path := containerDataDiskPathFor(name, diskName)
 	target, attached := diskMountTargetInConfig(readContainerConfig(name), path)
 	if !attached {
 		info, _ := inspectDisk(name, id, diskName)
@@ -215,7 +215,7 @@ func DetachContainerDisk(opt containermodel.LXCDiskDetachOptions) (containermode
 func RemoveContainerDisk(opt containermodel.LXCDiskRemoveOptions) (containermodel.LXCDiskActionResult, error) {
 	lxcDiskMu.Lock()
 	defer lxcDiskMu.Unlock()
-	name, id, err := diskContainer(opt.Name)
+	name, _, err := diskContainer(opt.Name)
 	if err != nil {
 		return containermodel.LXCDiskActionResult{}, err
 	}
@@ -223,7 +223,7 @@ func RemoveContainerDisk(opt containermodel.LXCDiskRemoveOptions) (containermode
 	if !validDiskName(diskName) {
 		return containermodel.LXCDiskActionResult{}, fmt.Errorf(`磁盘名非法`)
 	}
-	path := containerDataDiskPath(id, diskName)
+	path := containerDataDiskPathFor(name, diskName)
 	if _, err := os.Stat(path); err != nil {
 		return containermodel.LXCDiskActionResult{}, fmt.Errorf(`磁盘 %s 不存在`, diskName)
 	}
@@ -256,7 +256,8 @@ func diskContainer(name string) (string, int64, error) {
 }
 
 func inspectDisk(name string, id int64, diskName string) (containermodel.LXCDiskInfo, error) {
-	path := containerDataDiskPath(id, diskName)
+	_ = id
+	path := containerDataDiskPathFor(name, diskName)
 	info := containermodel.LXCDiskInfo{Name: diskName, Path: path}
 	if _, err := os.Stat(path); err != nil {
 		return info, fmt.Errorf(`磁盘 %s 不存在`, diskName)

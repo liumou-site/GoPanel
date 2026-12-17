@@ -21,14 +21,9 @@ import (
 	"strings"
 )
 
-// rootfsImageFile 返回某容器 ID 的系统磁盘镜像文件路径。
-func rootfsImageFile(id int64) string {
-	return filepath.Join(containerDiskRoot(id), `rootfs.img`)
-}
-
-// rootfsMountPoint 返回创建期间镜像的临时挂载点。
-func rootfsMountPoint(id int64) string {
-	return filepath.Join(containerDiskRoot(id), `rootfs.mnt`)
+// rootfsImageFileAt 返回指定存储根目录下某容器 ID 的系统磁盘镜像文件路径。
+func rootfsImageFileAt(base string, id int64) string {
+	return filepath.Join(containerDiskRootAt(base, id), `rootfs.img`)
 }
 
 // makeLoopRootfs 创建容量为 sizeGB 的 ext4 稀疏镜像并挂载到挂载点，

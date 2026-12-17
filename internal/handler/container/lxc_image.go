@@ -33,6 +33,7 @@ func (h *Handler) registerLXCRoutes(g *gin.RouterGroup) {
 	g.GET(`lxc_mirror`, h.LxcMirrorGet)
 	g.PUT(`lxc_mirror`, h.LxcMirrorSave)
 	g.POST(`lxc_mirror_check`, h.LxcMirrorCheck)
+	g.GET(`lxc_storage`, h.LxcStorageGet)
 	g.GET(`lxc_images`, h.LxcImages)
 	g.POST(`lxc_image_pull`, h.LxcImagePull)
 	g.POST(`lxc_image_import`, h.LxcImageImport)
@@ -293,8 +294,4 @@ func (h *Handler) LxcImageRemove(c *gin.Context) {
 		return
 	}
 	response.Success(c, "操作成功", containermodel.LXCImageIDResponse{ID: req.ID})
-}
-
-type lxcRemoveImageRequest struct {
-	ID string `json:"id"`
 }

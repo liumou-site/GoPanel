@@ -5,6 +5,9 @@
 // 使用量按目录实际占用统计，容量受宿主机文件系统限制（与 PVE dir 存储一致）。
 package container
 
+// LabelLXCDiskDir 注入详情标签的容器磁盘所在目录。
+const LabelLXCDiskDir = `gopanel.disk_dir`
+
 // LXCDiskInfo LXC 附加磁盘视图。
 type LXCDiskInfo struct {
 	Name        string `json:"name"`         // 磁盘名

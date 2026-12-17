@@ -93,6 +93,7 @@ func buildContainerDetail(c *container.InspectResponse) *ContainerDetail {
 		d.ContainerID = containerIDFromLabels(cfg.Labels)
 		d.StartOnBoot = parseIntLabel(cfg.Labels[containerdata.LabelLXCStartOnBoot]) > 0
 		d.StartOrder = parseIntLabel(cfg.Labels[containerdata.LabelLXCStartOrder])
+		d.DiskDir = cfg.Labels[containerdata.LabelLXCDiskDir]
 		d.Entrypoint = joinSlice(cfg.Entrypoint)
 		d.Cmd = joinSlice(cfg.Cmd)
 	}

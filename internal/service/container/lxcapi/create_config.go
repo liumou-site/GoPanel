@@ -98,7 +98,7 @@ func buildConfigLines(o CreateContainerOptions) []string {
 		})...)
 	}
 	lines = append(lines, networkConfigLines(o)...)
-	lines = append(lines, createDiskMountLines(o.ContainerID, o.Disks)...)
+	lines = append(lines, createDiskMountLines(o.DiskDir, o.ContainerID, o.Disks)...)
 	lines = append(lines, createBindMountLines(o.Binds)...)
 	return lines
 }
@@ -146,10 +146,10 @@ func networkConfigLines(o CreateContainerOptions) []string {
 // 指向 ext4 稀疏镜像；目录模式指向统一磁盘目录下的 rootfs 子目录。
 func rootfsConfigLine(o CreateContainerOptions) string {
 	if o.RootfsSizeGB > 0 && o.ContainerID > 0 {
-		return `lxc.rootfs.path = ` + rootfsImageFile(o.ContainerID)
+		return `lxc.rootfs.path = ` + rootfsImageFileAt(o.DiskDir, o.ContainerID)
 	}
 	if o.ContainerID > 0 {
-		return `lxc.rootfs.path = dir:` + containerRootfsPath(o.ContainerID)
+		return `lxc.rootfs.path = dir:` + containerRootfsPathAt(o.DiskDir, o.ContainerID)
 	}
 	return ``
 }

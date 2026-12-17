@@ -110,6 +110,15 @@ func TestBuildContainerDetail(t *testing.T) {
 	}
 }
 
+func TestBuildContainerDetailDiskDir(t *testing.T) {
+	c := sampleContainerInspect(t)
+	c.Config.Labels = map[string]string{"gopanel.disk_dir": "/opt/gopanel/data/lxc/disk/119"}
+	d := buildContainerDetail(c)
+	if strings.Compare(d.DiskDir, "/opt/gopanel/data/lxc/disk/119") != 0 {
+		t.Fatalf(`磁盘路径字段错误: %q`, d.DiskDir)
+	}
+}
+
 func TestBuildContainerDetailNil(t *testing.T) {
 	d := buildContainerDetail(nil)
 	if d == nil || strings.Compare(d.ID, ``) != 0 {

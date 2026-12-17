@@ -21,6 +21,10 @@ func (o CreateContainerOptions) normalized() CreateContainerOptions {
 	if out.RootfsSizeGB <= 0 {
 		out.RootfsSizeGB = defaultRootfsSizeGB
 	}
+	out.DiskDir = strings.TrimSpace(out.DiskDir)
+	if strings.Compare(out.DiskDir, ``) == 0 {
+		out.DiskDir = lxcDiskRoot()
+	}
 	out.Nameserver = strings.TrimSpace(out.Nameserver)
 	if strings.Compare(out.Nameserver, ``) == 0 {
 		out.Nameserver = defaultContainerNameserver()

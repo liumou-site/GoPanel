@@ -15,19 +15,44 @@ import (
 	"syscall"
 )
 
-// hostCapacity 读取宿主机 CPU、内存、swap 与 LXC 目录可用空间。
-func hostCapacity() HostCapacity {
+// hostCapacity 读取宿主机 CPU、内存、swap 与指定存储目录所在文件系统的可用空间。
+func hostCapacity(diskDir string) HostCapacity {
 	total, avail, swap := memInfo()
+	dir := strings.TrimSpace(diskDir)
+	if strings.Compare(dir, ``) == 0 {
+		dir = lxcDiskRoot()
+	}
 	cap := HostCapacity{
-		CPUs:        cpuCount(),
-		MemTotalMB:  int(total / 1024 / 1024),
-		MemAvailMB:  int(avail / 1024 / 1024),
-		SwapAvailMB: int(swap / 1024 / 1024),
-		DiskFreeMB:  int(diskFreeBytes(lxcPath()) / 1024 / 1024),
-		Bridge:      defaultBridge(),
-		NoNewPrivs:  noNewPrivsEnabled(),
+		CPUs:           cpuCount(),
+		MemTotalMB:     int(total / 1024 / 1024),
+		MemAvailMB:     int(avail / 1024 / 1024),
+		SwapAvailMB:    int(swap / 1024 / 1024),
+		DiskFreeMB:     int(hostPathFreeBytes(dir) / 1024 / 1024),
+		DiskDir:        filepath.Clean(dir),
+		DefaultDiskDir: lxcDiskRoot(),
+		Bridge:         defaultBridge(),
+		NoNewPrivs:     noNewPrivsEnabled(),
 	}
 	return cap
+}
+
+// hostPathFreeBytes 返回目标路径所在文件系统的可用空间；目录尚未创建时
+// 逐级向上找到最近的已存在目录，避免预检看不到数据盘的真实剩余容量。
+func hostPathFreeBytes(path string) int64 {
+	clean := filepath.Clean(strings.TrimSpace(path))
+	if !filepath.IsAbs(clean) {
+		return 0
+	}
+	for {
+		if info, err := os.Stat(clean); err == nil && info.IsDir() {
+			return diskFreeBytes(clean)
+		}
+		parent := filepath.Dir(clean)
+		if strings.Compare(parent, clean) == 0 {
+			return 0
+		}
+		clean = parent
+	}
 }
 
 // memInfo 返回 MemTotal / MemAvailable / SwapFree（字节）。

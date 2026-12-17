@@ -17,16 +17,23 @@ import {
   ReloadOutlined,
 } from "@ant-design/icons";
 import { useCallback, useEffect, useState } from "react";
-import { getLXCImages, getLXCMirror, removeLXCImage } from "@/api/lxc_image";
+import {
+  getLXCImages,
+  getLXCMirror,
+  getLXCStorage,
+  removeLXCImage,
+} from "@/api/lxc_image";
 import type {
   LXCImageEntry,
   LXCMirrorSettings,
   LXCPullImageOptions,
+  LXCStorageSettings,
 } from "@/types/container/lxc_image";
 import { reportError } from "@/utils/error";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import { useListPagination } from "./listPagination";
 import LXCMirrorCard from "./LXCMirrorCard";
+import LXCStorageCard from "./LXCStorageCard";
 import { LXCIndexPanel } from "./LXCIndexPanel";
 import { LXCPullModal } from "./LXCImageModals";
 import { LXCCreateModal } from "./LXCCreateModal";
@@ -52,6 +59,7 @@ export default function LXCImagesTab({
   const [rows, setRows] = useState<LXCImageEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [mirror, setMirror] = useState<LXCMirrorSettings | null>(null);
+  const [storage, setStorage] = useState<LXCStorageSettings | null>(null);
   const [pullOpen, setPullOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [createImage, setCreateImage] = useState<LXCImageEntry | null>(null);
@@ -65,12 +73,14 @@ export default function LXCImagesTab({
   const load = useCallback(async (refresh = false) => {
     setLoading(true);
     try {
-      const [items, mirrorSettings] = await Promise.all([
+      const [items, mirrorSettings, storageSettings] = await Promise.all([
         getLXCImages(refresh),
         getLXCMirror(),
+        getLXCStorage(),
       ]);
       setRows(items);
       setMirror(mirrorSettings);
+      setStorage(storageSettings);
     } catch (err) {
       message.error(reportError(err, "加载 LXC 镜像失败"));
     } finally {
@@ -100,6 +110,7 @@ export default function LXCImagesTab({
 
   return (
     <>
+      <LXCStorageCard settings={storage} />
       <LXCMirrorCard
         settings={mirror}
         onSaved={(next) => {

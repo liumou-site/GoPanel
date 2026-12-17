@@ -83,6 +83,8 @@ func TestCreateOptionsValidate(t *testing.T) {
 			Network: &NetworkOptions{Mode: NetModeDHCP, LinkType: LinkTypeMacvlan, Bridge: `enp4s3`, VLAN: 100}}, `不支持 VLAN`},
 		{`未知网卡类型`, CreateContainerOptions{Name: `ok`, Hostname: `ok`,
 			Network: &NetworkOptions{Mode: NetModeDHCP, LinkType: `tap`, Bridge: `lxcbr0`}}, `网卡类型`},
+		{`相对存储目录`, CreateContainerOptions{Name: `ok`, Hostname: `ok`, DiskDir: `relative/lxc`}, `绝对路径`},
+		{`根目录作为存储目录`, CreateContainerOptions{Name: `ok`, Hostname: `ok`, DiskDir: `/`}, `不能是根目录`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

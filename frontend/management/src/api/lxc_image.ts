@@ -12,6 +12,7 @@ import type {
   LXCIndexQuery,
   LXCIndexResponse,
   LXCIndexSyncResult,
+  LXCStorageSettings,
 } from "@/types/container/lxc_image";
 
 /** 读取 LXC 镜像源设置与国内高校预置列表 */
@@ -28,6 +29,14 @@ export function saveLXCMirror(mirror: string) {
     url: "/manager/container/lxc_mirror",
     method: "PUT",
     data: { mirror },
+  });
+}
+
+/** 读取当前默认 LXC 容器磁盘保存路径 */
+export function getLXCStorage() {
+  return request<LXCStorageSettings>({
+    url: "/manager/container/lxc_storage",
+    method: "GET",
   });
 }
 

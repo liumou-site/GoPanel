@@ -70,19 +70,20 @@ type ContainerDetail struct {
 	StartedAt    string                         `json:"started_at"`             // 启动时间（RFC3339，未启动为空）
 	FinishedAt   string                         `json:"finished_at"`            // 结束时间（RFC3339，运行中为空）
 
-	Platform      string   `json:"platform"`       // 平台（如 linux/amd64）
-	Hostname      string   `json:"hostname"`       // 容器主机名
-	WorkingDir    string   `json:"working_dir"`    // 工作目录
-	User          string   `json:"user"`           // 运行用户
-	Privileged    bool     `json:"privileged"`     // 是否特权模式
-	RestartPolicy string   `json:"restart_policy"` // 重启策略
-	NetworkMode   string   `json:"network_mode"`   // 网络模式
-	StartOnBoot   bool     `json:"onboot"`         // LXC 宿主机启动时是否自动拉起
-	StartOrder    int      `json:"start_order"`    // LXC 启动顺序（0 表示未设置）
-	Entrypoint    string   `json:"entrypoint"`     // 入口点（空格拼接）
-	Cmd           string   `json:"cmd"`            // 启动命令（空格拼接）
-	Env           []string `json:"env"`            // 环境变量（KEY=VALUE）
-	Labels        []string `json:"labels"`         // 标签（KEY=VALUE）
+	Platform      string   `json:"platform"`           // 平台（如 linux/amd64）
+	Hostname      string   `json:"hostname"`           // 容器主机名
+	WorkingDir    string   `json:"working_dir"`        // 工作目录
+	User          string   `json:"user"`               // 运行用户
+	Privileged    bool     `json:"privileged"`         // 是否特权模式
+	RestartPolicy string   `json:"restart_policy"`     // 重启策略
+	NetworkMode   string   `json:"network_mode"`       // 网络模式
+	StartOnBoot   bool     `json:"onboot"`             // LXC 宿主机启动时是否自动拉起
+	StartOrder    int      `json:"start_order"`        // LXC 启动顺序（0 表示未设置）
+	DiskDir       string   `json:"disk_dir,omitempty"` // LXC 容器磁盘所在目录
+	Entrypoint    string   `json:"entrypoint"`         // 入口点（空格拼接）
+	Cmd           string   `json:"cmd"`                // 启动命令（空格拼接）
+	Env           []string `json:"env"`                // 环境变量（KEY=VALUE）
+	Labels        []string `json:"labels"`             // 标签（KEY=VALUE）
 
 	Ports    []ContainerPortMapping     `json:"ports"`    // 端口映射
 	Mounts   []ContainerMount           `json:"mounts"`   // 挂载

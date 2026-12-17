@@ -1,8 +1,9 @@
 // disk_store.go LXC 附加磁盘的宿主机目录布局与 lxc.mount.entry 解析。
 //
-// 目录布局固定为 /opt/gopanel/data/lxc/disk/<容器数字 ID>/<磁盘名>，
-// 新容器 rootfs 也使用同一个 ID 目录下的 rootfs 子目录。磁盘以目录卷
-// 形式存在，挂载通过 lxc.mount.entry 绑定到容器内目标路径。
+// 默认目录布局为 <安装目录>/data/lxc/disk/<容器数字 ID>/<磁盘名>，
+// 新容器 rootfs 也使用同一个 ID 目录下的 rootfs 子目录；创建时可为容器
+// 指定其它宿主机存储根目录（避免写入系统盘）。磁盘以目录卷形式存在，
+// 挂载通过 lxc.mount.entry 绑定到容器内目标路径。
 package lxcapi
 
 import (
@@ -10,43 +11,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 )
-
-// defaultLXCDiskRoot 面板统一磁盘目录；测试可用环境变量覆盖。
-const defaultLXCDiskRoot = `/opt/gopanel/data/lxc/disk`
-
-const (
-	diskNameMaxLen = 64
-	rootfsDiskName = `rootfs`
-)
-
-var diskNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
-
-// lxcDiskRoot 返回磁盘根目录。
-func lxcDiskRoot() string {
-	if v := strings.TrimSpace(os.Getenv(`GOPANEL_LXC_DISK_DIR`)); strings.Compare(v, ``) != 0 && filepath.IsAbs(v) {
-		return filepath.Clean(v)
-	}
-	return defaultLXCDiskRoot
-}
-
-// containerDiskRoot 返回某个容器 ID 的磁盘目录。
-func containerDiskRoot(id int64) string {
-	return filepath.Join(lxcDiskRoot(), strconv.FormatInt(id, 10))
-}
-
-// containerRootfsPath 返回新建容器 rootfs 目录。
-func containerRootfsPath(id int64) string {
-	return filepath.Join(containerDiskRoot(id), rootfsDiskName)
-}
-
-// containerDataDiskPath 返回某个数据磁盘目录。
-func containerDataDiskPath(id int64, diskName string) string {
-	return filepath.Join(containerDiskRoot(id), diskName)
-}
 
 // configuredRootfsDir 读取容器配置，返回可写的目录型 rootfs 路径。
 func configuredRootfsDir(name string) string {
@@ -207,15 +174,29 @@ func removeMountEntry(name, source string) error {
 	return nil
 }
 
-// removeContainerDiskRoot 删除容器 ID 目录（容器销毁时调用）。
+// removeContainerDiskRootAt 删除指定容器磁盘目录；目录名必须是数字 ID，
+// 防止异常路径导致误删父目录。
+func removeContainerDiskRootAt(path string) error {
+	if strings.Compare(path, ``) == 0 {
+		return nil
+	}
+	clean := filepath.Clean(path)
+	id, err := strconv.ParseInt(filepath.Base(clean), 10, 64)
+	if err != nil || id <= 0 || strings.Compare(clean, filepath.Dir(clean)) == 0 {
+		return fmt.Errorf(`拒绝删除非法容器磁盘目录: %s`, path)
+	}
+	// #nosec G703 -- clean 已校验目录名为正数字 ID 且非根目录。
+	if _, err = os.Stat(clean); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	// #nosec G304 G703 -- 路径为已验证的数字 ID 容器目录。
+	return os.RemoveAll(clean)
+}
+
+// removeContainerDiskRoot 删除容器 ID 默认目录（兼容旧调用）。
 func removeContainerDiskRoot(id int64) error {
 	if id <= 0 {
 		return nil
 	}
-	path := containerDiskRoot(id)
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	// #nosec G304 -- 路径由固定磁盘根目录与数字 ID 拼接。
-	return os.RemoveAll(path)
+	return removeContainerDiskRootAt(containerDiskRoot(id))
 }

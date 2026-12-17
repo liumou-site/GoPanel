@@ -10,7 +10,7 @@ import (
 )
 
 // prepareCreateDisks 创建容器时创建数据磁盘目录，返回告警。
-func prepareCreateDisks(_ string, id int64, disks []containermodel.CreateDiskOptions) []string {
+func prepareCreateDisks(diskDir string, id int64, disks []containermodel.CreateDiskOptions) []string {
 	warnings := []string{}
 	for _, disk := range disks {
 		diskName := strings.TrimSpace(disk.Name)
@@ -18,7 +18,7 @@ func prepareCreateDisks(_ string, id int64, disks []containermodel.CreateDiskOpt
 			warnings = append(warnings, `磁盘名 `+diskName+` 非法，已跳过`)
 			continue
 		}
-		path := containerDataDiskPath(id, diskName)
+		path := containerDataDiskPathAt(diskDir, id, diskName)
 		if err := os.MkdirAll(path, 0o750); err != nil { // #nosec G301 -- 容器私有卷目录。
 			warnings = append(warnings, `创建磁盘 `+diskName+` 失败: `+err.Error())
 			continue
@@ -28,7 +28,7 @@ func prepareCreateDisks(_ string, id int64, disks []containermodel.CreateDiskOpt
 }
 
 // createDiskMountLines 返回创建配置中需要追加的磁盘挂载行。
-func createDiskMountLines(id int64, disks []containermodel.CreateDiskOptions) []string {
+func createDiskMountLines(diskDir string, id int64, disks []containermodel.CreateDiskOptions) []string {
 	lines := []string{}
 	for _, disk := range disks {
 		if !disk.Attach {
@@ -42,7 +42,7 @@ func createDiskMountLines(id int64, disks []containermodel.CreateDiskOptions) []
 		if err != nil {
 			continue
 		}
-		path := containerDataDiskPath(id, diskName)
+		path := containerDataDiskPathAt(diskDir, id, diskName)
 		lines = append(lines, `lxc.mount.entry = `+diskMountEntry(path, target))
 	}
 	return lines
@@ -74,4 +74,9 @@ func validateCreateDisks(disks []containermodel.CreateDiskOptions) error {
 
 func diskRootCleanup(id int64) {
 	_ = removeContainerDiskRoot(id)
+}
+
+// diskRootCleanupAt 清理创建失败容器的实际磁盘目录（支持自定义存储根目录）。
+func diskRootCleanupAt(diskRoot string) {
+	_ = removeContainerDiskRootAt(diskRoot)
 }

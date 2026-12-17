@@ -4,6 +4,7 @@ package lxcapi
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -64,12 +65,16 @@ func InspectContainerDisk(name string) (DiskInfo, error) {
 	}
 	cfg := readContainerConfig(name)
 	rootfsType, rootfsPath := rootfsSpec(cfg)
+	hostFree := freeBytes(lxcPath())
+	if strings.Compare(rootfsPath, ``) != 0 {
+		hostFree = hostPathFreeBytes(filepath.Dir(rootfsPath))
+	}
 	info := DiskInfo{
 		Name:          name,
 		RootfsType:    rootfsType,
 		RootfsPath:    rootfsPath,
 		ResizeMode:    `unsupported`,
-		HostFreeBytes: freeBytes(lxcPath()),
+		HostFreeBytes: hostFree,
 	}
 	if strings.Compare(rootfsType, ``) == 0 {
 		info.Reason = `容器配置缺少 lxc.rootfs.path`

@@ -121,6 +121,8 @@ export interface DockerContainerDetail {
   onboot: boolean;
   /** 下行数据：LXC 启动顺序，0 表示未设置 */
   start_order: number;
+  /** 下行数据：LXC 容器磁盘所在路径 */
+  disk_dir?: string;
   /** 下行数据：网络模式 */
   network_mode: string;
   /** 下行数据：入口点（空格拼接） */

@@ -3,6 +3,7 @@ package lxcapi
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -115,10 +116,10 @@ func TestRewriteRootfsConfig(t *testing.T) {
 
 func TestLXCDataDiskPaths(t *testing.T) {
 	t.Setenv(`GOPANEL_LXC_DISK_DIR`, `/tmp/gopanel-disks`)
-	if got := containerRootfsPath(101); got != `/tmp/gopanel-disks/101/rootfs` {
+	if got := containerRootfsPathAt(lxcDiskRoot(), 101); got != `/tmp/gopanel-disks/101/rootfs` {
 		t.Fatalf(`rootfs path=%q`, got)
 	}
-	if got := containerDataDiskPath(101, `data`); got != `/tmp/gopanel-disks/101/data` {
+	if got := containerDataDiskPathAt(lxcDiskRoot(), 101, `data`); got != `/tmp/gopanel-disks/101/data` {
 		t.Fatalf(`disk path=%q`, got)
 	}
 }
@@ -165,11 +166,98 @@ func TestDiskMountEntryRoundTrip(t *testing.T) {
 }
 
 func TestCreateDiskMountLines(t *testing.T) {
-	lines := createDiskMountLines(101, []containermodel.CreateDiskOptions{
+	t.Setenv(`GOPANEL_LXC_DISK_DIR`, `/opt/gopanel/data/lxc/disk`)
+	lines := createDiskMountLines(`/opt/gopanel/data/lxc/disk`, 101, []containermodel.CreateDiskOptions{
 		{Name: `data`, Target: `/mnt/data`, Attach: true},
 		{Name: `cold`, Target: `/mnt/cold`},
 	})
 	if len(lines) != 1 || !strings.Contains(lines[0], `/opt/gopanel/data/lxc/disk/101/data`) {
 		t.Fatalf(`创建挂载行错误: %#v`, lines)
+	}
+}
+
+func TestNormalizeDiskStoreDir(t *testing.T) {
+	dir := t.TempDir()
+	got, err := normalizeDiskStoreDir(dir)
+	if err != nil || strings.Compare(got, filepath.Clean(dir)) != 0 {
+		t.Fatalf(`合法目录应归一化: got=%q err=%v`, got, err)
+	}
+	t.Setenv(`GOPANEL_LXC_DISK_DIR`, dir)
+	if got, err = normalizeDiskStoreDir(`  `); err != nil || strings.Compare(got, dir) != 0 {
+		t.Fatalf(`空值应回退默认磁盘根目录: got=%q err=%v`, got, err)
+	}
+	file := filepath.Join(dir, `not-dir`)
+	if err := os.WriteFile(file, []byte(`x`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{`relative/path`, `/`, `/etc/lxc`, `/proc/x`, file} {
+		if _, err := normalizeDiskStoreDir(bad); err == nil {
+			t.Fatalf(`非法存储目录 %q 应被拒绝`, bad)
+		}
+	}
+}
+
+func TestCreatePathsUseCustomDiskDir(t *testing.T) {
+	base := filepath.Join(t.TempDir(), `vdb-lxc`)
+	o := CreateContainerOptions{
+		Name: `demo`, Hostname: `demo`, ImageID: `local/x`, RootfsSizeGB: 5,
+		DiskDir: base, ContainerID: 123,
+		Disks: []containermodel.CreateDiskOptions{{Name: `data`, Target: `/mnt/data`, Attach: true}},
+	}.normalized()
+	wantRootfs := `lxc.rootfs.path = ` + filepath.Join(base, `123`, `rootfs.img`)
+	if got := rootfsConfigLine(o); strings.Compare(got, wantRootfs) != 0 {
+		t.Fatalf(`系统磁盘路径错误: got=%q want=%q`, got, wantRootfs)
+	}
+	lines := createDiskMountLines(o.DiskDir, o.ContainerID, o.Disks)
+	wantDisk := filepath.Join(base, `123`, `data`)
+	if len(lines) != 1 || !strings.Contains(lines[0], wantDisk) {
+		t.Fatalf(`数据磁盘挂载未使用自定义目录: %#v`, lines)
+	}
+	warnings := prepareCreateDisks(o.DiskDir, o.ContainerID, o.Disks)
+	if len(warnings) != 0 {
+		t.Fatalf(`创建数据磁盘不应有告警: %v`, warnings)
+	}
+	if info, err := os.Stat(wantDisk); err != nil || !info.IsDir() {
+		t.Fatalf(`数据磁盘目录未创建: err=%v`, err)
+	}
+}
+
+func TestContainerDiskRootByNameUsesConfigPath(t *testing.T) {
+	root := setupFakeLXC(t)
+	lxcDir := filepath.Join(root, `lxc`)
+	t.Setenv(`GOPANEL_LXC_DISK_DIR`, filepath.Join(root, `default-disk`))
+	ids, err := ensureContainerIDs([]string{`alpha`, `beta`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	customRoot := filepath.Join(root, `vdb-disk`, strconv.FormatInt(ids[`alpha`], 10))
+	if err := os.MkdirAll(customRoot, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(lxcDir, `alpha`, `config`)
+	cfg := "lxc.uts.name = alpha\nlxc.rootfs.path = loop:" + filepath.Join(customRoot, `rootfs.img`) + "\n"
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if got := containerDiskRootByName(`alpha`); strings.Compare(got, customRoot) != 0 {
+		t.Fatalf(`应按 rootfs 反推自定义磁盘目录: got=%q want=%q`, got, customRoot)
+	}
+	if got := containerDataDiskPathFor(`alpha`, `data`); strings.Compare(got, filepath.Join(customRoot, `data`)) != 0 {
+		t.Fatalf(`数据磁盘应跟随自定义目录: %q`, got)
+	}
+	if !bindSourceManagedForContainer(`alpha`, ids[`alpha`], filepath.Join(customRoot, `data`)) {
+		t.Fatal(`自定义目录下的数据磁盘应受面板磁盘保护`)
+	}
+}
+
+func TestHostCapacityUsesRequestedDiskDir(t *testing.T) {
+	base := t.TempDir()
+	nested := filepath.Join(base, `not-created`, `lxc`)
+	cap := hostCapacity(nested)
+	if strings.Compare(cap.DiskDir, filepath.Clean(nested)) != 0 {
+		t.Fatalf(`HostCapacity.DiskDir=%q want=%q`, cap.DiskDir, filepath.Clean(nested))
+	}
+	if cap.DiskFreeMB <= 0 {
+		t.Fatalf(`已存在祖先目录的可用空间应可读取: %+v`, cap)
 	}
 }

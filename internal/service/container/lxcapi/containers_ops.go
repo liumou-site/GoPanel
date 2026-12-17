@@ -200,12 +200,17 @@ func handleRemove(w http.ResponseWriter, r *http.Request, name string) {
 		args = append(args, `-f`)
 	}
 	id, _ := containerID(name)
+	diskRoot := containerDiskRootByName(name)
 	if _, err := runLXCTimeout(`destroy`, 120*time.Second, args...); err != nil {
 		writeDockerError(w, http.StatusInternalServerError, `删除 LXC 容器失败: `+err.Error())
 		return
 	}
-	// 删除容器后清理统一磁盘目录（rootfs 与附加磁盘都按容器 ID 存放）。
-	diskRootCleanup(id)
+	// 删除容器后清理实际磁盘目录（支持创建时自定义存储目录）。
+	if strings.Compare(diskRoot, ``) != 0 {
+		diskRootCleanupAt(diskRoot)
+	} else {
+		diskRootCleanup(id)
+	}
 	// 删除后释放名称映射，但自增水位不回退，避免 ID 复用。
 	_ = releaseContainerID(name)
 	w.WriteHeader(http.StatusNoContent)
