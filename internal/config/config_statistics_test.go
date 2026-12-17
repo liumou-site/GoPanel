@@ -53,3 +53,21 @@ func TestStatisticsPortConflict(t *testing.T) {
 		t.Fatal("端口冲突应返回错误")
 	}
 }
+
+// TestStatisticsRepoDefaults 仓库配置缺省回落官方仓库，显式配置去空白后保留。
+func TestStatisticsRepoDefaults(t *testing.T) {
+	cfg := &Config{}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("默认配置校验失败: %v", err)
+	}
+	if strings.Compare(cfg.Statistics.CNBRepo, DefaultCNBRepo) != 0 || strings.Compare(cfg.Statistics.GitHubRepo, DefaultGitHubRepo) != 0 {
+		t.Fatalf("仓库默认值异常: %+v", cfg.Statistics)
+	}
+	custom := &Config{Statistics: Statistics{CNBRepo: `  owner/cnb  `, GitHubRepo: ` owner/gh `}}
+	if err := custom.Validate(); err != nil {
+		t.Fatalf("自定义仓库校验失败: %v", err)
+	}
+	if strings.Compare(custom.Statistics.CNBRepo, `owner/cnb`) != 0 || strings.Compare(custom.Statistics.GitHubRepo, `owner/gh`) != 0 {
+		t.Fatalf("自定义仓库应去空白保留: %+v", custom.Statistics)
+	}
+}

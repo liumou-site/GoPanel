@@ -1,4 +1,4 @@
-/** 任务耗时展示：执行中每秒刷新已耗时，结束后展示总耗时 */
+/** 任务耗时展示：执行中默认每 0.5 秒刷新已耗时，结束后展示总耗时 */
 import { useEffect, useRef, useState } from "react";
 import type { TaskItem } from "@/types/task/response";
 import { formatTaskDuration } from "@/utils/format";
@@ -31,7 +31,7 @@ export default function TaskDuration({
   useEffect(() => {
     if (!running) return;
     setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(timer);
   }, [running, task.created]);
 

@@ -207,23 +207,23 @@ GoPanel 的多节点不是外挂一个 agent 程序，而是**两端跑同一个
 比装个 MySQL 还简单。服务器上执行一行（自动判架构、下载、SHA256 校验、生成默认配置、注册 systemd、放行防火墙端口）：
 
 ```bash
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash
 ```
 
 开发版（跟 master 最新提交）：
 
 ```bash
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install -v dev
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -v dev
 ```
 
 指定版本、装到自定义目录、只装不启动也都支持：
 
 ```bash
 # 指定正式版本
-curl -fsSL ... | bash -s -- -install -v v0.11.30
+curl -fsSL ... | bash -s -- -v v0.11.30
 
 # 装到 /data/gopanel
-curl -fsSL ... | bash -s -- -install -d /data/gopanel
+curl -fsSL ... | bash -s -- -d /data/gopanel
 
 # 只下载安装，不注册服务不启动
 curl -fsSL ... | bash -s -- --no-start

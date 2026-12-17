@@ -61,6 +61,7 @@ func TestQueryErrorsCarryOperation(t *testing.T) {
 		{`应用排行`, func() error { _, err := svc.PagedApps(1, 10); return err }, `查询应用排行失败`},
 		{`新增趋势`, func() error { _, err := svc.Trend(0); return err }, `查询新增趋势失败`},
 		{`安装次数`, func() error { _, err := svc.AppInstallCounts([]string{`redis`}); return err }, `查询应用安装次数失败`},
+		{`仓库指标`, func() error { _, err := svc.RepoStats(7); return err }, `查询仓库最新指标失败`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

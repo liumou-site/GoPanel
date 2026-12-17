@@ -54,6 +54,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`/apps`, h.Apps)
 	g.GET(`/apps/counts`, h.AppCounts)
 	g.GET(`/trend`, h.Trend)
+	g.GET(`/repos`, h.Repos)
 }
 
 // Report 接收一次上报。

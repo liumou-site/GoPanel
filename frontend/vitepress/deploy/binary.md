@@ -4,7 +4,7 @@
 开机自启、常驻运行，开箱即用。
 
 脚本负责：**判断 CPU 架构 → 拼接 Release 压缩包下载链接 → 下载并 SHA256 校验 → 解压安装 → 生成默认配置（sqlite） → 创建 `/usr/bin/gopanel` 命令软链**；
-`-install` 时调用主程序内置的 glsm 注册 systemd 服务（unit 写入 `/etc/systemd/system/gopanel.service` 并 `enable --now`），
+安装完成时调用主程序内置的 glsm 注册 systemd 服务（默认动作，无需 `-install`；unit 写入 `/etc/systemd/system/gopanel.service` 并 `enable --now`），
 服务管理（status / restart / uninstall）由主程序 `-service` / `-uninstall` 承担，脚本只负责转发。
 
 ## 安装
@@ -13,7 +13,7 @@
 # 安装并注册 systemd 服务（开机自启）后自动启动
 # 默认 latest：自动解析仓库最新正式 tag（vX.Y.Z）；仓库尚无正式 tag 时
 # 会明确报错并提示改用 -v dev（开发版，master 每次 push 构建）
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash
 ```
 
 > **HTTPS 默认开启**：脚本生成的新配置含 `tls_enable = true` 与
@@ -26,7 +26,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 当前仓库尚无正式发布 tag 时，用开发版：
 
 ```bash
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install -v dev
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -v dev
 ```
 
 ## 常用参数
@@ -34,7 +34,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 ```bash
 # 指定版本 / 安装目录 / 下载源
 curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh \
-  | bash -s -- -install -v v1.0.0 -d /opt/gopanel
+  | bash -s -- -v v1.0.0 -d /opt/gopanel
 
 # 仅下载安装，不注册服务（前台手动运行）
 curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh \
@@ -47,7 +47,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 
 | 参数 | 说明 | 默认值 |
 |------|------|--------|
-| `-install` | 下载安装后调用主程序注册 systemd 服务（开机自启）并启动 | — |
+| （默认动作） | 不传任何动作参数即下载安装并注册 systemd 服务（开机自启）并启动；无需 `-install`（仍兼容可传） | 默认 |
 | `-uninstall` | 调用主程序卸载 systemd 服务（可加 `--purge` 连安装目录一起删） | — |
 | `-service <action>` | 调用主程序执行服务操作：`status` / `start` / `stop` / `restart` | — |
 | `--check` | 检查已安装状态（版本 + 服务状态），不安装 | — |
@@ -64,7 +64,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 ## 全局命令软链
 
 安装完成后脚本创建 `/usr/bin/gopanel -> /opt/gopanel/GoPanel` 软链（可用环境变量
-`GOPANEL_LINK` 覆盖路径，如 `GOPANEL_LINK=/usr/local/bin/gopanel bash scripts/install.sh -install`），
+`GOPANEL_LINK` 覆盖路径，如 `GOPANEL_LINK=/usr/local/bin/gopanel bash scripts/install.sh`），
 之后任意目录下都能直接执行：
 
 ```bash
@@ -100,7 +100,7 @@ gopanel -rp                   # 重置后台密码
 site_url = "https://panel.example.com"
 
 # 或环境变量（等价写法，与 -se=URL 同源）
-GOPANEL_BASE_URL=https://panel.example.com bash scripts/install.sh -install
+GOPANEL_BASE_URL=https://panel.example.com bash scripts/install.sh
 ```
 
 > 端口取配置文件 `server.port`（默认 `12395`）；端口在面板里改过之后，
@@ -138,7 +138,7 @@ master 分支每次 push 都会构建两架构二进制并发布到固定的 **d
 ```bash
 # 直接跑开发版（当前仓库尚未发布正式 tag，latest 解析会失败，须显式 -v dev）
 curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh \
-  | bash -s -- -install -v dev
+  | bash -s -- -v dev
 ```
 
 下载地址形如 `.../releases/download/dev/GoPanel-linux-<arch>.tar.gz`。
@@ -167,7 +167,7 @@ chmod +x GoPanel-linux-amd64
 
 ## 手动编写 systemd 服务
 
-`install.sh -install` 已调用主程序（glsm）注册好服务（unit 写入 `/etc/systemd/system/gopanel.service`，
+`install.sh` 已调用主程序（glsm）注册好服务（unit 写入 `/etc/systemd/system/gopanel.service`，
 ExecStart 指向安装目录二进制，WorkingDirectory=安装目录），
 需要自定义参数（环境变量、额外参数等）时再手动改 unit：
 

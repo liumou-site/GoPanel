@@ -71,6 +71,8 @@ var envBindings = []struct {
 	{[]string{EnvStatisticsPort}, "statistics.port"},
 	{[]string{EnvStatisticsShare}, "statistics.share"},
 	{[]string{EnvStatisticsRemoteURL}, "statistics.remote_url"},
+	{[]string{EnvStatisticsCNBRepo}, "statistics.cnb_repo"},
+	{[]string{EnvStatisticsGitHubRepo}, "statistics.github_repo"},
 	// 容器引擎默认端点（只作 KV 未设置时的默认值，DOCKER_HOST 仍由客户端读取）
 	{[]string{"GOPANEL_CONTAINER_ENGINE_TYPE"}, "container_engine.type"},
 	{[]string{"GOPANEL_CONTAINER_ENGINE_ENDPOINT"}, "container_engine.endpoint"},

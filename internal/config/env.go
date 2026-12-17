@@ -62,6 +62,10 @@ const (
 	// EnvStatisticsRemoteURL statistics.remote_url 的显式接线名
 	// （上报目标统计端地址，默认官方 https://statistics.gopanel.liumou.site）
 	EnvStatisticsRemoteURL = "GOPANEL_STATISTICS_REMOTE_URL"
+	// EnvStatisticsCNBRepo statistics.cnb_repo 的显式接线名（统计端展示的 CNB 仓库）
+	EnvStatisticsCNBRepo = "GOPANEL_STATISTICS_CNB_REPO"
+	// EnvStatisticsGitHubRepo statistics.github_repo 的显式接线名（统计端展示的 GitHub 仓库）
+	EnvStatisticsGitHubRepo = "GOPANEL_STATISTICS_GITHUB_REPO"
 )
 
 // 环境变量别名在 applyEnvOverrides 中接线：applyEnvAliases 的键名写入顺序
@@ -71,6 +75,8 @@ var _ = []string{
 	EnvServerTLSEnable, EnvServerCookieSecure,
 	EnvDBDatabase, EnvDBPort, EnvDBDebug,
 	EnvDBMaxIdle, EnvDBMaxOpen, EnvDBConnectTimeout, EnvDBRetry, EnvDBRetryInterval,
+	EnvStatisticsPort, EnvStatisticsShare, EnvStatisticsRemoteURL,
+	EnvStatisticsCNBRepo, EnvStatisticsGitHubRepo,
 }
 
 // FirstEnv 按候选顺序返回第一个非空环境变量取值（两侧空白已剔除），

@@ -18,7 +18,7 @@ GoPanel 仅支持**二进制宿主机安装**：把单一可执行文件放到�
 ```bash
 # 一键安装：下载 → 校验 → 生成配置 → 注册 systemd 服务并启动 → 放行防火墙端口
 # （参数与 -v dev 开发版等用法详见「一键脚本安装」）
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash
 ```
 
 浏览器打开脚本打印的任一地址（新装默认 HTTPS，本机即

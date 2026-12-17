@@ -19,10 +19,11 @@ var ErrInstallIDRequired = errors.New(`缺少安装 ID（install_id）`)
 
 // Service 统计端业务服务。
 type Service struct {
-	repo *statrepo.Repo
+	repo  *statrepo.Repo // 统计仓储
+	repos []RepoSpec     // 需要采集收藏 / Fork 的代码托管平台仓库
 }
 
-// New 创建统计端业务服务。
+// New 创建统计端业务服务（仓库取官方默认配置）。
 func New() *Service {
-	return &Service{repo: statrepo.New()}
+	return NewWithRepos(``, ``)
 }

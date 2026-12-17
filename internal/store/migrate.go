@@ -132,6 +132,7 @@ func migrateModels() []tabler {
 		&statdata.Installation{},
 		&statdata.AppInstall{},
 		&statdata.Notice{},
+		&statdata.RepoMetric{},
 		// 升级记录：下载 / 应用 / 回滚 / 看门狗自动回滚的审计留痕（升级页分页展示）
 		&upgradedata.UpgradeRecord{},
 		// nging 框架表（登录/权限/设置/任务）

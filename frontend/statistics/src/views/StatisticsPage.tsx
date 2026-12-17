@@ -17,6 +17,7 @@ import {
   getAppsPaged,
   getArchsPaged,
   getOverview,
+  getRepoStats,
   getTrend,
   getVersionsPaged,
 } from "@/api/statistics";
@@ -28,11 +29,13 @@ import type {
   ArchRank,
   Overview,
   PagedRank,
+  RepoStats,
   TrendPoint,
   VersionRank,
 } from "@/types";
 import OverviewCards from "./OverviewCards";
 import { AppRankCard, ArchCard, VersionCard } from "./RankLists";
+import RepoStatsPanel from "./RepoStatsPanel";
 import TrendChart from "./TrendChart";
 
 /** 每页条数：应用排行与版本分布固定 Top 10，架构分布沿用此分页大小 */
@@ -63,6 +66,7 @@ export default function StatisticsPage() {
     useState<PagedRank<ArchRank>>(emptyPage<ArchRank>());
   const [apps, setApps] = useState<PagedRank<AppRank>>(emptyPage<AppRank>());
   const [trend, setTrend] = useState<TrendPoint[]>([]);
+  const [repoStats, setRepoStats] = useState<RepoStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const { isDark, toggleTheme, textContrast, setTextContrast } = useTheme();
@@ -80,19 +84,27 @@ export default function StatisticsPage() {
     setLoading(true);
     try {
       // 并行取回全部看板数据（排行为第一页 = Top 10）：任何一个失败都按「整体失败」提示
-      const [overviewData, versionData, archData, appData, trendData] =
-        await Promise.all([
-          getOverview(),
-          getVersionsPaged(1, HOME_PAGE_SIZE),
-          getArchsPaged(1, HOME_PAGE_SIZE),
-          getAppsPaged(1, HOME_PAGE_SIZE),
-          getTrend(30),
-        ]);
+      const [
+        overviewData,
+        versionData,
+        archData,
+        appData,
+        trendData,
+        repoData,
+      ] = await Promise.all([
+        getOverview(),
+        getVersionsPaged(1, HOME_PAGE_SIZE),
+        getArchsPaged(1, HOME_PAGE_SIZE),
+        getAppsPaged(1, HOME_PAGE_SIZE),
+        getTrend(30),
+        getRepoStats(30),
+      ]);
       setOverview(overviewData);
       setVersions(versionData);
       setArchs(archData);
       setApps(appData);
       setTrend(trendData);
+      setRepoStats(repoData);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载统计数据失败");
@@ -182,6 +194,16 @@ export default function StatisticsPage() {
               <span className="stat-section-hint">累计 / 近 30 天</span>
             </div>
             <OverviewCards overview={overview} />
+          </section>
+          <section className="stat-section">
+            <div className="stat-section-head">
+              <span className="stat-section-bar" />
+              开源社区
+              <span className="stat-section-hint">
+                CNB / GitHub 收藏与 Fork · 最近 30 天
+              </span>
+            </div>
+            <RepoStatsPanel stats={repoStats} />
           </section>
           <section className="stat-section">
             <div className="stat-section-head">

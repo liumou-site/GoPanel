@@ -73,6 +73,14 @@ func validateStatistics(st *Statistics) error {
 	if st.Port == DefaultPort {
 		return fmt.Errorf("statistics.port 不能与 server.port 相同（两者都需要独立监听）")
 	}
+	st.CNBRepo = strings.TrimSpace(st.CNBRepo)
+	if strings.Compare(st.CNBRepo, ``) == 0 {
+		st.CNBRepo = DefaultCNBRepo
+	}
+	st.GitHubRepo = strings.TrimSpace(st.GitHubRepo)
+	if strings.Compare(st.GitHubRepo, ``) == 0 {
+		st.GitHubRepo = DefaultGitHubRepo
+	}
 	st.RemoteURL = strings.TrimRight(strings.TrimSpace(st.RemoteURL), `/`)
 	if strings.Compare(st.RemoteURL, ``) == 0 {
 		return nil

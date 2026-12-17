@@ -153,13 +153,13 @@ GoPanel 是一个**前后端分离的 Web 服务管理程序**：把站点、证
 **正式版**（默认取仓库最新正式 tag）：
 
 ```bash
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash
 ```
 
 **开发版**（跟随 master 最新构建）：
 
 ```bash
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install -v dev
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -v dev
 ```
 
 打开脚本打印的地址即可（新装默认 HTTPS，本机为 <https://localhost:12395/>；证书由面板自建 CA 签发，首次访问提示「不受信任」属预期，导入 CA 后消除）。系统未初始化时根路径会直接进入安装向导，设置管理员账号后登录；数据库默认 SQLite，无需额外部署。

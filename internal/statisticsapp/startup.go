@@ -54,24 +54,26 @@ func assetsSource(embedded fs.FS, dir string) string {
 // startupConfigView 统计端生效配置快照：只保留启动排障需要的字段，
 // 密码只输出长度，绝不打印明文或完整 DSN。
 type startupConfigView struct {
-	ConfigFile          string `json:"config_file"`
-	ConfigExists        bool   `json:"config_exists"`
-	DBType              string `json:"db_type"`
-	DBHost              string `json:"db_host"`
-	DBPort              string `json:"db_port"`
-	DBDatabase          string `json:"db_database"`
-	DBUser              string `json:"db_user"`
-	DBPassword          string `json:"db_password"`
-	DBPrefix            string `json:"db_prefix"`
-	StatisticsPort      int    `json:"statistics_port"`
-	StatisticsShare     bool   `json:"statistics_share"`
-	StatisticsRemoteURL string `json:"statistics_remote_url"`
-	LogDir              string `json:"log_dir"`
-	LogLevel            string `json:"log_level"`
-	LogFileLevel        string `json:"log_file_level"`
-	LogMaxSizeMB        int    `json:"log_max_size_mb"`
-	LogOutput           string `json:"log_output"`
-	SysEnv              string `json:"sys_env"`
+	ConfigFile           string `json:"config_file"`
+	ConfigExists         bool   `json:"config_exists"`
+	DBType               string `json:"db_type"`
+	DBHost               string `json:"db_host"`
+	DBPort               string `json:"db_port"`
+	DBDatabase           string `json:"db_database"`
+	DBUser               string `json:"db_user"`
+	DBPassword           string `json:"db_password"`
+	DBPrefix             string `json:"db_prefix"`
+	StatisticsPort       int    `json:"statistics_port"`
+	StatisticsShare      bool   `json:"statistics_share"`
+	StatisticsRemoteURL  string `json:"statistics_remote_url"`
+	StatisticsCNBRepo    string `json:"statistics_cnb_repo"`
+	StatisticsGitHubRepo string `json:"statistics_github_repo"`
+	LogDir               string `json:"log_dir"`
+	LogLevel             string `json:"log_level"`
+	LogFileLevel         string `json:"log_file_level"`
+	LogMaxSizeMB         int    `json:"log_max_size_mb"`
+	LogOutput            string `json:"log_output"`
+	SysEnv               string `json:"sys_env"`
 }
 
 // startupConfigViewOf 把 config.Config 的生效值转成可日志输出的快照。
@@ -79,24 +81,26 @@ type startupConfigView struct {
 func startupConfigViewOf(cfg config.Config, status logger.ChainStatus) startupConfigView {
 	host, port := cfg.DB.DSNHostPort()
 	return startupConfigView{
-		ConfigFile:          cfg.ConfigFile,
-		ConfigExists:        cfg.ConfigFound,
-		DBType:              cfg.DB.Type,
-		DBHost:              host,
-		DBPort:              port,
-		DBDatabase:          cfg.DB.Database,
-		DBUser:              cfg.DB.User,
-		DBPassword:          config.MaskSecret(cfg.DB.Password),
-		DBPrefix:            cfg.DB.Prefix,
-		StatisticsPort:      cfg.Statistics.Port,
-		StatisticsShare:     cfg.Statistics.Share,
-		StatisticsRemoteURL: cfg.Statistics.RemoteURL,
-		LogDir:              status.Dir,
-		LogLevel:            logger.Level(),
-		LogFileLevel:        logger.FileLevel(),
-		LogMaxSizeMB:        logger.FileMaxSizeMB(),
-		LogOutput:           status.Output,
-		SysEnv:              cfg.Sys.Env,
+		ConfigFile:           cfg.ConfigFile,
+		ConfigExists:         cfg.ConfigFound,
+		DBType:               cfg.DB.Type,
+		DBHost:               host,
+		DBPort:               port,
+		DBDatabase:           cfg.DB.Database,
+		DBUser:               cfg.DB.User,
+		DBPassword:           config.MaskSecret(cfg.DB.Password),
+		DBPrefix:             cfg.DB.Prefix,
+		StatisticsPort:       cfg.Statistics.Port,
+		StatisticsShare:      cfg.Statistics.Share,
+		StatisticsRemoteURL:  cfg.Statistics.RemoteURL,
+		StatisticsCNBRepo:    cfg.Statistics.CNBRepo,
+		StatisticsGitHubRepo: cfg.Statistics.GitHubRepo,
+		LogDir:               status.Dir,
+		LogLevel:             logger.Level(),
+		LogFileLevel:         logger.FileLevel(),
+		LogMaxSizeMB:         logger.FileMaxSizeMB(),
+		LogOutput:            status.Output,
+		SysEnv:               cfg.Sys.Env,
 	}
 }
 

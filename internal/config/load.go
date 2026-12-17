@@ -29,6 +29,8 @@ func applyConfigDefaults(v *viper.Viper) {
 	v.SetDefault("statistics.share", true)
 	v.SetDefault("statistics.remote_url", DefaultStatisticsURL)
 	v.SetDefault("statistics.port", DefaultStatisticsPort)
+	v.SetDefault("statistics.cnb_repo", DefaultCNBRepo)
+	v.SetDefault("statistics.github_repo", DefaultGitHubRepo)
 	// 容器引擎默认仍走 Docker；Kiri 等运行时由系统设置中的 KV 覆盖。
 	v.SetDefault("container_engine.type", "docker")
 	v.SetDefault("container_engine.endpoint", "unix:///var/run/docker.sock")

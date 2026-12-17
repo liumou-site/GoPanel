@@ -35,13 +35,8 @@ export function ContainerRenameModal({
     setName(target?.name ?? "");
   }, [target]);
 
-  const submit = async () => {
+  const doRename = async (trimmed: string) => {
     if (!target) {
-      return;
-    }
-    const trimmed = name.trim();
-    if (!trimmed || !NAME_PATTERN.test(trimmed)) {
-      message.warning("容器名不合法（字母数字开头，仅含字母数字 _ . -）");
       return;
     }
     setSubmitting(true);
@@ -55,6 +50,31 @@ export function ContainerRenameModal({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const submit = async () => {
+    if (!target) {
+      return;
+    }
+    const trimmed = name.trim();
+    if (!trimmed || !NAME_PATTERN.test(trimmed)) {
+      message.warning("容器名不合法（字母数字开头，仅含字母数字 _ . -）");
+      return;
+    }
+    // LXC 改名需要重命名宿主机目录：运行中的容器必须先停止并在改名后重启，
+    // 不能静默打断容器内服务，需用户明确确认后再执行。
+    const active = target.state === "running" || target.state === "paused";
+    if (target.engine === "lxc" && active) {
+      Modal.confirm({
+        title: `重命名运行中的容器：${target.name}`,
+        content: `容器「${target.name}」正在运行，重命名需要先停止容器并在改名后重新启动，期间容器内服务会短暂中断。是否继续？`,
+        okText: "确认并重启",
+        cancelText: "取消",
+        onOk: () => doRename(trimmed),
+      });
+      return;
+    }
+    await doRename(trimmed);
   };
 
   return (

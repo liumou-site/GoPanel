@@ -46,6 +46,31 @@ export interface TrendPoint {
   installs: number;
 }
 
+/** 仓库收藏 / Fork 趋势点（累计值） */
+export interface RepoMetricPoint {
+  date: string;
+  stars: number;
+  forks: number;
+}
+
+/** 单个平台仓库的收藏 / Fork 当前值与趋势 */
+export interface RepoStats {
+  /** 平台标识（cnb / github） */
+  platform: string;
+  /** 仓库标识（owner/repo） */
+  repo: string;
+  /** 仓库主页地址 */
+  repo_url: string;
+  /** 最新收藏（Star）数 */
+  stars: number;
+  /** 最新 Fork 数 */
+  forks: number;
+  /** 最近一次成功采集时间（Unix 秒，0=尚未采集） */
+  updated_at: number;
+  /** 最近 N 天趋势 */
+  trend: RepoMetricPoint[];
+}
+
 /** 分页排行结果（与后端 RankPage[T] 对应） */
 export interface PagedRank<T> {
   /** 当前页数据 */

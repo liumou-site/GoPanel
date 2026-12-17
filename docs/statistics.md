@@ -62,6 +62,8 @@ file = "data/gopanel.db"
 
 [statistics]
 port = 12396           # 统计端监听端口
+cnb_repo = "liumou178/GoPanel"      # 统计页展示收藏 / Fork 的 CNB 仓库（owner/repo）
+github_repo = "liumou-site/GoPanel" # 统计页展示收藏 / Fork 的 GitHub 仓库（owner/repo）
 ```
 
 环境变量（优先于配置文件，统计端口仅统计端入口使用）：
@@ -71,9 +73,11 @@ port = 12396           # 统计端监听端口
 | `GOPANEL_STATISTICS_PORT` | 统计端监听端口 | `12396` |
 | `GOPANEL_STATISTICS_SHARE` | 数据共享总开关（面板侧） | `true` |
 | `GOPANEL_STATISTICS_REMOTE_URL` | 上报目标统计端地址（面板侧） | 官方地址 |
+| `GOPANEL_STATISTICS_CNB_REPO` | 统计页展示的 CNB 仓库（owner/repo） | `liumou178/GoPanel` |
+| `GOPANEL_STATISTICS_GITHUB_REPO` | 统计页展示的 GitHub 仓库（owner/repo） | `liumou-site/GoPanel` |
 
-> 统计端启动时会建库迁移（`stat_installation` / `stat_app_install` / `stat_notice`），
-> 所以 `db.*` 配置对它同样生效。`docker-compose/` 目录提供了 MySQL、MariaDB、
+> 统计端启动时会建库迁移（`stat_installation` / `stat_app_install` / `stat_notice` /
+> `stat_repo_metric`），所以 `db.*` 配置对它同样生效。`docker-compose/` 目录提供了 MySQL、MariaDB、
 > PostgreSQL、SQLite、TiDB 与外部数据库六套现成编排。
 
 ### 启动验证与日志
@@ -141,9 +145,26 @@ curl -s http://127.0.0.1:12396/healthz                            # 探活（返
 | GET | `/api/statistics/apps` | 应用安装次数排行 |
 | GET | `/api/statistics/apps/counts?idents=a,b` | 批量查安装次数（商店排序用） |
 | GET | `/api/statistics/trend?days=30` | 最近 N 天新增安装趋势 |
+| GET | `/api/statistics/repos?days=30` | CNB / GitHub 仓库收藏与 Fork 当前值及最近 N 天趋势 |
 
 全部接口都不返回安装 ID、IP、最近上报时间等可识别单台实例的字段：
 公共页面只回答「有多少人在用、哪些应用最受欢迎」。
+
+## 社区数据（收藏与 Fork）
+
+统计页的「开源社区」区块展示 CNB 与 GitHub 仓库的收藏（Star）数与 Fork 数，
+以及最近 30 天趋势：
+
+- **采集**：统计端进程启动后立即采集一次，之后每小时刷新一次当天快照，
+  落在 `stat_repo_metric`（按 `platform + repo + date` 幂等 upsert）；
+  页面接口只读本地快照，不在请求路径上访问外部平台。
+- **趋势**：按日读取快照，缺失日期沿用上一个已知值；趋势历史随统计端运行自然累积。
+- **取数源**：CNB 走官方 SDK 仓库详情接口（公开仓库匿名可读，失败且配置
+  `GOPANEL_CNB_TOKEN` / `GOPANEL_UPGRADE_TOKEN` 时回退 OpenAPI）；
+  GitHub 走 REST API（匿名限流 60 次/小时，建议配置 `GOPANEL_GITHUB_TOKEN`
+  提升到 5000 次/小时）。
+- **仓库配置**：`[statistics]` 段的 `cnb_repo` / `github_repo`（或
+  `GOPANEL_STATISTICS_CNB_REPO` / `GOPANEL_STATISTICS_GITHUB_REPO`）可覆盖默认仓库。
 
 ## 商店排序
 

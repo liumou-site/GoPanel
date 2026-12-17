@@ -28,6 +28,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/server"
+	statsvc "cnb.cool/liumou178/GoPanel/internal/service/statistics"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -49,6 +50,11 @@ var spaAssets fs.FS
 // 生产路径恒为 server.Run —— 先绑定后 Serve，绑定失败会带原因写日志。
 var serveHTTP = func(engine *gin.Engine, addr string) error {
 	return server.Run(&server.Server{Engine: engine}, addr, nil)
+}
+
+// startRepoCollector 启动仓库收藏 / Fork 指标后台采集（单测替换为 no-op，避免访问外网）。
+var startRepoCollector = func(svc *statsvc.Service) func() {
+	return statsvc.NewRepoCollector(svc).Start()
 }
 
 // SetAssets 注入统计站前端产物（cmd/statistics 传 frontend/statistics.Assets()）。
@@ -140,9 +146,13 @@ func run(opts Options) int {
 	logger.Info(`以统计端形态启动（公共统计页 + /api/statistics/*）`,
 		zap.Int(`port`, cfg.Statistics.Port))
 
+	statsSvc := statsvc.NewWithRepos(cfg.Statistics.CNBRepo, cfg.Statistics.GitHubRepo)
+	stopCollector := startRepoCollector(statsSvc)
+	defer stopCollector()
 	engine := server.NewStatisticsSite(server.StatisticsSiteOptions{
 		Assets:    spaAssets,
 		AssetsDir: assetsDir,
+		Service:   statsSvc,
 	})
 	logServing(cfg.Statistics.Port)
 	if err := serveHTTP(engine, fmt.Sprintf(`:%d`, cfg.Statistics.Port)); err != nil {

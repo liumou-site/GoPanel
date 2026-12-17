@@ -187,7 +187,7 @@ func TestLXCContainerLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	logText := string(logBytes)
-	for _, want := range []string{`lxc-start -P`, `lxc-stop -P`, `lxc-copy -P`, `lxc-destroy -P`} {
+	for _, want := range []string{`lxc-start -P`, `lxc-stop -P`, `lxc-destroy -P`} {
 		if !strings.Contains(logText, want) {
 			t.Fatalf(`调用日志缺少 %q: %s`, want, logText)
 		}

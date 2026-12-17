@@ -6,6 +6,7 @@ import type {
   ArchRank,
   Overview,
   PagedRank,
+  RepoStats,
   TrendPoint,
   VersionRank,
 } from "@/types";
@@ -46,6 +47,15 @@ export function getAppsPaged(page = 1, pageSize = 10) {
 export function getTrend(days = 30) {
   return request<TrendPoint[]>({
     url: "/statistics/trend",
+    method: "GET",
+    params: { days },
+  });
+}
+
+/** CNB / GitHub 仓库收藏与 Fork 数量及趋势 */
+export function getRepoStats(days = 30) {
+  return request<RepoStats[]>({
+    url: "/statistics/repos",
     method: "GET",
     params: { days },
   });

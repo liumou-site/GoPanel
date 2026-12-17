@@ -67,6 +67,22 @@ type Notice struct {
 // TableName 表名
 func (Notice) TableName() string { return `stat_notice` }
 
+// RepoMetric 代码托管平台仓库的每日指标快照（收藏 / Fork 累计数）。
+// 一个 (platform, repo, date) 只有一行：后台采集每小时刷新当天快照，
+// 趋势按日取快照并在缺失日期沿用上一个已知值。
+type RepoMetric struct {
+	Id       uint   `gorm:"primaryKey;column:id" json:"id"`                                                                       // 主键ID
+	Platform string `gorm:"column:platform;size:32;uniqueIndex:idx_stat_repo_metric_key" json:"platform"`                         // 平台标识（cnb / github）
+	Repo     string `gorm:"column:repo;size:160;uniqueIndex:idx_stat_repo_metric_key" json:"repo"`                                // 仓库标识（owner/repo）
+	Date     string `gorm:"column:date;size:10;uniqueIndex:idx_stat_repo_metric_key;index:idx_stat_repo_metric_date" json:"date"` // 快照日期（YYYY-MM-DD，统计端本地时区）
+	Stars    int    `gorm:"column:stars;default:0" json:"stars"`                                                                  // 收藏（Star）累计数
+	Forks    int    `gorm:"column:forks;default:0" json:"forks"`                                                                  // Fork 累计数
+	Updated  uint   `gorm:"column:updated" json:"updated"`                                                                        // 最近一次采集时间（Unix 秒）
+}
+
+// TableName 表名
+func (RepoMetric) TableName() string { return `stat_repo_metric` }
+
 // NormalizeAppIdent 规范化应用标识（统计端与应用商店页共用的比较口径）。
 func NormalizeAppIdent(ident string) string {
 	return strings.ToLower(strings.TrimSpace(ident))

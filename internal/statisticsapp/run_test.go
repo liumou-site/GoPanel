@@ -12,6 +12,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	statsvc "cnb.cool/liumou178/GoPanel/internal/service/statistics"
 )
 
 // TestResolveConfigFile 覆盖统计端配置文件路径的三种来源：
@@ -89,9 +90,18 @@ func stubServe(t *testing.T, err error) {
 	t.Cleanup(func() { serveHTTP = original })
 }
 
+// stubCollector 替换仓库指标后台采集：单测不访问 CNB / GitHub 外网。
+func stubCollector(t *testing.T) {
+	t.Helper()
+	original := startRepoCollector
+	startRepoCollector = func(*statsvc.Service) func() { return func() {} }
+	t.Cleanup(func() { startRepoCollector = original })
+}
+
 // prepareStartupEnv 准备一次「能跑通」的启动环境（临时配置文件 + 临时 SQLite）。
 func prepareStartupEnv(t *testing.T) {
 	t.Helper()
+	stubCollector(t)
 	dir := t.TempDir()
 	conf := filepath.Join(dir, `config.toml`)
 	if err := os.WriteFile(conf, nil, 0o600); err != nil {

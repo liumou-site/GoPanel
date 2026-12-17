@@ -17765,6 +17765,34 @@ const docTemplate = `{
                 }
             }
         },
+        "/statistics/repos": {
+            "get": {
+                "description": "返回 CNB 与 GitHub 仓库的收藏（Star）/ Fork 当前数量及最近 N 天趋势（按日快照）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "仓库收藏与 Fork 趋势",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "天数（默认 30，上限 100）",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/statistics/trend": {
             "get": {
                 "description": "返回最近 N 天每天新增的安装实例数（缺失的日期补 0）",

@@ -8,7 +8,7 @@
 # 安装并注册 systemd 服务（开机自启）后自动启动
 # 默认 latest：自动解析仓库最新正式 tag（vX.Y.Z）；仓库尚无正式 tag 时
 # 会明确报错并提示改用 -v dev（开发版，master 每次 push 构建）
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash
 ```
 
 脚本自动完成：判断 CPU 架构 → 下载 Release 压缩包并 SHA256 校验 → 解压安装 →

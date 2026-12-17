@@ -75,6 +75,34 @@ type TrendPoint struct {
 	Installs int64 `json:"installs"`
 }
 
+// RepoMetricPoint 仓库收藏 / Fork 趋势的一个点（累计值）。
+type RepoMetricPoint struct {
+	// Date 日期（YYYY-MM-DD，统计端本地时区）
+	Date string `json:"date"`
+	// Stars 收藏（Star）累计数
+	Stars int `json:"stars"`
+	// Forks Fork 累计数
+	Forks int `json:"forks"`
+}
+
+// RepoStats 单个代码托管平台仓库的收藏 / Fork 当前值与趋势。
+type RepoStats struct {
+	// Platform 平台标识（cnb / github）
+	Platform string `json:"platform"`
+	// Repo 仓库标识（owner/repo）
+	Repo string `json:"repo"`
+	// RepoURL 仓库主页地址
+	RepoURL string `json:"repo_url"`
+	// Stars 最新收藏（Star）数
+	Stars int `json:"stars"`
+	// Forks 最新 Fork 数
+	Forks int `json:"forks"`
+	// UpdatedAt 最近一次成功采集时间（Unix 秒，0=尚未采集）
+	UpdatedAt int64 `json:"updated_at"`
+	// Trend 最近 N 天趋势（缺失日期沿用上一个已知值）
+	Trend []RepoMetricPoint `json:"trend"`
+}
+
 // ReportResult 上报结果（主程序据此判断统计端是否可用，无需展示给用户）。
 type ReportResult struct {
 	// Accepted 是否接收成功

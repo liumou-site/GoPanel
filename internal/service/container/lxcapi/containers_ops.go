@@ -187,12 +187,10 @@ func handleRename(w http.ResponseWriter, r *http.Request, name string) {
 		writeDockerError(w, http.StatusConflict, `容器名 `+newName+` 已被占用`)
 		return
 	}
-	if _, err := runLXCTimeout(`copy`, 60*time.Second, `-n`, name, `-N`, newName, `-R`); err != nil {
+	if err := renameLXCContainer(name, newName); err != nil {
 		writeDockerError(w, http.StatusInternalServerError, `重命名 LXC 容器失败: `+err.Error())
 		return
 	}
-	// 名称可变、面板数字 ID 不变；映射迁移失败不回滚重命名，下次列表会重新补齐。
-	_ = renameContainerID(name, newName)
 	w.WriteHeader(http.StatusNoContent)
 }
 

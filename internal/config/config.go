@@ -58,6 +58,10 @@ const (
 	DefaultStatisticsPort = 12396
 	// DefaultStatisticsURL 官方统计端地址（主程序默认上报目标，可经配置 / 环境变量改成自建端）
 	DefaultStatisticsURL = "https://statistics.gopanel.liumou.site"
+	// DefaultCNBRepo 统计端展示收藏 / Fork 的 CNB 仓库（owner/repo）
+	DefaultCNBRepo = "liumou178/GoPanel"
+	// DefaultGitHubRepo 统计端展示收藏 / Fork 的 GitHub 仓库（owner/repo）
+	DefaultGitHubRepo = "liumou-site/GoPanel"
 )
 
 // Config 全局配置（对应 config.toml 结构）
@@ -227,6 +231,12 @@ type Statistics struct {
 	// 自建统计端时改成自己的地址。留空视为不上报。
 	// 环境变量 GOPANEL_STATISTICS_REMOTE_URL 优先。
 	RemoteURL string `mapstructure:"remote_url"`
+	// CNBRepo 统计端展示收藏 / Fork 的 CNB 仓库（owner/repo，默认 liumou178/GoPanel）。
+	// 环境变量 GOPANEL_STATISTICS_CNB_REPO 优先。
+	CNBRepo string `mapstructure:"cnb_repo"`
+	// GitHubRepo 统计端展示收藏 / Fork 的 GitHub 仓库（owner/repo，默认 liumou-site/GoPanel）。
+	// 环境变量 GOPANEL_STATISTICS_GITHUB_REPO 优先。
+	GitHubRepo string `mapstructure:"github_repo"`
 }
 
 // ContainerEngine 容器引擎默认配置（config.toml [container_engine] 段）。

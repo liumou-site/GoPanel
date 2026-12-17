@@ -133,6 +133,12 @@ export function LXCCreateModal({
     }
   };
 
+  /** 关闭任务进度弹窗：清空 taskId 并同步通知父级关闭，避免只关入口弹窗后进度窗残留。 */
+  const closeProgress = () => {
+    setTaskId(null);
+    onClose();
+  };
+
   const submit = async () => {
     if (!image) return;
     const values = await form.validateFields();
@@ -181,7 +187,7 @@ export function LXCCreateModal({
       <TaskProgressModal
         taskId={taskId}
         title="创建 LXC 容器"
-        onClose={onClose}
+        onClose={closeProgress}
         onTerminal={(task) => {
           onDone();
           if (task.status === "success") {

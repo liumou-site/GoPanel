@@ -30,6 +30,8 @@ type StatisticsSiteOptions struct {
 	Assets fs.FS
 	// AssetsDir 磁盘产物目录（存在时优先读取，本地源码运行热更新用）
 	AssetsDir string
+	// Service 统计业务服务（nil 时用默认仓库配置创建；统计端启动时传入配置里的仓库）
+	Service *statsvc.Service
 }
 
 // NewStatisticsSite 创建统计端引擎（公共统计页 + 统计接口，无鉴权）。
@@ -46,7 +48,11 @@ func NewStatisticsSite(opts StatisticsSiteOptions) *gin.Engine {
 		warnNoStatisticsAssets()
 	}
 	// 统计接口：上报 + 只读聚合（统计端没有「登录」这回事）
-	statshandler.New(statsvc.New()).Register(e.Group(`/api/statistics`))
+	statsSvc := opts.Service
+	if statsSvc == nil {
+		statsSvc = statsvc.New()
+	}
+	statshandler.New(statsSvc).Register(e.Group(`/api/statistics`))
 	e.GET(`/healthz`, statsHealthz)
 	// 前端兜底：公共统计页（SPA 路由回退 index.html）
 	e.NoRoute(site.Handler())

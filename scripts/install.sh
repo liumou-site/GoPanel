@@ -4,42 +4,44 @@
 #
 #  功能：判断本机架构 → 下载对应 Release 压缩包 → SHA256 校验 →
 #        解压安装 → 生成默认配置（sqlite）→ 创建 /usr/bin/gopanel 命令软链
-#        → 调用主程序注册 systemd 服务（-install，可选）。
+#        → 调用主程序注册 systemd 服务（默认动作，无需传参）。
 #
 #  用法:
-#    # 在线安装并注册 systemd 服务（推荐：开机自启 + 自动拉起；
-#    #  默认解析仓库最新正式 tag，仓库尚无 v* tag 时须显式 -v 指定）
-#    curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+#    # 在线安装并注册 systemd 服务（推荐：开机自启 + 自动拉起；安装是默认动作，
+#    # 无需 -install；默认解析仓库最新正式 tag，仓库尚无 v* tag 时须显式 -v 指定）
+#    curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash
 #
 #    # 指定开发版安装（master 每次 push 构建并覆盖发布到 dev）
-#    curl -fsSL ... | bash -s -- -install -v dev
+#    curl -fsSL ... | bash -s -- -v dev
 #
 #    # 指定正式版本安装
-#    curl -fsSL ... | bash -s -- -install -v v5.4.0
+#    curl -fsSL ... | bash -s -- -v v5.4.0
 #
 #    # 仅下载安装、不注册服务、不启动
 #    curl -fsSL ... | bash -s -- --no-start
 #
 #    # 安装到自定义目录
-#    curl -fsSL ... | bash -s -- -install -d /data/gopanel
+#    curl -fsSL ... | bash -s -- -d /data/gopanel
 #
 #    # 指定面板监听端口（写入配置；默认 12395）
-#    curl -fsSL ... | bash -s -- -install -p 8080
+#    curl -fsSL ... | bash -s -- -p 8080
 #
 #    # 本地运行
-#    bash scripts/install.sh -install          # 安装并注册服务
-#    bash scripts/install.sh -uninstall        # 卸载（停服务 + 删 unit；交互终端
+#    bash scripts/install.sh                 # 安装并注册服务（默认动作）
+#    bash scripts/install.sh -uninstall      # 卸载（停服务 + 删 unit；交互终端
 #                                               #  会询问是否完全清理，见 --purge）
-#    bash scripts/install.sh -service status   # 查看服务状态
-#    bash scripts/install.sh -service restart  # 重启服务
-#    bash scripts/install.sh --check           # 检查已安装状态
-#    bash scripts/install.sh --dry-run         # 只打印将执行的命令
-#    bash scripts/install.sh -upgrade          # 检查更新并下载升级包（由安装目录里的主程序执行）
-#    bash scripts/install.sh -upgrade=check    # 只检查、不下载
-#    bash scripts/install.sh -upgrade=cancel   # 取消待生效的升级包
+#    bash scripts/install.sh -service status # 查看服务状态
+#    bash scripts/install.sh -service restart # 重启服务
+#    bash scripts/install.sh --check         # 检查已安装状态
+#    bash scripts/install.sh --dry-run       # 只打印将执行的命令
+#    bash scripts/install.sh -upgrade        # 检查更新并下载升级包（由安装目录里的主程序执行）
+#    bash scripts/install.sh -upgrade=check  # 只检查、不下载
+#    bash scripts/install.sh -upgrade=cancel # 取消待生效的升级包
 #
 #  参数:
-#    -install            下载安装后调用主程序注册 systemd 服务（开机自启）并启动
+#    （默认动作）        不传任何动作参数即下载安装并注册 systemd 服务（开机自启）
+#                        并启动——安装是脚本的本职，无需显式 -install；
+#                        -install 仍兼容接受，等价于默认
 #    -uninstall          卸载：停服务 + 删 unit + 删软链；交互终端会询问是否
 #                        完全清理（面板自身文件全删，应用商店安装的应用不动）
 #    -service <action>   调用主程序执行服务操作：status / start / stop / restart
@@ -150,18 +152,19 @@ usage() {
 	if [ -r "$0" ]; then
 		sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
 	else
-		echo "GoPanel 安装脚本：bash scripts/install.sh -install | -uninstall | -service <status|start|stop|restart> | -upgrade[=check|cancel] | --check | -h"
+		echo "GoPanel 安装脚本（默认即安装，无需 -install）：bash scripts/install.sh [安装参数] | -uninstall | -service <status|start|stop|restart> | -upgrade[=check|cancel] | --check | -h"
 	fi
 	exit 0
 }
 
 # ---------- 1. 解析参数 ----------
-# 服务相关参数由脚本转发给主程序（主程序内置 glsm 完成服务管理）；
-# 其余参数原样透传给主程序（-c=... / -se 等）
+# 安装是默认动作：不传任何动作参数即下载安装并注册服务（无需 -install，
+# -install 仍兼容接受）。服务相关参数由脚本转发给主程序（主程序内置 glsm
+# 完成服务管理）；其余参数原样透传给主程序（-c=... / -se 等）
 while [ $# -gt 0 ]; do
 	case "$1" in
 		-h|--help) usage ;;
-		-install) DO_INSTALL=1; shift ;;
+		-install) DO_INSTALL=1; shift ;; # 兼容旧传参：等价于默认安装，可省略
 		-uninstall) DO_UNINSTALL=1; shift ;;
 		--purge) DO_PURGE=1; shift ;;
 		--keep) DO_KEEP=1; shift ;;
@@ -186,6 +189,13 @@ while [ $# -gt 0 ]; do
 		*) APP_ARGS+=("$1"); shift ;;
 	esac
 done
+
+# 默认动作 = 安装：未显式给出其他动作、未透传主程序参数、未要求跳过启动时，
+# 直接走「下载安装 + 注册服务」，用户不必再传 -install。
+# --no-start（仅下载安装）与透传参数（如 -upgrade / -se 交主程序执行）时保持不注册。
+if [ "$DO_INSTALL" = "0" ] && [ "$NO_START" = "0" ] && [ ${#APP_ARGS[@]} -eq 0 ]; then
+	DO_INSTALL=1
+fi
 
 # 已安装二进制路径（-uninstall / -service 在下载前就要用它）
 TARGET="${INSTALL_DIR}/GoPanel"
@@ -418,7 +428,7 @@ site_url() {
 # 回环地址单列一条（SSH 端口转发 / 本机反代场景用）。
 #
 # 与主程序 -install 的输出同源、同一份逻辑（internal/netaddr）：
-# 脚本侧只在 print_summary 里为「未注册服务的前台运行 / --no-start」形态补齐。
+# 脚本侧只在 print_summary 里为「--no-start / 未注册服务」形态补齐。
 print_access_urls() {
 	local port site ip ips
 	port="$(panel_port)"
@@ -731,7 +741,7 @@ else
 	fi
 fi
 
-# ---------- 6. 注册 systemd 服务（-install，由主程序内置 glsm 完成） ----------
+# ---------- 6. 注册 systemd 服务（默认动作，由主程序内置 glsm 完成） ----------
 # 服务注册 / 启动 / 卸载 / 启停全部由主程序 -install / -uninstall / -service
 # 承担（基于 cnb.cool/liuyi178/library/glsm，unit 名 gopanel.service，
 # WorkingDirectory=安装目录）；root 与 systemd 环境校验由主程序完成，
@@ -756,9 +766,9 @@ if [ "$DO_INSTALL" = "1" ]; then
 	exit 0
 fi
 
-# ---------- 7. 无 -install：前台运行（或 --no-start 仅安装） ----------
+# ---------- 7. --no-start 仅安装，或透传参数交主程序执行 ----------
 if [ "$NO_START" = "1" ] && [ ${#APP_ARGS[@]} -eq 0 ]; then
-	info "已跳过启动（--no-start）；如需注册为系统服务请加 -install"
+	info "已跳过启动（--no-start）；如需注册为系统服务请去掉 --no-start 重跑（或加 -install）"
 	make_link
 	print_summary
 	exit 0
@@ -769,11 +779,5 @@ make_link
 # 工作目录切到安装目录：缺省配置源为 /etc/gopanel/config.toml（存在才读取），
 # 生成的配置里 sqlite 已是绝对路径；运行期数据（data/）均落在安装目录内
 cd "$INSTALL_DIR"
-if [ ${#APP_ARGS[@]} -eq 0 ]; then
-	print_summary
-	info "前台启动：cd ${INSTALL_DIR} && ./GoPanel"
-	exec "./GoPanel" ${PORT_ARG[@]+"${PORT_ARG[@]}"}
-fi
-
 info "执行：cd ${INSTALL_DIR} && ./GoPanel ${APP_ARGS[*]}"
 exec "./GoPanel" "${APP_ARGS[@]}"

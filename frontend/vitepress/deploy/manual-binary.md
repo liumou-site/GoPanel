@@ -86,7 +86,7 @@ sudo ./GoPanel -service restart      # 重启服务
 sudo ./GoPanel -uninstall            # 卸载服务（不删程序与数据）
 ```
 
-一键脚本 `scripts/install.sh -install` 下载安装后即调用主程序完成注册
+一键脚本 `scripts/install.sh` 下载安装后即调用主程序完成注册
 （示例见 [一键脚本安装（二进制）](/deploy/binary)）；也可自行编写 unit，
 示例见 [手动编写 systemd 服务](/deploy/binary#手动编写-systemd-服务)。
 

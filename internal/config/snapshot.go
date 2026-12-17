@@ -24,8 +24,9 @@ var EnvKeys = []string{
 	"GOPANEL_DB_USER", "GOPANEL_DB_PASSWORD", EnvDBDatabase,
 	"GOPANEL_DB_PREFIX", "GOPANEL_DB_DEBUG",
 	"GOPANEL_LOG_LEVEL", "GOPANEL_LOG_FILE_LEVEL", "GOPANEL_LOG_OUTPUT", "GOPANEL_LOG_DIR",
-	// 安装统计：统计端端口 / 数据共享 / 上报地址
+	// 安装统计：统计端端口 / 数据共享 / 上报地址 / 展示仓库
 	EnvStatisticsPort, EnvStatisticsShare, EnvStatisticsRemoteURL,
+	EnvStatisticsCNBRepo, EnvStatisticsGitHubRepo,
 	// 容器引擎默认端点（KV 未设置时生效）
 	"GOPANEL_CONTAINER_ENGINE_TYPE", "GOPANEL_CONTAINER_ENGINE_ENDPOINT",
 	// 二进制应用 GitHub 加速（KV 未设置时生效）
