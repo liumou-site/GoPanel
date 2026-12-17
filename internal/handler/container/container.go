@@ -24,6 +24,13 @@
 //	POST /manager/container/registry_check   镜像仓库连接检测
 //	GET  /manager/container/registry_check_settings 镜像仓库凭据定时检测设置
 //	PUT  /manager/container/registry_check_settings 保存镜像仓库凭据定时检测设置
+//	GET  /manager/container/builders           构建器列表（Docker Buildx）
+//	POST /manager/container/builder_create    创建构建器
+//	POST /manager/container/builder_use       设置当前构建器
+//	POST /manager/container/builder_bootstrap 启动构建器
+//	POST /manager/container/builder_stop      停止构建器
+//	POST /manager/container/builder_remove    删除构建器
+//	POST /manager/container/builder_prune     清理构建器缓存
 //	GET  /manager/container/image_update_check 镜像更新检测（本地与远端摘要对比）
 //	POST /manager/container/image_update     拉取镜像更新（后台任务）
 //	POST /manager/container/image_pull       手动拉取镜像（按引用，经镜像站加速）
@@ -79,6 +86,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.PUT(`kiri_config`, h.KiriConfigSave)
 	h.registerContainerRoutes(g)
 	h.registerImageRoutes(g)
+	h.registerBuilderRoutes(g)
 	h.registerLXCRoutes(g)
 	h.registerInfraRoutes(g)
 	h.registerComposeRoutes(g)
@@ -141,6 +149,17 @@ func (h *Handler) registerImageRoutes(g *gin.RouterGroup) {
 	g.GET(`image_clean`, h.ImageClean)
 	g.POST(`image_clean`, h.ImageCleanSubmit)
 	g.POST(`build_cache_prune`, h.BuildCachePrune)
+}
+
+// registerBuilderRoutes Docker Buildx 构建器域：列表 / 创建 / 切换 / 启停 / 清理缓存 / 删除。
+func (h *Handler) registerBuilderRoutes(g *gin.RouterGroup) {
+	g.GET(`builders`, h.Builders)
+	g.POST(`builder_create`, h.BuilderCreate)
+	g.POST(`builder_use`, h.BuilderUse)
+	g.POST(`builder_bootstrap`, h.BuilderBootstrap)
+	g.POST(`builder_stop`, h.BuilderStop)
+	g.POST(`builder_remove`, h.BuilderRemove)
+	g.POST(`builder_prune`, h.BuilderPrune)
 }
 
 // registerInfraRoutes 网络与卷域：网络 / 卷管理、清理候选与批量清理。

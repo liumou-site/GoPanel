@@ -108,4 +108,6 @@ export interface DockerRuntimeState extends ContainerEngineProbe {
   container_export?: boolean;
   /** 是否支持按 Docker 语义清理非运行容器（LXC 为 false） */
   container_clean?: boolean;
+  /** 是否支持 Docker Buildx 构建器管理（仅 Docker 引擎为 true） */
+  builder_management?: boolean;
 }

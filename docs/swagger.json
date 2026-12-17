@@ -7706,6 +7706,272 @@
                 }
             }
         },
+        "/manager/container/builder_bootstrap": {
+            "post": {
+                "description": "通过 docker buildx inspect --bootstrap 启动指定构建器节点",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "启动构建器",
+                "parameters": [
+                    {
+                        "description": "构建器名称",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.builderNameRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法或启动失败（message 透传实际原因）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/builder_create": {
+            "post": {
+                "description": "创建 Docker Buildx 构建器实例，可指定驱动、端点、节点、平台、驱动选项、BuildKit 参数，并选择是否设为当前构建器或创建后启动",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "创建构建器",
+                "parameters": [
+                    {
+                        "description": "构建器配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.BuilderCreateInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.name 为构建器名称）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法或构建器命令失败（message 透传实际原因）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/builder_prune": {
+            "post": {
+                "description": "清理指定构建器实例的 BuildKit 构建缓存，返回 CLI 原始输出",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "清理构建器缓存",
+                "parameters": [
+                    {
+                        "description": "构建器名称",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.builderNameRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.output 为清理输出）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法或清理失败（message 透传实际原因）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/builder_remove": {
+            "post": {
+                "description": "删除指定构建器实例（force 确认由前端二次确认承担）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "删除构建器",
+                "parameters": [
+                    {
+                        "description": "构建器名称",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.builderNameRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法或删除失败（message 透传实际原因）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/builder_stop": {
+            "post": {
+                "description": "停止指定构建器实例",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "停止构建器",
+                "parameters": [
+                    {
+                        "description": "构建器名称",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.builderNameRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法或停止失败（message 透传实际原因）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/builder_use": {
+            "post": {
+                "description": "将指定构建器设为 Docker Buildx 当前默认构建器",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "设置当前构建器",
+                "parameters": [
+                    {
+                        "description": "构建器名称",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.builderNameRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法或切换失败（message 透传实际原因）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/builders": {
+            "get": {
+                "description": "返回 Docker Buildx 构建器实例、当前选中标记、节点状态与平台信息",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "构建器列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "当前引擎不支持或构建器命令失败（message 透传实际原因）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/container/compose": {
             "get": {
                 "description": "返回所有 Compose 编排项目（按 com.docker.compose.project label 分组），\n聚合本机全部可连引擎；engine 非空时按引擎类型（docker/kiri/podman/nerdctl）过滤",
@@ -22548,6 +22814,44 @@
                 }
             }
         },
+        "container.BuilderCreateInput": {
+            "type": "object",
+            "properties": {
+                "bootstrap": {
+                    "type": "boolean"
+                },
+                "buildkitd_flags": {
+                    "type": "string"
+                },
+                "driver": {
+                    "type": "string"
+                },
+                "driver_opts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "endpoint": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "node": {
+                    "type": "string"
+                },
+                "platforms": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "use": {
+                    "type": "boolean"
+                }
+            }
+        },
         "container.CleanRequest": {
             "type": "object",
             "properties": {
@@ -23674,6 +23978,14 @@
                     "items": {
                         "$ref": "#/definitions/container.ContainerCreateKV"
                     }
+                }
+            }
+        },
+        "container.builderNameRequest": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
                 }
             }
         },

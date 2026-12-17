@@ -45,6 +45,8 @@ type runtimeState struct {
 	ContainerExport bool `json:"container_export"`
 	// ContainerClean 是否支持按 Docker 语义清理非运行容器。LXC 没有 prune 接口。
 	ContainerClean bool `json:"container_clean"`
+	// BuilderManagement 是否支持 Docker Buildx 构建器管理（仅 Docker 引擎）。
+	BuilderManagement bool `json:"builder_management"`
 }
 
 // Runtime 查询当前引擎与连通状态（显式调用，读路径不额外探测）。
@@ -80,6 +82,7 @@ func (h *Handler) Runtime(c *gin.Context) {
 		LXCContainerCreate: strings.EqualFold(probe.Kind, settingsdata.KindLXC),
 		ContainerExport:    !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
 		ContainerClean:     !strings.EqualFold(probe.Kind, settingsdata.KindLXC),
+		BuilderManagement:  strings.EqualFold(probe.Kind, settingsdata.KindDocker),
 	}
 	if strings.Compare(state.Endpoint, ``) == 0 {
 		state.Endpoint = cfg.Endpoint

@@ -1,4 +1,4 @@
-/** 容器管理页：概览 / 容器 / 编排 / 镜像 / 镜像仓库 / 镜像加速 / 网络 / 卷 / 引擎 / 配置 */
+/** 容器管理页：概览 / 容器 / 编排 / 构建器 / 镜像 / 镜像仓库 / 镜像加速 / 网络 / 卷 / 引擎 / 配置 */
 import { Space, Tag, Tabs, Tooltip } from "antd";
 import { useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
@@ -6,6 +6,7 @@ import PageTitle from "@/components/PageTitle";
 import ContainerEngineNotice from "./ContainerEngineNotice";
 import OverviewTab from "./OverviewTab";
 import ComposeTab from "./ComposeTab";
+import BuildersTab from "./BuildersTab";
 import ConfigTab from "./ConfigTab";
 import ContainersTab from "./ContainersTab";
 import ImagesTab from "./ImagesTab";
@@ -28,6 +29,7 @@ const TAB_KEYS = [
   "overview",
   "containers",
   "compose",
+  "builders",
   "images",
   "lxc-images",
   "bind-groups",
@@ -61,6 +63,7 @@ export default function ManagerDocker() {
   const canCreateLXC = runtime ? runtime.lxc_container_create === true : false;
   const canExport = runtime ? runtime.container_export !== false : true;
   const canClean = runtime ? runtime.container_clean !== false : true;
+  const builderEnabled = runtime ? runtime.builder_management !== false : true;
   // Docker 专属能力以服务端判定为准：Podman 之前被误当成 Docker 显示了
   // daemon.json / 安全重启入口，点进去才被后端拒绝。
   const dockerOnly = runtime ? runtime.docker_only_capabilities === true : true;
@@ -107,6 +110,7 @@ export default function ManagerDocker() {
     if (!lxc && requested === "lxc-images") return "overview";
     if (!lxc && requested === "bind-groups") return "overview";
     if (!composeEnabled && requested === "compose") return "overview";
+    if (!builderEnabled && requested === "builders") return "overview";
     if (lxc && ["registry", "mirror"].includes(requested)) return "overview";
     if (!imageEnabled && ["images", "registry", "mirror"].includes(requested)) {
       return lxc && requested === "images" ? "lxc-images" : "overview";
@@ -189,6 +193,15 @@ export default function ManagerDocker() {
           },
           ...(composeEnabled
             ? [{ key: "compose", label: "编排", children: <ComposeTab /> }]
+            : []),
+          ...(builderEnabled
+            ? [
+                {
+                  key: "builders",
+                  label: "构建器",
+                  children: <BuildersTab key={`builders-${engineRevision}`} />,
+                },
+              ]
             : []),
           ...(imageEnabled
             ? [

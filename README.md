@@ -177,6 +177,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 | **Web 服务** | nginx / Caddy 站点、反向代理与负载均衡、SSL 证书（私有 CA / ACME / 云厂商）、DNS 解析 |
 | **数据库** | MySQL / MariaDB / PostgreSQL / Redis / Valkey / MongoDB 纳管、备份恢复、网页终端 |
 | **服务器运维** | 资源监控、端口与防火墙、路由管理、服务管理、计划任务、文件管理 |
+| **容器管理** | Docker / Kiri / Podman / nerdctl / LXC 多引擎适配、容器与 Compose 编排、镜像 / 网络 / 卷管理、Docker Buildx 构建器管理（列表 / 新建 / 切换 / 启停 / 清理缓存 / 删除） |
 | **安全与访问** | SSH 管理、堡垒机、Web 终端、IP 白名单、安全入口、登录失败锁定 |
 | **系统能力** | 任务中心、API Key、全量备份迁移、在线升级、站内通知 |
 
