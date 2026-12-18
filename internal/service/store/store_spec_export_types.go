@@ -141,13 +141,15 @@ type exportHealthCheck struct {
 
 // exportNetwork networks 段输出结构
 type exportNetwork struct {
-	Name     string `toml:"name"`
-	Driver   string `toml:"driver,omitempty"`
-	Subnet   string `toml:"subnet,omitempty"`
-	Gateway  string `toml:"gateway,omitempty"`
-	External bool   `toml:"external,omitempty"`
-	Service  string `toml:"service,omitempty"`
-	StaticIP string `toml:"static_ip,omitempty"`
+	Name      string   `toml:"name"`
+	Driver    string   `toml:"driver,omitempty"`
+	Subnet    string   `toml:"subnet,omitempty"`
+	Gateway   string   `toml:"gateway,omitempty"`
+	External  bool     `toml:"external,omitempty"`
+	Service   string   `toml:"service,omitempty"`
+	StaticIP  string   `toml:"static_ip,omitempty"`
+	AttachAll bool     `toml:"attach_all,omitempty"`
+	Aliases   []string `toml:"aliases,omitempty"`
 }
 
 // exportChannel channels 段输出结构

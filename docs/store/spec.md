@@ -822,13 +822,15 @@ start_period = 60                  # 启动宽限期秒（缺省 0）
 
 ```toml
 [[networks]]
-name      = "app-net"          # 网络名（compose networks 键，必填）
-driver    = "bridge"           # 驱动：bridge（缺省）/ overlay
-subnet    = "172.20.0.0/16"    # IPAM 子网（IPv4 CIDR，固定 IP 时必须声明）
-gateway   = "172.20.0.1"       # 网关（可空，缺省取子网首个可用地址）
-service   = "backend"          # 分配固定 IP 的服务名（compose services 键，可空）
-static_ip = "172.20.0.9"       # 该服务的固定 IPv4（须落在 subnet 内，可空）
-external  = false              # 是否外部已存在网络（true 时不创建、不改配置）
+name       = "app-net"         # 网络名（compose networks 键，必填）
+driver     = "bridge"          # 驱动：bridge（缺省）/ overlay
+subnet     = "172.20.0.0/16"   # IPAM 子网（IPv4 CIDR，固定 IP 时必须声明）
+gateway    = "172.20.0.1"      # 网关（可空，缺省取子网首个可用地址）
+external   = false             # 是否外部已存在网络（true 时不创建、不改配置）
+attach_all = false             # 是否把该网络接入编排里的全部服务（跳过 network_mode 服务）
+service    = "backend"         # 接入网络/分配固定 IP 的服务名（compose services 键，可空）
+static_ip  = "172.20.0.9"      # 该服务的固定 IPv4（须落在 subnet 内，可空）
+aliases    = ["api"]           # 该服务在此网络上的别名（可空，容器名/DNS 别名互通）
 ```
 
 声明的作用：
@@ -836,20 +838,49 @@ external  = false              # 是否外部已存在网络（true 时不创建
 - **安装时注入顶层 `networks:`**：面板把声明写入编排文件的顶层 networks 段
   （`driver`、`ipam.config.subnet` / `gateway`）；`external = true` 只写
   `external` 与 `name`，要求网络已存在（面板不创建该网络）；
-- **固定 IP 落到服务**：声明了 `service` 的服务会在其 `networks` 段接入该网络，
-  并以长语法 `{ <网络>: { ipv4_address: <地址> } }` 承载固定地址。服务原本用
-  短语法列出网络时，整个列表会升级为长语法（compose 不允许同一服务混用两种
-  写法），原有别名与配置一并保留；
+- **同一网络可挂多个服务（各自固定 IP）**：同名 `[[networks]]` 允许多条，
+  网络级配置（`driver` / `subnet` / `gateway` / `external`）以首条为准、后续
+  条目省略的字段自动继承，显式冲突直接报错；顶层网络声明只写一次，每条按
+  `service` 把对应服务接入网络并写入各自的 `static_ip` / `aliases`：
+
+  ```toml
+  [[networks]]
+  name      = "netconverge-net"
+  subnet    = "10.202.0.0/24"
+  attach_all = true             # 所有服务（含未单独列出的）都接入该网络
+  service   = "backend"
+  static_ip = "10.202.0.10"
+  aliases   = ["api"]
+
+  [[networks]]
+  name      = "netconverge-net" # 同名：只写挂载信息，网络配置继承上一条
+  service   = "frontend"
+  static_ip = "10.202.0.11"
+  aliases   = ["web"]
+  ```
+
+- **服务接入与固定 IP / 别名**：声明了 `service` 的服务会在其 `networks` 段
+  以长语法 `{ <网络>: { ipv4_address, aliases } }` 接入；`static_ip` 写入
+  `ipv4_address`，`aliases` 合并进服务的网络别名（保留模板已有别名）。服务
+  原本用短语法列出网络时整个列表升级为长语法（compose 不允许混用两种写法）；
+  `attach_all = true` 时该网络接入全部非 `network_mode` 服务，服务之间可直接
+  使用 compose 服务名（容器名）通过内置 DNS 通信，无需固定 IP；
 - **模板优先**：编排文件里已声明同名网络时，描述文件的同名声明被忽略并告警，
   避免覆盖作者手写的完整网络配置；
+
+> 建议应用间的服务发现优先使用 compose 服务名（如 `http://backend:12339`）
+> 或 `aliases` 声明稳定别名，固定 IP 仅用于确实需要确定性地址的场景（如
+> IPAM 初始化、按地址放行的防火墙）。
 
 声明字段支持 `${VAR}` 安装参数；运行时网络由 `docker compose` 按声明创建。
 `official = true` 是**面板补写标记**，应用描述里手写它没有意义（会被规范化与
 校验丢弃重写）。
 校验在解析阶段完成，以下情形直接报错（不等到安装才失败）：非法网络名被丢弃、
 子网不是合法 IPv4 CIDR、网关不在子网内、声明了固定 IP 却缺 `service` 或
-`subnet`、固定 IP 不在子网内。`external = true` 与 `subnet` 同时声明时以
-`external` 为准（不写 ipam）。
+`subnet`、固定 IP 不在子网内、同一网络对同一服务重复声明、同一网络两个服务
+占用同一固定 IP、同名网络的网络级配置冲突、声明 `aliases` 缺 `service` 或
+别名非法。`external = true` 与 `subnet` 同时声明时以 `external` 为准
+（不写 ipam）。
 
 > 面板的「容器 → 网络与命令」也能在**手动创建容器**时选择自定义网络并填写
 > 固定 IP，与这里的声明走同一套校验口径（网络存在、驱动为 bridge / overlay、

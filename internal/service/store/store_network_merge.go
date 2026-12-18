@@ -26,28 +26,72 @@ func storeNetworkListToMap(list []any) map[string]any {
 	return out
 }
 
-// mergeStoreNetworkMap 处理映射形态：命中则补 ipv4_address，未命中则新增键。
-func mergeStoreNetworkMap(holder map[string]any, name, staticIP string) map[string]any {
-	if strings.Compare(staticIP, ``) == 0 {
-		if _, exists := holder[name]; !exists {
+// mergeStoreNetworkMap 处理映射形态：命中则补 ipv4_address / aliases，
+// 未命中则新增键；只接入网络（无地址无别名）时保证键存在且值为 null。
+func mergeStoreNetworkMap(holder map[string]any, name, staticIP string, aliases []string) map[string]any {
+	opts, ok := holder[name].(map[string]any)
+	if !ok {
+		if _, exists := holder[name]; !exists && strings.Compare(staticIP, ``) == 0 && len(aliases) == 0 {
 			holder[name] = nil
+			return holder
 		}
-		return holder
+		opts = map[string]any{}
 	}
-	if opts, ok := holder[name].(map[string]any); ok {
+	if strings.Compare(staticIP, ``) != 0 {
 		opts[`ipv4_address`] = staticIP
-		return holder
 	}
-	holder[name] = map[string]any{`ipv4_address`: staticIP}
+	if len(aliases) > 0 {
+		opts[`aliases`] = mergeStoreNetworkAliasList(opts[`aliases`], aliases)
+	}
+	if len(opts) == 0 {
+		holder[name] = nil
+	} else {
+		holder[name] = opts
+	}
 	return holder
 }
 
-// buildStoreNetworkEntry 生成长语法条目 { <网络>: { ipv4_address: <地址> } }。
-func buildStoreNetworkEntry(name, staticIP string) any {
-	if strings.Compare(staticIP, ``) == 0 {
+// mergeStoreNetworkAliasList 保留编排里已有别名并追加声明别名（去重）。
+func mergeStoreNetworkAliasList(existing any, aliases []string) []any {
+	out := make([]any, 0, len(aliases)+2)
+	seen := map[string]struct{}{}
+	add := func(v string) {
+		v = strings.TrimSpace(v)
+		if strings.Compare(v, ``) == 0 {
+			return
+		}
+		if _, dup := seen[v]; dup {
+			return
+		}
+		seen[v] = struct{}{}
+		out = append(out, v)
+	}
+	if list, ok := existing.([]any); ok {
+		for _, item := range list {
+			if text, ok := item.(string); ok {
+				add(text)
+			}
+		}
+	}
+	for _, alias := range aliases {
+		add(alias)
+	}
+	return out
+}
+
+// buildStoreNetworkEntry 生成长语法条目 { <网络>: { ipv4_address, aliases } }。
+func buildStoreNetworkEntry(name, staticIP string, aliases []string) any {
+	if strings.Compare(staticIP, ``) == 0 && len(aliases) == 0 {
 		return map[string]any{name: nil}
 	}
-	return map[string]any{name: map[string]any{`ipv4_address`: staticIP}}
+	opts := map[string]any{}
+	if strings.Compare(staticIP, ``) != 0 {
+		opts[`ipv4_address`] = staticIP
+	}
+	if len(aliases) > 0 {
+		opts[`aliases`] = mergeStoreNetworkAliasList(nil, aliases)
+	}
+	return map[string]any{name: opts}
 }
 
 // storeNetworkServiceNames 汇总声明中需要接入网络的服务名（去重排序，
@@ -75,8 +119,13 @@ func storeNetworkSummary(nets []StoreNetwork) string {
 		if strings.Compare(n.Subnet, ``) != 0 {
 			text += `(` + n.Subnet + `)`
 		}
+		if n.AttachAll {
+			text += ` → 全部服务`
+		}
 		if strings.Compare(n.Service, ``) != 0 && strings.Compare(n.StaticIP, ``) != 0 {
 			text += ` → ` + n.Service + `=` + n.StaticIP
+		} else if strings.Compare(n.Service, ``) != 0 && len(n.Aliases) > 0 {
+			text += ` → ` + n.Service + `(alias:` + strings.Join(n.Aliases, `,`) + `)`
 		}
 		parts = append(parts, text)
 	}

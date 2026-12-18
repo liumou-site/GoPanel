@@ -194,13 +194,15 @@ type portRaw struct {
 // 声明网络名 / 驱动 / 子网 / 网关，可选声明某服务的固定 IP；面板安装时把
 // 声明注入编排文件顶层 networks:，并把固定 IP 写入对应服务的 networks 段。
 type networkRaw struct {
-	Name     string `toml:"name"`      // 网络名（compose networks 键，必填）
-	Driver   string `toml:"driver"`    // 驱动（bridge / overlay，缺省 bridge）
-	Subnet   string `toml:"subnet"`    // IPAM 子网（CIDR，如 172.20.0.0/16）
-	Gateway  string `toml:"gateway"`   // 网关地址（可空）
-	External bool   `toml:"external"`  // 是否外部已存在网络（true 时不创建、不改配置）
-	Service  string `toml:"service"`   // 分配固定 IP 的服务名（可空）
-	StaticIP string `toml:"static_ip"` // 该服务的固定 IPv4（须落在 subnet 内，可空）
+	Name      string   `toml:"name"`       // 网络名（compose networks 键，必填）
+	Driver    string   `toml:"driver"`     // 驱动（bridge / overlay，缺省 bridge）
+	Subnet    string   `toml:"subnet"`     // IPAM 子网（CIDR，如 172.20.0.0/16）
+	Gateway   string   `toml:"gateway"`    // 网关地址（可空）
+	External  bool     `toml:"external"`   // 是否外部已存在网络（true 时不创建、不改配置）
+	Service   string   `toml:"service"`    // 分配固定 IP 的服务名（可空）
+	StaticIP  string   `toml:"static_ip"`  // 该服务的固定 IPv4（须落在 subnet 内，可空）
+	AttachAll bool     `toml:"attach_all"` // 是否把该网络接入全部服务（跳过 network_mode 服务）
+	Aliases   []string `toml:"aliases"`    // 该服务在此网络上的别名（容器名 DNS 互通）
 	// Official 由面板在同步官方商店时写入（应用描述里手写无意义，会被规范化
 	// 与校验丢弃重写）：标记该条声明是面板补写的，便于升级规范时替换。
 	Official bool `toml:"official"`

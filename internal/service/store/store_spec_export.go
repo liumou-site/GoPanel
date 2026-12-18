@@ -95,11 +95,20 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 	for _, hc := range s.HealthChecks {
 		out.HealthChecks = append(out.HealthChecks, exportHealthCheck(hc))
 	}
+	seenNetwork := make(map[string]struct{}, len(s.Networks))
 	for _, n := range s.Networks {
-		out.Networks = append(out.Networks, exportNetwork{
-			Name: n.Name, Driver: n.Driver, Subnet: n.Subnet, Gateway: n.Gateway,
-			External: n.External, Service: n.Service, StaticIP: n.StaticIP,
-		})
+		item := exportNetwork{
+			Name: n.Name, Service: n.Service, StaticIP: n.StaticIP,
+			AttachAll: n.AttachAll, Aliases: n.Aliases,
+		}
+		// 同一网络的网络级配置只在首条输出，后续条目仅补充服务挂载，
+		// 解析时省略的网络级字段自动继承首条，避免重复冗长配置。
+		if _, dup := seenNetwork[n.Name]; !dup {
+			seenNetwork[n.Name] = struct{}{}
+			item.Driver, item.Subnet, item.Gateway = n.Driver, n.Subnet, n.Gateway
+			item.External = n.External
+		}
+		out.Networks = append(out.Networks, item)
 	}
 	for _, ch := range s.Channels {
 		out.Channels = append(out.Channels, exportChannel(ch))

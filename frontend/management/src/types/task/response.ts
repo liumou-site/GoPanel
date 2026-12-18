@@ -1,5 +1,7 @@
 /** 任务中心类型（对应后端 /tasks 路由与 internal/model/task） */
 
+import type { ListResult } from "@/types/common";
+
 export type TaskStatus = "running" | "success" | "failed" | "canceled";
 
 /** 任务条目 */
@@ -46,7 +48,4 @@ export interface TaskItem {
   artifact_expires_at?: number;
 }
 
-export interface TaskListResult {
-  list: TaskItem[];
-  total: number;
-}
+export type TaskListResult = ListResult<TaskItem>;

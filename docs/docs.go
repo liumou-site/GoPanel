@@ -27105,6 +27105,17 @@ const docTemplate = `{
         "service.StoreNetwork": {
             "type": "object",
             "properties": {
+                "aliases": {
+                    "description": "该服务在此网络上的别名（容器名 DNS 互通）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "attach_all": {
+                    "description": "是否把该网络接入全部服务（跳过 network_mode 服务）",
+                    "type": "boolean"
+                },
                 "driver": {
                     "description": "驱动（bridge / overlay，缺省 bridge）",
                     "type": "string"
@@ -27122,7 +27133,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "service": {
-                    "description": "分配固定 IP 的服务名（compose services 键，可空）",
+                    "description": "接入网络/分配固定 IP 的服务名（compose services 键，可空）",
                     "type": "string"
                 },
                 "static_ip": {

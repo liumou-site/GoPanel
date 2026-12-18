@@ -1,12 +1,12 @@
 // store_network_inject.go 自定义网络声明注入编排文件。
 //
 // 两件事：
-//  1. 顶层 networks: 声明——按 [[networks]] 逐条写入 name / driver / ipam 配置；
-//     external=true 的网络只写 external 与 name（网络须已存在，面板不创建）；
-//     模板已声明同名网络时跳过并告警（模板优先，注入不覆盖作者手写的完整配置）。
-//  2. 服务接入——声明了 static_ip 的服务在 services.<服务>.networks 上补该网络，
-//     并用长语法 [ { <网络>: { ipv4_address: <地址> } } ] 承载固定 IP；
-//     服务原本用短语法列出网络时，整个列表升级为长语法（混用不被 compose 接受）。
+//  1. 顶层 networks: 声明——按网络名分组，同名条目合并为一份声明（driver /
+//     ipam 配置取首个条目，后续同名条目省略的字段自动继承）；external=true
+//     只写 external 与 name；模板已声明同名网络时跳过并告警（模板优先）。
+//  2. 服务接入——attach_all / official 网络接入全部服务（跳过 network_mode
+//     服务并告警）；声明了 service 的条目只接入该服务，可携带 static_ip 与
+//     aliases，短语法网络列表整体升级为长语法映射（compose 不允许混用）。
 //
 // YAML 解析失败时返回错误，由调用方降级为告警（安装仍继续，只是网络声明未注入）。
 package service
@@ -19,9 +19,54 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// storeNetworkDeclGroup 同名网络声明合并后的分组。
+type storeNetworkDeclGroup struct {
+	Name        string
+	Config      StoreNetwork
+	AttachAll   bool
+	Official    bool
+	External    bool
+	Attachments []StoreNetwork
+}
+
+// groupStoreNetworkDecls 按网络名合并声明：网络级配置取首个条目，attach_all /
+// official / external 做或合并，服务挂载按条目保留（供逐服务写固定 IP / 别名）。
+func groupStoreNetworkDecls(nets []StoreNetwork) []storeNetworkDeclGroup {
+	groups := make(map[string]int, len(nets))
+	out := make([]storeNetworkDeclGroup, 0, len(nets))
+	for _, n := range nets {
+		idx, ok := groups[n.Name]
+		if !ok {
+			idx = len(out)
+			groups[n.Name] = idx
+			out = append(out, storeNetworkDeclGroup{
+				Name: n.Name, Config: n, AttachAll: n.AttachAll,
+				Official: n.Official, External: n.External,
+			})
+		} else {
+			g := &out[idx]
+			g.AttachAll = g.AttachAll || n.AttachAll
+			g.Official = g.Official || n.Official
+			g.External = g.External || n.External
+			if g.Config.Subnet == `` && n.Subnet != `` {
+				g.Config.Subnet = n.Subnet
+			}
+			if g.Config.Gateway == `` && n.Gateway != `` {
+				g.Config.Gateway = n.Gateway
+			}
+			if g.Config.Driver == `` && n.Driver != `` {
+				g.Config.Driver = n.Driver
+			}
+		}
+		if strings.Compare(strings.TrimSpace(n.Service), ``) != 0 {
+			out[idx].Attachments = append(out[idx].Attachments, n)
+		}
+	}
+	return out
+}
+
 // injectStoreNetworks 把网络声明注入编排文件：返回注入后的内容与告警。
-// 声明为空时原样返回；编排为空（binary 应用没有 compose / docker 应用缺模板）
-// 时返回错误，由调用方降级为告警——空文本解析后 doc 为 nil，直接写入会 panic。
+// 声明为空时原样返回；编排为空时返回错误，由调用方降级为告警。
 func injectStoreNetworks(composeText string, nets []StoreNetwork) (string, []string, error) {
 	if len(nets) == 0 {
 		return composeText, nil, nil
@@ -35,71 +80,57 @@ func injectStoreNetworks(composeText string, nets []StoreNetwork) (string, []str
 	}
 	services, _ := doc[`services`].(map[string]any)
 	warnings := make([]string, 0)
-	// 顶层 networks：合并进已有声明，同名条目交给模板并告警
 	declared := make(map[string]any)
 	if existing, ok := doc[`networks`].(map[string]any); ok {
 		declared = existing
 	}
+	groups := groupStoreNetworkDecls(nets)
 	patched := false
-	for _, n := range nets {
-		if _, exists := declared[n.Name]; exists {
-			if n.External {
+	for _, g := range groups {
+		if _, exists := declared[g.Name]; exists {
+			if g.External {
 				// external 声明不带 ipam 配置：同名时直接合并引用，不产生告警
 				continue
 			}
 			warnings = append(warnings, fmt.Sprintf(
-				`网络 %s 已在编排中声明，应用描述的同名声明被忽略（模板优先）`, n.Name))
+				`网络 %s 已在编排中声明，应用描述的同名声明被忽略（模板优先）`, g.Name))
 			continue
 		}
-		declared[n.Name] = buildStoreNetworkDecl(n)
+		declared[g.Name] = buildStoreNetworkDecl(g.Config)
 		patched = true
 	}
 	if patched {
 		doc[`networks`] = declared
 	}
-	// 服务接入：官方商店补写的默认网络要让编排里的**所有**服务显式接入；
-	// 只写顶层 networks 声明而不接服务，compose 仍会把服务放在项目默认网络，
-	// 每个应用照样创建 <项目>_default（这正是安装时报 DOCKER-FORWARD 错的现场）。
-	// 应用作者自己的网络仍按 service 声明只接入指定服务。
 	attached := false
-	for _, n := range nets {
-		if n.Official {
-			if attachOfficialStoreNetwork(services, n.Name, &warnings) {
+	for _, g := range groups {
+		if g.AttachAll || g.Official {
+			if attachAllStoreNetworkServices(services, g.Name, &warnings) {
 				attached = true
 			}
-			continue
 		}
-		if strings.Compare(n.Service, ``) == 0 {
-			continue
-		}
-		raw, ok := services[n.Service]
-		if !ok {
-			warnings = append(warnings, fmt.Sprintf(
-				`网络 %s 的固定 IP 未注入：编排中不存在服务 %s`, n.Name, n.Service))
-			continue
-		}
-		svc, ok := raw.(map[string]any)
-		if !ok {
-			warnings = append(warnings, fmt.Sprintf(
-				`网络 %s 的固定 IP 未注入：服务 %s 结构异常`, n.Name, n.Service))
-			continue
-		}
-		// network_mode 与 networks 互斥，接入会让 compose 直接拒绝整份编排
-		if mode := storeServiceNetworkMode(svc); strings.Compare(mode, ``) != 0 {
-			warnings = append(warnings, fmt.Sprintf(
-				`网络 %s 未接入服务 %s：该服务使用 network_mode=%s，不能同时声明 networks`,
-				n.Name, n.Service, mode))
-			continue
-		}
-		entry := svc[`networks`]
-		if strings.Compare(n.StaticIP, ``) == 0 {
-			// 只接入网络，不指定地址
-			svc[`networks`] = attachStoreNetwork(entry, n.Name, ``)
+		for _, att := range g.Attachments {
+			raw, ok := services[att.Service]
+			if !ok {
+				warnings = append(warnings, fmt.Sprintf(
+					`网络 %s 未接入服务 %s：编排中不存在服务 %s`, g.Name, att.Service, att.Service))
+				continue
+			}
+			svc, ok := raw.(map[string]any)
+			if !ok {
+				warnings = append(warnings, fmt.Sprintf(
+					`网络 %s 未接入服务 %s：服务结构异常`, g.Name, att.Service))
+				continue
+			}
+			if mode := storeServiceNetworkMode(svc); strings.Compare(mode, ``) != 0 {
+				warnings = append(warnings, fmt.Sprintf(
+					`网络 %s 未接入服务 %s：该服务使用 network_mode=%s，不能同时声明 networks`,
+					g.Name, att.Service, mode))
+				continue
+			}
+			svc[`networks`] = attachStoreNetwork(svc[`networks`], g.Name, att.StaticIP, att.Aliases)
 			attached = true
-			continue
 		}
-		svc[`networks`] = attachStoreNetwork(entry, n.Name, n.StaticIP)
-		attached = true
 	}
 	if !patched && !attached {
 		return composeText, warnings, nil
@@ -112,8 +143,6 @@ func injectStoreNetworks(composeText string, nets []StoreNetwork) (string, []str
 }
 
 // buildStoreNetworkDecl 生成单个网络的顶层声明。
-// external=true：只声明 external 与 name（网络须已存在）；否则写入 driver，
-// 有子网 / 网关时补 ipam.config。
 func buildStoreNetworkDecl(n StoreNetwork) map[string]any {
 	decl := map[string]any{}
 	if n.External {
@@ -138,10 +167,9 @@ func buildStoreNetworkDecl(n StoreNetwork) map[string]any {
 	return decl
 }
 
-// attachOfficialStoreNetwork 把面板补写的默认网络接入编排中的所有服务。
-// 使用 network_mode 的服务（host / none / container:...）不能声明 networks，
-// 跳过并逐条告警；没有可接入服务时也给出告警，避免「声明了网络但没人用」。
-func attachOfficialStoreNetwork(services map[string]any, name string, warnings *[]string) bool {
+// attachAllStoreNetworkServices 把网络接入编排中的所有服务（官方默认网络或
+// attach_all 自定义网络）。使用 network_mode 的服务不能声明 networks，跳过并告警。
+func attachAllStoreNetworkServices(services map[string]any, name string, warnings *[]string) bool {
 	if len(services) == 0 {
 		*warnings = append(*warnings, fmt.Sprintf(
 			`网络 %s 未接入任何服务：编排中没有 services`, name))
@@ -166,7 +194,7 @@ func attachOfficialStoreNetwork(services map[string]any, name string, warnings *
 				name, svcName, mode))
 			continue
 		}
-		svc[`networks`] = attachStoreNetwork(svc[`networks`], name, ``)
+		svc[`networks`] = attachStoreNetwork(svc[`networks`], name, ``, nil)
 		attached = true
 	}
 	return attached
@@ -179,27 +207,26 @@ func storeServiceNetworkMode(svc map[string]any) string {
 }
 
 // attachStoreNetwork 把网络接入服务的 networks 字段：
-//   - 空 → 新建长语法列表；
-//   - 短语法字符串列表 → **整表升级为长语法**（compose 不允许同一服务混用
-//     短语法字符串与长语法映射），已有网络原样保留为 {name: nil}；
-//   - 长语法列表 → 命中则补 ipv4_address，未命中则追加一条；
-//   - 键值映射形态（长语法简写）→ 直接补 ipv4_address。
-//
-// staticIP 为空表示只接入网络，不写地址。
-func attachStoreNetwork(entry any, name, staticIP string) any {
+//   - 空 → 新建长语法映射；
+//   - 短语法字符串列表 → 整表升级为长语法（已有网络保留为 {name: null}）；
+//   - 长语法列表/映射 → 命中补 ipv4_address / aliases，未命中追加。
+func attachStoreNetwork(entry any, name, staticIP string, aliases []string) any {
 	switch v := entry.(type) {
 	case nil:
-		// 服务 networks 的长语法本身就是映射（gopanel-net: null），
-		// 不能写成列表项 `- gopanel-net: null`，compose 会报
-		// “networks.0 must be a string”。
-		return buildStoreNetworkEntry(name, staticIP)
+		return buildStoreNetworkEntry(name, staticIP, aliases)
+	case string:
+		if strings.Compare(strings.TrimSpace(v), ``) == 0 {
+			return buildStoreNetworkEntry(name, staticIP, aliases)
+		}
+		if strings.Compare(strings.TrimSpace(v), name) == 0 {
+			return buildStoreNetworkEntry(name, staticIP, aliases)
+		}
+		return mergeStoreNetworkMap(map[string]any{strings.TrimSpace(v): nil}, name, staticIP, aliases)
 	case []any:
-		// 短语法 `- app-net` 统一升级为长语法映射，避免同一服务混用两种写法；
-		// “列表里套映射”的形态也在这里归一化，compose 不接受那种形态。
-		return mergeStoreNetworkMap(storeNetworkListToMap(v), name, staticIP)
+		return mergeStoreNetworkMap(storeNetworkListToMap(v), name, staticIP, aliases)
 	case map[string]any:
-		return mergeStoreNetworkMap(v, name, staticIP)
+		return mergeStoreNetworkMap(v, name, staticIP, aliases)
 	default:
-		return buildStoreNetworkEntry(name, staticIP)
+		return buildStoreNetworkEntry(name, staticIP, aliases)
 	}
 }
