@@ -422,3 +422,8 @@
   font-size: 12px;
   line-height: 1.7;
 }
+
+/* LXC 镜像列表：缩短列内容占位，长路径由绝对路径列自适应并省略 */
+.lxc-image-nowrap {
+  white-space: nowrap;
+}

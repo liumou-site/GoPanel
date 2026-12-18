@@ -39,6 +39,7 @@ GoPanel 是一个**前后端分离的 Web 服务管理程序**：把站点、证
 - 🎨 **现代后台** — React 19 + antd 6，响应式布局，明暗主题切换
 - 📦 **单文件交付** — 前端产物嵌入 Go 二进制，部署只需一个可执行文件
 - 🧩 **业务重写** — 基于 nging V5 的站长场景重构，服务端 gin + GORM，前端 SPA + JSON API
+- 🤖 **100% AI 开发** — 项目代码全部由 AI 生成与维护，无任何人工代码添加
 
 > 本项目 Fork 自 [admpub/nging](https://github.com/admpub/nging) V5，遵循 AGPL-3.0 协议。
 

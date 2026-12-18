@@ -580,6 +580,10 @@ definitions:
         items:
           type: string
         type: array
+      registry_mirrors:
+        items:
+          type: string
+        type: array
       use:
         type: boolean
     type: object
@@ -10292,7 +10296,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: 创建 Docker Buildx 构建器实例，可指定驱动、端点、节点、平台、驱动选项、BuildKit 参数，并选择是否设为当前构建器或创建后启动
+      description: 创建 Docker Buildx 构建器实例，可指定驱动、端点、节点、平台、驱动选项、BuildKit 参数、镜像加速地址，并选择是否设为当前构建器或创建后启动
       parameters:
       - description: 构建器配置
         in: body

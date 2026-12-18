@@ -76,17 +76,14 @@ export default function AppLayout() {
           trigger={null}
         >
           <Menu
+            className="gpt-sider-menu"
             mode="inline"
             items={menuItems}
             selectedKeys={[location.pathname]}
             openKeys={openKeys}
             onOpenChange={(keys) => setOpenKeys(keys as string[])}
             onClick={({ key }) => navigate(key)}
-            style={{
-              height: "calc(100vh - 100px)",
-              overflowY: "auto",
-              padding: 12,
-            }}
+            style={{ padding: 12 }}
           />
         </Sider>
         <Layout className="gpt-content">

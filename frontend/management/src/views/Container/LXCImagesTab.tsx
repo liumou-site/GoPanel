@@ -1,19 +1,9 @@
 /** LXC 专属镜像页：镜像加速 + 本地镜像列表（默认视图）+ 拉取 / 上传 / 创建容器；在线镜像索引点击弹出。 */
-import {
-  Button,
-  Modal,
-  Popconfirm,
-  Space,
-  Table,
-  Tooltip,
-  Typography,
-  message,
-} from "antd";
+import { Button, Modal, Space, Table, message } from "antd";
 import {
   CloudDownloadOutlined,
   CloudServerOutlined,
   CloudUploadOutlined,
-  PlusOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
 import { useCallback, useEffect, useState } from "react";
@@ -35,21 +25,11 @@ import { useListPagination } from "./listPagination";
 import LXCMirrorCard from "./LXCMirrorCard";
 import LXCStorageCard from "./LXCStorageCard";
 import { LXCIndexPanel } from "./LXCIndexPanel";
+import { lxcImageColumns } from "./LXCImageColumns";
 import { LXCPullModal } from "./LXCImageModals";
 import { LXCCreateModal } from "./LXCCreateModal";
 import { LXCUploadModal } from "./LXCUploadModal";
 import TaskProgressModal from "./TaskProgressModal";
-
-const formatSize = (bytes: number) => {
-  if (!bytes) return "-";
-  if (bytes >= 1 << 30) return `${(bytes / (1 << 30)).toFixed(2)} GiB`;
-  if (bytes >= 1 << 20) return `${(bytes / (1 << 20)).toFixed(1)} MiB`;
-  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KiB`;
-  return `${bytes} B`;
-};
-
-const formatTime = (seconds: number) =>
-  seconds ? new Date(seconds * 1000).toLocaleString("zh-CN") : "-";
 
 export default function LXCImagesTab({
   allowCreate = true,
@@ -169,94 +149,16 @@ export default function LXCImagesTab({
       </Modal>
       <Table<LXCImageEntry>
         rowKey="id"
+        tableLayout="fixed"
+        scroll={{ x: 1240 }}
         loading={loading}
         dataSource={rows}
         pagination={pagination(rows.length)}
-        columns={[
-          {
-            title: "镜像",
-            dataIndex: "id",
-            render: (_, row) => (
-              <span>{row.name.replace(/^lxc\//, "") || row.id}</span>
-            ),
-          },
-          {
-            title: "架构",
-            dataIndex: "arch",
-            width: 110,
-            render: (_: string, row) =>
-              row.arch && row.arch !== "rootfs" ? (
-                <span>
-                  {row.arch}
-                  {row.variant && row.variant !== "default"
-                    ? ` (${row.variant})`
-                    : ""}
-                </span>
-              ) : (
-                <span className="text-secondary">-</span>
-              ),
-          },
-          {
-            title: "绝对路径",
-            dataIndex: "path",
-            width: 300,
-            render: (path: string, row) =>
-              path ? (
-                <Typography.Text
-                  copyable={{ text: path }}
-                  style={{ fontSize: 12 }}
-                >
-                  {path}
-                </Typography.Text>
-              ) : (
-                <span className="text-secondary">{row.file || "-"}</span>
-              ),
-          },
-          {
-            title: "大小",
-            dataIndex: "size",
-            width: 100,
-            render: (size: number) => formatSize(size),
-          },
-          {
-            title: "创建时间",
-            dataIndex: "created",
-            width: 170,
-            render: (created: number) => formatTime(created),
-          },
-          {
-            title: "操作",
-            width: 170,
-            render: (_, row) => (
-              <Space>
-                <Tooltip
-                  title={
-                    allowCreate ? "" : "切换当前引擎为 LXC 后才能从镜像创建容器"
-                  }
-                >
-                  <Button
-                    type="link"
-                    size="small"
-                    icon={<PlusOutlined />}
-                    disabled={!allowCreate}
-                    onClick={() => setCreateImage(row)}
-                  >
-                    创建容器
-                  </Button>
-                </Tooltip>
-                <Popconfirm
-                  title={`删除镜像 ${row.name}？`}
-                  description="仅删除镜像缓存 / 本地模板文件，不会删除已有容器；PVE 模板缓存中的文件会直接从宿主机删除。"
-                  onConfirm={() => void remove(row.id)}
-                >
-                  <Button type="link" size="small" danger>
-                    删除
-                  </Button>
-                </Popconfirm>
-              </Space>
-            ),
-          },
-        ]}
+        columns={lxcImageColumns({
+          allowCreate,
+          onCreate: setCreateImage,
+          onRemove: (row) => void remove(row.id),
+        })}
         locale={{ emptyText: "暂无 LXC 镜像，先拉取或上传一个" }}
       />
       <LXCPullModal

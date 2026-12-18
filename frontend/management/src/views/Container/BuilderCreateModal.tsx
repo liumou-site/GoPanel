@@ -19,6 +19,7 @@ interface FormValues {
   platforms_text?: string;
   driver_opts_text?: string;
   buildkitd_flags?: string;
+  registry_mirrors_text?: string;
   use?: boolean;
   bootstrap?: boolean;
 }
@@ -62,6 +63,7 @@ export default function BuilderCreateModal({
           .filter(Boolean),
         driver_opts: splitLines(v.driver_opts_text),
         buildkitd_flags: v.buildkitd_flags?.trim() ?? "",
+        registry_mirrors: splitLines(v.registry_mirrors_text),
         use: !!v.use,
         bootstrap: !!v.bootstrap,
       };
@@ -137,6 +139,13 @@ export default function BuilderCreateModal({
         </Form.Item>
         <Form.Item name="buildkitd_flags" label="BuildKit 启动参数">
           <Input placeholder="例如 --debug" allowClear />
+        </Form.Item>
+        <Form.Item
+          name="registry_mirrors_text"
+          label="镜像加速地址"
+          extra="每行一个地址，用于加速 Docker Hub 镜像拉取，例如 https://docker.1ms.run（最多 8 个）"
+        >
+          <Input.TextArea rows={2} placeholder="https://docker.1ms.run" />
         </Form.Item>
         <Form.Item name="use" valuePropName="checked">
           <Checkbox>创建后设为当前构建器</Checkbox>

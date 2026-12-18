@@ -46,15 +46,16 @@ type Builder struct {
 
 // BuilderCreateInput 创建构建器入参。
 type BuilderCreateInput struct {
-	Name           string   `json:"name"`
-	Driver         string   `json:"driver"`
-	Endpoint       string   `json:"endpoint"`
-	Node           string   `json:"node"`
-	Platforms      []string `json:"platforms"`
-	DriverOpts     []string `json:"driver_opts"`
-	BuildkitdFlags string   `json:"buildkitd_flags"`
-	Use            bool     `json:"use"`
-	Bootstrap      bool     `json:"bootstrap"`
+	Name            string   `json:"name"`
+	Driver          string   `json:"driver"`
+	Endpoint        string   `json:"endpoint"`
+	Node            string   `json:"node"`
+	Platforms       []string `json:"platforms"`
+	DriverOpts      []string `json:"driver_opts"`
+	BuildkitdFlags  string   `json:"buildkitd_flags"`
+	RegistryMirrors []string `json:"registry_mirrors"`
+	Use             bool     `json:"use"`
+	Bootstrap       bool     `json:"bootstrap"`
 }
 
 // ListBuilders 查询全部构建器（含节点状态与当前选中标记）。
@@ -91,7 +92,7 @@ func (s *Service) CreateBuilder(input *BuilderCreateInput) (string, error) {
 	if input == nil {
 		return ``, fmt.Errorf(`构建器参数不能为空`)
 	}
-	name, args, err := buildBuilderCreateArgs(input)
+	spec, err := buildBuilderCreateArgs(input)
 	if err != nil {
 		return ``, err
 	}
@@ -101,11 +102,23 @@ func (s *Service) CreateBuilder(input *BuilderCreateInput) (string, error) {
 	if input.Bootstrap {
 		timeout = builderBootstrapTimeout
 	}
+	args := spec.Args
+	if spec.ConfigText != `` {
+		configPath, cleanup, cerr := writeBuilderBuildkitConfig(spec.ConfigText)
+		if cerr != nil {
+			return ``, cerr
+		}
+		defer cleanup()
+		args = append(args, `--buildkitd-config`, configPath)
+	}
+	if spec.Endpoint != `` {
+		args = append(args, spec.Endpoint)
+	}
 	r := &builderRunner{}
 	if _, err := r.run(context.Background(), timeout, args...); err != nil {
 		return ``, err
 	}
-	return name, nil
+	return spec.Name, nil
 }
 
 // UseBuilder 将指定构建器设为当前默认构建器。

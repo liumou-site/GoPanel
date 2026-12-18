@@ -58,6 +58,8 @@ export interface DockerBuilderCreateInput {
   driver_opts?: string[];
   /** BuildKit 启动参数 */
   buildkitd_flags?: string;
+  /** 镜像加速地址列表（用于加速 Docker Hub 拉取） */
+  registry_mirrors?: string[];
   /** 创建后设为当前构建器 */
   use?: boolean;
   /** 创建后立即启动构建器 */

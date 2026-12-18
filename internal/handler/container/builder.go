@@ -63,7 +63,7 @@ func (h *Handler) Builders(c *gin.Context) {
 // BuilderCreate 创建构建器。
 //
 // @Summary 创建构建器
-// @Description 创建 Docker Buildx 构建器实例，可指定驱动、端点、节点、平台、驱动选项、BuildKit 参数，并选择是否设为当前构建器或创建后启动
+// @Description 创建 Docker Buildx 构建器实例，可指定驱动、端点、节点、平台、驱动选项、BuildKit 参数、镜像加速地址，并选择是否设为当前构建器或创建后启动
 // @Tags container
 // @Accept json
 // @Produce json

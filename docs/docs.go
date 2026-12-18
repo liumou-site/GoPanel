@@ -7750,7 +7750,7 @@ const docTemplate = `{
         },
         "/manager/container/builder_create": {
             "post": {
-                "description": "创建 Docker Buildx 构建器实例，可指定驱动、端点、节点、平台、驱动选项、BuildKit 参数，并选择是否设为当前构建器或创建后启动",
+                "description": "创建 Docker Buildx 构建器实例，可指定驱动、端点、节点、平台、驱动选项、BuildKit 参数、镜像加速地址，并选择是否设为当前构建器或创建后启动",
                 "consumes": [
                     "application/json"
                 ],
@@ -22864,6 +22864,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "platforms": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "registry_mirrors": {
                     "type": "array",
                     "items": {
                         "type": "string"

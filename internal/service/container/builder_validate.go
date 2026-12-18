@@ -12,11 +12,19 @@ var (
 	builderPlatformPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*(/[A-Za-z0-9][A-Za-z0-9_.-]*)?$`)
 )
 
-// buildBuilderCreateArgs 校验创建参数并组装 docker buildx create 参数。
-func buildBuilderCreateArgs(input *BuilderCreateInput) (string, []string, error) {
+// builderCreateSpec 校验后的构建器创建参数。
+type builderCreateSpec struct {
+	Name       string
+	Args       []string
+	Endpoint   string
+	ConfigText string
+}
+
+// buildBuilderCreateArgs 校验创建参数并组装 docker buildx create 参数（端点由调用方追加在末尾）。
+func buildBuilderCreateArgs(input *BuilderCreateInput) (builderCreateSpec, error) {
 	name, err := validateBuilderName(input.Name)
 	if err != nil {
-		return ``, nil, err
+		return builderCreateSpec{}, err
 	}
 	driver := strings.TrimSpace(input.Driver)
 	if driver == `` {
@@ -25,19 +33,19 @@ func buildBuilderCreateArgs(input *BuilderCreateInput) (string, []string, error)
 	switch driver {
 	case `docker-container`, `kubernetes`, `remote`:
 	default:
-		return ``, nil, fmt.Errorf(`不支持的构建器驱动：%s（可选 docker-container、kubernetes、remote）`, driver)
+		return builderCreateSpec{}, fmt.Errorf(`不支持的构建器驱动：%s（可选 docker-container、kubernetes、remote）`, driver)
 	}
 	endpoint := strings.TrimSpace(input.Endpoint)
 	if err := validateBuilderArg(`构建器端点`, endpoint, 512); err != nil {
-		return ``, nil, err
+		return builderCreateSpec{}, err
 	}
 	if strings.HasPrefix(endpoint, `-`) {
-		return ``, nil, fmt.Errorf(`构建器端点不能以 - 开头`)
+		return builderCreateSpec{}, fmt.Errorf(`构建器端点不能以 - 开头`)
 	}
 	node := strings.TrimSpace(input.Node)
 	if node != `` {
 		if node, err = validateBuilderName(node); err != nil {
-			return ``, nil, fmt.Errorf(`节点%s`, err.Error())
+			return builderCreateSpec{}, fmt.Errorf(`节点%s`, err.Error())
 		}
 	}
 	args := []string{`buildx`, `create`, `--name`, name, `--driver`, driver}
@@ -46,21 +54,25 @@ func buildBuilderCreateArgs(input *BuilderCreateInput) (string, []string, error)
 	}
 	platforms, err := normalizeBuilderPlatforms(input.Platforms)
 	if err != nil {
-		return ``, nil, err
+		return builderCreateSpec{}, err
 	}
 	for _, platform := range platforms {
 		args = append(args, `--platform`, platform)
 	}
 	opts, err := normalizeBuilderDriverOpts(input.DriverOpts)
 	if err != nil {
-		return ``, nil, err
+		return builderCreateSpec{}, err
 	}
 	for _, opt := range opts {
 		args = append(args, `--driver-opt`, opt)
 	}
 	flags := strings.TrimSpace(input.BuildkitdFlags)
 	if err := validateBuilderArg(`BuildKit 启动参数`, flags, 2048); err != nil {
-		return ``, nil, err
+		return builderCreateSpec{}, err
+	}
+	mirrors, err := normalizeBuilderRegistryMirrors(input.RegistryMirrors)
+	if err != nil {
+		return builderCreateSpec{}, err
 	}
 	if flags != `` {
 		args = append(args, `--buildkitd-flags`, flags)
@@ -71,10 +83,11 @@ func buildBuilderCreateArgs(input *BuilderCreateInput) (string, []string, error)
 	if input.Bootstrap {
 		args = append(args, `--bootstrap`)
 	}
-	if endpoint != `` {
-		args = append(args, endpoint)
+	configText := ``
+	if len(mirrors) > 0 {
+		configText = renderBuilderBuildkitConfig(mirrors)
 	}
-	return name, args, nil
+	return builderCreateSpec{Name: name, Args: args, Endpoint: endpoint, ConfigText: configText}, nil
 }
 
 func validateBuilderName(raw string) (string, error) {
