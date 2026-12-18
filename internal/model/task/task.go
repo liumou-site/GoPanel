@@ -91,6 +91,8 @@ const (
 	OperateInstall = `install`
 	// OperateUpgrade 升级
 	OperateUpgrade = `upgrade`
+	// OperateStoreAutoUpdate 应用自动更新（扫描可更新应用并逐个升级）
+	OperateStoreAutoUpdate = `store_auto_update`
 	// OperateIssue 签发
 	OperateIssue = `issue`
 	// OperateRenew 续期

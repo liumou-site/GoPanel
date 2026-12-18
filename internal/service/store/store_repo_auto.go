@@ -86,7 +86,7 @@ func (s *StoreService) syncDueRepos() {
 		return
 	}
 
-	apps, failures := s.syncRepoBatch(context.Background(), due, nil)
+	apps, failures := s.syncRepoBatch(context.Background(), due, nil, nil)
 	for _, repo := range due {
 		storeAutoNextAttempt.Store(repo.Id, time.Now().Add(StoreAutoSyncInterval))
 	}

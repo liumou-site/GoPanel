@@ -120,9 +120,11 @@ func (tc *imageCleanScope) deleteAll(ctx context.Context, r *tasksvc.Runner) Cle
 			res.Failed++
 			res.Errors = append(res.Errors, it.ID+": "+err.Error())
 			r.Logf(`⚠ 删除失败：%s`, err.Error())
+			r.SetStepProgress(i+1, total)
 			continue
 		}
 		res.Deleted++
+		r.SetStepProgress(i+1, total)
 	}
 	for _, e := range res.Errors {
 		r.Logf(`失败明细：%s`, e)

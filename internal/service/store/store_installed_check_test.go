@@ -27,7 +27,7 @@ func TestCheckInstalledUpdatesSkipsMissingStoreApp(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`读取安装记录失败: %v`, err)
 	}
-	checked, failed := (&StoreService{}).checkInstalledUpdates(context.Background(), rows, nil)
+	checked, failed := (&StoreService{}).checkInstalledUpdatesWithProgress(context.Background(), rows, nil, nil)
 	if failed != 1 {
 		t.Fatalf(`商店已下架的应用应计为跳过，实际 %d 个`, failed)
 	}
@@ -81,7 +81,7 @@ func TestCheckInstalledUpdatesReprobesBinary(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`读取安装记录失败: %v`, err)
 	}
-	checked, failed := (&StoreService{}).checkInstalledUpdates(context.Background(), rows, nil)
+	checked, failed := (&StoreService{}).checkInstalledUpdatesWithProgress(context.Background(), rows, nil, nil)
 	if checked != 1 || failed != 0 {
 		t.Fatalf(`检测结果异常: checked=%d failed=%d`, checked, failed)
 	}
@@ -91,5 +91,41 @@ func TestCheckInstalledUpdatesReprobesBinary(t *testing.T) {
 	// 检测已把新版本写入缓存，再次读取不应执行命令
 	if _, ok := storeBinaryProbeVersion(workDir, `app`, `-v`); !ok || calls != 2 {
 		t.Fatalf(`检测后应命中新缓存: calls=%d`, calls)
+	}
+}
+
+// TestCheckInstalledUpdatesReportsProgress 并发检测应按完成应用数上报步骤内进度，
+// 供任务进度条实时刷新（不再等全部应用检测完才从 0% 跳到下一步）。
+func TestCheckInstalledUpdatesReportsProgress(t *testing.T) {
+	newStoreTestEnv(t)
+	for _, ident := range []string{`gone-a`, `gone-b`} {
+		if err := storeinstalledrepo.New().Upsert(&storedata.Installed{
+			Ident: ident, Type: StoreTypeBinary, Version: `1.0.0`,
+			WorkDir: t.TempDir(), Status: `installed`,
+		}); err != nil {
+			t.Fatalf(`写入安装记录失败: %v`, err)
+		}
+	}
+	rows, err := storeinstalledrepo.New().ListAll()
+	if err != nil {
+		t.Fatalf(`读取安装记录失败: %v`, err)
+	}
+	var updates []int
+	_, _ = (&StoreService{}).checkInstalledUpdatesWithProgress(context.Background(), rows, nil,
+		func(done, total int) {
+			if total != 2 || done <= 0 || done > total {
+				t.Errorf(`进度参数非法: %d/%d`, done, total)
+			}
+			updates = append(updates, done)
+		})
+	if len(updates) != 2 {
+		t.Fatalf(`应上报 2 次完成进度，实际 %v`, updates)
+	}
+	seen := map[int]bool{}
+	for _, done := range updates {
+		seen[done] = true
+	}
+	if !seen[1] || !seen[2] {
+		t.Fatalf(`应覆盖 1/2 与 2/2 两个完成节点，实际 %v`, updates)
 	}
 }

@@ -64,6 +64,7 @@ import (
 	portsvc "cnb.cool/liumou178/GoPanel/internal/service/port"
 	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
 	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
+	runnerdeploysvc "cnb.cool/liumou178/GoPanel/internal/service/runnerdeploy"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
 	sshguardsvc "cnb.cool/liumou178/GoPanel/internal/service/sshguard"
 	storeSvc "cnb.cool/liumou178/GoPanel/internal/service/store"
@@ -126,8 +127,7 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	upstreamSvc.StartHealthLoop()
 	upstreamH := upstreamhandler.New(upstreamSvc)
 	upstreamH.Register(authed.Group(`/upstream`))
-	// GitHub 加速站点健康巡检：与上游节点巡检独立，间隔取 github_accel 设置
-	storeSvc.StartSiteHealthLoop()
+	bootStoreAndRunnerBackground()
 	proxyH := proxyhandler.New(proxysvc.New())
 	proxyH.Register(authed.Group(`/proxy`))
 	bootProxyStack(cfg)
@@ -203,6 +203,16 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	return func() {
 		e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))
 	}
+}
+
+// bootStoreAndRunnerBackground 启动应用商店、自动更新与 runner-go 接入的后台循环。
+func bootStoreAndRunnerBackground() {
+	// GitHub 加速站点健康巡检：与上游节点巡检独立，间隔取 github_accel 设置
+	storeSvc.StartSiteHealthLoop()
+	// 应用自动更新后台循环：按周期检查可更新应用并自动升级
+	storeSvc.StartStoreAutoUpdateLoop()
+	// runner-go 部署端接入：已启用时恢复注册 / 心跳 / 任务领取
+	runnerdeploysvc.StartIfEnabled()
 }
 
 // registerTaskRoutes 装配任务中心：登录态管理与公开产物下载。

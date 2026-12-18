@@ -75,7 +75,7 @@ func TestSyncRepoCancelStopsRetries(t *testing.T) {
 	repo := &storedata.Repo{
 		Id: 2, Name: `取消测试源`, URL: server.URL, Branch: `main`, Enabled: `1`,
 	}
-	_, err := (&StoreService{}).syncRepoWithContext(ctx, repo, nil)
+	_, err := (&StoreService{}).syncRepoWithContext(ctx, repo, nil, nil)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("取消应返回 context.Canceled，实际: %v", err)
 	}

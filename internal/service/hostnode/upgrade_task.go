@@ -40,7 +40,7 @@ func (s *Service) CheckUpgradeAllTask() (string, error) {
 		Name:         `批量检查节点更新`,
 		ResourceUuid: `hostnode-upgrade-check`,
 	}, tasksvc.Step{Name: `并发检查在线节点`, Fn: func(ctx context.Context, r *tasksvc.Runner) error {
-		result := s.CheckUpgradeAll()
+		result := s.checkUpgradeAll(r.SetStepProgress)
 		r.SetResult(`检查完成，%s`, logBatchResult(r, result))
 		return nil
 	}})
@@ -60,7 +60,7 @@ func (s *Service) StartUpgradeBatchTask(in *hostnodedata.UpgradeInput) (string, 
 		Name:         `批量下发节点升级指令`,
 		ResourceUuid: `hostnode-upgrade-push`,
 	}, tasksvc.Step{Name: `并发下发升级指令`, Fn: func(ctx context.Context, r *tasksvc.Runner) error {
-		result, err := s.StartUpgradeBatch(in)
+		result, err := s.startUpgradeBatch(in, r.SetStepProgress)
 		if err != nil {
 			return err
 		}

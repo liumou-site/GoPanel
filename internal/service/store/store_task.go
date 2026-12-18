@@ -62,7 +62,7 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 	}
 	// 离线标记由仓库键推导（离线导入的应用固定 __offline__ 仓库键）：
 	// 安装任务的镜像 / 归档数据来源据此切换为上传的离线包（不联网）。
-	tc.req.Offline = StoreIsOfflineApp(app)
+	tc.req.Offline = StoreIsOfflineApp(app) || req.Offline
 	// 点击“开始安装”时先同步做一次端口预检：有冲突直接返回 400，不创建任务、
 	// 不写“安装中”占位记录，前端因此停在第二步展示冲突，而不是进入第三步才失败。
 	// 任务内的端口检查仍保留，作为安装过程中端口被抢占的最后防线。

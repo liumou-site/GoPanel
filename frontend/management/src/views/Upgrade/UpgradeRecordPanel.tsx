@@ -3,9 +3,10 @@
  *
  * 只读列表（分页、按时间倒序）：记录由升级动作自动写入，不可增删改；
  * 看门狗的自动回滚在面板下次启动时补写，因此刚回滚完可能需要稍后刷新。
+ * 按动作拆分为页签（参考系统设置页），切换页签时重新按动作过滤并回到第一页。
  */
 import { useCallback, useEffect, useState } from "react";
-import { Button, Table, Tag, message } from "antd";
+import { Button, Table, Tabs, Tag, message } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { getUpgradeRecords } from "@/api/upgrade";
@@ -35,31 +36,49 @@ const SOURCE_LABELS: Record<string, string> = {
   watchdog: "看门狗",
 };
 
+const ACTION_TABS = [
+  { key: "", label: "全部" },
+  { key: "download", label: ACTION_LABELS.download },
+  { key: "apply", label: ACTION_LABELS.apply },
+  { key: "rollback", label: ACTION_LABELS.rollback },
+  { key: "watch_rollback", label: ACTION_LABELS.watch_rollback },
+];
+
 export default function UpgradeRecordPanel() {
+  const [action, setAction] = useState("");
   const [rows, setRows] = useState<UpgradeRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async (nextPage: number, nextSize: number) => {
-    setLoading(true);
-    try {
-      const res = await getUpgradeRecords({ page: nextPage, size: nextSize });
-      setRows(res.list ?? []);
-      setTotal(res.total ?? 0);
-      setPage(res.page ?? nextPage);
-      setSize(res.size ?? nextSize);
-    } catch (err) {
-      message.error(reportError(err, "加载升级记录失败"));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (nextPage: number, nextSize: number, nextAction = action) => {
+      setLoading(true);
+      try {
+        const res = await getUpgradeRecords({
+          page: nextPage,
+          size: nextSize,
+          action: nextAction || undefined,
+        });
+        setRows(res.list ?? []);
+        setTotal(res.total ?? 0);
+        setPage(res.page ?? nextPage);
+        setSize(res.size ?? nextSize);
+      } catch (err) {
+        message.error(reportError(err, "加载升级记录失败"));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [action],
+  );
 
   useEffect(() => {
-    void load(1, 10);
-  }, [load]);
+    void load(1, size, action);
+    // 切换页签时只依赖 action；size 变化由分页回调主动加载
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [action]);
 
   const columns: ColumnsType<UpgradeRecord> = [
     {
@@ -108,6 +127,27 @@ export default function UpgradeRecordPanel() {
     { title: "说明", dataIndex: "message", ellipsis: true },
   ];
 
+  const table = (
+    <Table<UpgradeRecord>
+      rowKey={(record) => record.id}
+      loading={loading}
+      columns={columns}
+      dataSource={rows}
+      size="small"
+      pagination={{
+        current: page,
+        pageSize: size,
+        total,
+        showSizeChanger: true,
+        showTotal: (t) => `共 ${t} 条`,
+        onChange: (nextPage, nextSize) => void load(nextPage, nextSize),
+      }}
+      locale={{
+        emptyText: "暂无升级记录（下载、应用、回滚等升级动作会自动留痕）",
+      }}
+    />
+  );
+
   return (
     <section className="upgrade-pane">
       <div className="upgrade-pane-head">
@@ -120,23 +160,14 @@ export default function UpgradeRecordPanel() {
           刷新
         </Button>
       </div>
-      <Table<UpgradeRecord>
-        rowKey={(record) => record.id}
-        loading={loading}
-        columns={columns}
-        dataSource={rows}
-        size="small"
-        pagination={{
-          current: page,
-          pageSize: size,
-          total,
-          showSizeChanger: true,
-          showTotal: (t) => `共 ${t} 条`,
-          onChange: (nextPage, nextSize) => void load(nextPage, nextSize),
-        }}
-        locale={{
-          emptyText: "暂无升级记录（下载、应用、回滚等升级动作会自动留痕）",
-        }}
+      <Tabs
+        activeKey={action}
+        onChange={setAction}
+        items={ACTION_TABS.map((tab) => ({
+          key: tab.key,
+          label: tab.label,
+          children: tab.key === action ? table : null,
+        }))}
       />
     </section>
   );

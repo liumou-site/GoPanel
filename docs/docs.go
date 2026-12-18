@@ -19426,6 +19426,64 @@ const docTemplate = `{
                 }
             }
         },
+        "/store/updates": {
+            "get": {
+                "description": "分页查询应用更新记录（手动更新、自动更新与 runner-go 部署触发）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "应用更新记录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "应用标识（精确匹配）",
+                        "name": "ident",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "触发来源：manual / auto / batch / runner_deploy",
+                        "name": "trigger",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "状态：running / success / failed / canceled",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "应用标识或名称关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码（默认 1）",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数（默认 20）",
+                        "name": "size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/system/check": {
             "get": {
                 "description": "返回宿主机体检结论：挂载点是否写入 /etc/fstab、防火墙是否开启、各挂载点磁盘容量与 inode 使用率、ESP / 引导分区，以及 0~100 的总体分值与各维度明细；结果缓存 30 秒",

@@ -17954,6 +17954,44 @@ paths:
       summary: 同步应用仓库
       tags:
       - store
+  /store/updates:
+    get:
+      description: 分页查询应用更新记录（手动更新、自动更新与 runner-go 部署触发）
+      parameters:
+      - description: 应用标识（精确匹配）
+        in: query
+        name: ident
+        type: string
+      - description: 触发来源：manual / auto / batch / runner_deploy
+        in: query
+        name: trigger
+        type: string
+      - description: 状态：running / success / failed / canceled
+        in: query
+        name: status
+        type: string
+      - description: 应用标识或名称关键字
+        in: query
+        name: keyword
+        type: string
+      - description: 页码（默认 1）
+        in: query
+        name: page
+        type: integer
+      - description: 每页条数（默认 20）
+        in: query
+        name: size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 应用更新记录
+      tags:
+      - store
   /system/check:
     get:
       description: 返回宿主机体检结论：挂载点是否写入 /etc/fstab、防火墙是否开启、各挂载点磁盘容量与 inode 使用率、ESP /

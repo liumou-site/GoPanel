@@ -126,9 +126,11 @@ func (tc *infraCleanScope) deleteAll(ctx context.Context, r *tasksvc.Runner) err
 		if err := tc.svc.RemoveInfraAt(it.Endpoint, tc.kind, it.ID); err != nil {
 			tc.failed++
 			r.Logf(`⚠ 删除失败 %s：%s`, it.Name, err.Error())
+			r.SetStepProgress(i+1, total)
 			continue
 		}
 		tc.deleted++
+		r.SetStepProgress(i+1, total)
 	}
 	return nil
 }

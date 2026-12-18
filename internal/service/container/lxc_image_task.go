@@ -41,6 +41,7 @@ func (s *Service) LXCPullImageTask(opt lxcapi.PullImageOptions) (string, error) 
 // stepLXCPullImage 执行拉取并把过程输出接到任务日志。
 func stepLXCPullImage(ctx context.Context, r *tasksvc.Runner, opt lxcapi.PullImageOptions) error {
 	opt.Logf = r.Logf
+	opt.OnProgress = r.SetStepPercent
 	entry, err := lxcapi.PullImage(ctx, opt)
 	if err != nil {
 		return err

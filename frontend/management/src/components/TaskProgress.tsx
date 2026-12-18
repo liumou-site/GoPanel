@@ -27,7 +27,7 @@ import "./task-progress.css";
 const { Text } = Typography;
 
 /** 任务状态轮询间隔（毫秒） */
-const POLL_INTERVAL = 2000;
+const POLL_INTERVAL = 1000;
 /** 任务日志轮询间隔（毫秒）：日志读的是文件，可以比状态更频繁 */
 const LOG_POLL_INTERVAL = 1000;
 /** 日志展示上限：仅保留最近 200KB，避免超长日志全量渲染造成卡顿 */

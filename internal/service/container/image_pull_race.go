@@ -201,3 +201,11 @@ func (p *prefixedProgress) ReplaceLog(marker, format string, args ...any) {
 func (p *prefixedProgress) Command(command string) {
 	p.inner.Command(`[` + p.prefix + `] ` + command)
 }
+
+// SetStepPercent 把并行站点的拉取进度转发给底层执行器；进度器自身保证单调
+// 不回退，多站竞速时先推进的进度不会被后启动的站点拉低。
+func (p *prefixedProgress) SetStepPercent(percent int) {
+	if reporter, ok := p.inner.(stepPercentReporter); ok {
+		reporter.SetStepPercent(percent)
+	}
+}

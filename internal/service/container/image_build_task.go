@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
@@ -233,7 +234,13 @@ func pumpBuildOutput(body io.Reader, r *tasksvc.Runner) error {
 			continue
 		}
 		if msg.Stream != `` {
-			r.Logf(`%s`, strings.TrimRight(msg.Stream, "\r\n"))
+			for _, raw := range strings.Split(strings.TrimRight(msg.Stream, "\r\n"), "\n") {
+				line := strings.TrimRight(raw, "\r")
+				r.Logf(`%s`, line)
+				if done, total, ok := parseBuildStepProgress(line); ok {
+					r.SetStepProgress(done, total)
+				}
+			}
 		}
 		if msg.Status != `` {
 			r.Logf(`%s`, msg.Status)
@@ -246,4 +253,31 @@ func pumpBuildOutput(body io.Reader, r *tasksvc.Runner) error {
 		return fmt.Errorf(`镜像构建失败: %s`, lastError)
 	}
 	return nil
+}
+
+// parseBuildStepProgress 解析 Docker 传统构建流里的 "Step 3/8 : ..." 行，
+// 折算为步骤内进度；BuildKit 输出无固定步骤格式时返回 false。
+func parseBuildStepProgress(line string) (int, int, bool) {
+	const prefix = `Step `
+	if !strings.HasPrefix(line, prefix) {
+		return 0, 0, false
+	}
+	rest := strings.TrimPrefix(line, prefix)
+	slash := strings.IndexByte(rest, '/')
+	if slash <= 0 {
+		return 0, 0, false
+	}
+	done, err := strconv.Atoi(rest[:slash])
+	if err != nil || done <= 0 {
+		return 0, 0, false
+	}
+	tail := rest[slash+1:]
+	if space := strings.IndexAny(tail, " :"); space >= 0 {
+		tail = tail[:space]
+	}
+	total, err := strconv.Atoi(tail)
+	if err != nil || total <= 0 || done > total {
+		return 0, 0, false
+	}
+	return done, total, true
 }

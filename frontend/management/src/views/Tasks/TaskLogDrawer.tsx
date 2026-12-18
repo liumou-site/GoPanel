@@ -2,7 +2,7 @@
  * 任务日志抽屉：按需拉详情 + 日志文件增量轮询
  *
  * 与列表分开：列表接口不返回日志正文；抽屉打开时取一次详情与日志，
- * 运行中的任务每 3 秒「状态读任务行、日志从上次 offset 之后增量读」，
+ * 运行中的任务每 1.5 秒「状态读任务行、日志从上次 offset 之后增量读」，
  * 日志长起来也不重复传输 2MB。自动滚动只在用户原本位于底部时生效，
  * 用户向上翻看历史后暂停跟随，可手动恢复。
  */
@@ -56,7 +56,7 @@ export default function TaskLogDrawer({
   const offsetRef = useRef(-1);
 
   // 用户滚动时更新跟随状态：只有原本就在底部附近才自动跟随，
-  // 向上翻历史时保持当前位置，避免每 3 秒被强制拉回末尾。
+  // 向上翻历史时保持当前位置，避免每轮刷新被强制拉回末尾。
   const handleScroll = () => {
     const el = logRef.current;
     if (!el) return;
@@ -103,7 +103,7 @@ export default function TaskLogDrawer({
     const schedule = () => {
       if (cancelled || lastStatus !== "running") return;
       if (typeof document !== "undefined" && document.hidden) return;
-      timer = setTimeout(tick, 3000);
+      timer = setTimeout(tick, 1500);
     };
 
     const tick = async () => {

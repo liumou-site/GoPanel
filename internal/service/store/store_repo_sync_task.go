@@ -53,7 +53,7 @@ func (s *StoreService) SyncRepoTasks(id uint) (string, error) {
 		{
 			Name: name,
 			Fn: func(ctx context.Context, runner *tasksvc.Runner) error {
-				apps, failures = s.syncRepoBatch(ctx, repos, runner.Logf)
+				apps, failures = s.syncRepoBatch(ctx, repos, runner.Logf, runner.SetStepPercent)
 				if ctx.Err() != nil {
 					return ctx.Err() // 取消 / 终止：由任务执行器记为 canceled
 				}

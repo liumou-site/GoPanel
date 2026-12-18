@@ -44,7 +44,7 @@ func TestApplyApproveAndDeliver(t *testing.T) {
 		RequestId: `req-1`,
 		Secret:    testApplySecret,
 		Hostname:  `node-a`,
-		Address:   `http://10.0.0.2:12395`,
+		Address:   `http://127.0.0.1:1`, // 本地未监听端口，审批后的异步补探测立即失败退出，避免测试尾部残留拨号协程
 		Version:   `1.0.0`,
 	}
 	applied, err := svc.Apply(in)

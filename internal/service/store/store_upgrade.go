@@ -34,10 +34,30 @@ type StoreUpgradeResult struct {
 // 目标 tag 执行（走既有 resolveExplicitStoreVersion 校验），避免预览与
 // 实际更新二次解析出不同版本。
 func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, error) {
+	return s.upgradeStore(id, operator, version, storedata.UpdateTriggerManual)
+}
+
+// UpgradeStoreFromRunner runner-go 部署任务触发的应用更新（记录中标记 runner_deploy 来源）。
+func (s *StoreService) UpgradeStoreFromRunner(id uint, version string) (string, error) {
+	return s.upgradeStore(id, `runner-go`, version, storedata.UpdateTriggerRunnerDeploy)
+}
+
+func (s *StoreService) upgradeStore(id uint, operator, version, trigger string) (taskID string, err error) {
 	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
 	if err != nil {
 		return ``, err
 	}
+	typ := strings.TrimSpace(installed.Type)
+	fromVersion := strings.TrimSpace(installed.Version)
+	toVersion := strings.TrimSpace(version)
+	defer func() {
+		if err != nil {
+			recordStoreUpdateFailure(&storedata.StoreUpdateFailureParams{
+				Installed: installed, Type: typ, FromVersion: fromVersion, ToVersion: toVersion,
+				Trigger: trigger, Operator: operator, Message: err.Error(),
+			})
+		}
+	}()
 	if strings.Compare(installed.Status, taskdata.InstallTaskRunning) == 0 {
 		return ``, fmt.Errorf(`该应用已有安装 / 更新任务在执行，请等待完成后再更新`)
 	}
@@ -50,7 +70,7 @@ func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, 
 		return ``, fmt.Errorf(`应用描述解析失败: %w`, err)
 	}
 	// 版本口径严格区分：容器应用用镜像 tag / 摘要，源码 tag 只给二进制用
-	typ := storeVersionSourceType(app, spec, installed)
+	typ = storeVersionSourceType(app, spec, installed)
 	targetVersion := strings.TrimSpace(version)
 	if strings.Compare(typ, StoreTypeDocker) == 0 {
 		// Docker 的两类更新：
@@ -88,7 +108,17 @@ func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, 
 			req.ComposeOverride = compose
 		}
 	}
-	return s.ApplyStoreTask(app, req)
+	targetVersion = strings.TrimSpace(targetVersion)
+	toVersion = targetVersion
+	taskID, err = s.ApplyStoreTask(app, req)
+	if err != nil {
+		return ``, err
+	}
+	recordStoreUpdateStart(&storedata.StoreUpdateStartParams{
+		Installed: installed, Type: typ, FromVersion: fromVersion, ToVersion: targetVersion,
+		Trigger: trigger, Operator: operator, TaskID: taskID,
+	})
+	return taskID, nil
 }
 
 // storeUpgradeApp 按安装记录定位商店应用：优先仓库键 + 标识，仓库已删 / 键为空

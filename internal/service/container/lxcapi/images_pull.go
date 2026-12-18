@@ -30,6 +30,8 @@ type PullImageOptions struct {
 	Mirror string `json:"mirror,omitempty"`
 	// Logf 过程输出通道（任务模式指向任务日志）；不序列化。
 	Logf func(format string, args ...any) `json:"-"`
+	// OnProgress 步骤内百分比进度回调（0-100）；任务模式指向 Runner.SetStepPercent。
+	OnProgress func(percent int) `json:"-"`
 }
 
 type lxcIndexEntry struct {
@@ -61,6 +63,8 @@ func PullImage(ctx context.Context, opt PullImageOptions) (ImageEntry, error) {
 	}
 	opt = norm
 	p := pullLogger{ctx: ctx, logf: opt.Logf}
+	report := pullProgressReporter(opt.OnProgress)
+	report(1)
 	mirror, server, err := normalizePullMirror(opt.Mirror)
 	if err != nil {
 		return ImageEntry{}, err
@@ -75,61 +79,19 @@ func PullImage(ctx context.Context, opt PullImageOptions) (ImageEntry, error) {
 		return ImageEntry{}, fmt.Errorf(`镜像站没有匹配的镜像: %s %s %s %s`, opt.Dist, opt.Release, opt.Arch, opt.Variant)
 	}
 	p.log(`匹配镜像 %s %s %s %s（构建 %s）`, opt.Dist, opt.Release, opt.Arch, opt.Variant, item.Build)
-
 	final := remoteImageDir(opt.Dist, opt.Release, opt.Arch, opt.Variant)
 	tmp := final + `.tmp-` + strconv.FormatInt(time.Now().UnixNano(), 10)
 	if err := os.MkdirAll(tmp, 0o750); err != nil {
 		return ImageEntry{}, fmt.Errorf(`创建缓存临时目录失败: %w`, err)
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-
-	baseURL := mirror + `/` + strings.TrimPrefix(item.URL, `/`)
-	sums, err := fetchSHA256SUMS(ctx, mirror, item.URL)
-	if err != nil {
+	if err := downloadPullImageFiles(pullDownloadTask{
+		ctx: ctx, mirror: mirror, item: item, tmp: tmp, p: p, report: report,
+	}); err != nil {
 		return ImageEntry{}, err
 	}
-	if sums == nil {
-		p.log(`⚠ 镜像站未提供 SHA256SUMS，跳过完整性校验`)
-	} else {
-		p.log(`已获取 SHA256SUMS（%d 项），下载后逐项校验`, len(sums))
-	}
-
-	rootfsURL := baseURL + `/rootfs.tar.xz`
-	metaURL := baseURL + `/meta.tar.xz`
-	rootfsPath := filepath.Join(tmp, `rootfs.tar.xz`)
-	metaPath := filepath.Join(tmp, `meta.tar.xz`)
-	if err := downloadToFile(p, rootfsURL, rootfsPath); err != nil {
-		return ImageEntry{}, fmt.Errorf(`下载 rootfs 失败: %w`, err)
-	}
-	if err := verifyDownloaded(p, rootfsPath, sums); err != nil {
-		return ImageEntry{}, fmt.Errorf(`rootfs 完整性校验失败: %w`, err)
-	}
-	if err := downloadToFile(p, metaURL, metaPath); err != nil {
-		return ImageEntry{}, fmt.Errorf(`下载镜像元数据失败: %w`, err)
-	}
-	if err := verifyDownloaded(p, metaPath, sums); err != nil {
-		return ImageEntry{}, fmt.Errorf(`镜像元数据完整性校验失败: %w`, err)
-	}
-	p.log(`解包镜像元数据…`)
-	if err := extractMetaArchive(ctx, metaPath, tmp); err != nil {
+	if err := commitPullImageCache(item, tmp, final, server); err != nil {
 		return ImageEntry{}, err
-	}
-	_ = os.Remove(metaPath)
-	// #nosec G306 -- 缓存元数据仅面板进程可读，0640 保留组读权限。
-	if err := os.WriteFile(filepath.Join(tmp, `build_id`), []byte(item.Build), 0o640); err != nil {
-		return ImageEntry{}, fmt.Errorf(`写入镜像版本失败: %w`, err)
-	}
-	// #nosec G306 -- 缓存元数据仅面板进程可读，0640 保留组读权限。
-	_ = os.WriteFile(filepath.Join(tmp, `.gopanel-server`), []byte(server), 0o640)
-	if err := os.RemoveAll(final); err != nil {
-		return ImageEntry{}, fmt.Errorf(`清理旧缓存失败: %w`, err)
-	}
-	if err := os.MkdirAll(filepath.Dir(final), 0o750); err != nil {
-		return ImageEntry{}, fmt.Errorf(`创建缓存目录失败: %w`, err)
-	}
-	// 同一父目录内 rename，失败时保留临时目录由 defer 清理，不会留下半成品。
-	if err := os.Rename(tmp, final); err != nil {
-		return ImageEntry{}, fmt.Errorf(`写入镜像缓存失败: %w`, err)
 	}
 	p.log(`✔ 拉取完成，镜像已写入缓存 %s`, final)
 	entry, err := readRemoteImage(opt.Dist, opt.Release, opt.Arch, opt.Variant)
@@ -139,6 +101,90 @@ func PullImage(ctx context.Context, opt PullImageOptions) (ImageEntry, error) {
 	// 拉取是后台任务，成功后立即刷新进程内镜像缓存，镜像页无需再等下一次全盘扫描。
 	_, _ = RefreshImages()
 	return entry, nil
+}
+
+func pullProgressReporter(onProgress func(int)) func(int) {
+	return func(percent int) {
+		if onProgress == nil {
+			return
+		}
+		if percent < 0 {
+			percent = 0
+		} else if percent > 100 {
+			percent = 100
+		}
+		onProgress(percent)
+	}
+}
+
+type pullDownloadTask struct {
+	ctx    context.Context
+	mirror string
+	item   lxcIndexEntry
+	tmp    string
+	p      pullLogger
+	report func(int)
+}
+
+func downloadPullImageFiles(t pullDownloadTask) error {
+	baseURL := t.mirror + `/` + strings.TrimPrefix(t.item.URL, `/`)
+	sums, err := fetchSHA256SUMS(t.ctx, t.mirror, t.item.URL)
+	if err != nil {
+		return err
+	}
+	if sums == nil {
+		t.p.log(`⚠ 镜像站未提供 SHA256SUMS，跳过完整性校验`)
+	} else {
+		t.p.log(`已获取 SHA256SUMS（%d 项），下载后逐项校验`, len(sums))
+	}
+	rootfsPath := filepath.Join(t.tmp, `rootfs.tar.xz`)
+	metaPath := filepath.Join(t.tmp, `meta.tar.xz`)
+	rootP := t.p
+	rootP.percent = func(pct int) { t.report(2 + pct*88/100) }
+	if err := downloadToFile(rootP, baseURL+`/rootfs.tar.xz`, rootfsPath); err != nil {
+		return fmt.Errorf(`下载 rootfs 失败: %w`, err)
+	}
+	t.report(91)
+	if err := verifyDownloaded(t.p, rootfsPath, sums); err != nil {
+		return fmt.Errorf(`rootfs 完整性校验失败: %w`, err)
+	}
+	t.report(93)
+	metaP := t.p
+	metaP.percent = func(pct int) { t.report(94 + pct*4/100) }
+	if err := downloadToFile(metaP, baseURL+`/meta.tar.xz`, metaPath); err != nil {
+		return fmt.Errorf(`下载镜像元数据失败: %w`, err)
+	}
+	t.report(98)
+	if err := verifyDownloaded(t.p, metaPath, sums); err != nil {
+		return fmt.Errorf(`镜像元数据完整性校验失败: %w`, err)
+	}
+	t.report(99)
+	t.p.log(`解包镜像元数据…`)
+	if err := extractMetaArchive(t.ctx, metaPath, t.tmp); err != nil {
+		return err
+	}
+	_ = os.Remove(metaPath)
+	return nil
+}
+
+func commitPullImageCache(item lxcIndexEntry, tmp, final, server string) error {
+	// #nosec G306 -- 缓存元数据仅面板进程可读，0640 保留组读权限。
+	if err := os.WriteFile(filepath.Join(tmp, `build_id`), []byte(item.Build), 0o640); err != nil {
+		return fmt.Errorf(`写入镜像版本失败: %w`, err)
+	}
+	// #nosec G306 -- 缓存元数据仅面板进程可读，0640 保留组读权限。
+	_ = os.WriteFile(filepath.Join(tmp, `.gopanel-server`), []byte(server), 0o640)
+	if err := os.RemoveAll(final); err != nil {
+		return fmt.Errorf(`清理旧缓存失败: %w`, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(final), 0o750); err != nil {
+		return fmt.Errorf(`创建缓存目录失败: %w`, err)
+	}
+	// 同一父目录内 rename，失败时保留临时目录由 defer 清理，不会留下半成品。
+	if err := os.Rename(tmp, final); err != nil {
+		return fmt.Errorf(`写入镜像缓存失败: %w`, err)
+	}
+	return nil
 }
 
 func normalizePullMirror(raw string) (string, string, error) {

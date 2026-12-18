@@ -230,3 +230,64 @@ func TestTaskCancelMidStep(t *testing.T) {
 		t.Fatalf("步骤中途取消应记为 canceled: %s %s", m.Status, m.ErrorMsg)
 	}
 }
+
+// TestTaskStepProgressPersistsWhileRunning 步骤内上报的细粒度进度必须实时落库，
+// 不能等步骤结束才更新（否则长步骤期间前端一直显示步骤起点的百分比）。
+func TestTaskStepProgressPersistsWhileRunning(t *testing.T) {
+	svc := newTestService(t)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	id, err := svc.Start(StartOptions{Type: taskdata.TypeApp, Name: `细粒度进度`},
+		Step{Name: `第一步`, Fn: func(ctx context.Context, r *Runner) error {
+			close(started)
+			r.SetStepProgress(1, 2)
+			<-release
+			return nil
+		}},
+		Step{Name: `第二步`, Fn: func(ctx context.Context, r *Runner) error {
+			return nil
+		}},
+	)
+	if err != nil {
+		t.Fatalf("创建任务: %v", err)
+	}
+	<-started
+	waitFor(t, 2*time.Second, func() bool {
+		got, err := svc.Get(id)
+		return err == nil && got != nil && got.Progress == 25
+	})
+	close(release)
+	m := waitDone(t, 3*time.Second, svc, id)
+	if m.Progress != 100 {
+		t.Fatalf("任务结束后进度应为 100%%，实际 %d%%", m.Progress)
+	}
+}
+
+// TestTaskStepProgressCapsAt99 最后一步上报 100% 时运行中最高只显示 99%，
+// 100% 留给任务终态写入，避免进度条提前走满。
+func TestTaskStepProgressCapsAt99(t *testing.T) {
+	svc := newTestService(t)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	id, err := svc.Start(StartOptions{Type: taskdata.TypeApp, Name: `单步进度`},
+		Step{Name: `唯一一步`, Fn: func(ctx context.Context, r *Runner) error {
+			r.SetStepPercent(100)
+			close(started)
+			<-release
+			return nil
+		}},
+	)
+	if err != nil {
+		t.Fatalf("创建任务: %v", err)
+	}
+	<-started
+	waitFor(t, 2*time.Second, func() bool {
+		got, err := svc.Get(id)
+		return err == nil && got != nil && got.Progress == 99
+	})
+	close(release)
+	m := waitDone(t, 3*time.Second, svc, id)
+	if m.Progress != 100 {
+		t.Fatalf("任务结束后进度应为 100%%，实际 %d%%", m.Progress)
+	}
+}

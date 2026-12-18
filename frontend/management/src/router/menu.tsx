@@ -89,6 +89,7 @@ export const menuTree: MenuNode[] = [
       { path: "/manager/notify-center", title: "通知中心" },
       { path: "/manager/import-export", title: "导入导出" },
       { path: "/manager/settings", title: "系统设置" },
+      { path: "/manager/automation", title: "自动化部署" },
       { path: "/manager/upgrade", title: "软件升级" },
       { path: "/manager/about", title: "关于系统" },
     ],

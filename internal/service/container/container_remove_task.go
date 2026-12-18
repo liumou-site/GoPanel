@@ -122,10 +122,12 @@ func (tc *containerRemoveScope) deleteAll(ctx context.Context, r *tasksvc.Runner
 		if err := tc.svc.RemoveContainerForce(ctx, it.ID); err != nil {
 			tc.failed++
 			r.Logf(`⚠ 删除失败 %s：%s`, it.Name, err.Error())
+			r.SetStepProgress(i+1, total)
 			continue
 		}
 		tc.deleted++
 		tc.svc.DropContainerEgressByID(it.ID)
+		r.SetStepProgress(i+1, total)
 	}
 }
 

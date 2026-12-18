@@ -132,3 +132,14 @@ func TestSummarizeTrivyReport(t *testing.T) {
 		t.Errorf("重点漏洞应按严重度排序: %#v", summary.TopFindings)
 	}
 }
+
+func TestParseBuildStepProgress(t *testing.T) {
+	if done, total, ok := parseBuildStepProgress(`Step 3/8 : RUN go build ./...`); !ok || done != 3 || total != 8 {
+		t.Fatalf("应解析 Step 3/8，实际 (%d,%d,%v)", done, total, ok)
+	}
+	for _, line := range []string{`#1 [internal] load build definition`, `Step x/8 : RUN`, `Step 9/8 : RUN`, ``} {
+		if _, _, ok := parseBuildStepProgress(line); ok {
+			t.Fatalf("非步骤行不应解析成功: %q", line)
+		}
+	}
+}

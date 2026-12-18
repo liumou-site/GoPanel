@@ -184,3 +184,35 @@ type UninstallParams struct {
 	CleanupNodes     bool // 级联删除关联后端节点（app_ident 匹配；仍被上游占用的自动保留）
 	CleanupDatabases bool // 级联删除安装时创建的关联数据库与专属账号（Redis 关联不建库，无需删除）
 }
+
+// StoreArtifactUpgradeParams runner-go 产物升级参数（避免长参数列表）。
+type StoreArtifactUpgradeParams struct {
+	Ident        string
+	Operator     string
+	Version      string
+	ArtifactURL  string
+	ArtifactName string
+	SHA256       string
+}
+
+// StoreUpdateFailureParams 应用更新失败记录参数。
+type StoreUpdateFailureParams struct {
+	Installed   *Installed
+	Type        string
+	FromVersion string
+	ToVersion   string
+	Trigger     string
+	Operator    string
+	Message     string
+}
+
+// StoreUpdateStartParams 应用更新开始记录参数。
+type StoreUpdateStartParams struct {
+	Installed   *Installed
+	Type        string
+	FromVersion string
+	ToVersion   string
+	Trigger     string
+	Operator    string
+	TaskID      string
+}

@@ -19,6 +19,7 @@ import (
 	aiassethandler "cnb.cool/liumou178/GoPanel/internal/handler/aiasset"
 	aiassistanthandler "cnb.cool/liumou178/GoPanel/internal/handler/aiassistant"
 	assetpackhandler "cnb.cool/liumou178/GoPanel/internal/handler/assetpack"
+	automationhandler "cnb.cool/liumou178/GoPanel/internal/handler/automation"
 	backuphandler "cnb.cool/liumou178/GoPanel/internal/handler/backup"
 	configsynchandler "cnb.cool/liumou178/GoPanel/internal/handler/configsync"
 	containerhandler "cnb.cool/liumou178/GoPanel/internal/handler/container"
@@ -59,6 +60,8 @@ func registerSettingsAndContainerRoutes(authed, api *gin.RouterGroup) {
 	hostallowlisthandler.New().Register(authed.Group(`/manager/host-allowlist`))
 	// DNS 解析记录联动（经 API Key 调用外部 dns-go 服务，manager/dns 页面依赖）
 	dnslinkhandler.New(dnsaccountsvc.NewService()).Register(authed.Group(`/manager/dns`))
+	// 自动化部署：runner-go 接入与接收镜像更新任务、应用自动更新设置
+	automationhandler.New().Register(authed.Group(`/manager/settings`))
 	// 容器管理（新前端 manager/docker 页面依赖：容器/镜像/网络/卷 + 配置导出）
 	containerhandler.New(containersvc.Svc).Register(authed.Group(`/manager/container`))
 	// 容器 WebSocket 终端（浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；

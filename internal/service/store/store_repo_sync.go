@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -23,13 +24,13 @@ import (
 // 单次请求由 HTTP 客户端超时兜底，整条链路交给后台任务，取消/终止时随父 ctx 退出。
 // 全部失败才记录同步错误并返回，避免一次网络抖动让该源整天停留在旧数据。
 func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
-	return s.syncRepoWithContext(context.Background(), repo, nil)
+	return s.syncRepoWithContext(context.Background(), repo, nil, nil)
 }
 
 // syncRepoWithContext 可取消的仓库同步：logf 非空时把尝试过程写进任务日志。
 // 日志会带上每次尝试的耗时与失败原因，方便区分「网络一直挂住」与「应用太多跑不完」。
 func (s *StoreService) syncRepoWithContext(ctx context.Context, repo *storedata.Repo,
-	logf func(string, ...any)) (int, error) {
+	logf func(string, ...any), progress func(int)) (int, error) {
 	if repo == nil {
 		return 0, fmt.Errorf(`仓库源为空，无法同步`)
 	}
@@ -44,7 +45,7 @@ func (s *StoreService) syncRepoWithContext(ctx context.Context, repo *storedata.
 				attempt+1, total, repo.URL, storeRepoBranchLabel(repo))
 		}
 		started := time.Now()
-		count, err := s.syncRepoOnce(ctx, repo, logf)
+		count, err := s.syncRepoOnce(ctx, repo, logf, progress)
 		elapsed := time.Since(started).Round(time.Millisecond)
 		if err == nil {
 			if logf != nil {
@@ -72,11 +73,26 @@ func (s *StoreService) syncRepoWithContext(ctx context.Context, repo *storedata.
 // 失败摘要。定时更新与主动触发共用这一份编排，避免两条路径行为漂移；
 // 单个源内部的应用描述由 syncRepoOnce 并发拉取。
 func (s *StoreService) syncRepoBatch(ctx context.Context, repos []*storedata.Repo,
-	logf func(string, ...any)) (int, []string) {
+	logf func(string, ...any), progress func(int)) (int, []string) {
 	apps := 0
 	failures := make([]string, 0, len(repos))
-	for _, repo := range repos {
-		count, err := s.syncRepoWithContext(ctx, repo, logf)
+	totalRepos := len(repos)
+	for i, repo := range repos {
+		repoProgress := func(percent int) {
+			if progress == nil || totalRepos <= 0 {
+				return
+			}
+			if percent < 0 {
+				percent = 0
+			} else if percent > 100 {
+				percent = 100
+			}
+			progress((i*100 + percent) / totalRepos)
+		}
+		if progress != nil {
+			repoProgress(0)
+		}
+		count, err := s.syncRepoWithContext(ctx, repo, logf, repoProgress)
 		if err != nil {
 			if logf != nil {
 				logf(`✖ 仓库 %s 同步失败：%v`, repo.Name, err)
@@ -92,6 +108,9 @@ func (s *StoreService) syncRepoBatch(ctx context.Context, repos []*storedata.Rep
 		apps += count
 		if logf != nil {
 			logf(`✔ 仓库 %s 同步完成，共 %d 个应用`, repo.Name, count)
+		}
+		if progress != nil {
+			repoProgress(100)
 		}
 	}
 	return apps, failures
@@ -113,8 +132,9 @@ type storeAppSyncResult struct {
 // fetchStoreAppsConcurrently 并发拉取应用描述，按完成顺序返回；单项失败只带
 // err 返回，不中断其余项。ctx 取消后停止派发并等待在途请求结束。
 func (s *StoreService) fetchStoreAppsConcurrently(ctx context.Context, load storeAppLoad,
-	apps []StoreEntry) []storeAppSyncResult {
+	apps []StoreEntry, onProgress func(done, total int)) []storeAppSyncResult {
 	total := len(apps)
+	var completed atomic.Int32
 	results := make(chan storeAppSyncResult, total)
 	sem := make(chan struct{}, storeAppSyncConcurrency)
 	var wg sync.WaitGroup
@@ -138,6 +158,9 @@ scheduling:
 				err:     err,
 				elapsed: time.Since(started).Round(time.Millisecond),
 			}
+			if onProgress != nil {
+				onProgress(int(completed.Add(1)), total)
+			}
 		}(i, entry)
 	}
 	go func() {
@@ -156,7 +179,7 @@ scheduling:
 // 应用描述并发拉取，单个应用失败只记日志并跳过，不影响其余应用。
 // logf 非空时输出索引与每个应用的拉取耗时，便于定位单请求挂住还是应用数量过多。
 func (s *StoreService) syncRepoOnce(ctx context.Context, repo *storedata.Repo,
-	logf func(string, ...any)) (int, error) {
+	logf func(string, ...any), progress func(int)) (int, error) {
 	localRoot := s.prepareStoreRepoCheckout(ctx, repo, logf)
 	indexLabel := storeRepoFileLabel(repo, ``)
 	if strings.Compare(localRoot, ``) != 0 {
@@ -197,7 +220,13 @@ func (s *StoreService) syncRepoOnce(ctx context.Context, repo *storedata.Repo,
 	}
 	total := len(index.Apps)
 	load := storeAppLoad{repo: repo, raw: raw, localRoot: localRoot}
-	for _, res := range s.fetchStoreAppsConcurrently(ctx, load, index.Apps) {
+	fetchProgress := func(done, total int) {
+		if progress == nil || total <= 0 {
+			return
+		}
+		progress(done * 100 / total)
+	}
+	for _, res := range s.fetchStoreAppsConcurrently(ctx, load, index.Apps, fetchProgress) {
 		label := storeEntryLabel(res.entry)
 		if res.err != nil {
 			// 取消后继续处理只会把「部分写入」当成成功，结束循环后统一返回取消错误

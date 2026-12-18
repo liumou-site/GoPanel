@@ -67,6 +67,16 @@ func (s *Service) scanStep(scanID uint, target string, settings *virusdata.Setti
 			path string
 			size int64
 		}
+		totalFiles := countScanCandidates(ctx, target, limit)
+		if totalFiles > 0 {
+			r.Logf(`待扫描文件：%d 个`, totalFiles)
+		}
+		var processed atomic.Int64
+		reportDone := func() {
+			if totalFiles > 0 {
+				r.SetStepProgress(int(processed.Add(1)), totalFiles)
+			}
+		}
 		jobs := make(chan job, workers*2)
 		var wg sync.WaitGroup
 		var fatalMu sync.Mutex
@@ -89,13 +99,16 @@ func (s *Service) scanStep(scanID uint, target string, settings *virusdata.Setti
 			defer wg.Done()
 			for item := range jobs {
 				if ctx.Err() != nil {
+					reportDone()
 					continue // 取消后继续排空，避免生产者阻塞
 				}
 				if getFatal() != nil {
+					reportDone()
 					continue // 引擎已判定不可用：排空剩余任务后退出
 				}
 				res, scanErr := client.ScanFile(ctx, item.path, item.size)
 				if scanErr != nil {
+					reportDone()
 					if ctx.Err() != nil {
 						continue
 					}
@@ -115,6 +128,7 @@ func (s *Service) scanStep(scanID uint, target string, settings *virusdata.Setti
 					if n := atomic.LoadInt64(&stats.files); n%200 == 0 {
 						r.Logf(`已扫描 %d 个文件，命中 %d`, n, atomic.LoadInt64(&stats.infected))
 					}
+					reportDone()
 					continue
 				}
 				atomic.AddInt64(&stats.infected, 1)
@@ -132,6 +146,7 @@ func (s *Service) scanStep(scanID uint, target string, settings *virusdata.Setti
 					atomic.AddInt64(&stats.quarantined, 1)
 					r.Logf(`已隔离: %s`, item.path)
 				}
+				reportDone()
 			}
 		}
 		wg.Add(workers)

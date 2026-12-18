@@ -80,8 +80,10 @@ func (s *Service) CloneLXCContainerTask(opt lxcapi.CloneContainerOptions) (strin
 				if done > all {
 					done = all
 				}
+				pct := int(done * 100 / all)
 				r.ReplaceLog(`lxc-clone-rootfs`, `复制 rootfs 进度：%s / %s（%d%%）`,
-					formatLXCSize(done), formatLXCSize(all), done*100/all)
+					formatLXCSize(done), formatLXCSize(all), pct)
+				r.SetStepPercent(pct)
 			})
 			if err != nil {
 				return sess.Abort(`复制 rootfs 失败`, err)

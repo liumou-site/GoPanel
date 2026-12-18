@@ -106,6 +106,8 @@ func migrateModels() []tabler {
 		&storedata.Repo{},
 		&storedata.App{},
 		&storedata.Installed{},
+		// 应用更新记录（手动 / 自动 / runner-go 部署）
+		&storedata.UpdateRecord{},
 		// 应用版本 tag 快照（每日同步落库，安装向导直接读本地并展示最后更新时间）
 		&storedata.AppTag{},
 		&certificatedata.Certificate{},

@@ -53,15 +53,20 @@ func (s *Service) CheckUpgrade(uuid string) (*hostnodedata.UpgradeView, error) {
 //
 // 只查在线节点：离线节点的请求必然超时，白等一轮没有任何信息增量。
 func (s *Service) CheckUpgradeAll() *hostnodedata.BatchUpgradeResult {
+	return s.checkUpgradeAll(nil)
+}
+
+// checkUpgradeAll 带逐节点进度回调的批量检查更新（后台任务使用）。
+func (s *Service) checkUpgradeAll(onProgress func(done, total int)) *hostnodedata.BatchUpgradeResult {
 	nodes, _, err := s.repo.List(&hostnodedata.QueryRequest{Size: -1})
 	if err != nil {
 		logger.Error(`批量检查节点更新失败：读取节点列表出错`, zap.Error(err))
 		return &hostnodedata.BatchUpgradeResult{Items: []hostnodedata.BatchUpgradeItem{}}
 	}
-	return runUpgradeBatch(opCheckUpgrade, onlineNodes(nodes), func(node *hostnodedata.HostNode) error {
+	return runUpgradeBatchWithProgress(opCheckUpgrade, onlineNodes(nodes), func(node *hostnodedata.HostNode) error {
 		_, err := s.fetchUpgrade(node)
 		return err
-	})
+	}, onProgress)
 }
 
 // StartUpgrade 向单个节点下发升级指令。
@@ -81,6 +86,11 @@ func (s *Service) StartUpgrade(uuid string, restart bool) (*hostnodedata.Upgrade
 //   - 未指定：只取「在线且缓存显示可升级」的节点。没检查过的节点不会被顺带升级，
 //     避免「点一次批量更新，把一堆没验证过的机器全重启了」。
 func (s *Service) StartUpgradeBatch(in *hostnodedata.UpgradeInput) (*hostnodedata.BatchUpgradeResult, error) {
+	return s.startUpgradeBatch(in, nil)
+}
+
+// startUpgradeBatch 带逐节点进度回调的批量下发升级指令（后台任务使用）。
+func (s *Service) startUpgradeBatch(in *hostnodedata.UpgradeInput, onProgress func(done, total int)) (*hostnodedata.BatchUpgradeResult, error) {
 	restart := in != nil && in.Restart
 	result := &hostnodedata.BatchUpgradeResult{Items: []hostnodedata.BatchUpgradeItem{}}
 	targets := make([]*hostnodedata.HostNode, 0)
@@ -110,13 +120,13 @@ func (s *Service) StartUpgradeBatch(in *hostnodedata.UpgradeInput) (*hostnodedat
 		// 没有目标不是「成功处理了 0 台」，而是前提未满足
 		return nil, berrors.ErrInvalidInput
 	}
-	result.Items = append(result.Items, runUpgradeBatch(opPushUpgrade, targets, func(node *hostnodedata.HostNode) error {
+	result.Items = append(result.Items, runUpgradeBatchWithProgress(opPushUpgrade, targets, func(node *hostnodedata.HostNode) error {
 		if strings.Compare(node.Status, hostnodedata.StatusOnline) != 0 {
 			return errNodeOffline
 		}
 		_, err := s.pushUpgrade(node, restart)
 		return err
-	}).Items...)
+	}, onProgress).Items...)
 	result.Total = len(result.Items)
 	for _, item := range result.Items {
 		if item.Success {
@@ -196,7 +206,7 @@ func onlineNodes(nodes []*hostnodedata.HostNode) []*hostnodedata.HostNode {
 	return out
 }
 
-// runUpgradeBatch 并发对目标节点执行 action，汇总逐节点结果。
+// runUpgradeBatchWithProgress 并发对目标节点执行 action，汇总逐节点结果。
 //
 // 并发上限在**派发前**用信号量拦住（而不是启动后再排队），
 // 保证任何时刻真正在跑的节点调用不超过 upgradeConcurrency。
@@ -204,7 +214,10 @@ func onlineNodes(nodes []*hostnodedata.HostNode) []*hostnodedata.HostNode {
 // op 为操作名（检查更新 / 下发升级），用于日志归类：批量失败时前端只展示前几条
 // 明细，服务端需要一份完整可检索的记录——「哪几台没成功、报的什么错」在用户关掉
 // 页面之后就再也查不到了。
-func runUpgradeBatch(op string, nodes []*hostnodedata.HostNode, action func(*hostnodedata.HostNode) error) *hostnodedata.BatchUpgradeResult {
+//
+// 额外在每台节点处理完成后回调已完成数量，供后台任务驱动进度条。
+func runUpgradeBatchWithProgress(op string, nodes []*hostnodedata.HostNode, action func(*hostnodedata.HostNode) error,
+	onProgress func(done, total int)) *hostnodedata.BatchUpgradeResult {
 	result := &hostnodedata.BatchUpgradeResult{
 		Total: len(nodes),
 		Items: make([]hostnodedata.BatchUpgradeItem, 0, len(nodes)),
@@ -215,6 +228,8 @@ func runUpgradeBatch(op string, nodes []*hostnodedata.HostNode, action func(*hos
 	sem := make(chan struct{}, upgradeConcurrency)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
+	completed := 0
+	total := len(nodes)
 	for _, node := range nodes {
 		wg.Add(1)
 		sem <- struct{}{}
@@ -228,7 +243,12 @@ func runUpgradeBatch(op string, nodes []*hostnodedata.HostNode, action func(*hos
 			}
 			mu.Lock()
 			result.Items = append(result.Items, item)
+			completed++
+			done := completed
 			mu.Unlock()
+			if onProgress != nil {
+				onProgress(done, total)
+			}
 		}(node)
 	}
 	wg.Wait()

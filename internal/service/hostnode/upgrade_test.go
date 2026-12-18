@@ -160,7 +160,7 @@ func TestUpgradeBatchConcurrency(t *testing.T) {
 	}
 	var mu sync.Mutex
 	seen := map[string]bool{}
-	result := runUpgradeBatch(`测试`, nodes, func(node *hostnodedata.HostNode) error {
+	result := runUpgradeBatchWithProgress(`测试`, nodes, func(node *hostnodedata.HostNode) error {
 		mu.Lock()
 		seen[node.Uuid] = true
 		mu.Unlock()
@@ -168,7 +168,7 @@ func TestUpgradeBatchConcurrency(t *testing.T) {
 			return errors.New(`节点不可达`)
 		}
 		return nil
-	})
+	}, nil)
 	if result.Total != 3 || result.Succeeded != 2 || result.Failed != 1 {
 		t.Fatalf("汇总错误: %+v", result)
 	}
@@ -182,10 +182,10 @@ func TestUpgradeBatchConcurrency(t *testing.T) {
 	}
 
 	// 空列表：不算失败，也不应 panic
-	empty := runUpgradeBatch(`测试`, nil, func(*hostnodedata.HostNode) error {
+	empty := runUpgradeBatchWithProgress(`测试`, nil, func(*hostnodedata.HostNode) error {
 		t.Fatal("空列表不应触发任何调用")
 		return nil
-	})
+	}, nil)
 	if empty.Total != 0 || len(empty.Items) != 0 {
 		t.Fatalf("空列表结果应为空: %+v", empty)
 	}

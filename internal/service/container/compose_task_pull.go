@@ -21,6 +21,13 @@ type pullProgress interface {
 	Command(command string)
 }
 
+// stepPercentReporter 可选进度落地面：支持细粒度进度的执行器
+// （*tasksvc.Runner）实现该方法后，镜像拉取会按各层总字节数折算百分比，
+// 避免整个拉取过程进度条一直停在步骤起点。
+type stepPercentReporter interface {
+	SetStepPercent(percent int)
+}
+
 // pullTarget 一次拉取的镜像引用与认证信息。
 type pullTarget struct {
 	image        string
@@ -53,6 +60,41 @@ func pullImageOnce(ctx context.Context, cli *client.Client, target pullTarget, r
 		return err
 	}
 	defer func() { _ = resp.Close() }()
+	// 按层完成度折算整体百分比：每层等权，避免先完成的层在总大小尚未全部
+	// 上报时把进度一下顶到 99%。状态事件（Download complete / Pull complete /
+	// Already exists）把该层记为完成，单层下载中则用 current/total 比例。
+	type layerProgress struct {
+		current int64
+		total   int64
+		done    bool
+	}
+	layers := make(map[string]*layerProgress)
+	reportProgress := func() {
+		reporter, ok := r.(stepPercentReporter)
+		if !ok || len(layers) == 0 {
+			return
+		}
+		var sum float64
+		for _, lp := range layers {
+			switch {
+			case lp.done:
+				sum += 1
+			case lp.total > 0:
+				ratio := float64(lp.current) / float64(lp.total)
+				if ratio > 1 {
+					ratio = 1
+				}
+				sum += ratio
+			}
+		}
+		percent := int(sum * 100 / float64(len(layers)))
+		if percent >= 100 {
+			percent = 99
+		}
+		if percent > 0 {
+			reporter.SetStepPercent(percent)
+		}
+	}
 	for msg, err := range resp.JSONMessages(ctx) {
 		if err != nil {
 			r.Logf(`✖ 拉取 %s 的响应流中断，原始错误：%v`, image, err)
@@ -66,6 +108,19 @@ func pullImageOnce(ctx context.Context, cli *client.Client, target pullTarget, r
 			if line, ok := formatPullLayerLine(msg); ok {
 				r.ReplaceLog(msg.ID, `%s`, line)
 			}
+			lp := layers[msg.ID]
+			if lp == nil {
+				lp = &layerProgress{}
+				layers[msg.ID] = lp
+			}
+			switch {
+			case strings.Contains(msg.Status, `complete`) || strings.Compare(msg.Status, `Already exists`) == 0:
+				lp.done = true
+			case msg.Progress != nil && msg.Progress.Total > 0:
+				lp.current = msg.Progress.Current
+				lp.total = msg.Progress.Total
+			}
+			reportProgress()
 			continue
 		}
 		switch {

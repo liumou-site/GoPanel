@@ -70,6 +70,7 @@ const ManagerServices = lazy(() => import("@/views/Services"));
 const ManagerSystemd = lazy(() => import("@/views/SystemdServices"));
 const ManagerAbout = lazy(() => import("@/views/About"));
 const ManagerSettings = lazy(() => import("@/views/Settings"));
+const ManagerAutomation = lazy(() => import("@/views/Automation"));
 const ManagerTasks = lazy(() => import("@/views/Tasks"));
 const ManagerNotifyCenter = lazy(() => import("@/views/NotifyCenter"));
 const ManagerUpstream = lazy(() => import("@/views/Upstream"));
@@ -189,6 +190,7 @@ export default function AppRouter() {
         { path: "manager/tasks", element: lazyEl(ManagerTasks) },
         { path: "manager/notify-center", element: lazyEl(ManagerNotifyCenter) },
         { path: "manager/settings", element: lazyEl(ManagerSettings) },
+        { path: "manager/automation", element: lazyEl(ManagerAutomation) },
         { path: "manager/upgrade", element: lazyEl(ManagerUpgrade) },
         { path: "manager/about", element: lazyEl(ManagerAbout) },
 

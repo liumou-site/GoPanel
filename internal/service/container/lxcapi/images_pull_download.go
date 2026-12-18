@@ -17,8 +17,10 @@ import (
 
 // pullLogger 拉取过程的进度输出通道（任务模式下指向任务日志）。
 type pullLogger struct {
-	ctx  context.Context
-	logf func(format string, args ...any)
+	ctx     context.Context
+	logf    func(format string, args ...any)
+	percent func(percent int) // 可选下载百分比回调
+	total   int64             // 当前下载文件总字节数（Content-Length，未知为 0）
 }
 
 // log 输出一行过程日志；未挂日志通道时静默。
@@ -49,6 +51,7 @@ func downloadToFile(p pullLogger, rawURL, dst string) error {
 	if err != nil {
 		return err
 	}
+	p.total = resp.ContentLength
 	p.log(`  开始下载 %s（%s）`, filepath.Base(dst), humanBytes(resp.ContentLength))
 	copied, err := copyWithProgress(p, f, resp.Body)
 	if err != nil {
@@ -67,6 +70,7 @@ func copyWithProgress(p pullLogger, dst io.Writer, src io.Reader) (int64, error)
 	buf := make([]byte, 256<<10)
 	var copied int64
 	last := time.Now()
+	lastPercent := -1
 	for {
 		n, readErr := src.Read(buf)
 		if n > 0 {
@@ -74,6 +78,16 @@ func copyWithProgress(p pullLogger, dst io.Writer, src io.Reader) (int64, error)
 				return copied, writeErr
 			}
 			copied += int64(n)
+			if p.percent != nil && p.total > 0 {
+				pct := int(copied * 100 / p.total)
+				if pct > 100 {
+					pct = 100
+				}
+				if pct != lastPercent {
+					lastPercent = pct
+					p.percent(pct)
+				}
+			}
 			if time.Since(last) >= 2*time.Second {
 				last = time.Now()
 				p.log(`… 已下载 %s`, humanBytes(copied))

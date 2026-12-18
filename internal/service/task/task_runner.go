@@ -57,9 +57,11 @@ type Runner struct {
 	repo   taskRepoInterface
 	unreg  func()
 	// onFinish 终态回调（业务域注册，如安装失败时修正安装记录状态）
-	onFinish FinishHook
-	flush    time.Time // 上次状态落库时间
-	done     bool      // 是否已写入终态（防取消与完成竞态）
+	onFinish  FinishHook
+	flush     time.Time // 上次状态落库时间
+	stepIndex int       // 当前步骤下标（从 0 开始）
+	stepTotal int       // 总步骤数
+	done      bool      // 是否已写入终态（防取消与完成竞态）
 	// recovered 返回本任务是否已被启动恢复标记为失败（非空即失败原因）。
 	recovered func() string
 	// logw 任务日志文件写入器（常驻句柄，任务结束时关闭）
@@ -205,6 +207,8 @@ func (r *Runner) run() {
 		r.mu.Lock()
 		r.data.CurrentStep = step.Name
 		r.data.Progress = i * 100 / total
+		r.stepIndex = i
+		r.stepTotal = total
 		r.mu.Unlock()
 		r.Logf(`▶ 开始：%s`, step.Name)
 		r.persist()

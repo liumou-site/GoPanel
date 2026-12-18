@@ -39,7 +39,7 @@ func (s *StoreService) CheckInstalledUpdatesTask() (string, error) {
 		{
 			Name: fmt.Sprintf(`检测 %d 个已安装应用`, len(rows)),
 			Fn: func(ctx context.Context, runner *tasksvc.Runner) error {
-				checked, failed = s.checkInstalledUpdates(ctx, rows, runner.Logf)
+				checked, failed = s.checkInstalledUpdatesWithProgress(ctx, rows, runner.Logf, runner.SetStepProgress)
 				return nil // 单应用失败只跳过，不影响其余应用
 			},
 		},
@@ -60,10 +60,14 @@ func (s *StoreService) CheckInstalledUpdatesTask() (string, error) {
 	}, steps...)
 }
 
-// checkInstalledUpdates 并发检测一批安装记录（上限 storeInstalledVersionLimit），
-// 返回检测成功与跳过 / 失败的应用数。logf 可为 nil（单测直接调用时）。
-func (s *StoreService) checkInstalledUpdates(ctx context.Context, rows []*storedata.Installed, logf func(string, ...any)) (int, int) {
-	var checked, failed atomic.Int32
+// checkInstalledUpdatesWithProgress 并发检测一批安装记录（上限 storeInstalledVersionLimit），
+// 返回检测成功与跳过 / 失败的应用数；logf 可为 nil（单测直接调用时）。
+// 按「已完成应用数」上报步骤内进度；并发检测时由原子计数保证完成量单调递增，
+// 供任务进度条实时刷新。
+func (s *StoreService) checkInstalledUpdatesWithProgress(ctx context.Context, rows []*storedata.Installed,
+	logf func(string, ...any), onProgress func(done, total int)) (int, int) {
+	var checked, failed, completed atomic.Int32
+	total := len(rows)
 	sem := make(chan struct{}, storeInstalledVersionLimit)
 	var wg sync.WaitGroup
 scheduling:
@@ -77,6 +81,11 @@ scheduling:
 		go func(inst *storedata.Installed) {
 			defer wg.Done()
 			defer func() { <-sem }()
+			defer func() {
+				if onProgress != nil {
+					onProgress(int(completed.Add(1)), total)
+				}
+			}()
 			if s.checkInstalledUpdate(inst) {
 				checked.Add(1)
 				if logf != nil {
