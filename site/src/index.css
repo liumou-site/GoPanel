@@ -1,0 +1,18 @@
+/* GoPanel 官网样式入口：按区块拆分，单文件控制在 250 行内 */
+@import './styles/tokens.css';
+@import './styles/base.css';
+@import './styles/ui.css';
+@import './styles/nav.css';
+@import './styles/hero.css';
+@import './styles/demo.css';
+@import './styles/demo-views.css';
+@import './styles/demo-services.css';
+@import './styles/demo-tables.css';
+@import './styles/demo-traffic.css';
+@import './styles/features.css';
+@import './styles/modules.css';
+@import './styles/deploy.css';
+@import './styles/release.css';
+@import './styles/faq.css';
+@import './styles/cta-footer.css';
+@import './styles/demo-terminal.css';

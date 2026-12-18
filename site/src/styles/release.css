@@ -1,0 +1,218 @@
+/* 部署区块：最新版徽标与「直接下载」列表（数据实时取自 CNB Release） */
+.deploy-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 7px 14px;
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--chip-bg);
+  border: 1px solid var(--border);
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.deploy-version:hover {
+  color: var(--text-1);
+  border-color: var(--border-strong);
+}
+
+.deploy-version i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 10px var(--ok);
+}
+
+.deploy-version .mono {
+  font-weight: 600;
+  color: var(--brand-light);
+}
+
+.release {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.release-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.release-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.release-tag {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-1);
+}
+
+.release-meta {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.release-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-light);
+  transition: color 0.2s;
+}
+
+.release-more:hover {
+  color: var(--text-1);
+}
+
+.release-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.release-item {
+  --rc: var(--mod-web);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px 54px 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--chip-bg);
+  border: 1px solid var(--border);
+  transition: transform 0.25s var(--ease-out), border-color 0.25s, background 0.25s;
+}
+
+.release-item.is-checksums {
+  --rc: var(--mod-ops);
+}
+
+.release-item:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--rc) 55%, transparent);
+  background: color-mix(in srgb, var(--rc) 10%, var(--chip-bg));
+}
+
+.release-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.release-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+.release-kind i {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--rc);
+  box-shadow: 0 0 10px var(--rc);
+}
+
+.release-size {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.release-file {
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-dl {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 50%;
+  color: var(--rc);
+  background: color-mix(in srgb, var(--rc) 14%, transparent);
+  transition: transform 0.25s var(--ease-out), background 0.25s;
+}
+
+.release-dl svg {
+  transform: rotate(90deg);
+}
+
+.release-item:hover .release-dl {
+  transform: translateY(2px);
+  background: color-mix(in srgb, var(--rc) 26%, transparent);
+}
+
+.release-note {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-3);
+}
+
+.release-empty {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.release-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  min-height: 120px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.release-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--brand-light);
+  animation: release-spin 0.8s linear infinite;
+}
+
+@keyframes release-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 720px) {
+  .release-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .release-tag {
+    font-size: 22px;
+  }
+}

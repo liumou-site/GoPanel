@@ -68,8 +68,10 @@ pnpm install
 pnpm run build      # 产出 .vitepress/dist，交给任意静态托管即可
 ```
 
-> 若将来要恢复自动发布，请先确认部署目标与凭据（`EDGEONE_API_TOKEN`），
-> 再按 `.cnb/dev-produce.yml` 头部的片段约定重新加一条独立流水线。
+> VitePress 文档站仍按上述方式人工发布；新的官网落地页位于仓库根 `site/`
+> （React 19 + Vite 单页），已由 `.cnb/site.yml` 在 `master` push 且命中
+> `site/**` 时自动构建并发布到 EdgeOne Pages 项目 `gopanel`（独立流水线，
+> 凭据为 `liumou178/secrets` 中的 `EDGEONE_PAGES_API_TOKEN`）。
 
 
 ## 与仓库内文档的关系

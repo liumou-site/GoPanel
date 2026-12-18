@@ -1,0 +1,13 @@
+{
+  "name": "GoPanel — Web 服务管理面板",
+  "short_name": "GoPanel",
+  "description": "站点、证书、DNS、数据库、容器与服务器运维，一个面板全部搞定。",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#070a14",
+  "theme_color": "#1d5ce6",
+  "icons": [
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

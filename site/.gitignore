@@ -1,0 +1,6 @@
+node_modules
+dist
+*.local
+
+# 构建期生成的 CNB 最新 Release 快照（npm run build 的 prebuild 自动写入）
+public/api/

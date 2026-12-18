@@ -192,9 +192,9 @@
 #    - binary: 两架构 Linux 二进制（linux-amd64 / linux-arm64，
 #               压缩为 .tar.gz + SHA256SUMS），dev 线发布到 Release `dev`、
 #               tag 线发布到对应 tag；安装见 scripts/install.sh。
-#    - 官网（VitePress，源码 frontend/vitepress/）**不再由流水线发布**：
-#                2026-11-10 起移除 website 流水线（构建 + 部署），站点发布改由
-#                人工 / 其他渠道完成；本地预览：cd frontend/vitepress && npm run dev。
+#    - 官网落地页（React 单页，源码 site/）：master push 且 site/** 变更时由
+#               .cnb/site.yml 构建并发布到 EdgeOne Pages 项目 gopanel；
+#               面向使用者的 VitePress 文档站（frontend/vitepress/）仍不由流水线发布。
 #
 #  ── 国内镜像加速 ────────────────────────────────────────────
 #  所有 script 阶段在**任何依赖下载动作之前** source scripts/cnb/mirror-env.sh
@@ -224,6 +224,8 @@ include:
   # PR 触发线（ISSUE #75 重新启用；ISSUE #195 曾停用，原配置副本留在 .cnb/pr.yml）
   - .cnb/pr.yml
   - .cnb/release.yml
+  # 官网（React 单页 site/）发布到 EdgeOne Pages
+  - .cnb/site.yml
   # 云原生开发环境：用 gvt 发布的 dev-env 镜像（Go/Node/Rust/Zig + gvt）
   - .cnb/vscode.yml
   # 外部 API 触发流水线（ISSUE #231）：api_trigger / api_trigger_npc

@@ -1,0 +1,42 @@
+/* 宿主机终端演示视图 */
+.demo-terminal {
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.demo-terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--text-3);
+  background: var(--glass-strong);
+  border-bottom: 1px solid var(--border);
+}
+
+.demo-terminal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 18px 20px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-2);
+  background: var(--code-bg);
+}
+
+.term-prompt {
+  color: var(--brand-gold);
+}
+
+.term-out {
+  margin-top: 2px;
+  color: var(--ok);
+}
+
+.term-out.is-warn {
+  color: var(--danger);
+}

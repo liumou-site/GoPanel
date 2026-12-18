@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>GoPanel — 一个面板，管好整台服务器</title>
+    <meta
+      name="description"
+      content="GoPanel 是面向站长与运维的开源 Web 服务管理面板：站点、SSL 证书、DNS、数据库、多容器引擎、应用商店与服务器运维收进同一个界面。React SPA 内嵌单二进制交付，支持 Linux amd64 / arm64，AGPL-3.0 开源。"
+    />
+    <meta name="keywords" content="GoPanel,服务器管理面板,Linux面板,运维,容器管理,应用商店,Docker,自托管,Go,开源" />
+    <meta name="theme-color" content="#070a14" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef1f8" media="(prefers-color-scheme: light)" />
+    <meta name="color-scheme" content="dark light" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="GoPanel" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content="GoPanel — 一个面板，管好整台服务器" />
+    <meta
+      property="og:description"
+      content="站点 / 证书 / DNS / 数据库 / 容器 / 运维装进同一个管理台。一条命令装好，单文件交付，AGPL-3.0 开源。"
+    />
+    <!-- 部署到正式域名后，把 og:image / og:url 换成绝对地址 -->
+    <meta property="og:image" content="/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-512.png" type="image/png" sizes="512x512" />
+    <link rel="apple-touch-icon" href="/favicon-512.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <script>
+      /* 首屏前应用主题：记住的选择 → 系统偏好，避免闪烁 */
+      (function () {
+        var d = document.documentElement;
+        var t = null;
+        try {
+          t = localStorage.getItem('gopanel-site-theme');
+        } catch (e) {
+          /* 隐私模式下 localStorage 不可用，按系统偏好走 */
+        }
+        if (t !== 'light' && t !== 'dark') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        d.setAttribute('data-theme', t);
+        d.classList.add('js');
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

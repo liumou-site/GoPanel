@@ -1,0 +1,152 @@
+/* 顶部导航：悬浮玻璃胶囊 + 移动端下拉面板 */
+.nav-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: 14px var(--gutter) 0;
+  pointer-events: none;
+}
+
+.nav-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: linear-gradient(180deg, var(--bg) 20%, transparent);
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+.nav-wrap.is-scrolled::before {
+  opacity: 0.86;
+}
+
+.nav {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: var(--content-max);
+  height: 58px;
+  margin: 0 auto;
+  padding: 0 10px 0 16px;
+  border-radius: var(--radius-full);
+}
+
+.nav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.nav-brand img {
+  border-radius: 9px;
+  box-shadow: 0 6px 18px -6px rgba(29, 92, 230, 0.7);
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 auto;
+}
+
+.nav-links a {
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  font-size: 14px;
+  color: var(--text-2);
+  transition: color 0.2s, background 0.2s;
+}
+
+.nav-links a:hover {
+  color: var(--text-1);
+  background: var(--chip-bg);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.nav-repo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  border: 1px solid var(--border);
+  background: var(--glass-soft);
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.nav-repo:hover {
+  color: var(--text-1);
+  border-color: rgba(76, 132, 255, 0.45);
+  background: var(--chip-bg);
+}
+
+.nav-menu {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .nav-links {
+    position: absolute;
+    top: 66px;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    margin: 0;
+    padding: 10px;
+    border-radius: var(--radius-lg);
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition: opacity 0.22s, transform 0.22s, visibility 0.22s;
+  }
+
+  .nav-links.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+
+  .nav-links a {
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    font-size: 15px;
+  }
+
+  .nav-menu {
+    display: inline-grid;
+  }
+
+  .nav-repo span,
+  .nav-cta {
+    display: none;
+  }
+
+  .nav-repo {
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+}
