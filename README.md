@@ -26,7 +26,7 @@
   <a href="https://cnb.cool/liumou178/GoPanel/-/builds"><img src="https://cnb.cool/liumou178/GoPanel/-/badge/git/latest/ci/pipeline-as-code?branch=master" alt="Pipeline" /></a>
 </p>
 
-[官网与文档](https://docs.gopanel.liumou.site) · [核心亮点](#-核心亮点) · [为什么再造一个面板](#-为什么再造一个面板) · [安装](#-安装) · [功能总览](#-功能总览) · [应用商店](#-应用商店仓库即商店) · [网络加速](#-大陆网络专项优化) · [多容器引擎](#-多容器引擎) · [技术栈](#-技术栈)
+[官网与文档](https://docs.gopanel.liumou.site/#/docs/index) · [核心亮点](#-核心亮点) · [为什么再造一个面板](#-为什么再造一个面板) · [安装](#-安装) · [功能总览](#-功能总览) · [应用商店](#-应用商店仓库即商店) · [网络加速](#-大陆网络专项优化) · [多容器引擎](#-多容器引擎) · [技术栈](#-技术栈)
 
 </div>
 
@@ -165,13 +165,13 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 
 打开脚本打印的地址即可（新装默认 HTTPS，本机为 <https://localhost:12395/>；证书由面板自建 CA 签发，首次访问提示「不受信任」属预期，导入 CA 后消除）。系统未初始化时根路径会直接进入安装向导，设置管理员账号后登录；数据库默认 SQLite，无需额外部署。
 
-更多方式（手动二进制、源码构建、升级备份）见 [官网安装部署](https://docs.gopanel.liumou.site/deploy/quickstart)。
+更多方式（手动二进制、源码构建、升级备份）见 [官网安装部署](https://docs.gopanel.liumou.site/#/docs/deploy/quickstart)。
 
 ---
 
 ## 🧭 功能总览
 
-除上述差异化能力外，GoPanel 也覆盖站长日常所需。以下仅列清单，具体用法见 [官网功能说明](https://docs.gopanel.liumou.site/guide/features)。
+除上述差异化能力外，GoPanel 也覆盖站长日常所需。以下仅列清单，具体用法见 [官网功能说明](https://docs.gopanel.liumou.site/#/docs/guide/features)。
 
 | 模块 | 能力清单 |
 |------|----------|
@@ -307,18 +307,19 @@ Docker 之外，GoPanel 同时适配 **Kiri、Podman、nerdctl 与 LXC**。Kiri 
 </details>
 
 <details>
-<summary><b>官网与文档</b>（<code>frontend/vitepress/</code>）— VitePress</summary>
+<summary><b>官网与文档</b>（<code>site/</code>）— React + Vite</summary>
 
 | 类别 | 技术 |
 |------|------|
-| 站点框架 | VitePress 1.6 |
-| 部署 | 人工 / 其他渠道发布 `dist`（原 CNB 官网页流水线已于 2026-11-10 移除） |
-| 本地预览 | `cd frontend/vitepress && pnpm install && pnpm run dev` |
+| 站点框架 | React 19 + Vite 8 + TypeScript 7（落地页与文档同站） |
+| 文档正文 | `site/docs/*.md`，目录配置 `site/src/data/docs.ts`，站内 `#/docs/...` 路由 |
+| 部署 | `.cnb/site.yml` 在 `master` push 且命中 `site/**` 时发布到 EdgeOne Pages |
+| 本地预览 | `cd site && pnpm install && pnpm run dev` |
 | 图标与配色 | `brand/`（唯一来源，`python3 brand/export.py` 导出各处位图） |
 
 </details>
 
-> 版本细节见官网 [技术栈](https://docs.gopanel.liumou.site/reference/tech-stack)。
+> 版本细节见官网 [技术栈](https://docs.gopanel.liumou.site/#/docs/reference/tech-stack)。
 
 ---
 
@@ -341,15 +342,15 @@ nging 的数据采集、FRP 内网穿透、离线下载、FTP、云存储、用�
 
 | 文档 | 位置 |
 |------|------|
-| 官网与文档站（推荐） | <https://docs.gopanel.liumou.site> |
-| 安装与部署 | <https://docs.gopanel.liumou.site/deploy/quickstart> |
-| 功能说明 | <https://docs.gopanel.liumou.site/guide/features> |
-| 命令行 / 环境变量 / 配置 | <https://docs.gopanel.liumou.site/reference/cli> |
+| 官网与文档站（推荐） | <https://docs.gopanel.liumou.site/#/docs/index> |
+| 安装与部署 | <https://docs.gopanel.liumou.site/#/docs/deploy/quickstart> |
+| 功能说明 | <https://docs.gopanel.liumou.site/#/docs/guide/features> |
+| 命令行 / 环境变量 / 配置 | <https://docs.gopanel.liumou.site/#/docs/reference/cli> |
 | 更新日志 | [CHANGELOG.md](CHANGELOG.md) |
 | 开发指引 | [docs/developer.md](docs/developer.md) |
 | 应用商店规范 | [docs/store/spec.md](docs/store/spec.md) |
 | 环境变量统一规范 | [docs/store/env-file.md](docs/store/env-file.md) |
-| 官网源码 | [frontend/vitepress/](frontend/vitepress/) |
+| 官网与文档源码 | [site/](site/)（文档正文在 [site/docs/](site/docs/)） |
 | 图标与配色（品牌资源） | [brand/README.md](brand/README.md) |
 
 ---

@@ -55,7 +55,7 @@ export function ReleaseDownloads({ release, loading }: ReleaseDownloadsProps) {
         <div className="release-title">
           <span className="release-tag">{release.tag}</span>
           <span className="release-meta">
-            最新正式版{published ? ` · ${published} 发布` : ''} · 实时取自 CNB Release
+            最新正式版{published ? ` · ${published} 发布` : ''} · 数据来自 CNB Release
           </span>
         </div>
         <a className="release-more" href={release.releaseUrl} target="_blank" rel="noopener noreferrer">

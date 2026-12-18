@@ -17,8 +17,8 @@
 
 | 产物 | 来源 | 消费方 |
 |------|------|--------|
-| `logo.png`（512×512） | 完整版 | README 顶部、官网 `public/`、管理台 `public/`、登录页与顶栏品牌位 |
-| `frontend/vitepress/public/logo.svg` | 完整版 | 官网 favicon（矢量，深色模式不糊） |
+| `logo.png`（512×512） | 完整版 | README 顶部、管理台 `public/`、登录页与顶栏品牌位 |
+| `site/public/logo.svg` | 完整版 | 官网 favicon / 品牌位（矢量，深色模式不糊） |
 | `frontend/management/public/favicon.ico` | 简化版 | 管理台 favicon（内含 16 / 32 / 48 三档） |
 | `frontend/management/public/favicon-512.png` | 简化版 | 管理台 PWA / 主屏图标 |
 

@@ -67,7 +67,7 @@ const SCRIPT_DOWNLOADS: {
 const STORE_PATH = "/manager/store";
 
 /** 官方文档：远程桌面章节 */
-const DOCS_URL = "https://docs.gopanel.liumou.site/guide/desktop";
+const DOCS_URL = "https://docs.gopanel.liumou.site/#/docs/guide/desktop";
 
 interface Props {
   /** 自检检查项（用于筛选未通过项） */

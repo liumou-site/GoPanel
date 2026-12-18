@@ -22,8 +22,8 @@ export function DemoOverview({ services, runningCount }: DemoOverviewProps) {
         </div>
         <div className="demo-stat">
           <span>网关站点</span>
-          <strong>8</strong>
-          <em>Nginx 4 · Caddy 3 · OpenResty 1</em>
+          <strong>4</strong>
+          <em>Nginx 2 · Caddy 1 · OpenResty 1</em>
         </div>
         <div className="demo-stat">
           <span>数据库实例</span>

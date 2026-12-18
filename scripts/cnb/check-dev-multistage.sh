@@ -1103,14 +1103,14 @@ entry_env_args() { :; }
 		bad "gvt-hook-check.sh 找不到 module_image —— 模块与镜像的对应关系散落各处，容易「后端用前端镜像」这种静默错配"
 	fi
 	# 正面断言：后端必须带 GVT_TOOLS_ONLY=backend（入口脚本据此跳过前端包管理器自检）
-	#   本仓库根有 frontend/vitepress/package.json，而 check-go 镜像里没有 npm
+	#   本仓库有 site/package.json，而 check-go 镜像里没有 npm
 	#   —— 不传这个变量会在入口那一步以「项目使用 npm…镜像内没有该命令」退出 1，
 	#   Go 检查一项都没轮到（gvt 仓库 .cnb/check.yml 实测记下的坑）。
 	#   ⚠️ `-m` 与它是两件事：`-m` 决定查谁，GVT_TOOLS_ONLY 决定入口准备哪侧工具链。
 	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF 'GVT_TOOLS_ONLY=backend'; then
 		ok "gvt-hook-check.sh 后端带 GVT_TOOLS_ONLY=backend（入口脚本跳过前端包管理器自检，否则 npm 报错挡在 Go 检查之前）"
 	else
-		bad "gvt-hook-check.sh 没有给后端带 GVT_TOOLS_ONLY=backend —— 入口脚本会因仓库根的 vitepress package.json 报「镜像内没有 npm」并退出 1，Go 检查一项都跑不到"
+		bad "gvt-hook-check.sh 没有给后端带 GVT_TOOLS_ONLY=backend —— 入口脚本会因仓库的 site/package.json 报「镜像内没有 npm」并退出 1，Go 检查一项都跑不到"
 	fi
 	# 正面断言：前端**不**设 GVT_TOOLS_ONLY（设了反而跳过它该做的准备）
 	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'frontend/\*?\).*GVT_TOOLS_ONLY'; then

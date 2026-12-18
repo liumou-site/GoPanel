@@ -168,11 +168,11 @@
 #     （那边 run 侧同样不许 --pull=always），本脚本当时漏了。
 #
 #  ── 后端为什么要 GVT_TOOLS_ONLY=backend ─────────────────────
-#  本仓库根目录有 `frontend/vitepress/package.json`（官网），而 `check-go`
+#  本仓库有 `site/package.json`（官网与文档），而 `check-go`
 #  镜像里**没有 npm / node**。gvt 入口脚本在跑检查前会做一次**前端包管理器
 #  自检**，它扫的是 `.gvt/hook/` 下**全部**模块（不看本次 `-m` 指定了谁）——
-#  于是会把 vitepress 当成前端模块，以
-#  `[install-tools] 错误：项目使用 npm（/workspace/frontend/vitepress），但镜像内没有该命令`
+#  于是会把 site 当成前端模块，以
+#  `[install-tools] 错误：项目使用 npm（/workspace/site），但镜像内没有该命令`
 #  退出 1，**Go 检查一项都没轮到**。
 #  `GVT_TOOLS_ONLY=backend` 让入口脚本跳过那次自检（它是 install-tools.sh 早就
 #  为「只有 Go 工具链」的调用方准备的开关）。`-m` 与它是两件事：
@@ -452,7 +452,7 @@ fi
 
 # ------------------------------------------------------------
 # 入口脚本的环境变量
-#   · 后端镜像里没有 npm/node，而仓库根有 vitepress 的前端声明 —— 必须
+#   · 后端镜像里没有 npm/node，而仓库有 site/ 的前端声明 —— 必须
 #     用 GVT_TOOLS_ONLY=backend 让入口跳过前端包管理器自检（见头部）。
 #   · 前端镜像自带 npm/node，不设这个变量（设了反而跳过它该做的准备）。
 #   · GVT_LANG 统一中文输出（与仓库其余文档口径一致）。

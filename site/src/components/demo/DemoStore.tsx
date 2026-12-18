@@ -7,7 +7,7 @@ export function DemoStore() {
       <div className="demo-panel-head demo-panel-head--page">
         <div>
           <h3>应用商店</h3>
-          <p>仓库即商店：应用自注册 app.toml，版本直接跟随上游镜像 / Git tag。</p>
+          <p>仓库即商店：应用在仓库根目录用 gopanel.toml 自注册，版本直接跟随上游镜像 / Git tag。</p>
         </div>
         <span className="demo-badge is-ok">3 个商店源</span>
       </div>

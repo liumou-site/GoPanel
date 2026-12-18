@@ -121,7 +121,7 @@ CI 二进制构建原先默认带 `-tags db_sqlite`，该空开关已于 2026-10
 
 ### 完整文档
 
-- 官网「从源码构建」：<https://docs.gopanel.liumou.site/deploy/build>
+- 官网「从源码构建」：<https://docs.gopanel.liumou.site/#/docs/deploy/build>
 - 版本注入符号：`-X cnb.cool/liumou178/GoPanel/internal/bootstrap.build.Version`
 
 ## 用户与注册约定
@@ -238,10 +238,10 @@ CI 二进制构建原先默认带 `-tags db_sqlite`，该空开关已于 2026-10
   （简化版，favicon 档位），然后跑 `python3 brand/export.py` 重新导出全部位图
 * 管理台静态资源在 `frontend/management/public/`（`logo.png` / `favicon.ico` /
   `favicon-512.png`），由 vite 复制进 dist，**不要手改**
-* 官网 `frontend/vitepress/public/` 放 `logo.png` 与矢量 `logo.svg`（favicon），
-  同样由导出脚本产出
+* 官网 `site/public/` 放 `logo.svg`、`favicon.svg`、`favicon-512.png` 与 `og.png`，
+  由导出脚本与品牌资源同步产出
 * 图标在界面上的落点：管理台登录页与顶栏品牌位（`frontend/management/src/`）、
-  官网 favicon 与 hero（`.vitepress/config.mts` 的 `head`、`index.md` 的 hero）
+  官网 favicon / OG 图与落地页品牌位（`site/index.html`、`site/src/`）
 
 ## 前端 JS 库文档
 

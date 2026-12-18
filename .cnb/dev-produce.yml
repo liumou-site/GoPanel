@@ -84,8 +84,8 @@
 #    · binary 的 Go 阶段 go:embed 管理端产物
 #      （frontend/embed.go：`//go:embed all:management/dist`），
 #      故 Go 源码 + frontend/management/** + config/** 是共同输入；
-#      frontend/vitepress/**（官网）**不参与**二进制构建，一律不列入；
-#    · 官网源码（frontend/vitepress/**）与仓库根文档 / 图标不属于二进制产物；
+#      site/**（官网与文档）**不参与**二进制构建，一律不列入；
+#    · 官网源码（site/**）与仓库根文档 / 图标不属于二进制产物；
 #    · 构建逻辑（scripts/cnb/** / .cnb/**）是**全局相关项**：
 #      改了构建逻辑而产物没更新是隐蔽故障，全量构建每次都会覆盖到。
 # ============================================================
@@ -126,7 +126,7 @@
   - ".cnb/**"
 
 # 前端模块检查面：两套前端源码（管理端 + 统计站）+ 规则/构建逻辑（留档）
-#  ⚠️ frontend/vitepress/**（官网）不在内 —— 它不参与 gvt 模块检查。
+#  ⚠️ site/**（官网与文档）不在内 —— 它不参与 gvt 模块检查，由 .cnb/site.yml 单独发布。
 .paths-gvt-frontend:
   - ".gvt/**"
   - ".githooks/**"

@@ -76,13 +76,11 @@
 #    · 门禁 check-dev-multistage.sh / check-gvt-pipelines-split.sh 已同步为
 #      反向红线：任何片段都不许挂 ifModify。
 #
-#  ── 官网线已移除（2026-11-10）────────────────────────────────
-#    原先 master push 还有一条 website 流水线（VitePress 构建 → 腾讯云 EdgeOne
-#    Pages 部署，判据按站点产物指纹决定要不要部署）。按「流水线移除官网部署
-#    任务」的要求整条删除：.cnb/dev-produce.yml 的 .paths-website /
-#    .site-changed-cnb / .site-build-cnb / .site-deploy-cnb 片段与
-#    scripts/cnb/site-*.sh 一并移除，官网此后不由本仓库流水线发布。
-#    站点源码（frontend/vitepress/）仍保留，本地预览：cd frontend/vitepress && npm run dev。
+#  ── 官网线（site/）────────────────────────────────────────────
+#    旧的 VitePress website 流水线已于 2026-11-10 移除；官网与文档现统一在
+#    site/（React + Vite，文档源 site/docs/），由 .cnb/site.yml 单独发布到
+#    EdgeOne Pages 项目 gopanel。本文件只管二进制/镜像/门禁，不参与官网发布。
+#    本地预览：cd site && pnpm run dev。
 #
 #  ── 镜像仓库 ────────────────────────────────────────────────
 #  （2026-09-30 起移除 Docker 镜像制作，本段不再适用：
@@ -224,8 +222,8 @@ master:
     #       · 前端依赖由 gvt 的「基础步骤」装；Node 由 vite+ 运行期解析；
     #       · 工作区不可写时入口脚本以 root 重跑（gvt issue #247）——
     #         `check-frontend` 默认用户是 `vp`（非 root），调用方不必知道。
-    #     ⚠️ 唯一要记住的差异：**后端**带 `GVT_TOOLS_ONLY=backend`（仓库根有
-    #        vitepress 前端声明，而 check-go 镜像里没有 npm）——
+    #     ⚠️ 唯一要记住的差异：**后端**带 `GVT_TOOLS_ONLY=backend`（仓库有
+    #        site/ 前端声明，而 check-go 镜像里没有 npm）——
     #        脚本 entry_env_args 自动加，YAML 里不要重复写。
     #
     #  ── 与 .cnb/checks.yml 的关系 ──────────────────────────────

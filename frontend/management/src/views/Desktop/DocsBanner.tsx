@@ -9,7 +9,7 @@ import { Button, Card } from "antd";
 import { BookOutlined, LinkOutlined } from "@ant-design/icons";
 
 /** 官方文档：远程桌面章节 */
-const DOCS_URL = "https://docs.gopanel.liumou.site/guide/desktop";
+const DOCS_URL = "https://docs.gopanel.liumou.site/#/docs/guide/desktop";
 
 export default function DocsBanner() {
   return (

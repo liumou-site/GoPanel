@@ -17,7 +17,7 @@ import type { AboutInfo } from "@/types/upgrade/response";
 import { reportError } from "@/utils/error";
 
 /** 官网地址（关于页固定展示） */
-const DOCS_URL = "https://docs.gopanel.liumou.site/";
+const DOCS_URL = "https://docs.gopanel.liumou.site/#/docs/index";
 
 /** 版本类型中文标签（后端 channel_label 缺省时兜底） */
 const channelLabel = (info: AboutInfo): string => {

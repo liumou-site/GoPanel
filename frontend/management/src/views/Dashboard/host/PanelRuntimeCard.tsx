@@ -123,7 +123,7 @@ export default function PanelRuntimeCard() {
               <br />
               <Typography.Link
                 style={{ fontSize: 12 }}
-                href="https://docs.gopanel.liumou.site"
+                href="https://docs.gopanel.liumou.site/#/docs/index"
                 target="_blank"
                 rel="noreferrer"
               >

@@ -300,11 +300,11 @@ gopanel restart       # 重启生效
 
 1、项目地址：https://cnb.cool/liumou178/GoPanel
 
-2、官网与文档：https://docs.gopanel.liumou.site
+2、官网与文档：https://docs.gopanel.liumou.site/#/docs/index
 
-3、安装部署：https://docs.gopanel.liumou.site/deploy/quickstart
+3、安装部署：https://docs.gopanel.liumou.site/#/docs/deploy/quickstart
 
-4、功能说明：https://docs.gopanel.liumou.site/guide/features
+4、功能说明：https://docs.gopanel.liumou.site/#/docs/guide/features
 
 5、更新日志：https://cnb.cool/liumou178/GoPanel/-/blob/master/CHANGELOG.md
 

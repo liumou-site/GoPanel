@@ -25,6 +25,8 @@ nohup.out
 # data/sm2.key）等一律不入库；入口包在包目录下运行（go run . / go test）时
 # 生成的 internal/app/data/、cmd/gopanel/data/ 也由本条覆盖
 data/
+# 官网的站点数据源目录是源码（site/src/data/），不属于运行期数据，必须入库
+!site/src/data/
 
 # 安装向导状态标记
 installed.lock

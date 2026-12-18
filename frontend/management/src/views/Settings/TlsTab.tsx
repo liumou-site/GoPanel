@@ -122,7 +122,7 @@ export default function TlsTab() {
           <span>
             {state?.hint}{" "}
             <Typography.Link
-              href="https://docs.gopanel.liumou.site/deploy/ca-trust"
+              href="https://docs.gopanel.liumou.site/#/docs/deploy/ca-trust"
               target="_blank"
               rel="noreferrer"
             >

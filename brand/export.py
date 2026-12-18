@@ -64,14 +64,13 @@ def main() -> int:
 
     print("完整版（≥128px）：")
     save_png(full, ROOT / "logo.png", 512)
-    save_png(full, ROOT / "frontend/vitepress/public/logo.png", 512)
     save_png(full, ROOT / "frontend/management/public/logo.png", 512)
 
     print("简化版（favicon 档位）：")
     save_ico(small, ROOT / "frontend/management/public/favicon.ico", (16, 32, 48))
     save_png(small, ROOT / "frontend/management/public/favicon-512.png", 512)
 
-    print("完成。矢量源同时供官网 favicon 直接引用：frontend/vitepress/public/logo.svg")
+    print("完成。矢量源同时供官网品牌位直接引用：site/public/logo.svg")
     return 0
 
 

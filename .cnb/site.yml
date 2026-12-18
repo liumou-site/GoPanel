@@ -40,8 +40,8 @@ master:
               exit 1
             }
             cd site
-            npm ci
-            npm run build
+            corepack pnpm install --frozen-lockfile
+            corepack pnpm run build
             test -f dist/index.html
             test -f dist/og.png
             test -f dist/api/release.json || echo "WARN: 未生成 dist/api/release.json（CNB 不可达时的构建期快照缺失）"

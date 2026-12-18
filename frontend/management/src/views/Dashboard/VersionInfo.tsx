@@ -19,7 +19,7 @@ export default function VersionInfo({ info }: Props) {
       label: "文档",
       children: (
         <Typography.Link
-          href="https://docs.gopanel.liumou.site"
+          href="https://docs.gopanel.liumou.site/#/docs/index"
           target="_blank"
           rel="noreferrer"
         >
