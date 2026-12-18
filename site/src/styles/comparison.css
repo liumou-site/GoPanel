@@ -1,0 +1,108 @@
+/* 选型对比表：复用站点主题令牌，移动端横向滚动。 */
+.comparison-free {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--brand);
+  border-radius: 12px;
+  background: var(--glass-soft);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.comparison-free strong {
+  color: var(--text-1);
+}
+.comparison-free span {
+  color: var(--text-2);
+}
+.comparison-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--glass-soft);
+}
+.comparison-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.comparison-table th,
+.comparison-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.65;
+}
+.comparison-table thead th {
+  background: var(--glass);
+  color: var(--text-1);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.comparison-table thead th:nth-child(2) {
+  color: var(--brand-light);
+}
+.comparison-table tbody th {
+  color: var(--text-1);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.comparison-table td {
+  color: var(--text-2);
+}
+.comparison-table td.is-plus {
+  color: var(--text-1);
+}
+.comparison-table td.is-limit {
+  color: var(--warn);
+}
+.comparison-table tbody tr:last-child th,
+.comparison-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.comparison-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 20px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warn);
+  border-radius: 12px;
+  background: var(--glass-soft);
+}
+.comparison-note p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.comparison-note strong {
+  color: var(--text-1);
+}
+.comparison-more {
+  color: var(--brand-light);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.comparison-more:hover {
+  text-decoration: underline;
+}
+@media (max-width: 720px) {
+  .comparison-note {
+    display: block;
+  }
+  .comparison-more {
+    display: inline-block;
+    margin-top: 12px;
+  }
+}

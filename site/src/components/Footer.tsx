@@ -8,6 +8,7 @@ const COLUMNS = [
       { label: '在线演示', href: '#demo' },
       { label: '能力', href: '#features' },
       { label: '模块', href: '#modules' },
+      { label: '选型对比', href: '#comparison' },
       { label: '部署方式', href: '#deploy' },
     ],
   },

@@ -2,7 +2,7 @@ import { Icon } from './Icons';
 import { CodeBlock } from './CodeBlock';
 import { INSTALL_CMD, SITE } from '@/data/site';
 
-const META = ['AGPL-3.0 开源', 'Linux amd64 / arm64', '单二进制交付', 'SQLite 零依赖'];
+const META = ['完全免费 · AGPL-3.0', 'Linux amd64 / arm64', '单二进制交付', 'SQLite 零依赖'];
 
 export function Hero() {
   return (

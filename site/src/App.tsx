@@ -7,6 +7,7 @@ import { Stats } from '@/components/Stats';
 import { ConsoleDemo } from '@/components/ConsoleDemo';
 import { Features } from '@/components/Features';
 import { Modules } from '@/components/Modules';
+import { Comparison } from '@/components/Comparison';
 import { Deploy } from '@/components/Deploy';
 import { Faq } from '@/components/Faq';
 import { FinalCta } from '@/components/FinalCta';
@@ -45,6 +46,7 @@ export default function App() {
         <ConsoleDemo />
         <Features />
         <Modules />
+        <Comparison />
         <Deploy />
         <Faq />
         <FinalCta />

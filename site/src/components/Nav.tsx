@@ -6,6 +6,7 @@ const LINKS = [
   { href: '#demo', label: '在线演示' },
   { href: '#features', label: '能力' },
   { href: '#modules', label: '模块' },
+  { href: '#comparison', label: '对比' },
   { href: '#deploy', label: '部署' },
   { href: '#faq', label: '常见问题' },
   { href: SITE.docs, label: '文档', external: true },

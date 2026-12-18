@@ -30,5 +30,6 @@ FTP、云存储、用户角色权限体系等）**不再保留**，当前功能�
 
 ## 相关
 
+- [与 1Panel / 宝塔面板的差异](/guide/comparison)
 - [项目介绍](/guide/introduction)
 - [技术栈](/reference/tech-stack)

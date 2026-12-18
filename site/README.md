@@ -89,6 +89,7 @@ EdgeOne Pages 控制台 → 创建项目 → 直接上传，把 `site/dist` 拖�
 - 改文档正文：`docs/`；新增/改名后同步 `src/data/docs.ts` 的 `DOC_GROUPS`
 - 改文档渲染：`src/utils/markdown.ts`、`src/styles/docs.css`
 - 改模块卡片 / 能力点：`src/data/modules.ts`、`src/data/features.ts`
+- 改选型对比（与 1Panel / 宝塔面板）：`src/data/comparison.ts`、`src/components/Comparison.tsx`、`src/styles/comparison.css`；完整说明在 `docs/guide/comparison.md`
 - 改部署命令：`src/data/deploy.ts`；改 FAQ：`src/data/faq.ts`
 - 改最新版 / 下载解析：`edge-functions/api/release.js`（前端在 `src/utils/release.ts` 与 `src/components/ReleaseDownloads.tsx`）
 - 改配色 / 主题：`src/styles/tokens.css`（品牌色唯一来源是 `brand/README.md`，图标从 `brand/` 导出）

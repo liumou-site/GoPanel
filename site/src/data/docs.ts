@@ -32,6 +32,7 @@ export const DOC_GROUPS: DocGroup[] = [
       { slug: 'guide/features', title: '功能总览' },
       { slug: 'guide/quickstart', title: '快速上手' },
       { slug: 'guide/preview', title: '界面预览' },
+      { slug: 'guide/comparison', title: '与 1Panel / 宝塔的差异' },
     ],
   },
   {
