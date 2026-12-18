@@ -1,10 +1,10 @@
 // store_network.go 应用自定义网络声明（app.toml 的 [[networks]] 段）。
 //
 // 应用容器需要落在确定网段、并可能被分配固定地址时（如内网 IPAM、防火墙按
-// 网段放行、多容器固定互访地址），应用在描述文件里声明网络，面板安装时把
-// 声明注入编排文件顶层 networks:，并把指定服务的固定 IP 写入
-// networks.<名>.ipv4_address。声明只负责编排落地，运行时的网络创建交给
-// docker compose（缺省 driver=bridge，subnet 不存在时由引擎按声明创建）。
+// 网段放行、多容器固定互访地址），应用在描述文件里声明网络。安装前由面板
+// 按声明创建网络并校验网段/网关一致性，编排里按 external 引用并以服务名
+// 接入，固定 IP 写入 networks.<名>.ipv4_address；网络生命周期不归属某个
+// compose 项目，卸载应用不会误删其它应用共用的网络。
 package service
 
 import (
@@ -262,12 +262,10 @@ func parseStoreNetworkPrefix(subnet string) (netip.Prefix, bool, error) {
 func renderStoreNetworks(nets []StoreNetwork, vars map[string]string) []StoreNetwork {
 	out := make([]StoreNetwork, 0, len(nets))
 	for _, n := range nets {
-		// 官方默认网络由面板在安装前统一创建，编排里始终按 external 引用，
-		// 避免第一个安装的项目「拥有」这条网络、卸载时把其它应用一起断网。
-		// 声明里显式写了 external=false 也按 external 归一化，避免同一条网络被项目托管。
-		if n.Official {
-			n.External = true
-		}
+		// 应用声明与官方默认网络都由面板在安装前统一创建/校验，编排里始终
+		// 按 external 引用，避免 compose 项目「拥有」网络后卸载时误删或
+		// 因标签不一致拒绝复用。描述里写 external=false 也按 external 归一化。
+		n.External = true
 		n.Name = RenderStoreTemplate(n.Name, vars)
 		n.Driver = RenderStoreTemplate(n.Driver, vars)
 		n.Subnet = RenderStoreTemplate(n.Subnet, vars)

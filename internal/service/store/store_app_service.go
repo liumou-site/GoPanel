@@ -24,6 +24,7 @@ type StoreAppView struct {
 	Volumes        []StoreMount      `json:"volumes"`               // 卷挂载建议
 	Ports          []StorePort       `json:"ports"`                 // 端口暴露建议
 	Networks       []StoreNetwork    `json:"networks"`              // 自定义网络声明（含固定 IP）
+	CustomNetworks []StoreNetwork    `json:"custom_networks"`       // 应用作者自己声明的网络（不含面板补写的 official 默认网络）
 	Permissions    *StorePermissions `json:"permissions,omitempty"` // 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
 	Binary         *StoreBinary      `json:"binary,omitempty"`      // 二进制应用描述（type = binary 时输出，安装向导据此展示下载/解压/systemd 配置）
 	Package        *StorePackage     `json:"package,omitempty"`     // 原生包应用描述（type = package 时输出，含 types 与包格式地址）
@@ -199,26 +200,27 @@ func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, re
 	}
 	tagsSupported, tagsPlatform := storeAppTagsSupported(app)
 	return &StoreAppView{
-		App:           app,
-		RepoName:      repoName,
-		Types:         spec.Types,
-		ProjectURL:    ProjectURL(app, repo),
-		TagsSupported: tagsSupported,
-		TagsPlatform:  tagsPlatform,
-		ImageTagKeys:  storeImageTagOptionKeys(spec),
-		Options:       spec.Options,
-		Volumes:       spec.Volumes,
-		Ports:         spec.Ports,
-		Networks:      spec.Networks,
-		Binary:        spec.Binary,
-		Package:       spec.Package,
-		SchemaOK:      strings.Compare(spec.Schema, StoreSpecSchema) == 0,
-		InstallPlan:   storeInstallPlan(spec),
-		ChannelLabel:  DefaultStoreChannel(spec).Label,
-		ChannelList:   spec.Channels,
-		ArchList:      spec.Arch,
-		Databases:     spec.Databases,
-		AI:            spec.AI,
-		Permissions:   spec.Permissions.Ptr(),
+		App:            app,
+		RepoName:       repoName,
+		Types:          spec.Types,
+		ProjectURL:     ProjectURL(app, repo),
+		TagsSupported:  tagsSupported,
+		TagsPlatform:   tagsPlatform,
+		ImageTagKeys:   storeImageTagOptionKeys(spec),
+		Options:        spec.Options,
+		Volumes:        spec.Volumes,
+		Ports:          spec.Ports,
+		Networks:       spec.Networks,
+		CustomNetworks: storeAuthorNetworks(spec.Networks),
+		Binary:         spec.Binary,
+		Package:        spec.Package,
+		SchemaOK:       strings.Compare(spec.Schema, StoreSpecSchema) == 0,
+		InstallPlan:    storeInstallPlan(spec),
+		ChannelLabel:   DefaultStoreChannel(spec).Label,
+		ChannelList:    spec.Channels,
+		ArchList:       spec.Arch,
+		Databases:      spec.Databases,
+		AI:             spec.AI,
+		Permissions:    spec.Permissions.Ptr(),
 	}
 }

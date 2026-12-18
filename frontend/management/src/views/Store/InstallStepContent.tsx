@@ -135,6 +135,7 @@ export default function InstallStepContent({
             active={step === STEP_NETWORK}
             engineKey={networkEngineKey}
             onLoadingChange={onNetworkLoadingChange}
+            customNetworks={detail.custom_networks}
           />
         )}
       </div>

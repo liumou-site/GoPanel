@@ -1,11 +1,5 @@
 import { Radio, Space, Tag, Typography } from "antd";
-
-/** 应用部署类型标签文案（与商店列表筛选一致） */
-const INSTALL_TYPE_LABELS: Record<string, string> = {
-  docker: "Docker 容器",
-  binary: "二进制 + systemd",
-  package: "原生安装包",
-};
+import { installTypeLabel } from "@/hooks/installSteps";
 
 /** 多类型应用的部署类型选择：Docker 容器 / 二进制 + systemd / 原生安装包。 */
 export function InstallTypeSelect({
@@ -38,7 +32,7 @@ export function InstallTypeSelect({
           value: t,
           label: (
             <Space size={4}>
-              {INSTALL_TYPE_LABELS[t] || t}
+              {installTypeLabel(t)}
               <Tag
                 color={
                   t === "binary" ? "purple" : t === "package" ? "gold" : "blue"

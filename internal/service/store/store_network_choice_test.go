@@ -21,8 +21,9 @@ func TestApplyStoreNetworkChoice(t *testing.T) {
 		{name: `空保留作者声明`, network: ``, nets: []StoreNetwork{author}, want: []string{`app-net`}},
 		{name: `gopanel-net 保留`, network: OfficialStoreNetworkName, nets: []StoreNetwork{official}, want: []string{OfficialStoreNetworkName}},
 		{name: `自选网络追加`, network: `backend`, nets: []StoreNetwork{official}, want: []string{`backend`}},
-		{name: `自选同名作者声明共存`, network: `app-net`, nets: []StoreNetwork{author}, want: []string{`app-net`, `app-net`}},
-		{name: `作者声明与自选共存`, network: `backend`, nets: []StoreNetwork{author}, want: []string{`app-net`, `backend`}},
+		{name: `作者声明忽略自选同名系统网络`, network: `app-net`, nets: []StoreNetwork{author}, want: []string{`app-net`}},
+		{name: `作者声明忽略自选其它系统网络`, network: `backend`, nets: []StoreNetwork{author}, want: []string{`app-net`}},
+		{name: `作者声明剥离官方默认网络`, network: `backend`, nets: []StoreNetwork{official, author}, want: []string{`app-net`}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -84,12 +85,67 @@ func TestBuildInstallPlanNetworkChoice(t *testing.T) {
 		t.Fatalf("服务应接入 gopanel-net:\n%s", gpn)
 	}
 
-	// 自选网络：external 引用，且不再出现 gopanel-net
+	// 自选网络：external 引用，且不再出现 gopanel-net；已有作者网络时忽略自选
 	custom := build(`backend`)
 	if strings.Contains(custom, `gopanel-net`) {
 		t.Fatalf("改选其它网络后不应保留 gopanel-net:\n%s", custom)
 	}
 	if !strings.Contains(custom, `backend`) || !strings.Contains(custom, `external: true`) {
 		t.Fatalf("自选网络应注入 external 声明:\n%s", custom)
+	}
+}
+
+// authorNetworkSpecTOML 模拟应用自己声明了 [[networks]] 的描述
+const authorNetworkSpecTOML = `
+schema = "gopanel.store/v1"
+ident = "demo"
+name = "Demo"
+version = "1.0.0"
+category = "工具"
+compose = "services:\n  backend:\n    image: demo:latest\n  frontend:\n    image: web:latest\n"
+
+[[networks]]
+name = "app-net"
+subnet = "10.202.0.0/24"
+attach_all = true
+service = "backend"
+static_ip = "10.202.0.10"
+aliases = ["api"]
+
+[[networks]]
+name = "app-net"
+service = "frontend"
+aliases = ["web"]
+`
+
+// TestBuildInstallPlanAuthorNetworkIgnoresSystemChoice 应用注册了网络时，
+// 即使请求带了系统网络选择，也只使用应用网络并按 external 引用。
+func TestBuildInstallPlanAuthorNetworkIgnoresSystemChoice(t *testing.T) {
+	stubVersionTags(t, nil, errTestVersionTags{})
+	app := &storedata.App{Ident: `demo`, Name: `Demo`, RepoKey: `local`, Version: `1.0.0`, Spec: authorNetworkSpecTOML}
+	plan, err := (&StoreService{}).BuildInstallPlan(app, &StoreApplyRequest{
+		Ident: `demo`, Network: `backend`,
+	})
+	if err != nil {
+		t.Fatalf("生成安装计划失败: %v", err)
+	}
+	doc := unmarshalCompose(t, plan.Compose)
+	declared, _ := doc[`networks`].(map[string]any)
+	if len(declared) != 1 {
+		t.Fatalf("只应声明应用注册的网络，不应追加系统网络: %+v", declared)
+	}
+	decl, _ := declared[`app-net`].(map[string]any)
+	if decl[`external`] != true || decl[`name`] != `app-net` {
+		t.Fatalf("应用网络应按 external + name 引用: %+v", decl)
+	}
+	if _, has := declared[`backend`]; has {
+		t.Fatalf("系统网络选择不应出现在编排里: %+v", declared)
+	}
+	services, _ := doc[`services`].(map[string]any)
+	backend, _ := services[`backend`].(map[string]any)
+	holder, _ := backend[`networks`].(map[string]any)
+	opts, _ := holder[`app-net`].(map[string]any)
+	if opts[`ipv4_address`] != `10.202.0.10` {
+		t.Fatalf("固定 IP 应保留: %+v", opts)
 	}
 }

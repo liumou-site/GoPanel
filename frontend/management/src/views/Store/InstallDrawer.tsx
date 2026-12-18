@@ -20,6 +20,7 @@ import { STEP_COMPOSE, STEP_PROGRESS } from "@/hooks/installSteps";
 import InstallDrawerActions from "./InstallDrawerActions";
 import InstallStepContent from "./InstallStepContent";
 import InstallEngineBar from "./InstallEngineBar";
+import { installStepItems } from "./installStepSummary";
 
 export default function InstallDrawer({
   app,
@@ -41,6 +42,12 @@ export default function InstallDrawer({
     portConflicts,
     planning,
     executing,
+    channel,
+    channelList,
+    version,
+    network,
+    compose,
+    generated,
     handlePreview,
     handleNetworkNext,
     handleBackStep,
@@ -69,6 +76,30 @@ export default function InstallDrawer({
   const portConflictBlocked = portConflicts.length > 0;
   /** 多类型应用：第一步展示部署类型选择（Docker 容器 / 二进制 + systemd） */
   const multiType = !!detail && (detail.types?.length ?? 0) > 1;
+  /** 非容器形态跳过网络步（内部 step 0 → 2 → 3），步骤条只有 3 项，展示时换算为 0 → 1 → 2 */
+  const displayStep = nonContainer
+    ? step === STEP_PROGRESS
+      ? 2
+      : step === STEP_COMPOSE
+        ? 1
+        : 0
+    : step;
+  const stepItems = detail
+    ? installStepItems({
+        detail,
+        displayStep,
+        nonContainer,
+        isPackage,
+        multiType,
+        installType: installTypeResolved,
+        channel,
+        channelList,
+        version,
+        network,
+        compose,
+        generated,
+      })
+    : [];
 
   return (
     <Drawer
@@ -120,27 +151,9 @@ export default function InstallDrawer({
           ) : null}
           <Steps
             size="small"
-            current={step}
+            current={displayStep}
             style={{ marginBottom: 16 }}
-            items={
-              nonContainer
-                ? [
-                    { title: "配置参数", description: "填写并预览安装" },
-                    {
-                      title: "确认部署",
-                      description: isPackage
-                        ? "下载 + 包管理器安装"
-                        : "下载 + systemd 注册",
-                    },
-                    { title: "安装进度", description: "后台执行，实时日志" },
-                  ]
-                : [
-                    { title: "配置参数", description: "填写安装参数" },
-                    { title: "选择网络", description: "默认 / 自定义" },
-                    { title: "确认编排", description: "可编辑 yml 后安装" },
-                    { title: "安装进度", description: "后台执行，实时日志" },
-                  ]
-            }
+            items={stepItems}
           />
           <InstallStepContent
             state={drawer}

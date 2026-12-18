@@ -23,9 +23,11 @@ import (
 // storeOfficialNetworkTimeout 网络查询 / 创建命令的超时（秒）。
 const storeOfficialNetworkTimeout = 60
 
-// taskStepPrepareNetworks 安装 / 更新前的网络准备步骤：编排引用了哪些
-// external 网络就确保哪些存在——gopanel-net 由面板按引擎网段创建（含回退），
-// 其它网络必须已存在（列表来自安装向导的目标引擎，正常不会缺失）。
+// taskStepPrepareNetworks 安装 / 更新前的网络准备步骤：
+//   - 应用作者声明的网络按声明创建并校验驱动 / 网段 / 网关，不一致且无容器
+//     引用时删除重建，有容器引用时拦截安装；
+//   - gopanel-net 由面板按引擎网段创建（含回退）；
+//   - 其它网络（安装向导选中的系统网络）必须已存在，列表来自目标引擎。
 func (s *StoreService) taskStepPrepareNetworks(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		if tc.plan == nil || strings.Compare(tc.plan.Compose, ``) == 0 {
@@ -37,7 +39,28 @@ func (s *StoreService) taskStepPrepareNetworks(tc *storeTaskContext) tasksvc.Ste
 			r.Logf(`编排未引用自定义网络（使用引擎默认网络），跳过`)
 			return nil
 		}
+		composeNetworks := make(map[string]struct{}, len(names))
 		for _, name := range names {
+			composeNetworks[name] = struct{}{}
+		}
+		handled := make(map[string]struct{})
+		if tc.spec != nil {
+			chosen := applyStoreNetworkChoice(tc.spec.Networks, tc.req.Network)
+			appNets := renderStoreNetworks(storeAuthorNetworks(chosen), tc.plan.Vars)
+			for _, want := range uniqueStoreAppNetworkExpects(appNets) {
+				if _, ok := composeNetworks[want.Name]; !ok {
+					continue
+				}
+				if err := ensureStoreAppNetwork(ctx, r, want); err != nil {
+					return err
+				}
+				handled[want.Name] = struct{}{}
+			}
+		}
+		for _, name := range names {
+			if _, ok := handled[name]; ok {
+				continue
+			}
 			if strings.Compare(name, OfficialStoreNetworkName) == 0 {
 				if err := ensureStoreOfficialNetwork(ctx, r); err != nil {
 					return err

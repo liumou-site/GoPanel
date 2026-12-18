@@ -95,9 +95,8 @@ func TestInjectStoreNetworksMultiServiceAttachAll(t *testing.T) {
 		t.Fatalf("同名网络顶层只应声明一次: %+v", declared)
 	}
 	decl, _ := declared[`nc-net`].(map[string]any)
-	ipam, _ := decl[`ipam`].(map[string]any)
-	if cfgs, _ := ipam[`config`].([]any); len(cfgs) != 1 {
-		t.Fatalf("网络 ipam 配置缺失: %+v", decl)
+	if decl[`external`] != true || decl[`name`] != `nc-net` {
+		t.Fatalf("应用网络应按 external + name 引用: %+v", decl)
 	}
 	services, _ := doc[`services`].(map[string]any)
 	backend, _ := services[`backend`].(map[string]any)

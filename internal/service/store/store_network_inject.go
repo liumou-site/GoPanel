@@ -143,28 +143,14 @@ func injectStoreNetworks(composeText string, nets []StoreNetwork) (string, []str
 }
 
 // buildStoreNetworkDecl 生成单个网络的顶层声明。
+// 网络已由面板在安装前按应用描述创建并校验过一致，编排里只写 external + name
+// 引用，不再写入 driver/ipam（compose 对非 external 且非自建的网络会因标签
+// 不一致直接拒绝复用，也会尝试自行创建同名网络造成网段冲突）。
 func buildStoreNetworkDecl(n StoreNetwork) map[string]any {
-	decl := map[string]any{}
-	if n.External {
-		decl[`external`] = true
-		decl[`name`] = n.Name
-		return decl
+	return map[string]any{
+		`external`: true,
+		`name`:     n.Name,
 	}
-	if strings.Compare(n.Driver, ``) != 0 && strings.Compare(n.Driver, `bridge`) != 0 {
-		decl[`driver`] = n.Driver
-	}
-	if strings.Compare(n.Subnet, ``) == 0 && strings.Compare(n.Gateway, ``) == 0 {
-		return decl
-	}
-	cfg := map[string]any{}
-	if strings.Compare(n.Subnet, ``) != 0 {
-		cfg[`subnet`] = n.Subnet
-	}
-	if strings.Compare(n.Gateway, ``) != 0 {
-		cfg[`gateway`] = n.Gateway
-	}
-	decl[`ipam`] = map[string]any{`config`: []any{cfg}}
-	return decl
 }
 
 // attachAllStoreNetworkServices 把网络接入编排中的所有服务（官方默认网络或

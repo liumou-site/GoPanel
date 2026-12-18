@@ -10,6 +10,7 @@ import type {
   StoreAppPermissions,
   StoreChannel,
   StoreMount,
+  StoreNetworkInfo,
   StoreOption,
   StorePort,
 } from "./options";
@@ -122,6 +123,8 @@ export interface StoreAppItem {
   volumes?: StoreMount[];
   /** 下行数据：端口声明，可选 */
   ports?: StorePort[];
+  /** 应用作者自己声明的自定义网络（不含面板补写的官方默认网络），存在时安装网络步骤只展示这些网络 */
+  custom_networks?: StoreNetworkInfo[];
   /** 下行数据：特殊权限声明（host 网络 / 容器能力 / 系统文件挂载，安装时需确认），可选 */
   permissions?: StoreAppPermissions;
   /** 下行数据：数据库关联声明列表（[database] / [[databases]]，存在时安装表单按组关联实例），可选 */

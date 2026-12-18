@@ -77,6 +77,28 @@ export interface StoreMount {
   sync_required: boolean;
 }
 
+/** 应用自定义网络声明（app.toml 的 [[networks]] 段） */
+export interface StoreNetworkInfo {
+  /** 网络名（compose networks 键） */
+  name: string;
+  /** 驱动（bridge / overlay，缺省 bridge） */
+  driver: string;
+  /** IPv4 子网（CIDR） */
+  subnet: string;
+  /** 网关（空表示由 Docker 使用子网首个可用地址） */
+  gateway: string;
+  /** 是否为外部已存在网络 */
+  external: boolean;
+  /** 接入网络 / 分配固定 IP 的服务名（可空） */
+  service: string;
+  /** 服务固定 IPv4（可空） */
+  static_ip: string;
+  /** 是否接入全部服务 */
+  attach_all: boolean;
+  /** 服务在该网络上的别名 */
+  aliases?: string[];
+}
+
 export interface StorePort {
   /** 下行数据：宿主机端口 */
   host: string;

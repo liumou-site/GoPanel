@@ -104,14 +104,11 @@ func TestInjectStoreNetworks(t *testing.T) {
 		doc := unmarshalCompose(t, out)
 		nets, _ := doc[`networks`].(map[string]any)
 		decl, _ := nets[`app-net`].(map[string]any)
-		ipam, _ := decl[`ipam`].(map[string]any)
-		cfgs, _ := ipam[`config`].([]any)
-		if len(cfgs) != 1 {
-			t.Fatalf("ipam.config 缺失: %+v", decl)
+		if decl[`external`] != true || decl[`name`] != `app-net` {
+			t.Fatalf("应用网络应由面板创建并在编排里按 external 引用: %+v", decl)
 		}
-		cfg, _ := cfgs[0].(map[string]any)
-		if cfg[`subnet`] != `172.20.0.0/16` || cfg[`gateway`] != `172.20.0.1` {
-			t.Fatalf("ipam.config 内容不符: %+v", cfg)
+		if _, has := decl[`ipam`]; has {
+			t.Fatalf("面板已创建网络，编排不应再写 ipam: %+v", decl)
 		}
 		// 服务接入长语法映射（compose 不接受列表里套映射）
 		services, _ := doc[`services`].(map[string]any)

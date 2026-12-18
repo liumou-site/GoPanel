@@ -26414,6 +26414,13 @@
                     "description": "逗号包围的可用版本类型（,stable,beta,）",
                     "type": "string"
                 },
+                "custom_networks": {
+                    "description": "应用作者自己声明的网络（不含面板补写的 official 默认网络）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreNetwork"
+                    }
+                },
                 "databases": {
                     "description": "Databases 数据库关联声明（按组；空表示该应用无需数据库；name 为空时默认取 ident）",
                     "type": "array",

@@ -62,18 +62,38 @@ func officialStoreNetworkRange(kind string) (subnet, gateway string) {
 	}
 }
 
+// storeAuthorNetworks 返回应用作者自己声明的网络（过滤面板补写的 official
+// 默认网络）。规范化结果按服务展开后同一网络可能有多条，调用方需要时自行去重。
+func storeAuthorNetworks(nets []StoreNetwork) []StoreNetwork {
+	out := make([]StoreNetwork, 0, len(nets))
+	for _, n := range nets {
+		if n.Official {
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
 // applyStoreNetworkChoice 按安装向导的网络选择调整网络声明。
-//   - ""（引擎默认网络）：剥离面板补写的 official 声明，作者声明原样保留，
-//     容器落在 compose 项目默认网络；
-//   - gopanel-net：保留 official 声明（现行为）；
-//   - 其它：保留作者声明，追加一条接入全部服务的 external 声明；同名作者
-//     声明原样保留（静态 IP 语义不变，注入层对同名 external 声明去重）。
+//
+// 应用自己声明了 [[networks]] 时以应用注册的网络为准：安装向导不再展示
+// 系统网络，这里也忽略请求里的网络选择，只保留作者声明（剥离面板补写的
+// official 默认网络），避免同时接入应用网络与一个无关的系统网络。
+//
+// 应用没有作者网络时保持原有向导语义：
+//   - ""（引擎默认网络）：剥离面板补写的 official 声明，容器落在 compose 项目默认网络；
+//   - gopanel-net：保留 official 声明；
+//   - 其它：追加一条接入全部服务的 external 声明。
 func applyStoreNetworkChoice(nets []StoreNetwork, network string) []StoreNetwork {
+	if authors := storeAuthorNetworks(nets); len(authors) > 0 {
+		return authors
+	}
 	network = strings.TrimSpace(network)
 	kept := make([]StoreNetwork, 0, len(nets)+1)
 	for _, n := range nets {
 		// 剥离面板补写的 gopanel-net：official 标记（新描述）或网络名
-		// （存量旧描述未带 official 标记）都认；作者声明的其它网络不动
+		// （存量旧描述未带 official 标记）都认
 		if (n.Official || strings.Compare(n.Name, OfficialStoreNetworkName) == 0) && strings.Compare(network, OfficialStoreNetworkName) != 0 {
 			continue
 		}
@@ -82,8 +102,7 @@ func applyStoreNetworkChoice(nets []StoreNetwork, network string) []StoreNetwork
 	if strings.Compare(network, ``) == 0 || strings.Compare(network, OfficialStoreNetworkName) == 0 {
 		return kept
 	}
-	// 追加接入全部服务的声明；同名作者声明原样保留（静态 IP 语义不变，
-	// 注入层对同名 external 声明去重，两个声明只合并引用不重复写配置）
+	// 追加接入全部服务的声明；同名网络声明原样保留（注入层对同名 external 声明去重）
 	return append(kept, StoreNetwork{Name: network, External: true, Official: true})
 }
 

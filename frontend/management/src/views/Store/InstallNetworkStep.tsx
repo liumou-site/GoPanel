@@ -15,7 +15,9 @@ import { getDockerNetworks } from "@/api/container";
 import { getDockerRuntime } from "@/api/container_engine";
 import type { DockerNetworkItem } from "@/types/container/response";
 import type { DockerRuntimeState } from "@/types/manager/settings/container_engine";
+import type { StoreNetworkInfo } from "@/types/store/options";
 import { reportError } from "@/utils/error";
+import InstallAppNetworkList from "./InstallAppNetworkList";
 
 interface Props {
   value: string;
@@ -26,6 +28,8 @@ interface Props {
   engineKey?: string;
   /** 网络列表加载状态：加载中禁止进入下一步，避免提交尚未校验的网络 */
   onLoadingChange?: (loading: boolean) => void;
+  /** 应用作者声明的自定义网络：非空时只展示应用网络，不展示系统网络 */
+  customNetworks?: StoreNetworkInfo[];
 }
 
 /** 内置网络不能作为 external 引用；同名网络只保留一条，避免同一网络重复展示。 */
@@ -55,6 +59,7 @@ export default function InstallNetworkStep({
   active,
   engineKey,
   onLoadingChange,
+  customNetworks,
 }: Props) {
   const [rows, setRows] = useState<DockerNetworkItem[]>([]);
   const [runtime, setRuntime] = useState<DockerRuntimeState | null>(null);
@@ -62,6 +67,8 @@ export default function InstallNetworkStep({
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const seqRef = useRef(0);
+  const appNetworks = customNetworks ?? [];
+  const customMode = appNetworks.length > 0;
 
   const load = useCallback(async () => {
     const seq = ++seqRef.current;
@@ -101,18 +108,32 @@ export default function InstallNetworkStep({
   }, [onChange, onLoadingChange]);
 
   // 只在步骤可见时拉取：打开向导时不再预取，避免拿到切换引擎前的旧列表。
+  // 应用注册了自定义网络时不读取系统网络列表，直接展示应用网络信息。
   useEffect(() => {
-    if (active) void load();
-  }, [active, engineKey, load]);
+    if (!active) return;
+    if (customMode) {
+      setLoading(false);
+      setRows([]);
+      setError("");
+      setLoaded(true);
+      onLoadingChange?.(false);
+      return;
+    }
+    void load();
+  }, [active, engineKey, load, customMode, onLoadingChange]);
 
   // 刷新后选中的网络已不存在（例如刚在容器网络页删除）：回退到默认网络，
-  // 防止带着不存在的网络进入编排与安装。
+  // 防止带着不存在的网络进入编排与安装。应用自定义网络模式不使用系统选择值。
   useEffect(() => {
-    if (!active || !loaded || !value) return;
+    if (!active || !loaded || !value || customMode) return;
     if (!rows.some((item) => item.name === value)) {
       onChange("");
     }
-  }, [active, loaded, onChange, rows, value]);
+  }, [active, loaded, onChange, rows, value, customMode]);
+
+  if (customMode) {
+    return <InstallAppNetworkList networks={appNetworks} />;
+  }
 
   const engineLabel = runtime?.kind
     ? `${runtime.kind} · ${runtime.endpoint}`
