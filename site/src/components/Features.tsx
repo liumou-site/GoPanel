@@ -2,7 +2,7 @@ import { Icon } from './Icons';
 import { FEATURES, type Feature } from '@/data/features';
 import { MODULES } from '@/data/modules';
 
-/** 宽卡片的补充视觉：商店应用 / 加速链路 / 引擎 / 部署形态 */
+/** 宽卡片的补充视觉：商店应用 / 加速链路 / 引擎 / 远程桌面 / SSH 守护 / 任务 / 部署形态 */
 function FeatureVisual({ feature }: { feature: Feature }) {
   if (feature.visual === 'store') {
     return (
@@ -43,6 +43,65 @@ function FeatureVisual({ feature }: { feature: Feature }) {
       </div>
     );
   }
+  if (feature.visual === 'desktop') {
+    return (
+      <div className="feat-desktop">
+        <div className="feat-desktop-bar">
+          <span className="feat-desktop-dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="mono">宿主机桌面 · display :0</span>
+          <span className="feat-desktop-live">
+            <i />
+            已连接
+          </span>
+        </div>
+        <div className="feat-desktop-screen">
+          <span className="feat-desktop-chip">键鼠直通</span>
+          <span className="feat-desktop-chip">双向剪贴板</span>
+          <span className="feat-desktop-chip">一次性票据 · 60s</span>
+          <span className="feat-desktop-chip">IP 白名单</span>
+        </div>
+      </div>
+    );
+  }
+  if (feature.visual === 'sshguard') {
+    return (
+      <div className="feat-visual">
+        {['sshd 运行中', '22 端口监听', '配置完整性'].map((t) => (
+          <span className="feat-guard-ok" key={t}>
+            <Icon name="check" size={12} />
+            {t}
+          </span>
+        ))}
+        <span className="feat-guard-stat mono">监控 1,284 周期 · 恢复 2 次 · 最近检查 12:04:31</span>
+      </div>
+    );
+  }
+  if (feature.visual === 'systemd') {
+    return (
+      <div className="feat-visual">
+        {['服务启停', '开机自启', 'journal 日志', '.timer 调度'].map((f) => (
+          <span className="feat-file" key={f}>
+            {f}
+          </span>
+        ))}
+      </div>
+    );
+  }
+  if (feature.visual === 'tasks') {
+    return (
+      <div className="feat-visual">
+        {['后台任务', '实时进度', '强制终止', '在线升级'].map((f) => (
+          <span className="feat-file" key={f}>
+            {f}
+          </span>
+        ))}
+      </div>
+    );
+  }
   if (feature.visual === 'deploy') {
     return (
       <div className="feat-visual">
@@ -67,7 +126,7 @@ export function Features() {
             主流面板没做完的事，这里做完了。
           </h2>
           <p className="section-desc">
-            开放商店、大陆网络加速、多引擎自由、故障时仍可用的终端与多网关并存，不是插件或教程里的手动步骤，而是核心链路。
+            开放商店、大陆网络加速、多引擎自由、故障时仍可用的终端与远程桌面、SSH 守护与多网关并存，不是插件或教程里的手动步骤，而是核心链路。
           </p>
         </div>
 

@@ -52,7 +52,8 @@
   align-items: center;
   gap: 10px;
 }
-.stat-refresh {
+.stat-refresh,
+.stat-site {
   border-radius: 999px !important;
   padding-inline: 16px !important;
 }
@@ -285,6 +286,7 @@
   .stat-header-actions {
     margin-left: 0;
     width: 100%;
+    flex-wrap: wrap;
   }
   .stat-cards {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

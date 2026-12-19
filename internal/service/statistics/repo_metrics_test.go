@@ -33,20 +33,57 @@ func TestNewRepoSpec(t *testing.T) {
 	}
 }
 
-// TestFetchGitHubRepoStats GitHub REST 取数：路径 / 鉴权头 / 数值解析与失败分支。
+// TestFetchGitHubRepoStats GitHub REST 取数：仓库 / 提交数路径、鉴权头、Link 头解析与失败分支。
 func TestFetchGitHubRepoStats(t *testing.T) {
-	var gotPath, gotAuth string
+	var repoPath, repoAuth, commitPath, commitAuth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath, gotAuth = r.URL.Path, r.Header.Get(`Authorization`)
+		if strings.HasSuffix(r.URL.Path, `/commits`) {
+			commitPath, commitAuth = r.URL.Path, r.Header.Get(`Authorization`)
+			if strings.Compare(r.URL.Query().Get(`per_page`), `1`) != 0 {
+				t.Errorf(`提交数请求应 per_page=1，实际 %s`, r.URL.RawQuery)
+			}
+			w.Header().Set(`Link`, `<https://api.github.com/repositories/1/commits?per_page=1&page=2>; rel="next", <https://api.github.com/repositories/1/commits?per_page=1&page=128>; rel="last"`)
+			_, _ = w.Write([]byte(`[{"sha":"abc"}]`))
+			return
+		}
+		repoPath, repoAuth = r.URL.Path, r.Header.Get(`Authorization`)
 		_ = json.NewEncoder(w).Encode(map[string]int{`stargazers_count`: 42, `forks_count`: 7})
 	}))
 	defer srv.Close()
 	values, err := fetchGitHubRepoStats(context.Background(), srv.URL, `owner/repo`, `tok`)
-	if err != nil || values.Stars != 42 || values.Forks != 7 {
+	if err != nil || values.Stars != 42 || values.Forks != 7 || values.Commits != 128 {
 		t.Fatalf("GitHub 取数异常: %+v %v", values, err)
 	}
-	if strings.Compare(gotPath, `/repos/owner/repo`) != 0 || strings.Compare(gotAuth, `Bearer tok`) != 0 {
-		t.Fatalf("请求路径/鉴权头异常: path=%q auth=%q", gotPath, gotAuth)
+	if strings.Compare(repoPath, `/repos/owner/repo`) != 0 || strings.Compare(repoAuth, `Bearer tok`) != 0 {
+		t.Fatalf("仓库请求路径/鉴权头异常: path=%q auth=%q", repoPath, repoAuth)
+	}
+	if strings.Compare(commitPath, `/repos/owner/repo/commits`) != 0 || strings.Compare(commitAuth, `Bearer tok`) != 0 {
+		t.Fatalf("提交数请求路径/鉴权头异常: path=%q auth=%q", commitPath, commitAuth)
+	}
+
+	// 无 Link 头（0 / 1 条提交）：按返回条数计；空仓库 409 视为 0 次提交
+	for _, tc := range []struct {
+		status int
+		body   string
+		want   int
+	}{
+		{http.StatusOK, `[]`, 0},
+		{http.StatusOK, `[{"sha":"abc"}]`, 1},
+		{http.StatusConflict, ``, 0},
+	} {
+		one := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasSuffix(r.URL.Path, `/commits`) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]int{`stargazers_count`: 1, `forks_count`: 0})
+		}))
+		got, gerr := fetchGitHubRepoStats(context.Background(), one.URL, `owner/repo`, ``)
+		one.Close()
+		if gerr != nil || got.Commits != tc.want {
+			t.Fatalf("提交数解析异常 want=%d got=%+v err=%v", tc.want, got, gerr)
+		}
 	}
 
 	badStatus := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -66,10 +103,24 @@ func TestFetchGitHubRepoStats(t *testing.T) {
 	}
 }
 
-// TestFetchCNBRepoStats CNB 取数：站点侧匿名可读、Accept 改写、失败回退 OpenAPI。
+// TestFetchCNBRepoStats CNB 取数：站点侧匿名可读、Accept 改写、提交分页累计、失败回退 OpenAPI。
 func TestFetchCNBRepoStats(t *testing.T) {
 	var gotPath, gotAccept string
+	var commitPages []string
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, `/-/git/commits`) {
+			commitPages = append(commitPages, r.URL.Query().Get(`page`)+`/`+r.URL.Query().Get(`page_size`))
+			if strings.Compare(r.URL.Query().Get(`page`), `1`) == 0 {
+				items := make([]map[string]string, cnbCommitPageSize)
+				for i := range items {
+					items[i] = map[string]string{`sha`: `abc`}
+				}
+				_ = json.NewEncoder(w).Encode(items)
+				return
+			}
+			_, _ = w.Write([]byte(`[{"sha":"a"},{"sha":"b"}]`))
+			return
+		}
 		gotPath, gotAccept = r.URL.Path, r.Header.Get(`Accept`)
 		_ = json.NewEncoder(w).Encode(map[string]int{`star_count`: 12, `fork_count`: 4})
 	}))
@@ -77,11 +128,14 @@ func TestFetchCNBRepoStats(t *testing.T) {
 	values, err := fetchCNBRepoStats(context.Background(), cnbRepoFetchTarget{
 		WebHost: web.URL, APIHost: `https://unused.invalid`, Repo: `owner/repo`,
 	})
-	if err != nil || values.Stars != 12 || values.Forks != 4 {
+	if err != nil || values.Stars != 12 || values.Forks != 4 || values.Commits != 102 {
 		t.Fatalf("CNB 取数异常: %+v %v", values, err)
 	}
 	if strings.Compare(gotPath, `/owner/repo`) != 0 || strings.Compare(gotAccept, `application/json`) != 0 {
 		t.Fatalf("CNB 请求路径/Accept 异常: path=%q accept=%q", gotPath, gotAccept)
+	}
+	if len(commitPages) != 2 || strings.Compare(commitPages[0], `1/100`) != 0 || strings.Compare(commitPages[1], `2/100`) != 0 {
+		t.Fatalf("CNB 提交分页异常: %v", commitPages)
 	}
 
 	// 站点侧失败且配置了令牌 → 回退 OpenAPI（携带 token 鉴权头）
@@ -92,13 +146,17 @@ func TestFetchCNBRepoStats(t *testing.T) {
 	var gotAuth string
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuth = r.Header.Get(`Authorization`)
+		if strings.HasSuffix(r.URL.Path, `/-/git/commits`) {
+			_, _ = w.Write([]byte(`[]`))
+			return
+		}
 		_ = json.NewEncoder(w).Encode(map[string]int{`star_count`: 20, `fork_count`: 6})
 	}))
 	defer api.Close()
 	values, err = fetchCNBRepoStats(context.Background(), cnbRepoFetchTarget{
 		WebHost: webFail.URL, APIHost: api.URL, Repo: `owner/repo`, Token: `secret-token`,
 	})
-	if err != nil || values.Stars != 20 || values.Forks != 6 {
+	if err != nil || values.Stars != 20 || values.Forks != 6 || values.Commits != 0 {
 		t.Fatalf("CNB 回退 OpenAPI 异常: %+v %v", values, err)
 	}
 	if !strings.Contains(gotAuth, `secret-token`) {
@@ -124,7 +182,7 @@ func TestCollectRepoMetrics(t *testing.T) {
 		if strings.Compare(spec.Platform, PlatformGitHub) == 0 {
 			return RepoMetricValues{}, errTestFetch
 		}
-		return RepoMetricValues{Stars: 11, Forks: 3}, nil
+		return RepoMetricValues{Stars: 11, Forks: 3, Commits: 21}, nil
 	}
 	err := svc.collectRepoMetrics(context.Background(), specs, fetch)
 	if err == nil || !strings.Contains(err.Error(), `github`) {
@@ -132,7 +190,7 @@ func TestCollectRepoMetrics(t *testing.T) {
 	}
 	today := time.Now().Format(`2006-01-02`)
 	row, gerr := svc.repo.LatestRepoMetric(PlatformCNB, `owner/cnb`)
-	if gerr != nil || row == nil || row.Stars != 11 || row.Forks != 3 || strings.Compare(row.Date, today) != 0 {
+	if gerr != nil || row == nil || row.Stars != 11 || row.Forks != 3 || row.Commits != 21 || strings.Compare(row.Date, today) != 0 {
 		t.Fatalf("CNB 当天快照异常: %+v %v", row, gerr)
 	}
 	if row, _ := svc.repo.LatestRepoMetric(PlatformGitHub, `owner/gh`); row != nil {
@@ -141,13 +199,13 @@ func TestCollectRepoMetrics(t *testing.T) {
 
 	// 同日再次采集：更新同一行而不是新增
 	fetch = func(context.Context, RepoSpec) (RepoMetricValues, error) {
-		return RepoMetricValues{Stars: 15, Forks: 5}, nil
+		return RepoMetricValues{Stars: 15, Forks: 5, Commits: 25}, nil
 	}
 	if err := svc.collectRepoMetrics(context.Background(), specs, fetch); err != nil {
 		t.Fatalf("第二次采集失败: %v", err)
 	}
 	rows, lerr := svc.repo.ListRepoMetrics(PlatformCNB, `owner/cnb`, today, today)
-	if lerr != nil || len(rows) != 1 || rows[0].Stars != 15 || rows[0].Forks != 5 {
+	if lerr != nil || len(rows) != 1 || rows[0].Stars != 15 || rows[0].Forks != 5 || rows[0].Commits != 25 {
 		t.Fatalf("同日快照应幂等更新: %+v %v", rows, lerr)
 	}
 }
@@ -166,9 +224,9 @@ func TestRepoStatsTrend(t *testing.T) {
 	start := startOfDay(now).AddDate(0, 0, -2)
 	day := func(offset int) string { return start.AddDate(0, 0, offset).Format(`2006-01-02`) }
 	seed := []*statdata.RepoMetric{
-		{Platform: PlatformCNB, Repo: defaultCNBRepo, Date: start.AddDate(0, 0, -3).Format(`2006-01-02`), Stars: 1, Forks: 1, Updated: 10},
-		{Platform: PlatformCNB, Repo: defaultCNBRepo, Date: day(0), Stars: 3, Forks: 1, Updated: 20},
-		{Platform: PlatformCNB, Repo: defaultCNBRepo, Date: day(2), Stars: 5, Forks: 2, Updated: 30},
+		{Platform: PlatformCNB, Repo: defaultCNBRepo, Date: start.AddDate(0, 0, -3).Format(`2006-01-02`), Stars: 1, Forks: 1, Commits: 90, Updated: 10},
+		{Platform: PlatformCNB, Repo: defaultCNBRepo, Date: day(0), Stars: 3, Forks: 1, Commits: 95, Updated: 20},
+		{Platform: PlatformCNB, Repo: defaultCNBRepo, Date: day(2), Stars: 5, Forks: 2, Commits: 99, Updated: 30},
 	}
 	for _, row := range seed {
 		if err := svc.repo.UpsertRepoMetric(row); err != nil {
@@ -180,7 +238,7 @@ func TestRepoStatsTrend(t *testing.T) {
 		t.Fatalf("RepoStats 应返回两个平台: %d %v", len(stats), err)
 	}
 	cnb := stats[0]
-	if strings.Compare(cnb.Platform, PlatformCNB) != 0 || cnb.Stars != 5 || cnb.Forks != 2 || cnb.UpdatedAt != 30 {
+	if strings.Compare(cnb.Platform, PlatformCNB) != 0 || cnb.Stars != 5 || cnb.Forks != 2 || cnb.Commits != 99 || cnb.UpdatedAt != 30 {
 		t.Fatalf("CNB 当前值异常: %+v", cnb)
 	}
 	if len(cnb.Trend) != 3 {
@@ -198,7 +256,7 @@ func TestRepoStatsTrend(t *testing.T) {
 		}
 	}
 	gh := stats[1]
-	if strings.Compare(gh.Platform, PlatformGitHub) != 0 || gh.Stars != 0 || gh.Forks != 0 || gh.UpdatedAt != 0 || len(gh.Trend) != 3 {
+	if strings.Compare(gh.Platform, PlatformGitHub) != 0 || gh.Stars != 0 || gh.Forks != 0 || gh.Commits != 0 || gh.UpdatedAt != 0 || len(gh.Trend) != 3 {
 		t.Fatalf("GitHub 无数据应回落 0: %+v", gh)
 	}
 	// 天数兜底：0 → 30，超上限 → 100

@@ -21,7 +21,9 @@ export type IconName =
   | 'search'
   | 'refresh'
   | 'chevron'
-  | 'bolt';
+  | 'monitor'
+  | 'pulse'
+  | 'clock';
 
 const PATHS: Record<IconName, ReactNode> = {
   layers: (
@@ -95,7 +97,19 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   refresh: <path d="M19 12a7 7 0 0 1-12.5 4.2M5 12a7 7 0 0 1 12.5-4.2M19 4v4h-4M5 20v-4h4" />,
   chevron: <path d="m6 9 6 6 6-6" />,
-  bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />,
+  monitor: (
+    <>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+    </>
+  ),
+  pulse: <path d="M3 12h4l2.5-7 5 14L17 12h4" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
 };
 
 interface IconProps {

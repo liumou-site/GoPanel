@@ -99,6 +99,27 @@ func buildDateAt(raw string) (BuildStamp, bool) {
 // 代价是窗口内的真实新构建会被暂时视为最新，待再下一次 push 后正常提示。
 const devPublishSkewWindow = 10 * time.Minute
 
+// isDevBuild 当前运行的是否开发构建：构建期通道为 dev，或版本号不具
+// 版本语义（dev / 分支名，无数字版本段）。开发构建的版本号不能与稳定版
+// 按语义化版本比较，切换到稳定通道时需改用发布时间与构建时间判断。
+func isDevBuild(cfg Config) bool {
+	if strings.Compare(cfg.BuildChannel, ChannelDev) == 0 {
+		return true
+	}
+	return strings.Compare(leadingDigits(Normalize(cfg.Current)), ``) == 0
+}
+
+// stableReleaseAfterBuild 稳定通道最新版本的发布时间是否晚于当前构建时间。
+// 返回 ok=false 表示发布时间或构建时间缺失、无法比较（此时应回退版本号口径）。
+// 日粒度构建按天比较：同一日期视为同一构建（与开发通道判定口径一致）。
+func stableReleaseAfterBuild(published time.Time, rawBuildDate string) (after bool, ok bool) {
+	current, parsed := buildDateAt(rawBuildDate)
+	if published.IsZero() || !parsed {
+		return false, false
+	}
+	return devPublishIsNewer(published, current, true), true
+}
+
 // devPublishIsNewer 发布方是否比当前运行版本更新。
 //
 // 当前构建只精确到日期时按天比较：同一日期（无论时刻）视为同一构建，

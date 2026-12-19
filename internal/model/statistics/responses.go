@@ -85,7 +85,7 @@ type RepoMetricPoint struct {
 	Forks int `json:"forks"`
 }
 
-// RepoStats 单个代码托管平台仓库的收藏 / Fork 当前值与趋势。
+// RepoStats 单个代码托管平台仓库的收藏 / Fork / 提交次数当前值与趋势。
 type RepoStats struct {
 	// Platform 平台标识（cnb / github）
 	Platform string `json:"platform"`
@@ -97,6 +97,8 @@ type RepoStats struct {
 	Stars int `json:"stars"`
 	// Forks 最新 Fork 数
 	Forks int `json:"forks"`
+	// Commits 默认分支当前提交总数
+	Commits int `json:"commits"`
 	// UpdatedAt 最近一次成功采集时间（Unix 秒，0=尚未采集）
 	UpdatedAt int64 `json:"updated_at"`
 	// Trend 最近 N 天趋势（缺失日期沿用上一个已知值）

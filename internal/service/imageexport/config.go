@@ -1,7 +1,7 @@
 // Package imageexport 镜像导出归档的保存配置：保存目录与保留时长。
 //
 // 导出文件由容器管理的后台任务生成，默认保存在工作目录 data/image-export 下，保留 24 小时。
-// 历史自定义目录与保留时长仍从 nging_kv 读取，以兼容旧配置。
+// 自定义目录与保留时长持久化在 kv 仓储（nging_kv 表，type=container/key=image_export）。
 package imageexport
 
 import (

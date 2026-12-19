@@ -12,7 +12,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="License" />
-  <img src="https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white" alt="Go" />
+  <img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="Go" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" alt="React" />
   <img src="https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white" alt="Vite" />
@@ -177,9 +177,9 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 |------|----------|
 | **Web 服务** | nginx / Caddy 站点、反向代理与负载均衡、SSL 证书（私有 CA / ACME / 云厂商）、DNS 解析 |
 | **数据库** | MySQL / MariaDB / PostgreSQL / Redis / Valkey / MongoDB 纳管、备份恢复、网页终端 |
-| **服务器运维** | 资源监控、端口与防火墙、路由管理、服务管理、计划任务、文件管理 |
+| **服务器运维** | 资源监控、端口与防火墙、路由管理、服务管理、systemd 服务与定时任务（.service / .timer 枚举、启停与日志）、计划任务、文件管理、远程桌面（宿主机桌面转发到浏览器） |
 | **容器管理** | Docker / Kiri / Podman / nerdctl / LXC 多引擎适配、容器与 Compose 编排、镜像 / 网络 / 卷管理、Docker Buildx 构建器管理（列表 / 新建 / 切换 / 启停 / 清理缓存 / 删除） |
-| **安全与访问** | SSH 管理、堡垒机、Web 终端、IP 白名单、安全入口、登录失败锁定 |
+| **安全与访问** | SSH 管理、SSH 守护（sshd 可用性监控与自动恢复）、堡垒机、Web 终端、IP 白名单、安全入口、登录失败锁定 |
 | **系统能力** | 任务中心、API Key、全量备份迁移、在线升级、站内通知 |
 
 ---
@@ -269,40 +269,45 @@ Docker 之外，GoPanel 同时适配 **Kiri、Podman、nerdctl 与 LXC**。Kiri 
 
 | 类别 | 技术 | 版本 |
 |------|------|------|
-| 框架 | React | 19 |
-| 构建工具 | Vite | 8 |
-| 语言 | TypeScript | 7 |
-| UI 组件库 | antd | 6 |
-| 图标 | @ant-design/icons | 6 |
-| 路由 | react-router-dom | 7 |
-| HTTP 客户端 | axios | 1.20+ |
-| 图表 | echarts | 6 |
-| 终端 | @xterm/xterm | 5 |
-| 日期处理 | dayjs | 1.11+ |
+| 框架 | React / React DOM | 19.3 |
+| 构建工具 | Vite | 8.4 |
+| 语言 | TypeScript | 7.0 |
+| UI 组件库 | antd | 6.7 |
+| 图标 | @ant-design/icons | 6.3 |
+| 路由 | react-router-dom | 7.18 |
+| HTTP 客户端 | axios | 1.22 |
+| 图表 | echarts | 6.1 |
+| 终端 | @xterm/xterm · @xterm/addon-fit | 6.0 · 0.11 |
+| 代码编辑器 | CodeMirror（@codemirror/*） | 6 |
+| 远程桌面 | @hobbyfarm-org/guacamole-common-js | 1.6 |
+| 日期处理 | dayjs | 1.11 |
 | 进度条 | nprogress | 0.2 |
-| 数据校验 | zod | 4 |
+| 数据校验 | zod | 4.6 |
 | 加密 | sm-crypto | 0.5 |
-| Lint / 格式化 | oxlint · prettier | — |
+| YAML | yaml | 2.9 |
+| Lint / 格式化 | oxlint · prettier | 1.97 · 3.10 |
 
 </details>
 
 <details>
 <summary><b>后端</b> — Go 单一二进制</summary>
 
-| 类别 | 技术 |
-|------|------|
-| 语言 | Go 1.26 |
-| Web 框架 | gin v1.12+ |
-| 配置 / 日志 | viper · zap |
-| ORM | GORM |
-| API 文档 | swaggo/swag（OpenAPI 注解，构建时生成 `docs/swagger.json`） |
-| 数据库 | SQLite（默认，纯 Go 驱动，零外部依赖）/ MySQL 5.7+ / MariaDB / PostgreSQL 18+ |
-| 终端 | creack/pty + gorilla/websocket（Web SSH / 容器终端） |
-| 证书签发 | mholt/acmez（ACME DNS-01） |
-| 容器 | moby client（Docker Engine API） |
-| SSH 守护 | ssh-guardian（sshd 可用性监控与自动恢复） |
-| 模块路径 | `cnb.cool/liumou178/GoPanel` |
-| 代码质量 | gvt 钩子（格式化 / 行数 / lint / 类型 / 构建） |
+| 类别 | 技术 | 版本 |
+|------|------|------|
+| 语言 | Go（`go.mod` 工具链指令） | 1.27.5 |
+| Web 框架 | gin | 1.12 |
+| 配置 / 日志 | viper · zap | 1.21 · 1.28 |
+| ORM | GORM | 1.31 |
+| 数据库驱动 | glebarez/sqlite（纯 Go SQLite） | 1.11 |
+| API 文档 | swaggo/swag（OpenAPI 注解，构建时生成 `docs/swagger.json`） | 1.16 |
+| 证书签发 | mholt/acmez/v3（ACME DNS-01） · caddyserver/certmagic | 3.1 · 0.25 |
+| 容器 | moby client（Docker Engine API，api / client） | 1.57 / 0.6 |
+| 终端 | creack/pty · gorilla/websocket（Web SSH / 容器终端） | 1.1 · 1.5 |
+| SSH / 终端加密 | golang.org/x/crypto | 0.60 |
+| SSH 守护 | ssh-guardian（sshd 可用性监控与自动恢复） | 1.5.10 |
+| 数据库兼容 | SQLite（默认，纯 Go 驱动，零外部依赖）/ MySQL 5.7+ / MariaDB / PostgreSQL 18+ | — |
+| 模块路径 | `cnb.cool/liumou178/GoPanel` | — |
+| 代码质量 | gvt 钩子（格式化 / 行数 / lint / 类型 / 构建） | — |
 
 </details>
 
@@ -311,7 +316,7 @@ Docker 之外，GoPanel 同时适配 **Kiri、Podman、nerdctl 与 LXC**。Kiri 
 
 | 类别 | 技术 |
 |------|------|
-| 站点框架 | React 19 + Vite 8 + TypeScript 7（落地页与文档同站） |
+| 站点框架 | React 19.3 + Vite 8.4 + TypeScript 7.0（落地页与文档同站） |
 | 文档正文 | `site/docs/*.md`，目录配置 `site/src/data/docs.ts`，站内 `#/docs/...` 路由 |
 | 部署 | `.cnb/site.yml` 在 `master` push 且命中 `site/**` 时发布到 EdgeOne Pages |
 | 本地预览 | `cd site && pnpm install && pnpm run dev` |

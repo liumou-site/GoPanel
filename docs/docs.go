@@ -18053,14 +18053,14 @@ const docTemplate = `{
         },
         "/statistics/repos": {
             "get": {
-                "description": "返回 CNB 与 GitHub 仓库的收藏（Star）/ Fork 当前数量及最近 N 天趋势（按日快照）",
+                "description": "返回 CNB 与 GitHub 仓库的收藏（Star）/ Fork / 默认分支提交次数当前数量及最近 N 天收藏与 Fork 趋势（按日快照）",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "statistics"
                 ],
-                "summary": "仓库收藏与 Fork 趋势",
+                "summary": "仓库收藏、Fork 与提交次数",
                 "parameters": [
                     {
                         "type": "integer",

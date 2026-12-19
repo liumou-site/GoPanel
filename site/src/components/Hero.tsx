@@ -1,4 +1,5 @@
 import { Icon } from './Icons';
+import { CnbLogo } from './CnbLogo';
 import { CodeBlock } from './CodeBlock';
 import { INSTALL_CMD, SITE } from '@/data/site';
 
@@ -31,7 +32,7 @@ export function Hero() {
             <Icon name="arrow" size={17} />
           </a>
           <a className="btn btn-ghost" href={SITE.repo} target="_blank" rel="noreferrer noopener">
-            <Icon name="bolt" size={16} />
+            <CnbLogo size={16} />
             在 CNB 查看源码
           </a>
         </div>

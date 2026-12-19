@@ -1,7 +1,7 @@
 # 服务器运维
 
 服务器相关的功能集中在「主机管理」菜单与仪表盘：系统信息、端口监控、防火墙、
-主机节点、定时任务、SSH 与堡垒机、站内通知。
+systemd 服务、主机节点、定时任务、SSH 与堡垒机、站内通知。
 
 ## 服务器信息（仪表盘）
 
@@ -84,6 +84,17 @@
 
 - **Web 服务**：nginx / openresty / caddy（含容器形态）
 - **数据库服务**：MySQL / MariaDB / PostgreSQL / Redis / Valkey / MongoDB
+
+## systemd 服务与定时任务
+
+「主机管理 → systemd 服务」直接读取宿主机 systemd 实际加载 / 安装的 unit，不做白名单限制：
+
+- **全量枚举**：合并 `systemctl list-units --type=service --all` 与 `list-unit-files --type=service`，已安装但未启动的 `.service` 单元也会列出并可直接启动；顶部汇总全部单元 / 运行中 / 运行失败 / 开机自启数量
+- **搜索与筛选**：按 unit 名或描述搜索，按状态筛选（全部 / 运行中 / 已停止 / 运行失败 / 未加载），列表分页每页 12 条
+- **生命周期操作**：启动 / 停止 / 重启 / 重载配置 / 开启或关闭开机自启（`start` / `stop` / `restart` / `reload` / `enable` / `disable`）；停止、重启、关闭自启需二次确认，操作后自动回填最新状态
+- **服务详情**：抽屉展示描述、Load 状态、运行状态 / 子状态、Unit 文件状态、服务类型、主进程 PID、退出码、状态时间、Unit 文件与 Drop-in 路径、启动命令；另附「状态输出」（`systemctl status` 原文）与「最近日志」（`journalctl` 最近 100 行）
+- **定时任务（systemd timer）**：独立表格列出全部 `.timer` 单元，展示调度表达式（`OnCalendar`，或 `OnUnitActiveSec` / `OnBootSec` / `OnActiveSec` 间隔型）、触发的 `.service` 单元、上次触发与下次触发时间，以及等待中 / 已停止、是否自启状态；支持查看详情、启动 / 停止与开启 / 关闭自启
+- **适用边界**：本页面向 systemd 已有 unit 的生命周期与状态查看，不编辑 unit 文件；crontab 管理仍由[计划任务](/guide/cron)负责。模板单元（`xxx@.service` / `xxx@.timer`）与名称含转义的 unit 标记为不可操作；无 systemd 的环境会提示不可用，部分信息读取失败时给出 warning
 
 ## 相关
 

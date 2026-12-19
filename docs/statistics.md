@@ -145,20 +145,21 @@ curl -s http://127.0.0.1:12396/healthz                            # 探活（返
 | GET | `/api/statistics/apps` | 应用安装次数排行 |
 | GET | `/api/statistics/apps/counts?idents=a,b` | 批量查安装次数（商店排序用） |
 | GET | `/api/statistics/trend?days=30` | 最近 N 天新增安装趋势 |
-| GET | `/api/statistics/repos?days=30` | CNB / GitHub 仓库收藏与 Fork 当前值及最近 N 天趋势 |
+| GET | `/api/statistics/repos?days=30` | CNB / GitHub 仓库收藏、Fork、提交次数当前值及最近 N 天收藏 / Fork 趋势 |
 
 全部接口都不返回安装 ID、IP、最近上报时间等可识别单台实例的字段：
 公共页面只回答「有多少人在用、哪些应用最受欢迎」。
 
-## 社区数据（收藏与 Fork）
+## 社区数据（收藏、Fork 与提交次数）
 
-统计页的「开源社区」区块展示 CNB 与 GitHub 仓库的收藏（Star）数与 Fork 数，
-以及最近 30 天趋势：
+统计页的「开源社区」区块展示 CNB 与 GitHub 仓库的收藏（Star）数、Fork 数与默认分支提交次数，
+以及最近 30 天收藏 / Fork 趋势：
 
 - **采集**：统计端进程启动后立即采集一次，之后每小时刷新一次当天快照，
   落在 `stat_repo_metric`（按 `platform + repo + date` 幂等 upsert）；
   页面接口只读本地快照，不在请求路径上访问外部平台。
-- **趋势**：按日读取快照，缺失日期沿用上一个已知值；趋势历史随统计端运行自然累积。
+- **趋势**：按日读取快照，缺失日期沿用上一个已知值；趋势历史随统计端运行自然累积（趋势图展示收藏 / Fork，提交次数展示当前值）。
+- **提交次数**：CNB 按提交列表接口分页累计（单页上限 100 条）；GitHub 取 `/commits?per_page=1` 的 `Link` 头 `rel="last"` 页码（空仓库按 0 计）。
 - **取数源**：CNB 走官方 SDK 仓库详情接口（公开仓库匿名可读，失败且配置
   `GOPANEL_CNB_TOKEN` / `GOPANEL_UPGRADE_TOKEN` 时回退 OpenAPI）；
   GitHub 走 REST API（匿名限流 60 次/小时，建议配置 `GOPANEL_GITHUB_TOKEN`

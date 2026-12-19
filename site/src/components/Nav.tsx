@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './Icons';
+import { CnbLogo } from './CnbLogo';
 import { SITE } from '@/data/site';
 
 const LINKS = [
@@ -10,6 +11,7 @@ const LINKS = [
   { href: '#deploy', label: '部署' },
   { href: '#faq', label: '常见问题' },
   { href: SITE.docs, label: '文档', external: true },
+  { href: SITE.stats, label: '安装统计', external: true },
 ];
 
 interface NavProps {
@@ -59,7 +61,7 @@ export function Nav({ theme, onToggleTheme }: NavProps) {
             rel="noreferrer noopener"
             aria-label="在 CNB 查看 GoPanel 源码"
           >
-            <Icon name="bolt" size={15} />
+            <CnbLogo size={15} />
             <span>CNB</span>
           </a>
           <button

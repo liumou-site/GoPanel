@@ -67,7 +67,7 @@ type Notice struct {
 // TableName 表名
 func (Notice) TableName() string { return `stat_notice` }
 
-// RepoMetric 代码托管平台仓库的每日指标快照（收藏 / Fork 累计数）。
+// RepoMetric 代码托管平台仓库的每日指标快照（收藏 / Fork / 提交次数累计数）。
 // 一个 (platform, repo, date) 只有一行：后台采集每小时刷新当天快照，
 // 趋势按日取快照并在缺失日期沿用上一个已知值。
 type RepoMetric struct {
@@ -77,6 +77,7 @@ type RepoMetric struct {
 	Date     string `gorm:"column:date;size:10;uniqueIndex:idx_stat_repo_metric_key;index:idx_stat_repo_metric_date" json:"date"` // 快照日期（YYYY-MM-DD，统计端本地时区）
 	Stars    int    `gorm:"column:stars;default:0" json:"stars"`                                                                  // 收藏（Star）累计数
 	Forks    int    `gorm:"column:forks;default:0" json:"forks"`                                                                  // Fork 累计数
+	Commits  int    `gorm:"column:commits;default:0" json:"commits"`                                                              // 默认分支提交总数
 	Updated  uint   `gorm:"column:updated" json:"updated"`                                                                        // 最近一次采集时间（Unix 秒）
 }
 

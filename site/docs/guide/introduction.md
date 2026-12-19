@@ -16,7 +16,7 @@ GoPanel 是一个面向站长和运维的**网站服务管理程序**，把日�
 | 层次 | 实现 |
 |------|------|
 | 前端 | React 19 + antd 6 单页应用（`frontend/management/`），Vite 构建 |
-| 后端 | Go 1.26 + gin + GORM（根 `main.go`、`internal/`） |
+| 后端 | Go 1.27.5 + gin + GORM（根 `main.go`、`internal/`） |
 | 接口 | JSON API，统一响应信封 `{code, message, data, timestamp, request_id}` |
 
 用户侧直接受益的点：明暗主题一键切换、路由懒加载、响应式布局、页面切换不再整页刷新。
@@ -50,15 +50,15 @@ GoPanel 是一个面向站长和运维的**网站服务管理程序**，把日�
 
 | 类别 | 技术 |
 |------|------|
-| 后端语言 | Go 1.26 |
+| 后端语言 | Go 1.27.5 |
 | Web 框架 | gin |
 | ORM | GORM |
 | 配置 / 日志 | viper / zap |
 | 数据库 | SQLite（默认）/ MySQL / MariaDB / PostgreSQL |
-| 前端框架 | React 19 |
-| UI 组件库 | antd 6 |
-| 构建工具 | Vite 8 |
-| 语言 | TypeScript 7 |
+| 前端框架 | React 19.3 |
+| UI 组件库 | antd 6.7 |
+| 构建工具 | Vite 8.4 |
+| 语言 | TypeScript 7.0 |
 
 更多版本细节见 [技术栈](/reference/tech-stack)。
 

@@ -1,4 +1,4 @@
-// repo_query.go 仓库收藏 / Fork 指标的只读查询与后台采集循环。
+// repo_query.go 仓库收藏 / Fork / 提交次数指标的只读查询与后台采集循环。
 //
 // 读接口只查本地快照表，不在页面请求路径上访问外部平台（避免限流与慢请求）；
 // 后台采集循环首次启动立即抓一次，之后按固定间隔刷新当天快照。
@@ -42,7 +42,7 @@ func newRepoStatsWindow(days int) repoStatsWindow {
 	}
 }
 
-// RepoStats 返回全部平台仓库的当前收藏 / Fork 数与最近 days 天趋势。
+// RepoStats 返回全部平台仓库的当前收藏 / Fork / 提交次数与最近 days 天趋势。
 func (s *Service) RepoStats(days int) ([]statdata.RepoStats, error) {
 	window := newRepoStatsWindow(days)
 	out := make([]statdata.RepoStats, 0, len(s.repos))
@@ -92,6 +92,7 @@ func buildRepoStats(data repoStatsData, window repoStatsWindow) statdata.RepoSta
 	if data.latest != nil {
 		out.Stars = data.latest.Stars
 		out.Forks = data.latest.Forks
+		out.Commits = data.latest.Commits
 		out.UpdatedAt = util.ToInt64(data.latest.Updated)
 	}
 	byDate := make(map[string]*statdata.RepoMetric, len(data.rows))
@@ -158,6 +159,6 @@ func (c *RepoCollector) run(ctx context.Context) {
 // collectOnce 执行一轮采集并记录失败告警（取消导致的失败不告警）。
 func (c *RepoCollector) collectOnce(ctx context.Context) {
 	if err := c.collect(ctx); err != nil && !errors.Is(err, context.Canceled) {
-		logger.Warn(`采集仓库收藏 / Fork 指标失败`, zap.Error(err))
+		logger.Warn(`采集仓库指标失败`, zap.Error(err))
 	}
 }

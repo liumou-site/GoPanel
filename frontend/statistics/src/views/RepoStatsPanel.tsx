@@ -1,8 +1,9 @@
-/** 开源社区数据：CNB / GitHub 仓库的收藏与 Fork 当前数量 + 最近 30 天趋势 */
+/** 开源社区数据：CNB / GitHub 仓库的收藏、Fork、提交次数当前数量 + 最近 30 天趋势 */
 import { useEffect, useMemo, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Card, Empty, Statistic, Tooltip, Typography } from "antd";
 import {
+  CodeOutlined,
   ForkOutlined,
   GithubOutlined,
   GlobalOutlined,
@@ -68,7 +69,7 @@ interface RepoCard {
   color: string;
 }
 
-/** 把仓库指标拆成四张数字卡（每个平台：收藏 + Fork） */
+/** 把仓库指标拆成六张数字卡（每个平台：收藏 + Fork + 提交次数） */
 function cardsOf(stats: RepoStats[]): RepoCard[] {
   const cards: RepoCard[] = [];
   for (const item of stats) {
@@ -96,6 +97,14 @@ function cardsOf(stats: RepoStats[]): RepoCard[] {
       tip: `${item.repo} 当前 Fork 数，${updated}`,
       icon: <ForkOutlined />,
       color: item.platform === "github" ? "var(--warning)" : "var(--accent-2)",
+    });
+    cards.push({
+      key: `${item.platform}-commits`,
+      label: `${meta.label} 提交数`,
+      value: item.commits,
+      tip: `${item.repo} 默认分支当前提交总数，${updated}`,
+      icon: <CodeOutlined />,
+      color: item.platform === "github" ? "var(--accent)" : "var(--accent-3)",
     });
   }
   return cards;

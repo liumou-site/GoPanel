@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Segmented, Spin, Typography } from "antd";
 import {
   AreaChartOutlined,
+  GlobalOutlined,
   InfoCircleOutlined,
   MoonFilled,
   ReloadOutlined,
@@ -40,6 +41,9 @@ import TrendChart from "./TrendChart";
 
 /** 每页条数：应用排行与版本分布固定 Top 10，架构分布沿用此分页大小 */
 const HOME_PAGE_SIZE = 10;
+
+/** GoPanel 官网地址 */
+const SITE_URL = "https://docs.gopanel.liumou.site/";
 
 /** 空分页结果（首屏占位） */
 function emptyPage<T>(): PagedRank<T> {
@@ -159,6 +163,16 @@ export default function StatisticsPage() {
               {isDark ? <SunFilled /> : <MoonFilled />}
             </button>
             <Button
+              className="stat-site"
+              icon={<GlobalOutlined />}
+              href={SITE_URL}
+              target="_blank"
+              rel="noreferrer noopener"
+              title={`访问 GoPanel 官网：${SITE_URL}`}
+            >
+              官网
+            </Button>
+            <Button
               className="stat-refresh"
               icon={<ReloadOutlined />}
               loading={loading}
@@ -200,7 +214,7 @@ export default function StatisticsPage() {
               <span className="stat-section-bar" />
               开源社区
               <span className="stat-section-hint">
-                CNB / GitHub 收藏与 Fork · 最近 30 天
+                CNB / GitHub 收藏、Fork、提交 · 最近 30 天
               </span>
             </div>
             <RepoStatsPanel stats={repoStats} />

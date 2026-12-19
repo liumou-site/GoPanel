@@ -1,7 +1,7 @@
 // repo_fetch.go 代码托管平台仓库指标的实时取数（CNB / GitHub）。
 //
-// 只取两个公开数字：收藏（Star）数与 Fork 数。CNB 走官方 SDK 的仓库详情接口
-// （站点侧公开仓库匿名可读，失败且配置了令牌时回退 OpenAPI）；GitHub 走公开
+// 取三个公开数字：收藏（Star）数、Fork 数与默认分支提交次数。CNB 走官方 SDK 的
+// 仓库详情接口（站点侧公开仓库匿名可读，失败且配置了令牌时回退 OpenAPI）；GitHub 走公开
 // REST 接口（匿名限流 60 次/小时，配置 GOPANEL_GITHUB_TOKEN 可提升到 5000 次/小时）。
 package statistics
 
@@ -39,10 +39,11 @@ const (
 	repoSDKAccept = `application/vnd.cnb.api+json`
 )
 
-// RepoMetricValues 一次取数的结果（当前收藏 / Fork 累计数）。
+// RepoMetricValues 一次取数的结果（当前收藏 / Fork / 提交次数累计数）。
 type RepoMetricValues struct {
-	Stars int // 收藏（Star）数
-	Forks int // Fork 数
+	Stars   int // 收藏（Star）数
+	Forks   int // Fork 数
+	Commits int // 默认分支提交总数
 }
 
 // repoHTTPClient 仓库指标取数客户端（默认 Transport 遵循 HTTP_PROXY 环境变量）。
@@ -112,7 +113,11 @@ func fetchCNBRepoStatsVia(ctx context.Context, base, slug, token string) (RepoMe
 	if detail == nil {
 		return RepoMetricValues{}, fmt.Errorf(`CNB 接口返回空仓库信息`)
 	}
-	return RepoMetricValues{Stars: detail.StarCount, Forks: detail.ForkCount}, nil
+	commits, err := countCNBCommits(ctx, client, slug)
+	if err != nil {
+		return RepoMetricValues{}, err
+	}
+	return RepoMetricValues{Stars: detail.StarCount, Forks: detail.ForkCount, Commits: commits}, nil
 }
 
 // newCNBRepoClient 构造 CNB SDK 客户端（基址补尾斜杠；令牌非空时携带鉴权头）。
@@ -156,5 +161,9 @@ func fetchGitHubRepoStats(ctx context.Context, apiHost, slug, token string) (Rep
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&payload); err != nil {
 		return RepoMetricValues{}, fmt.Errorf(`解析 GitHub 响应失败: %w`, err)
 	}
-	return RepoMetricValues{Stars: payload.StargazersCount, Forks: payload.ForksCount}, nil
+	commits, err := fetchGitHubCommitCount(ctx, apiHost, slug, token)
+	if err != nil {
+		return RepoMetricValues{}, err
+	}
+	return RepoMetricValues{Stars: payload.StargazersCount, Forks: payload.ForksCount, Commits: commits}, nil
 }

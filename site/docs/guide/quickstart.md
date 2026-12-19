@@ -49,7 +49,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 
 - **一键脚本安装**（推荐）—— 版本 / 目录 / 下载源等参数见 [一键脚本安装](/deploy/binary)
 - **手动运行二进制** —— 自己下载、自己跑，适合临时试用，见 [手动运行二进制](/deploy/manual-binary)
-- **从源码构建** —— 需要 Go ≥ 1.26 与 Node.js ≥ 22，仓库根 `go build -o GoPanel .` 即可，见 [从源码构建](/deploy/build)
+- **从源码构建** —— 需要 Go ≥ 1.27.5 与 Node.js ≥ 22，仓库根 `go build -o GoPanel .` 即可，见 [从源码构建](/deploy/build)
 
 ## 下一步
 

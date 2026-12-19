@@ -94,7 +94,7 @@
   padding: 9px 12px;
   border-radius: 10px;
   font-size: 12px;
-  color: var(--text-3);
+  color: rgba(219, 230, 255, 0.66);
   background: var(--code-bg);
   border: 1px solid rgba(255, 255, 255, 0.08);
   overflow-x: auto;

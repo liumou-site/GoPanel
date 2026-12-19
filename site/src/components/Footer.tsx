@@ -16,6 +16,7 @@ const COLUMNS = [
     title: '资源',
     links: [
       { label: '官网文档', href: SITE.docs, external: true },
+      { label: '安装统计', href: SITE.stats, external: true },
       { label: 'CNB 仓库', href: SITE.repo, external: true },
       { label: 'Release 下载', href: SITE.releases, external: true },
       { label: '应用商店文档', href: SITE.store, external: true },

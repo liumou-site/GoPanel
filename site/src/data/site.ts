@@ -13,6 +13,7 @@ export const SITE = {
   panelStore: 'https://cnb.cool/liumou_site/Panel/PanelStore',
   issues: 'https://cnb.cool/liumou178/GoPanel/-/issues',
   installUrl: 'https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh',
+  stats: 'https://statistics.gopanel.liumou.site/',
 } as const;
 
 export const INSTALL_CMD = `curl -fsSL ${SITE.installUrl} | bash`;

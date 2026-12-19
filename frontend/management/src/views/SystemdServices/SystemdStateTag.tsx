@@ -17,7 +17,7 @@ export function systemdStateMeta(unit?: SystemdUnit | null): StateMeta {
   switch (unit.active_state) {
     case "active":
       return unit.sub_state === "exited"
-        ? { color: "success", label: "已退出" }
+        ? { color: "default", label: "已退出" }
         : { color: "success", label: "运行中" };
     case "activating":
       return { color: "processing", label: "启动中" };

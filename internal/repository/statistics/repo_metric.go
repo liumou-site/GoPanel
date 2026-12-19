@@ -1,4 +1,4 @@
-// repo_metric.go 仓库收藏 / Fork 每日快照的读写。
+// repo_metric.go 仓库收藏 / Fork / 提交次数每日快照的读写。
 //
 // 后台采集按 (platform, repo, date) 幂等 upsert 当天快照；读接口取最新一行作为
 // 当前值，并按日期区间取趋势原始快照（缺日补值由服务层完成）。
@@ -21,7 +21,7 @@ func (r *Repo) UpsertRepoMetric(m *statdata.RepoMetric) error {
 	}
 	return dbx.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: `platform`}, {Name: `repo`}, {Name: `date`}},
-		DoUpdates: clause.AssignmentColumns([]string{`stars`, `forks`, `updated`}),
+		DoUpdates: clause.AssignmentColumns([]string{`stars`, `forks`, `commits`, `updated`}),
 	}).Create(m).Error
 }
 

@@ -165,6 +165,16 @@ func (s *Service) Check() upgradedata.Info {
 		info.DownloadURL = s.assetURL(latest, info.AssetName)
 	}
 	info.HasUpdate = IsNewerRelease(latest, cfg.Current)
+	if info.HasUpdate && isDevBuild(cfg) {
+		// 开发版切到稳定通道：当前版本号（dev / 分支名）不具版本语义，
+		// 最新稳定版发布时间早于当前构建时间时，该稳定版早于当前构建，
+		// 不视为新版本（避免把比当前构建更旧的正式版提示为可更新）。
+		if after, ok := stableReleaseAfterBuild(release.PublishedAt, cfg.BuildDate); ok && !after {
+			info.HasUpdate = false
+			info.Message = stableReleaseBeforeBuildMessage(latest, release, cfg)
+			return info
+		}
+	}
 	if !info.HasUpdate {
 		if CompareRelease(cfg.Current, latest) > 0 {
 			// 如开发版切回稳定通道：当前版本比该通道最新版还新，不做自动降级
@@ -188,6 +198,22 @@ func (s *Service) Check() upgradedata.Info {
 		zap.String(`latest`, latest),
 		zap.String(`method`, info.Method))
 	return info
+}
+
+// stableReleaseBeforeBuildMessage 开发构建切换到稳定通道、且稳定版发布时间
+// 不晚于当前构建时间（不再视为新版本）时的提示文案。
+func stableReleaseBeforeBuildMessage(latest string, release ReleaseInfo, cfg Config) string {
+	built := cfg.BuildDate
+	if current, ok := buildDateAt(cfg.BuildDate); ok {
+		if current.DateOnly {
+			built = current.At.Format(`2006-01-02`)
+		} else {
+			built = current.At.Local().Format(devTimeLayout)
+		}
+	}
+	return `当前为开发构建（构建于 ` + built + `），稳定通道最新版本 v` + latest +
+		` 发布于 ` + release.PublishedAt.Local().Format(devTimeLayout) +
+		`，不晚于当前构建时间，不视为新版本；如需安装稳定版请到发布页手动下载`
 }
 
 // updateMessage 按更新方式生成提示文案

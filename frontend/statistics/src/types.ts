@@ -65,6 +65,8 @@ export interface RepoStats {
   stars: number;
   /** 最新 Fork 数 */
   forks: number;
+  /** 默认分支当前提交总数 */
+  commits: number;
   /** 最近一次成功采集时间（Unix 秒，0=尚未采集） */
   updated_at: number;
   /** 最近 N 天趋势 */

@@ -1,4 +1,4 @@
-// repo_metrics.go 仓库收藏 / Fork 指标的平台定义与采集落库。
+// repo_metrics.go 仓库收藏 / Fork / 提交次数指标的平台定义与采集落库。
 //
 // 采集口径：每个平台每次只抓「当前累计值」，按天 upsert 一条快照
 // （stat_repo_metric）。趋势 = 每日快照序列，缺失日期沿用上一个已知值；
@@ -69,7 +69,7 @@ func NewRepoSpec(platform, repo string) RepoSpec {
 // repoMetricFetcher 单平台取数函数（便于单测注入假实现）。
 type repoMetricFetcher func(ctx context.Context, spec RepoSpec) (RepoMetricValues, error)
 
-// CollectRepoMetrics 采集全部平台仓库的当前收藏 / Fork 数并写入当天快照。
+// CollectRepoMetrics 采集全部平台仓库的当前收藏 / Fork / 提交次数并写入当天快照。
 // 单个平台失败不影响其它平台；错误合并返回（采集循环只记告警，不中断服务）。
 func (s *Service) CollectRepoMetrics(ctx context.Context) error {
 	return s.collectRepoMetrics(ctx, s.repos, s.fetchRepoMetric)
@@ -91,6 +91,7 @@ func (s *Service) collectRepoMetrics(ctx context.Context, specs []RepoSpec, fetc
 			Date:     now.Format(`2006-01-02`),
 			Stars:    values.Stars,
 			Forks:    values.Forks,
+			Commits:  values.Commits,
 			Updated:  util.ToUint(now.Unix()),
 		}
 		if err := s.repo.UpsertRepoMetric(row); err != nil {

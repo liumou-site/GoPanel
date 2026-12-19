@@ -26,6 +26,7 @@ func TestReposEndpoint(t *testing.T) {
 			RepoURL   string `json:"repo_url"`
 			Stars     int    `json:"stars"`
 			Forks     int    `json:"forks"`
+			Commits   int    `json:"commits"`
 			UpdatedAt int64  `json:"updated_at"`
 			Trend     []struct {
 				Date  string `json:"date"`
@@ -45,6 +46,9 @@ func TestReposEndpoint(t *testing.T) {
 		seen[item.Platform] = true
 		if strings.Compare(item.Repo, ``) == 0 || strings.Compare(item.RepoURL, ``) == 0 {
 			t.Fatalf("仓库标识/主页地址不应为空: %+v", item)
+		}
+		if item.Commits != 0 {
+			t.Fatalf("%s 无快照时提交次数应返回 0，实际 %d", item.Platform, item.Commits)
 		}
 		if len(item.Trend) != 7 {
 			t.Fatalf("%s 趋势应返回 7 个点，实际 %d", item.Platform, len(item.Trend))

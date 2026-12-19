@@ -1,4 +1,4 @@
-// repos.go 仓库收藏 / Fork 指标查询接口（CNB / GitHub）。
+// repos.go 仓库收藏 / Fork / 提交次数指标查询接口（CNB / GitHub）。
 package statistics
 
 import (
@@ -7,10 +7,10 @@ import (
 	"cnb.cool/liuyi178/library/response"
 )
 
-// Repos 仓库收藏 / Fork 指标与趋势（CNB / GitHub）。
+// Repos 仓库收藏 / Fork / 提交次数指标与趋势（CNB / GitHub）。
 //
-// @Summary 仓库收藏与 Fork 趋势
-// @Description 返回 CNB 与 GitHub 仓库的收藏（Star）/ Fork 当前数量及最近 N 天趋势（按日快照）
+// @Summary 仓库收藏、Fork 与提交次数
+// @Description 返回 CNB 与 GitHub 仓库的收藏（Star）/ Fork / 默认分支提交次数当前数量及最近 N 天收藏与 Fork 趋势（按日快照）
 // @Tags statistics
 // @Produce json
 // @Param days query int false "天数（默认 30，上限 100）"

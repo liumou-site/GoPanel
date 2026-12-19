@@ -1,5 +1,6 @@
 import { CodeBlock } from './CodeBlock';
 import { Icon } from './Icons';
+import { CnbLogo } from './CnbLogo';
 import { INSTALL_CMD, SITE } from '@/data/site';
 
 export function FinalCta() {
@@ -24,7 +25,7 @@ export function FinalCta() {
 
           <div className="cta-actions">
             <a className="btn btn-ghost" href={SITE.repo} target="_blank" rel="noreferrer noopener">
-              <Icon name="bolt" size={16} />
+              <CnbLogo size={16} />
               在 CNB 查看源码
             </a>
             <a className="btn btn-ghost" href={SITE.docs} target="_blank" rel="noreferrer noopener">

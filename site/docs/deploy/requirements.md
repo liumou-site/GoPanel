@@ -14,9 +14,9 @@
 
 | 工具 | 版本 |
 |------|------|
-| Go | ≥ 1.26 |
+| Go | ≥ 1.27.5 |
 | Node.js | ≥ 22 |
-| npm / pnpm | npm ≥ 10（仓库同时带 `package-lock.json` 与 `pnpm-lock.yaml`） |
+| pnpm | ≥ 12（仓库统一 pnpm，锁文件为 `pnpm-lock.yaml`） |
 
 后端入口是仓库根 `main.go`（`go build -o GoPanel .`），完整步骤见 [从源码构建](/deploy/build)。
 
