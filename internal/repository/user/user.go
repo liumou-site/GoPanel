@@ -88,6 +88,35 @@ func (r *Repo) CreateFounder(username, password string) error {
 	})
 }
 
+// CreateAdmin 创建一个绑定内置 admin 角色的用户。
+//
+// 供命令行密码重置（-rp）的「目标用户不存在 → 自愈创建」路径使用：该路径在
+// 宿主机 shell 内执行，调用方已具备最高权限，不受安装接口「空库才允许建管理员」
+// 的限制；与 CreateFounder 的差异仅在不做空库校验。
+func (r *Repo) CreateAdmin(username, password string) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return err
+	}
+	return dbx.Transaction(func(tx *gorm.DB) error {
+		u := &ngingdata.User{
+			Username: username,
+			Password: hash,
+			Disabled: `N`,
+			Online:   `N`,
+			Gender:   `secret`,
+		}
+		if err := tx.Create(u).Error; err != nil {
+			return err
+		}
+		return rbacrepo.New().AssignAdminByUserIDTx(tx, u.Id)
+	})
+}
+
 // GetByUsername 按用户名获取（登录校验用）。
 func (r *Repo) GetByUsername(username string) (*ngingdata.User, error) {
 	dbx, err := store.GetDB()

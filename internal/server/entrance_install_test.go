@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // TestEntranceGuardPendingInstall 未完成初始化（尚未创建管理员）时，
@@ -23,6 +25,17 @@ func TestEntranceGuardPendingInstall(t *testing.T) {
 	// 避免污染同包其他用例（TestEntranceGuard 依赖未注入时的默认已安装语义）
 	safeentry.SetSafeEntryInstallChecker(func() bool { return false })
 	t.Cleanup(func() { safeentry.SetSafeEntryInstallChecker(func() bool { return true }) })
+
+	// helper 建服时预置了创始人 admin；本用例要模拟「尚未创建任何管理员」的
+	// 首次部署，先清空用户，使其与未安装判定一致（已安装后安装接口按 SEC-01
+	// 一律 409，不再允许二次建号）。
+	dbx, err := store.GetDB()
+	if err != nil {
+		t.Fatalf("获取数据库失败: %v", err)
+	}
+	if err := dbx.Where(`1 = 1`).Delete(&ngingdata.User{}).Error; err != nil {
+		t.Fatalf("清空预置用户失败: %v", err)
+	}
 
 	// 1. 未安装时无入口头访问安装向导 → 放行到业务校验（请求体非法 → 400 参数错误，
 	//   而非中间件的 401 安全入口路径无效）

@@ -242,9 +242,9 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 	}
 
 	if created {
-		// CreateFounder 同时绑定内置 admin 角色：没有角色绑定的账号在
-		// Authz 下会被拒绝访问，不能只插一行用户。
-		if err = repo.CreateFounder(username, password); err != nil {
+		// 命令行恢复路径（宿主机 shell 内执行）：直接建号并绑定内置 admin 角色，
+		// 不走安装接口（安装接口只允许在空库上创建管理员，见 SEC-01）。
+		if err = repo.CreateAdmin(username, password); err != nil {
 			_, _ = fmt.Fprintf(os.Stdout, "创建管理员账号失败：%v\n", err)
 			_, _ = fmt.Fprintln(os.Stdout, "提示: 若面板从未初始化（库中无任何表），请先在浏览器完成安装向导")
 			return 0
