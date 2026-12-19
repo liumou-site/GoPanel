@@ -46,7 +46,17 @@ export function useBastion() {
     ) => {
       setLoading(true);
       try {
-        const [listRes, statusRes, groupRes] = await Promise.all([
+        const statusRes = await getBastionStatus();
+        setStatus(statusRes);
+        // 堡垒机功能由配置文件开关控制（默认关闭）：关闭时只展示宿主机终端
+        // 开启指引，不再请求主机/分组接口（这些接口会统一返回 403）。
+        if (statusRes.enabled === false) {
+          setRows([]);
+          setTotal(0);
+          setGroups([]);
+          return;
+        }
+        const [listRes, groupRes] = await Promise.all([
           getBastionList({
             page: p,
             size: ps,
@@ -54,12 +64,10 @@ export function useBastion() {
             group_uuid: g,
             status: st,
           }),
-          getBastionStatus(),
           getBastionGroups(),
         ]);
         setRows(listRes.items || []);
         setTotal(listRes.total || 0);
-        setStatus(statusRes);
         setGroups(groupRes.list || []);
       } catch (err) {
         message.error(reportError(err, "加载主机列表失败"));

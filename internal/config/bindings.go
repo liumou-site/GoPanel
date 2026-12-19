@@ -65,6 +65,8 @@ var envBindings = []struct {
 	{[]string{"GOPANEL_FILE_MANAGER_ROOT"}, "filemanager.root"},
 	// 服务端路径围栏的追加白名单（逗号分隔多值，与终端白名单同口径）
 	{[]string{"GOPANEL_PATHGUARD_DIRS"}, "pathguard.dirs"},
+	// 堡垒机功能开关（[bastion].enabled，默认关闭，仅 shell 级配置可改）
+	{[]string{EnvBastionEnabled}, "bastion.enabled"},
 	// 后台任务日志文件保留份数（[task].max_log_files）
 	{[]string{EnvTaskMaxLogFiles}, "task.max_log_files"},
 	// 安装统计（[statistics] 段）：统计端端口 / 数据共享开关 / 上报地址

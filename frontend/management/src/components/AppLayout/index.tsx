@@ -5,7 +5,8 @@ import { Breadcrumb, Layout, Menu } from "antd";
 import { useAuth } from "@/context/AuthContext";
 import { useNode } from "@/context/NodeContext";
 import { useTheme } from "@/context/ThemeContext";
-import { menuTree } from "@/router/menu";
+import { menuTree, type MenuNode } from "@/router/menu";
+import { getBastionStatus } from "@/api/bastion";
 import HeaderBar from "./HeaderBar";
 import BackgroundLayer from "@/components/BackgroundLayer";
 import SettingDrawer from "./SettingDrawer";
@@ -17,6 +18,23 @@ import { resolveActiveGroup, resolveCrumbs, toAntdItems } from "./nav";
 
 const { Header, Sider, Content, Footer } = Layout;
 
+/** 堡垒机功能关闭时隐藏菜单入口（关闭状态由配置文件 [bastion] enabled 控制） */
+function filterMenuTree(
+  nodes: MenuNode[],
+  bastionEnabled: boolean,
+): MenuNode[] {
+  if (bastionEnabled) return nodes;
+  return nodes
+    .map((node) => {
+      if (!node.children) return node;
+      const children = node.children.filter(
+        (child) => child.path !== "/manager/bastion",
+      );
+      return { ...node, children };
+    })
+    .filter((node) => !node.children || node.children.length > 0);
+}
+
 export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,7 +42,22 @@ export default function AppLayout() {
   const { logout } = useAuth();
   const { current } = useNode();
   const [collapsed, setCollapsed] = useState(false);
+  const [bastionEnabled, setBastionEnabled] = useState(true);
   useSelectDropdownFix();
+
+  useEffect(() => {
+    let cancelled = false;
+    getBastionStatus()
+      .then((res) => {
+        if (!cancelled) setBastionEnabled(res.enabled !== false);
+      })
+      .catch(() => {
+        // 状态接口异常时保持入口可见，由堡垒机页面自身展示错误，不做静默隐藏
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 切换受管节点后强制重挂载当前页面：
   // 资源域请求的 URL 前缀由拦截器按「当前节点」实时改写，但页面里的数据是
@@ -38,7 +71,10 @@ export default function AppLayout() {
     [location.pathname],
   );
   const [openKeys, setOpenKeys] = useState<string[]>([activeGroup]);
-  const menuItems = useMemo(() => toAntdItems(menuTree), []);
+  const menuItems = useMemo(
+    () => toAntdItems(filterMenuTree(menuTree, bastionEnabled)),
+    [bastionEnabled],
+  );
   const crumbs = useMemo(
     () => resolveCrumbs(location.pathname),
     [location.pathname],

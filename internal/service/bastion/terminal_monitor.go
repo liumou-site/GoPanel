@@ -15,6 +15,9 @@ import (
 // 说明：旁观只能看到「加入之后」的输出（不加壳终端无法回放历史屏幕），
 // 需要完整过程请使用会话录制回放。
 func ServeSessionMonitor(w http.ResponseWriter, r *http.Request) error {
+	if err := RequireFeatureEnabled(); err != nil {
+		return err
+	}
 	sessionID, err := ConsumeMonitorTicket(r.URL.Query().Get(`ticket`))
 	if err != nil {
 		return err

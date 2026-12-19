@@ -50,6 +50,11 @@ charset = "utf8mb4"
 # ---------- 系统 ----------
 [sys]
 env = "prod"                # prod / dev
+
+# ---------- 堡垒机功能开关（默认关闭） ----------
+[bastion]
+enabled = false             # true 开启堡垒机；只能登录宿主机后台终端修改本文件，
+                            # 网页端 / API / 文件管理均无修改入口；保存后热加载生效
 ```
 
 ## 默认使用 SQLite
@@ -98,8 +103,25 @@ database = "gopanel"
 | `db.host` | `GOPANEL_DB_HOST` |
 | `db.database` | `GOPANEL_DB_DATABASE` |
 | `db.debug` | `GOPANEL_DB_DEBUG` |
+| `bastion.enabled` | `GOPANEL_BASTION_ENABLED` |
 
 完整清单见 [环境变量](/reference/env)。
+
+## 堡垒机功能开关（仅配置文件可改）
+
+`[bastion] enabled` 控制网页面板是否开放堡垒机功能，**默认 `false`（fail-closed）**。
+堡垒机可以直接使用面板托管的凭据向远端主机发起 SSH，属于横向移动高风险入口；
+因此该开关只接受宿主机侧配置：
+
+- 必须登录宿主机后台终端编辑配置文件（或设置等价环境变量 `GOPANEL_BASTION_ENABLED`）
+- 网页端不提供开关入口，配置 API 与文件管理均无法改写配置文件
+- 修改后由配置热加载自动生效，无需重启面板
+- 关闭时立即终止全部在线堡垒机会话、清空未使用票据，并拒绝所有堡垒机接口与 WebSocket 连接
+
+```toml
+[bastion]
+enabled = true   # 默认 false；保存后自动热加载
+```
 
 ## 关于「站点端口」类配置
 

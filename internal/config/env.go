@@ -59,6 +59,9 @@ const (
 	// EnvStatisticsShare statistics.share 的显式接线名
 	// （数据共享总开关，默认开启；置 false/0/off 后主程序不再上报）
 	EnvStatisticsShare = "GOPANEL_STATISTICS_SHARE"
+	// EnvBastionEnabled bastion.enabled 的显式接线名（堡垒机功能开关，默认关闭；
+	// 与配置文件同属 shell 级配置，网页端无修改入口）
+	EnvBastionEnabled = "GOPANEL_BASTION_ENABLED"
 	// EnvStatisticsRemoteURL statistics.remote_url 的显式接线名
 	// （上报目标统计端地址，默认官方 https://statistics.gopanel.liumou.site）
 	EnvStatisticsRemoteURL = "GOPANEL_STATISTICS_REMOTE_URL"
@@ -75,6 +78,7 @@ var _ = []string{
 	EnvServerTLSEnable, EnvServerCookieSecure,
 	EnvDBDatabase, EnvDBPort, EnvDBDebug,
 	EnvDBMaxIdle, EnvDBMaxOpen, EnvDBConnectTimeout, EnvDBRetry, EnvDBRetryInterval,
+	EnvBastionEnabled,
 	EnvStatisticsPort, EnvStatisticsShare, EnvStatisticsRemoteURL,
 	EnvStatisticsCNBRepo, EnvStatisticsGitHubRepo,
 }

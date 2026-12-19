@@ -86,8 +86,9 @@ func reloadWhitelistGuards(path string) {
 			zap.String(`config`, path), zap.Error(err))
 		return
 	}
-	logger.DBInit(`白名单配置已热加载（无需重启）`,
+	logger.DBInit(`安全配置已热加载（无需重启）`,
 		zap.String(`config`, path),
 		zap.Strings(`terminal_allow_ips`, fresh.Terminal.AllowIPs),
-		zap.Strings(`pathguard_dirs`, fresh.PathGuard.Dirs))
+		zap.Strings(`pathguard_dirs`, fresh.PathGuard.Dirs),
+		zap.Bool(`bastion_enabled`, fresh.Bastion.Enabled))
 }

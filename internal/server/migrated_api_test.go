@@ -11,6 +11,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
+	bastionsvc "cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	"cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	settings "cnb.cool/liumou178/GoPanel/internal/service/settings"
@@ -47,10 +48,12 @@ func newMigratedServer(t *testing.T) (http.Handler, string) {
 		t.Fatalf("重置白名单失败: %v", err)
 	}
 	cfg := &config.Config{
-		DB:     config.DB{Type: "sqlite", Database: dbPath},
-		Sys:    config.Sys{Env: "test"},
-		Server: config.Server{Port: 12395},
+		DB:      config.DB{Type: "sqlite", Database: dbPath},
+		Sys:     config.Sys{Env: "test"},
+		Server:  config.Server{Port: 12395},
+		Bastion: config.Bastion{Enabled: true},
 	}
+	bastionsvc.ConfigureFeature(cfg.Bastion.Enabled, ``)
 	s := server.New(cfg)
 	return s.Engine, proxyLogin(t, s.Engine)
 }
@@ -103,6 +106,37 @@ func TestBastionAPISmoke(t *testing.T) {
 	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/bastion/security", cookie: cookie, body: nil})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("security 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestBastionAPIDisabledByDefault(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	bastionsvc.ConfigureFeature(false, `/etc/gopanel/config.toml`)
+	t.Cleanup(func() { bastionsvc.ConfigureFeature(true, ``) })
+	// 概览仍可访问，但只返回开关状态与宿主机终端开启指引
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/bastion/status", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	var r struct {
+		Data struct {
+			Enabled        bool   `json:"enabled"`
+			ConfigFile     string `json:"config_file"`
+			DisabledReason string `json:"disabled_reason"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil {
+		t.Fatalf("解析 status 失败: %v", err)
+	}
+	if r.Data.Enabled || !strings.Contains(r.Data.DisabledReason, `宿主机后台终端`) {
+		t.Fatalf("status 应返回关闭状态及终端修改指引: %+v", r.Data)
+	}
+	// 其余接口在关闭状态下统一 403，避免横向连接
+	for _, path := range []string{"/api/bastion/hosts", "/api/bastion/groups", "/api/bastion/security", "/api/bastion/terminal?ticket=x"} {
+		rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: path, cookie: cookie, body: nil})
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s 关闭时应 403，实际 %d: %s", path, rec.Code, rec.Body.String())
+		}
 	}
 }
 

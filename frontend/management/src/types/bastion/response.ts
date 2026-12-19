@@ -74,6 +74,12 @@ export interface BastionSecurityState {
 
 /** 概览 */
 export interface BastionStatus {
+  /** 下行数据：堡垒机功能开关是否开启（[bastion] enabled，仅宿主机终端可改） */
+  enabled: boolean;
+  /** 下行数据：生效的配置文件路径 */
+  config_file?: string;
+  /** 下行数据：未开启时的开启指引（登录宿主机终端修改配置） */
+  disabled_reason?: string;
   /** 下行数据：主机总数 */
   total: number;
   /** 下行数据：在线数 */

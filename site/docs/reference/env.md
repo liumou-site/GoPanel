@@ -50,6 +50,7 @@
 | `GOPANEL_ENTRY_RESET` | 未设置 | 置真值时等价 `./GoPanel -sr`：重置安全入口随机路径并打印新地址 |
 | `GOPANEL_RESET_PASSWORD` | 未设置 | 置真值时等价 `./GoPanel -rp`（随机密码）；其余取值等价 `-rp=<取值>` |
 | `GOPANEL_BASE_URL` | 按主机名 + 端口推断 | `-se` / `-sr` 打印地址时使用的站点前缀，如 `https://panel.example.com` |
+| `GOPANEL_BASTION_ENABLED` | `false` | 堡垒机功能开关，等价配置文件 `[bastion] enabled`。**默认关闭（fail-closed）**；与配置文件同属宿主机侧配置，需登录后台终端修改，网页端 / API 不提供入口。保存后热加载生效，关闭会立即终止在线会话并作废票据 |
 | `GOPANEL_BASTION_KEY` | 自动生成 `data/master.key` | 凭据（堡垒机密码 / 私钥 / 口令、DNS 账号密钥）与安全码摘要的 AES-256-GCM 主密钥。未配置时首启生成随机密钥落盘 `data/master.key`（`0600`）并复用。**生产建议显式配置且保持稳定**，换了密钥旧密文与安全码需重置 |
 
 ## 宿主机与平台相关

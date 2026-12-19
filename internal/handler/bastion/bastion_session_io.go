@@ -48,7 +48,8 @@ func (h *Handler) SessionMonitor(c *gin.Context) {
 			return
 		}
 		switch {
-		case errors.Is(err, bastion.ErrTicketInvalid),
+		case errors.Is(err, bastion.ErrDisabled),
+			errors.Is(err, bastion.ErrTicketInvalid),
 			errors.Is(err, bastion.ErrTicketExpired):
 			response.ErrorResponse(c, 403, err.Error())
 		case errors.Is(err, bastion.ErrSessionOffline):

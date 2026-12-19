@@ -21,6 +21,8 @@ import (
 // 在这里给：viper 的 Unmarshal 无法区分「写了 false」与「没写」。其余字段的默认值
 // 仍由 Validate 统一补齐（字符串零值本身可区分）。
 func applyConfigDefaults(v *viper.Viper) {
+	// 堡垒机默认关闭（fail-closed）：开启须登录宿主机后台终端编辑配置文件。
+	v.SetDefault("bastion.enabled", false)
 	v.SetDefault("desktop.enabled", true)
 	v.SetDefault("desktop.auto_start_vnc", true)
 	// 安装统计数据共享默认**开启**（数据只含版本 / 架构 / 应用清单，不含业务数据），

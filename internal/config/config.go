@@ -86,6 +86,8 @@ type Config struct {
 	FileManager FileManager `mapstructure:"filemanager"`
 	// PathGuard 服务端受控目录白名单追加项（[pathguard] 段；仅能经 shell 修改）
 	PathGuard PathGuard `mapstructure:"pathguard"`
+	// Bastion 堡垒机功能开关（[bastion] 段；仅能登录宿主机终端修改配置文件）
+	Bastion Bastion `mapstructure:"bastion"`
 	// Task 后台任务中心配置（[task] 段）
 	Task TaskConfig `mapstructure:"task"`
 	// Statistics 安装统计配置（[statistics] 段）：既是「统计端是否启用」的开关，
@@ -190,6 +192,18 @@ type FileManager struct {
 type PathGuard struct {
 	// Dirs 追加白名单目录（TOML 数组，须为绝对路径；相对路径会被忽略并告警）
 	Dirs []string `mapstructure:"dirs"`
+}
+
+// Bastion 堡垒机功能开关（config.toml [bastion] 段）。
+//
+// 堡垒机允许面板直接使用托管凭据向受管主机发起 SSH，属于横向移动的高风险
+// 入口，默认 fail-closed 关闭。该开关刻意不提供网页端 / API / 文件管理入口：
+// 开启必须登录宿主机后台终端编辑配置文件（配置本身受 ProtectFile 保护），
+// 保存后由配置热加载数秒内生效；关闭时会立即终止全部在线堡垒机会话并作废
+// 未使用票据。环境变量 GOPANEL_BASTION_ENABLED（同为 shell 级配置）优先。
+type Bastion struct {
+	// Enabled 是否启用堡垒机功能（默认 false）。
+	Enabled bool `mapstructure:"enabled"`
 }
 
 // Sys 系统配置

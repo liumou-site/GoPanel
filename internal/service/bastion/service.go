@@ -51,13 +51,21 @@ func (s *Service) Get(uuid string) (*HostView, error) {
 	return NewHostView(m), nil
 }
 
-// Status 堡垒机概览（主机数量分布 + 安全码状态）
+// Status 堡垒机概览（主机数量分布 + 安全码状态 + 功能开关状态）。
+// 功能关闭时只返回开关与宿主机终端开启指引，不读取主机清单，避免暴露无关资产信息。
 func (s *Service) Status() (*StatusView, error) {
+	if !FeatureEnabled() {
+		return &StatusView{
+			Enabled:        false,
+			ConfigFile:     FeatureConfigFile(),
+			DisabledReason: FeatureDisabledMessage(),
+		}, nil
+	}
 	rows, _, err := sshhrepo.New().List(&bastiondata.QueryRequest{Size: -1})
 	if err != nil {
 		return nil, err
 	}
-	view := &StatusView{Total: len(rows)}
+	view := &StatusView{Enabled: true, ConfigFile: FeatureConfigFile(), Total: len(rows)}
 	for _, m := range rows {
 		switch m.Status {
 		case `online`:

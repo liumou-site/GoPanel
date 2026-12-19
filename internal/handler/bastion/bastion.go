@@ -28,30 +28,34 @@ func New(svc *bastion.Service) *Handler {
 }
 
 // Register 注册路由（需登录）。
+//
+// status 保持可达（只返回功能开关状态与开启指引，关闭时不读取主机清单），
+// 其余接口全部经过 featureGuard，功能未开启时任何入口均不可用。
 func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`status`, h.Status)
-	g.GET(`hosts`, h.HostIndex)
-	g.POST(`hosts`, h.HostAdd)
-	g.POST(`hosts/check`, h.HostCheckInput)
-	g.PUT(`hosts/:id`, h.HostEdit)
-	g.DELETE(`hosts/:id`, h.HostDelete)
-	g.POST(`hosts/:id/check`, h.HostCheck)
-	g.POST(`hosts/:id/connect`, h.HostConnect)
-	g.GET(`hosts/:id/passphrase`, h.HostPassphrase)
-	g.GET(`groups`, h.Groups)
-	g.POST(`groups`, h.GroupAdd)
-	g.PUT(`groups/:id`, h.GroupEdit)
-	g.DELETE(`groups/:id`, h.GroupDelete)
-	g.GET(`local-keys`, h.LocalKeys)
-	g.GET(`security`, h.Security)
-	g.POST(`security/verify`, h.SecurityVerify)
-	g.POST(`security/set`, h.SecuritySet)
-	g.POST(`security/toggle`, h.SecurityToggle)
-	g.GET(`export`, h.Export)
-	g.POST(`import`, h.Import)
-	h.registerSessionRoutes(g)
-	h.registerCommandRoutes(g)
-	h.registerWatermarkRoutes(g)
+	guarded := g.Group(``, featureGuard())
+	guarded.GET(`hosts`, h.HostIndex)
+	guarded.POST(`hosts`, h.HostAdd)
+	guarded.POST(`hosts/check`, h.HostCheckInput)
+	guarded.PUT(`hosts/:id`, h.HostEdit)
+	guarded.DELETE(`hosts/:id`, h.HostDelete)
+	guarded.POST(`hosts/:id/check`, h.HostCheck)
+	guarded.POST(`hosts/:id/connect`, h.HostConnect)
+	guarded.GET(`hosts/:id/passphrase`, h.HostPassphrase)
+	guarded.GET(`groups`, h.Groups)
+	guarded.POST(`groups`, h.GroupAdd)
+	guarded.PUT(`groups/:id`, h.GroupEdit)
+	guarded.DELETE(`groups/:id`, h.GroupDelete)
+	guarded.GET(`local-keys`, h.LocalKeys)
+	guarded.GET(`security`, h.Security)
+	guarded.POST(`security/verify`, h.SecurityVerify)
+	guarded.POST(`security/set`, h.SecuritySet)
+	guarded.POST(`security/toggle`, h.SecurityToggle)
+	guarded.GET(`export`, h.Export)
+	guarded.POST(`import`, h.Import)
+	h.registerSessionRoutes(guarded)
+	h.registerCommandRoutes(guarded)
+	h.registerWatermarkRoutes(guarded)
 }
 
 // Status 堡垒机概览。

@@ -72,8 +72,12 @@ func sshClientConfig(cred *Credentials) (*ssh.ClientConfig, error) {
 	}, nil
 }
 
-// Dial 使用凭据建立 SSH 连接（调用方负责 Close）
+// Dial 使用凭据建立 SSH 连接（调用方负责 Close）。
+// 功能关闭时在拨号前直接拒绝，保证任何调用路径都无法绕过功能开关发起横向连接。
 func Dial(cred *Credentials) (*ssh.Client, error) {
+	if err := RequireFeatureEnabled(); err != nil {
+		return nil, err
+	}
 	if cred == nil {
 		return nil, fmt.Errorf(`%w: 凭据为空`, ErrCredentialMissing)
 	}

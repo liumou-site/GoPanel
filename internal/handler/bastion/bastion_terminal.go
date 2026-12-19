@@ -85,6 +85,8 @@ func (h *Handler) HostConnect(c *gin.Context) {
 	switch {
 	case err == nil:
 		response.Success(c, "操作成功", view)
+	case errors.Is(err, bastion.ErrDisabled):
+		response.ErrorResponse(c, 403, err.Error())
 	case errors.Is(err, bastion.ErrNotFound):
 		response.NotFound(c, bastionError(err))
 	case errors.Is(err, bastion.ErrCredentialMissing),
@@ -112,7 +114,8 @@ func (h *Handler) Terminal(c *gin.Context) {
 			return
 		}
 		switch {
-		case errors.Is(err, bastion.ErrTicketInvalid),
+		case errors.Is(err, bastion.ErrDisabled),
+			errors.Is(err, bastion.ErrTicketInvalid),
 			errors.Is(err, bastion.ErrTicketExpired),
 			errors.Is(err, bastion.ErrSecurityCodeRequired):
 			response.ErrorResponse(c, 403, err.Error())
@@ -127,7 +130,9 @@ func (h *Handler) Terminal(c *gin.Context) {
 }
 
 // RegisterPublic 注册免登录路由（WebSocket 终端与会话旁观，均以一次性票据鉴权）。
+// 同样经过 featureGuard：功能关闭后旧票据也不能再建立 WebSocket 连接。
 func (h *Handler) RegisterPublic(g *gin.RouterGroup) {
-	g.GET(`terminal`, h.Terminal)
-	g.GET(`session-monitor`, h.SessionMonitor)
+	guarded := g.Group(``, featureGuard())
+	guarded.GET(`terminal`, h.Terminal)
+	guarded.GET(`session-monitor`, h.SessionMonitor)
 }

@@ -103,6 +103,38 @@ export default function ManagerBastion() {
     setGateOpen(true);
   };
 
+  if (bastion.status && bastion.status.enabled === false) {
+    return (
+      <div>
+        <PageTitle
+          title="堡垒机"
+          subTitle="集中托管 SSH 主机，支持密钥/密码登录与安全码防护"
+        />
+        <Alert
+          type="warning"
+          showIcon
+          title="堡垒机功能未启用"
+          description={
+            <div>
+              <p style={{ marginBottom: 8 }}>
+                堡垒机当前处于关闭状态，主机管理、连接票据与 WebSocket
+                终端接口均已禁用。
+              </p>
+              <p style={{ marginBottom: 0 }}>
+                请登录宿主机后台终端修改配置文件{" "}
+                <code>
+                  {bastion.status.config_file || "/etc/gopanel/config.toml"}
+                </code>
+                ，将 <code>[bastion] enabled</code> 设为 <code>true</code>{" "}
+                后保存生效（自动热加载，网页端不提供该开关）。
+              </p>
+            </div>
+          }
+        />
+      </div>
+    );
+  }
+
   return (
     <div>
       <PageTitle

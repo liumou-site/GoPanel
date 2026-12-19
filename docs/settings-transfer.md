@@ -15,9 +15,10 @@
 
 **刻意不导出**（导出包与页面都会回显原因）：
 
-1. `config.toml` 里的白名单类配置：`[terminal] allow_ips`、`[filemanager] root`、
-   `[pathguard] dirs`。这些按安全边界**只能由宿主机 shell 修改**（见
-   `internal/app/guards.go`），网页端不提供写入通道，配置包也不带。
+1. `config.toml` 里的安全边界配置：`[terminal] allow_ips`、`[filemanager] root`、
+   `[pathguard] dirs`、`[bastion] enabled`。这些按安全边界**只能由宿主机 shell /
+   后台终端修改**（见 `internal/app/guards.go`），网页端不提供写入通道，配置包也不带。
+   其中堡垒机开关默认关闭，开启后允许面板向受管主机发起 SSH，关闭会立即终止在线会话。
 2. 凭据类设置：安全入口路径、IP 白名单、宿主机终端安全码、堡垒机凭据、API 密钥。
 3. 业务数据：站点、证书、数据库、用户、任务记录等 —— 用「系统管理 → 导入导出」
    （仅资产档搬业务资产，全量档整库迁移 / 恢复）。

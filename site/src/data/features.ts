@@ -57,7 +57,7 @@ export const FEATURES: Feature[] = [
   {
     icon: 'key',
     title: '宿主机终端不依赖 sshd',
-    desc: '面板直接 fork PTY 跑本机 Shell，sshd 被误配挂掉照样能进；WebSocket + 一次性票据鉴权，独立 IP 白名单与堡垒机管理。',
+    desc: '面板直接 fork PTY 跑本机 Shell，sshd 被误配挂掉照样能进；WebSocket + 一次性票据鉴权，独立 IP 白名单；堡垒机默认关闭，开关只能登录宿主机后台终端改配置文件开启。',
   },
   {
     icon: 'monitor',

@@ -1,7 +1,8 @@
 // guards.go 启动期注入「仅配置文件可改」的访问管控。
 //
-// 三组管控刻意不走数据库 / 网页端：宿主机终端 IP 白名单（[terminal] allow_ips）、
-// 文件管理根目录边界（[filemanager] root）与服务端路径围栏白名单（[pathguard] dirs）。
+// 四组管控刻意不走数据库 / 网页端：宿主机终端 IP 白名单（[terminal] allow_ips）、
+// 文件管理根目录边界（[filemanager] root）、服务端路径围栏白名单（[pathguard] dirs）
+// 与堡垒机功能开关（[bastion] enabled）。
 // 宿主机终端等价 root Shell，其准入名单与可读写目录边界必须只能由宿主机 shell
 // 修改 —— 面板自身被攻破时也无法放宽限制。白名单条目非法时返回错误
 // （config.Validate 已前置校验，此处为服务层解析的兜底）。
@@ -21,6 +22,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
+	bastionsvc "cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
 	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
@@ -69,6 +71,8 @@ func applyWhitelistGuards(cfg *config.Config) error {
 		return err
 	}
 	applyPathGuard(cfg.PathGuard)
+	// 堡垒机开关随配置文件热加载：关闭时服务层同时终止在线会话并作废票据。
+	bastionsvc.ConfigureFeature(cfg.Bastion.Enabled, effectiveConfigFile(cfg))
 	return nil
 }
 

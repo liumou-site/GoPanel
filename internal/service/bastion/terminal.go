@@ -56,6 +56,9 @@ var (
 // IssueConnectTicket 为指定主机签发一次性连接票据，返回票据与过期时间（Unix 秒）。
 // cred 非空时随票据保存连接时临时输入的凭据；meta 用于填充会话记录。
 func IssueConnectTicket(hostUuid string, cred *Credentials, meta ConnectMeta) (string, int64, error) {
+	if err := RequireFeatureEnabled(); err != nil {
+		return ``, 0, err
+	}
 	buf := make([]byte, connectTicketBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return ``, 0, err
@@ -77,6 +80,9 @@ func IssueConnectTicket(hostUuid string, cred *Credentials, meta ConnectMeta) (s
 
 // ConsumeConnectTicket 核销票据（单次有效），返回目标主机 UUID、临时凭据（可能为 nil）与会话元信息
 func ConsumeConnectTicket(token string) (string, *Credentials, ConnectMeta, error) {
+	if err := RequireFeatureEnabled(); err != nil {
+		return ``, nil, ConnectMeta{}, err
+	}
 	token = strings.TrimSpace(token)
 	if strings.Compare(token, ``) == 0 {
 		return ``, nil, ConnectMeta{}, ErrTicketInvalid
@@ -102,6 +108,9 @@ func ConsumeConnectTicket(token string) (string, *Credentials, ConnectMeta, erro
 //   - 主机未托管凭据（配置为「不记住」或缺凭据）：必须在 req 中临时输入
 //     密码 / 私钥，校验通过后凭据随票据保存，不落库。
 func BastionHostConnectTicket(hostUuid string, req *bastiondata.ConnectRequest, meta ConnectMeta) (*bastiondata.ConnectTicket, error) {
+	if err := RequireFeatureEnabled(); err != nil {
+		return nil, err
+	}
 	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: hostUuid})
 	if err != nil {
 		if err == berrors.ErrNotFound {

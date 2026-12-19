@@ -176,11 +176,14 @@ type SecurityView struct {
 
 // StatusView 堡垒机概览
 type StatusView struct {
-	Total    int          `json:"total"`    // 主机总数
-	Online   int          `json:"online"`   // 在线数
-	Offline  int          `json:"offline"`  // 离线数
-	Unknown  int          `json:"unknown"`  // 未检测
-	Security SecurityView `json:"security"` // 安全码状态
+	Enabled        bool         `json:"enabled"`                   // 堡垒机功能是否启用（[bastion] enabled）
+	ConfigFile     string       `json:"config_file,omitempty"`     // 配置文件路径（仅宿主机终端可改）
+	DisabledReason string       `json:"disabled_reason,omitempty"` // 未启用时的开启指引
+	Total          int          `json:"total"`                     // 主机总数
+	Online         int          `json:"online"`                    // 在线数
+	Offline        int          `json:"offline"`                   // 离线数
+	Unknown        int          `json:"unknown"`                   // 未检测
+	Security       SecurityView `json:"security"`                  // 安全码状态
 }
 
 // GateState 安全码门禁状态（供前端决定是否弹出安全码输入框）

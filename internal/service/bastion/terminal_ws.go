@@ -39,6 +39,9 @@ var wsUpgrader = websocket.Upgrader{
 // ServeSSHTerminal 处理终端请求：核销票据 → 拨号 SSH → 登记会话 → 升级 WS → 泵接。
 // 升级前的失败以 error 返回（由调用方写 JSON 响应）；升级成功后接管连接并返回 nil。
 func ServeSSHTerminal(w http.ResponseWriter, r *http.Request) error {
+	if err := RequireFeatureEnabled(); err != nil {
+		return err
+	}
 	hostID, ticketCred, meta, err := ConsumeConnectTicket(r.URL.Query().Get(`ticket`))
 	if err != nil {
 		return err
