@@ -123,17 +123,14 @@ func (h *Handler) State(c *gin.Context) {
 // @Failure 409 {object} response.Response "用户名已经存在"
 // @Router /setup/admin [post]
 func (h *Handler) Admin(c *gin.Context) {
-	// 已安装后安装接口立即失效：不解析请求体、不再触碰建号逻辑，统一返回 409。
-	if installed, err := h.svc.Installed(); err == nil && installed {
-		response.Conflict(c, setupsvc.ErrAlreadyInstalled.Error())
-		return
-	}
 	var req adminRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
+	// 已安装后安装接口不再受理（即使换新用户名）：由 service.Install 统一判定并返回 409；
+	// 参数不合法时仍先按 400 拒绝，与既有接口契约一致。
 	if err := h.svc.Install(req.AdminUser, req.AdminPass); err != nil {
 		if errors.Is(err, setupsvc.ErrAlreadyInstalled) {
 			response.Conflict(c, err.Error())

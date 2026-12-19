@@ -111,18 +111,20 @@ func (s *Service) Install(username, password string) error {
 	username = strings.TrimSpace(username)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// 先做参数校验（非法输入按 400 拒绝，不改动状态），再判安装态；
+	// 已安装时任何合法凭据都返回 ErrAlreadyInstalled（409），不会创建第二个管理员。
+	if err := s.ValidateUsername(username); err != nil {
+		return err
+	}
+	if err := s.ValidatePassword(password); err != nil {
+		return err
+	}
 	installed, err := s.Installed()
 	if err != nil {
 		return err
 	}
 	if installed {
 		return ErrAlreadyInstalled
-	}
-	if err := s.ValidateUsername(username); err != nil {
-		return err
-	}
-	if err := s.ValidatePassword(password); err != nil {
-		return err
 	}
 	if err := s.users.CreateFounder(username, password); err != nil {
 		if errors.Is(err, user.ErrAlreadyInstalled) {
