@@ -11,6 +11,7 @@ package hostnode
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -18,14 +19,19 @@ import (
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 	"cnb.cool/liuyi178/library/response"
 )
 
 // RegisterJoin 注册接入申请端点（挂在 agent 前缀上，不经会话与安全入口）。
+//
+// 这是整条链路上唯一无凭据即可写入的入口：按来源 IP 限流，POST 申请
+// 每分钟 10 次、GET 轮询每分钟 120 次（子节点轮询间隔数秒，正常使用足够），
+// 避免被批量刷申请落库与通知轰炸（SEC-03）。
 func (h *Handler) RegisterJoin(g *gin.RouterGroup) {
-	g.POST(`/apply`, h.ApplyNode)
-	g.GET(`/apply/:id`, h.ApplyState)
+	g.POST(`/apply`, middleware.RateLimit(10, time.Minute), h.ApplyNode)
+	g.GET(`/apply/:id`, middleware.RateLimit(120, time.Minute), h.ApplyState)
 }
 
 // ApplyNode 受理节点接入申请（POST /api/agent/apply）。

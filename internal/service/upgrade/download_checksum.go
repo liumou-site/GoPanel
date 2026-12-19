@@ -1,8 +1,7 @@
 // download_checksum.go 发布方 SHA256SUMS 的获取与比对。
 //
-// 必须把「发布方压根没提供」与「提供了但取不到 / 解析不了」分开：
-// 前者是正常的旧发布形态，后者是**校验能力被静默降级**——
-// 两者若都返回「跳过」，一重校验会在无人察觉的情况下消失。
+// 任一形态的缺失（未提供 / 取不到 / 解析不了 / 缺条目）都按失败处理：
+// 升级包完整性校验不允许静默降级，发布产物不完整时宁可拒绝安装。
 package upgrade
 
 import (
@@ -16,10 +15,6 @@ import (
 )
 
 // checksumState SHA256SUMS 的获取状态。
-//
-// 必须把「发布方压根没提供」与「提供了但取不到 / 解析不了」分开：
-// 前者是正常的旧发布形态，后者是**校验能力被静默降级**——
-// 两者若都返回「跳过」，一重校验会在无人察觉的情况下消失。
 type checksumState int
 
 const (
@@ -31,17 +26,17 @@ const (
 // verifyAgainstChecksum 取发布方的 SHA256SUMS 汇总文件并比对附件摘要。
 //
 // 校验对象是**附件本体**（压缩包），与构建脚本对归档计算摘要的口径一致。
-// 返回的第二个值表示本次是否真正**比对过**：false 意味着这一重校验没有生效，
-// 调用方据此决定「明确告知用户」还是「就此放行」。
-//   - 发布方未提供汇总文件 → 未比对，返回 nil（不算失败）；
-//   - 提供了但取不到 / 内容为空 → 未比对，返回错误（校验被降级，不能装作通过）；
-//   - 汇总文件里没有本附件的条目 → 未比对，返回错误（发布产物不完整）；
+// 返回的第二个值表示本次是否真正**比对过**：当前实现下只有真正比对通过才返回
+// true，任何取不到 / 缺失 / 不匹配的情况都视为失败（fail-closed，SEC-02）：
+//   - 发布方未提供汇总文件（404/403）→ 返回错误（不能把「没有校验和」当作通过）；
+//   - 提供了但取不到 / 内容为空 → 返回错误（校验被降级，不能装作通过）；
+//   - 汇总文件里没有本附件的条目 → 返回错误（发布产物不完整）；
 //   - 有对应条目 → 实际比对，匹配返回 true，不匹配返回错误。
 func verifyAgainstChecksum(client *http.Client, url, assetName, actual string) (bool, error) {
 	state, body := fetchChecksumFile(client, url)
 	switch state {
 	case checksumAbsent:
-		return false, nil
+		return false, fmt.Errorf(`发布方未提供 %s，无法校验升级包完整性，已拒绝该升级包；请稍后重试或改用其它升级方式`, checksumFileName)
 	case checksumBroken:
 		return false, fmt.Errorf(`发布方提供了 %s 但未能取到，无法完成校验；请稍后重试或改用其它升级方式`, checksumFileName)
 	}

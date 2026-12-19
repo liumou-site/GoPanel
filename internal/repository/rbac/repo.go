@@ -41,8 +41,14 @@ func (r *Repo) EnsureAdminRole() (*rbacdata.Role, error) {
 	if err != nil {
 		return nil, err
 	}
+	return r.EnsureAdminRoleTx(dbx)
+}
+
+// EnsureAdminRoleTx 在给定数据库句柄/事务内确保内置 admin 角色及其全量权限存在，
+// 语义与 EnsureAdminRole 相同。供需要把「建用户 + 绑角色」放进同一事务的调用方使用。
+func (r *Repo) EnsureAdminRoleTx(dbx *gorm.DB) (*rbacdata.Role, error) {
 	var role rbacdata.Role
-	err = dbx.Where(`name = ?`, AdminRoleName).First(&role).Error
+	err := dbx.Where(`name = ?`, AdminRoleName).First(&role).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		now := uint(time.Now().Unix()) // #nosec G115 -- Unix 时间戳在可预见未来为正
 		role = rbacdata.Role{
@@ -91,11 +97,16 @@ func (r *Repo) AssignAdminByUsername(username string) error {
 
 // AssignAdminByUserID 把指定用户加入内置管理员角色（幂等）。
 func (r *Repo) AssignAdminByUserID(userID uint) error {
-	role, err := r.EnsureAdminRole()
+	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	dbx, err := store.GetDB()
+	return r.AssignAdminByUserIDTx(dbx, userID)
+}
+
+// AssignAdminByUserIDTx 在给定数据库句柄/事务内把用户加入内置管理员角色（幂等）。
+func (r *Repo) AssignAdminByUserIDTx(dbx *gorm.DB, userID uint) error {
+	role, err := r.EnsureAdminRoleTx(dbx)
 	if err != nil {
 		return err
 	}

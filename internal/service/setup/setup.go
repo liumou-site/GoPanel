@@ -9,6 +9,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"sync"
 	"unicode"
 
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
@@ -25,11 +26,15 @@ const (
 // usernamePattern 用户名允许字符：字母、数字、下划线、短横线、点与 @。
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_.@-]+$`)
 
-// ErrUsernameTaken 用户名已存在。
-var ErrUsernameTaken = errors.New("用户名已经存在")
+// ErrAlreadyInstalled 系统已完成安装（库中已存在用户），安装接口不再受理。
+//
+// 判定依据是「是否存在任意用户」而非「用户名是否被占用」：已安装的系统上
+// 不能通过换一个用户名再调一次安装接口创建新的管理员账号。
+var ErrAlreadyInstalled = errors.New("系统已完成安装")
 
 // Service 安装向导服务。
 type Service struct {
+	mu    sync.Mutex // 串行化 Install：安装态检查与建号处于同一临界区，并发首装只成功一个
 	users *user.Repo // 用户仓储（校验用户名、创建创始人）
 }
 
@@ -98,20 +103,32 @@ func (s *Service) Installed() (bool, error) {
 }
 
 // Install 校验并创建创始人账号（幂等保护：已安装时拒绝）。
+//
+// 只有在系统尚未安装（库中无任何用户）时才允许创建首个管理员；已安装后
+// 无论传入什么用户名一律返回 ErrAlreadyInstalled（新增用户须走登录态用户管理）。
+// 进程内互斥 + 仓储事务内计数兜底共同封堵并发首装竞态。
 func (s *Service) Install(username, password string) error {
 	username = strings.TrimSpace(username)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	installed, err := s.Installed()
+	if err != nil {
+		return err
+	}
+	if installed {
+		return ErrAlreadyInstalled
+	}
 	if err := s.ValidateUsername(username); err != nil {
 		return err
 	}
 	if err := s.ValidatePassword(password); err != nil {
 		return err
 	}
-	exists, err := s.users.FounderExists(username)
-	if err != nil {
+	if err := s.users.CreateFounder(username, password); err != nil {
+		if errors.Is(err, user.ErrAlreadyInstalled) {
+			return ErrAlreadyInstalled
+		}
 		return err
 	}
-	if exists {
-		return ErrUsernameTaken
-	}
-	return s.users.CreateFounder(username, password)
+	return nil
 }

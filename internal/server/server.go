@@ -12,6 +12,7 @@ package server
 
 import (
 	"io/fs"
+	"net"
 	"os"
 	"strings"
 
@@ -47,6 +48,32 @@ type Server struct {
 
 // New 创建 Server：创建引擎、装配全局中间件链，再委托 routes.go 注册业务路由。
 // opts 注入入口侧依赖（当前为 SPA 资源，见 frontend_assets.go）。
+// sanitizeTrustedProxies 清洗可信代理配置：只保留合法 IP / CIDR，并拒绝
+// 0.0.0.0/0、::/0 这类等价于「信任任意对端」的网段——一旦接受，任意客户端
+// 都可用 X-Forwarded-For 伪造来源 IP，登录失败锁定与 IP 白名单随之失效（SEC-10）。
+func sanitizeTrustedProxies(raw []string) []string {
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		item = strings.TrimSpace(item)
+		if strings.Compare(item, ``) == 0 {
+			continue
+		}
+		if _, network, err := net.ParseCIDR(item); err == nil {
+			if ones, bits := network.Mask.Size(); bits > 0 && ones == 0 {
+				continue // 通配网段（0.0.0.0/0、::/0）拒绝
+			}
+			out = append(out, item)
+			continue
+		}
+		ip := net.ParseIP(item)
+		if ip == nil || ip.IsUnspecified() {
+			continue // 非法项 / 0.0.0.0 / :: 拒绝
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
 func New(cfg *config.Config, opts ...Option) *Server {
 	if !strings.EqualFold(cfg.Sys.Env, "dev") {
 		gin.SetMode(gin.ReleaseMode)
@@ -62,11 +89,12 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	// XFF 才会被采信。
 	if trusted := strings.TrimSpace(os.Getenv(`GOPANEL_TRUSTED_PROXIES`)); strings.Compare(trusted, ``) != 0 {
 		proxies := strings.Split(trusted, `,`)
-		for i := range proxies {
-			proxies[i] = strings.TrimSpace(proxies[i])
-		}
-		if err := e.SetTrustedProxies(proxies); err != nil {
-			logger.Warn(`GOPANEL_TRUSTED_PROXIES 配置非法，回退为不信任任何代理`, zap.Strings(`proxies`, proxies), zap.Error(err))
+		kept := sanitizeTrustedProxies(proxies)
+		if len(kept) == 0 {
+			logger.Warn(`GOPANEL_TRUSTED_PROXIES 无有效代理网段（已拒绝通配/非法项），回退为不信任任何代理`, zap.Strings(`proxies`, proxies))
+			_ = e.SetTrustedProxies(nil)
+		} else if err := e.SetTrustedProxies(kept); err != nil {
+			logger.Warn(`GOPANEL_TRUSTED_PROXIES 配置非法，回退为不信任任何代理`, zap.Strings(`proxies`, kept), zap.Error(err))
 			_ = e.SetTrustedProxies(nil)
 		}
 	} else if err := e.SetTrustedProxies(nil); err != nil {

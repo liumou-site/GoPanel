@@ -70,8 +70,9 @@ func (s *Service) Apply(in *hostnodedata.ApplyInput) (*hostnodedata.ApplyResult,
 	if err := s.repo.CreateApply(m); err != nil {
 		return nil, err
 	}
-	// 同地址只保留最新一张待审批申请：管理员不必面对一列重复条目
-	if err := s.repo.ReplacePendingByAddress(m.Address, m.Uuid); err != nil {
+	// 同地址且同申请凭据只保留最新一张待审批申请：管理员不必面对一列重复条目；
+	// 必须按 secret_hash 收窄，不能让陌生申请作废他人的待审批记录（SEC-03）
+	if err := s.repo.ReplacePendingByAddress(m.Address, m.SecretHash, m.Uuid); err != nil {
 		logger.Warn(`作废同地址旧申请失败`, zap.String(`apply_uuid`, m.Uuid), zap.Error(err))
 	}
 	logger.Info(`收到节点接入申请`,

@@ -538,7 +538,8 @@ if ! download "$PKG_URL" "$PKG_FILE"; then
 	exit 1
 fi
 
-# SHA256 校验
+# SHA256 校验（fail-closed：取不到校验清单 / 清单缺条目 / 缺少校验工具一律中止安装，
+# 与面板内升级下载口径一致，避免「校验悄悄被跳过」）
 if command -v sha256sum >/dev/null 2>&1 || command -v openssl >/dev/null 2>&1; then
 	SUMS_FILE="${WORK_DIR}/${SUMS_NAME}"
 	if download "$SUMS_URL" "$SUMS_FILE" 2>/dev/null; then
@@ -547,26 +548,31 @@ if command -v sha256sum >/dev/null 2>&1 || command -v openssl >/dev/null 2>&1; t
 			# SHA256SUMS 行序兼容：文件名可能带 ./ 前缀或缺失（平台差异）
 			EXPECTED="$(awk -v n="$PKG_NAME" '$2 == "./" n || $2 ~ /(^|\/)'"$PKG_NAME"'$/ { print $1 }' "$SUMS_FILE" | head -1)"
 		fi
-		if [ -n "$EXPECTED" ]; then
-			if command -v sha256sum >/dev/null 2>&1; then
-				ACTUAL="$(sha256sum "$PKG_FILE" | awk '{ print $1 }')"
-			else
-				ACTUAL="$(openssl dgst -sha256 -r "$PKG_FILE" | awk '{ print $1 }')"
-			fi
-			if [ "$ACTUAL" != "$EXPECTED" ]; then
-				error "SHA256 校验失败：期望 ${EXPECTED}，实际 ${ACTUAL}"
-				error "下载可能被篡改或损坏，已中止安装（可删除后重试）"
-				exit 1
-			fi
-			info "SHA256 校验通过（${ACTUAL:0:16}…）"
-		else
-			warn "SHA256SUMS 中未找到 ${PKG_NAME} 条目，跳过校验"
+		if [ -z "$EXPECTED" ]; then
+			error "SHA256SUMS 中未找到 ${PKG_NAME} 条目，无法校验升级包完整性，已中止安装"
+			error "请确认该版本发布产物是否完整，或稍后重试"
+			exit 1
 		fi
+		if command -v sha256sum >/dev/null 2>&1; then
+			ACTUAL="$(sha256sum "$PKG_FILE" | awk '{ print $1 }')"
+		else
+			ACTUAL="$(openssl dgst -sha256 -r "$PKG_FILE" | awk '{ print $1 }')"
+		fi
+		if [ "$ACTUAL" != "$EXPECTED" ]; then
+			error "SHA256 校验失败：期望 ${EXPECTED}，实际 ${ACTUAL}"
+			error "下载可能被篡改或损坏，已中止安装（可删除后重试）"
+			exit 1
+		fi
+		info "SHA256 校验通过（${ACTUAL:0:16}…）"
 	else
-		warn "SHA256SUMS 下载失败（该 tag 可能未附带），跳过校验"
+		error "SHA256SUMS 下载失败，无法校验升级包完整性，已中止安装"
+		error "该 tag 应随发布产物一并提供 ${SUMS_NAME}；请稍后重试"
+		exit 1
 	fi
 else
-	warn "缺少 sha256sum / openssl，跳过校验"
+	error "缺少 sha256sum / openssl，无法校验升级包完整性，已中止安装"
+	error "请先安装 coreutils 或 openssl 后重试"
+	exit 1
 fi
 
 info "解压 ${PKG_NAME}…"

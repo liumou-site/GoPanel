@@ -113,7 +113,7 @@ func (h *Handler) State(c *gin.Context) {
 // Admin 创建管理员账号（安装第二步，完成后系统即进入已安装状态）。
 //
 // @Summary 设置管理员并执行安装
-// @Description 创建管理员账号并完成系统初始化。用户名允许字母、数字、下划线、短横线、点与 @，不超过 32 位；密码 8-64 位且需包含字母、数字、符号中的至少两类。系统已安装（或用户名已存在）时返回 409
+// @Description 创建管理员账号并完成系统初始化。用户名允许字母、数字、下划线、短横线、点与 @，不超过 32 位；密码 8-64 位且需包含字母、数字、符号中的至少两类。系统已安装（存在任意用户）时返回 409，不再受理第二次安装
 // @Tags setup
 // @Accept json
 // @Produce json
@@ -123,6 +123,11 @@ func (h *Handler) State(c *gin.Context) {
 // @Failure 409 {object} response.Response "用户名已经存在"
 // @Router /setup/admin [post]
 func (h *Handler) Admin(c *gin.Context) {
+	// 已安装后安装接口立即失效：不解析请求体、不再触碰建号逻辑，统一返回 409。
+	if installed, err := h.svc.Installed(); err == nil && installed {
+		response.Conflict(c, setupsvc.ErrAlreadyInstalled.Error())
+		return
+	}
 	var req adminRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		_ = c.Error(err)
@@ -130,7 +135,7 @@ func (h *Handler) Admin(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Install(req.AdminUser, req.AdminPass); err != nil {
-		if errors.Is(err, setupsvc.ErrUsernameTaken) {
+		if errors.Is(err, setupsvc.ErrAlreadyInstalled) {
 			response.Conflict(c, err.Error())
 			return
 		}

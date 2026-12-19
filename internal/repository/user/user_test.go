@@ -1,6 +1,7 @@
 package user
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -59,5 +60,20 @@ func TestFounderLifecycle(t *testing.T) {
 	}
 	if repo.CheckPassword(u, "wrong-password") {
 		t.Fatal("错误密码不应通过")
+	}
+}
+
+// TestCreateFounderRejectsSecond 已存在用户后再建创始人（即使换用户名）必须被拒绝且不落库。
+func TestCreateFounderRejectsSecond(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+	if err := repo.CreateFounder("admin", "admin123"); err != nil {
+		t.Fatalf("首次创建 founder 失败: %v", err)
+	}
+	if err := repo.CreateFounder("other", "admin123"); !errors.Is(err, ErrAlreadyInstalled) {
+		t.Fatalf("已安装后再建创始人应返回 ErrAlreadyInstalled，实际: %v", err)
+	}
+	if _, err := repo.GetByUsername("other"); err == nil {
+		t.Fatal("被拒绝的用户不应落库")
 	}
 }

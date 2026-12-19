@@ -4,11 +4,18 @@
 package user
 
 import (
+	"errors"
+
+	"gorm.io/gorm"
+
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	rbacrepo "cnb.cool/liumou178/GoPanel/internal/repository/rbac"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
+
+// ErrAlreadyInstalled 库中已存在用户，安装向导只允许在空库上执行一次。
+var ErrAlreadyInstalled = errors.New(`系统已存在管理员账号`)
 
 // Repo 用户仓储。
 type Repo struct{}
@@ -42,7 +49,11 @@ func (r *Repo) AnyExists() (bool, error) {
 	return count > 0, nil
 }
 
-// CreateFounder 创建创始人账号（安装向导）：bcrypt 哈希落库。
+// CreateFounder 创建创始人账号（安装向导）：仅当库中尚无任何用户时允许。
+//
+// 建用户与绑定内置 admin 角色在同一事务内完成，并在事务内重新统计用户数：
+// 并发首装请求只有一个能写入成功，其余返回 ErrAlreadyInstalled；
+// 计数与插入的竞态由调用方进程内互斥（service/setup）串行化兜底。
 func (r *Repo) CreateFounder(username, password string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
@@ -52,19 +63,29 @@ func (r *Repo) CreateFounder(username, password string) error {
 	if err != nil {
 		return err
 	}
-	u := &ngingdata.User{
-		Username: username,
-		Password: hash,
-		Disabled: `N`,
-		Online:   `N`,
-		Gender:   `secret`,
-	}
-	if err = dbx.Create(u).Error; err != nil {
-		return err
-	}
-	// 正式 RBAC：首个账号自动绑定内置 admin 角色。没有角色绑定的账号
-	// 在 Authz 下会被拒绝访问，不能依赖「登录成功即全权限」的旧语义。
-	return rbacrepo.New().AssignAdminByUserID(u.Id)
+	return dbx.Transaction(func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Model(&ngingdata.User{}).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			return ErrAlreadyInstalled
+		}
+		u := &ngingdata.User{
+			Username: username,
+			Password: hash,
+			Disabled: `N`,
+			Online:   `N`,
+			Gender:   `secret`,
+		}
+		if err := tx.Create(u).Error; err != nil {
+			return err
+		}
+		// 正式 RBAC：安装向导创建的首个账号自动绑定内置 admin 角色。
+		// 本函数只允许在空库上执行（上面 count>0 已返回 ErrAlreadyInstalled），
+		// 因此不存在「后续账号被授予 admin」的路径。
+		return rbacrepo.New().AssignAdminByUserIDTx(tx, u.Id)
+	})
 }
 
 // GetByUsername 按用户名获取（登录校验用）。

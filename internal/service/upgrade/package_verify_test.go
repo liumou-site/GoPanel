@@ -79,13 +79,13 @@ func TestVerifyAgainstChecksum(t *testing.T) {
 		t.Fatal("汇总文件缺本附件条目应拒绝")
 	}
 
-	// 发布方未提供校验和（404）→ 未比对但不报错，由调用方决定是否提示
+	// 发布方未提供校验和（404）→ 拒绝（fail-closed，不能当作「无需校验」）
 	noSum := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	}))
 	defer noSum.Close()
-	if verified, err := verifyAgainstChecksum(client, noSum.URL+`/`+asset, asset, actual); err != nil || verified {
-		t.Fatalf("未提供校验和应「未比对且不报错」: verified=%v err=%v", verified, err)
+	if verified, err := verifyAgainstChecksum(client, noSum.URL+`/`+asset, asset, actual); err == nil || verified {
+		t.Fatalf("未提供校验和应拒绝: verified=%v err=%v", verified, err)
 	}
 }
 

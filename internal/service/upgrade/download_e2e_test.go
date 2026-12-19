@@ -244,6 +244,12 @@ func TestEnsureDownloadableStillRejectsForeignHost(t *testing.T) {
 		`https://evil.example.com/GoPanel-linux-amd64.tar.gz`,
 		// 代理前缀相同但目标指向别处：不能因为「前缀是自家代理」就放行
 		`https://gh-proxy.example.com/https://evil.example.com/GoPanel-linux-amd64.tar.gz`,
+		// 字符串前缀相同但主机不同（SEC-05）：前缀匹配会被 `域名.evil.tld` 绕过
+		`https://cnb.cool.evil.example.com/liumou178/GoPanel/-/releases/download/v5.4.1/GoPanel-linux-amd64.tar.gz`,
+		// userinfo 伪装主机
+		`https://cnb.cool@evil.example.com/liumou178/GoPanel/-/releases/download/v5.4.1/GoPanel-linux-amd64.tar.gz`,
+		// 路径前缀未以 / 结尾的边界绕过
+		`https://cnb.cool/liumou178/GoPanel/-/releases/download-evil/v5.4.1/GoPanel-linux-amd64.tar.gz`,
 	} {
 		if err := svc.ensureDownloadable(url); err == nil {
 			t.Fatalf("非发布来源地址应被拒绝: %s", url)

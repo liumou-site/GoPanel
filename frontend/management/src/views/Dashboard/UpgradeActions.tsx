@@ -59,7 +59,11 @@ export default function UpgradeActions({
         </Button>
       ) : null}
       {info?.release_url ? (
-        <Button href={info.release_url} target="_blank">
+        <Button
+          href={info.release_url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           查看发布页面
         </Button>
       ) : null}

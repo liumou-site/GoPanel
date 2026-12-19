@@ -144,18 +144,13 @@ func (s *Service) download(url, target string) (*DownloadResult, error) {
 		return nil, err
 	}
 	defer func() { _ = os.Remove(pkgPath) }()
-	// 发布方提供 SHA256SUMS 时比对**附件本体**（压缩包），与构建脚本对归档算摘要的
-	// 口径一致，防止传输损坏或源被篡改。
-	// verified=false 只在「发布方未提供汇总文件」时出现；取不到或条目缺失都算失败，
-	// 因为那意味着这一重校验没有生效 —— 不能当作通过。
+	// 发布方必须提供 SHA256SUMS 且校验通过才会走到这里（fail-closed）：
+	// 未提供 / 取不到 / 缺条目 / 不匹配都已在 verifyAgainstChecksum 返回错误，
+	// 防止传输损坏或发布源被篡改的升级包落地。
 	sum := sha256File(pkgPath)
 	verified, err := verifyAgainstChecksum(client, url, assetName, sum)
 	if err != nil {
 		return nil, err
-	}
-	if !verified {
-		logger.UpgradeWarn(`发布方未提供 SHA256SUMS，本次升级只做了包内格式校验（建议启用签名化发布）`,
-			zap.String(`asset`, assetName))
 	}
 	binaryPath, err := extractPackage(pkgPath, assetName)
 	if err != nil {

@@ -5,24 +5,50 @@ package upgrade
 
 import (
 	"fmt"
+	"net/url"
+	"path"
 	"strings"
 )
 
 // ensureDownloadable 下载前的准入校验：部署方式与下载地址。
 // 地址只允许指向配置的发布来源（站点 / 自定义下载前缀）及其经配置代理转发的形态，
 // 避免面板被用作任意地址的下载器（SSRF / 落地任意文件）。
-func (s *Service) ensureDownloadable(url string) error {
-	url = strings.TrimSpace(url)
-	if strings.Compare(url, ``) == 0 {
+//
+// 校验按 URL 解析后逐项比较（协议 + 主机 + 路径前缀），不做字符串前缀匹配：
+// `前缀.evil.tld`、`host@evil.tld`、`前缀-xxx` 这类前缀相同而实际指向别处的
+// 地址必须被拒绝（SEC-05）。
+func (s *Service) ensureDownloadable(rawURL string) error {
+	rawURL = strings.TrimSpace(rawURL)
+	if strings.Compare(rawURL, ``) == 0 {
 		return fmt.Errorf(`下载地址为空`)
 	}
 	if strings.Compare(s.method(), MethodBinary) != 0 {
 		return fmt.Errorf(`当前部署方式不支持在线升级，请按提示使用其它方式`)
 	}
+	target, err := url.Parse(rawURL)
+	if err != nil || strings.Compare(target.Host, ``) == 0 || target.User != nil {
+		return fmt.Errorf(`下载地址格式非法`)
+	}
+	if !strings.EqualFold(target.Scheme, `https`) && !strings.EqualFold(target.Scheme, `http`) {
+		return fmt.Errorf(`下载地址格式非法`)
+	}
+	targetPath := path.Clean(target.Path)
 	for _, prefix := range s.allowedPrefixes() {
-		if strings.Compare(prefix, ``) != 0 && strings.HasPrefix(url, prefix) {
-			return nil
+		if strings.Compare(prefix, ``) == 0 {
+			continue
 		}
+		base, perr := url.Parse(prefix)
+		if perr != nil || strings.Compare(base.Host, ``) == 0 {
+			continue
+		}
+		if !strings.EqualFold(target.Scheme, base.Scheme) || !strings.EqualFold(target.Host, base.Host) {
+			continue
+		}
+		basePath := strings.TrimRight(path.Clean(base.Path), `/`)
+		if !strings.HasPrefix(targetPath, basePath+`/`) {
+			continue
+		}
+		return nil
 	}
 	return fmt.Errorf(`下载地址不在允许的发布来源内`)
 }

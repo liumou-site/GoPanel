@@ -116,12 +116,15 @@ func (r *Repo) DeleteAppliesByNode(nodeUuid string) error {
 	return dbx.Where(`node_uuid = ?`, nodeUuid).Delete(&hostnodedata.NodeApply{}).Error
 }
 
-// ReplacePendingByAddress 把同地址的其它待审批申请标为已拒绝。
+// ReplacePendingByAddress 把同地址、同申请凭据（secret_hash 一致）的其它待审批申请标为已拒绝。
 //
 // 同一台机器重复点「申请接入」会不断产生新申请：只保留最新一张，
 // 避免主节点管理员面对一列重复条目。
-func (r *Repo) ReplacePendingByAddress(address, keepUuid string) error {
-	if strings.Compare(address, ``) == 0 {
+//
+// 必须同时匹配 secret_hash：address 是申请方自报字段，若仅按地址匹配，
+// 任何人提交一条同地址申请就能把他人（含已通过审批的合法节点）的待审批记录作废（SEC-03）。
+func (r *Repo) ReplacePendingByAddress(address, secretHash, keepUuid string) error {
+	if strings.Compare(address, ``) == 0 || strings.Compare(secretHash, ``) == 0 {
 		return nil
 	}
 	dbx, err := store.GetDB()
@@ -129,7 +132,8 @@ func (r *Repo) ReplacePendingByAddress(address, keepUuid string) error {
 		return err
 	}
 	return dbx.Model(&hostnodedata.NodeApply{}).
-		Where(`address = ? AND status = ? AND uuid <> ?`, address, hostnodedata.ApplyPending, keepUuid).
+		Where(`address = ? AND secret_hash = ? AND status = ? AND uuid <> ?`,
+			address, secretHash, hostnodedata.ApplyPending, keepUuid).
 		Updates(map[string]interface{}{
 			`status`:  hostnodedata.ApplyRejected,
 			`remark`:  `同地址重复申请已被新申请替换`,
