@@ -5,6 +5,7 @@ package user
 
 import (
 	"errors"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -149,7 +150,7 @@ func (r *Repo) CheckPassword(u *ngingdata.User, raw string) bool {
 	return auth.CheckPassword(raw, u.Password)
 }
 
-// UpdatePassword 更新用户密码：重算 bcrypt 哈希落库（旧哈希立即失效，Salt 列不再使用）。
+// UpdatePassword 更新用户密码并递增认证版本，使该用户所有旧会话与令牌立即失效。
 func (r *Repo) UpdatePassword(u *ngingdata.User, newPassword string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
@@ -160,11 +161,40 @@ func (r *Repo) UpdatePassword(u *ngingdata.User, newPassword string) error {
 		return err
 	}
 	if err = dbx.Model(&ngingdata.User{}).Where(`id`, u.Id).Updates(map[string]any{
-		`password`: hash,
+		`password`:     hash,
+		`auth_version`: gorm.Expr(`auth_version + 1`),
 	}).Error; err != nil {
 		return err
 	}
-	// 同步内存副本，便于调用方后续继续使用
 	u.Password = hash
+	u.AuthVersion++
+	auth.InvalidateUserState(u.Username)
+	return nil
+}
+
+// AuthState 返回用户当前认证版本与是否禁用（认证中间件复核用）。
+func (r *Repo) AuthState(username string) (authVersion uint, disabled bool, err error) {
+	dbx, gerr := store.GetDB()
+	if gerr != nil {
+		return 0, false, gerr
+	}
+	var u ngingdata.User
+	if err = dbx.Select(`id`, `disabled`, `auth_version`).Where(`username = ?`, username).First(&u).Error; err != nil {
+		return 0, false, err
+	}
+	return u.AuthVersion, strings.EqualFold(u.Disabled, `Y`), nil
+}
+
+// BumpAuthVersion 递增指定用户的认证版本，用于禁用/强制下线。
+func (r *Repo) BumpAuthVersion(username string) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	if err := dbx.Model(&ngingdata.User{}).Where(`username = ?`, username).
+		Update(`auth_version`, gorm.Expr(`auth_version + 1`)).Error; err != nil {
+		return err
+	}
+	auth.InvalidateUserState(username)
 	return nil
 }

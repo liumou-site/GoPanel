@@ -78,7 +78,7 @@ func TestSanitizeSQL(t *testing.T) {
 
 func TestDBQueryExecution(t *testing.T) {
 	svc := setupToolsEnv(t)
-	result, err := svc.DBQuery(`SELECT id FROM nging_kv LIMIT 3`)
+	result, err := svc.DBQuery(`SELECT id FROM reverse_proxy LIMIT 3`)
 	if err != nil {
 		t.Fatalf("查询失败: %v", err)
 	}

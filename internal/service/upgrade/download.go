@@ -139,6 +139,7 @@ func (s *Service) download(url, target string) (*DownloadResult, error) {
 	version := versionFromURL(url)
 	assetName := assetNameFromURL(url)
 	client := httpx.Client(downloadTimeout)
+	configureDownloadRedirects(client, url)
 	pkgPath, err := s.fetchPackage(client, url, target, version)
 	if err != nil {
 		return nil, err

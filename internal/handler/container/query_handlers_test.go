@@ -120,12 +120,12 @@ func TestQueryHandlersEngineError(t *testing.T) {
 			continue
 		}
 		body := w.Body.String()
-		if !strings.Contains(body, tc.prefix) {
-			t.Errorf("%s %s 错误前缀应为 %q，实际 %s", tc.method, tc.path, tc.prefix, body)
+		if !strings.Contains(body, `服务内部错误，请稍后重试`) {
+			t.Errorf("%s %s 应返回统一内部错误文案，实际 %s", tc.method, tc.path, body)
 		}
-		// 底层原因（socket 路径）必须透出
-		if !strings.Contains(body, `nonexistent`) {
-			t.Errorf("%s %s 应透出底层错误原因，实际 %s", tc.method, tc.path, body)
+		// 底层原因（socket 路径）不得泄露给客户端
+		if strings.Contains(body, `nonexistent`) {
+			t.Errorf("%s %s 不应泄露底层错误细节，实际 %s", tc.method, tc.path, body)
 		}
 		if strings.Compare(tc.path, `/api/manager/container/networks`) == 0 {
 			if got := w.Header().Get(`Cache-Control`); strings.Compare(got, `no-store`) != 0 {

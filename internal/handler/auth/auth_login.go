@@ -68,6 +68,10 @@ func (h *Handler) Login(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
+	if !allowLoginAccount(c, &req, ip) {
+		return
+	}
+	accountKey := ip + `|` + strings.ToLower(strings.TrimSpace(req.User))
 	// 验证码是登录硬前置：不接受「不带 captchaId 就跳过」的路径，否则
 	// 脚本只要省略字段即可绕过图形验证码，IP 锁定成为唯一的暴力破解成本。
 	// 验证码依赖不可用时同样拒绝密码登录（fail-closed），绝不降级为免验证码；
@@ -131,8 +135,9 @@ func (h *Handler) Login(c *gin.Context) {
 		response.ErrorResponse(c, http.StatusUnauthorized, msg)
 		return
 	}
-	// 登录成功：清零该 IP 的失败计数
+	// 登录成功：清零该 IP 的失败计数与账号维度限流计数
 	loginlock.LoginLock.Reset(ip)
+	loginAccountLimiter.Reset(accountKey)
 	// 成功事件同样留痕：排障时「某个账号在什么时候从哪个 IP 登录过」，
 	// 与失败记录同等重要（异常时间/异常来源的登录是入侵排查的起点）。
 	logger.Info(`登录成功`,
@@ -146,8 +151,8 @@ func (h *Handler) Login(c *gin.Context) {
 		Status:   http.StatusOK,
 		Message:  `登录成功`,
 	})
-	h.session.SetUser(c.Request, u.Username, u)
-	token := h.tokens.Issue(u.Username)
+	h.session.SetUser(c.Request, u.Username, u.AuthVersion, u)
+	token := h.tokens.IssueWithVersion(u.Username, u.AuthVersion)
 	if strings.Compare(token, ``) == 0 {
 		response.ServerError(c, "登录令牌生成失败")
 		return

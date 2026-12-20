@@ -2,6 +2,7 @@
 package automation
 
 import (
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
@@ -80,7 +81,7 @@ func (h *Handler) StoreAutoUpdateSave(c *gin.Context) {
 	cfg, err := storesvc.StoreSvc.SaveStoreAutoUpdateSettings(*req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, `操作成功`, cfg)

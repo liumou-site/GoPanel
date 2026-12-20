@@ -1,7 +1,11 @@
 // Params.go 应用商店域的内部传参（函数之间调用使用）。
 package store
 
-import "strings"
+import (
+	"strings"
+
+	"cnb.cool/liumou178/GoPanel/internal/model/pagination"
+)
 
 // RepoQueryRequest 仓库源列表查询参数
 type RepoQueryRequest struct {
@@ -20,9 +24,7 @@ func (q *RepoQueryRequest) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	if q.Size <= 0 {
-		q.Size = 20
-	}
+	q.Size = pagination.ClampSize(q.Size, 20)
 }
 
 // CheckoutSource 仓库浅克隆来源（地址、分支与仓库内子目录）。
@@ -76,9 +78,7 @@ func (q *AppQueryRequest) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	if q.Size <= 0 {
-		q.Size = DefaultAppPageSize
-	}
+	q.Size = pagination.ClampSize(q.Size, DefaultAppPageSize)
 	if (q.Category == nil || strings.Compare(*q.Category, ``) == 0) && strings.Compare(q.Category2, ``) != 0 {
 		category := q.Category2
 		q.Category = &category

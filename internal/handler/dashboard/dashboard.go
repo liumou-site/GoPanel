@@ -2,6 +2,7 @@
 package dashboard
 
 import (
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"github.com/gin-gonic/gin"
 
 	dashboarddata "cnb.cool/liumou178/GoPanel/internal/model/dashboard"
@@ -73,7 +74,7 @@ func (h *Handler) CheckRefresh(c *gin.Context) {
 func (h *Handler) Summary(c *gin.Context) {
 	data, err := h.svc.Summary()
 	if err != nil {
-		response.ServerError(c, "获取资源统计失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", data)

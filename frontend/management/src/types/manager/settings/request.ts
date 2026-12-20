@@ -51,6 +51,7 @@ export interface DnsTestParams {
 
 /** 新建 / 修改 API Key 参数（修改时 whitelist / permissions 传 null 表示不修改） */
 export interface ApiKeySaveParams {
+  expires_at?: number | null;
   /** 上行参数：展示名 */
   name: string;
   /** 上行参数：备注 */

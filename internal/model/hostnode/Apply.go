@@ -12,6 +12,8 @@
 // 也不会下发任何可用的凭据。
 package hostnode
 
+import "cnb.cool/liumou178/GoPanel/internal/model/pagination"
+
 // 接入申请状态。
 const (
 	ApplyPending  = `pending`  // 等待主节点审批
@@ -53,7 +55,5 @@ func (q *ApplyQuery) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	if q.Size <= 0 {
-		q.Size = 20
-	}
+	q.Size = pagination.ClampSize(q.Size, 20)
 }

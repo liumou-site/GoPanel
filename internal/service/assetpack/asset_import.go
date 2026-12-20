@@ -11,7 +11,7 @@ import (
 )
 
 // stepImport 导入：先解包，再落库（全量档额外覆盖库文件）。
-func stepImport(srcPath string) tasksvc.StepFunc {
+func stepImport(srcPath string, allowFull bool) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -21,6 +21,9 @@ func stepImport(srcPath string) tasksvc.StepFunc {
 			return err
 		}
 		defer cleanup()
+		if pkg.Database != nil && !allowFull {
+			return fmt.Errorf(`全量数据包包含数据库快照，仅管理员可导入`)
+		}
 		r.Logf(`导入包范围：%s（%d 个分区）`, NormalizeScope(pkg.Scope), len(pkg.Assets))
 		report, err := New().Import(pkg, &assetpack.ImportOptions{Overwrite: true})
 		if err != nil {

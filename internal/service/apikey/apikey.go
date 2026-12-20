@@ -11,17 +11,10 @@
 package apikey
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
 	"time"
-
-	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
-
-	logger "cnb.cool/liumou178/GoPanel/internal/log"
-
-	"go.uber.org/zap"
 )
 
 // KV 存储常量（与 IP 白名单共用 system 类型）
@@ -39,15 +32,19 @@ const (
 
 // Key 单个 API Key 定义。
 type Key struct {
-	ID          string       `json:"id"`          // 唯一标识（随机生成，非自增）
-	Name        string       `json:"name"`        // 展示名（如「家庭宽带 DDNS 脚本」）
-	Key         string       `json:"key"`         // 完整密钥（gpk_ 前缀）
-	Whitelist   []string     `json:"whitelist"`   // IP 白名单（IP 或 CIDR 列表，必填）
-	Permissions []Permission `json:"permissions"` // 业务资源与读写权限（空 = 未配置，拒绝调用）
-	Enabled     bool         `json:"enabled"`     // 是否启用
-	Remark      string       `json:"remark"`      // 备注
-	CreatedAt   int64        `json:"created_at"`  // 创建时间（Unix 秒）
-	CreatedBy   string       `json:"created_by"`  // 创建人（用户 ID）
+	ID          string       `json:"id"`                   // 唯一标识（随机生成，非自增）
+	Name        string       `json:"name"`                 // 展示名（如「家庭宽带 DDNS 脚本」）
+	Key         string       `json:"key,omitempty"`        // 完整密钥（仅创建/轮换响应返回一次，列表为空）
+	KeyHash     string       `json:"-"`                    // 密钥 SHA-256 摘要（持久化只存摘要）
+	KeyMask     string       `json:"key_mask,omitempty"`   // 密钥脱敏展示（gpk_****abcd）
+	Whitelist   []string     `json:"whitelist"`            // IP 白名单（IP 或 CIDR 列表，必填）
+	Permissions []Permission `json:"permissions"`          // 业务资源与读写权限（空 = 未配置，拒绝调用）
+	Enabled     bool         `json:"enabled"`              // 是否启用
+	Remark      string       `json:"remark"`               // 备注
+	CreatedAt   int64        `json:"created_at"`           // 创建时间（Unix 秒）
+	CreatedBy   string       `json:"created_by"`           // 创建人（用户 ID）
+	ExpiresAt   int64        `json:"expires_at,omitempty"` // 过期时间（Unix 秒，0 表示不过期）
+	RotatedAt   int64        `json:"rotated_at,omitempty"` // 最近轮换时间（Unix 秒）
 }
 
 // state 缓存快照：总开关 + Key 列表。
@@ -59,6 +56,8 @@ type state struct {
 var (
 	// mu 保护 cache 的读写
 	mu sync.RWMutex
+	// loadMu 串行化快照回读，避免缓存过期时并发请求同时查询数据库
+	loadMu sync.Mutex
 	// cache 内存快照（nil 表示尚未加载）
 	cache *state
 	// cacheAt 快照加载时间；非零时超过 cacheTTL 自动回读数据库。
@@ -70,91 +69,9 @@ var (
 // cacheTTL 跨进程变更的收敛窗口（鉴权热路径每 TTL 最多一次 KV 读取）。
 const cacheTTL = 3 * time.Second
 
-// loadState 从 KV 读取开关与 Key 列表。
-func loadState() (*state, error) {
-	enabledRaw, _, err := kvrepo.New().GetValue(kvType, kvEnabledKey)
-	if err != nil {
-		return nil, err
-	}
-	keysRaw, ok, err := kvrepo.New().GetValue(kvType, kvKeysKey)
-	if err != nil {
-		return nil, err
-	}
-	st := &state{Enabled: strings.Compare(enabledRaw, `1`) == 0, Keys: []Key{}}
-	if ok && len(keysRaw) > 0 {
-		if jerr := json.Unmarshal([]byte(keysRaw), &st.Keys); jerr != nil {
-			return nil, jerr
-		}
-	}
-	if st.Keys == nil {
-		st.Keys = []Key{}
-	}
-	return st, nil
-}
-
-// snapshot 读取缓存快照（未加载时即时加载一次）。
-//
-// 返回的是**只读视图**：cache 与每个 Key 的 Whitelist 切片都可能在写入侧
-// （Update / Delete 重新装配快照）被替换或复用，调用方在锁外遍历快照时
-// 若与写入并发，会读到正在被修改的切片。这里统一复制出独立副本——调用点
-// 都在鉴权热路径上，比较几个字符串的成本远低于一次数据竞争的排查成本。
-func snapshot() *state {
-	mu.RLock()
-	st, at := cache, cacheAt
-	mu.RUnlock()
-	// at 为零表示测试直接注入的快照：视为常驻，不做 TTL 回读。
-	if st == nil || (!at.IsZero() && time.Since(at) > cacheTTL) {
-		loaded, err := loadState()
-		if err != nil {
-			// 读取失败按「无可用 Key」处理（鉴权失败关闭），但不覆盖旧快照：
-			// 数据库瞬时抖动不应把已有 Key 一并写死为空。
-			logger.Warn(`读取 API Key 配置失败`, zap.Error(err))
-			return (&state{Keys: []Key{}}).clone()
-		}
-		mu.Lock()
-		// 双检：并发请求只让第一个完成回读
-		if cache == nil || (!cacheAt.IsZero() && time.Since(cacheAt) > cacheTTL) {
-			cache, cacheAt = loaded, time.Now()
-		}
-		st = cache
-		mu.Unlock()
-	}
-	return st.clone()
-}
-
-// clone 复制一份快照（含每个 Key 的白名单切片），供鉴权路径在锁外安全遍历。
-func (s *state) clone() *state {
-	if s == nil {
-		return &state{Keys: []Key{}}
-	}
-	out := &state{Enabled: s.Enabled, Keys: make([]Key, len(s.Keys))}
-	for i, k := range s.Keys {
-		k.Whitelist = append([]string(nil), k.Whitelist...)
-		k.Permissions = clonePermissions(k.Permissions)
-		out.Keys[i] = k
-	}
-	return out
-}
-
-// saveState 持久化快照（调用方需持锁构造完整快照）。
-func saveState(st *state) error {
-	raw, err := json.Marshal(st.Keys)
-	if err != nil {
-		return err
-	}
-	value := `0`
-	if st.Enabled {
-		value = `1`
-	}
-	if err := kvrepo.New().SetValue(kvType, kvEnabledKey, value, `number`); err != nil {
-		return err
-	}
-	return kvrepo.New().SetValue(kvType, kvKeysKey, string(raw), `json`)
-}
-
 // Enabled 返回 API Key 功能总开关。
 func Enabled() bool {
-	return snapshot().Enabled
+	return currentSnapshot().Enabled
 }
 
 // SetEnabled 设置总开关；关闭后全部 Key 立即失效。
@@ -173,9 +90,17 @@ func SetEnabled(on bool) error {
 	return nil
 }
 
-// List 返回全部 Key（含密钥明文，仅系统设置页展示）。
+// List 返回全部 Key 的脱敏视图（不返回明文密钥）。
 func List() []Key {
-	return snapshot().Keys
+	st := currentSnapshot()
+	out := make([]Key, len(st.Keys))
+	for i, k := range st.Keys {
+		k.Whitelist = append([]string(nil), k.Whitelist...)
+		k.Permissions = clonePermissions(k.Permissions)
+		k.Key = ``
+		out[i] = k
+	}
+	return out
 }
 
 // Create 新建 API Key：白名单必填且不允许「任意地址」，业务权限至少一项。
@@ -197,23 +122,33 @@ func Create(in CreateInput) (*Key, error) {
 	if err != nil {
 		return nil, err
 	}
-	key := &Key{
+	if in.ExpiresAt > 0 && in.ExpiresAt <= time.Now().Unix() {
+		return nil, fmt.Errorf(`过期时间必须晚于当前时间`)
+	}
+	plain := KeyPrefix + randomHex(32)
+	stored := Key{
 		ID:          randomHex(8),
 		Name:        name,
-		Key:         KeyPrefix + randomHex(32),
+		KeyHash:     hashKey(plain),
+		KeyMask:     maskKey(plain),
 		Whitelist:   normalizeWhitelist(in.Whitelist),
 		Permissions: permissions,
 		Enabled:     true,
 		Remark:      strings.TrimSpace(in.Remark),
 		CreatedAt:   time.Now().Unix(),
 		CreatedBy:   in.CreatedBy,
+		ExpiresAt:   in.ExpiresAt,
 	}
-	st.Keys = append(st.Keys, *key)
+	st.Keys = append(st.Keys, stored)
 	if err := saveState(st); err != nil {
 		return nil, err
 	}
 	cache, cacheAt = st, time.Now()
-	return key, nil
+	resp := stored
+	resp.Key = plain
+	resp.Whitelist = append([]string(nil), stored.Whitelist...)
+	resp.Permissions = clonePermissions(stored.Permissions)
+	return &resp, nil
 }
 
 // UpdateInput 更新 Key 的可选字段（白名单 / 权限 nil 表示不修改）。
@@ -223,6 +158,7 @@ type UpdateInput struct {
 	Whitelist   []string     // IP 白名单（nil = 不修改）
 	Enabled     *bool        // 启用状态（nil = 不修改）
 	Permissions []Permission // 业务权限（nil = 不修改）
+	ExpiresAt   *int64       // 过期时间（nil = 不修改，0 = 改为不过期）
 }
 
 // Update 更新 Key：密钥不变，可改名称 / 备注 / 白名单 / 启用状态。
@@ -257,11 +193,50 @@ func Update(id string, in UpdateInput) (*Key, error) {
 		if in.Enabled != nil {
 			st.Keys[i].Enabled = *in.Enabled
 		}
+		if in.ExpiresAt != nil {
+			if *in.ExpiresAt > 0 && *in.ExpiresAt <= time.Now().Unix() {
+				return nil, fmt.Errorf(`过期时间必须晚于当前时间`)
+			}
+			st.Keys[i].ExpiresAt = *in.ExpiresAt
+		}
 		if err := saveState(st); err != nil {
 			return nil, err
 		}
 		cache, cacheAt = st, time.Now()
 		out := st.Keys[i]
+		out.Key = ``
+		out.Whitelist = append([]string(nil), out.Whitelist...)
+		out.Permissions = clonePermissions(out.Permissions)
+		return &out, nil
+	}
+	return nil, fmt.Errorf(`API Key 不存在`)
+}
+
+// Rotate 轮换指定 Key 的密钥：生成新密钥、写入新摘要，旧密钥立即失效。
+func Rotate(id string) (*Key, error) {
+	mu.Lock()
+	defer mu.Unlock()
+	st, err := loadState()
+	if err != nil {
+		return nil, err
+	}
+	for i := range st.Keys {
+		if strings.Compare(st.Keys[i].ID, id) != 0 {
+			continue
+		}
+		plain := KeyPrefix + randomHex(32)
+		st.Keys[i].KeyHash = hashKey(plain)
+		st.Keys[i].KeyMask = maskKey(plain)
+		st.Keys[i].Key = ``
+		st.Keys[i].RotatedAt = time.Now().Unix()
+		if err := saveState(st); err != nil {
+			return nil, err
+		}
+		cache, cacheAt = st, time.Now()
+		out := st.Keys[i]
+		out.Key = plain
+		out.Whitelist = append([]string(nil), out.Whitelist...)
+		out.Permissions = clonePermissions(out.Permissions)
 		return &out, nil
 	}
 	return nil, fmt.Errorf(`API Key 不存在`)

@@ -56,21 +56,22 @@ const (
 
 // OperationLog 操作日志（nging_operation_log）
 type OperationLog struct {
-	Id        uint   `gorm:"primaryKey;column:id" json:"id"`                                                      // 主键ID
-	Category  string `gorm:"size:20;not null;default:'';index:idx_oplog_category" json:"category"`                // 事件分类（write/login/block）
-	Action    string `gorm:"size:30;not null;default:'';index:idx_oplog_action" json:"action"`                    // 动作标识
-	Username  string `gorm:"size:60;not null;default:'';index:idx_oplog_username" json:"username"`                // 操作账号
-	Method    string `gorm:"size:10;not null;default:''" json:"method"`                                           // HTTP 方法
-	Path      string `gorm:"size:200;not null;default:'';index:idx_oplog_path" json:"path"`                       // 请求路径（优先路由模板）
-	Status    int    `gorm:"not null;default:0" json:"status"`                                                    // HTTP 状态码
-	Success   string `gorm:"size:1;not null;default:'Y';index:idx_oplog_success" json:"success"`                  // 成功（Y/N）
-	Message   string `gorm:"size:255;not null;default:''" json:"message"`                                         // 结果说明 / 失败原因
-	IpAddress string `gorm:"column:ip_address;size:100;not null;default:'';index:idx_oplog_ip" json:"ip_address"` // IP地址
-	UserAgent string `gorm:"column:user_agent;size:255;not null;default:''" json:"user_agent"`                    // 用户代理（截断保存）
-	RequestId string `gorm:"column:request_id;size:64;not null;default:''" json:"request_id"`                     // 请求ID（关联应用日志）
-	CostMs    int64  `gorm:"column:cost_ms;not null;default:0" json:"cost_ms"`                                    // 耗时（毫秒）
-	Day       string `gorm:"size:10;not null;default:'';index:idx_oplog_day" json:"day"`                          // 日期（YYYY-MM-DD）
-	Created   uint   `gorm:"not null;default:0;index:idx_oplog_created" json:"created"`                           // 创建时间（Unix 秒）
+	Id        uint   `gorm:"primaryKey;column:id" json:"id"`                                                                                   // 主键ID
+	Category  string `gorm:"size:20;not null;default:'';index:idx_oplog_category;index:idx_oplog_category_created,priority:1" json:"category"` // 事件分类（write/login/block）
+	Action    string `gorm:"size:30;not null;default:'';index:idx_oplog_action" json:"action"`                                                 // 动作标识
+	Username  string `gorm:"size:60;not null;default:'';index:idx_oplog_username" json:"username"`                                             // 操作账号
+	APIKeyID  string `gorm:"column:api_key_id;size:64;not null;default:'';index:idx_oplog_api_key" json:"api_key_id"`                          // API Key ID（API Key 调用时填写）
+	Method    string `gorm:"size:10;not null;default:''" json:"method"`                                                                        // HTTP 方法
+	Path      string `gorm:"size:200;not null;default:'';index:idx_oplog_path" json:"path"`                                                    // 请求路径（优先路由模板）
+	Status    int    `gorm:"not null;default:0" json:"status"`                                                                                 // HTTP 状态码
+	Success   string `gorm:"size:1;not null;default:'Y';index:idx_oplog_success" json:"success"`                                               // 成功（Y/N）
+	Message   string `gorm:"size:255;not null;default:''" json:"message"`                                                                      // 结果说明 / 失败原因
+	IpAddress string `gorm:"column:ip_address;size:100;not null;default:'';index:idx_oplog_ip" json:"ip_address"`                              // IP地址
+	UserAgent string `gorm:"column:user_agent;size:255;not null;default:''" json:"user_agent"`                                                 // 用户代理（截断保存）
+	RequestId string `gorm:"column:request_id;size:64;not null;default:''" json:"request_id"`                                                  // 请求ID（关联应用日志）
+	CostMs    int64  `gorm:"column:cost_ms;not null;default:0" json:"cost_ms"`                                                                 // 耗时（毫秒）
+	Day       string `gorm:"size:10;not null;default:'';index:idx_oplog_day" json:"day"`                                                       // 日期（YYYY-MM-DD）
+	Created   uint   `gorm:"not null;default:0;index:idx_oplog_created;index:idx_oplog_category_created,priority:2" json:"created"`            // 创建时间（Unix 秒）
 }
 
 // TableName 表名

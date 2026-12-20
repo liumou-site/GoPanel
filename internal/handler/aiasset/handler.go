@@ -4,6 +4,8 @@ package aiasset
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -51,7 +53,7 @@ func writeError(c *gin.Context, err error) {
 		errors.Is(err, aiassetsvc.ErrNotVerified):
 		response.BadRequest(c, err.Error())
 	default:
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 	}
 }
 

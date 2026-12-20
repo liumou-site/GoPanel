@@ -26,6 +26,8 @@ const tokenCleanupInterval = 10 * time.Minute
 type tokenEntry struct {
 	// userID 令牌所属用户 ID
 	userID string
+	// authVersion 签发时用户的认证版本；用户改密/禁用后版本递增，旧令牌失效
+	authVersion uint
 	// expiresAt 过期时间点（超过即视为失效）
 	expiresAt time.Time
 }
@@ -89,35 +91,46 @@ func (m *TokenManager) purgeExpired() {
 	}
 }
 
-// Issue 为指定用户发放新令牌；随机数读取失败时返回空串（由调用方按内部错误处理）。
+// Issue 为指定用户发放新令牌（无版本校验场景的便捷方法）。
 func (m *TokenManager) Issue(userID string) string {
+	return m.IssueWithVersion(userID, 0)
+}
+
+// IssueWithVersion 为指定用户发放绑定认证版本的令牌。
+func (m *TokenManager) IssueWithVersion(userID string, authVersion uint) string {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return ``
 	}
 	token := hex.EncodeToString(b)
 	m.mu.Lock()
-	m.tokens[token] = tokenEntry{userID: userID, expiresAt: time.Now().Add(m.ttl)}
+	m.tokens[token] = tokenEntry{userID: userID, authVersion: authVersion, expiresAt: time.Now().Add(m.ttl)}
 	m.mu.Unlock()
 	return token
 }
 
 // Resolve 解析令牌，返回用户 ID；令牌不存在或已过期返回空串。
 func (m *TokenManager) Resolve(token string) string {
+	uid, _ := m.ResolveWithVersion(token)
+	return uid
+}
+
+// ResolveWithVersion 解析令牌，返回用户 ID 与签发时的认证版本。
+func (m *TokenManager) ResolveWithVersion(token string) (string, uint) {
 	if strings.Compare(token, ``) == 0 {
-		return ``
+		return ``, 0
 	}
 	m.mu.RLock()
 	e, ok := m.tokens[token]
 	m.mu.RUnlock()
 	if !ok {
-		return ``
+		return ``, 0
 	}
 	if time.Now().After(e.expiresAt) {
 		m.Revoke(token)
-		return ``
+		return ``, 0
 	}
-	return e.userID
+	return e.userID, e.authVersion
 }
 
 // Revoke 吊销令牌（登出 / 过期清理）。

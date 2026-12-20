@@ -57,6 +57,11 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 		// 进程内自调用（AI 数据工具 / MCP）：随机令牌校验通过即以指定用户身份放行，
 		// 令牌只在面板进程内存中存在，外部请求无法伪造（见 internalinvoke 包注释）。
 		if uid := internalinvoke.UID(c.Request); strings.Compare(uid, "") != 0 {
+			if !auth.VerifyUserState(uid, 0) {
+				response.ErrorResponse(c, http.StatusUnauthorized, "账号已禁用或登录已失效")
+				c.Abort()
+				return
+			}
 			c.Set(CtxUserID, uid)
 			if keyID := internalinvoke.APIKeyID(c.Request); strings.Compare(keyID, "") != 0 {
 				c.Set(CtxAPIKeyID, keyID)
@@ -65,25 +70,34 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 			return
 		}
 		uid := ""
+		var authVersion uint
+		versionBound := false
 		if token := bearerToken(c); strings.Compare(token, "") != 0 {
-			uid = tm.Resolve(token)
+			uid, authVersion = tm.ResolveWithVersion(token)
+			versionBound = strings.Compare(uid, "") != 0
 			// Authorization: Bearer 同时兼容 API Key（MCP / 外部工具常只支持
 			// 这一种头写法）。先按登录令牌解析，失败再按 API Key 校验；两者
 			// 使用不同前缀，不会把合法 JWT 误判成 Key。
 			if strings.Compare(uid, "") == 0 {
 				if identity, ok := apikey.VerifyIdentity(token, c.ClientIP()); ok {
 					uid = identity.User
+					versionBound = false
 					c.Set(CtxAPIKeyID, identity.KeyID)
 				}
 			}
 		}
 		if strings.Compare(uid, "") == 0 {
 			uid = sm.GetUserID(c.Request)
+			if strings.Compare(uid, "") != 0 {
+				authVersion = sm.GetAuthVersion(c.Request)
+				versionBound = true
+			}
 		}
 		if strings.Compare(uid, "") == 0 {
 			if key := strings.TrimSpace(c.GetHeader(apikey.HeaderName)); strings.Compare(key, "") != 0 {
 				identity, ok := apikey.VerifyIdentity(key, c.ClientIP())
 				uid = identity.User
+				versionBound = false
 				if !ok {
 					// 带上具体卡在哪一步：功能未启用 / 密钥不存在或已禁用 /
 					// 来源 IP 不在白名单，三者的修复动作完全不同，只回一句
@@ -108,6 +122,22 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 			response.ErrorResponse(c, http.StatusUnauthorized, "未登录或会话已过期")
 			// 未登录被拦是入侵探测的主要信号（尤其无凭据反复请求），必须留痕
 			RecordBlock(c, ngingdata.OperationActionBlockAuth, reason.Error(), http.StatusUnauthorized)
+			c.Abort()
+			return
+		}
+		if versionBound && !auth.VerifyUserState(uid, authVersion) {
+			reason := "账号已禁用或认证已失效（密码已修改/会话已吊销）"
+			_ = c.Error(errors.New(reason))
+			response.ErrorResponse(c, http.StatusUnauthorized, "登录状态已失效，请重新登录")
+			RecordBlock(c, ngingdata.OperationActionBlockAuth, reason, http.StatusUnauthorized)
+			c.Abort()
+			return
+		}
+		if !versionBound && !auth.VerifyUserState(uid, 0) {
+			reason := "账号已禁用或不存在"
+			_ = c.Error(errors.New(reason))
+			response.ErrorResponse(c, http.StatusUnauthorized, "账号不可用")
+			RecordBlock(c, ngingdata.OperationActionBlockAuth, reason, http.StatusUnauthorized)
 			c.Abort()
 			return
 		}

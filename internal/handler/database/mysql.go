@@ -4,6 +4,8 @@ package database
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
@@ -56,7 +58,7 @@ func (h *Handler) MysqlDBs(c *gin.Context) {
 	}
 	rows, total, err := h.svc.LoadMysqlDBs(query)
 	if err != nil {
-		response.ServerError(c, "查询失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
@@ -80,7 +82,7 @@ func (h *Handler) MysqlDBCreate(c *gin.Context) {
 		return
 	}
 	if err := h.svc.CreateMysqlDB(&req); err != nil {
-		response.ServerError(c, "建库失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -104,7 +106,7 @@ func (h *Handler) MysqlDBDelete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.DeleteMysqlDB(&req); err != nil {
-		response.ServerError(c, "删库失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)

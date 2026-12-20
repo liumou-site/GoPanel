@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
 
 	"github.com/gin-gonic/gin"
@@ -101,7 +103,7 @@ func (h *Handler) Ignore(c *gin.Context) {
 		return
 	}
 	if err := h.svc.IgnoreVersion(version); err != nil {
-		response.ServerError(c, "忽略版本失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", upgradedata.IgnoreResponse{Version: version, Ignored: h.svc.IgnoredVersions()})
@@ -122,7 +124,7 @@ func (h *Handler) Unignore(c *gin.Context) {
 	_ = c.ShouldBindJSON(&req)
 	version := strings.TrimSpace(req.Version)
 	if err := h.svc.ClearIgnoreVersion(version); err != nil {
-		response.ServerError(c, "取消忽略失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", upgradedata.IgnoreResponse{Version: version, Ignored: h.svc.IgnoredVersions()})

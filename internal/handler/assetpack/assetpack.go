@@ -13,10 +13,14 @@ import (
 	"strings"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	rbacrepo "cnb.cool/liumou178/GoPanel/internal/repository/rbac"
 	assetpacksvc "cnb.cool/liumou178/GoPanel/internal/service/assetpack"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	taskartifact "cnb.cool/liumou178/GoPanel/internal/service/taskartifact"
@@ -44,6 +48,17 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`import`, h.Import)
 }
 
+// isAdmin 当前请求是否命中内置管理员角色；全量导出/导入包含整库快照与密钥材料，
+// 仅管理员可操作，普通 RBAC 用户即使拥有 assetpack 权限也不得触达。
+func isAdmin(c *gin.Context) bool {
+	for _, role := range c.GetStringSlice(middleware.CtxUserRoles) {
+		if strings.Compare(role, rbacrepo.AdminRoleName) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // Export 创建导出后台任务。
 //
 // @Summary 创建导出任务
@@ -56,14 +71,18 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Router /assetpack/export [post]
 func (h *Handler) Export(c *gin.Context) {
 	scope := assetpacksvc.NormalizeScope(c.Query(`scope`))
-	taskID, err := assetpacksvc.ExportTask(scope)
+	if strings.Compare(scope, assetpack.ScopeFull) == 0 && !isAdmin(c) {
+		response.ErrorResponse(c, 403, "全量数据导出仅管理员可操作")
+		return
+	}
+	taskID, err := assetpacksvc.ExportTask(scope, isAdmin(c))
 	switch {
 	case err == nil:
 		response.Success(c, "操作成功", taskdata.TaskScopeStartResponse{TaskID: taskID, Scope: scope})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "已有导出任务进行中，请等待其完成")
 	default:
-		response.ServerError(c, "创建导出任务失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }
 
@@ -101,6 +120,10 @@ func (h *Handler) Download(c *gin.Context) {
 		response.NotFound(c, "导出产物已过期或不存在（产物保留 24 小时）")
 		return
 	}
+	if strings.Compare(ext, assetpacksvc.ExtZip) == 0 && !isAdmin(c) {
+		response.ErrorResponse(c, 403, "全量数据导出包仅管理员可下载")
+		return
+	}
 	name := fmt.Sprintf(`gopanel-assets-%s.%s`, time.Now().Format(`20060102-150405`), ext)
 	c.Header(`Content-Disposition`,
 		`attachment; filename="`+name+`"; filename*=UTF-8''`+url.PathEscape(name))
@@ -122,6 +145,10 @@ func (h *Handler) Validate(c *gin.Context) {
 	defer cleanup()
 	if err != nil {
 		response.BadRequest(c, err.Error())
+		return
+	}
+	if pkg.Database != nil && !isAdmin(c) {
+		response.ErrorResponse(c, 403, "全量数据包仅管理员可校验")
 		return
 	}
 	report, err := h.svc.Validate(pkg)
@@ -163,26 +190,26 @@ func (h *Handler) Import(c *gin.Context) {
 	// 先落后台任务能自己读的临时文件：整个包不能读进内存
 	tmp, err := os.CreateTemp(``, `gopanel-import-*`)
 	if err != nil {
-		response.ServerError(c, "创建临时文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	tmpPath := tmp.Name()
 	if _, err := io.Copy(tmp, io.LimitReader(src, maxPackageSize)); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpPath)
-		response.ServerError(c, "保存上传文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	_ = tmp.Close()
 	// 临时文件所有权交给任务：这里不能 defer 删，否则后台任务还没读到包就没了
-	taskID, err := assetpacksvc.ImportTask(tmpPath)
+	taskID, err := assetpacksvc.ImportTask(tmpPath, isAdmin(c))
 	switch {
 	case err == nil:
 		response.Success(c, "操作成功", taskdata.TaskMessageStartResponse{TaskID: taskID, Message: "导入任务已创建"})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "已有导入任务进行中，请等待其完成")
 	default:
-		response.ServerError(c, "创建导入任务失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }
 

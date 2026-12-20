@@ -4,6 +4,8 @@ package database
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
@@ -37,7 +39,7 @@ func (h *Handler) PgDBs(c *gin.Context) {
 	}
 	rows, total, err := h.svc.LoadPgDBs(query)
 	if err != nil {
-		response.ServerError(c, "查询失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
@@ -52,7 +54,7 @@ func (h *Handler) PgDBCreate(c *gin.Context) {
 		return
 	}
 	if err := h.svc.CreatePgDB(&req); err != nil {
-		response.ServerError(c, "建库失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -67,7 +69,7 @@ func (h *Handler) PgDBDelete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.DeletePgDB(&req); err != nil {
-		response.ServerError(c, "删库失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -77,7 +79,7 @@ func (h *Handler) PgDBDelete(c *gin.Context) {
 func (h *Handler) PgUsers(c *gin.Context) {
 	rows, err := h.svc.ListPgUsers(c.Query("instance_uuid"))
 	if err != nil {
-		response.ServerError(c, "查询用户失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -92,7 +94,7 @@ func (h *Handler) PgUserCreate(c *gin.Context) {
 		return
 	}
 	if err := h.svc.CreatePgUser(&req); err != nil {
-		response.ServerError(c, "创建用户失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -107,7 +109,7 @@ func (h *Handler) PgUserPassword(c *gin.Context) {
 		return
 	}
 	if err := h.svc.ChangePgUserPassword(&req); err != nil {
-		response.ServerError(c, "修改密码失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -122,7 +124,7 @@ func (h *Handler) PgUserDelete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.DeletePgUser(&req); err != nil {
-		response.ServerError(c, "删除用户失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -137,7 +139,7 @@ func (h *Handler) PgPrivileges(c *gin.Context) {
 		return
 	}
 	if err := h.svc.ChangePgUserPrivileges(&req); err != nil {
-		response.ServerError(c, "变更权限失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)

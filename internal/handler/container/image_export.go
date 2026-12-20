@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	"github.com/gin-gonic/gin"
@@ -37,6 +39,6 @@ func (h *Handler) ImageExport(c *gin.Context) {
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "该镜像已有导出任务进行中，请等待其完成")
 	default:
-		response.ServerError(c, "创建镜像导出任务失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }

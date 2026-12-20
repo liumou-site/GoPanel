@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
@@ -40,7 +42,7 @@ func (h *Handler) ContainerExport(c *gin.Context) {
 	}
 	result, err := h.svc.ExportCompose(id)
 	if err != nil {
-		response.ServerError(c, "导出容器配置失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	c.Header(sourceHeaderName, string(result.Source))
@@ -64,7 +66,7 @@ func (h *Handler) ContainerExportAll(c *gin.Context) {
 			response.NotFound(c, "没有可导出的容器")
 			return
 		}
-		response.ServerError(c, "导出容器配置失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	c.Header(sourceHeaderName, string(containersvc.SourceCompose))

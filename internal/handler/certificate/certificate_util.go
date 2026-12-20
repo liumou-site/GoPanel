@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
@@ -38,7 +40,7 @@ func respondCertError(c *gin.Context, err error) {
 	case errors.Is(err, sslsvc.ErrInvalidInput):
 		response.BadRequest(c, err.Error())
 	default:
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 	}
 }
 

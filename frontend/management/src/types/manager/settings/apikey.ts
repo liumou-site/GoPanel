@@ -22,8 +22,14 @@ export interface ApiKeyItem {
   id: string;
   /** 下行数据：展示名 */
   name: string;
-  /** 下行数据：完整密钥（gpk_ 前缀） */
-  key: string;
+  /** 下行数据：完整密钥（仅创建/轮换响应返回一次，列表为空） */
+  key?: string;
+  /** 下行数据：脱敏密钥（gpk_****abcd） */
+  key_mask?: string;
+  /** 过期时间（Unix 秒，0/缺失表示不过期） */
+  expires_at?: number;
+  /** 最近轮换时间（Unix 秒） */
+  rotated_at?: number;
   /** 下行数据：IP 白名单（IP 或 CIDR 列表） */
   whitelist: string[];
   /** 下行数据：业务权限；旧 Key 为空表示未配置（全部拒绝） */

@@ -11,6 +11,8 @@ package bastion
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/model/pagination"
+
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
@@ -94,7 +96,5 @@ func (q *SessionQuery) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	if q.Size <= 0 {
-		q.Size = 20
-	}
+	q.Size = pagination.ClampSize(q.Size, 20)
 }

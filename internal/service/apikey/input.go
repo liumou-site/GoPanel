@@ -7,4 +7,5 @@ type CreateInput struct {
 	Whitelist   []string
 	CreatedBy   string
 	Permissions []Permission
+	ExpiresAt   int64
 }

@@ -4,6 +4,8 @@ package file
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 
 	"github.com/gin-gonic/gin"
@@ -22,7 +24,7 @@ import (
 func (h *Handler) Info(c *gin.Context) {
 	info, err := h.svc.Info()
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", info)
@@ -44,7 +46,7 @@ func (h *Handler) Info(c *gin.Context) {
 func (h *Handler) List(c *gin.Context) {
 	view, err := h.svc.List(queryParams(c))
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -67,7 +69,7 @@ func (h *Handler) ReadContent(c *gin.Context) {
 	}
 	view, err := h.svc.Read(readParams(c, path))
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -85,7 +87,7 @@ func (h *Handler) ReadContent(c *gin.Context) {
 func (h *Handler) Usage(c *gin.Context) {
 	usage, err := h.svc.Usage(c.Query(`path`))
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", usage)

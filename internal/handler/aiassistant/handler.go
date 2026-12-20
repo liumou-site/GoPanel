@@ -6,6 +6,8 @@ package aiassistant
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	aiassetsvc "cnb.cool/liumou178/GoPanel/internal/service/aiasset"
@@ -57,7 +59,7 @@ func writeError(c *gin.Context, err error) {
 		errors.Is(err, aiassetsvc.ErrInUse):
 		response.BadRequest(c, err.Error())
 	default:
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 	}
 }
 

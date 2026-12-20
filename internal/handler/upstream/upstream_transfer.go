@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strconv"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
@@ -27,7 +29,7 @@ func writeCSV(c *gin.Context, filename string, rows [][]string) {
 	buf.Write(csvUTF8BOM)
 	w := csv.NewWriter(&buf)
 	if err := w.WriteAll(rows); err != nil {
-		response.ServerError(c, "生成 CSV 失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	w.Flush()
@@ -85,7 +87,7 @@ func (h *Handler) Import(c *gin.Context) {
 	}
 	f, err := fh.Open()
 	if err != nil {
-		response.ServerError(c, "读取上传文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	defer func() { _ = f.Close() }()

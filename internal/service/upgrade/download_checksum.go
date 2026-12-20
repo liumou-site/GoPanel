@@ -6,13 +6,21 @@ package upgrade
 
 import (
 	"bytes"
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 )
+
+// upgradeSigningPublicKeyEnv 可选 Ed25519 发布签名公钥（hex 或 base64 32 字节）。
+// 配置后强制校验附件同级 SHA256SUMS.sig（对 SHA256SUMS 原文的 Ed25519 签名），
+// 缺失/无效/公钥非法均 fail-closed，避免仅靠传输层信任更新包。
+const upgradeSigningPublicKeyEnv = `GOPANEL_UPGRADE_PUBKEY`
 
 // checksumState SHA256SUMS 的获取状态。
 type checksumState int
@@ -39,6 +47,9 @@ func verifyAgainstChecksum(client *http.Client, url, assetName, actual string) (
 		return false, fmt.Errorf(`发布方未提供 %s，无法校验升级包完整性，已拒绝该升级包；请稍后重试或改用其它升级方式`, checksumFileName)
 	case checksumBroken:
 		return false, fmt.Errorf(`发布方提供了 %s 但未能取到，无法完成校验；请稍后重试或改用其它升级方式`, checksumFileName)
+	}
+	if err := verifyChecksumSignature(client, url, body); err != nil {
+		return false, err
 	}
 	expected := checksumOf(string(body), assetName)
 	if strings.Compare(expected, ``) == 0 {
@@ -83,6 +94,61 @@ func fetchChecksumFile(client *http.Client, assetURL string) (checksumState, []b
 		return checksumBroken, nil
 	}
 	return checksumFetched, body
+}
+
+// verifyChecksumSignature 在配置发布签名公钥时校验 SHA256SUMS 的 Ed25519 签名。
+func verifyChecksumSignature(client *http.Client, assetURL string, sums []byte) error {
+	rawKey := strings.TrimSpace(os.Getenv(upgradeSigningPublicKeyEnv))
+	if rawKey == `` {
+		return nil
+	}
+	keyBytes, err := decodePublicKey(rawKey)
+	if err != nil {
+		return fmt.Errorf(`升级签名公钥配置无效：%w`, err)
+	}
+	sigResp, err := client.Get(checksumURL(assetURL) + `.sig`)
+	if err != nil || sigResp == nil {
+		return fmt.Errorf(`获取升级签名失败，已拒绝该升级包`)
+	}
+	defer func() { _ = sigResp.Body.Close() }()
+	if sigResp.StatusCode != http.StatusOK {
+		return fmt.Errorf(`发布方未提供 %s.sig 签名文件，已拒绝该升级包`, checksumFileName)
+	}
+	sigText, err := io.ReadAll(io.LimitReader(sigResp.Body, 4<<10))
+	if err != nil {
+		return fmt.Errorf(`读取升级签名失败，已拒绝该升级包`)
+	}
+	sig, err := decodeSignature(string(sigText))
+	if err != nil {
+		return fmt.Errorf(`升级签名格式无效：%w`, err)
+	}
+	if !ed25519.Verify(ed25519.PublicKey(keyBytes), sums, sig) {
+		return fmt.Errorf(`升级包校验和签名验证失败，已拒绝该升级包`)
+	}
+	return nil
+}
+
+// decodePublicKey 解析 hex 或 base64 编码的 32 字节 Ed25519 公钥。
+func decodePublicKey(raw string) ([]byte, error) {
+	if data, err := hex.DecodeString(raw); err == nil && len(data) == ed25519.PublicKeySize {
+		return data, nil
+	}
+	if data, err := base64.StdEncoding.DecodeString(raw); err == nil && len(data) == ed25519.PublicKeySize {
+		return data, nil
+	}
+	return nil, fmt.Errorf(`需要 32 字节 Ed25519 公钥（hex 或 base64）`)
+}
+
+// decodeSignature 解析 64 字节签名（hex 或 base64，忽略首尾空白）。
+func decodeSignature(raw string) ([]byte, error) {
+	raw = strings.TrimSpace(raw)
+	if data, err := hex.DecodeString(raw); err == nil && len(data) == ed25519.SignatureSize {
+		return data, nil
+	}
+	if data, err := base64.StdEncoding.DecodeString(raw); err == nil && len(data) == ed25519.SignatureSize {
+		return data, nil
+	}
+	return nil, fmt.Errorf(`需要 64 字节 Ed25519 签名（hex 或 base64）`)
 }
 
 // checksumURL 由附件地址推导 SHA256SUMS 地址（同一下载目录下的固定文件名）

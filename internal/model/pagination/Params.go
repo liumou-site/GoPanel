@@ -9,3 +9,17 @@ type Params struct {
 	Size  int    `json:"size"`  // 大小
 	Order string `json:"order"` // 排序
 }
+
+// MaxPageSize 统一分页每页条数上限，防止超大 size 拖垮数据库与内存。
+const MaxPageSize = 200
+
+// ClampSize 统一归一化分页 size：<=0 使用默认值，>MaxPageSize 截断为上限。
+func ClampSize(size, fallback int) int {
+	if size <= 0 {
+		return fallback
+	}
+	if size > MaxPageSize {
+		return MaxPageSize
+	}
+	return size
+}

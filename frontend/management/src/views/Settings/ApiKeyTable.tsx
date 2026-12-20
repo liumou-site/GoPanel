@@ -1,6 +1,11 @@
 /** API Key 列表（自 ApiKeyTab 拆分，保持页面组件行数可控）。 */
 import { Button, Input, Popconfirm, Space, Table, Tag } from "antd";
-import { CopyOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import {
+  CopyOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
 import type { ApiKeyItem } from "@/types/manager/settings/apikey";
 import { formatDate } from "@/utils/format";
 
@@ -9,6 +14,7 @@ interface Props {
   loading: boolean;
   onEdit: (item: ApiKeyItem) => void;
   onRemove: (item: ApiKeyItem) => void;
+  onRotate: (item: ApiKeyItem) => void;
   onCopy: (value: string) => void;
 }
 
@@ -30,18 +36,28 @@ export default function ApiKeyTable({
   loading,
   onEdit,
   onRemove,
+  onRotate,
   onCopy,
 }: Props) {
   const columns = [
     { title: "名称", dataIndex: "name", width: 140 },
     {
       title: "密钥",
-      dataIndex: "key",
-      width: 280,
-      render: (value: string) => (
+      dataIndex: "key_mask",
+      width: 240,
+      render: (_: unknown, record: ApiKeyItem) => (
         <Space.Compact style={{ width: "100%" }}>
-          <Input readOnly value={value} style={{ fontFamily: "monospace" }} />
-          <Button icon={<CopyOutlined />} onClick={() => onCopy(value)} />
+          <Input
+            readOnly
+            value={record.key_mask || record.key || "仅创建时显示"}
+            style={{ fontFamily: "monospace" }}
+          />
+          {record.key ? (
+            <Button
+              icon={<CopyOutlined />}
+              onClick={() => onCopy(record.key!)}
+            />
+          ) : null}
         </Space.Compact>
       ),
     },
@@ -69,6 +85,12 @@ export default function ApiKeyTable({
         on ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>,
     },
     {
+      title: "过期时间",
+      dataIndex: "expires_at",
+      width: 130,
+      render: (v?: number) => (v ? formatDate(v) : "永不过期"),
+    },
+    {
       title: "创建时间",
       dataIndex: "created_at",
       width: 120,
@@ -77,7 +99,7 @@ export default function ApiKeyTable({
     {
       title: "操作",
       key: "action",
-      width: 150,
+      width: 230,
       render: (_: unknown, record: ApiKeyItem) => (
         <Space>
           <Button
@@ -87,6 +109,14 @@ export default function ApiKeyTable({
           >
             编辑
           </Button>
+          <Popconfirm
+            title="轮换后旧密钥立即失效，确认轮换？"
+            onConfirm={() => onRotate(record)}
+          >
+            <Button size="small" icon={<ReloadOutlined />}>
+              轮换
+            </Button>
+          </Popconfirm>
           <Popconfirm
             title="删除后使用该 Key 的调用将立即失效，确认删除？"
             onConfirm={() => onRemove(record)}

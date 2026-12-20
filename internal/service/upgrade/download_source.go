@@ -29,8 +29,8 @@ func (s *Service) ensureDownloadable(rawURL string) error {
 	if err != nil || strings.Compare(target.Host, ``) == 0 || target.User != nil {
 		return fmt.Errorf(`下载地址格式非法`)
 	}
-	if !strings.EqualFold(target.Scheme, `https`) && !strings.EqualFold(target.Scheme, `http`) {
-		return fmt.Errorf(`下载地址格式非法`)
+	if !strings.EqualFold(target.Scheme, `https`) {
+		return fmt.Errorf(`下载地址仅支持 HTTPS`)
 	}
 	targetPath := path.Clean(target.Path)
 	for _, prefix := range s.allowedPrefixes() {

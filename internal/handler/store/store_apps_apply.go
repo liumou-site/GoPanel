@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -72,7 +74,7 @@ func (h *Handler) AppApply(c *gin.Context) {
 	result, err := h.svc.ApplyStore(app, req)
 	if err != nil {
 		if result != nil && strings.Compare(result.Logs, ``) != 0 {
-			response.ErrorResponse(c, 500, err.Error())
+			httperr.Internal(c, err)
 			return
 		}
 		response.BadRequest(c, err.Error())

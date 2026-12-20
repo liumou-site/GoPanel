@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	"github.com/gin-gonic/gin"
@@ -57,13 +59,13 @@ func (h *Handler) ImageImport(c *gin.Context) {
 	// 归档先落临时文件：后台任务按需流式读给引擎，不把上 GB 的包放进内存
 	tmp, tmpPath, err := containersvc.NewStagedArchive(file.Filename)
 	if err != nil {
-		response.ServerError(c, "创建临时文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	if _, err := io.Copy(tmp, src); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpPath)
-		response.ServerError(c, "保存上传文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	_ = tmp.Close()
@@ -78,6 +80,6 @@ func (h *Handler) ImageImport(c *gin.Context) {
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "已有镜像导入任务进行中，请等待其完成")
 	default:
-		response.ServerError(c, "创建导入任务失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }

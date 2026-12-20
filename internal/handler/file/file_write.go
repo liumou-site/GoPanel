@@ -2,6 +2,7 @@
 package file
 
 import (
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"github.com/gin-gonic/gin"
 
 	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
@@ -26,7 +27,7 @@ func (h *Handler) SaveContent(c *gin.Context) {
 	}
 	view, err := h.svc.Write(filedata.WriteParams{Path: req.Path, Content: req.Content, Encoding: `utf-8`})
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -50,7 +51,7 @@ func (h *Handler) Mkdir(c *gin.Context) {
 	}
 	result, err := h.svc.Mkdir(req.Path)
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -74,7 +75,7 @@ func (h *Handler) Create(c *gin.Context) {
 	}
 	result, err := h.svc.Create(req.Path)
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -98,7 +99,7 @@ func (h *Handler) Rename(c *gin.Context) {
 	}
 	result, err := h.svc.Rename(filedata.TargetParams(req))
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -122,7 +123,7 @@ func (h *Handler) Delete(c *gin.Context) {
 	}
 	result, err := h.svc.Delete(req.Paths)
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -146,7 +147,7 @@ func (h *Handler) Copy(c *gin.Context) {
 	}
 	result, err := h.svc.Copy(filedata.TransferParams(req))
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -170,7 +171,7 @@ func (h *Handler) Move(c *gin.Context) {
 	}
 	result, err := h.svc.Move(filedata.TransferParams(req))
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -194,7 +195,7 @@ func (h *Handler) Chmod(c *gin.Context) {
 	}
 	result, err := h.svc.Chmod(filedata.ChmodParams(req))
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)

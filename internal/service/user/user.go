@@ -10,6 +10,7 @@ package user
 import (
 	"errors"
 	"strings"
+	"unicode"
 
 	userdata "cnb.cool/liumou178/GoPanel/internal/model/user"
 
@@ -24,13 +25,38 @@ var (
 	// ErrInvalidPassword 原密码错误
 	ErrInvalidPassword = errors.New(`原密码错误`)
 	// ErrPasswordTooShort 新密码过短
-	ErrPasswordTooShort = errors.New(`新密码长度不能少于 6 位`)
+	ErrPasswordTooShort = errors.New(`新密码长度不能少于 8 位`)
 	// ErrPasswordSame 新旧密码相同
 	ErrPasswordSame = errors.New(`新密码不能与原密码相同`)
 )
 
 // minPasswordLen 新密码最小长度
-const minPasswordLen = 6
+const minPasswordLen = 8
+
+// validatePasswordStrength 新密码至少 8 位，且包含字母、数字、符号中的至少两类。
+func validatePasswordStrength(password string) bool {
+	if len(password) < minPasswordLen {
+		return false
+	}
+	var hasLetter, hasDigit, hasSymbol bool
+	for _, r := range password {
+		switch {
+		case unicode.IsLetter(r):
+			hasLetter = true
+		case unicode.IsDigit(r):
+			hasDigit = true
+		default:
+			hasSymbol = true
+		}
+	}
+	count := 0
+	for _, ok := range []bool{hasLetter, hasDigit, hasSymbol} {
+		if ok {
+			count++
+		}
+	}
+	return count >= 2
+}
 
 // Service 用户业务服务。
 type Service struct {
@@ -69,7 +95,7 @@ func (s *Service) Info(username string) (*userdata.InfoResponse, error) {
 // ChangePassword 校验原密码后更新为新密码（重算 bcrypt 哈希落库）。
 // 调用方负责把 SM2 密文解密为明文后再传入。
 func (s *Service) ChangePassword(username, oldPass, newPass string) error {
-	if len(newPass) < minPasswordLen {
+	if !validatePasswordStrength(newPass) {
 		return ErrPasswordTooShort
 	}
 	if strings.Compare(newPass, oldPass) == 0 {

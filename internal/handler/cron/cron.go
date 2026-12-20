@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	crontabsvc "cnb.cool/liumou178/GoPanel/internal/service/crontab"
@@ -79,7 +81,7 @@ func (h *Handler) Create(c *gin.Context) {
 	case errors.Is(err, crontabsvc.ErrInvalidInput):
 		response.BadRequest(c, err.Error())
 	default:
-		response.ServerError(c, "新增定时任务失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }
 
@@ -110,7 +112,7 @@ func (h *Handler) Update(c *gin.Context) {
 		errors.Is(err, crontabsvc.ErrNotFound):
 		response.BadRequest(c, err.Error())
 	default:
-		response.ServerError(c, "更新定时任务失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }
 
@@ -136,7 +138,7 @@ func (h *Handler) Toggle(c *gin.Context) {
 	case errors.Is(err, crontabsvc.ErrNotFound):
 		response.BadRequest(c, err.Error())
 	default:
-		response.ServerError(c, "更新定时任务状态失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }
 
@@ -158,6 +160,6 @@ func (h *Handler) Delete(c *gin.Context) {
 	case errors.Is(err, crontabsvc.ErrNotFound):
 		response.BadRequest(c, err.Error())
 	default:
-		response.ServerError(c, "删除定时任务失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }

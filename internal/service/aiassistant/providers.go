@@ -4,6 +4,7 @@ package aiassistant
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"strings"
 
@@ -67,11 +68,20 @@ func validateBaseURL(raw string) (string, error) {
 	if err != nil {
 		return ``, fmt.Errorf(`自定义服务地址格式错误：%w`, err)
 	}
-	if strings.Compare(parsed.Scheme, `http`) != 0 && strings.Compare(parsed.Scheme, `https`) != 0 {
-		return ``, fmt.Errorf(`自定义服务地址仅支持 http(s)`)
+	if strings.Compare(strings.ToLower(parsed.Scheme), `https`) != 0 {
+		return ``, fmt.Errorf(`自定义服务地址仅支持 HTTPS`)
 	}
 	if strings.Compare(parsed.Host, ``) == 0 || parsed.User != nil {
 		return ``, fmt.Errorf(`自定义服务地址缺少主机或包含非法凭据信息`)
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if strings.Compare(host, `localhost`) == 0 || strings.HasSuffix(host, `.localhost`) {
+		return ``, fmt.Errorf(`自定义服务地址不允许指向本机回环地址`)
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.IsMulticast() {
+			return ``, fmt.Errorf(`自定义服务地址不允许指向内网、回环或链路本地地址`)
+		}
 	}
 	return strings.TrimRight(value, `/`), nil
 }

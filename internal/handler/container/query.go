@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 
 	"github.com/gin-gonic/gin"
@@ -36,7 +38,7 @@ func (h *Handler) Info(c *gin.Context) {
 		_ = c.Error(err)
 		// 引擎未确定（如多引擎未显式选择默认引擎）等原因要透出可处置的指引，
 		// 不能笼统报「连接失败」误导排查。
-		response.ServerError(c, "连接容器引擎失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", info)
@@ -56,7 +58,7 @@ func (h *Handler) InfoRefresh(c *gin.Context) {
 		_ = c.Error(err)
 		// 引擎未确定（如多引擎未显式选择默认引擎）等原因要透出可处置的指引，
 		// 不能笼统报「连接失败」误导排查。
-		response.ServerError(c, "连接容器引擎失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", info)
@@ -78,7 +80,7 @@ func (h *Handler) Containers(c *gin.Context) {
 	result, err := h.svc.ListContainersResultFiltered(c.Query("name"), strings.Compare(c.Query("all"), `1`) == 0, c.Query("status"), c.Query("engine"))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询容器列表失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	h.svc.FillContainerEgress(result.Items)
@@ -115,7 +117,7 @@ func (h *Handler) ContainerAction(c *gin.Context) {
 	if err := h.svc.ContainerActionWithOptions(containerdata.ContainerActionOptions{
 		Ref: id, Action: action, TimeoutSeconds: timeout, Signal: c.Query("signal"),
 	}); err != nil {
-		response.ServerError(c, "容器操作失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	switch strings.ToLower(action) {
@@ -150,7 +152,7 @@ func (h *Handler) ContainerLogs(c *gin.Context) {
 	view, err := h.svc.ContainerLogs(logQueryFromQuery(c, `container`, id))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "读取容器日志失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -172,7 +174,7 @@ func (h *Handler) Images(c *gin.Context) {
 	rows, err := h.svc.ListImagesAggregated(c.Query("endpoint"), c.Query("name"), c.Query("dangling"), c.Query("engine"))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询镜像列表失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -218,7 +220,7 @@ func (h *Handler) Networks(c *gin.Context) {
 	rows, degraded, err := h.svc.ListNetworksAggregated(c.Query("endpoint"), c.Query("engine"))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询网络列表失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", containersvc.NetworkListResult{Items: rows, Degraded: degraded})
@@ -238,7 +240,7 @@ func (h *Handler) Volumes(c *gin.Context) {
 	rows, degraded, err := h.svc.ListVolumesAggregated(c.Query("endpoint"), c.Query("engine"))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询卷列表失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", containersvc.VolumeListResult{Items: rows, Degraded: degraded})

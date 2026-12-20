@@ -1,6 +1,8 @@
 // Params.go 上游域的内部传参（函数之间调用使用）。
 package upstream
 
+import "cnb.cool/liumou178/GoPanel/internal/model/pagination"
+
 // QueryRequest 上游列表查询参数
 type QueryRequest struct {
 	// 实体字段（精确匹配，指针类型；nil 表示不筛选）
@@ -26,9 +28,7 @@ func (q *QueryRequest) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	if q.Size <= 0 {
-		q.Size = 20
-	}
+	q.Size = pagination.ClampSize(q.Size, 20)
 }
 
 // NodeQueryRequest 后端节点资源查询参数
@@ -54,9 +54,7 @@ func (q *NodeQueryRequest) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	if q.Size < 1 {
-		q.Size = 50
-	}
+	q.Size = pagination.ClampSize(q.Size, 50)
 }
 
 // EnsureNodeParams EnsureNode 按名称/地址端口幂等获取或创建节点的内部参数。

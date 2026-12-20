@@ -9,6 +9,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
@@ -199,7 +201,7 @@ func (h *Handler) Edit(c *gin.Context) {
 	req.Uuid = uuid
 	view, err := h.svc.Update(&req)
 	if err != nil {
-		response.ServerError(c, "更新实例失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -227,7 +229,7 @@ func (h *Handler) Delete(c *gin.Context) {
 			response.NotFound(c, "实例不存在")
 			return
 		}
-		response.ServerError(c, "删除实例失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)

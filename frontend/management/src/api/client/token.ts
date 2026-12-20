@@ -1,11 +1,13 @@
 /**
  * 令牌与登录路径的本地存储
  *
- * 所有读写都包了 try/catch：浏览器隐私模式下 localStorage 可能直接抛错，
+ * 登录令牌只保存在 sessionStorage（标签页关闭即失效，降低 XSS 持久化窃取风险），
+ * 不再写入 localStorage 长期驻留；登录路径仍可缓存在 localStorage。
+ * 所有读写都包了 try/catch：浏览器隐私模式下 storage 可能直接抛错，
  * 这里吞掉异常回退空值，避免整个应用启动失败。
  */
 
-/** 管理后台 token 的 localStorage 键名 */
+/** 管理后台 token 的 sessionStorage 键名 */
 export const TOKEN_NAME = "gopanel-admin-token";
 
 /** ENTRY_KEY 安全入口登录路径的本地缓存（由 AuthContext 查询 /auth/entry 后写入） */
@@ -13,7 +15,9 @@ export const ENTRY_KEY = "gopanel-admin-login-path";
 
 export function getToken(): string {
   try {
-    return localStorage.getItem(TOKEN_NAME) || "";
+    // 清理旧版本遗留在 localStorage 的长期令牌，避免继续暴露
+    localStorage.removeItem(TOKEN_NAME);
+    return sessionStorage.getItem(TOKEN_NAME) || "";
   } catch {
     return "";
   }
@@ -21,10 +25,11 @@ export function getToken(): string {
 
 export function setToken(token: string) {
   try {
+    localStorage.removeItem(TOKEN_NAME);
     if (token) {
-      localStorage.setItem(TOKEN_NAME, token);
+      sessionStorage.setItem(TOKEN_NAME, token);
     } else {
-      localStorage.removeItem(TOKEN_NAME);
+      sessionStorage.removeItem(TOKEN_NAME);
     }
   } catch {
     // ignore

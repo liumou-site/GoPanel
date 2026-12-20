@@ -41,7 +41,7 @@ func ErrorLog() gin.HandlerFunc {
 			zap.String(`request_id`, requestid.FromContext(c)),
 			zap.String(`method`, c.Request.Method),
 			zap.String(`path`, c.Request.URL.Path),
-			zap.String(`query`, c.Request.URL.RawQuery),
+			zap.String(`query`, sanitizeQuery(c.Request.URL.RawQuery)),
 			zap.Int(`status`, status),
 			zap.String(`client_ip`, c.ClientIP()),
 		}

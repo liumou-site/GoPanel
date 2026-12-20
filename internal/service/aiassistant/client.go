@@ -32,6 +32,7 @@ type upstreamRequest struct {
 	APIKey  string
 	Body    []byte
 	Timeout time.Duration
+	Safe    bool // 用户自定义地址走 SSRF 防护客户端
 }
 
 // FetchModels 拉取服务商模型清单（5 分钟缓存，key 由 provider/地址/密钥摘要组成）。
@@ -72,6 +73,7 @@ func fetchModelsRaw(rc *ResolvedConfig) ([]string, error) {
 	resp, err := doUpstream(ctx, upstreamRequest{
 		Method: http.MethodGet, URL: rc.BaseURL + `/models`,
 		APIKey: rc.APIKey, Timeout: defaultTimeout,
+		Safe: rc.Provider == aidata.ProviderCustom,
 	})
 	if err != nil {
 		return nil, fmt.Errorf(`请求模型清单失败：%v`, err)
@@ -156,6 +158,7 @@ func probeChat(rc *ResolvedConfig) error {
 	resp, err := doUpstream(ctx, upstreamRequest{
 		Method: http.MethodPost, URL: rc.BaseURL + `/chat/completions`,
 		APIKey: rc.APIKey, Body: body, Timeout: defaultTimeout,
+		Safe: rc.Provider == aidata.ProviderCustom,
 	})
 	if err != nil {
 		return fmt.Errorf(`请求对话接口失败：%v`, err)
@@ -194,6 +197,9 @@ func doUpstream(ctx context.Context, req upstreamRequest) (*http.Response, error
 	timeout := req.Timeout
 	if timeout <= 0 {
 		timeout = streamTimeout
+	}
+	if req.Safe {
+		return httpx.SafeClient(timeout).Do(httpReq)
 	}
 	return httpx.Client(timeout).Do(httpReq)
 }

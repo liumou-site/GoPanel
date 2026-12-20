@@ -13,6 +13,8 @@ package container
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -38,7 +40,7 @@ func (h *Handler) RegistryList(c *gin.Context) {
 	}
 	result, err := h.svc.ListRegistriesPage(page, size)
 	if err != nil {
-		response.ServerError(c, "查询镜像仓库失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -213,7 +215,7 @@ func (h *Handler) RegistryCheckSettingsSave(c *gin.Context) {
 	}
 	settings, err := containersvc.RegistryCheckSettingsUpdate(in)
 	if err != nil {
-		response.ServerError(c, `保存镜像仓库检测设置失败: `+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	containersvc.GlobalRegistryCheckScheduler.Wake()
@@ -221,7 +223,7 @@ func (h *Handler) RegistryCheckSettingsSave(c *gin.Context) {
 }
 
 // registryRespondError 仓库领域错误统一映射（已写响应时返回 true）。
-func registryRespondError(c *gin.Context, err error, action string) {
+func registryRespondError(c *gin.Context, err error, _ string) {
 	switch {
 	case errors.Is(err, berrors.ErrNotFound):
 		response.NotFound(c, `镜像仓库不存在`)
@@ -229,6 +231,6 @@ func registryRespondError(c *gin.Context, err error, action string) {
 		errors.Is(err, containersvc.ErrRegistryNameExists):
 		response.BadRequest(c, err.Error())
 	default:
-		response.ServerError(c, action+`镜像仓库失败: `+err.Error())
+		httperr.Internal(c, err)
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"mime/multipart"
 	"os"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -53,7 +55,7 @@ func (h *Handler) uploadOfflineBundle(c *gin.Context, pkgHdr *multipart.FileHead
 	// 大文件先流式落暂存目录（不占内存），再交给服务层解包与校验
 	tmpPath, err := h.stageOfflineArchive(pkgHdr)
 	if err != nil {
-		response.ServerError(c, "保存离线安装组合包失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	defer func() { _ = os.Remove(tmpPath) }()
@@ -66,12 +68,12 @@ func (h *Handler) uploadOfflineBundle(c *gin.Context, pkgHdr *multipart.FileHead
 }
 
 // respondOfflineError 离线上传的统一错误响应：参数类错误转 400，其余 500
-func respondOfflineError(c *gin.Context, err error, fallback string) {
+func respondOfflineError(c *gin.Context, err error, _ string) {
 	if errors.Is(err, berrors.ErrInvalidInput) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	response.ServerError(c, fallback+": "+err.Error())
+	httperr.Internal(c, err)
 }
 
 // stageOfflineArchive 把上传的安装包流式写入暂存目录，返回临时文件绝对路径。
@@ -146,7 +148,7 @@ func (h *Handler) StoreOfflineAppDelete(c *gin.Context) {
 			response.BadRequest(c, err.Error())
 			return
 		}
-		response.ServerError(c, "删除离线应用失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)

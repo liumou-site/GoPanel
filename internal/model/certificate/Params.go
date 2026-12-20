@@ -1,6 +1,8 @@
 // Params.go SSL 证书域的内部传参（函数之间调用使用）。
 package certificate
 
+import "cnb.cool/liumou178/GoPanel/internal/model/pagination"
+
 // QueryRequest 证书列表查询参数
 type QueryRequest struct {
 	ID      *uint   `json:"id" form:"id"`           // ID
@@ -17,7 +19,5 @@ func (q *QueryRequest) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	if q.Size <= 0 {
-		q.Size = 20
-	}
+	q.Size = pagination.ClampSize(q.Size, 20)
 }

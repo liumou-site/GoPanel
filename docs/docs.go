@@ -7534,7 +7534,7 @@ const docTemplate = `{
         },
         "/manager/apikey": {
             "get": {
-                "description": "返回总开关、全部 Key（含密钥明文，仅 API Key 管理页使用）、业务权限目录与当前请求来源 IP",
+                "description": "返回总开关、全部 Key（仅返回脱敏密钥，不返回明文）、业务权限目录与当前请求来源 IP",
                 "produces": [
                     "application/json"
                 ],
@@ -7663,6 +7663,35 @@ const docTemplate = `{
                     "settings"
                 ],
                 "summary": "删除 API Key",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Key ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/apikey/{id}/rotate": {
+            "post": {
+                "description": "生成新的 gpk_ 密钥并立即失效旧密钥；新密钥仅在本次响应返回一次",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "轮换 API Key",
                 "parameters": [
                     {
                         "type": "string",
@@ -21294,7 +21323,7 @@ const docTemplate = `{
         },
         "/user/password": {
             "post": {
-                "description": "校验原密码后更新为新密码；old_pass / new_pass 均为 SM2 加密密文（hex），与登录加密契约一致。新密码最短 6 位且不得与原密码相同",
+                "description": "校验原密码后更新为新密码；old_pass / new_pass 均为 SM2 加密密文（hex），与登录加密契约一致。新密码至少 8 位、包含字母/数字/符号中至少两类且不得与原密码相同",
                 "consumes": [
                     "application/json"
                 ],
@@ -28083,6 +28112,10 @@ const docTemplate = `{
                 "enabled": {
                     "description": "是否启用（更新时可改；创建恒为 true）",
                     "type": "boolean"
+                },
+                "expires_at": {
+                    "description": "过期时间（Unix 秒，nil 不修改，0 永不过期）",
+                    "type": "integer"
                 },
                 "name": {
                     "description": "展示名",

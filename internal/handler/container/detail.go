@@ -4,6 +4,8 @@ package container
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liuyi178/library/response"
@@ -27,7 +29,7 @@ func (h *Handler) ContainerDetail(c *gin.Context) {
 	detail, err := h.svc.ContainerDetail(ref)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "读取容器详情失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", detail)
@@ -52,7 +54,7 @@ func (h *Handler) ImageDetail(c *gin.Context) {
 	detail, err := h.svc.ImageDetailAt(c.Query(`endpoint`), ref)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "读取镜像详情失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", detail)
@@ -77,7 +79,7 @@ func (h *Handler) NetworkDetail(c *gin.Context) {
 	detail, err := h.svc.NetworkDetailAt(c.Query(`endpoint`), ref)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "读取网络详情失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", detail)
@@ -102,7 +104,7 @@ func (h *Handler) VolumeDetail(c *gin.Context) {
 	detail, err := h.svc.VolumeDetailAt(c.Query(`endpoint`), ref)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "读取卷详情失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", detail)

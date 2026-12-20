@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	"cnb.cool/liuyi178/library/response"
 
@@ -45,7 +47,7 @@ func (h *Handler) ContainerEgress(c *gin.Context) {
 			response.BadRequest(c, err.Error())
 			return
 		}
-		response.ServerError(c, "设置容器出站隔离失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", status)

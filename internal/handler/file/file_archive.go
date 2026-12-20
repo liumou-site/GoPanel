@@ -2,6 +2,7 @@
 package file
 
 import (
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"github.com/gin-gonic/gin"
 
 	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
@@ -26,7 +27,7 @@ func (h *Handler) Compress(c *gin.Context) {
 	}
 	result, err := h.svc.Compress(filedata.CompressParams(req))
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -50,7 +51,7 @@ func (h *Handler) Extract(c *gin.Context) {
 	}
 	result, err := h.svc.Extract(req.Path, req.Target)
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)

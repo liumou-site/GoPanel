@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -134,7 +136,7 @@ func (h *Handler) InstalledLogs(c *gin.Context) {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "安装记录不存在")
 		default:
-			response.ErrorResponse(c, 500, err.Error())
+			httperr.Internal(c, err)
 		}
 		return
 	}
@@ -166,7 +168,7 @@ func (h *Handler) InstalledPower(c *gin.Context) {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "安装记录不存在")
 		default:
-			response.ErrorResponse(c, 500, err.Error())
+			httperr.Internal(c, err)
 		}
 		return
 	}
@@ -221,7 +223,7 @@ func (h *Handler) InstalledUninstall(c *gin.Context) {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "安装记录不存在")
 		default:
-			response.ErrorResponse(c, 500, err.Error())
+			httperr.Internal(c, err)
 		}
 		return
 	}

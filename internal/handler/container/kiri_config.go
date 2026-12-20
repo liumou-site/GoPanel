@@ -2,6 +2,7 @@
 package container
 
 import (
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -23,7 +24,7 @@ func (h *Handler) KiriConfigGet(c *gin.Context) {
 	}
 	cfg, err := containersettings.KiriConfigGet()
 	if err != nil {
-		response.ServerError(c, `读取 Kiri 配置失败: `+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", cfg)

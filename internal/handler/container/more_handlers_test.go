@@ -76,11 +76,11 @@ func TestDetailHandlersEngineError(t *testing.T) {
 			continue
 		}
 		body := w.Body.String()
-		if !strings.Contains(body, tc.prefix) {
-			t.Errorf("GET %s 错误前缀应为 %q，实际 %s", tc.path, tc.prefix, body)
+		if !strings.Contains(body, `服务内部错误，请稍后重试`) {
+			t.Errorf("GET %s 应返回统一内部错误文案，实际 %s", tc.path, body)
 		}
-		if !strings.Contains(body, `nonexistent`) {
-			t.Errorf("GET %s 应透出底层错误原因，实际 %s", tc.path, body)
+		if strings.Contains(body, `nonexistent`) {
+			t.Errorf("GET %s 不应向客户端泄露底层错误细节，实际 %s", tc.path, body)
 		}
 	}
 }
@@ -151,11 +151,11 @@ func TestWriteHandlersEngineError(t *testing.T) {
 			continue
 		}
 		body := w.Body.String()
-		if !strings.Contains(body, tc.prefix) {
-			t.Errorf("%s %s 错误前缀应为 %q，实际 %s", tc.method, tc.path, tc.prefix, body)
+		if !strings.Contains(body, `服务内部错误，请稍后重试`) {
+			t.Errorf("%s %s 应返回统一内部错误文案，实际 %s", tc.method, tc.path, body)
 		}
-		if !strings.Contains(body, `nonexistent`) {
-			t.Errorf("%s %s 应透出底层错误原因，实际 %s", tc.method, tc.path, body)
+		if strings.Contains(body, `nonexistent`) {
+			t.Errorf("%s %s 不应向客户端泄露底层错误细节，实际 %s", tc.method, tc.path, body)
 		}
 	}
 	// build_cache_prune 已转为后台任务：引擎不可达不再让 HTTP 请求报错，
@@ -172,7 +172,7 @@ func TestWriteHandlersEngineError(t *testing.T) {
 	}
 }
 
-// TestContainerActionInvalidAction 非法动作在服务层被拒（500 且带原因）。
+// TestContainerActionInvalidAction 非法动作在服务层被拒：状态码 500，对外统一内部错误文案。
 func TestContainerActionInvalidAction(t *testing.T) {
 	t.Setenv(`DOCKER_HOST`, `unix:///nonexistent/gopanel-test/docker.sock`)
 	r := newTestRouter()
@@ -181,8 +181,8 @@ func TestContainerActionInvalidAction(t *testing.T) {
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("非法 action 应返回 500，实际 %d（%s）", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), `不支持的操作`) {
-		t.Errorf("应说明不支持的操作，实际 %s", w.Body.String())
+	if !strings.Contains(w.Body.String(), `服务内部错误，请稍后重试`) {
+		t.Errorf("应返回统一内部错误文案，实际 %s", w.Body.String())
 	}
 }
 

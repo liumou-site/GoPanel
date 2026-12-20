@@ -32,9 +32,9 @@ const (
 // apiDenyPrefixes 整段禁用的路径前缀：鉴权、安装、AI 自身（防递归）、
 // 文件管理（可读任意文件内容）、数据库管理（含连接串）、终端/桌面/堡垒机、备份。
 var apiDenyPrefixes = []string{
-	`/api/auth`, `/api/setup`, `/api/ai`, `/api/mcp`, `/api/agent`,
-	`/api/manager/file`, `/api/manager/settings`, `/api/manager/database`,
-	`/api/ssh`, `/api/desktop`, `/api/bastion`, `/api/backup`,
+	`/api/auth`, `/api/setup`, `/api/ai`, `/api/mcp`, `/api/agent`, `/api/user`,
+	`/api/manager/apikey`, `/api/manager/file`, `/api/manager/settings`, `/api/manager/database`,
+	`/api/ssh`, `/api/desktop`, `/api/bastion`, `/api/backup`, `/api/rbac`, `/api/nodeagent`,
 }
 
 // apiDenySegments 路径中出现即拒绝的段：导出/下载/私钥等敏感资源出口。

@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
@@ -175,7 +177,7 @@ func (h *Handler) LxcImages(c *gin.Context) {
 		items, err = lxcapi.ListImages()
 	}
 	if err != nil {
-		response.ServerError(c, `读取 LXC 镜像失败: `+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", items)
@@ -249,14 +251,14 @@ func (h *Handler) LxcImageImport(c *gin.Context) {
 	defer func() { _ = src.Close() }()
 	tmp, err := os.CreateTemp(``, `gopanel-lxc-image-*`)
 	if err != nil {
-		response.ServerError(c, `创建临时文件失败: `+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	tmpPath := tmp.Name()
 	defer func() { _ = os.Remove(tmpPath) }()
 	if _, err = io.Copy(tmp, src); err != nil {
 		_ = tmp.Close()
-		response.ServerError(c, `保存上传文件失败: `+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	_ = tmp.Close()
@@ -290,7 +292,7 @@ func (h *Handler) LxcImageRemove(c *gin.Context) {
 		return
 	}
 	if err := lxcapi.RemoveImage(req.ID); err != nil {
-		response.ServerError(c, `删除 LXC 镜像失败: `+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", containermodel.LXCImageIDResponse{ID: req.ID})

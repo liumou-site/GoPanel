@@ -2,6 +2,7 @@
 package settings
 
 import (
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"github.com/gin-gonic/gin"
 
 	githubsitedata "cnb.cool/liumou178/GoPanel/internal/model/githubsite"
@@ -20,7 +21,7 @@ import (
 func (h *Handler) GithubSiteList(c *gin.Context) {
 	rows, err := storesvc.GithubSiteList(c.Request.Context())
 	if err != nil {
-		response.ServerError(c, `读取加速站点失败: `+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -125,7 +126,7 @@ func (h *Handler) GithubSiteCheck(c *gin.Context) {
 func (h *Handler) GithubSiteCheckAll(c *gin.Context) {
 	rows, err := storesvc.GithubSiteProbeAll(c.Request.Context())
 	if err != nil {
-		response.ServerError(c, `加速站点检测失败: `+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)

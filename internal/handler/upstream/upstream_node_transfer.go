@@ -8,6 +8,8 @@ package upstream
 import (
 	"strconv"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
@@ -63,7 +65,7 @@ func (h *Handler) NodeImport(c *gin.Context) {
 	}
 	f, err := fh.Open()
 	if err != nil {
-		response.ServerError(c, "读取上传文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	defer func() { _ = f.Close() }()

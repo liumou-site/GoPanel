@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	backupsvc "cnb.cool/liumou178/GoPanel/internal/service/backup"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -71,6 +73,6 @@ func fail(c *gin.Context, action string, err error) {
 	case err == berrors.ErrInvalidInput:
 		response.BadRequest(c, action+`：入参不合法`)
 	default:
-		response.ServerError(c, action+`失败：`+err.Error())
+		httperr.Internal(c, err)
 	}
 }

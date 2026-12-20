@@ -119,7 +119,7 @@ func probeHTTP(up *upstreamdata.Upstream, node *upstreamdata.Node, dial string, 
 	client := &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // #nosec G402 -- 后端多为自签名证书，探活不是安全边界
+			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 		},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)

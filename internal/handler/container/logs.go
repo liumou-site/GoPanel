@@ -9,6 +9,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
@@ -56,7 +58,7 @@ func logQueryFromQuery(c *gin.Context, logType, target string) containerdata.Log
 func (h *Handler) LogsTicket(c *gin.Context) {
 	ticket, expires, err := containersvc.IssueLogStreamTicket()
 	if err != nil {
-		response.ServerError(c, "签发日志流票据失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", LogStreamTicket{Ticket: ticket, ExpiresAt: expires})

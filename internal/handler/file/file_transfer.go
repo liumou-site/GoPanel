@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 
 	"github.com/gin-gonic/gin"
@@ -46,7 +48,7 @@ func (h *Handler) Upload(c *gin.Context) {
 	}
 	reader, err := header.Open()
 	if err != nil {
-		response.ServerError(c, "读取上传内容失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	defer func() { _ = reader.Close() }()
@@ -73,7 +75,7 @@ func (h *Handler) Upload(c *gin.Context) {
 			}
 			return
 		}
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", filedata.FileSavedResponse{Path: rel, Name: name})

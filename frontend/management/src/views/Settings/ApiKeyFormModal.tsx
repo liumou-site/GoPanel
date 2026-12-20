@@ -1,5 +1,13 @@
 /** API Key 新建/编辑弹窗表单（自 ApiKeyTab 拆分；表单实例由页面传入，弹窗不自建 form） */
-import { Form, Input, Modal, Select, Switch, Typography } from "antd";
+import {
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Switch,
+  Typography,
+} from "antd";
 import type { FormInstance } from "antd";
 import type {
   ApiKeyItem,
@@ -15,6 +23,7 @@ export interface ApiKeyFormValues {
   whitelist: string[];
   permissions: ApiKeyPermission[];
   enabled?: boolean;
+  expiresDays?: number;
 }
 
 interface Props {
@@ -110,6 +119,13 @@ export default function ApiKeyFormModal({
             }
             open={false}
           />
+        </Form.Item>
+        <Form.Item
+          name="expiresDays"
+          label="有效期（天，0 表示永不过期）"
+          tooltip="到期后该 Key 自动失效；编辑时按保存后剩余天数重新计算"
+        >
+          <InputNumber min={0} max={3650} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item name="remark" label="备注">
           <Input.TextArea rows={2} placeholder="可选" />

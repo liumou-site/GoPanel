@@ -2,6 +2,7 @@
 package container
 
 import (
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liuyi178/library/response"
@@ -20,7 +21,7 @@ import (
 func (h *Handler) EngineCapabilities(c *gin.Context) {
 	caps, err := h.svc.EngineCapabilities(c.Query("engine"), c.Query("endpoint"))
 	if err != nil {
-		response.ServerError(c, "读取引擎能力失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", caps)

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
@@ -133,7 +135,7 @@ func (h *Handler) Release(c *gin.Context) {
 	case isPermissionError(err):
 		response.ErrorResponse(c, http.StatusForbidden, firewallHint(err))
 	default:
-		response.ServerError(c, "防火墙操作失败："+err.Error())
+		httperr.Internal(c, err)
 	}
 }
 

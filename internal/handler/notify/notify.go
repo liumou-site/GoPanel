@@ -9,6 +9,8 @@ import (
 	"errors"
 	"strconv"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 
@@ -60,7 +62,7 @@ func (h *Handler) List(c *gin.Context) {
 	query.Size, _ = strconv.Atoi(c.Query(`size`))
 	res, err := h.svc.Page(query)
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", res)
@@ -93,7 +95,7 @@ func (h *Handler) MarkRead(c *gin.Context) {
 	_ = c.ShouldBindJSON(&req)
 	res, err := h.svc.MarkRead(req.ID)
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", res)
@@ -123,7 +125,7 @@ func (h *Handler) Delete(c *gin.Context) {
 			response.NotFound(c, `消息不存在`)
 			return
 		}
-		response.ServerError(c, derr.Error())
+		httperr.Internal(c, derr)
 		return
 	}
 	response.Success(c, "操作成功", res)

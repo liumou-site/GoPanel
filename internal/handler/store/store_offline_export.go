@@ -4,6 +4,8 @@ package store
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	"github.com/gin-gonic/gin"
@@ -71,13 +73,13 @@ func (h *Handler) InstalledExportPackage(c *gin.Context) {
 }
 
 // exportErrorResponse 导出接口的统一错误响应：404（记录不存在）/ 400（不可导出）/ 500
-func exportErrorResponse(c *gin.Context, err error, fallback string) {
+func exportErrorResponse(c *gin.Context, err error, _ string) {
 	switch {
 	case errors.Is(err, berrors.ErrNotFound):
 		response.NotFound(c, "安装记录不存在")
 	case errors.Is(err, berrors.ErrInvalidInput):
 		response.BadRequest(c, err.Error())
 	default:
-		response.ServerError(c, fallback+": "+err.Error())
+		httperr.Internal(c, err)
 	}
 }

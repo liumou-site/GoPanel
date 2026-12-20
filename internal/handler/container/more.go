@@ -4,6 +4,8 @@ package container
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
@@ -23,7 +25,7 @@ import (
 func (h *Handler) Composes(c *gin.Context) {
 	rows, err := h.svc.ListComposeProjectsFiltered(c.Query(`engine`))
 	if err != nil {
-		response.ServerError(c, "查询编排项目失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -47,7 +49,7 @@ func (h *Handler) ComposeAction(c *gin.Context) {
 		return
 	}
 	if err := h.svc.ComposeActionAt(name, action, c.Query(`endpoint`)); err != nil {
-		response.ServerError(c, "编排操作失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -71,7 +73,7 @@ func (h *Handler) ComposeContainers(c *gin.Context) {
 	}
 	rows, err := h.svc.GetComposeContainersAt(name, c.Query(`endpoint`))
 	if err != nil {
-		response.ServerError(c, "查询编排容器失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -95,7 +97,7 @@ func (h *Handler) ComposeFile(c *gin.Context) {
 	}
 	view, err := h.svc.GetComposeFileAt(name, c.Query(`endpoint`))
 	if err != nil {
-		response.ServerError(c, "读取编排文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -115,7 +117,7 @@ func (h *Handler) DaemonConfigGet(c *gin.Context) {
 	}
 	cfg, err := h.svc.GetDaemonConfig()
 	if err != nil {
-		response.ServerError(c, "读取 Docker 配置失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", cfg)
@@ -166,7 +168,7 @@ func (h *Handler) DaemonConfigUpdate(c *gin.Context) {
 		if codedError(c, err) {
 			return
 		}
-		response.ServerError(c, "更新 Docker 配置失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)

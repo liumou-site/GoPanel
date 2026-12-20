@@ -260,7 +260,8 @@ func proxyError(c *gin.Context, err error, fallback string) {
 			response.ErrorResponse(c, 409, coded.Error())
 			return
 		case berrors.CodeSiteApplyFailed:
-			response.ErrorResponse(c, 500, coded.Error())
+			_ = c.Error(coded)
+			response.ServerError(c, coded.Error())
 			return
 		}
 		response.BadRequest(c, coded.Error())

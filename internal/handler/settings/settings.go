@@ -14,6 +14,7 @@
 package settings
 
 import (
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
@@ -114,7 +115,7 @@ func (h *Handler) DnsSaveAndApply(c *gin.Context) {
 func (h *Handler) DnsRevert(c *gin.Context) {
 	state, err := settingssvc.DnsRevert()
 	if err != nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", state)

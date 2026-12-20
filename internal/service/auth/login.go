@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/auth"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
@@ -31,6 +32,8 @@ func NewLogin(users *user.Repo) *LoginService {
 func (s *LoginService) Login(username, password string) (*ngingdata.User, error) {
 	u, err := s.users.GetByUsername(username)
 	if err != nil {
+		// 消耗与真实 bcrypt 校验相同的时间，避免通过响应耗时枚举用户名。
+		auth.DummyCheckPassword(password)
 		return nil, ErrUserNotFound
 	}
 	if strings.EqualFold(u.Disabled, `Y`) {

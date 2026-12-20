@@ -109,6 +109,12 @@ func appendTarEntry(tw *tar.Writer, p string, d os.DirEntry, rel string) error {
 	return err
 }
 
+// 解包防护上限：总量与条目数双限制，防止 gzip/tar 炸弹写满磁盘或耗尽 inode。
+const (
+	maxBackupExtractBytes   = int64(8) << 30
+	maxBackupExtractEntries = 200000
+)
+
 // untarGz 解包 tar.gz 到 dstDir。
 // 路径安全交给 pathguard：条目名走 EntryPath（绝对路径 / .. / 反斜杠逃逸一律拒绝），
 // 符号链接条目走 LinkWithin（Linkname 必须相对且落在 dstDir 内），
@@ -125,10 +131,24 @@ func untarGz(srcFile, dstDir string) error {
 	}
 	defer func() { _ = gz.Close() }() // #nosec G307 -- 解压流关闭失败不阻断结果
 	tr := tar.NewReader(gz)
+	var totalBytes int64
+	entries := 0
 	for {
 		hdr, next := tr.Next()
 		if next != nil {
 			break
+		}
+		entries++
+		if entries > maxBackupExtractEntries {
+			return fmt.Errorf(`%w: 备份包条目过多（上限 %d 个）`, ErrManifestInvalid, maxBackupExtractEntries)
+		}
+		if hdr.Size < 0 {
+			return fmt.Errorf(`%w: 条目 %s 大小非法`, ErrManifestInvalid, hdr.Name)
+		}
+		if hdr.Typeflag == tar.TypeReg {
+			if hdr.Size > maxBackupExtractBytes-totalBytes {
+				return fmt.Errorf(`%w: 解压内容超过上限（%d GB）`, ErrManifestInvalid, maxBackupExtractBytes>>30)
+			}
 		}
 		target, err := pathguard.EntryPath(dstDir, hdr.Name)
 		if err != nil {
@@ -144,6 +164,9 @@ func untarGz(srcFile, dstDir string) error {
 		}
 		if err = extractEntry(hdr, tr, target); err != nil {
 			return err
+		}
+		if hdr.Typeflag == tar.TypeReg {
+			totalBytes += hdr.Size
 		}
 	}
 	return nil
@@ -176,7 +199,7 @@ func extractEntry(hdr *tar.Header, r io.Reader, target string) error {
 		if err != nil {
 			return err
 		}
-		if _, err = io.Copy(out, r); err != nil {
+		if _, err = io.Copy(out, io.LimitReader(r, hdr.Size+1)); err != nil {
 			_ = out.Close()
 			return err
 		}

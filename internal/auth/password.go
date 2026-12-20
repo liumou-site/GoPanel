@@ -7,6 +7,7 @@ package auth
 
 import (
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -31,4 +32,22 @@ func CheckPassword(raw, hashed string) bool {
 		return false
 	}
 	return bcrypt.CompareHashAndPassword([]byte(hashed), []byte(raw)) == nil
+}
+
+var (
+	dummyHashOnce sync.Once
+	dummyHash     string
+)
+
+// DummyCheckPassword 消耗与真实密码校验相同的 bcrypt 时间，避免通过响应耗时枚举用户名。
+func DummyCheckPassword(raw string) {
+	dummyHashOnce.Do(func() {
+		hash, err := bcrypt.GenerateFromPassword([]byte(`gopanel-dummy-password-placeholder`), bcryptCost)
+		if err == nil {
+			dummyHash = string(hash)
+		}
+	})
+	if strings.Compare(dummyHash, ``) != 0 {
+		_ = bcrypt.CompareHashAndPassword([]byte(dummyHash), []byte(raw))
+	}
 }

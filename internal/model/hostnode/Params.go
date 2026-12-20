@@ -1,6 +1,8 @@
 // Params.go 主机节点域的查询参数与回写参数。
 package hostnode
 
+import "cnb.cool/liumou178/GoPanel/internal/model/pagination"
+
 // QueryRequest 节点查询参数
 type QueryRequest struct {
 	Uuid   *string `json:"uuid" form:"uuid"`     // UUID
@@ -17,9 +19,7 @@ func (q *QueryRequest) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	if q.Size <= 0 {
-		q.Size = 20
-	}
+	q.Size = pagination.ClampSize(q.Size, 20)
 }
 
 // AgentRequest 一次节点 agent 调用的参数（service.hostnode.doAgent 使用）。

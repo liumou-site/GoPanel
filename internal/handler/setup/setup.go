@@ -14,11 +14,13 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
@@ -79,8 +81,8 @@ func New(svc *setupsvc.Service) *Handler {
 //
 // g 由调用方以 /api 为前缀传入（见 server.New），故内部路径不再重复 /api。
 func (h *Handler) Register(g *gin.RouterGroup) {
-	g.GET(`/setup/state`, h.State)
-	g.POST(`/setup/admin`, h.Admin)
+	g.GET(`/setup/state`, middleware.RateLimit(60, time.Minute), h.State)
+	g.POST(`/setup/admin`, middleware.RateLimit(10, time.Minute), h.Admin)
 }
 
 // State 查询安装状态。

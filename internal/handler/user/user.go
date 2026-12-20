@@ -59,10 +59,10 @@ func (h *Handler) Info(c *gin.Context) {
 
 // ChangePassword 修改当前登录用户密码。
 // 流程：SM2 解密原/新密码 → 校验原密码 → 换盐落库新密码。
-// 修改成功后建议前端退出重新登录（本接口不做会话吊销，避免误伤当前会话）。
+// 修改成功后递增用户认证版本，吊销该用户全部旧会话与令牌，需要重新登录。
 //
 // @Summary 修改当前用户密码
-// @Description 校验原密码后更新为新密码；old_pass / new_pass 均为 SM2 加密密文（hex），与登录加密契约一致。新密码最短 6 位且不得与原密码相同
+// @Description 校验原密码后更新为新密码；old_pass / new_pass 均为 SM2 加密密文（hex），与登录加密契约一致。新密码至少 8 位、包含字母/数字/符号中至少两类且不得与原密码相同
 // @Tags user
 // @Accept json
 // @Produce json
@@ -104,7 +104,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 	case errors.Is(err, usersvc.ErrInvalidPassword):
 		response.BadRequest(c, `原密码错误`)
 	case errors.Is(err, usersvc.ErrPasswordTooShort):
-		response.BadRequest(c, `新密码长度不能少于 6 位`)
+		response.BadRequest(c, `新密码至少 8 位，且需包含字母、数字、符号中的至少两类`)
 	case errors.Is(err, usersvc.ErrPasswordSame):
 		response.BadRequest(c, `新密码不能与原密码相同`)
 	default:

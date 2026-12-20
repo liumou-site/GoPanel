@@ -4,6 +4,8 @@ package container
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	"github.com/gin-gonic/gin"
@@ -53,7 +55,7 @@ func (h *Handler) ImageUpdate(c *gin.Context) {
 	}
 	taskID, err := h.svc.PullImageUpdateTaskAt(c.Query("endpoint"), id)
 	if err != nil {
-		response.ServerError(c, "创建镜像更新任务失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})

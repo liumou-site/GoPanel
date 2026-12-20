@@ -4,6 +4,8 @@ package container
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 
@@ -34,7 +36,7 @@ func (h *Handler) ContainerUpdate(c *gin.Context) {
 			response.BadRequest(c, err.Error())
 			return
 		}
-		response.ServerError(c, "更新容器规格失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)

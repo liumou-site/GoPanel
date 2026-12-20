@@ -39,6 +39,14 @@ export function updateApiKey(id: string, data: ApiKeySaveParams) {
   });
 }
 
+/** 轮换 API Key（新密钥仅响应返回一次） */
+export function rotateApiKey(id: string) {
+  return request<ApiKeyState["keys"][number]>({
+    url: `/manager/apikey/${id}/rotate`,
+    method: "POST",
+  });
+}
+
 /** 删除 API Key */
 export function deleteApiKey(id: string) {
   return request<void>({

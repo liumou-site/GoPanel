@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
@@ -42,6 +44,6 @@ func (h *Handler) PanelStream(c *gin.Context) {
 			response.ErrorResponse(c, http.StatusForbidden, err.Error())
 			return
 		}
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 	}
 }

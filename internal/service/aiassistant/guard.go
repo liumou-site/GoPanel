@@ -38,6 +38,13 @@ var dangerRules = []struct {
 	{regexp.MustCompile(`(?i)\b(userdel|groupdel|passwd)\b`), `禁止改动系统账号`},
 	{regexp.MustCompile(`(?i)\bkill\s+(-9\s+)?1\b`), `禁止向 1 号进程发送信号`},
 	{regexp.MustCompile(`(?i)\bmv\s+/etc\b|>\s*/etc/(shadow|passwd|sudoers)`), `禁止改动系统配置目录`},
+	// 元命令 / 提权 / 解释器包装：正则黑名单不能作为唯一边界，但常见绕过通道必须堵死。
+	{regexp.MustCompile(`\$\(|` + "`" + `|\$\{|\$\[(a-z|0-9)+\]`), `禁止命令替换或变量间接执行`},
+	{regexp.MustCompile(`(?i)\b(sudo|doas|su|runuser)\b`), `禁止提权执行命令`},
+	{regexp.MustCompile(`(?i)\b(busybox|env|nohup|setsid|script|expect|strace|gdb)\b`), `禁止通过包装程序间接执行命令`},
+	{regexp.MustCompile(`(?i)\bbase64\s+(-d|--decode|-D)\b`), `禁止解码后执行内容`},
+	{regexp.MustCompile(`(?i)\b(curl|wget)\b[^\n|;]*\b(-o|--output|-O)\b[^\n|;]*/(etc|usr|bin|sbin|root|home|var/spool)\b`), `禁止直接下载写入系统目录`},
+	{regexp.MustCompile(`(?i)\bchmod\s+[0-7]*[4-7][0-7]{2}\s+/`), `禁止放开根目录或系统路径权限`},
 }
 
 // GuardCommand 检查命令是否命中危险规则；返回是否拦截与原因。

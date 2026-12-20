@@ -9,6 +9,8 @@ package sysinfo
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
@@ -34,7 +36,7 @@ type MetricsTicket struct {
 func (h *Handler) MetricsTicket(c *gin.Context) {
 	ticket, expires, err := sysinfosvc.IssueMetricsTicket()
 	if err != nil {
-		response.ServerError(c, "签发实时指标票据失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", MetricsTicket{
@@ -64,7 +66,7 @@ func (h *Handler) MetricsStream(c *gin.Context) {
 			response.ErrorResponse(c, 403, err.Error())
 			return
 		}
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 	}
 }
 

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	configsyncdata "cnb.cool/liumou178/GoPanel/internal/model/configsync"
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 	"github.com/gin-gonic/gin"
@@ -96,7 +98,7 @@ func (h *Handler) ConfigFileRead(c *gin.Context) {
 		case errors.Is(err, configsync.ErrInvalidPath):
 			response.BadRequest(c, err.Error())
 		default:
-			response.ServerError(c, "读取配置文件失败: "+err.Error())
+			httperr.Internal(c, err)
 		}
 		return
 	}
@@ -107,7 +109,7 @@ func (h *Handler) ConfigFileRead(c *gin.Context) {
 	case errors.Is(err, configsync.ErrUnsupportedKind), errors.Is(err, configsync.ErrInvalidPath):
 		response.BadRequest(c, err.Error())
 	default:
-		response.ServerError(c, "读取配置文件失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }
 
@@ -152,7 +154,7 @@ func (h *Handler) ConfigFileSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	case err != nil:
-		response.ServerError(c, "保存配置文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	h.respondFileSave(c, result, nil)
@@ -165,7 +167,7 @@ func (h *Handler) respondFileSave(c *gin.Context, result *configsyncdata.ConfigF
 		response.BadRequest(c, err.Error())
 		return
 	case err != nil:
-		response.ServerError(c, "保存配置文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	if result == nil {

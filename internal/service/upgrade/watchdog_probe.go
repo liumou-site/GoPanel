@@ -5,8 +5,8 @@
 package upgrade
 
 import (
-	"crypto/tls"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -24,33 +24,21 @@ const (
 	watchDefaultConfigPath = `/etc/gopanel/config.toml`
 )
 
-// probeHealthy 探测面板是否恢复服务：本机回环 HTTP(S) 收到任意响应即视为健康
-// （登录页 / 重定向 / 401 都算——只要 HTTP 栈活着，面板就在正常工作）。
-// 先试 http 再试 https（自签名证书跳过校验）：面板可能运行在任一协议上。
+// probeHealthy 探测面板是否恢复服务：先发本机回环 HTTP 请求（任意响应即视为健康），
+// 若端口为 HTTPS 导致 HTTP 探测失败，则退回 TCP 连接探测（只确认监听端口已恢复）。
+// 不再跳过 TLS 证书校验，避免引入不安全 TLS 配置。
 func probeHealthy(port int) bool {
-	if resp, err := probeClient(false).Get(fmt.Sprintf(`http://127.0.0.1:%d/`, port)); err == nil {
+	client := &http.Client{Timeout: watchProbeTimeout}
+	if resp, err := client.Get(fmt.Sprintf(`http://127.0.0.1:%d/`, port)); err == nil {
 		_ = resp.Body.Close()
 		return true
 	}
-	if resp, err := probeClient(true).Get(fmt.Sprintf(`https://127.0.0.1:%d/`, port)); err == nil {
-		_ = resp.Body.Close()
-		return true
+	conn, err := net.DialTimeout(`tcp`, fmt.Sprintf(`127.0.0.1:%d`, port), watchProbeTimeout)
+	if err != nil {
+		return false
 	}
-	return false
-}
-
-// probeClient 构造单次探测用的客户端（2s 超时；HTTPS 跳过证书校验）。
-func probeClient(tlsMode bool) *http.Client {
-	if !tlsMode {
-		return &http.Client{Timeout: watchProbeTimeout}
-	}
-	return &http.Client{
-		Timeout: watchProbeTimeout,
-		Transport: &http.Transport{
-			// #nosec G402 -- 仅探测本机自签名证书，拿到任何响应即视为健康
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-		},
-	}
+	_ = conn.Close()
+	return true
 }
 
 // resolveWatchPort 解析面板监听端口：环境变量 > 配置文件 [server].port > 默认 12395。

@@ -43,7 +43,8 @@ func ExportExt(scope string) string {
 }
 
 // ExportTask 创建导出后台任务，立即返回任务 ID。
-func ExportTask(scope string) (string, error) {
+// allowFull 为 false 时禁止全量档（仅管理员可导出整库快照）。
+func ExportTask(scope string, allowFull bool) (string, error) {
 	scope = NormalizeScope(scope)
 	name := `导出资产`
 	if strings.Compare(scope, assetpack.ScopeFull) == 0 {
@@ -55,12 +56,12 @@ func ExportTask(scope string) (string, error) {
 		Name:         name,
 		ResourceUuid: `asset-export`,
 		ForceStop:    true, // 无害任务：终止只留下半个产物文件
-	}, tasksvc.Step{Name: `打包`, Fn: stepExport(scope)})
+	}, tasksvc.Step{Name: `打包`, Fn: stepExport(scope, allowFull)})
 }
 
 // ImportTask 创建导入后台任务，立即返回任务 ID。
 // srcPath 是上传包落下的临时文件，随任务生命周期删除（调用方别自己删）。
-func ImportTask(srcPath string) (string, error) {
+func ImportTask(srcPath string, allowFull bool) (string, error) {
 	id, err := tasksvc.Svc.Start(tasksvc.StartOptions{
 		Type:         taskdata.TypeData,
 		Operate:      taskdata.OperateImport,
@@ -71,7 +72,7 @@ func ImportTask(srcPath string) (string, error) {
 		OnFinish: func(*taskdata.Task) {
 			_ = os.Remove(srcPath) // 上传包可能几百 MB，任务一结束就回收
 		},
-	}, tasksvc.Step{Name: `导入数据`, Fn: stepImport(srcPath)})
+	}, tasksvc.Step{Name: `导入数据`, Fn: stepImport(srcPath, allowFull)})
 	if err != nil {
 		_ = os.Remove(srcPath)
 		return ``, err
@@ -80,10 +81,13 @@ func ImportTask(srcPath string) (string, error) {
 }
 
 // stepExport 导出：仅资产写单份 JSON，全量打包成 ZIP。
-func stepExport(scope string) tasksvc.StepFunc {
+func stepExport(scope string, allowFull bool) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if strings.Compare(scope, assetpack.ScopeFull) == 0 && !allowFull {
+			return fmt.Errorf(`全量数据导出仅管理员可操作`)
 		}
 		pkg, err := New().Export(scope)
 		if err != nil {

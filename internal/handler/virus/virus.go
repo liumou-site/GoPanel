@@ -4,6 +4,8 @@ package virus
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -103,7 +105,7 @@ func virusError(c *gin.Context, err error, fallback string) {
 		case berrors.CodeVirusUploadInfected, berrors.CodeVirusUploadOversize, berrors.CodeInvalidInput:
 			response.BadRequest(c, coded.Error())
 		default:
-			response.ServerError(c, coded.Error())
+			httperr.Internal(c, coded)
 		}
 		return
 	}

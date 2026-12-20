@@ -18,8 +18,9 @@ func init() {
 
 // 会话键名（导出供 middleware/handler 使用）
 const (
-	SessionUserID = "user_id"
-	SessionUser   = "user"
+	SessionUserID      = "user_id"
+	SessionUser        = "user"
+	SessionAuthVersion = "auth_version"
 )
 
 // SessionManager 封装 scs 会话管理器。
@@ -44,10 +45,21 @@ func NewSessionManager(secure bool) *SessionManager {
 	return &SessionManager{m}
 }
 
-// SetUser 写入登录用户（userId + 用户对象 JSON）。
-func (m *SessionManager) SetUser(r *http.Request, userID string, user any) {
+// SetUser 写入登录用户（userId + 认证版本 + 用户对象）。
+func (m *SessionManager) SetUser(r *http.Request, userID string, authVersion uint, user any) {
 	m.Put(r.Context(), SessionUserID, userID)
+	m.Put(r.Context(), SessionAuthVersion, authVersion)
 	m.Put(r.Context(), SessionUser, user)
+}
+
+// GetAuthVersion 读取当前会话绑定用户的认证版本。
+func (m *SessionManager) GetAuthVersion(r *http.Request) uint {
+	v := m.GetInt64(r.Context(), SessionAuthVersion)
+	if v <= 0 {
+		return 0
+	}
+	// #nosec G115 -- 认证版本由 nging_user.auth_version 递增写入，非负且不会超过 uint 范围
+	return uint(v)
 }
 
 // GetUserID 读取当前登录用户 ID，未登录返回空串。

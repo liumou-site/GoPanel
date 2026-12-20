@@ -23,6 +23,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
 	rbacsvc "cnb.cool/liumou178/GoPanel/internal/service/rbac"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
@@ -115,10 +116,12 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	middleware.SetupResponseLogFields()
 	e.Use(middleware.ErrorLog())
 	e.Use(middleware.CORS())
+	e.Use(middleware.MaintenanceGuard())
 	// 访问 URL 白名单：开启后仅白名单 Host 与回环地址可访问（其余来源 403）。
 	// 置于全局链：静态资源、登录页、业务接口一体拦截；/healthz 豁免。
 	e.Use(middleware.HostAllowlist())
 
+	auth.SetUserStateVerifier(user.New().AuthState)
 	s := &Server{
 		Engine:   e,
 		Sessions: auth.NewSessionManager(cfg.Server.CookieSecure),

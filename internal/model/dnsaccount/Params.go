@@ -1,7 +1,10 @@
 // Params.go 云平台 DNS 账号域的内部传参（函数之间调用使用）。
 package dnsaccount
 
-import "cnb.cool/liumou178/GoPanel/internal/model/enum"
+import (
+	"cnb.cool/liumou178/GoPanel/internal/model/enum"
+	"cnb.cool/liumou178/GoPanel/internal/model/pagination"
+)
 
 // QueryRequest 账号列表查询参数
 type QueryRequest struct {
@@ -31,7 +34,5 @@ func (q *QueryRequest) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	if q.Size <= 0 {
-		q.Size = 20
-	}
+	q.Size = pagination.ClampSize(q.Size, 20)
 }

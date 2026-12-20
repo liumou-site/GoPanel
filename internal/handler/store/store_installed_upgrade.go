@@ -7,6 +7,8 @@ package store
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -42,7 +44,7 @@ func (h *Handler) InstalledUpgrade(c *gin.Context) {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "安装记录不存在")
 		default:
-			response.ErrorResponse(c, 500, err.Error())
+			httperr.Internal(c, err)
 		}
 		return
 	}
@@ -74,7 +76,7 @@ func (h *Handler) InstalledUpgradePreview(c *gin.Context) {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "安装记录不存在")
 		default:
-			response.ErrorResponse(c, 500, err.Error())
+			httperr.Internal(c, err)
 		}
 		return
 	}

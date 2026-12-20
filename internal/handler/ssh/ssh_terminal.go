@@ -19,6 +19,8 @@ import (
 	"net/http"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
@@ -83,7 +85,7 @@ func (h *Handler) TerminalTicket(c *gin.Context) {
 			response.BadRequest(c, err.Error())
 			return
 		}
-		response.ServerError(c, "签发终端票据失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", HostTerminalTicket{Ticket: ticket, ExpiresAt: expires})

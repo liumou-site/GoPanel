@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	rbacdata "cnb.cool/liumou178/GoPanel/internal/model/rbac"
@@ -17,11 +18,19 @@ import (
 
 // Service RBAC 服务。
 type Service struct {
-	repo     *rbacrepo.Repo // 角色/策略仓储
-	enforcer *auth.Enforcer // Casbin 执行器（策略常驻内存）
-	mu       sync.RWMutex   // 保护 enforcer 的策略重载
-	ready    bool           // 策略是否成功装载；false 时一律拒绝
+	repo       *rbacrepo.Repo             // 角色/策略仓储
+	enforcer   *auth.Enforcer             // Casbin 执行器（策略常驻内存）
+	mu         sync.RWMutex               // 保护 enforcer 的策略重载
+	ready      bool                       // 策略是否成功装载；false 时一律拒绝
+	rolesCache map[string]*roleCacheEntry // 用户名 → 角色集合缓存
 }
+
+type roleCacheEntry struct {
+	roles []string
+	at    time.Time
+}
+
+const roleCacheTTL = 5 * time.Minute
 
 // New 创建 RBAC 服务并完成内置角色初始化与策略装载。
 //
@@ -36,7 +45,7 @@ func New() (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{repo: r, enforcer: e}
+	s := &Service{repo: r, enforcer: e, rolesCache: map[string]*roleCacheEntry{}}
 	if err := s.Reload(); err != nil {
 		return nil, err
 	}
@@ -77,6 +86,7 @@ func (s *Service) Reload() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.rolesCache = map[string]*roleCacheEntry{}
 	s.enforcer.ClearPolicy()
 	for _, p := range policies {
 		if _, err = s.enforcer.AddPolicy(p.RoleName, p.Resource, p.Action); err != nil {
@@ -92,23 +102,48 @@ func (s *Service) Reload() error {
 	return nil
 }
 
-// Authorize 判断用户对资源域/动作是否放行。
-//
-// 用户可绑定多个角色，任一角色命中即放行；角色继承由 Casbin g 关系处理。
-// 未绑定角色、策略未装载、查询失败一律拒绝（fail-closed）。
-func (s *Service) Authorize(username, resource, action string) bool {
+// cachedRoles 返回用户的角色集合（带短 TTL 缓存）；失败返回空。
+func (s *Service) cachedRoles(username string) ([]string, error) {
+	now := time.Now()
+	s.mu.RLock()
+	entry, ok := s.rolesCache[username]
+	ready := s.ready
+	s.mu.RUnlock()
+	if !ready {
+		return nil, fmt.Errorf(`RBAC 策略未就绪`)
+	}
+	if ok && now.Sub(entry.at) < roleCacheTTL {
+		return append([]string(nil), entry.roles...), nil
+	}
+	roles, err := s.repo.RoleNamesForUser(username)
+	if err != nil {
+		return nil, err
+	}
+	if roles == nil {
+		roles = []string{}
+	}
+	s.mu.Lock()
+	if s.ready {
+		s.rolesCache[username] = &roleCacheEntry{roles: append([]string(nil), roles...), at: now}
+	}
+	s.mu.Unlock()
+	return roles, nil
+}
+
+// AuthorizeInfo 一次完成授权判定并返回用户角色，供中间件避免重复查库。
+func (s *Service) AuthorizeInfo(username, resource, action string) (bool, []string) {
 	if s == nil || strings.Compare(strings.TrimSpace(username), ``) == 0 || strings.Compare(resource, ``) == 0 {
-		return false
+		return false, []string{}
 	}
 	action = NormalizeAction(action)
-	roles, err := s.repo.RoleNamesForUser(username)
+	roles, err := s.cachedRoles(username)
 	if err != nil || len(roles) == 0 {
-		return false
+		return false, []string{}
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if !s.ready || s.enforcer == nil {
-		return false
+		return false, roles
 	}
 	for _, role := range roles {
 		ok, eerr := s.enforcer.Can(role, resource, action)
@@ -116,22 +151,24 @@ func (s *Service) Authorize(username, resource, action string) bool {
 			continue
 		}
 		if ok {
-			return true
+			return true, roles
 		}
 	}
-	return false
+	return false, roles
+}
+
+// Authorize 判断用户对资源域/动作是否放行。
+func (s *Service) Authorize(username, resource, action string) bool {
+	ok, _ := s.AuthorizeInfo(username, resource, action)
+	return ok
 }
 
 // RolesForUser 返回用户角色名，用于 /user/info、审计与上下文展示。
-//
-// 注意：当前登录链路写入 CtxUserID 的值是「用户名」而不是数据库主键
-// （TokenManager.Issue / SessionManager.SetUser / apikey.CreatedBy 同一口径）。
-// RBAC 的绑定表按 user_id 落库，但查询时经 nging_user 关联到用户名。
 func (s *Service) RolesForUser(username string) []string {
 	if s == nil || strings.Compare(strings.TrimSpace(username), ``) == 0 {
 		return []string{}
 	}
-	roles, err := s.repo.RoleNamesForUser(username)
+	roles, err := s.cachedRoles(username)
 	if err != nil || roles == nil {
 		return []string{}
 	}

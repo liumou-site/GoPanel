@@ -129,7 +129,7 @@ func Authorize(keyID, resource, action string) bool {
 	if strings.Compare(strings.TrimSpace(keyID), ``) == 0 || strings.Compare(strings.TrimSpace(resource), ``) == 0 {
 		return false
 	}
-	st := snapshot()
+	st := currentSnapshot()
 	if !st.Enabled {
 		return false
 	}

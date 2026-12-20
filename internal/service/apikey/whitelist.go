@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"time"
 )
 
 // Identity 一次 API Key 鉴权命中的结果：归属用户与 Key 标识。
@@ -22,16 +23,23 @@ func VerifyIdentity(key, clientIP string) (Identity, bool) {
 	if strings.Compare(key, ``) == 0 {
 		return Identity{}, false
 	}
-	st := snapshot()
+	st := currentSnapshot()
 	if !st.Enabled {
 		return Identity{}, false
 	}
+	incomingHash := hashKey(key)
+	now := time.Now().Unix()
 	for _, k := range st.Keys {
-		// 常数时间比较：API Key 是长期有效的登录凭据（等价于密码），逐字节
-		// 提前返回的 == 会把「前多少位猜对」通过响应耗时泄漏出去。
-		matched := subtle.ConstantTimeCompare([]byte(k.Key), []byte(key)) == 1
+		expected := k.KeyHash
+		if strings.Compare(expected, ``) == 0 {
+			expected = hashKey(k.Key)
+		}
+		matched := subtle.ConstantTimeCompare([]byte(expected), []byte(incomingHash)) == 1
 		if !matched || !k.Enabled {
 			continue
+		}
+		if k.ExpiresAt > 0 && now > k.ExpiresAt {
+			return Identity{}, false
 		}
 		if !ipAllowed(k.Whitelist, clientIP) {
 			return Identity{}, false
@@ -50,17 +58,26 @@ func FailReason(key, clientIP string) string {
 	if strings.Compare(key, ``) == 0 {
 		return `API Key 鉴权失败：请求未携带 ` + HeaderName + ` 请求头`
 	}
-	st := snapshot()
+	st := currentSnapshot()
 	if !st.Enabled {
 		return `API Key 鉴权失败：API Key 功能未启用`
 	}
+	incomingHash := hashKey(key)
+	now := time.Now().Unix()
 	for _, k := range st.Keys {
-		// 与 Verify 同口径：常数时间比较，避免通过耗时差异逐位试探密钥
-		if subtle.ConstantTimeCompare([]byte(k.Key), []byte(key)) != 1 {
+		expected := k.KeyHash
+		if strings.Compare(expected, ``) == 0 {
+			expected = hashKey(k.Key)
+		}
+		// 与 Verify 同口径：常数时间比较摘要，避免通过耗时差异逐位试探密钥
+		if subtle.ConstantTimeCompare([]byte(expected), []byte(incomingHash)) != 1 {
 			continue
 		}
 		if !k.Enabled {
 			return `API Key 鉴权失败：命中的密钥已被禁用`
+		}
+		if k.ExpiresAt > 0 && now > k.ExpiresAt {
+			return `API Key 鉴权失败：命中的密钥已过期`
 		}
 		if !ipAllowed(k.Whitelist, clientIP) {
 			return fmt.Sprintf(`API Key 鉴权失败：来源 IP %s 不在该密钥的 IP 白名单内`, clientIP)

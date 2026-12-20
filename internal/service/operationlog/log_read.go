@@ -80,6 +80,27 @@ func (s *Service) Clean(req *operationlog.CleanRequest, operator, ip string) (*o
 }
 
 // PurgeDefault 按默认保留天数清理（供后台定时任务复用）。
+// 无数据删除时不写审计，避免后台任务每天产生无意义日志；发生删除时记录一条 system 审计。
 func (s *Service) PurgeDefault() {
-	_, _ = s.Clean(&operationlog.CleanRequest{KeepDays: operationlog.DefaultKeepDays}, `system`, ``)
+	cutoff := time.Now().AddDate(0, 0, -operationlog.DefaultKeepDays)
+	deleted, err := listRepo.DeleteBefore(cutoff, ``)
+	if err != nil {
+		logger.Warn(`后台清理操作日志失败`, zap.Error(err))
+		return
+	}
+	if deleted <= 0 {
+		return
+	}
+	logger.Info(`操作日志已按保留策略清理`,
+		zap.Int64(`deleted`, deleted),
+		zap.Int(`keep_days`, operationlog.DefaultKeepDays))
+	s.Record(Entry{
+		Category: ngingdata.OperationCategoryWrite,
+		Action:   ngingdata.OperationActionDelete,
+		UserID:   `system`,
+		Method:   `DELETE`,
+		Path:     `/api/operation-log`,
+		Status:   200,
+		Message:  `后台自动清理操作日志，保留 ` + strconv.Itoa(operationlog.DefaultKeepDays) + ` 天，删除 ` + strconv.FormatInt(deleted, 10) + ` 条`,
+	})
 }

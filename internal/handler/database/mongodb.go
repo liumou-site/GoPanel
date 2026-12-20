@@ -4,6 +4,8 @@ package database
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
@@ -47,7 +49,7 @@ func (h *Handler) MongoDBs(c *gin.Context) {
 	}
 	rows, total, err := h.svc.LoadMongoDBs(query)
 	if err != nil {
-		response.ServerError(c, "查询失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
@@ -71,7 +73,7 @@ func (h *Handler) MongoDBCreate(c *gin.Context) {
 		return
 	}
 	if err := h.svc.CreateMongoDB(&req); err != nil {
-		response.ServerError(c, "建库失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -95,7 +97,7 @@ func (h *Handler) MongoDBDelete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.DeleteMongoDB(&req); err != nil {
-		response.ServerError(c, "删库失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -119,7 +121,7 @@ func (h *Handler) MongoBind(c *gin.Context) {
 		return
 	}
 	if err := h.svc.BindMongoUser(&req); err != nil {
-		response.ServerError(c, "绑定失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -143,7 +145,7 @@ func (h *Handler) MongoPassword(c *gin.Context) {
 		return
 	}
 	if err := h.svc.ChangeMongoPassword(&req); err != nil {
-		response.ServerError(c, "修改密码失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -167,7 +169,7 @@ func (h *Handler) MongoPrivileges(c *gin.Context) {
 		return
 	}
 	if err := h.svc.ChangeMongoPrivileges(&req); err != nil {
-		response.ServerError(c, "变更权限失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -187,7 +189,7 @@ func (h *Handler) MongoPrivileges(c *gin.Context) {
 func (h *Handler) MongoPrivilegesLoad(c *gin.Context) {
 	perm, err := h.svc.LoadMongoPrivileges(c.Query("instance_uuid"), c.Query("name"), c.Query("user_uuid"))
 	if err != nil {
-		response.ServerError(c, "查询权限失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", database.MongoPrivilegesResponse{Permission: perm})

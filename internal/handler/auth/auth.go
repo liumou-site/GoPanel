@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -61,13 +62,13 @@ func New(p NewParams) *Handler {
 
 // Register 注册路由。
 func (h *Handler) Register(g *gin.RouterGroup) {
-	g.POST(`/login`, h.Login)
-	g.POST(`/logout`, h.Logout)
+	g.POST(`/login`, middleware.RateLimit(30, time.Minute), h.Login)
+	g.POST(`/logout`, middleware.RateLimit(30, time.Minute), h.Logout)
 
 	authg := g.Group(`/auth`)
-	authg.GET(`/entry`, h.Entry)
-	authg.GET(`/captcha`, h.Captcha)
-	authg.GET(`/sm2-key`, h.SM2Key)
+	authg.GET(`/entry`, middleware.RateLimit(60, time.Minute), h.Entry)
+	authg.GET(`/captcha`, middleware.RateLimit(60, time.Minute), h.Captcha)
+	authg.GET(`/sm2-key`, middleware.RateLimit(60, time.Minute), h.SM2Key)
 	authg.GET(`/login-bg`, h.LoginBg)
 	authg.GET(`/login-bg/image`, h.LoginBgImage)
 	authg.GET(`/oauth_providers`, h.OAuthProviders)

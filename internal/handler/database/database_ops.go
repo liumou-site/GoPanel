@@ -4,6 +4,8 @@ package database
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
@@ -22,7 +24,7 @@ import (
 func (h *Handler) Containers(c *gin.Context) {
 	rows, err := h.svc.ContainerDetect(c.Query("type"))
 	if err != nil {
-		response.ServerError(c, "容器探测失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -57,7 +59,7 @@ func (h *Handler) Sync(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		response.ServerError(c, "同步失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -76,7 +78,7 @@ func (h *Handler) Sync(c *gin.Context) {
 func (h *Handler) Backups(c *gin.Context) {
 	rows, err := h.svc.Backups(c.Query("type"), c.Query("database"))
 	if err != nil {
-		response.ServerError(c, "查询备份失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -101,7 +103,7 @@ func (h *Handler) Backup(c *gin.Context) {
 	}
 	file, err := h.svc.Backup(&req)
 	if err != nil {
-		response.ServerError(c, "备份失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", database.BackupFileNameResponse{FileName: file})
@@ -125,7 +127,7 @@ func (h *Handler) Recover(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Recover(&req); err != nil {
-		response.ServerError(c, "恢复失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -144,7 +146,7 @@ func (h *Handler) Recover(c *gin.Context) {
 // @Router /database/backup [delete]
 func (h *Handler) BackupDelete(c *gin.Context) {
 	if err := h.svc.BackupDelete(c.Query("type"), c.Query("database"), c.Query("file_name")); err != nil {
-		response.ServerError(c, "删除备份失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)

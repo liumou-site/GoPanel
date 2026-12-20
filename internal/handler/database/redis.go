@@ -3,6 +3,7 @@ package database
 
 import (
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 
 	"github.com/gin-gonic/gin"
 
@@ -31,7 +32,7 @@ func (h *Handler) registerRedis(g *gin.RouterGroup) {
 func (h *Handler) RedisConf(c *gin.Context) {
 	view, err := h.svc.LoadRedisConf(c.Query("instance_uuid"))
 	if err != nil {
-		response.ServerError(c, "查询配置失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -55,7 +56,7 @@ func (h *Handler) RedisConfUpdate(c *gin.Context) {
 		return
 	}
 	if err := h.svc.UpdateRedisConf(&req); err != nil {
-		response.ServerError(c, "更新配置失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -73,7 +74,7 @@ func (h *Handler) RedisConfUpdate(c *gin.Context) {
 func (h *Handler) RedisStatus(c *gin.Context) {
 	view, err := h.svc.LoadRedisStatus(c.Query("instance_uuid"))
 	if err != nil {
-		response.ServerError(c, "查询状态失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -97,7 +98,7 @@ func (h *Handler) RedisPassword(c *gin.Context) {
 		return
 	}
 	if err := h.svc.ChangeRedisPassword(&req); err != nil {
-		response.ServerError(c, "修改密码失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -115,7 +116,7 @@ func (h *Handler) RedisPassword(c *gin.Context) {
 func (h *Handler) RedisPersistence(c *gin.Context) {
 	view, err := h.svc.LoadRedisPersistence(c.Query("instance_uuid"))
 	if err != nil {
-		response.ServerError(c, "查询持久化配置失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -139,7 +140,7 @@ func (h *Handler) RedisPersistenceUpdate(c *gin.Context) {
 		return
 	}
 	if err := h.svc.UpdateRedisPersistence(&req); err != nil {
-		response.ServerError(c, "更新持久化配置失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)

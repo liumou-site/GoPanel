@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
@@ -79,7 +81,7 @@ func terminalSecurityGate(c *gin.Context, code string) bool {
 			return false
 		}
 		_ = c.Error(err)
-		response.ServerError(c, "安全码校验失败: "+err.Error())
+		httperr.Internal(c, err)
 		return false
 	}
 	sshs.NoteTerminalAttempt(attemptKey, true)
@@ -139,7 +141,7 @@ func (h *Handler) TerminalSecurityVerify(c *gin.Context) {
 			response.ErrorResponse(c, http.StatusForbidden, `宿主机终端安全码不正确`)
 		default:
 			_ = c.Error(err)
-			response.ServerError(c, "安全码校验失败: "+err.Error())
+			httperr.Internal(c, err)
 		}
 		return
 	}
@@ -186,7 +188,7 @@ func (h *Handler) TerminalSecuritySet(c *gin.Context) {
 			response.ErrorResponse(c, http.StatusConflict, `安全码状态已变化，请刷新后重试`)
 		default:
 			_ = c.Error(err)
-			response.ServerError(c, "设置安全码失败: "+err.Error())
+			httperr.Internal(c, err)
 		}
 		return
 	}

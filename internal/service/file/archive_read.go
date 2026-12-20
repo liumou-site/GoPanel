@@ -18,7 +18,7 @@ import (
 	"strings"
 
 	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
-
+	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
@@ -70,39 +70,64 @@ func readZipArchive(archiveAbs, targetAbs string) error {
 		if err := checkProtectedWrite(dest); err != nil {
 			return err
 		}
-		total += util.ToInt64FromUint64(file.UncompressedSize64)
-		if total > maxExtractBytes {
+		remaining := maxExtractBytes - total
+		if remaining <= 0 {
 			return fmt.Errorf(`解压内容超过上限（%d GB）`, maxExtractBytes>>30)
 		}
-		if err := writeZipEntry(file, dest); err != nil {
+		written, err := writeZipEntry(file, dest, remaining)
+		if err != nil {
 			return err
+		}
+		total += written
+		if total > maxExtractBytes {
+			return fmt.Errorf(`解压内容超过上限（%d GB）`, maxExtractBytes>>30)
 		}
 	}
 	return nil
 }
 
-// writeZipEntry 写出单个 zip 条目（自动创建父目录）。
-func writeZipEntry(file *zip.File, dest string) error {
+// writeZipEntry 写出单个 zip 条目（自动创建父目录），并返回实际写出的字节数。
+// remaining 为本次允许写入的最大字节数：以实际解压流计数，不信任 ZIP 头声明大小。
+func writeZipEntry(file *zip.File, dest string, remaining int64) (int64, error) {
+	if remaining <= 0 {
+		return 0, fmt.Errorf(`解压内容超过上限（%d GB）`, maxExtractBytes>>30)
+	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o750); err != nil {
-		return err
+		return 0, err
 	}
 	rc, err := file.Open()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer func() { _ = rc.Close() }()
 	// #nosec G304 -- 目标路径已经过 Resolve 白名单校验，且在 destRoot 之内
 	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, file.Mode().Perm()|0o600)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	// #nosec G110 -- 解压总量已在调用方按 maxExtractBytes（默认 8GB）逐条累计拦截，
-	// 这里的 Copy 不会无限写入；gosec 看不到跨函数的累计校验。
-	if _, err := io.Copy(out, rc); err != nil {
+	written, copyErr := copyLimited(out, rc, remaining)
+	if copyErr != nil {
 		_ = out.Close()
-		return err
+		_ = os.Remove(dest)
+		return written, copyErr
 	}
-	return out.Close()
+	if err := out.Close(); err != nil {
+		_ = os.Remove(dest)
+		return written, err
+	}
+	return written, nil
+}
+
+// copyLimited 按实际读取字节限制写入量，超过 remaining 立即报错（不依赖归档头声明）。
+func copyLimited(dst io.Writer, src io.Reader, remaining int64) (int64, error) {
+	written, err := io.Copy(dst, io.LimitReader(src, remaining+1))
+	if err != nil {
+		return written, err
+	}
+	if written > remaining {
+		return written, fmt.Errorf(`解压内容超过上限（%d GB）`, maxExtractBytes>>30)
+	}
+	return written, nil
 }
 
 // readTarArchive 解压 tar 归档（可带 gzip / bzip2 / xz 外层压缩）。
@@ -183,15 +208,20 @@ func untarStream(reader io.Reader, targetAbs string) error {
 		case tar.TypeSymlink, tar.TypeLink:
 			continue // 跳过链接条目
 		case tar.TypeReg:
-			total += header.Size
-			if total > maxExtractBytes {
+			remaining := maxExtractBytes - total
+			if remaining <= 0 {
 				return fmt.Errorf(`解压内容超过上限（%d GB）`, maxExtractBytes>>30)
 			}
 			if err := checkProtectedWrite(dest); err != nil {
 				return err
 			}
-			if err := writeTarEntry(tr, dest, os.FileMode(util.ToUint32(int64(header.Mode)))); err != nil {
+			written, err := writeTarEntry(tr, dest, os.FileMode(util.ToUint32(int64(header.Mode))), remaining)
+			if err != nil {
 				return err
+			}
+			total += written
+			if total > maxExtractBytes {
+				return fmt.Errorf(`解压内容超过上限（%d GB）`, maxExtractBytes>>30)
 			}
 		default:
 			continue // 设备节点 / FIFO 等不落盘
@@ -199,21 +229,30 @@ func untarStream(reader io.Reader, targetAbs string) error {
 	}
 }
 
-// writeTarEntry 写出单个 tar 普通文件条目。
-func writeTarEntry(tr *tar.Reader, dest string, mode os.FileMode) error {
+// writeTarEntry 写出单个 tar 普通文件条目，返回实际写入字节数。
+func writeTarEntry(tr *tar.Reader, dest string, mode os.FileMode, remaining int64) (int64, error) {
+	if remaining <= 0 {
+		return 0, fmt.Errorf(`解压内容超过上限（%d GB）`, maxExtractBytes>>30)
+	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o750); err != nil {
-		return err
+		return 0, err
 	}
 	// #nosec G304 -- 解压目标已经过 safeExtractTarget 校验，未越出根目录
 	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode.Perm()|0o600)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	if _, err := io.Copy(out, tr); err != nil {
+	written, copyErr := copyLimited(out, tr, remaining)
+	if copyErr != nil {
 		_ = out.Close()
-		return err
+		_ = os.Remove(dest)
+		return written, copyErr
 	}
-	return out.Close()
+	if err := out.Close(); err != nil {
+		_ = os.Remove(dest)
+		return written, err
+	}
+	return written, nil
 }
 
 // safeExtractPath 计算解压目标路径，拒绝越界（zip-slip）与绝对路径条目。
@@ -237,6 +276,10 @@ func safeExtractPath(targetAbs, entryName string) (string, error) {
 	target := filepath.Clean(targetAbs)
 	if strings.Compare(dest, target) != 0 && !strings.HasPrefix(dest, target+string(filepath.Separator)) {
 		return ``, fmt.Errorf(`归档条目 %s 试图逃逸目标目录，已拒绝解压`, entryName)
+	}
+	// 真实路径复核：目标目录内若已存在指向外部的符号链接，必须拒绝写入。
+	if err := pathguard.NoSymlinkEscape(target, dest); err != nil {
+		return ``, fmt.Errorf(`归档条目 %s 路径不安全: %v`, entryName, err)
 	}
 	return dest, nil
 }

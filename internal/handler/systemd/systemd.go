@@ -9,6 +9,8 @@ package systemd
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
@@ -92,6 +94,6 @@ func writeError(c *gin.Context, err error) {
 		response.Conflict(c, err.Error())
 	default:
 		// 启动 / 重启失败属于执行结果，保留 systemctl 的具体输出供页面直接展示
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 	}
 }

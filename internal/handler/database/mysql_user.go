@@ -3,6 +3,7 @@ package database
 
 import (
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 
 	"github.com/gin-gonic/gin"
 
@@ -21,7 +22,7 @@ import (
 func (h *Handler) MysqlUsers(c *gin.Context) {
 	rows, err := h.svc.ListMysqlUsers(c.Query("instance_uuid"))
 	if err != nil {
-		response.ServerError(c, "查询账号失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -45,7 +46,7 @@ func (h *Handler) MysqlUserCreate(c *gin.Context) {
 		return
 	}
 	if err := h.svc.CreateMysqlUser(&req); err != nil {
-		response.ServerError(c, "创建账号失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -69,7 +70,7 @@ func (h *Handler) MysqlUserUpdate(c *gin.Context) {
 		return
 	}
 	if err := h.svc.UpdateMysqlUser(&req); err != nil {
-		response.ServerError(c, "更新账号失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -93,7 +94,7 @@ func (h *Handler) MysqlUserPassword(c *gin.Context) {
 		return
 	}
 	if err := h.svc.ChangeMysqlUserPassword(&req); err != nil {
-		response.ServerError(c, "修改密码失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -117,7 +118,7 @@ func (h *Handler) MysqlUserDelete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.DeleteMysqlUser(&req); err != nil {
-		response.ServerError(c, "删除账号失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -141,7 +142,7 @@ func (h *Handler) MysqlGrant(c *gin.Context) {
 		return
 	}
 	if err := h.svc.GrantMysqlUser(&req); err != nil {
-		response.ServerError(c, "授权失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -165,7 +166,7 @@ func (h *Handler) MysqlGrantDelete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.RevokeMysqlGrant(&req); err != nil {
-		response.ServerError(c, "回收授权失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
@@ -49,7 +51,7 @@ func (h *Handler) IssueACME(c *gin.Context) {
 			errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
 			response.BadRequest(c, acmeCertError(err))
 		default:
-			response.ServerError(c, "创建签发任务失败: "+err.Error())
+			httperr.Internal(c, err)
 		}
 		return
 	}
@@ -86,7 +88,7 @@ func (h *Handler) RenewACME(c *gin.Context) {
 		case errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
 			response.BadRequest(c, acmeCertError(err))
 		default:
-			response.ServerError(c, "创建续期任务失败: "+err.Error())
+			httperr.Internal(c, err)
 		}
 		return
 	}
@@ -104,7 +106,7 @@ func (h *Handler) RenewACME(c *gin.Context) {
 func (h *Handler) CADownload(c *gin.Context) {
 	pem, err := sslsvc.CACertPEM()
 	if err != nil {
-		response.ServerError(c, "读取私有 CA 根证书失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	c.Header(`Content-Disposition`, `attachment; filename="gopanel-ca.crt"`)
@@ -187,7 +189,7 @@ func (h *Handler) RenewSettingsSave(c *gin.Context) {
 	}
 	saved, err := sslsvc.RenewSettingsUpdate(settings)
 	if err != nil {
-		response.ServerError(c, "保存自动续签设置失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", sslsvc.NewRenewSettingsView(saved, sslsvc.RenewNodeLabel()))

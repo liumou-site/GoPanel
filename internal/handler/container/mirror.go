@@ -11,6 +11,8 @@ package container
 import (
 	"encoding/json"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
@@ -67,7 +69,7 @@ type MirrorSystemApplyRequest struct {
 func (h *Handler) MirrorSources(c *gin.Context) {
 	result, err := h.svc.FetchMirrorSources(false)
 	if result == nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	// 面板加速默认使用镜像池：未手动配置时由「在线且免登录」的自动站点组成，
@@ -99,7 +101,7 @@ func (h *Handler) MirrorSources(c *gin.Context) {
 func (h *Handler) MirrorSourcesRefresh(c *gin.Context) {
 	result, err := h.svc.FetchMirrorSources(true)
 	if result == nil {
-		response.ServerError(c, err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", result)

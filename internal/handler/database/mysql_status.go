@@ -4,6 +4,8 @@ package database
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
@@ -24,7 +26,7 @@ import (
 func (h *Handler) MysqlStatus(c *gin.Context) {
 	status, err := h.svc.LoadMysqlStatus(c.Query("instance_uuid"))
 	if err != nil {
-		response.ServerError(c, "查询状态失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", status)
@@ -42,7 +44,7 @@ func (h *Handler) MysqlStatus(c *gin.Context) {
 func (h *Handler) MysqlVariables(c *gin.Context) {
 	rows, err := h.svc.LoadMysqlVariables(c.Query("instance_uuid"))
 	if err != nil {
-		response.ServerError(c, "查询参数失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -66,7 +68,7 @@ func (h *Handler) MysqlVariablesUpdate(c *gin.Context) {
 		return
 	}
 	if err := h.svc.UpdateMysqlVariables(&req); err != nil {
-		response.ServerError(c, "更新参数失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -84,7 +86,7 @@ func (h *Handler) MysqlVariablesUpdate(c *gin.Context) {
 func (h *Handler) MysqlFormats(c *gin.Context) {
 	rows, err := h.svc.LoadMysqlFormatOptions(c.Query("instance_uuid"))
 	if err != nil {
-		response.ServerError(c, "查询字符集失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -106,7 +108,7 @@ func (h *Handler) MysqlRemoteAccess(c *gin.Context) {
 			response.NotFound(c, "实例不存在")
 			return
 		}
-		response.ServerError(c, "查询失败："+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", database.RemoteAccessResponse{Enabled: enabled})

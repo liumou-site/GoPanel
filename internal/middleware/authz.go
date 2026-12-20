@@ -50,7 +50,8 @@ func Authz(svc *rbacsvc.Service) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		if !svc.Authorize(uid, resource, c.Request.Method) {
+		allowed, roles := svc.AuthorizeInfo(uid, resource, c.Request.Method)
+		if !allowed {
 			_ = c.Error(fmt.Errorf(`RBAC 拒绝: user=%s resource=%s method=%s`, uid, resource, c.Request.Method))
 			response.ErrorResponse(c, http.StatusForbidden, "无权访问该资源")
 			RecordBlock(c, ngingdata.OperationActionBlockOther,
@@ -59,7 +60,7 @@ func Authz(svc *rbacsvc.Service) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		c.Set(CtxUserRoles, svc.RolesForUser(uid))
+		c.Set(CtxUserRoles, roles)
 		c.Next()
 	}
 }

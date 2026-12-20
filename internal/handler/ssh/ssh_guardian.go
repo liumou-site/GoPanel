@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
 
 	"github.com/gin-gonic/gin"
@@ -159,12 +161,12 @@ func guardianParams(req sshdata.GuardianEnableRequest) sshguard.EnableParams {
 }
 
 // guardianFail 守护操作错误响应：环境不支持 / 自定义配置不合法 → 400，其余 500。
-func guardianFail(c *gin.Context, action string, err error) {
+func guardianFail(c *gin.Context, _ string, err error) {
 	switch {
 	case errors.Is(err, sshguard.ErrUnavailable), errors.Is(err, sshguard.ErrInvalidConfig), errors.Is(err, sshguard.ErrNotEnabled):
 		response.BadRequest(c, guardianReason(err))
 	default:
-		response.ServerError(c, action+": "+err.Error())
+		httperr.Internal(c, err)
 	}
 }
 

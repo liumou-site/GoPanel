@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
+	"cnb.cool/liumou178/GoPanel/internal/service/maintenance"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -87,18 +88,22 @@ func (s *Service) Import(pkg *assetpack.Package, opts *assetpack.ImportOptions) 
 		return report, nil
 	}
 	if full {
+		// 进入维护模式：中间件拒绝所有写请求，避免恢复期间写入旧连接/旧文件。
+		maintenance.Set(true)
 		// 库文件此刻可能正被写入：先停住连接上的写入，再换文件
 		if err := dbx.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`).Error; err != nil {
+			maintenance.Set(false)
 			return nil, fmt.Errorf(`准备覆盖数据库失败: %v`, err)
 		}
 		backup, err := s.restore(pkg.Database)
 		if err != nil {
+			maintenance.Set(false)
 			return nil, err
 		}
 		report.Restarted = true
 		report.BackupPath = backup
 		report.Warnings = append(report.Warnings,
-			`已用包内数据库快照覆盖当前库：请立即重启面板，导入前数据已备份到 `+backup)
+			`已用包内数据库快照覆盖当前库，系统已进入维护模式：请立即重启面板，导入前数据已备份到 `+backup)
 		return report, nil
 	}
 	// 包内没有的分区不参与写入：手写的部分资产包也能直接导入

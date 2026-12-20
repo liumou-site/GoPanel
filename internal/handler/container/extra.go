@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
@@ -47,7 +49,7 @@ func (h *Handler) ContainerStats(c *gin.Context) {
 	}
 	rows, err := h.svc.ContainerStats(ids)
 	if err != nil {
-		response.ServerError(c, "查询容器资源使用率失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -70,7 +72,7 @@ func (h *Handler) ContainerSize(c *gin.Context) {
 	}
 	size, err := h.svc.ContainerSize(id)
 	if err != nil {
-		response.ServerError(c, "查询容器磁盘占用失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", size)
@@ -116,7 +118,7 @@ func (h *Handler) TerminalTicket(c *gin.Context) {
 	}
 	ticket, expires, err := containersvc.IssueTerminalTicket(container)
 	if err != nil {
-		response.ServerError(c, "签发终端票据失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", TerminalTicket{Ticket: ticket, Name: container, ExpiresAt: expires})

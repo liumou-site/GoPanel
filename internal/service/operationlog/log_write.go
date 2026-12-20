@@ -114,6 +114,7 @@ type Entry struct {
 	Category  string // 分类 write/login/block
 	Action    string // 动作标识
 	UserID    string // 操作账号（用户 ID 或用户名，落库前统一解析为用户名）
+	APIKeyID  string // API Key 标识（API Key 调用时填写，用于区分凭据来源）
 	Method    string // HTTP 方法
 	Path      string // 请求路径（优先路由模板）
 	Status    int    // HTTP 状态码
@@ -231,6 +232,7 @@ func (s *Service) build(e *Entry) *ngingdata.OperationLog {
 		Category:  defaultString(e.Category, ngingdata.OperationCategoryWrite),
 		Action:    defaultString(e.Action, ngingdata.OperationActionUnspecified),
 		Username:  s.resolveUsername(e.UserID),
+		APIKeyID:  truncate(e.APIKeyID, 64),
 		Method:    strings.ToUpper(e.Method),
 		Path:      truncate(e.Path, operationlog.MaxPathLen),
 		Status:    e.Status,

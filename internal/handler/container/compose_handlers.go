@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
@@ -68,7 +70,7 @@ func (h *Handler) ComposeSave(c *gin.Context) {
 		// 强制拉取更新：创建后台任务立即返回任务 ID（弹窗 / 任务中心轮询进度）
 		view, _, err := h.svc.SaveComposeFileTaskAt(req.Name, req.Content, req.Endpoint)
 		if err != nil {
-			response.ServerError(c, "创建编排更新任务失败: "+err.Error())
+			httperr.Internal(c, err)
 			return
 		}
 		response.Success(c, "操作成功", view)
@@ -76,7 +78,7 @@ func (h *Handler) ComposeSave(c *gin.Context) {
 	}
 	view, err := h.svc.SaveComposeFileAt(req.Name, req.Content, req.Endpoint)
 	if err != nil {
-		response.ServerError(c, "保存编排文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -106,7 +108,7 @@ func (h *Handler) ComposeLogs(c *gin.Context) {
 	q.Endpoint = c.Query(`endpoint`)
 	view, err := h.svc.ComposeLogs(q)
 	if err != nil {
-		response.ServerError(c, "读取编排日志失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -133,7 +135,7 @@ func (h *Handler) ComposeDelete(c *gin.Context) {
 	removeFiles := strings.Compare(c.Query("remove_files"), `1`) == 0
 	removeDir := strings.Compare(c.Query("remove_dir"), `1`) == 0
 	if err := h.svc.ComposeDeleteAt(name, removeFiles, removeDir, c.Query(`endpoint`)); err != nil {
-		response.ServerError(c, "删除编排失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -158,7 +160,7 @@ func (h *Handler) ComposeDir(c *gin.Context) {
 	}
 	view, err := h.svc.ListComposeDirAt(name, c.Query("sub"), c.Query(`endpoint`))
 	if err != nil {
-		response.ServerError(c, "读取编排目录失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -188,7 +190,7 @@ func (h *Handler) ComposeFileRead(c *gin.Context) {
 	}
 	view, err := h.svc.ReadComposeFileAt(name, sub, c.Query(`endpoint`))
 	if err != nil {
-		response.ServerError(c, "读取文件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -212,7 +214,7 @@ func (h *Handler) ComposeDirHost(c *gin.Context) {
 	}
 	dir, err := h.svc.ComposeDirHostAt(name, c.Query(`endpoint`))
 	if err != nil {
-		response.ServerError(c, "定位编排目录失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", containermodel.ComposeDirResponse{Dir: dir})

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 
 	"github.com/gin-gonic/gin"
@@ -58,7 +60,7 @@ func (h *Handler) ContainerHealPolicySave(c *gin.Context) {
 			response.BadRequest(c, err.Error())
 			return
 		}
-		response.ServerError(c, `保存自愈策略失败: `+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", policy)

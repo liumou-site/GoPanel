@@ -4,6 +4,8 @@ package container
 import (
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liuyi178/library/response"
@@ -27,7 +29,7 @@ func (h *Handler) ComposeEnv(c *gin.Context) {
 	}
 	view, err := h.svc.ComposeEnvAt(name, c.Query(`endpoint`))
 	if err != nil {
-		response.ServerError(c, "读取环境变量失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -51,7 +53,7 @@ func (h *Handler) ComposeEnvSave(c *gin.Context) {
 	}
 	view, err := h.svc.SaveComposeEnvAt(req.Name, req.Content, req.Endpoint)
 	if err != nil {
-		response.ServerError(c, "保存环境变量失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", view)

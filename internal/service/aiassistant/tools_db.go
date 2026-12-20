@@ -28,12 +28,15 @@ var (
 		`(?i)\binto\s+(outfile|dumpfile)\b|\bload_file\s*\(|\bload_extension\s*\(|\bpg_read_file\b|\bpg_ls_dir\b|\blo_import\b|\blo_export\b|\bdblink\s*\(|\bfopen\s*\(|\breadfile\s*\(`)
 	// dbSelectPrefix 合法查询前缀（去注释、去空白后）。
 	dbSelectPrefix = regexp.MustCompile(`(?i)^(select|with|explain)\b`)
-	// dbDMLKeyword 数据修改类关键字：SQLite / MySQL / PostgreSQL 都允许
-	// `WITH ... DELETE/UPDATE/INSERT`，只校验首个关键字会让「只读」形同虚设，
-	// 因此 WITH 前缀的语句里出现这些关键字一律拒绝。
+	// dbDMLKeyword 数据修改类关键字：无论前缀是 SELECT / WITH / EXPLAIN，
+	// 语句中出现这些关键字一律拒绝，避免「只查首个关键字」被绕过。
 	dbDMLKeyword = regexp.MustCompile(`(?i)\b(insert|update|delete|replace|merge|truncate|drop|alter|create|attach|detach|pragma|vacuum|reindex|grant|revoke)\b`)
-	// dbWithPrefix WITH 前缀（需要追加 DML 关键字检查的语句形态）。
-	dbWithPrefix = regexp.MustCompile(`(?i)^with\b`)
+	// dbExplainAnalyze EXPLAIN ANALYZE 会真实执行内部语句，一律拒绝。
+	dbExplainAnalyze = regexp.MustCompile(`(?i)^explain\s+(query\s+plan\s+)?analyze\b`)
+	// dbSensitiveTables 敏感表 / 元数据表：禁止 AI 直接查询凭据、会话、权限等数据。
+	dbSensitiveTables = regexp.MustCompile(`(?i)\b(?:from|join)\s+[\x60"\[]?(?:nging_user|nging_user_token|nging_login_log|nging_operation_log|nging_kv|rbac_[a-z_]+|api_key[a-z_]*|user|users|user_token|session|sessions|token|tokens|secret[a-z_]*|password[a-z_]*|credential[a-z_]*|sqlite_master|sqlite_schema|sqlite_temp_master)\b`)
+	// dbSystemPragma 表值 PRAGMA 函数（可读取表结构等元数据）一并拦截。
+	dbSystemPragma = regexp.MustCompile(`(?i)\bpragma_[a-z_]+\s*\(`)
 	// dbHasLimit 已带 LIMIT 的查询不再追加上限（交给行数上限兜底）。
 	dbHasLimit = regexp.MustCompile(`(?i)\blimit\s+\d`)
 )
@@ -105,13 +108,19 @@ func sanitizeSQL(raw string) (string, error) {
 	if !dbSelectPrefix.MatchString(stmt) {
 		return ``, fmt.Errorf(`仅允许 SELECT / WITH / EXPLAIN 只读查询`)
 	}
-	// WITH 只是「允许的前缀」，不保证内部一定还是查询：WITH ... DELETE 在
-	// SQLite / MySQL / PostgreSQL 里都合法且会真正删数据，必须按语句级拒绝。
-	if dbWithPrefix.MatchString(stmt) && dbDMLKeyword.MatchString(stmt) {
-		return ``, fmt.Errorf(`仅允许只读查询：语句包含数据修改关键字`)
+	if dbExplainAnalyze.MatchString(stmt) {
+		return ``, fmt.Errorf(`仅允许只读查询：禁止 EXPLAIN ANALYZE`)
+	}
+	// WITH ... DELETE 在 SQLite / MySQL / PostgreSQL 里都合法且会真正执行，
+	// 且 SELECT 子查询也可能夹带写操作，因此按语句级检查全部只读查询。
+	if dbDMLKeyword.MatchString(stmt) {
+		return ``, fmt.Errorf(`仅允许只读查询：语句包含数据修改/管理关键字`)
 	}
 	if dbForbidden.MatchString(stmt) {
 		return ``, fmt.Errorf(`查询包含被禁止的函数或子句`)
+	}
+	if dbSensitiveTables.MatchString(stmt) || dbSystemPragma.MatchString(stmt) {
+		return ``, fmt.Errorf(`查询涉及敏感系统表或元数据表，已拒绝`)
 	}
 	if !dbHasLimit.MatchString(stmt) {
 		stmt += fmt.Sprintf(` LIMIT %d`, dbMaxRows)

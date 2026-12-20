@@ -12,6 +12,8 @@ import (
 	"errors"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
@@ -101,7 +103,7 @@ func (h *Handler) Install(c *gin.Context) {
 		errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, serviceError(err))
 	default:
-		response.ServerError(c, "创建安装任务失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }
 
@@ -128,7 +130,7 @@ func (h *Handler) Fail2banJails(c *gin.Context) {
 	case errors.Is(err, servicemgr.ErrNotFound):
 		response.NotFound(c, serviceError(err))
 	default:
-		response.ServerError(c, "读取 Fail2ban 封禁概览失败: "+err.Error())
+		httperr.Internal(c, err)
 	}
 }
 

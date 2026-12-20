@@ -4,6 +4,8 @@
 package store
 
 import (
+	"time"
+
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
@@ -36,12 +38,64 @@ import (
 // tabler 表名提供者（model 均实现 TableName）
 type tabler interface{ TableName() string }
 
-// Migrate 幂等迁移全部表（补齐缺失的表与列）。
-// 日志：开始/结束进主日志；逐表明细进终端与 db-init.log。
-// 任一表迁移失败即返回错误并双写记录失败表。
+// schemaMigration 已应用的迁移版本记录（替代每次启动全表 AutoMigrate 的隐式版本管理）。
+type schemaMigration struct {
+	Version   string    `gorm:"primaryKey;size:64" json:"version"`
+	AppliedAt time.Time `gorm:"not null" json:"applied_at"`
+}
+
+// TableName 迁移记录表名。
+func (schemaMigration) TableName() string { return `schema_migrations` }
+
+// migrationStep 单个版本化迁移：Up 必须幂等或只在未应用时执行一次。
+type migrationStep struct {
+	Version string
+	Up      func(*gorm.DB) error
+}
+
+// migrationSteps 按版本顺序登记的迁移步骤；新增表/列时追加新版本而不是修改历史版本。
+func migrationSteps() []migrationStep {
+	return []migrationStep{
+		{Version: `20261220_01_baseline`, Up: migrateBaseline},
+	}
+}
+
+// Migrate 按版本执行未应用的迁移。
+// 首次启动/旧库升级时执行基线全表 AutoMigrate 并记录版本；之后启动若版本
+// 未变化则直接跳过全表扫描，避免每次启动都触碰所有表结构。
 func Migrate(db *gorm.DB) error {
+	if err := db.AutoMigrate(&schemaMigration{}); err != nil {
+		return err
+	}
+	applied := map[string]bool{}
+	var versions []string
+	if err := db.Model(&schemaMigration{}).Pluck(`version`, &versions).Error; err != nil {
+		return err
+	}
+	for _, v := range versions {
+		applied[v] = true
+	}
+	for _, step := range migrationSteps() {
+		if applied[step.Version] {
+			continue
+		}
+		logger.DBInitStart(`数据库迁移开始`, zap.String(`version`, step.Version))
+		if err := step.Up(db); err != nil {
+			logger.DBInitError(`数据库迁移失败`, zap.String(`version`, step.Version), zap.Error(err))
+			return err
+		}
+		if err := db.Create(&schemaMigration{Version: step.Version, AppliedAt: time.Now()}).Error; err != nil {
+			logger.DBInitError(`记录迁移版本失败`, zap.String(`version`, step.Version), zap.Error(err))
+			return err
+		}
+		logger.DBInitEnd(`数据库迁移全部完成`, zap.String(`version`, step.Version))
+	}
+	return nil
+}
+
+// migrateBaseline 基线迁移：创建/补齐当前版本全部表与列，并执行一次性数据迁移。
+func migrateBaseline(db *gorm.DB) error {
 	models := migrateModels()
-	logger.DBInitStart(`数据库迁移开始`, zap.Int(`tables`, len(models)))
 	for _, m := range models {
 		if err := db.AutoMigrate(m); err != nil {
 			logger.DBInitError(`数据库迁移失败`,
@@ -57,7 +111,6 @@ func Migrate(db *gorm.DB) error {
 		logger.DBInitError(`旧上游协议迁移到后端节点失败`, zap.Error(err))
 		return err
 	}
-	logger.DBInitEnd(`数据库迁移全部完成`, zap.Int(`tables`, len(models)))
 	return nil
 }
 

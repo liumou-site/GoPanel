@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strconv"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	"github.com/gin-gonic/gin"
 
 	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
@@ -36,7 +38,7 @@ func (h *Handler) ContainerEvents(c *gin.Context) {
 			response.BadRequest(c, disabled.Error())
 			return
 		}
-		response.ServerError(c, "读取引擎事件失败: "+err.Error())
+		httperr.Internal(c, err)
 		return
 	}
 	response.Success(c, "操作成功", items)

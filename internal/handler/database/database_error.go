@@ -12,6 +12,8 @@ package database
 import (
 	"errors"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
+
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liuyi178/library/response"
 	"github.com/gin-gonic/gin"
@@ -20,7 +22,7 @@ import (
 // respondDatabaseError 按错误类型回响应：带码的用码文案（400），其余走 500 兜底。
 //
 // fallback 是兜底文案（如「创建实例失败」），只在未归类时使用。
-func respondDatabaseError(c *gin.Context, err error, fallback string) {
+func respondDatabaseError(c *gin.Context, err error, _ string) {
 	var coded *berrors.Error
 	if errors.As(err, &coded) {
 		_ = c.Error(errors.New(coded.Detail())) // 日志留原始原因（不含敏感信息）
@@ -28,5 +30,5 @@ func respondDatabaseError(c *gin.Context, err error, fallback string) {
 		return
 	}
 	_ = c.Error(err)
-	response.ServerError(c, fallback+`：`+err.Error())
+	httperr.Internal(c, err)
 }
