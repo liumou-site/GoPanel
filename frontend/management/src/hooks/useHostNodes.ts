@@ -14,7 +14,7 @@ import {
 import { useHostApplies } from "@/hooks/useHostApplies";
 import type { HostNodeFormData } from "@/types/host/request";
 import type { HostNodeItem } from "@/types/host/response";
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 import { waitTaskTerminal } from "@/utils/taskFollow";
 
 export function useHostNodes() {
@@ -169,7 +169,7 @@ export function useHostNodes() {
       const list = await load();
       const upgradable = list.filter((item) => item.upgradable).length;
       if (task.status !== "success") {
-        message.error(task.error_msg || "批量检查任务未成功，请查看任务详情");
+        message.error(taskFailureMessage(task));
         return null;
       }
       message.success(
@@ -200,7 +200,7 @@ export function useHostNodes() {
         });
         await load();
         if (task.status !== "success") {
-          message.error(task.error_msg || "批量升级任务未成功，请查看任务详情");
+          message.error(taskFailureMessage(task));
           return null;
         }
         message.success(

@@ -5,6 +5,7 @@
 import { useCallback, useState } from "react";
 import { message } from "antd";
 import type { TaskItem } from "@/types/task/response";
+import { taskFailureMessage } from "@/utils/error";
 
 type InstallTaskPromptOptions = {
   /** 本次安装选择的部署类型（多类型应用由向导选择；空表示沿用应用主类型） */
@@ -46,7 +47,7 @@ export function useInstallTask(
 
   /** 后台安装任务失败 / 取消 */
   const handleTaskFail = useCallback((task: TaskItem) => {
-    message.error(task.error_msg || "安装失败，详见任务日志");
+    message.error(taskFailureMessage(task));
   }, []);
 
   return { taskId, setTaskId, handleTaskSuccess, handleTaskFail };

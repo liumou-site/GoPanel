@@ -120,8 +120,8 @@ func TestQueryHandlersEngineError(t *testing.T) {
 			continue
 		}
 		body := w.Body.String()
-		if !strings.Contains(body, `服务内部错误，请稍后重试`) {
-			t.Errorf("%s %s 应返回统一内部错误文案，实际 %s", tc.method, tc.path, body)
+		if !strings.Contains(body, `请求处理失败: `) || strings.Contains(body, `服务内部错误`) {
+			t.Errorf("%s %s 应返回带脱敏原因的失败文案，实际 %s", tc.method, tc.path, body)
 		}
 		// 底层原因（socket 路径）不得泄露给客户端
 		if strings.Contains(body, `nonexistent`) {

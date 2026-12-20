@@ -95,7 +95,7 @@ var taskRepo = func() taskRepoInterface { return taskRepoSingleton }
 var runnerWG atomic.Int64
 
 // Start 创建任务行并异步执行，立即返回任务 ID
-func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step) string {
+func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step) (string, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	id := uuid.NewString()
 	r := &Runner{
@@ -116,7 +116,7 @@ func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step)
 	if err := repo.Create(&r.data); err != nil {
 		cancel()
 		logger.Error(`任务落库失败`, zap.String(`name`, opt.Name), zap.Error(err))
-		return ``
+		return ``, fmt.Errorf(`任务落库失败: %w`, err)
 	}
 	// 任务日志写入器在整个任务期间常驻：镜像拉取的进度事件是高频的，
 	// 每次 open/close 的 syscall 开销会堆成可观比例。打开失败只降级告警。
@@ -137,7 +137,7 @@ func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step)
 		defer runnerWG.Add(-1)
 		r.run()
 	}()
-	return id
+	return id, nil
 }
 
 // recoveredStatus 返回启动恢复标记（空串表示未被恢复）。

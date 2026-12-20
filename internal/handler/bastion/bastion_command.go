@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -40,7 +41,7 @@ func (h *Handler) CommandRuleIndex(c *gin.Context) {
 	rows, err := bastion.CommandRuleList()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `查询命令规则失败`)
+		httperr.Failure(c, "查询命令规则失败", err)
 		return
 	}
 	response.Success(c, "操作成功", bastiondata.CommandRuleListResult{List: rows})
@@ -91,7 +92,7 @@ func (h *Handler) CommandRuleDelete(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 	default:
 		_ = c.Error(err)
-		response.ServerError(c, `删除命令规则失败`)
+		httperr.Failure(c, "删除命令规则失败", err)
 	}
 }
 
@@ -119,7 +120,7 @@ func (h *Handler) CommandRuleToggle(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 	default:
 		_ = c.Error(err)
-		response.ServerError(c, `更新命令规则失败`)
+		httperr.Failure(c, "更新命令规则失败", err)
 	}
 }
 
@@ -149,7 +150,7 @@ func (h *Handler) CommandAuditIndex(c *gin.Context) {
 	rows, total, err := bastion.CommandHitList(q)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `查询命令审计失败`)
+		httperr.Failure(c, "查询命令审计失败", err)
 		return
 	}
 	q.Normalize()

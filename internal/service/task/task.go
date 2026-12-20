@@ -89,7 +89,7 @@ func (s *Service) Start(opt StartOptions, steps ...Step) (string, error) {
 			return ``, ErrTaskRunning
 		}
 	}
-	return s.launch(repo, opt, steps), nil
+	return s.launch(repo, opt, steps)
 }
 
 // Cancel 取消运行中的任务（温和取消：在步骤边界生效，当前步骤执行完才停）。

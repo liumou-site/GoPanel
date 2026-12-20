@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liuyi178/library/response"
 )
 
@@ -40,7 +41,7 @@ func (h *Handler) Records(c *gin.Context) {
 	res, err := h.svc.Records(params)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `查询升级记录失败`)
+		httperr.Failure(c, "查询升级记录失败", err)
 		return
 	}
 	response.Success(c, "操作成功", res)

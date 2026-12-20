@@ -5,6 +5,7 @@ import { Alert, Form, Input, Select, Tag } from "antd";
 import type { ACMECAItem } from "@/types/certificate/response";
 import type { DNSAccountItem } from "@/types/dns/account/response";
 import CertificateDomainBuilder from "./CertificateDomainBuilder";
+import { filterCAsForAccount } from "./certificateChannel";
 
 interface CertificateAcmeFieldsProps {
   cas: ACMECAItem[]; /** 可选 CA 列表（必填） */
@@ -86,7 +87,7 @@ export default function CertificateAcmeFields({
   // 账号是「谁能用这条通道」的唯一依据：选了账号再收敛 CA 候选，
   // 官方 CA 始终可选，别家云厂商的通道不会出现
   const allowed = account
-    ? cas.filter((c) => !c.provider || c.provider === account.cert_provider)
+    ? filterCAsForAccount(cas, account.cert_provider)
     : cas;
   const platformEnabled = enabledPlatformAccounts.length > 0;
 

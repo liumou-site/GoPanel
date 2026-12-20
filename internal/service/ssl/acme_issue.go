@@ -40,7 +40,7 @@ import (
 func validateCAChannel(ca, accountUUID string) error {
 	account, err := loadDNSAccount(accountUUID)
 	if err != nil {
-		return fmt.Errorf(`%w: %v`, ErrDNSAccountRequired, err)
+		return fmt.Errorf(`%w: %w`, ErrDNSAccountRequired, err)
 	}
 	return certprovider.ValidateChannel(ca, account)
 }
@@ -64,6 +64,8 @@ var (
 	ErrDNSAccountRequired = errors.New(`请选择用于 DNS-01 验证的云平台 DNS 账号`)
 	// ErrInvalidDomainsForACME ACME 不支持的域名（IP 等）
 	ErrInvalidDomainsForACME = errors.New(`云平台签发仅支持域名，不支持 IP 地址`)
+	// ErrChannelMismatch 账号绑定的证书渠道与所选 CA 不匹配（供 handler 映射 400 并透传原因）
+	ErrChannelMismatch = certprovider.ErrChannelMismatch
 )
 
 // acmeIssuer 签发器工厂（测试可替换为桩实现）
@@ -121,8 +123,11 @@ func (s *Service) prepareACMEIssue(in *ACMEInput) (*certificatedata.Certificate,
 	in.Name = strings.TrimSpace(in.Name)
 	in.CAEndpoint = strings.TrimSpace(in.CAEndpoint)
 	in.Email = strings.TrimSpace(in.Email)
-	if strings.Compare(in.Name, ``) == 0 || len(in.Domains) == 0 {
-		return nil, ErrInvalidInput
+	if strings.Compare(in.Name, ``) == 0 {
+		return nil, fmt.Errorf(`%w: 证书名称不能为空`, ErrInvalidInput)
+	}
+	if len(in.Domains) == 0 {
+		return nil, fmt.Errorf(`%w: 至少填写一个域名`, ErrInvalidInput)
 	}
 	if strings.Compare(in.DNSAccountUuid, ``) == 0 {
 		return nil, ErrDNSAccountRequired
@@ -157,7 +162,7 @@ func (s *Service) prepareACMEIssue(in *ACMEInput) (*certificatedata.Certificate,
 	}
 	m.ApplyDefaults()
 	if !validCAChoice(m.CA, m.CAEndpoint) {
-		return nil, ErrInvalidInput
+		return nil, fmt.Errorf(`%w: 请选择有效的 CA 或填写自定义 ACME 目录地址`, ErrInvalidInput)
 	}
 	if err := validateCAChannel(m.CA, m.DNSAccountUuid); err != nil {
 		return nil, err

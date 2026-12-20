@@ -114,7 +114,7 @@ export function useDnsAccounts() {
             `${record.provider_name} 连接成功（耗时 ${res.latency_ms} ms）`,
           );
         } else {
-          message.error(res.message || "连接失败，请检查凭据");
+          message.error(res.message);
         }
         await reload();
       } catch (err) {

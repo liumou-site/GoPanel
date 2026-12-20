@@ -14,6 +14,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -94,7 +95,7 @@ func (h *Handler) Index(c *gin.Context) {
 	rows, total, err := h.svc.List(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询反向代理列表失败")
+		httperr.Failure(c, "查询反向代理列表失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
@@ -178,7 +179,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Delete(uuid); err != nil {
-		response.ServerError(c, "删除反向代理失败")
+		httperr.Failure(c, "删除反向代理失败", err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -206,7 +207,7 @@ func (h *Handler) View(c *gin.Context) {
 			response.NotFound(c, "反向代理不存在")
 			return
 		}
-		response.ServerError(c, "查询反向代理详情失败")
+		httperr.Failure(c, "查询反向代理详情失败", err)
 		return
 	}
 	response.Success(c, "操作成功", proxydata.ViewResult{Proxy: m, Upstream: upstream})
@@ -235,7 +236,7 @@ func (h *Handler) GatewayDetail(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		response.ServerError(c, "查询 Web 网关服务详情失败")
+		httperr.Failure(c, "查询 Web 网关服务详情失败", err)
 		return
 	}
 	response.Success(c, "操作成功", detail)
@@ -261,7 +262,7 @@ func proxyError(c *gin.Context, err error, fallback string) {
 			return
 		case berrors.CodeSiteApplyFailed:
 			_ = c.Error(coded)
-			response.ServerError(c, coded.Error())
+			response.ServerError(c, httperr.Reason(coded))
 			return
 		}
 		response.BadRequest(c, coded.Error())
@@ -279,7 +280,7 @@ func proxyError(c *gin.Context, err error, fallback string) {
 	case errors.Is(err, berrors.ErrUpstreamNotFound):
 		response.BadRequest(c, "绑定的上游不存在")
 	default:
-		_ = c.Error(err) // 未归类错误记录原始原因，避免 500 无从排查
-		response.ServerError(c, fallback)
+		// 未归类错误记录原始原因，并返回脱敏后的具体失败原因。
+		httperr.Failure(c, fallback, err)
 	}
 }

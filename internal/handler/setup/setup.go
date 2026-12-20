@@ -21,6 +21,7 @@ import (
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
@@ -98,7 +99,7 @@ func (h *Handler) State(c *gin.Context) {
 	installed, err := h.svc.Installed()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询安装状态失败")
+		httperr.Failure(c, "查询安装状态失败", err)
 		return
 	}
 	// 向导入口检查点：前端据此决定渲染安装向导还是登录页。单独打一行

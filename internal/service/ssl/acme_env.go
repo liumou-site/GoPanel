@@ -48,11 +48,11 @@ func (s *Service) prepareACMEEnv(m *certificatedata.Certificate) (*acmeIssueEnv,
 func (s *Service) prepareStandardEnv(m *certificatedata.Certificate) (*acmeIssueEnv, error) {
 	directory, err := acme.ACMECAFromModel(m)
 	if err != nil {
-		return nil, fmt.Errorf(`%w`, ErrInvalidInput)
+		return nil, fmt.Errorf(`%w: 解析 CA 目录地址失败: %v`, ErrInvalidInput, err)
 	}
 	cred, err := resolveDNSAccount(m.DNSAccountUuid)
 	if err != nil {
-		return nil, fmt.Errorf(`%w: %v`, ErrDNSAccountRequired, err)
+		return nil, fmt.Errorf(`%w: %w`, ErrDNSAccountRequired, err)
 	}
 	client, err := acmeIssuer(directory)
 	if err != nil {
@@ -73,7 +73,7 @@ func (s *Service) prepareProviderEnv(m *certificatedata.Certificate) (*acmeIssue
 	}
 	cred, err := resolveManagedAccount(m.DNSAccountUuid)
 	if err != nil {
-		return nil, fmt.Errorf(`%w: %v`, ErrDNSAccountRequired, err)
+		return nil, fmt.Errorf(`%w: %w`, ErrDNSAccountRequired, err)
 	}
 	signer, err := providerSigner(cred)
 	if err != nil {

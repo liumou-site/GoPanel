@@ -13,6 +13,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -83,7 +84,7 @@ func (h *Handler) Index(c *gin.Context) {
 	rows, total, err := h.svc.List(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询上游列表失败")
+		httperr.Failure(c, "查询上游列表失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
@@ -101,7 +102,7 @@ func (h *Handler) All(c *gin.Context) {
 	rows, err := h.svc.ListEnabled()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询上游列表失败")
+		httperr.Failure(c, "查询上游列表失败", err)
 		return
 	}
 	response.Success(c, "操作成功", rows)
@@ -129,7 +130,7 @@ func (h *Handler) Get(c *gin.Context) {
 			response.NotFound(c, "上游不存在")
 			return
 		}
-		response.ServerError(c, "查询上游失败")
+		httperr.Failure(c, "查询上游失败", err)
 		return
 	}
 	response.Success(c, "操作成功", up)
@@ -160,7 +161,7 @@ func (h *Handler) Add(c *gin.Context) {
 		case errors.Is(err, berrors.ErrConflict):
 			response.BadRequest(c, "上游名称已存在")
 		default:
-			response.ServerError(c, "新增上游失败")
+			httperr.Failure(c, "新增上游失败", err)
 		}
 		return
 	}

@@ -10,6 +10,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 	servicemgrsvc "cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
 	"cnb.cool/liuyi178/library/response"
@@ -34,7 +35,7 @@ func (h *Handler) HostServices(c *gin.Context) {
 	rows, err := h.svc.HostServices()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "探测宿主机数据库服务失败")
+		httperr.Failure(c, "探测宿主机数据库服务失败", err)
 		return
 	}
 	response.Success(c, "操作成功", rows)

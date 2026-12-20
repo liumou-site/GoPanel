@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -49,7 +50,7 @@ func (h *Handler) Import(c *gin.Context) {
 			response.BadRequest(c, importCertError(err))
 			return
 		}
-		response.ServerError(c, "导入证书失败: "+importCertError(err))
+		respondCertFailure(c, `导入证书失败`, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -118,8 +119,5 @@ func importCertError(err error) string {
 	if errors.Is(err, sslsvc.ErrConflict) {
 		return `证书名称已存在`
 	}
-	if errors.Is(err, sslsvc.ErrInvalidInput) {
-		return err.Error()
-	}
-	return err.Error()
+	return httperr.Reason(err)
 }

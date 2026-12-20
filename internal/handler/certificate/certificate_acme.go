@@ -5,8 +5,6 @@ import (
 	"errors"
 	"strings"
 
-	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
-
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
@@ -15,6 +13,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	"cnb.cool/liuyi178/library/response"
@@ -43,15 +42,16 @@ func (h *Handler) IssueACME(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, tasksvc.ErrTaskRunning):
-			response.BadRequest(c, err.Error())
+			response.BadRequest(c, httperr.Reason(err))
 		case respondCodedError(c, err):
 			// 带业务错误码（DNS 账号不存在 / 已停用等）：文案由 service 层给出
 		case errors.Is(err, sslsvc.ErrNotFound), errors.Is(err, sslsvc.ErrDNSAccountRequired),
 			errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrConflict),
-			errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
+			errors.Is(err, sslsvc.ErrInvalidDomainsForACME),
+			errors.Is(err, sslsvc.ErrChannelMismatch):
 			response.BadRequest(c, acmeCertError(err))
 		default:
-			httperr.Internal(c, err)
+			respondCertFailure(c, `创建签发任务失败`, err)
 		}
 		return
 	}
@@ -80,15 +80,16 @@ func (h *Handler) RenewACME(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, tasksvc.ErrTaskRunning):
-			response.BadRequest(c, err.Error())
+			response.BadRequest(c, httperr.Reason(err))
 		case errors.Is(err, sslsvc.ErrNotFound):
 			response.NotFound(c, certError(err))
 		case respondCodedError(c, err):
 			// 带业务错误码（DNS 账号被删 / 停用等）：文案由 service 层给出
-		case errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
+		case errors.Is(err, sslsvc.ErrDNSAccountRequired), errors.Is(err, sslsvc.ErrInvalidInput),
+			errors.Is(err, sslsvc.ErrInvalidDomainsForACME), errors.Is(err, sslsvc.ErrChannelMismatch):
 			response.BadRequest(c, acmeCertError(err))
 		default:
-			httperr.Internal(c, err)
+			respondCertFailure(c, `创建续期任务失败`, err)
 		}
 		return
 	}
@@ -106,7 +107,7 @@ func (h *Handler) RenewACME(c *gin.Context) {
 func (h *Handler) CADownload(c *gin.Context) {
 	pem, err := sslsvc.CACertPEM()
 	if err != nil {
-		httperr.Internal(c, err)
+		respondCertFailure(c, `读取私有 CA 根证书失败`, err)
 		return
 	}
 	c.Header(`Content-Disposition`, `attachment; filename="gopanel-ca.crt"`)
@@ -189,7 +190,7 @@ func (h *Handler) RenewSettingsSave(c *gin.Context) {
 	}
 	saved, err := sslsvc.RenewSettingsUpdate(settings)
 	if err != nil {
-		httperr.Internal(c, err)
+		respondCertFailure(c, `保存自动续签设置失败`, err)
 		return
 	}
 	response.Success(c, "操作成功", sslsvc.NewRenewSettingsView(saved, sslsvc.RenewNodeLabel()))
@@ -223,13 +224,8 @@ func respondCodedError(c *gin.Context, err error) bool {
 	return true
 }
 
-// acmeCertError 云平台签发相关错误的统一提示。
+// acmeCertError 云平台签发相关错误：直接透传服务层的实际原因。
+// 哨兵错误在服务层已包含可操作的说明，包装错误还会附带具体域名 / 账号 / CA 信息。
 func acmeCertError(err error) string {
-	switch {
-	case errors.Is(err, sslsvc.ErrDNSAccountRequired):
-		return `请先在 DNS 页配置云平台 DNS 账号，并在证书上选择用于 DNS-01 验证的账号`
-	case errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
-		return `云平台签发仅支持域名（不支持 IP），请调整覆盖域名`
-	}
-	return err.Error()
+	return httperr.Reason(err)
 }

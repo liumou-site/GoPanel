@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	"cnb.cool/liuyi178/library/response"
@@ -175,7 +176,7 @@ func (h *Handler) TimeSyncTest(c *gin.Context) {
 	case err == nil && strings.Compare(taskID, ``) != 0:
 		response.Success(c, "操作成功", settingsdata.TimeSyncTestTaskResponse{TaskID: taskID})
 	case err == nil:
-		response.ServerError(c, `创建 NTP 测试任务失败`)
+		httperr.Failure(c, "创建 NTP 测试任务失败", err)
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, err.Error())
 	default:

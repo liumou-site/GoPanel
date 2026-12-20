@@ -27,6 +27,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	authdata "cnb.cool/liumou178/GoPanel/internal/model/auth"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
 	authsvc "cnb.cool/liumou178/GoPanel/internal/service/auth"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
@@ -95,7 +96,7 @@ func (h *Handler) Captcha(c *gin.Context) {
 	id, b64, err := h.captcha.Generate()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "验证码生成失败")
+		httperr.Failure(c, "验证码生成失败", err)
 		return
 	}
 	image := b64
@@ -123,7 +124,7 @@ func (h *Handler) Captcha(c *gin.Context) {
 func (h *Handler) SM2Key(c *gin.Context) {
 	pub, err := auth.SM2PublicKeyHex()
 	if err != nil {
-		response.ServerError(c, `加密服务不可用，请稍后重试`)
+		httperr.Failure(c, "加密服务不可用，请稍后重试", err)
 		return
 	}
 	response.Success(c, "操作成功", authdata.SM2KeyResponse{

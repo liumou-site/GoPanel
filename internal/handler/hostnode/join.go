@@ -20,6 +20,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -62,7 +63,7 @@ func (h *Handler) ApplyNode(c *gin.Context) {
 		response.BadRequest(c, "申请标识与申请凭据不能为空")
 	default:
 		_ = c.Error(err)
-		response.ServerError(c, "受理接入申请失败")
+		httperr.Failure(c, "受理接入申请失败", err)
 	}
 }
 
@@ -93,6 +94,6 @@ func (h *Handler) ApplyState(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 	default:
 		_ = c.Error(err)
-		response.ServerError(c, "查询接入申请失败")
+		httperr.Failure(c, "查询接入申请失败", err)
 	}
 }

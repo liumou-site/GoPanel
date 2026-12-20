@@ -117,7 +117,7 @@ export default function DNSAccountForm({
           `${res.provider} 连接成功（耗时 ${res.latency_ms} ms）`,
         );
       } else {
-        message.error(res.message || "连接失败，请检查凭据");
+        message.error(res.message);
       }
     } catch (err) {
       message.error(reportError(err, "测试连接失败"));

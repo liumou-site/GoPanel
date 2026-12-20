@@ -116,7 +116,7 @@ func (h *Handler) StoreOfflineApps(c *gin.Context) {
 	views, err := h.svc.OfflineApps()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "读取离线应用列表失败")
+		httperr.Failure(c, "读取离线应用列表失败", err)
 		return
 	}
 	response.Success(c, "操作成功", views)

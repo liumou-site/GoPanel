@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/imageexport"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	"cnb.cool/liumou178/GoPanel/internal/service/taskartifact"
@@ -55,7 +56,7 @@ func (h *Handler) DownloadTicket(c *gin.Context) {
 	}
 	ticket, expires, err := tasksvc.IssueDownloadTicket(id)
 	if err != nil {
-		response.ServerError(c, "签发下载票据失败")
+		httperr.Failure(c, "签发下载票据失败", err)
 		return
 	}
 	response.Success(c, "操作成功", taskdata.DownloadTicketResponse{Ticket: ticket, ExpiresAt: expires})

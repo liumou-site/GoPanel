@@ -10,6 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -29,7 +30,7 @@ func (h *Handler) Monitor(c *gin.Context) {
 			zap.String(`request_id`, requestid.FromContext(c)),
 			zap.Error(err))
 		_ = c.Error(err)
-		response.ServerError(c, "查询数据库监控失败")
+		httperr.Failure(c, "查询数据库监控失败", err)
 		return
 	}
 	logger.Debug(`数据库监控采集完成`,

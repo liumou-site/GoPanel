@@ -107,7 +107,7 @@ func TestProxyErrorFallback(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatalf(`响应解析失败: %v`, err)
 	}
-	if strings.Compare(body.Message, `新增网站失败`) != 0 {
-		t.Fatalf(`兜底文案 = %q`, body.Message)
+	if !strings.Contains(body.Message, `新增网站失败`) || !strings.Contains(body.Message, `boom`) {
+		t.Fatalf(`应返回中性动作文案并附带实际原因，实际 = %q`, body.Message)
 	}
 }

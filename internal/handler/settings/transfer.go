@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -124,14 +125,14 @@ func readTransferUpload(c *gin.Context) ([]byte, bool) {
 	src, err := fh.Open()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `读取上传文件失败`)
+		httperr.Failure(c, "读取上传文件失败", err)
 		return nil, false
 	}
 	defer func() { _ = src.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(src, settingsdata.TransferMaxBytes+1))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `读取上传文件失败`)
+		httperr.Failure(c, "读取上传文件失败", err)
 		return nil, false
 	}
 	if len(raw) > settingsdata.TransferMaxBytes {

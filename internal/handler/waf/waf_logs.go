@@ -6,6 +6,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liuyi178/library/response"
 )
 
@@ -26,7 +27,7 @@ func (h *Handler) Logs(c *gin.Context) {
 	}
 	items, total, err := h.svc.ListLogs(query)
 	if err != nil {
-		response.ServerError(c, `查询审计日志失败`)
+		httperr.Failure(c, "查询审计日志失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: items, Total: total, Page: query.Page, PageSize: query.PageSize}))

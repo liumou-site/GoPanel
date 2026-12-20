@@ -11,6 +11,7 @@ import (
 	configsyncdata "cnb.cool/liumou178/GoPanel/internal/model/configsync"
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configpath"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 	"cnb.cool/liuyi178/library/response"
@@ -62,7 +63,7 @@ func (h *Handler) Scan(c *gin.Context) {
 	files, err := h.svc.ScanLocalByKind(k)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "扫描本地配置目录失败")
+		httperr.Failure(c, "扫描本地配置目录失败", err)
 		return
 	}
 	paths := configpath.EffectivePaths()
@@ -109,7 +110,7 @@ func (h *Handler) ImportLocal(c *gin.Context) {
 	result, err := h.svc.ImportFromLocalByKind(kind(c))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "本地配置导入失败")
+		httperr.Failure(c, "本地配置导入失败", err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -127,7 +128,7 @@ func (h *Handler) ExportLocal(c *gin.Context) {
 	result, err := h.svc.ExportToLocal()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "配置导出到本地失败")
+		httperr.Failure(c, "配置导出到本地失败", err)
 		return
 	}
 	response.Success(c, "操作成功", result)

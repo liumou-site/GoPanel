@@ -8,6 +8,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liuyi178/library/response"
 )
 
@@ -37,7 +38,7 @@ func (h *Handler) Metrics(c *gin.Context) {
 			response.NotFound(c, "节点不存在")
 		default:
 			_ = c.Error(err)
-			response.ServerError(c, "查询节点历史指标失败")
+			httperr.Failure(c, "查询节点历史指标失败", err)
 		}
 		return
 	}

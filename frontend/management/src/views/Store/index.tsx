@@ -17,6 +17,7 @@ import StoreMarket from "./StoreMarket";
 import StoreOverviewStats from "./StoreOverview";
 import StoreSettingsPanel from "./StoreSettingsPanel";
 import "./store.css";
+import { taskFailureMessage } from "@/utils/error";
 
 /** 标签页键（用于校验 URL 的 tab 参数，非法值回退应用市场） */
 const STORE_TAB_KEYS = [
@@ -291,7 +292,7 @@ export default function ManagerStore() {
             setReposRefresh((v) => v + 1);
             message.success(task.result || "仓库同步完成");
           }}
-          onFail={(task) => message.error(task.error_msg || "仓库同步失败")}
+          onFail={(task) => message.error(taskFailureMessage(task))}
         />
       </Modal>
     </div>

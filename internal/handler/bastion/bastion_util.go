@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	"cnb.cool/liuyi178/library/response"
 	"github.com/gin-gonic/gin"
@@ -73,5 +74,5 @@ func bastionError(err error) string {
 	case errors.Is(err, bastion.ErrReplayNotFound):
 		return `该会话没有录制文件`
 	}
-	return err.Error()
+	return httperr.Reason(err)
 }

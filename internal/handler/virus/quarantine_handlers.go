@@ -7,6 +7,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	virusdata "cnb.cool/liumou178/GoPanel/internal/model/virus"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liuyi178/library/response"
 )
 
@@ -30,7 +31,7 @@ func (h *Handler) Quarantine(c *gin.Context) {
 	}
 	list, total, err := h.svc.QuarantineList(query)
 	if err != nil {
-		response.ServerError(c, `查询隔离区失败`)
+		httperr.Failure(c, "查询隔离区失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: list, Total: total, Page: query.Page, PageSize: query.PageSize}))
@@ -112,7 +113,7 @@ func (h *Handler) UploadDefs(c *gin.Context) {
 	}
 	file, err := header.Open()
 	if err != nil {
-		response.ServerError(c, `读取上传文件失败`)
+		httperr.Failure(c, "读取上传文件失败", err)
 		return
 	}
 	defer func() { _ = file.Close() }()

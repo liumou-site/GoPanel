@@ -10,6 +10,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liuyi178/library/response"
 )
 
@@ -25,7 +26,7 @@ func (h *Handler) CheckAll(c *gin.Context) {
 	summary, err := h.svc.CheckAll()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "全量检测上游失败")
+		httperr.Failure(c, "全量检测上游失败", err)
 		return
 	}
 	response.Success(c, "操作成功", summary)
@@ -53,7 +54,7 @@ func (h *Handler) Check(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		response.ServerError(c, "检测上游失败")
+		httperr.Failure(c, "检测上游失败", err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -81,7 +82,7 @@ func (h *Handler) NodeCheck(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		response.ServerError(c, "检测节点失败")
+		httperr.Failure(c, "检测节点失败", err)
 		return
 	}
 	response.Success(c, "操作成功", result)

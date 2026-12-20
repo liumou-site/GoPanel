@@ -4,6 +4,7 @@ import { Alert, Button, Col, Form, Input, Modal, Row, Select, Tag } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import CertificateAcmeFields from "./CertificateAcmeFields";
 import { buildCertificateDomains } from "./certificateDomains";
+import { filterCAsForAccount } from "./certificateChannel";
 import { downloadCACert, getCertificateCAs } from "@/api/certificate";
 import type { ACMECAItem, CertificateItem } from "@/types/certificate/response";
 import type { CertificateFormData } from "@/types/certificate/request";
@@ -76,9 +77,7 @@ export default function CertificateForm({
     form.setFieldValue("domain_rows", []);
     const account = accounts.find((a) => a.uuid === next);
     if (!account) return;
-    const legal = cas.filter(
-      (c) => !c.provider || c.provider === account.cert_provider,
-    );
+    const legal = filterCAsForAccount(cas, account.cert_provider);
     if (!legal.some((c) => c.value === ca)) {
       const fallback = legal[0];
       if (fallback) {

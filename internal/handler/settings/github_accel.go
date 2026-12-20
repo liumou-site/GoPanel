@@ -5,6 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsstore "cnb.cool/liumou178/GoPanel/internal/model/settings/store"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings/store"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	"cnb.cool/liuyi178/library/response"
@@ -49,7 +50,7 @@ func (h *Handler) GithubAccelSave(c *gin.Context) {
 	cfg, err := settingssvc.GithubAccelSave(*req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `保存 GitHub 加速设置失败`)
+		httperr.Failure(c, "保存 GitHub 加速设置失败", err)
 		return
 	}
 	storesvc.ClearGithubMirrorCache()

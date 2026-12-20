@@ -26,7 +26,7 @@ import type {
   SystemTimezoneInfo,
 } from "@/types/manager/settings/system";
 import type { TaskItem } from "@/types/task/response";
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 import HostnameCard from "@/views/Settings/HostnameCard";
 import SystemTimeCard from "@/views/Settings/SystemTimeCard";
 import TimeSyncTestModal from "@/views/Settings/TimeSyncTestModal";
@@ -169,10 +169,7 @@ export default function SystemTab() {
     }
     setTestFeedback({
       ok: false,
-      message:
-        task.status === "canceled"
-          ? "NTP 测试已取消"
-          : task.error_msg || "NTP 服务器测试失败",
+      message: taskFailureMessage(task),
     });
   };
 

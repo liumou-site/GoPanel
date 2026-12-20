@@ -49,7 +49,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 func (h *Handler) Status(c *gin.Context) {
 	result, err := h.svc.Status()
 	if err != nil {
-		response.ServerError(c, `读取病毒扫描状态失败`)
+		httperr.Failure(c, "读取病毒扫描状态失败", err)
 		return
 	}
 	response.Success(c, "操作成功", result)
@@ -65,7 +65,7 @@ func (h *Handler) Status(c *gin.Context) {
 func (h *Handler) GetSettings(c *gin.Context) {
 	settings, err := h.svc.Settings()
 	if err != nil {
-		response.ServerError(c, `读取病毒扫描设置失败`)
+		httperr.Failure(c, "读取病毒扫描设置失败", err)
 		return
 	}
 	response.Success(c, "操作成功", settings)
@@ -109,5 +109,5 @@ func virusError(c *gin.Context, err error, fallback string) {
 		}
 		return
 	}
-	response.ServerError(c, fallback)
+	httperr.Failure(c, fallback, err)
 }

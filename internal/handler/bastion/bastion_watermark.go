@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -28,7 +29,7 @@ func (h *Handler) WatermarkGet(c *gin.Context) {
 	m, err := bastion.WatermarkGet()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `读取水印设置失败`)
+		httperr.Failure(c, "读取水印设置失败", err)
 		return
 	}
 	response.Success(c, "操作成功", m)
@@ -52,7 +53,7 @@ func (h *Handler) WatermarkSave(c *gin.Context) {
 	m, err := bastion.WatermarkSave(in)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `保存水印设置失败`)
+		httperr.Failure(c, "保存水印设置失败", err)
 		return
 	}
 	response.Success(c, "操作成功", m)

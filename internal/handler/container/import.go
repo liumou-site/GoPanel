@@ -51,7 +51,7 @@ func (h *Handler) ImageImport(c *gin.Context) {
 	}
 	src, err := file.Open()
 	if err != nil {
-		response.ServerError(c, "读取上传文件失败")
+		httperr.Failure(c, "读取上传文件失败", err)
 		return
 	}
 	defer func() { _ = src.Close() }()

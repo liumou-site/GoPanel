@@ -74,7 +74,7 @@ func (h *Handler) Options(c *gin.Context) {
 			zap.String(`request_id`, requestid.FromContext(c)),
 			zap.Error(err))
 		_ = c.Error(err)
-		response.ServerError(c, "查询实例选项失败")
+		httperr.Failure(c, "查询实例选项失败", err)
 		return
 	}
 	logger.Debug(`数据库实例选项查询完成`, zap.Int(`count`, len(rows)), zap.String(`request_id`, requestid.FromContext(c)))
@@ -112,7 +112,7 @@ func (h *Handler) Index(c *gin.Context) {
 			zap.String(`request_id`, requestid.FromContext(c)),
 			zap.Error(err))
 		_ = c.Error(err)
-		response.ServerError(c, "查询数据库实例失败")
+		httperr.Failure(c, "查询数据库实例失败", err)
 		return
 	}
 	logger.Debug(`数据库实例列表查询完成`,

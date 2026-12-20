@@ -8,6 +8,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	virusdata "cnb.cool/liumou178/GoPanel/internal/model/virus"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liuyi178/library/response"
 )
 
@@ -57,7 +58,7 @@ func (h *Handler) Scans(c *gin.Context) {
 	}
 	list, total, err := h.svc.Scans(query)
 	if err != nil {
-		response.ServerError(c, `查询扫描记录失败`)
+		httperr.Failure(c, "查询扫描记录失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: list, Total: total, Page: query.Page, PageSize: query.PageSize}))
@@ -109,7 +110,7 @@ func (h *Handler) Findings(c *gin.Context) {
 	}
 	list, total, err := h.svc.Findings(query)
 	if err != nil {
-		response.ServerError(c, `查询命中记录失败`)
+		httperr.Failure(c, "查询命中记录失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: list, Total: total, Page: query.Page, PageSize: query.PageSize}))

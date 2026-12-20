@@ -126,6 +126,9 @@ func TestPanicRecovery(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("panic 应恢复并返回 500: %d", rec.Code)
 	}
+	if body := rec.Body.String(); !strings.Contains(body, `请求处理失败`) || !strings.Contains(body, `boom`) {
+		t.Fatalf("panic 响应应说明失败原因，实际 %s", body)
+	}
 	e := findEntry(t, logs, `HTTP处理panic`)
 	if e.ContextMap()[`panic`] != `boom` {
 		t.Fatalf("panic 字段不符: %#v", e.ContextMap())

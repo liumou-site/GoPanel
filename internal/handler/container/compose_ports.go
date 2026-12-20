@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liuyi178/library/response"
 )
 
@@ -29,7 +30,7 @@ func (h *Handler) ComposePorts(c *gin.Context) {
 	rows, err := h.svc.ComposeAccessPortsAt(project, c.Query(`endpoint`))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询编排访问端口失败")
+		httperr.Failure(c, "查询编排访问端口失败", err)
 		return
 	}
 	response.Success(c, "操作成功", rows)

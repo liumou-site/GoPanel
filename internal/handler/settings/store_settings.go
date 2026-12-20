@@ -5,6 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	"cnb.cool/liuyi178/library/response"
@@ -43,7 +44,7 @@ func (h *Handler) StoreSettingsSave(c *gin.Context) {
 	cfg, err := settingssvc.StoreSettingsSave(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `保存商店设置失败`)
+		httperr.Failure(c, "保存商店设置失败", err)
 		return
 	}
 	// 优先方式可能变了：旧 tag 缓存对应切换前的取数链路，立即失效

@@ -13,6 +13,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	opdata "cnb.cool/liumou178/GoPanel/internal/model/operationlog"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	opsvc "cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -67,7 +68,7 @@ func (h *Handler) Index(c *gin.Context) {
 	res, err := h.svc.List(params)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询操作日志失败")
+		httperr.Failure(c, "查询操作日志失败", err)
 		return
 	}
 	response.Success(c, "操作成功", res)
@@ -105,7 +106,7 @@ func (h *Handler) Clean(c *gin.Context) {
 	res, err := h.svc.Clean(&req, operator, c.ClientIP())
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "清理操作日志失败")
+		httperr.Failure(c, "清理操作日志失败", err)
 		return
 	}
 	response.Success(c, "操作成功", res)

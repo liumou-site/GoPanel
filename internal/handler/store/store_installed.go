@@ -53,7 +53,7 @@ func (h *Handler) Installed(c *gin.Context) {
 	rows, total, err := h.svc.ListInstalled(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询已安装应用失败")
+		httperr.Failure(c, "查询已安装应用失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
@@ -80,7 +80,7 @@ func (h *Handler) InstalledCheckUpdates(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 	default:
 		_ = c.Error(err)
-		response.ServerError(c, "创建更新检测任务失败")
+		httperr.Failure(c, "创建更新检测任务失败", err)
 	}
 }
 
@@ -104,7 +104,7 @@ func (h *Handler) InstalledDetail(c *gin.Context) {
 			response.NotFound(c, "安装记录不存在")
 			return
 		}
-		response.ServerError(c, "读取安装记录失败")
+		httperr.Failure(c, "读取安装记录失败", err)
 		return
 	}
 	response.Success(c, "操作成功", detail)
@@ -251,7 +251,7 @@ func (h *Handler) InstalledEnv(c *gin.Context) {
 			response.NotFound(c, "安装记录不存在")
 			return
 		}
-		response.ServerError(c, "读取变量文件失败")
+		httperr.Failure(c, "读取变量文件失败", err)
 		return
 	}
 	response.Success(c, "操作成功", env)
@@ -285,7 +285,7 @@ func (h *Handler) InstalledEnvSave(c *gin.Context) {
 		case errors.Is(err, berrors.ErrInvalidInput):
 			response.BadRequest(c, err.Error())
 		default:
-			response.ServerError(c, "保存变量文件失败")
+			httperr.Failure(c, "保存变量文件失败", err)
 		}
 		return
 	}

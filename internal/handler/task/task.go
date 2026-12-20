@@ -11,6 +11,7 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -58,10 +59,7 @@ func taskError(err error) string {
 	if errors.Is(err, berrors.ErrNotFound) {
 		return `任务不存在，请刷新后重试`
 	}
-	if errors.Is(err, tasksvc.ErrTaskRunning) || errors.Is(err, tasksvc.ErrForceStopUnsupported) {
-		return err.Error()
-	}
-	return err.Error()
+	return httperr.Reason(err)
 }
 
 // List 分页查询任务列表。
@@ -87,7 +85,7 @@ func (h *Handler) List(c *gin.Context) {
 	rows, total, err := h.svc.List(query)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询任务列表失败")
+		httperr.Failure(c, "查询任务列表失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
@@ -231,7 +229,7 @@ func (h *Handler) RunningCount(c *gin.Context) {
 	count, err := h.svc.RunningCount()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询运行中任务数失败")
+		httperr.Failure(c, "查询运行中任务数失败", err)
 		return
 	}
 	response.Success(c, "操作成功", taskdata.RunningTaskCountResponse{Count: count})

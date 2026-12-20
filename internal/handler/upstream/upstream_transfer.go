@@ -50,7 +50,7 @@ func (h *Handler) Export(c *gin.Context) {
 	rows, err := h.svc.ExportRows()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "导出上游失败")
+		httperr.Failure(c, "导出上游失败", err)
 		return
 	}
 	writeCSV(c, `gopanel-upstreams.csv`, rows)

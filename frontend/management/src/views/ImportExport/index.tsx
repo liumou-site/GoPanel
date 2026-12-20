@@ -26,7 +26,7 @@ import {
 import { InboxOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
 import TaskProgress from "@/components/TaskProgress";
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 import {
   createExportTask,
   createImportTask,
@@ -198,7 +198,7 @@ export default function ImportExport() {
             downloadExport(exportTaskId);
             message.success("导出完成，已开始下载");
           }}
-          onFail={(t) => message.error(t.error_msg || "导出失败")}
+          onFail={(t) => message.error(taskFailureMessage(t))}
         />
       </Modal>
 
@@ -215,7 +215,7 @@ export default function ImportExport() {
           subject="导入"
           runningHint="正在后台导入，可关闭本窗口稍后在「任务中心」查看"
           onSuccess={() => message.success("导入完成")}
-          onFail={(t) => message.error(t.error_msg || "导入失败")}
+          onFail={(t) => message.error(taskFailureMessage(t))}
         />
       </Modal>
     </div>

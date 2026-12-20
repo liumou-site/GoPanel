@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -44,10 +45,10 @@ func firewallError(err error) string {
 	case errors.Is(err, firewall.ErrPersistFailed):
 		// 规则本身已经下发成功，只是没写进持久化配置：不要加「操作失败」前缀，
 		// 否则用户会以为规则没生效而重复添加
-		return err.Error()
+		return httperr.Reason(err)
 	}
 	// 命令层错误（含 stderr）直接透出，便于用户定位权限等问题
-	return `防火墙操作失败: ` + err.Error()
+	return `防火墙操作失败: ` + httperr.Reason(err)
 }
 
 // permissionHintText 从包装错误里取出「缺什么」的说明（没有则给通用提示）。

@@ -50,7 +50,7 @@ export default function LXCMirrorCard({
           `镜像站可用：${res.images} 个镜像，${res.latency_ms}ms`,
         );
       } else {
-        message.error(res.message || "镜像站不可达");
+        message.error(res.message);
       }
     } catch (err) {
       message.error(reportError(err, "检测 LXC 镜像站失败"));

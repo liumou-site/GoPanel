@@ -34,7 +34,7 @@ func (h *Handler) ImageClean(c *gin.Context) {
 	rows, err := h.svc.ListCleanImages(mode)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询可清理镜像失败")
+		httperr.Failure(c, "查询可清理镜像失败", err)
 		return
 	}
 	response.Success(c, "操作成功", rows)

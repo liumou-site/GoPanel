@@ -183,7 +183,7 @@ func (h *Handler) Import(c *gin.Context) {
 	}
 	src, err := fh.Open()
 	if err != nil {
-		response.ServerError(c, "读取上传文件失败")
+		httperr.Failure(c, "读取上传文件失败", err)
 		return
 	}
 	defer func() { _ = src.Close() }()

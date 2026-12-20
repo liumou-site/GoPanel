@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -61,7 +62,7 @@ func (h *Handler) SessionIndex(c *gin.Context) {
 	req.Normalize()
 	rows, total, err := bastion.BastionSessionList(req)
 	if err != nil {
-		response.ServerError(c, `查询会话记录失败`)
+		httperr.Failure(c, "查询会话记录失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))

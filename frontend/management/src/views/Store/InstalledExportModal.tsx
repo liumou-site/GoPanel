@@ -33,7 +33,7 @@ import type {
   StoreInstalledItem,
 } from "@/types/store/response";
 import { storeVersionText } from "@/utils/storeChannel";
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 
 interface Props {
   /** 导出的安装记录（null = 弹窗关闭） */
@@ -87,7 +87,7 @@ export default function InstalledExportModal({ record, onClose }: Props) {
       if (task.status !== "success") {
         message.error(
           reportError(
-            new Error(task.error_msg || "打包任务未成功"),
+            new Error(taskFailureMessage(task)),
             "导出离线安装组合包失败",
           ),
         );

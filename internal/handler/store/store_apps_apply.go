@@ -95,7 +95,7 @@ func (h *Handler) appByID(c *gin.Context) (*storedata.App, bool) {
 			response.NotFound(c, "应用不存在")
 			return nil, false
 		}
-		response.ServerError(c, "读取应用失败")
+		httperr.Failure(c, "读取应用失败", err)
 		return nil, false
 	}
 	return app, true

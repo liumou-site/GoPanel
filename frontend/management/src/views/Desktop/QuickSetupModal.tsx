@@ -27,7 +27,7 @@ import {
 import TaskProgress from "@/components/TaskProgress";
 import { createDesktopSetupTask, getDesktopSetupPlan } from "@/api/desktop";
 import type { DesktopSetupPlan as Plan } from "@/types/desktop/response";
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 
 const { Text } = Typography;
 
@@ -119,7 +119,7 @@ export default function QuickSetupModal({ open, onClose, onDone }: Props) {
             message.success("快捷配置已完成");
             onDone();
           }}
-          onFail={() => message.error("快捷配置失败，请查看任务日志")}
+          onFail={(task) => message.error(taskFailureMessage(task))}
         />
       ) : loading ? (
         <div style={{ textAlign: "center", padding: 32 }}>

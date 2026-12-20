@@ -15,9 +15,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
 	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
-	"cnb.cool/liuyi178/library/response"
 )
 
 // MCP 协议常量。
@@ -158,6 +158,6 @@ func writeRPC(c *gin.Context, status int, resp *rpcResponse) {
 	c.Status(status)
 	if err := json.NewEncoder(c.Writer).Encode(resp); err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `MCP 响应编码失败`)
+		httperr.Failure(c, "MCP 响应编码失败", err)
 	}
 }

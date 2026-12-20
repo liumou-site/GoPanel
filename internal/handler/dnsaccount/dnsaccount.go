@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -70,7 +71,7 @@ func (h *Handler) Index(c *gin.Context) {
 	rows, total, err := h.svc.List(query)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询 DNS 账号失败")
+		httperr.Failure(c, "查询 DNS 账号失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: query.Page, PageSize: query.Size}))
@@ -197,7 +198,7 @@ func dnsAccountError(err error) string {
 	case errors.Is(err, dnsaccount.ErrInvalidInput):
 		return `参数不合法（名称与厂商必填）`
 	}
-	return err.Error()
+	return httperr.Reason(err)
 }
 
 // atoi 解析分页查询参数（非法输入回退 0，由 QueryRequest.Normalize 兜默认值）。

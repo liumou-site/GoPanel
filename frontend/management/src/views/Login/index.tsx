@@ -77,7 +77,7 @@ export default function Login() {
     } catch (e) {
       // 登录失败必须给出明确提示（验证码错误 / 用户名或密码错误 /
       // 账号已被禁用 / IP 已被锁定，文案取自后端 message）
-      message.error(reportError(e) || "登录失败");
+      message.error(reportError(e));
       // 验证码已随失败作废：刷新图片并清空验证码输入，避免用户重复输入旧码
       form.setFieldValue("code", "");
       refresh();

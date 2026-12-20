@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	"cnb.cool/liuyi178/library/response"
@@ -33,7 +34,7 @@ func (h *Handler) InfraClean(c *gin.Context) {
 		rows, degraded, err := h.svc.ListCleanInfraAggregated(kind, c.Query("engine"))
 		if err != nil {
 			_ = c.Error(err)
-			response.ServerError(c, "查询可清理资源失败")
+			httperr.Failure(c, "查询可清理资源失败", err)
 			return
 		}
 		response.Success(c, "操作成功", containersvc.CleanInfraListResult{Items: rows, Degraded: degraded})
@@ -42,7 +43,7 @@ func (h *Handler) InfraClean(c *gin.Context) {
 	rows, err := h.svc.ListCleanInfra(kind)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询可清理资源失败")
+		httperr.Failure(c, "查询可清理资源失败", err)
 		return
 	}
 	response.Success(c, "操作成功", rows)

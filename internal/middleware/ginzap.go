@@ -16,8 +16,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
+	"fmt"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
+	"cnb.cool/liuyi178/library/response"
 )
 
 // statusType 按响应码分级：5xx 为 error，4xx 为 warn，其余 info。
@@ -108,6 +112,11 @@ func PanicRecovery() gin.HandlerFunc {
 					zap.String(`path`, c.Request.URL.Path),
 					zap.Any(`panic`, rec),
 					zap.ByteString(`stack`, debug.Stack()))
+				c.Abort()
+				if !c.Writer.Written() {
+					response.ServerError(c, httperr.Message(`请求处理失败`, fmt.Errorf(`程序发生异常: %v`, rec)))
+					return
+				}
 				c.AbortWithStatus(http.StatusInternalServerError)
 			}
 		}()

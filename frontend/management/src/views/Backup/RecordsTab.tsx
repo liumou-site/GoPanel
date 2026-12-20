@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Popconfirm, Select, Space, Table, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { DownloadOutlined, UndoOutlined } from "@ant-design/icons";
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 import {
   createRecordDownloadTask,
   deleteBackupRecord,
@@ -98,7 +98,7 @@ export default function RecordsTab({
       const { task_id } = await createRecordDownloadTask(record.id);
       const task = await waitTaskTerminal(task_id);
       if (task.status !== "success") {
-        message.error(task.error_msg || "下载任务未成功，请查看任务详情");
+        message.error(taskFailureMessage(task));
         return;
       }
       await downloadTaskArtifact(task.id);

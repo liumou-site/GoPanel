@@ -13,6 +13,7 @@ import (
 
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liuyi178/library/response"
 )
 
@@ -49,7 +50,7 @@ func (h *Handler) DaemonRestart(c *gin.Context) {
 			response.BadRequest(c, `请输入「确认重启」以确认操作`)
 			return
 		}
-		response.ServerError(c, "重启 Docker 失败")
+		httperr.Failure(c, "重启 Docker 失败", err)
 		return
 	}
 	response.Success(c, "操作成功", res)

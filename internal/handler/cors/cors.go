@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -68,7 +69,7 @@ func (h *Handler) Save(c *gin.Context) {
 		MaxAge:           form.MaxAge,
 	}
 	if err := sysconfig.SaveCORS(cfg); err != nil {
-		response.ServerError(c, "保存跨域设置失败")
+		httperr.Failure(c, "保存跨域设置失败", err)
 		return
 	}
 	response.Success(c, "操作成功", corsdata.StateResponse{
@@ -88,7 +89,7 @@ func (h *Handler) Save(c *gin.Context) {
 // @Router /cors/reset [post]
 func (h *Handler) Reset(c *gin.Context) {
 	if err := sysconfig.ResetCORS(); err != nil {
-		response.ServerError(c, "重置跨域设置失败")
+		httperr.Failure(c, "重置跨域设置失败", err)
 		return
 	}
 	response.Success(c, "操作成功", corsdata.StateResponse{

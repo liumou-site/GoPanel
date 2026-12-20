@@ -17,6 +17,7 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	nodeagentsvc "cnb.cool/liumou178/GoPanel/internal/service/nodeagent"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -141,7 +142,7 @@ func (h *Handler) Self(c *gin.Context) {
 	view, err := h.svc.Self()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询本机接入状态失败")
+		httperr.Failure(c, "查询本机接入状态失败", err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -175,7 +176,7 @@ func (h *Handler) SetSelf(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		response.ServerError(c, "保存接入信息失败")
+		httperr.Failure(c, "保存接入信息失败", err)
 		return
 	}
 	result := &nodeagentdata.JoinResult{}
@@ -222,7 +223,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 func (h *Handler) ClearSelf(c *gin.Context) {
 	if err := h.svc.Leave(); err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "解除本机接入失败")
+		httperr.Failure(c, "解除本机接入失败", err)
 		return
 	}
 	response.Success(c, "操作成功", nil)

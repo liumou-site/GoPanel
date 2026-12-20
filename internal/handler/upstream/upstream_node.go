@@ -12,6 +12,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liuyi178/library/response"
 )
 
@@ -46,7 +47,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		case errors.Is(err, berrors.ErrConflict):
 			response.BadRequest(c, "上游名称已存在")
 		default:
-			response.ServerError(c, "更新上游失败")
+			httperr.Failure(c, "更新上游失败", err)
 		}
 		return
 	}
@@ -70,7 +71,7 @@ func (h *Handler) Delete(c *gin.Context) {
 	unbound, err := h.svc.Delete(uuid)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "删除上游失败")
+		httperr.Failure(c, "删除上游失败", err)
 		return
 	}
 	response.Success(c, "操作成功", upstreamdata.DeleteResult{Unbound: unbound})
@@ -105,7 +106,7 @@ func (h *Handler) NodeList(c *gin.Context) {
 	rows, total, err := h.svc.Nodes(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询后端节点失败")
+		httperr.Failure(c, "查询后端节点失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
@@ -136,7 +137,7 @@ func (h *Handler) NodeAdd(c *gin.Context) {
 		case errors.Is(err, berrors.ErrConflict):
 			response.BadRequest(c, "节点名称已存在")
 		default:
-			response.ServerError(c, "新增后端节点失败")
+			httperr.Failure(c, "新增后端节点失败", err)
 		}
 		return
 	}
@@ -174,7 +175,7 @@ func (h *Handler) NodeEdit(c *gin.Context) {
 		case errors.Is(err, berrors.ErrConflict):
 			response.BadRequest(c, "节点名称已存在")
 		default:
-			response.ServerError(c, "更新后端节点失败")
+			httperr.Failure(c, "更新后端节点失败", err)
 		}
 		return
 	}
@@ -203,7 +204,7 @@ func (h *Handler) NodeDelete(c *gin.Context) {
 		case errors.Is(err, berrors.ErrConflict):
 			response.BadRequest(c, "节点已被上游绑定，请先在上游中解除绑定后再删除")
 		default:
-			response.ServerError(c, "删除后端节点失败")
+			httperr.Failure(c, "删除后端节点失败", err)
 		}
 		return
 	}

@@ -11,6 +11,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -27,7 +28,7 @@ func (h *Handler) Overview(c *gin.Context) {
 	overview, err := h.svc.Overview()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "读取商店概览失败")
+		httperr.Failure(c, "读取商店概览失败", err)
 		return
 	}
 	response.Success(c, "操作成功", overview)
@@ -69,7 +70,7 @@ func (h *Handler) Apps(c *gin.Context) {
 	page, err := h.svc.Apps(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询商店应用失败")
+		httperr.Failure(c, "查询商店应用失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: page.Rows, Total: int64(page.Total), Page: req.Page, PageSize: req.Size}))
@@ -95,7 +96,7 @@ func (h *Handler) AppDetail(c *gin.Context) {
 			response.NotFound(c, "应用不存在")
 			return
 		}
-		response.ServerError(c, "读取应用详情失败")
+		httperr.Failure(c, "读取应用详情失败", err)
 		return
 	}
 	response.Success(c, "操作成功", detail)
@@ -141,7 +142,7 @@ func (h *Handler) AppTags(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		response.ServerError(c, "拉取版本列表失败")
+		httperr.Failure(c, "拉取版本列表失败", err)
 		return
 	}
 	response.Success(c, "操作成功", result)

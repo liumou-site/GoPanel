@@ -144,7 +144,7 @@ func (h *Handler) DownloadArchive(c *gin.Context) {
 	if err := h.svc.WriteArchive(c.Writer, items); err != nil {
 		// 响应头已发出，只能记录并终止；客户端侧表现为下载提前结束
 		_ = c.Error(err)
-		response.ServerError(c, "打包下载失败")
+		httperr.Failure(c, "打包下载失败", err)
 	}
 }
 

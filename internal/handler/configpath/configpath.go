@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configpath"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -70,7 +71,7 @@ func (h *Handler) Save(c *gin.Context) {
 		}
 	}
 	if err := configpath.SaveConfigPaths(paths, req.AutoDetect); err != nil {
-		response.ServerError(c, "保存路径配置失败")
+		httperr.Failure(c, "保存路径配置失败", err)
 		return
 	}
 	response.Success(c, "操作成功", configpath.EffectivePaths())
@@ -86,7 +87,7 @@ func (h *Handler) Save(c *gin.Context) {
 // @Router /config-path/reset [post]
 func (h *Handler) Reset(c *gin.Context) {
 	if err := configpath.ResetConfigPaths(); err != nil {
-		response.ServerError(c, "重置路径配置失败")
+		httperr.Failure(c, "重置路径配置失败", err)
 		return
 	}
 	response.Success(c, "操作成功", configpath.EffectivePaths())

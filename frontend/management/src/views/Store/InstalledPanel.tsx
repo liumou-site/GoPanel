@@ -1,5 +1,5 @@
 /** 已安装应用面板：筛选栏 + 卡片网格（图标 / 运行状态 / 版本端口 / 电源操作） + 分页 */
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Empty, Modal, Pagination, Space, Spin, message } from "antd";
 import TaskProgress from "@/components/TaskProgress";
@@ -242,7 +242,7 @@ export default function InstalledPanel({
             list.refresh();
             message.success(task.result || "更新检测完成");
           }}
-          onFail={(task) => message.error(task.error_msg || "更新检测失败")}
+          onFail={(task) => message.error(taskFailureMessage(task))}
         />
       </Modal>
     </>

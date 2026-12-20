@@ -28,7 +28,7 @@ func (h *Handler) NodeExport(c *gin.Context) {
 	rows, err := h.svc.NodeExportRows()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "导出后端节点失败")
+		httperr.Failure(c, "导出后端节点失败", err)
 		return
 	}
 	writeCSV(c, `gopanel-upstream-nodes.csv`, rows)

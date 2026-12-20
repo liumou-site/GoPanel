@@ -32,7 +32,11 @@ func (h *Handler) View(c *gin.Context) {
 	}
 	view, err := h.svc.Get(uuid)
 	if err != nil {
-		response.NotFound(c, certError(err))
+		if errors.Is(err, sslsvc.ErrNotFound) {
+			response.NotFound(c, certError(err))
+			return
+		}
+		respondCertFailure(c, `读取证书失败`, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -64,7 +68,7 @@ func (h *Handler) Issue(c *gin.Context) {
 			response.BadRequest(c, certError(err))
 			return
 		}
-		response.ServerError(c, "签发证书失败: "+certError(err))
+		respondCertFailure(c, `签发证书失败`, err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -103,7 +107,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		case errors.Is(err, sslsvc.ErrNotFound):
 			response.NotFound(c, certError(err))
 		default:
-			response.ServerError(c, "更新证书失败: "+certError(err))
+			respondCertFailure(c, `更新证书失败`, err)
 		}
 		return
 	}
@@ -136,7 +140,7 @@ func (h *Handler) Renew(c *gin.Context) {
 		case errors.Is(err, sslsvc.ErrInvalidInput):
 			response.BadRequest(c, certError(err))
 		default:
-			response.ServerError(c, "续期证书失败: "+certError(err))
+			respondCertFailure(c, `续期证书失败`, err)
 		}
 		return
 	}
@@ -164,7 +168,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		case errors.Is(err, sslsvc.ErrNotFound):
 			response.NotFound(c, certError(err))
 		default:
-			response.ServerError(c, "删除证书失败: "+certError(err))
+			respondCertFailure(c, `删除证书失败`, err)
 		}
 		return
 	}

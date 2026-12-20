@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Modal, Typography, Upload, message } from "antd";
 import { InboxOutlined } from "@ant-design/icons";
 import { importDockerImage } from "@/api/container";
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 import TaskProgress from "@/components/TaskProgress";
 import EngineTargetSelect from "./EngineTargetSelect";
 import "./container.css";
@@ -73,7 +73,7 @@ export default function UploadImageModal({ open, onCancel, onDone }: Props) {
           subject="导入镜像"
           runningHint="正在后台加载归档，可关闭本窗口稍后在「任务中心」查看"
           onSuccess={onDone}
-          onFail={(t) => message.error(t.error_msg || "导入镜像失败")}
+          onFail={(t) => message.error(taskFailureMessage(t))}
         />
       </Modal>
     );

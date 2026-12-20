@@ -14,6 +14,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -39,7 +40,7 @@ func (h *Handler) Applies(c *gin.Context) {
 	rows, total, err := h.svc.Applies(q)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询接入申请失败")
+		httperr.Failure(c, "查询接入申请失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: q.Page, PageSize: q.Size}))

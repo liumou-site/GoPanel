@@ -71,7 +71,7 @@ export default function UserPassword() {
       // 退出重新登录（logout 内部会跳转登录页）
       logout();
     } catch (e) {
-      message.error(reportError(e, "修改密码失败") || "修改密码失败");
+      message.error(reportError(e, "修改密码失败"));
     } finally {
       setSubmitting(false);
     }

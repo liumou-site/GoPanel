@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	wafsvc "cnb.cool/liumou178/GoPanel/internal/service/waf"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -54,7 +55,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 func (h *Handler) Status(c *gin.Context) {
 	status, err := h.svc.Status()
 	if err != nil {
-		response.ServerError(c, `查询 WAF 状态失败`)
+		httperr.Failure(c, "查询 WAF 状态失败", err)
 		return
 	}
 	response.Success(c, "操作成功", status)
@@ -70,7 +71,7 @@ func (h *Handler) Status(c *gin.Context) {
 func (h *Handler) GetSettings(c *gin.Context) {
 	settings, err := h.svc.GetSettings()
 	if err != nil {
-		response.ServerError(c, `读取 WAF 设置失败`)
+		httperr.Failure(c, "读取 WAF 设置失败", err)
 		return
 	}
 	response.Success(c, "操作成功", settings)
@@ -134,7 +135,7 @@ func (h *Handler) Rules(c *gin.Context) {
 	}
 	items, total, err := h.svc.CustomRules(query)
 	if err != nil {
-		response.ServerError(c, `查询自定义规则失败`)
+		httperr.Failure(c, "查询自定义规则失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: items, Total: total, Page: query.Page, PageSize: query.PageSize}))
@@ -207,7 +208,7 @@ func (h *Handler) DeleteRule(c *gin.Context) {
 		return
 	}
 	if err := h.svc.DeleteCustomRule(uint(id)); err != nil {
-		response.ServerError(c, `删除自定义规则失败`)
+		httperr.Failure(c, "删除自定义规则失败", err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -224,7 +225,7 @@ func (h *Handler) DeleteRule(c *gin.Context) {
 func (h *Handler) Sites(c *gin.Context) {
 	items, err := h.svc.Sites()
 	if err != nil {
-		response.ServerError(c, `查询站点 WAF 状态失败`)
+		httperr.Failure(c, "查询站点 WAF 状态失败", err)
 		return
 	}
 	response.Success(c, "操作成功", items)

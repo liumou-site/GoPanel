@@ -76,8 +76,8 @@ func TestDetailHandlersEngineError(t *testing.T) {
 			continue
 		}
 		body := w.Body.String()
-		if !strings.Contains(body, `服务内部错误，请稍后重试`) {
-			t.Errorf("GET %s 应返回统一内部错误文案，实际 %s", tc.path, body)
+		if !strings.Contains(body, `请求处理失败: `) || strings.Contains(body, `服务内部错误`) {
+			t.Errorf("GET %s 应返回带脱敏原因的失败文案，实际 %s", tc.path, body)
 		}
 		if strings.Contains(body, `nonexistent`) {
 			t.Errorf("GET %s 不应向客户端泄露底层错误细节，实际 %s", tc.path, body)
@@ -151,8 +151,8 @@ func TestWriteHandlersEngineError(t *testing.T) {
 			continue
 		}
 		body := w.Body.String()
-		if !strings.Contains(body, `服务内部错误，请稍后重试`) {
-			t.Errorf("%s %s 应返回统一内部错误文案，实际 %s", tc.method, tc.path, body)
+		if !strings.Contains(body, `请求处理失败: `) || strings.Contains(body, `服务内部错误`) {
+			t.Errorf("%s %s 应返回带脱敏原因的失败文案，实际 %s", tc.method, tc.path, body)
 		}
 		if strings.Contains(body, `nonexistent`) {
 			t.Errorf("%s %s 不应向客户端泄露底层错误细节，实际 %s", tc.method, tc.path, body)
@@ -181,8 +181,8 @@ func TestContainerActionInvalidAction(t *testing.T) {
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("非法 action 应返回 500，实际 %d（%s）", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), `服务内部错误，请稍后重试`) {
-		t.Errorf("应返回统一内部错误文案，实际 %s", w.Body.String())
+	if !strings.Contains(w.Body.String(), `请求处理失败: `) || !strings.Contains(w.Body.String(), `不支持的操作`) {
+		t.Errorf("应返回带具体原因的失败文案，实际 %s", w.Body.String())
 	}
 }
 

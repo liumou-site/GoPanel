@@ -22,6 +22,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	nodegatewaysvc "cnb.cool/liumou178/GoPanel/internal/service/nodegateway"
 	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
 	"cnb.cool/liuyi178/library/response"
@@ -76,7 +77,7 @@ func (h *Handler) Proxy(c *gin.Context) {
 			response.BadRequest(c, "节点未签发接入令牌，请先重置令牌")
 		default:
 			_ = c.Error(resolveErr)
-			response.ServerError(c, "节点信息解析失败")
+			httperr.Failure(c, "节点信息解析失败", resolveErr)
 		}
 		return
 	}

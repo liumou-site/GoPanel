@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -47,7 +48,7 @@ func (h *Handler) AutoSettingsSave(c *gin.Context) {
 	cfg, err := upgrade.UpgradeAutoSettingsSave(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, `保存闲时自动更新设置失败`)
+		httperr.Failure(c, "保存闲时自动更新设置失败", err)
 		return
 	}
 	// 保存即生效：唤醒调度器按新开关 / 窗口立即执行一轮

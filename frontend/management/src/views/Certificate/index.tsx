@@ -6,7 +6,7 @@ import { importCertificate } from "@/api/certificate";
 import type { CertificateImportFormData } from "@/types/certificate/request";
 import type { CertificateItem } from "@/types/certificate/response";
 import type { TaskItem } from "@/types/task/response";
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 import { useCertificate } from "@/hooks/useCertificate";
 import { renewCert, removeCert, exportCert } from "./CertificateActions";
 import { CertificateColumns } from "./CertificateColumns";
@@ -79,7 +79,7 @@ export default function ManagerCertificate() {
 
   /** 后台任务失败 / 取消：失败原因已在进度弹窗内展示，这里补一条提示 */
   const handleTaskFail = (t: TaskItem) => {
-    message.error(t.error_msg || "证书任务失败，详见任务日志");
+    message.error(taskFailureMessage(t));
   };
 
   return (

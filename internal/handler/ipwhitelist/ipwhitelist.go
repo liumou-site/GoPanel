@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	ipwhitelistsvc "cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -45,7 +46,7 @@ func (h *Handler) Index(c *gin.Context) {
 	entries, err := ipwhitelistsvc.LoadEntries()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "读取 IP 白名单失败")
+		httperr.Failure(c, "读取 IP 白名单失败", err)
 		return
 	}
 	rows := make([]ipwhitelistdata.Row, 0, len(entries))
@@ -81,7 +82,7 @@ func (h *Handler) Add(c *gin.Context) {
 		case errors.Is(err, ipwhitelistsvc.ErrDuplicateIP):
 			response.BadRequest(c, "该 IP 已在白名单中")
 		default:
-			response.ServerError(c, "保存白名单失败")
+			httperr.Failure(c, "保存白名单失败", err)
 		}
 		return
 	}
@@ -111,7 +112,7 @@ func (h *Handler) Delete(c *gin.Context) {
 			response.NotFound(c, "该 IP 不在白名单中")
 			return
 		}
-		response.ServerError(c, "保存白名单失败")
+		httperr.Failure(c, "保存白名单失败", err)
 		return
 	}
 	response.Success(c, "操作成功", ipwhitelistdata.Result{IP: form.IP})

@@ -4,6 +4,18 @@
  * 后端统一返回 `{ code, data, message, request_id? }` 信封，code === 200 解包 data。
  */
 
+/** 从后端响应体提取可展示的错误文案（兼容 message/msg/error/detail 与纯文本）。 */
+export function extractBackendMessage(data: unknown): string {
+  if (typeof data === "string") return data.trim();
+  if (!data || typeof data !== "object") return "";
+  const obj = data as Record<string, unknown>;
+  for (const key of ["message", "msg", "error", "detail"]) {
+    const value = obj[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
 /** 标准信封的解包结果 */
 export interface StandardEnvelope {
   /** 是否标准信封 */
@@ -31,9 +43,7 @@ export function readStandardEnvelope(res: unknown): StandardEnvelope {
     matched: true,
     ok: false,
     payload: withRequestID(
-      typeof env.message === "string" && env.message
-        ? env.message
-        : `code ${String(env.code)}`,
+      extractBackendMessage(env) || `code ${String(env.code)}`,
       typeof env.request_id === "string" ? env.request_id : undefined,
     ),
   };

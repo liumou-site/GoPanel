@@ -18,6 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -240,7 +241,7 @@ func routeError(err error) string {
 		return `权限不足，无法修改系统路由：` + permissionHintText(err)
 	}
 	// 内核原始报错直接透出（如「Nexthop has invalid gateway」），便于用户定位
-	return `路由操作失败: ` + err.Error()
+	return `路由操作失败: ` + httperr.Reason(err)
 }
 
 // permissionHintText 从包装错误里取出「缺什么」的说明。

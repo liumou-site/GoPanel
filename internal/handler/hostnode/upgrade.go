@@ -17,6 +17,7 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -95,7 +96,7 @@ func (h *Handler) UpgradeCheckAll(c *gin.Context) {
 	}
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "创建批量检查任务失败")
+		httperr.Failure(c, "创建批量检查任务失败", err)
 		return
 	}
 	response.Success(c, "操作成功", taskdata.TaskStartResponse{TaskID: taskID})
@@ -131,7 +132,7 @@ func (h *Handler) UpgradeBatch(c *gin.Context) {
 		response.BadRequest(c, "没有符合条件的节点：请先「检查更新」，或勾选在线且可升级的节点")
 	default:
 		_ = c.Error(err)
-		response.ServerError(c, "创建批量升级任务失败")
+		httperr.Failure(c, "创建批量升级任务失败", err)
 	}
 }
 

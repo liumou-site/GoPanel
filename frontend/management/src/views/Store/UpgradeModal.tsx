@@ -16,7 +16,7 @@ import type {
   StoreInstalledItem,
   StoreUpgradePreview,
 } from "@/types/store/response";
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 import UpgradeVersionSummary from "./UpgradeVersionSummary";
 import { isImageUpgrade } from "./storeUpgradeText";
 
@@ -113,9 +113,7 @@ export default function UpgradeModal({
             onSuccess();
             onClose();
           }}
-          onFail={(task) =>
-            message.error(task.error_msg || "更新失败，详见任务日志")
-          }
+          onFail={(task) => message.error(taskFailureMessage(task))}
         />
       ) : (
         <>

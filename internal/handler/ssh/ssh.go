@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 	"cnb.cool/liumou178/GoPanel/internal/service/sshmanager"
 	"cnb.cool/liuyi178/library/response"
@@ -250,7 +251,7 @@ func sshError(err error) string {
 	case errors.Is(err, sshmanager.ErrPermission):
 		return `权限不足，无法修改 SSH 配置（需要 root 权限）`
 	}
-	return err.Error()
+	return httperr.Reason(err)
 }
 
 // sinceDays 按 days 计算时间起点（登录日志过滤用）。

@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -62,7 +63,7 @@ func (h *Handler) Export(c *gin.Context) {
 	if len(result.Files) > 1 {
 		payload, zerr := exportZip(result)
 		if zerr != nil {
-			response.ServerError(c, "打包导出文件失败")
+			httperr.Failure(c, "打包导出文件失败", err)
 			return
 		}
 		result.Files = nil
@@ -99,7 +100,7 @@ func (h *Handler) Import(c *gin.Context) {
 			response.BadRequest(c, "未能从清单中解析出主机，请检查文件内容（支持 ssh_config 与逐行清单）")
 			return
 		}
-		response.ServerError(c, "导入主机失败")
+		httperr.Failure(c, "导入主机失败", err)
 		return
 	}
 	response.Success(c, "操作成功", result)

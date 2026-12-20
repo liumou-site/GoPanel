@@ -129,8 +129,9 @@ func ValidateChannel(ca string, account *dnsaccountdata.Account) error {
 	}
 	owner, ok := requiredProviderForCA(ca)
 	if !ok {
-		// 官方 CA / 自定义网关：只要求账号别绑着厂商专属渠道
-		if !strings.EqualFold(bound, dnsaccountdata.CertProviderACME) {
+		// 官方 CA / 自定义网关：只要求账号别绑着厂商专属渠道。
+		// 自定义 ACME 网关账号（custom_acme）同样属于标准协议通道，不能被误判。
+		if !isStandardACMEChannel(bound) {
 			return fmt.Errorf(`%w：CA %s 走标准 ACME 协议，而账号「%s」绑定了 %s。`+
 				`请把账号的证书渠道改为 ACME 标准协议，或把证书 CA 改为该厂商的证书服务`,
 				ErrChannelMismatch, ca, account.Name, dnsaccountdata.CertProviderName(bound))
@@ -150,6 +151,12 @@ func ValidateChannel(ca string, account *dnsaccountdata.Account) error {
 			dnsaccountdata.CertProviderName(ca), dnsaccountdata.CertProviderName(bound))
 	}
 	return nil
+}
+
+// isStandardACMEChannel 账号证书渠道是否为标准 ACME（官方 CA / 自定义网关）。
+func isStandardACMEChannel(channel string) bool {
+	return strings.EqualFold(channel, dnsaccountdata.CertProviderACME) ||
+		strings.EqualFold(channel, dnsaccountdata.CertProviderCustom)
 }
 
 // providerCAOwners 厂商专属 CA → 该 CA 只接受哪家账号。

@@ -197,7 +197,7 @@ func (h *Handler) ImageRemove(c *gin.Context) {
 		return
 	}
 	if err := h.svc.RemoveImageAt(c.Query("endpoint"), id); err != nil {
-		response.ServerError(c, "删除镜像失败")
+		httperr.Failure(c, "删除镜像失败", err)
 		return
 	}
 	response.Success(c, "操作成功", nil)

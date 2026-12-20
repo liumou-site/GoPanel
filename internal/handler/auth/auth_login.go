@@ -17,6 +17,7 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	authdata "cnb.cool/liumou178/GoPanel/internal/model/auth"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
 	authsvc "cnb.cool/liumou178/GoPanel/internal/service/auth"
 	"cnb.cool/liumou178/GoPanel/internal/service/loginlock"
@@ -154,7 +155,7 @@ func (h *Handler) Login(c *gin.Context) {
 	h.session.SetUser(c.Request, u.Username, u.AuthVersion, u)
 	token := h.tokens.IssueWithVersion(u.Username, u.AuthVersion)
 	if strings.Compare(token, ``) == 0 {
-		response.ServerError(c, "登录令牌生成失败")
+		httperr.Failure(c, "登录令牌生成失败", err)
 		return
 	}
 	// 登录成功回写安全入口 Cookie（1Panel 同款），后续请求可免头校验

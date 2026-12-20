@@ -12,6 +12,7 @@ import {
   isSafeEntryEnabled,
 } from "./entrance";
 import {
+  extractBackendMessage,
   generateRequestID,
   getServerRequestID,
   readStandardEnvelope,
@@ -118,10 +119,10 @@ async function handleError(error: AxiosError) {
   const blobMsg = await blobErrorMessage(error.response?.data);
   // 追踪 ID 优先取服务端响应头回传值，其次信封体的 request_id
   const serverRid = getServerRequestID(error);
-  const body = error.response?.data as
-    { message?: string; request_id?: string } | undefined;
+  const body = error.response?.data as { request_id?: string } | undefined;
+  const bodyMsg = extractBackendMessage(error.response?.data);
   const msg = withRequestID(
-    blobMsg || body?.message || error.message,
+    blobMsg || bodyMsg || error.message,
     serverRid || body?.request_id,
   );
   return Promise.reject(new Error(msg));

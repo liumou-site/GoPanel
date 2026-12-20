@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -70,7 +71,7 @@ func (h *Handler) Status(c *gin.Context) {
 	view, err := bastion.BastionStatus()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "读取堡垒机概览失败")
+		httperr.Failure(c, "读取堡垒机概览失败", err)
 		return
 	}
 	response.Success(c, "操作成功", view)
@@ -102,7 +103,7 @@ func (h *Handler) HostIndex(c *gin.Context) {
 	rows, total, err := bastion.BastionHostList(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询主机列表失败")
+		httperr.Failure(c, "查询主机列表失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
@@ -267,7 +268,7 @@ func (h *Handler) Groups(c *gin.Context) {
 	groups, err := bastion.BastionGroupList()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "读取分组失败")
+		httperr.Failure(c, "读取分组失败", err)
 		return
 	}
 	response.Success(c, "操作成功", bastiondata.GroupListResult{List: groups})

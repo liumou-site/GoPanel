@@ -78,6 +78,17 @@ func TestValidateChannelAllowsOfficialCAForAnyVendor(t *testing.T) {
 	}
 }
 
+func TestValidateChannelAllowsCustomACMEChannel(t *testing.T) {
+	// 账号绑定「自定义 ACME 网关」仍走标准 ACME 协议，官方/自定义 CA 都应放行。
+	official := []string{certificatedata.LetsEncrypt, certificatedata.Custom}
+	for _, ca := range official {
+		acc := account(`custom-acc`, dnsaccountdata.ProviderAliyun, dnsaccountdata.CertProviderCustom)
+		if err := ValidateChannel(ca, acc); err != nil {
+			t.Fatalf(`自定义 ACME 渠道账号使用 %s 不应被拒: %v`, ca, err)
+		}
+	}
+}
+
 func TestProviderCertChannel(t *testing.T) {
 	if strings.Compare(ProviderCertChannel(dnsaccountdata.ProviderCloudflare), ``) != 0 {
 		t.Fatal(`Cloudflare 没有自有 CA，不应映射到云厂商证书通道`)

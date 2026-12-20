@@ -13,6 +13,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -178,5 +179,5 @@ func forwardError(err error) string {
 	case isPermissionError(err):
 		return `权限不足，无法修改端口转发：` + permissionHintText(err)
 	}
-	return `端口转发操作失败: ` + err.Error()
+	return `端口转发操作失败: ` + httperr.Reason(err)
 }

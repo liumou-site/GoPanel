@@ -10,6 +10,7 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	proxyserverdata "cnb.cool/liumou178/GoPanel/internal/model/proxyserver"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 	"cnb.cool/liuyi178/library/response"
@@ -70,7 +71,7 @@ func (h *Handler) PreviewConfig(c *gin.Context) {
 			response.NotFound(c, "反向代理不存在")
 			return
 		}
-		response.ServerError(c, "查询反向代理失败")
+		httperr.Failure(c, "查询反向代理失败", err)
 		return
 	}
 	kind := c.Query("type")
@@ -81,7 +82,7 @@ func (h *Handler) PreviewConfig(c *gin.Context) {
 	files, err := configsync.ConfigSyncSvc.RenderForTarget(m, previewRenderTarget(kind, deployTarget))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "生成网站配置失败")
+		httperr.Failure(c, "生成网站配置失败", err)
 		return
 	}
 	content := renderPreviewContent(files, ``)
@@ -117,7 +118,7 @@ func (h *Handler) Preview(c *gin.Context) {
 	files, err := configsync.ConfigSyncSvc.RenderForTarget(&p.ReverseProxy, previewRenderTarget(kind, c.Query("deploy_target")))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "生成网站配置失败")
+		httperr.Failure(c, "生成网站配置失败", err)
 		return
 	}
 	content := renderPreviewContent(files, ``)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -59,7 +60,7 @@ func (h *Handler) Toggle(c *gin.Context) {
 	}
 	info, err := safesvc.SafeEntry.SetEnabled(req.Enabled)
 	if err != nil {
-		response.ServerError(c, `设置安全入口失败`)
+		httperr.Failure(c, "设置安全入口失败", err)
 		return
 	}
 	response.Success(c, "操作成功", info)

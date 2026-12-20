@@ -31,7 +31,7 @@ func (h *Handler) ImageUpdateCheck(c *gin.Context) {
 	rows, err := h.svc.CheckImagesUpdateAt(c.Query("endpoint"), ids)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "镜像更新检测失败")
+		httperr.Failure(c, "镜像更新检测失败", err)
 		return
 	}
 	response.Success(c, "操作成功", rows)

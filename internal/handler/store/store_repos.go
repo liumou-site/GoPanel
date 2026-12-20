@@ -12,6 +12,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -34,7 +35,7 @@ func (h *Handler) RepoIndex(c *gin.Context) {
 	rows, total, err := h.svc.ListRepos(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询商店仓库失败")
+		httperr.Failure(c, "查询商店仓库失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
@@ -64,7 +65,7 @@ func (h *Handler) RepoAdd(c *gin.Context) {
 	case errors.Is(err, berrors.ErrConflict):
 		response.BadRequest(c, "仓库已存在（名称或唯一 KEY 冲突）")
 	default:
-		response.ServerError(c, "新增商店仓库失败")
+		httperr.Failure(c, "新增商店仓库失败", err)
 	}
 }
 
@@ -93,7 +94,7 @@ func (h *Handler) RepoEdit(c *gin.Context) {
 			response.NotFound(c, "仓库不存在")
 			return
 		}
-		response.ServerError(c, "更新商店仓库失败")
+		httperr.Failure(c, "更新商店仓库失败", err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -114,7 +115,7 @@ func (h *Handler) RepoDelete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.DeleteRepo(id); err != nil {
-		response.ServerError(c, "删除商店仓库失败")
+		httperr.Failure(c, "删除商店仓库失败", err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -140,6 +141,6 @@ func (h *Handler) RepoSync(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 	default:
 		_ = c.Error(err)
-		response.ServerError(c, "创建仓库同步任务失败")
+		httperr.Failure(c, "创建仓库同步任务失败", err)
 	}
 }

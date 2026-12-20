@@ -5,6 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liuyi178/library/response"
 )
 
@@ -35,7 +36,7 @@ func (h *Handler) UpdateRecords(c *gin.Context) {
 	rows, total, err := h.svc.ListStoreUpdateRecords(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询应用更新记录失败")
+		httperr.Failure(c, "查询应用更新记录失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{

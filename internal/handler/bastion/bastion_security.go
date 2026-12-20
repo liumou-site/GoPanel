@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	"cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -95,7 +96,7 @@ func (h *Handler) SecuritySet(c *gin.Context) {
 			response.BadRequest(c, "安全码长度需为 4-64 位")
 			return
 		}
-		response.ServerError(c, "设置安全码失败")
+		httperr.Failure(c, "设置安全码失败", err)
 		return
 	}
 	// 设置成功即视为本次会话已通过校验，避免立刻再次输入
@@ -141,7 +142,7 @@ func (h *Handler) SecurityToggle(c *gin.Context) {
 			response.BadRequest(c, bastionError(err))
 			return
 		}
-		response.ServerError(c, "更新安全码开关失败")
+		httperr.Failure(c, "更新安全码开关失败", err)
 		return
 	}
 	response.Success(c, "操作成功", view)

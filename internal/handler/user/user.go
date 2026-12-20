@@ -13,6 +13,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	usersvc "cnb.cool/liumou178/GoPanel/internal/service/user"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -108,6 +109,6 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 	case errors.Is(err, usersvc.ErrPasswordSame):
 		response.BadRequest(c, `新密码不能与原密码相同`)
 	default:
-		response.ServerError(c, `密码更新失败，请稍后重试`)
+		httperr.Failure(c, "密码更新失败，请稍后重试", err)
 	}
 }

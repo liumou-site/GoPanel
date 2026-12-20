@@ -157,7 +157,7 @@ func (h *Handler) Config(c *gin.Context) {
 		case errors.Is(err, servicemgr.ErrInvalidInput):
 			response.BadRequest(c, `路径不在该服务的配置白名单内`)
 		default:
-			response.ServerError(c, "读取配置失败")
+			httperr.Failure(c, "读取配置失败", err)
 		}
 		return
 	}
@@ -187,7 +187,7 @@ func (h *Handler) Action(c *gin.Context) {
 		case errors.Is(err, servicemgr.ErrNotAvailable):
 			response.Conflict(c, serviceError(err))
 		default:
-			response.ServerError(c, "服务操作失败")
+			httperr.Failure(c, "服务操作失败", err)
 		}
 		return
 	}
@@ -204,5 +204,5 @@ func serviceError(err error) string {
 	case errors.Is(err, servicemgr.ErrNotFound):
 		return `服务不在管理清单内`
 	}
-	return err.Error()
+	return httperr.Reason(err)
 }

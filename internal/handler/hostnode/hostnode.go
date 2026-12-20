@@ -14,6 +14,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httperr"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 	"cnb.cool/liuyi178/library/response"
 )
@@ -75,7 +76,7 @@ func (h *Handler) Index(c *gin.Context) {
 	rows, total, err := h.svc.List(req)
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询主机节点失败")
+		httperr.Failure(c, "查询主机节点失败", err)
 		return
 	}
 	response.Success(c, "查询成功", response.NewListResponse(response.ListParams{Items: rows, Total: total, Page: req.Page, PageSize: req.Size}))
@@ -108,7 +109,7 @@ func (h *Handler) Edit(c *gin.Context) {
 			response.NotFound(c, "节点不存在")
 			return
 		}
-		response.ServerError(c, "更新主机节点失败")
+		httperr.Failure(c, "更新主机节点失败", err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -136,7 +137,7 @@ func (h *Handler) Get(c *gin.Context) {
 			response.NotFound(c, "节点不存在")
 			return
 		}
-		response.ServerError(c, "查询主机节点失败")
+		httperr.Failure(c, "查询主机节点失败", err)
 		return
 	}
 	response.Success(c, "操作成功", node)
@@ -162,7 +163,7 @@ func (h *Handler) Delete(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		response.ServerError(c, "删除主机节点失败")
+		httperr.Failure(c, "删除主机节点失败", err)
 		return
 	}
 	response.Success(c, "操作成功", nil)
@@ -189,7 +190,7 @@ func (h *Handler) Check(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		response.ServerError(c, "检测主机节点失败")
+		httperr.Failure(c, "检测主机节点失败", err)
 		return
 	}
 	// 探到在线就顺手补采一个性能样本（异步，不拖慢这次响应）：

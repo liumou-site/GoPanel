@@ -9,7 +9,7 @@ import type {
   LXCImageEntry,
   LXCPreflightResult,
 } from "@/types/container/lxc_image";
-import { reportError } from "@/utils/error";
+import { reportError, taskFailureMessage } from "@/utils/error";
 import { LXCCreateDefaults, LXCCreateFields } from "./LXCCreateFields";
 import { PreflightPanel } from "./LXCCreateResult";
 import TaskProgressModal from "./TaskProgressModal";
@@ -194,7 +194,7 @@ export function LXCCreateModal({
           if (task.status === "success") {
             message.success("容器创建完成");
           } else if (task.status === "failed") {
-            message.error("容器创建失败，详见任务日志");
+            message.error(taskFailureMessage(task));
           }
         }}
       />
