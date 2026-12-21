@@ -2,9 +2,10 @@
  *  发布说明），确认后创建后台更新任务并展示实时进度。
  *
  *  更新保留安装时确定的全部自定义参数（应用选项 / .env / 挂载路径 / 端口 /
- *  数据库关联 / AI 绑定），只替换主程序：docker 先拉取当前引用镜像，成功后再
- *  重建容器；binary 替换可执行文件并按原有运行状态重启。二进制提交时带上
- *  预览到的目标 tag，Docker 不传 tag（更新判定只看镜像摘要）。 */
+ *  数据库关联 / AI 绑定），只替换主程序：docker 先拉取当前引用镜像，拉取成功
+ *  后才写入配置并重建容器；binary 先下载并替换可执行文件，成功后写配置并按原
+ *  运行状态重启。下载或拉取镜像失败时不会改动现有应用服务与配置。二进制提交
+ *  时带上预览到的目标 tag，Docker 不传 tag（更新判定只看镜像摘要）。 */
 import { useEffect, useState } from "react";
 import { Alert, Modal, Typography, message } from "antd";
 import {
@@ -120,8 +121,8 @@ export default function UpgradeModal({
           <Alert
             type="info"
             showIcon
-            title="更新会保留你已配置的参数"
-            description="应用选项、.env 变量、挂载路径、端口、数据库关联与 AI 绑定均沿用当前安装，只替换主程序。"
+            title="更新会保留你已配置的参数，下载或拉取失败不影响现有服务"
+            description="应用选项、.env 变量、挂载路径、端口、数据库关联与 AI 绑定均沿用当前安装，只替换主程序；下载新归档或拉取镜像失败时，现有应用配置、容器 / 服务与运行状态保持不变。"
             style={{ marginBottom: 16 }}
           />
           <UpgradeVersionSummary
@@ -140,8 +141,8 @@ export default function UpgradeModal({
           <Paragraph style={{ marginBottom: 0 }}>
             <Text strong>执行方式：</Text>
             {binary
-              ? "下载新归档并替换可执行文件；原服务在运行则自动重启"
-              : "先拉取镜像，拉取成功后再重建容器（拉取失败不替换）"}
+              ? "先下载新归档，成功后再替换可执行文件、写入配置并按原运行状态重启（下载失败不做任何改动）"
+              : "先拉取镜像，拉取成功后才落盘配置、准备网络并重建容器（拉取失败不做任何改动）"}
           </Paragraph>
         </>
       )}

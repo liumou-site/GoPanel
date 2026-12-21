@@ -90,8 +90,23 @@ func runStoreCompose(timeout int, workDir string, args ...string) (string, error
 // 安装 / 卸载这类任务的所有 compose 动作都走这里，而不是事后再拼一份「看起来
 // 差不多」的命令串 —— 记下来的必须就是跑过的。
 func runStoreComposeInTask(ctx context.Context, r *tasksvc.Runner, workDir string, args ...string) (string, error) {
-	composePath := filepath.Join(workDir, `compose.yaml`)
-	fullArgs := append([]string{`compose`, `-f`, composePath}, args...)
+	return runStoreComposeFileInTask(ctx, r, storeComposeFileParams{ComposePath: filepath.Join(workDir, `compose.yaml`)}, args...)
+}
+
+// storeComposeFileParams 指定 compose 文件与可选 --env-file。
+type storeComposeFileParams struct {
+	ComposePath string
+	EnvFile     string
+}
+
+// runStoreComposeFileInTask 同 runStoreComposeInTask，但支持指定 compose 文件与
+// --env-file（更新前在临时目录校验编排镜像清单时使用，避免写入现有应用目录）。
+func runStoreComposeFileInTask(ctx context.Context, r *tasksvc.Runner, p storeComposeFileParams, args ...string) (string, error) {
+	fullArgs := []string{`compose`, `-f`, p.ComposePath}
+	if strings.Compare(p.EnvFile, ``) != 0 {
+		fullArgs = append(fullArgs, `--env-file`, p.EnvFile)
+	}
+	fullArgs = append(fullArgs, args...)
 	dockerArgs := storeDockerArgs(fullArgs...)
 	res := r.Exec(ctx, storeComposeTimeout, `docker`, dockerArgs...)
 	out := res.Output

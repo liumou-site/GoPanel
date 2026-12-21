@@ -58,6 +58,9 @@ func (s *StoreService) taskStepPackageDownload(tc *storeTaskContext) tasksvc.Ste
 		if tc.req.Offline {
 			local, err := s.storeOfflinePackageArchive(tc.app.Ident, pkg.Format)
 			if err != nil {
+				if tc.req.Upgrade {
+					return fmt.Errorf(`获取离线安装包失败（现有应用未做任何改动）: %w`, err)
+				}
 				return err
 			}
 			r.Logf(`离线安装：直接使用上传的安装包 %s`, local)
@@ -69,6 +72,9 @@ func (s *StoreService) taskStepPackageDownload(tc *storeTaskContext) tasksvc.Ste
 			Ctx: ctx, Runner: r, WorkDir: pkg.WorkDir, URL: pkg.URL, FileName: pkg.PackageFile,
 		})
 		if err != nil {
+			if tc.req.Upgrade {
+				return fmt.Errorf(`下载新版安装包失败（现有应用未做任何改动）: %w`, err)
+			}
 			return err
 		}
 		r.Logf(`安装包已下载：%s`, target)

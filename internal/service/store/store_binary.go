@@ -68,32 +68,43 @@ func storeDownloadTo(p storeDownloadParams) (string, error) {
 }
 
 // storeBinaryDownloadDirect 非 GitHub 源或加速关闭时的原有 curl/wget 直连下载。
+// 先写同目录临时文件，成功后再原子 rename 到目标位置：失败不覆盖已有安装包，
+// 也不在应用目录留下半成品。
 func storeBinaryDownloadDirect(p storeDownloadParams) (string, error) {
 	archive := filepath.Join(p.WorkDir, p.FileName)
 	ctx, r, url := p.Ctx, p.Runner, p.URL
+	tmp, err := os.CreateTemp(p.WorkDir, `.download-*.part`)
+	if err != nil {
+		return archive, fmt.Errorf(`创建下载临时文件失败: %w`, err)
+	}
+	tmpPath := tmp.Name()
+	_ = tmp.Close()
+	defer func() { _ = os.Remove(tmpPath) }()
 	if strings.Compare(gcsexec.LookPath(`curl`), ``) != 0 {
 		args := append([]string{`curl`, `-fsSL`,
 			`--connect-timeout`, `30`, `--max-time`, fmt.Sprintf(`%d`, storeDownloadTimeout)},
 			storeProxyArgs(`curl`)...)
-		args = append(args, `-o`, archive, url)
+		args = append(args, `-o`, tmpPath, url)
 		res := r.Exec(ctx, storeDownloadTimeout, args[0], args[1:]...)
 		if res.Err != nil {
 			return archive, fmt.Errorf(`%s 失败: %s`, tasksvc.CommandText(`curl`),
 				firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
 		}
-		return archive, nil
-	}
-	if strings.Compare(gcsexec.LookPath(`wget`), ``) != 0 {
+	} else if strings.Compare(gcsexec.LookPath(`wget`), ``) != 0 {
 		args := append([]string{`wget`, `-q`, `-T`, `30`}, storeProxyArgs(`wget`)...)
-		args = append(args, `-O`, archive, url)
+		args = append(args, `-O`, tmpPath, url)
 		res := r.Exec(ctx, storeDownloadTimeout, args[0], args[1:]...)
 		if res.Err != nil {
 			return archive, fmt.Errorf(`%s 失败: %s`, tasksvc.CommandText(`wget`),
 				firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
 		}
-		return archive, nil
+	} else {
+		return ``, fmt.Errorf(`宿主环境缺少 curl / wget，无法下载归档`)
 	}
-	return ``, fmt.Errorf(`宿主环境缺少 curl / wget，无法下载归档`)
+	if err := os.Rename(tmpPath, archive); err != nil {
+		return archive, fmt.Errorf(`保存下载文件失败: %w`, err)
+	}
+	return archive, nil
 }
 
 // storeProxyArgs 按工具返回代理参数（未配置代理或地址非法时返回 nil）。

@@ -127,12 +127,12 @@ export default function InstalledCard({
                                 item.current_image_digest,
                               )} → 远端 ${shortDigest(item.target_image_digest)}）`
                             : " 有更新"
-                        }，点击「更新」会先拉取镜像，成功后再重建容器`
+                        }，点击「更新」会先拉取镜像，拉取成功后才落盘配置并重建容器（拉取失败不改动现有服务）`
                       : `有新版本${item.target_tag ? ` ${item.target_tag}` : ""}${
                           item.target_channel_label
                             ? `（${item.target_channel_label}）`
                             : ""
-                        }，点击「更新」保留现有参数只替换主程序`
+                        }，点击「更新」保留现有参数只替换主程序（下载失败不改动现有服务）`
                   }
                 >
                   <Tag color="orange" icon={<ArrowUpOutlined />}>

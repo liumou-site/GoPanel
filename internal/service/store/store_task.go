@@ -115,9 +115,10 @@ func (s *StoreService) dockerTaskSteps(tc *storeTaskContext) []tasksvc.Step {
 	if tc.req.Upgrade {
 		return []tasksvc.Step{
 			{Name: `校验并渲染更新计划`, Fn: s.taskStepPlan(tc)},
+			// 镜像必须先拉取成功再落盘/动网络/重建容器：失败时现有应用完全不受影响
+			imageStep,
 			{Name: `落盘编排与环境变量文件`, Fn: s.taskStepWriteFiles(tc)},
 			{Name: `准备容器网络`, Fn: s.taskStepPrepareNetworks(tc)},
-			imageStep,
 			{Name: `重建容器`, Fn: s.taskStepDockerUpgradeStart(tc)},
 			{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
 		}

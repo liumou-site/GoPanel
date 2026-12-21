@@ -173,7 +173,9 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 			`该应用目录 .env 已有 %d 个自定义变量（%s），本次安装只覆盖同名键，其余键与注释原样保留`,
 			len(custom), strings.Join(custom, `, `)))
 	}
-	if req.Execute {
+	// 一键更新不在计划阶段落盘：必须先拉取镜像 / 下载归档成功，再写文件、动服务，
+	// 避免下载或拉取失败时改动现有应用的 compose/.env。
+	if req.Execute && !req.Upgrade {
 		if err := s.writePlanFiles(plan, workDir); err != nil {
 			return nil, err
 		}

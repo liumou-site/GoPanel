@@ -77,6 +77,49 @@ func TestUpgradeStepsKeepMainProgram(t *testing.T) {
 	dockerNames := stepNames(svc.dockerTaskSteps(tc))
 	assertStepPresent(t, dockerNames, `预拉取镜像`, `重建容器`, `登记安装记录`)
 	assertStepAbsent(t, dockerNames, `关联数据库`, `初始化配置文件`, `创建后端节点与上游`, `开放防火墙端口`)
+
+	packageNames := stepNames(svc.packageTaskSteps(tc))
+	assertStepPresent(t, packageNames, `下载新版安装包`, `安装新版包`)
+}
+
+// TestUpgradeFetchFailureBeforeMutation 更新必须先完成下载 / 拉取镜像，
+// 再落盘配置、准备网络或动现有服务；下载 / 拉取失败时现有应用不受任何影响。
+func TestUpgradeFetchFailureBeforeMutation(t *testing.T) {
+	svc := &StoreService{}
+	tc := &storeTaskContext{req: &StoreApplyRequest{Upgrade: true}}
+
+	dockerNames := stepNames(svc.dockerTaskSteps(tc))
+	assertStepBefore(t, dockerNames, `预拉取镜像`, `落盘编排与环境变量文件`)
+	assertStepBefore(t, dockerNames, `预拉取镜像`, `准备容器网络`)
+	assertStepBefore(t, dockerNames, `预拉取镜像`, `重建容器`)
+	assertStepBefore(t, dockerNames, `落盘编排与环境变量文件`, `重建容器`)
+
+	binaryNames := stepNames(svc.binaryTaskSteps(tc))
+	assertStepBefore(t, binaryNames, `下载并替换主程序`, `落盘环境变量文件`)
+	assertStepBefore(t, binaryNames, `下载并替换主程序`, `配置可执行文件`)
+	assertStepBefore(t, binaryNames, `下载并替换主程序`, `写入 systemd 单元`)
+	assertStepBefore(t, binaryNames, `下载并替换主程序`, `重启服务`)
+
+	packageNames := stepNames(svc.packageTaskSteps(tc))
+	assertStepBefore(t, packageNames, `下载新版安装包`, `安装新版包`)
+	assertStepBefore(t, packageNames, `下载新版安装包`, `按原状态恢复服务`)
+}
+
+// assertStepBefore 断言 before 步骤排在 after 步骤之前。
+func assertStepBefore(t *testing.T, names []string, before, after string) {
+	t.Helper()
+	bi, ai := -1, -1
+	for i, name := range names {
+		if strings.Compare(name, before) == 0 && bi < 0 {
+			bi = i
+		}
+		if strings.Compare(name, after) == 0 && ai < 0 {
+			ai = i
+		}
+	}
+	if bi < 0 || ai < 0 || bi > ai {
+		t.Fatalf("步骤顺序错误：%q 必须先于 %q，实际步骤: %v", before, after, names)
+	}
 }
 
 // TestInstallStepsUnchanged 非升级路径的步骤集合不受影响（回归保护）

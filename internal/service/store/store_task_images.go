@@ -14,6 +14,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -35,12 +36,12 @@ import (
 // 继续重建容器（否则「更新成功」实际仍是旧版本）。
 func (s *StoreService) taskStepPullImages(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		images, err := storeImageList(ctx, tc.plan, r)
+		images, err := storeImageList(ctx, tc, r)
 		if err != nil {
 			// 更新必须先确认镜像清单并拉取成功：清单都解析不出来时，后续
 			// compose up 可能自行拉取甚至复用旧镜像，不能当作「已更新」
 			if tc.req.Upgrade {
-				return fmt.Errorf(`解析应用镜像清单失败，无法确认更新镜像已拉取: %w`, err)
+				return fmt.Errorf(`解析应用镜像清单失败，无法确认更新镜像已拉取（现有应用未做任何改动）: %w`, err)
 			}
 			r.Logf(`⚠ 解析镜像清单失败（%v），跳过预拉取，由启动步骤自行拉取`, err)
 			return nil
@@ -48,7 +49,11 @@ func (s *StoreService) taskStepPullImages(tc *storeTaskContext) tasksvc.StepFunc
 		if len(images) == 0 {
 			return nil
 		}
-		r.Logf(`开始拉取 %d 个镜像，全部拉取完成后才会启动容器`, len(images))
+		if tc.req.Upgrade {
+			r.Logf(`开始拉取 %d 个镜像，全部拉取成功后才会落盘配置并重建容器；失败不会改动现有应用服务`, len(images))
+		} else {
+			r.Logf(`开始拉取 %d 个镜像，全部拉取完成后才会启动容器`, len(images))
+		}
 		pull := containersvc.Svc.PullForTask
 		if tc.req.Upgrade {
 			pull = containersvc.Svc.PullForTaskStrict
@@ -59,10 +64,17 @@ func (s *StoreService) taskStepPullImages(tc *storeTaskContext) tasksvc.StepFunc
 			}
 			r.Logf(`（%d/%d）拉取镜像：%s`, i+1, len(images), image)
 			if err := pull(ctx, image, r); err != nil {
+				if tc.req.Upgrade {
+					return fmt.Errorf(`拉取镜像 %s 失败，现有应用未做任何改动: %w`, image, err)
+				}
 				return fmt.Errorf(`拉取镜像 %s 失败: %w`, image, err)
 			}
 		}
-		r.Logf(`镜像就绪，共 %d 个`, len(images))
+		if tc.req.Upgrade {
+			r.Logf(`镜像就绪，共 %d 个（现有应用尚未改动）`, len(images))
+		} else {
+			r.Logf(`镜像就绪，共 %d 个`, len(images))
+		}
 		return nil
 	}
 }
@@ -74,12 +86,19 @@ func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.S
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		archive, err := s.storeOfflineDockerArchive(tc.app.Ident)
 		if err != nil {
+			if tc.req.Upgrade {
+				return fmt.Errorf(`读取离线镜像归档失败（现有应用未做任何改动）: %w`, err)
+			}
 			return err
 		}
 		r.Logf(`离线安装：从本地归档加载镜像 %s（不连接镜像仓库）`, archive)
 		res := r.Exec(ctx, storeOfflineImageLoadTimeout, `docker`, storeDockerArgs(`load`, `-i`, archive)...)
 		if res.Err != nil {
-			return fmt.Errorf(`加载镜像归档失败: %s`, firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
+			reason := firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error())
+			if tc.req.Upgrade {
+				return fmt.Errorf(`加载镜像归档失败（现有应用未做任何改动）: %s`, reason)
+			}
+			return fmt.Errorf(`加载镜像归档失败: %s`, reason)
 		}
 		if out := strings.TrimSpace(res.Output); strings.Compare(out, ``) != 0 {
 			for _, line := range splitStoreLogLines(out) {
@@ -87,7 +106,13 @@ func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.S
 			}
 		}
 		// 镜像就绪核对：compose 引用的镜像必须都在本地（已加载或原本就有）
-		refs, err := storeComposeImagesInTask(ctx, r, workDirOfPlan(tc.plan))
+		var refs []string
+		if tc.req.Upgrade && tc.plan != nil && strings.Compare(tc.plan.Compose, ``) != 0 {
+			// 更新尚未落盘新编排，按计划渲染内容临时解析，不能读旧 compose
+			refs, err = storePlanImageList(ctx, tc.plan, r)
+		} else {
+			refs, err = storeComposeImagesInTask(ctx, r, workDirOfPlan(tc.plan))
+		}
 		if err != nil {
 			r.Logf(`⚠ 解析 compose 镜像清单失败（%v），跳过就绪核对，由启动步骤自行校验`, err)
 			return nil
@@ -99,6 +124,10 @@ func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.S
 			}
 		}
 		if len(missing) > 0 {
+			if tc.req.Upgrade {
+				return fmt.Errorf(`离线安装包缺少应用所需的镜像（现有应用未做任何改动）：%s。请把以下镜像用 docker save 一并导出后重新上传：%s`,
+					strings.Join(missing, `、`), strings.Join(missing, ` `))
+			}
 			return fmt.Errorf(`离线安装包缺少应用所需的镜像：%s。请把以下镜像用 docker save 一并导出后重新上传：%s`,
 				strings.Join(missing, `、`), strings.Join(missing, ` `))
 		}
@@ -108,14 +137,24 @@ func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.S
 }
 
 // storeImageList 解析编排引用的镜像清单；无编排或清单为空时记一条日志便于排查。
+// 更新路径用计划渲染的 compose/.env 在临时目录解析，避免拉取前落盘现有应用目录。
 // 解析失败返回错误，由调用方按安装 / 更新场景决定是否阻断。
-func storeImageList(ctx context.Context, plan *StoreInstallPlan, r *tasksvc.Runner) ([]string, error) {
+func storeImageList(ctx context.Context, tc *storeTaskContext, r *tasksvc.Runner) ([]string, error) {
+	plan := tc.plan
 	if plan == nil || strings.Compare(plan.Compose, ``) == 0 {
 		r.Logf(`该应用未提供编排文件，跳过镜像预拉取`)
 		return nil, nil
 	}
-	r.Logf(`读取编排引用的镜像清单（仅解析 compose 配置，不会启动容器）`)
-	images, err := storeComposeImagesInTask(ctx, r, workDirOfPlan(plan))
+	var (
+		images []string
+		err    error
+	)
+	if tc.req.Upgrade {
+		images, err = storePlanImageList(ctx, plan, r)
+	} else {
+		r.Logf(`读取编排引用的镜像清单（仅解析 compose 配置，不会启动容器）`)
+		images, err = storeComposeImagesInTask(ctx, r, workDirOfPlan(plan))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -125,6 +164,37 @@ func storeImageList(ctx context.Context, plan *StoreInstallPlan, r *tasksvc.Runn
 	}
 	r.Logf(`编排共引用 %d 个镜像：%s`, len(images), strings.Join(images, `, `))
 	return images, nil
+}
+
+// storePlanImageList 用更新计划里的 compose 与 .env 在临时目录解析镜像清单：
+// 此时现有应用目录尚未改动，拉取失败也不会污染现有编排/变量或影响运行中的服务。
+func storePlanImageList(ctx context.Context, plan *StoreInstallPlan, r *tasksvc.Runner) ([]string, error) {
+	r.Logf(`读取更新计划引用的镜像清单（仅解析 compose 配置，不会改动现有应用）`)
+	tmpDir, err := os.MkdirTemp(``, `gopanel-store-plan-`)
+	if err != nil {
+		return nil, fmt.Errorf(`创建临时计划目录失败: %w`, err)
+	}
+	defer func() { _ = os.RemoveAll(tmpDir) }()
+	composePath := filepath.Join(tmpDir, `compose.yaml`)
+	if err := os.WriteFile(composePath, []byte(plan.Compose), 0o600); err != nil {
+		return nil, fmt.Errorf(`写入临时编排文件失败: %w`, err)
+	}
+	envFile := ``
+	envContent := plan.EnvContent
+	if strings.Compare(strings.TrimSpace(envContent), ``) == 0 && len(plan.Vars) > 0 {
+		envContent = strings.Join(formatStoreVars(storeVariablesOf(plan.Vars)), "\n") + "\n"
+	}
+	if strings.Compare(strings.TrimSpace(envContent), ``) != 0 {
+		envFile = filepath.Join(tmpDir, `.env`)
+		if err := os.WriteFile(envFile, []byte(envContent), 0o600); err != nil {
+			return nil, fmt.Errorf(`写入临时变量文件失败: %w`, err)
+		}
+	}
+	out, err := runStoreComposeFileInTask(ctx, r, storeComposeFileParams{ComposePath: composePath, EnvFile: envFile}, `config`, `--format`, `json`)
+	if err != nil {
+		return nil, err
+	}
+	return parseStoreComposeImages(out)
 }
 
 // workDirOfPlan 应用工作目录（.env 所在目录）

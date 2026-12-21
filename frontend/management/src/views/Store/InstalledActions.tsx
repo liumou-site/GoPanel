@@ -50,7 +50,7 @@ export default function InstalledActions({
     <div className="store-installed-actions">
       {/* 一键更新：保留安装时的自定义参数，只替换主程序（可升级时置顶显示） */}
       {item.upgradable && !installing ? (
-        <Tooltip title="更新到最新版本：保留已配置的参数，仅替换主程序">
+        <Tooltip title="更新到最新版本：保留已配置的参数，仅替换主程序；下载或拉取失败不改变现有服务">
           <Button
             size="small"
             type="primary"

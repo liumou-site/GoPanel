@@ -27,8 +27,9 @@ func (s *StoreService) binaryTaskSteps(tc *storeTaskContext) []tasksvc.Step {
 	if tc.req.Upgrade {
 		return []tasksvc.Step{
 			{Name: `校验并渲染更新计划`, Fn: s.taskStepPlan(tc)},
-			{Name: `落盘环境变量文件`, Fn: s.taskStepBinaryEnv(tc)},
+			// 先下载（并替换主程序），下载失败时不写 .env、不动 systemd 单元或服务
 			{Name: `下载并替换主程序`, Fn: s.taskStepBinaryUpgradeReplace(tc)},
+			{Name: `落盘环境变量文件`, Fn: s.taskStepBinaryEnv(tc)},
 			{Name: `配置可执行文件`, Fn: s.taskStepBinaryConfigure(tc)},
 			{Name: `写入 systemd 单元`, Fn: s.taskStepBinaryUnit(tc)},
 			{Name: `重启服务`, Fn: s.taskStepBinaryUpgradeRestart(tc)},

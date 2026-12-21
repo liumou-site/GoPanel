@@ -70,15 +70,15 @@ func (s *StoreService) taskStepBinaryUpgradeReplace(tc *storeTaskContext) tasksv
 			Tc: tc, TmpDir: tmpDir, URL: bin.URL,
 		})
 		if err != nil {
-			return err
+			return fmt.Errorf(`获取新版归档失败（现有应用未做任何改动）: %w`, err)
 		}
 		if err := storeBinaryExtract(ctx, r, tmpDir, archive); err != nil {
-			return err
+			return fmt.Errorf(`解压新版归档失败（现有应用未做任何改动）: %w`, err)
 		}
 		src := filepath.Join(tmpDir, filepath.FromSlash(bin.BinaryPath))
 		dst := filepath.Join(bin.WorkDir, filepath.FromSlash(bin.BinaryPath))
 		if err := storeBinaryReplaceFile(src, dst); err != nil {
-			return err
+			return fmt.Errorf(`替换主程序失败（现有应用未做任何改动）: %w`, err)
 		}
 		r.Logf(`主程序已替换：%s（.env 与配置文件原地保留）`, dst)
 		return nil
