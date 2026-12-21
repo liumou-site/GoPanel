@@ -49,10 +49,7 @@ func (s *Service) currentSide() upgradedata.VersionSide {
 	cfg := s.cfg
 	// 版本号口径与「关于」一致：开发构建注入的是分支名/dev，不具版本语义，
 	// 展示 gvt 版本集合锚点的实际版本号（未注入时保持 dev）
-	version := cfg.Current
-	if strings.Compare(cfg.BuildChannel, ChannelDev) == 0 && strings.Compare(cfg.BaseVersion, ``) != 0 {
-		version = cfg.BaseVersion
-	}
+	version := displayCurrentVersion(cfg)
 	side := upgradedata.VersionSide{
 		Version:      version,
 		Channel:      cfg.BuildChannel,

@@ -109,6 +109,28 @@ func TestStableSwitchStableBuildUnaffected(t *testing.T) {
 	}
 }
 
+// TestDisplayCurrentVersion 展示用当前版本号：构建线注入的分支名 / dev
+// 不具版本语义，应回退到 gvt 版本锚点维护的实际版本号。
+func TestDisplayCurrentVersion(t *testing.T) {
+	cases := []struct {
+		name string
+		cfg  Config
+		want string
+	}{
+		{`开发构建分支名回退版本号`, Config{BuildChannel: ChannelDev, Current: `master`, BaseVersion: `0.14.16`}, `0.14.16`},
+		{`稳定通道分支名回退版本号`, Config{BuildChannel: ChannelStable, Current: `master`, BaseVersion: `0.14.16`}, `0.14.16`},
+		{`稳定通道 dev 回退版本号`, Config{BuildChannel: ChannelStable, Current: `dev`, BaseVersion: `0.14.16`}, `0.14.16`},
+		{`稳定版 tag 保持原样`, Config{BuildChannel: ChannelStable, Current: `0.14.16`, BaseVersion: `0.14.16`}, `0.14.16`},
+		{`稳定版 tag 高于锚点仍按发布版本`, Config{BuildChannel: ChannelStable, Current: `0.15.0`, BaseVersion: `0.14.16`}, `0.15.0`},
+		{`开发通道无锚点兜底 dev`, Config{BuildChannel: ChannelDev, Current: `master`}, `dev`},
+	}
+	for _, c := range cases {
+		if got := displayCurrentVersion(c.cfg); strings.Compare(got, c.want) != 0 {
+			t.Errorf("%s: displayCurrentVersion = %q，期望 %q", c.name, got, c.want)
+		}
+	}
+}
+
 // TestIsDevBuild 开发构建识别：构建期通道为 dev，或版本号无数字版本段
 func TestIsDevBuild(t *testing.T) {
 	cases := []struct {

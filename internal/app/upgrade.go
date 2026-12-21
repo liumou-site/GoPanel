@@ -190,11 +190,11 @@ func runUpgradeCancel(svc *upgradesvc.Service) int {
 		_, _ = fmt.Fprintln(os.Stdout, "[升级] 已删除待替换的升级包，重启面板将继续运行当前版本")
 		_, _ = fmt.Fprintln(os.Stdout, "========== 升级状态 ==========")
 		_, _ = fmt.Fprintln(os.Stdout, "状态=cancelled")
-		_, _ = fmt.Fprintf(os.Stdout, "当前版本=%s\n", svc.Config().Current)
+		_, _ = fmt.Fprintf(os.Stdout, "当前版本=%s\n", svc.CurrentVersion())
 		return exitUpgradeLatest
 	}
 	_, _ = fmt.Fprintln(os.Stdout, "[升级] 没有待生效的升级包，无需取消")
-	_, _ = fmt.Fprintf(os.Stdout, "当前版本=%s\n", svc.Config().Current)
+	_, _ = fmt.Fprintf(os.Stdout, "当前版本=%s\n", svc.CurrentVersion())
 	return exitUpgradeLatest
 }
 

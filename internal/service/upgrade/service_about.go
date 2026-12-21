@@ -16,14 +16,7 @@ func (s *Service) About() upgradedata.AboutInfo {
 	// （如 0.10.1）——构建线注入的是分支名或 dev，不具版本语义；锚点未注入时
 	// 兜底恒定 dev。开发通道比较新旧靠构建日期，版本号不参与比较。
 	// 正式版的版本号仍是发布标签（与升级比较口径一致）。
-	version := cfg.Current
-	if strings.Compare(cfg.BuildChannel, ChannelDev) == 0 {
-		if strings.Compare(cfg.BaseVersion, ``) != 0 {
-			version = cfg.BaseVersion
-		} else {
-			version = ChannelDev
-		}
-	}
+	version := displayCurrentVersion(cfg)
 	return upgradedata.AboutInfo{
 		Name:          `GoPanel`,
 		Version:       version,
@@ -42,6 +35,12 @@ func (s *Service) About() upgradedata.AboutInfo {
 		TargetPath:    ExecutablePath(),
 		Restartable:   strings.Compare(s.method(), MethodBinary) == 0,
 	}
+}
+
+// CurrentVersion 展示用当前版本号（分支名 / dev 等构建注入值回退为实际版本号）
+func (s *Service) CurrentVersion() string {
+	s.init()
+	return displayCurrentVersion(s.cfg)
 }
 
 // packageName 发行包标识（免费版 / 专业版）：环境变量覆盖 > 构建期注入

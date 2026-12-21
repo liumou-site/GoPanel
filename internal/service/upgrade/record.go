@@ -28,7 +28,7 @@ func (s *Service) record(params upgradedata.RecordParams) {
 	s.init()
 	rec := &upgradedata.UpgradeRecord{
 		Channel:     s.Channel(),
-		FromVersion: s.cfg.Current,
+		FromVersion: displayCurrentVersion(s.cfg),
 		ToVersion:   params.ToVersion,
 		Action:      params.Action,
 		Source:      params.Source,
@@ -143,7 +143,7 @@ func (s *Service) recordApply() {
 	}
 	rec := &upgradedata.UpgradeRecord{
 		Channel:     s.Channel(),
-		FromVersion: s.cfg.Current,
+		FromVersion: displayCurrentVersion(s.cfg),
 		ToVersion:   meta.Version,
 		Action:      upgradedata.RecordActionApply,
 		Source:      source,

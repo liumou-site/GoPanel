@@ -104,7 +104,7 @@ func (s *Service) init() {
 		s.channel = newChannelStore(dir, os.Getenv(envChannel), s.cfg.BuildChannel)
 		s.progress = upgradedata.Progress{Status: statusIdle, Message: `尚未检查更新`}
 		logger.UpgradeInfo(`升级检查已就绪`,
-			zap.String(`current`, s.cfg.Current),
+			zap.String(`current`, displayCurrentVersion(s.cfg)),
 			zap.String(`commit`, s.cfg.BuildCommit),
 			zap.String(`build_date`, s.cfg.BuildDate),
 			zap.String(`repo`, s.cfg.RepoSlug),
@@ -125,8 +125,9 @@ func (s *Service) Check() upgradedata.Info {
 	s.init()
 	cfg := s.cfg
 	channel := s.channel.get()
+	displayVersion := displayCurrentVersion(cfg)
 	info := upgradedata.Info{
-		CurrentVersion: cfg.Current,
+		CurrentVersion: displayVersion,
 		Package:        packageName(),
 		Method:         s.method(),
 		TargetPath:     ExecutablePath(),
@@ -178,11 +179,11 @@ func (s *Service) Check() upgradedata.Info {
 	if !info.HasUpdate {
 		if CompareRelease(cfg.Current, latest) > 0 {
 			// 如开发版切回稳定通道：当前版本比该通道最新版还新，不做自动降级
-			info.Message = `当前版本 v` + cfg.Current + ` 高于` + ChannelLabel(channel) +
+			info.Message = `当前版本 v` + displayVersion + ` 高于` + ChannelLabel(channel) +
 				`通道最新版本（v` + latest + `），不会自动降级；如需固定到该通道请到发布页手动下载`
 			return info
 		}
-		info.Message = `当前已是最新版本（v` + cfg.Current + `，` + ChannelLabel(channel) + `通道）`
+		info.Message = `当前已是最新版本（v` + displayVersion + `，` + ChannelLabel(channel) + `通道）`
 		return info
 	}
 	// 被忽略的版本仍返回「有新版本」并在 message 中说明，
@@ -192,9 +193,9 @@ func (s *Service) Check() upgradedata.Info {
 		info.Message = `新版本 v` + latest + ` 已被忽略（更新弹窗或命令行 gopanel -upgrade=unignore 可取消忽略）`
 		return info
 	}
-	info.Message = s.updateMessage(latest, info.Method, info.AssetName)
+	info.Message = s.updateMessage(latest, info.Method, info.AssetName, displayVersion)
 	logger.UpgradeInfo(`发现新版本`,
-		zap.String(`current`, cfg.Current),
+		zap.String(`current`, displayVersion),
 		zap.String(`latest`, latest),
 		zap.String(`method`, info.Method))
 	return info
@@ -217,13 +218,13 @@ func stableReleaseBeforeBuildMessage(latest string, release ReleaseInfo, cfg Con
 }
 
 // updateMessage 按更新方式生成提示文案
-func (s *Service) updateMessage(latest, method, assetName string) string {
+func (s *Service) updateMessage(latest, method, assetName, current string) string {
 	switch method {
 	case MethodBinary:
-		return `发现新版本 v` + latest + `（当前：v` + s.cfg.Current + `）。` +
+		return `发现新版本 v` + latest + `（当前：v` + current + `）。` +
 			`可在线下载 ` + assetName + `（压缩包），重启面板后自动完成替换`
 	default:
-		return `发现新版本 v` + latest + `（当前：v` + s.cfg.Current + `）。` +
+		return `发现新版本 v` + latest + `（当前：v` + current + `）。` +
 			`当前平台没有可用的发布附件，请到发布页面手动下载`
 	}
 }

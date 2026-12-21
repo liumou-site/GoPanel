@@ -146,6 +146,23 @@ func currentVersion() string {
 	return Normalize(build.version)
 }
 
+// displayCurrentVersion 展示用当前版本号：构建线注入的分支名（如 master / feature/x）
+// 或 dev 不具版本语义，统一回退到 gvt 版本锚点维护的实际版本号（BaseVersion）。
+// 稳定版注入的版本 tag 仍按原值展示。
+func displayCurrentVersion(cfg Config) string {
+	base := Normalize(cfg.BaseVersion)
+	if strings.Compare(cfg.BuildChannel, ChannelDev) == 0 {
+		if strings.Compare(base, ``) != 0 {
+			return base
+		}
+		return ChannelDev
+	}
+	if strings.Compare(leadingDigits(Normalize(cfg.Current)), ``) == 0 && strings.Compare(base, ``) != 0 {
+		return base
+	}
+	return cfg.Current
+}
+
 // currentBuildDate 当前运行版本的构建日期：优先环境变量 GOPANEL_BUILD_DATE，
 // 其次 bootstrap 注入的构建日期（含从 BuildTime 取日期部分的回退）
 func currentBuildDate() string {
