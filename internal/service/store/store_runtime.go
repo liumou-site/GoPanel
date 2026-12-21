@@ -116,6 +116,11 @@ func resolveStorePortViews(pubs []storeComposePort, containerTypes map[string]st
 // 探测失败返回 unknown（列表不因单应用探测失败而整体报错）。
 // containerTypes 为该应用的「容器端口 → 访问类型」映射（来自应用描述 [[ports]]）。
 func probeStoreRuntime(workDir string, containerTypes map[string]string) (string, []storedata.PortView) {
+	return probeStoreRuntimeAt(workDir, containerTypes, ``)
+}
+
+// probeStoreRuntimeAt 按指定引擎端点探测容器应用；endpoint 为空时使用默认引擎。
+func probeStoreRuntimeAt(workDir string, containerTypes map[string]string, endpoint string) (string, []storedata.PortView) {
 	if meta := storePackageReadMeta(workDir); strings.Compare(meta.Service, ``) != 0 {
 		return storeSystemdActive(storePackageUnit(meta.Service)), nil
 	}
@@ -123,7 +128,7 @@ func probeStoreRuntime(workDir string, containerTypes map[string]string) (string
 		// 二进制类型：systemd 单元 gopanel-<ident>.service（workDir 目录名即 ident）
 		return storeSystemdActive(safeStoreUnitName(filepath.Base(workDir))), nil
 	}
-	args := storeDockerArgs(`compose`, `-f`, filepath.Join(workDir, `compose.yaml`), `ps`, `--format`, `json`)
+	args := storeDockerArgsAt(endpoint, `compose`, `-f`, filepath.Join(workDir, `compose.yaml`), `ps`, `--format`, `json`)
 	res := gcsexec.Run(storeProbeTimeout, `docker`, args...)
 	if res.Err != nil {
 		logger.Warn(`探测商店应用运行状态失败`,
@@ -273,7 +278,7 @@ func fillInstalledRuntime(views []*storedata.InstalledView, typeMaps map[string]
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			state, ports := probeStoreRuntime(v.WorkDir, typeMaps[v.RepoKey+`/`+v.Ident])
+			state, ports := probeStoreRuntimeAt(v.WorkDir, typeMaps[v.RepoKey+`/`+v.Ident], v.EngineEndpoint)
 			v.RunState = state
 			v.Ports = ports
 		}(view)

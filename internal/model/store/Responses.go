@@ -72,14 +72,17 @@ type InstalledView struct {
 	AIAccountUuid string `json:"ai_account_uuid"` // 绑定的 AI 平台账户 UUID（空=未绑定）
 	AIModel       string `json:"ai_model"`        // 安装时使用的模型
 	// 以下为列表展示的补充信息（由 service 层组装，不在安装记录表内）
-	Icon         string `json:"icon"`          // 应用图标（来自应用描述，认不出为空）
-	Category     string `json:"category"`      // 分类（来自应用描述）
-	Type         string `json:"type"`          // 应用类型：docker / binary（安装记录优先，空时取应用描述）
-	Summary      string `json:"summary"`       // 简介（来自应用描述）
-	Author       string `json:"author"`        // 作者 / 团队名（来自应用描述，认不出为空）
-	AuthorURL    string `json:"author_url"`    // 作者 / 团队主页（来自应用描述）
-	Publisher    string `json:"publisher"`     // 发布者（来自应用描述，未声明为空）
-	PublisherURL string `json:"publisher_url"` // 发布者主页（来自应用描述）
+	Icon           string `json:"icon"`          // 应用图标（来自应用描述，认不出为空）
+	Category       string `json:"category"`      // 分类（来自应用描述）
+	Type           string `json:"type"`          // 应用类型：docker / binary（安装记录优先，空时取应用描述）
+	Engine         string `json:"engine"`        // 容器所属引擎（docker / kiri / podman / nerdctl；仅容器引用解析到时返回）
+	EngineOwner    string `json:"engine_owner"`  // 容器引擎所属宿主用户（rootless 引擎）
+	EngineEndpoint string `json:"-"`             // 容器引擎端点（内部路由用，不对外返回）
+	Summary        string `json:"summary"`       // 简介（来自应用描述）
+	Author         string `json:"author"`        // 作者 / 团队名（来自应用描述，认不出为空）
+	AuthorURL      string `json:"author_url"`    // 作者 / 团队主页（来自应用描述）
+	Publisher      string `json:"publisher"`     // 发布者（来自应用描述，未声明为空）
+	PublisherURL   string `json:"publisher_url"` // 发布者主页（来自应用描述）
 	// Website / Homepage 应用对外地址（来自应用描述，未声明为空）。
 	// 「访问官网」按 website → homepage → repository 依次回退：
 	// website 是官方产品站，homepage 多用于项目页 / 文档站

@@ -41,11 +41,12 @@ func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]
 	}
 	views := storedata.NewInstalledViews(rows)
 	s.fillInstalledAppMeta(views)
-	fillInstalledRuntime(views, s.storePortTypeMaps())
-	fillInstalledBinaryViews(views)
 	for _, v := range views {
 		v.WorkDirAbs = absStorePath(v.WorkDir)
 	}
+	fillInstalledEngines(views)
+	fillInstalledRuntime(views, s.storePortTypeMaps())
+	fillInstalledBinaryViews(views)
 	views = filterInstalledView(views, query)
 	fillInstalledProxyURLs(views)
 	sortInstalledViews(views, query.Sort)

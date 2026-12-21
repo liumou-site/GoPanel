@@ -1,12 +1,13 @@
 /** 已安装应用卡片：图标 + 运行状态 + 版本/端口标签 + 已安装时长 + 电源/卸载操作。
- *  日志 / 参数这类「查看类」快捷入口跟在标题右侧的标签行，避免全挤到下方操作区把卡片撑高；
- *  电源/卸载/详情等动作按钮在 InstalledActions 内按运行状态动态渲染。 */
+ *  参数 / 备份快捷入口留在标题右侧标签行；导出 / 日志与电源、卸载动作统一在
+ *  InstalledActions 内按运行状态动态渲染（导出、日志位于重启与卸载之间）。 */
 import { Tag, Tooltip } from "antd";
 import {
   AppstoreOutlined,
   ArrowUpOutlined,
   FolderOpenOutlined,
 } from "@ant-design/icons";
+import InstalledEngineTag from "./InstalledEngineTag";
 import { openWorkDirInFileManager } from "./workDirJump";
 import InstalledActions, { type StorePowerAction } from "./InstalledActions";
 import InstalledQuickActions from "./InstalledQuickActions";
@@ -164,13 +165,13 @@ export default function InstalledCard({
             ) : item.type === "docker" ? (
               <Tag color="cyan">容器</Tag>
             ) : null}
-            {/* 快捷入口：日志 / 参数 / 导出 / 备份（查看类按钮留在标签行，下方操作区只放动作） */}
+            {/* 容器应用解析到实际归属引擎时显示引擎标签（rootless 附带所属用户） */}
+            <InstalledEngineTag item={item} />
+            {/* 快捷入口：参数 / 备份 */}
             <InstalledQuickActions
               item={item}
               installing={installing}
-              onLogs={onLogs}
               onParams={onParams}
-              onExport={onExport}
             />
           </span>
         </div>
@@ -269,6 +270,8 @@ export default function InstalledCard({
         onPower={onPower}
         onUninstall={onUninstall}
         onDetail={onDetail}
+        onLogs={onLogs}
+        onExport={onExport}
         onUpgrade={onUpgrade}
       />
     </div>

@@ -28593,6 +28593,14 @@ const docTemplate = `{
                 "current_version_source": {
                     "type": "string"
                 },
+                "engine": {
+                    "description": "容器所属引擎（docker / kiri / podman / nerdctl；仅容器引用解析到时返回）",
+                    "type": "string"
+                },
+                "engine_owner": {
+                    "description": "容器引擎所属宿主用户（rootless 引擎）",
+                    "type": "string"
+                },
                 "env_file": {
                     "description": "变量文件",
                     "type": "string"

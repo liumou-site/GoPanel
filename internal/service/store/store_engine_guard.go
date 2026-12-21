@@ -109,3 +109,12 @@ func storeDockerArgs(args ...string) []string {
 	}
 	return append([]string{`--host`, endpoint}, args...)
 }
+
+// storeDockerArgsAt 给 docker CLI 参数指定引擎端点；端点为空时回退当前默认引擎。
+func storeDockerArgsAt(endpoint string, args ...string) []string {
+	endpoint = strings.TrimSpace(endpoint)
+	if strings.Compare(endpoint, ``) == 0 {
+		return storeDockerArgs(args...)
+	}
+	return append([]string{`--host`, endpoint}, args...)
+}

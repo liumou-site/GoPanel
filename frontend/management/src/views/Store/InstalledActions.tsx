@@ -1,4 +1,4 @@
-/** 已安装应用卡片操作区：一键更新 / 启动 / 停止 / 重启 / 卸载 / 详情。
+/** 已安装应用卡片操作区：一键更新 / 启动 / 停止 / 重启 / 导出 / 日志 / 卸载 / 详情。
  *
  *  电源按钮按运行状态动态渲染，只出现此刻真正能执行的那一个：
  *  运行中（含启动中 / 健康异常）不出现「启动」，未运行（含启动失败）不出现「停止」；
@@ -8,7 +8,9 @@ import { Button, Tooltip } from "antd";
 import {
   ArrowUpOutlined,
   DeleteOutlined,
+  ExportOutlined,
   EyeOutlined,
+  FileTextOutlined,
   PauseCircleOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
@@ -24,6 +26,8 @@ interface Props {
   onPower: (item: StoreInstalledItem, action: StorePowerAction) => void; // 电源操作回调（必填）
   onUninstall: (item: StoreInstalledItem) => void; // 卸载回调（必填）
   onDetail: (item: StoreInstalledItem) => void; // 详情回调（必填）
+  onLogs: (item: StoreInstalledItem) => void; // 日志回调（必填）
+  onExport: (item: StoreInstalledItem) => void; // 导出离线安装包回调（必填）
   onUpgrade: (item: StoreInstalledItem) => void; // 一键更新回调（仅可升级时调用）
 }
 
@@ -33,6 +37,8 @@ export default function InstalledActions({
   onPower,
   onUninstall,
   onDetail,
+  onLogs,
+  onExport,
   onUpgrade,
 }: Props) {
   /** 安装任务进行中：容器还没建起来，电源与详情都不可用 */
@@ -112,6 +118,26 @@ export default function InstalledActions({
           </Tooltip>
         </>
       ) : null}
+      {/* 导出 / 日志紧随电源操作（重启之后）、位于卸载之前 */}
+      <Tooltip title="导出离线安装包（仅当前主机架构，可导入其他机器离线安装）">
+        <Button
+          size="small"
+          icon={<ExportOutlined />}
+          disabled={installing}
+          onClick={() => onExport(item)}
+        >
+          导出
+        </Button>
+      </Tooltip>
+      <Tooltip title="查看应用日志">
+        <Button
+          size="small"
+          icon={<FileTextOutlined />}
+          onClick={() => onLogs(item)}
+        >
+          日志
+        </Button>
+      </Tooltip>
       <Button
         size="small"
         danger

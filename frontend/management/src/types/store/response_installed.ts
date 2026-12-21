@@ -46,6 +46,10 @@ export interface StoreInstalledItem {
   category?: string;
   /** 下行数据：应用类型（docker / binary，来自应用描述，认不出为空） */
   type?: string;
+  /** 下行数据：容器所属引擎（docker / kiri / podman / nerdctl，仅容器引用解析到时返回） */
+  engine?: string;
+  /** 下行数据：容器引擎所属宿主用户（rootless 引擎） */
+  engine_owner?: string;
   /** 下行数据：简介（来自应用描述） */
   summary?: string;
   /** 下行数据：作者 / 团队名（来自应用描述，认不出为空） */
