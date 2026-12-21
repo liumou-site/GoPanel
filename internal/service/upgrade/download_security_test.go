@@ -22,6 +22,30 @@ func TestEnsureDownloadableRequiresHTTPS(t *testing.T) {
 	}
 }
 
+func TestConfigureDownloadRedirects(t *testing.T) {
+	client := &http.Client{}
+	configureDownloadRedirects(client)
+	origin := httptest.NewRequest(http.MethodGet, `https://cnb.cool/liumou178/GoPanel/-/releases/download/v1.0.0/GoPanel-linux-amd64.tar.gz`, nil)
+
+	// 发布站点跳转到独立资源域名（如 asset.cnb.cool）应放行
+	crossHost := httptest.NewRequest(http.MethodGet, `https://asset.cnb.cool/assets/t/2sZ148a8BA4lnvwRoHji4z4Tl6B`, nil)
+	if err := client.CheckRedirect(crossHost, []*http.Request{origin}); err != nil {
+		t.Fatalf(`跨主机 HTTPS 重定向应被允许: %v`, err)
+	}
+
+	// 非 HTTPS 仍拒绝
+	backToHTTP := httptest.NewRequest(http.MethodGet, `http://asset.cnb.cool/assets/t/demo`, nil)
+	if err := client.CheckRedirect(backToHTTP, []*http.Request{origin}); err == nil {
+		t.Fatal(`重定向到非 HTTPS 地址应被拒绝`)
+	}
+
+	// 重定向次数仍受限
+	via := []*http.Request{origin, origin, origin}
+	if err := client.CheckRedirect(crossHost, via); err == nil {
+		t.Fatal(`重定向次数过多应被拒绝`)
+	}
+}
+
 func TestVerifyChecksumSignature(t *testing.T) {
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {

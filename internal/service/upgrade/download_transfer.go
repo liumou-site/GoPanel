@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,22 +15,17 @@ import (
 // maxUpgradePackageBytes 升级包传输体积上限，防止被超大响应写满磁盘。
 const maxUpgradePackageBytes = int64(512) << 20
 
-// configureDownloadRedirects 限制升级下载重定向：最多 3 次，且只允许同源 HTTPS
-// 重定向，避免被发布源 30x 引导到内网或其他主机（SSRF / 任意文件下载）。
-func configureDownloadRedirects(client *http.Client, original string) {
-	base, err := url.Parse(strings.TrimSpace(original))
-	if err != nil {
-		return
-	}
+// configureDownloadRedirects 限制升级下载重定向：最多 3 次，且只允许 HTTPS。
+// 发布附件常由站点 30x 跳转到独立资源域名（如 cnb.cool -> asset.cnb.cool、
+// GitHub Releases -> objects.githubusercontent.com），因此不限制同主机；
+// 初始下载地址的准入仍由 ensureDownloadable 校验。
+func configureDownloadRedirects(client *http.Client) {
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 3 {
 			return fmt.Errorf(`升级包下载重定向次数过多`)
 		}
 		if !strings.EqualFold(req.URL.Scheme, `https`) {
 			return fmt.Errorf(`升级包下载禁止重定向到非 HTTPS 地址`)
-		}
-		if base != nil && !strings.EqualFold(req.URL.Host, base.Host) {
-			return fmt.Errorf(`升级包下载禁止跨主机重定向`)
 		}
 		return nil
 	}
