@@ -24,11 +24,7 @@ import (
 func bootDataShare(cfg *config.Config) {
 	// 构建期事实由装配层注入：避免 bootstrap ↔ upgrade ↔ datashare 的循环依赖
 	// （upgrade 的「重启生效」链路要上报升级事件，bootstrap 又依赖 upgrade）。
-	datashare.SetBuildInfo(datashare.BuildInfo{
-		Version: bootstrap.Version(),
-		Channel: bootstrap.Channel(),
-		Package: bootstrap.Package(),
-	})
+	datashare.SetBuildInfo(datashareBuildInfo())
 	datashare.Bootstrap(cfg.Statistics.RemoteURL, nil)
 	logger.Info(`安装数据共享已启动（版本 / 架构 / 已安装应用清单，可在系统设置关闭）`,
 		zap.String(`remote`, datashare.RemoteURL()))
@@ -50,9 +46,16 @@ func reportInstallStatus() {
 	if cfg, err := config.Load(resolveConfigFile("")); err == nil && cfg != nil {
 		remote = cfg.Statistics.RemoteURL
 	}
-	datashare.ReportInstall(remote, datashare.BuildInfo{
-		Version: bootstrap.Version(),
+	datashare.ReportInstall(remote, datashareBuildInfo())
+}
+
+// datashareBuildInfo 组装上报给统计端的构建期事实。
+// 版本号统一使用实际版本（开发线流水线注入的分支名回退到版本锚点），
+// 避免统计端版本分布出现 master / feature 等分支名。
+func datashareBuildInfo() datashare.BuildInfo {
+	return datashare.BuildInfo{
+		Version: bootstrap.DisplayVersion(),
 		Channel: bootstrap.Channel(),
 		Package: bootstrap.Package(),
-	})
+	}
 }

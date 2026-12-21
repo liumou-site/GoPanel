@@ -144,3 +144,26 @@ func TestInjectedDefaultsMatchStruct(t *testing.T) {
 		t.Fatalf("版本号默认值需为 x.y.z 形态（gvt 版本集合依赖），实际 %q", buildVersion)
 	}
 }
+
+// DisplayVersion 上报/展示版本号：流水线注入的分支名（如 master）不能进入版本分布，
+// 需按通道回退到 gvt 版本锚点的实际版本号；稳定版 tag 保持原值。
+func TestDisplayVersionUsesActualVersion(t *testing.T) {
+	oldChannel := buildChannel
+	t.Cleanup(func() { buildChannel = oldChannel })
+	base := build.Version
+
+	buildChannel = "dev"
+	t.Setenv(EnvVersion, "master")
+	if got := DisplayVersion(); strings.Compare(got, base) != 0 {
+		t.Fatalf("开发版分支名应回退实际版本 %q，实际 %q", base, got)
+	}
+	buildChannel = "stable"
+	t.Setenv(EnvVersion, "master")
+	if got := DisplayVersion(); strings.Compare(got, base) != 0 {
+		t.Fatalf("稳定通道分支名应回退实际版本 %q，实际 %q", base, got)
+	}
+	t.Setenv(EnvVersion, "v0.12.20")
+	if got := DisplayVersion(); strings.Compare(got, "0.12.20") != 0 {
+		t.Fatalf("稳定版 tag 应保持原值（去 v）: %q", got)
+	}
+}

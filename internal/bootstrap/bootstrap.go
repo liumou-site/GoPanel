@@ -92,6 +92,12 @@ func BaseVersion() string {
 	return build.Version
 }
 
+// DisplayVersion 返回展示/上报用实际版本号：构建期注入的分支名或 dev
+// 回退到 gvt 版本锚点维护的实际版本号；稳定版 tag 保持原值。
+func DisplayVersion() string {
+	return upgrade.DisplayVersion(Version(), BaseVersion(), Channel())
+}
+
 // Snapshot 返回构建期信息快照（供自检日志与程序信息使用）。
 func Snapshot() Info {
 	return Info{
