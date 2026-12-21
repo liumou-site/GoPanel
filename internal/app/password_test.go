@@ -232,7 +232,7 @@ func TestRunPasswordCreateWhenAllUsersDeleted(t *testing.T) {
 	}
 	for _, stmt := range []string{
 		`DELETE FROM auth_user_role`,
-		`DELETE FROM nging_user`,
+		`DELETE FROM gopanel_user`,
 	} {
 		if err = dbx.Exec(stmt).Error; err != nil {
 			t.Fatalf("清空失败 %s: %v", stmt, err)

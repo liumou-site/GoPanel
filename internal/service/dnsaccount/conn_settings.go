@@ -1,6 +1,6 @@
 // conn_settings.go 后台定时连接检测的策略持久化。
 //
-// 配置存放在框架自带 nging_kv 表（key `system.dns_conn_check`，与安全入口 /
+// 配置存放在框架自带 gopanel_kv 表（key `system.dns_conn_check`，与安全入口 /
 // 自动续签 `system.ssl_renew` 同一机制），数据库未就绪时回退默认值，不影响启动。
 package dnsaccount
 

@@ -1,4 +1,4 @@
-// Package settings 系统设置服务（表驱动：配置按组存于框架 nging_kv）。
+// Package settings 系统设置服务（表驱动：配置按组存于框架 gopanel_kv）。
 //
 // 本包当前实现「自定义 DNS」组：配置持久化 + 应用到系统 resolv.conf。
 //   - 保存即应用：启用时把自定义 DNS 写入 /etc/resolv.conf（可逆，保留原

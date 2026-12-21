@@ -58,7 +58,7 @@ func (m *SessionManager) GetAuthVersion(r *http.Request) uint {
 	if v <= 0 {
 		return 0
 	}
-	// #nosec G115 -- 认证版本由 nging_user.auth_version 递增写入，非负且不会超过 uint 范围
+	// #nosec G115 -- 认证版本由 gopanel_user.auth_version 递增写入，非负且不会超过 uint 范围
 	return uint(v)
 }
 

@@ -60,6 +60,23 @@
   word-break: break-word;
 }
 
+.deploy-commands {
+  display: grid;
+  gap: 12px;
+}
+
+.deploy-command-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+.deploy-body .deploy-commands .code-body {
+  min-height: 92px;
+}
+
 .deploy-notes h3 {
   font-size: 16px;
   font-weight: 700;
@@ -151,6 +168,10 @@
   }
 
   .deploy-body .code-body {
+    min-height: 0;
+  }
+
+  .deploy-body .deploy-commands .code-body {
     min-height: 0;
   }
 

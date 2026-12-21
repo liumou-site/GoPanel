@@ -1,6 +1,6 @@
 // Package settings 系统设置域的领域结构体。
 //
-// 配置按「组」存储于框架 KV（nging_kv），本包目前实现「自定义 DNS」组
+// 配置按「组」存储于框架 KV（gopanel_kv），本包目前实现「自定义 DNS」组
 // （key `system.dns`，与跨域 system.cors / 自动续签 system.ssl_renew 同一机制）。
 package settings
 

@@ -1,4 +1,4 @@
-// Package loginlog 登录日志（nging_login_log）仓储。
+// Package loginlog 登录日志（gopanel_login_log）仓储。
 //
 // 迁移自 backend/repository/login_log.go：
 // 分页参数改为显式 page/size（不再依赖 echo.Context），

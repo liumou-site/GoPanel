@@ -23,7 +23,7 @@ func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m)
 }
 
-// newTermSecurityTestDB 准备一个带 KV 表的临时库（安全码落在 nging_kv）。
+// newTermSecurityTestDB 准备一个带 KV 表的临时库（安全码落在 gopanel_kv）。
 func newTermSecurityTestDB(t *testing.T) {
 	t.Helper()
 	dbPath := filepath.ToSlash(filepath.Join(t.TempDir(), "termsecurity.db"))

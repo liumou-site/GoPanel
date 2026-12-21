@@ -1,4 +1,4 @@
-// Package verification 验证码与发信日志（nging_code_verification / nging_sending_log）仓储。
+// Package verification 验证码与发信日志（gopanel_code_verification / gopanel_sending_log）仓储。
 //
 // 迁移自 backend/repository/verification.go：
 // 分页参数改为显式 page/size，查询与 JOIN 条件保持旧行为一致。
@@ -39,9 +39,9 @@ func (r *Repo) List(f Filter, page, size int) ([]map[string]interface{}, *util.P
 	if err != nil {
 		return nil, nil, err
 	}
-	query := dbx.Table(`nging_code_verification AS a`).
+	query := dbx.Table(`gopanel_code_verification AS a`).
 		Select(`a.*, a.created AS createdAt, ` + sendingLogSelect).
-		Joins(`LEFT JOIN nging_sending_log b ON b.source_type = 'code_verification' AND b.source_id = a.id`)
+		Joins(`LEFT JOIN gopanel_sending_log b ON b.source_type = 'code_verification' AND b.source_id = a.id`)
 	if len(f.Q) > 0 {
 		query = query.Where(`a.code = ?`, f.Q)
 	}
@@ -77,9 +77,9 @@ func (r *Repo) Detail(id uint64) (map[string]interface{}, error) {
 		return nil, err
 	}
 	var row map[string]interface{}
-	err = dbx.Table(`nging_code_verification AS a`).
+	err = dbx.Table(`gopanel_code_verification AS a`).
 		Select(`a.*, a.created AS createdAt, `+sendingLogSelect).
-		Joins(`LEFT JOIN nging_sending_log b ON b.source_type = 'code_verification' AND b.source_id = a.id`).
+		Joins(`LEFT JOIN gopanel_sending_log b ON b.source_type = 'code_verification' AND b.source_id = a.id`).
 		Where(`a.id = ?`, id).
 		Order(`b.sent_at DESC, b.id DESC`).
 		Limit(1).

@@ -30,7 +30,7 @@
 
 ## 三. 数据与接口
 
-表 `nging_operation_log`（`internal/model/nging/operation.go`），
+表 `gopanel_operation_log`（`internal/model/nging/operation.go`），
 按 `created` 倒序分页，常用过滤列建了索引。
 
 | 接口 | 说明 |
@@ -45,7 +45,7 @@
 
 ## 四. 与登录日志的关系
 
-| | 登录日志 `nging_login_log` | 操作日志 `nging_operation_log` |
+| | 登录日志 `gopanel_login_log` | 操作日志 `gopanel_operation_log` |
 | --- | --- | --- |
 | 回答 | 谁登录了 | 谁做了什么 / 谁被拦了 |
 | 写入 | webcore 登录链 / 仓储 | 中间件 + 登录 handler |

@@ -86,7 +86,7 @@ func (r *Repo) AssignAdminByUsername(username string) error {
 		return err
 	}
 	var userID uint
-	if err = dbx.Table(`nging_user`).Select(`id`).Where(`username = ?`, username).Scan(&userID).Error; err != nil {
+	if err = dbx.Table(`gopanel_user`).Select(`id`).Where(`username = ?`, username).Scan(&userID).Error; err != nil {
 		return err
 	}
 	if userID == 0 {
@@ -133,7 +133,7 @@ func (r *Repo) RoleNamesForUser(username string) ([]string, error) {
 	err = dbx.Table(`auth_role AS r`).
 		Select(`r.name`).
 		Joins(`JOIN auth_user_role AS ur ON ur.role_id = r.id`).
-		Joins(`JOIN nging_user AS u ON u.id = ur.user_id`).
+		Joins(`JOIN gopanel_user AS u ON u.id = ur.user_id`).
 		Where(`u.username = ?`, username).
 		Order(`r.id ASC`).
 		Pluck(`r.name`, &names).Error

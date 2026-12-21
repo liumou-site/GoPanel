@@ -1,6 +1,6 @@
 // Package aiassistant AI 运维助手域的数据模型。
 //
-// 配置以单个 nging_kv 键保存 JSON（多组服务商配置 + 当前启用项），
+// 配置以单个 gopanel_kv 键保存 JSON（多组服务商配置 + 当前启用项），
 // API Key 仅以 secret 密文形态落库，接口层统一通过 View 结构返回脱敏视图。
 package aiassistant
 
@@ -28,7 +28,7 @@ const (
 	ModelModeManual = `manual`
 )
 
-// KV 存储坐标：配置类数据统一走 nging_kv，不新增迁移表。
+// KV 存储坐标：配置类数据统一走 gopanel_kv，不新增迁移表。
 const (
 	KVType = `aiassistant`
 	KVKey  = `config`

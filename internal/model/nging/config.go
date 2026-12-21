@@ -20,7 +20,7 @@ package nging
 
 // nging_code.go 验证码与发信日志表的 GORM 模型。
 
-// CodeVerification 验证码（nging_code_verification）
+// CodeVerification 验证码（gopanel_code_verification）
 type CodeVerification struct {
 	Id         uint64 `gorm:"primaryKey;column:id" json:"id"`                                    // 主键ID
 	Code       string `gorm:"column:code;size:20;not null;default:''" json:"code"`               // 验证码
@@ -37,9 +37,9 @@ type CodeVerification struct {
 }
 
 // TableName 表名
-func (CodeVerification) TableName() string { return `nging_code_verification` }
+func (CodeVerification) TableName() string { return `gopanel_code_verification` }
 
-// SendingLog 发信日志（nging_sending_log）
+// SendingLog 发信日志（gopanel_sending_log）
 type SendingLog struct {
 	Id              uint64 `gorm:"primaryKey;column:id" json:"id"`                                     // 主键ID
 	Created         uint   `gorm:"not null;default:0" json:"created"`                                  // 创建时间（Unix 秒）
@@ -58,4 +58,4 @@ type SendingLog struct {
 }
 
 // TableName 表名
-func (SendingLog) TableName() string { return `nging_sending_log` }
+func (SendingLog) TableName() string { return `gopanel_sending_log` }

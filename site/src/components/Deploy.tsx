@@ -52,7 +52,14 @@ export function Deploy() {
             <ReleaseDownloads release={release} loading={loading} />
           ) : (
             <div className="deploy-body">
-              <CodeBlock title={tab.file} code={tab.code} />
+              <div className="deploy-commands">
+                {tab.commands.map((cmd) => (
+                  <div className="deploy-command" key={cmd.label}>
+                    <span className="deploy-command-label">{cmd.label}</span>
+                    <CodeBlock title={cmd.file} code={cmd.code} compact />
+                  </div>
+                ))}
+              </div>
               <div className="deploy-notes">
                 <h3>{tab.label}</h3>
                 <ul>

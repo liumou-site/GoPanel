@@ -6,7 +6,7 @@
 
 - 审计中的 **P1 全部修复**：PostgreSQL TLS 证书校验、Compose 项目名路径穿越、安装抽屉详情竞态、安装计划签名提前落定、任务日志 2MB×1s 轮询与全量渲染。
 - **P2 大部分修复**：验证码可省略、登录失败 IP 表无回收、商店版本 `ReplaceAll` 过宽、容器统计无上限 goroutine、MySQL TLS 全局注册名冲突、已安装列表冷缓存同步拉 tag、访问日志记录原始 query、操作日志裸 goroutine、安全入口 Cookie、备份文件权限、本机指标无 REST 兜底、任务抽屉 `finishedRef`。
-- **有明确取舍的 P2**：Compose 仍只展示默认引擎，但页面已加显式口径提示；端口检查仍以面板自身 netns 为准；RBAC 已正式接入、7 张旧死表已按“启动即清理”要求 DROP、`nging_user.role_ids` 旧列同步删除。
+- **有明确取舍的 P2**：Compose 仍只展示默认引擎，但页面已加显式口径提示；端口检查仍以面板自身 netns 为准；RBAC 已正式接入、7 张旧死表已按“启动即清理”要求 DROP、`gopanel_user.role_ids` 旧列同步删除。
 - 未做 `git commit` / `git push`（按用户长期约束，提交时机由用户决定）。
 
 验证结果：
@@ -273,7 +273,7 @@ swag init -g internal/app/main.go -o docs --parseDependency --parseInternal
 **修复**：
 
 - `internal/store/migrate.go` 停止对 7 张确认无读写的 `nging_*` 旧表执行 AutoMigrate：
-  `nging_config`、`nging_task`、`nging_task_group`、`nging_task_log`、`nging_user_role`、`nging_user_role_permission`、`nging_user_oauth`。
+  `gopanel_config`、`gopanel_task`、`gopanel_task_group`、`gopanel_task_log`、`gopanel_user_role`、`gopanel_user_role_permission`、`gopanel_user_oauth`。
 - 启动建表数从 56 降到 49（测试日志 `tables:49`）。
 - **不自动 DROP 旧表**：保留旧数据，避免不可逆破坏；需要清理时由运维显式执行。表名契约仍由 `internal/model/nging/*` 的 `TableName` 保留。
 
@@ -363,7 +363,7 @@ swag init -g internal/app/main.go -o docs --parseDependency --parseInternal --qu
 ## 6. 未决事项 / 需要产品确认
 
 1. **RBAC 已正式接入**：`auth_role` / `auth_role_permission` / `auth_user_role` 为当前规范表；`middleware.Authz` 挂在 `AuthRequired` 之后，按“资源域 + read/write”判定；内置 admin 为 `*/*`，`CreateFounder` 自动绑定 admin，`/user/info` 返回真实角色；API Key 走同一授权链。存量无角色账号在启动时补 admin，避免升级锁死。
-2. **旧表清理已落地**：`nging_config`、`nging_task*`、`nging_user_role*`、`nging_user_oauth` 共 7 张在 `store.Migrate` 建表前 DROP；`nging_user.role_ids` 旧列一并删除。执行前仍需按运维流程确认数据库备份。
+2. **旧表清理已落地**：`gopanel_config`、`gopanel_task*`、`gopanel_user_role*`、`gopanel_user_oauth` 共 7 张在 `store.Migrate` 建表前 DROP；`gopanel_user.role_ids` 旧列一并删除。执行前仍需按运维流程确认数据库备份。
 3. **验证码 fail-closed**：验证码接口不可用时登录会失败。若要求“服务不可用仍可登录”，需要设计受签名保护的应急令牌，而不是恢复字段可选。
 4. **Compose 全引擎聚合**：当前仅提示默认引擎；全引擎聚合需后端项目归属/路由改造，另行排期。
 5. **端口检查宿主机 netns**：当前仍以面板自身 netns 为准；容器化部署的宿主机进程占用可能漏报。

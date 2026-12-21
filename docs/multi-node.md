@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 领域模型 | `internal/model/hostnode`（含时序样本 `Metric.go`） | `internal/model/nodeagent` |
 | 业务服务 | `internal/service/hostnode`（`agent.go` 通信 / `metric.go` 采样聚合） | `internal/service/nodeagent` |
-| 数据仓储 | `internal/repository/hostnode`（`metric.go` 时序读写） | KV（`nging_kv`） |
+| 数据仓储 | `internal/repository/hostnode`（`metric.go` 时序读写） | KV（`gopanel_kv`） |
 | 路由处理 | `internal/handler/hostnode` | `internal/handler/nodeagent` |
 | 资源反代 | `internal/service/nodegateway` + `internal/handler/nodegateway` | — |
 | 命令行 | — | `internal/app/nodejoin.go`（注册命令） |

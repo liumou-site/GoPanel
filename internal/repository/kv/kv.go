@@ -1,4 +1,4 @@
-// Package kv 元数据（nging_kv）仓储。
+// Package kv 元数据（gopanel_kv）仓储。
 //
 // 迁移自 backend/repository/kv.go：去掉 webcore/echo 依赖，
 // DB 经 store.GetDB 获取，分页用 util.Paginate（gin 版 handler 组装响应）。

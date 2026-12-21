@@ -465,7 +465,7 @@
 3. `internal/server` 的 `newEntranceServer` 改为「先迁移、再切默认库」，
    并把 `operationlog.Reset` 的清理注册在关库之后（LIFO 先停写日志再关库）。
    此前先 `SetDefault` 再 `Migrate`，上一个用例遗留的后台协程可能在迁移窗口
-   查询 `nging_user`，读到尚未建表的库，CI 上表现为登录 401「用户名或密码
+   查询 `gopanel_user`，读到尚未建表的库，CI 上表现为登录 401「用户名或密码
    错误」（实际日志是 `no such table`）。
 4. 新增 `sqliteDSN` 单测覆盖追加、已有 `busy_timeout` 不重复追加，以及
    `Open` 后 `PRAGMA busy_timeout` 实际生效；`go test ./...` 全量通过。

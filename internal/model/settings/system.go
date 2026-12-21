@@ -1,6 +1,6 @@
 // system.go 系统设置域「主机名 / 时区 / 时间同步」组的数据结构。
 //
-// 配置（NTP 服务器列表与最近同步记录）按组存储于框架 KV（nging_kv），
+// 配置（NTP 服务器列表与最近同步记录）按组存储于框架 KV（gopanel_kv），
 // 键 `system.timesync`，与自定义 DNS（system.dns）同一机制。
 package settings
 

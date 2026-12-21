@@ -1,4 +1,4 @@
-// Package user 用户（nging_user）仓储。
+// Package user 用户（gopanel_user）仓储。
 //
 // 密码算法使用 internal/auth（bcrypt，盐内嵌于哈希串，不再使用 Salt 列）。
 package user

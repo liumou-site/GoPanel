@@ -1,6 +1,6 @@
 // Package operationlog 操作日志域的领域说明与常量。
 //
-// 日志实体（nging_operation_log）定义在 internal/model/nging；
+// 日志实体（gopanel_operation_log）定义在 internal/model/nging；
 // 本包承载查询参数、请求体与对外响应视图，handler / service / repository
 // 直接引用本包类型（不使用别名）。
 //

@@ -1,6 +1,6 @@
 // apikey.go 本机 API Key 的保管与校验（子节点侧）。
 //
-// 存储：nging_kv 的 (type=nodeagent) 组下
+// 存储：gopanel_kv 的 (type=nodeagent) 组下
 //   - apikey    API Key 密文（ContextNodeAgentAPIKey）；
 //   - node_uuid 主节点分配的节点 UUID（明文，Key 必须与它绑定）。
 //

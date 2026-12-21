@@ -28,7 +28,7 @@ const tokenCacheTTL = 10 * time.Second
 
 // Service 子节点侧服务。
 type Service struct {
-	kv *kv.Repo // KV 仓储（接入凭据存放于 nging_kv）
+	kv *kv.Repo // KV 仓储（接入凭据存放于 gopanel_kv）
 
 	mu       sync.Mutex
 	apiKey   string    // 缓存的本机 API Key 明文（空串表示未接入）

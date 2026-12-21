@@ -56,7 +56,9 @@ type migrationStep struct {
 // migrationSteps 按版本顺序登记的迁移步骤；新增表/列时追加新版本而不是修改历史版本。
 func migrationSteps() []migrationStep {
 	return []migrationStep{
+		{Version: `20261221_01_gopanel_table_names`, Up: migrateGopanelTableNames},
 		{Version: `20261220_01_baseline`, Up: migrateBaseline},
+		{Version: `20261221_02_cleanup_legacy_nging`, Up: cleanupLegacyNgingSchema},
 	}
 }
 
@@ -197,7 +199,7 @@ func migrateModels() []tabler {
 		&ngingdata.OperationLog{},
 		&ngingdata.CodeVerification{},
 		&ngingdata.SendingLog{},
-		// RBAC 角色 / 权限 / 用户绑定（auth_*，与旧 nging_user_role* 无关）
+		// RBAC 角色 / 权限 / 用户绑定（auth_*，与旧 gopanel_user_role* 无关）
 		&rbacdata.Role{},
 		&rbacdata.RolePermission{},
 		&rbacdata.UserRole{},

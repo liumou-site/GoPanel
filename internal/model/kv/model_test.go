@@ -6,7 +6,7 @@ import (
 )
 
 func TestKVTableName(t *testing.T) {
-	if got := (KV{}).TableName(); strings.Compare(got, "nging_kv") != 0 {
-		t.Fatalf("KV.TableName() = %q，期望 nging_kv", got)
+	if got := (KV{}).TableName(); strings.Compare(got, "gopanel_kv") != 0 {
+		t.Fatalf("KV.TableName() = %q，期望 gopanel_kv", got)
 	}
 }

@@ -1,7 +1,7 @@
 # 环境变量
 
 本项目所有环境变量统一使用 **`GOPANEL_` 前缀**，不存在历史别名或裸名兜底。
-当前 RBAC 使用 `auth_role` / `auth_role_permission` / `auth_user_role`；仍在线上的 `nging_user` 等业务表是现行契约，旧任务/旧配置/旧角色表在启动迁移时清理。
+当前 RBAC 使用 `auth_role` / `auth_role_permission` / `auth_user_role`；仍在线上的 `gopanel_user` 等业务表是现行契约，旧任务/旧配置/旧角色表在启动迁移时清理。
 
 > 取值优先级：**端口** `命令行 -p` > `GOPANEL_SERVER_PORT` > 配置文件 > 内置 `12395`；
 > **其它配置** 环境变量 > 命令行参数 > 配置文件 > 内置默认值。

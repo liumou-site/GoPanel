@@ -26,7 +26,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
-// 安全码存储位置与长度约束（沿用 nging_kv 表，与安全入口 / 终端白名单同域）。
+// 安全码存储位置与长度约束（沿用 gopanel_kv 表，与安全入口 / 终端白名单同域）。
 const (
 	terminalSecurityKVType = `system`
 	terminalSecurityKVKey  = `system.host_terminal_security`

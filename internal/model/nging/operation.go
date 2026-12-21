@@ -18,9 +18,9 @@
 
 package nging
 
-// nging_operation_log.go 操作日志（nging_operation_log）的 GORM 模型。
+// gopanel_operation_log.go 操作日志（gopanel_operation_log）的 GORM 模型。
 //
-// 与登录日志（nging_login_log 只回答「谁登录了」）分工不同，本表回答
+// 与登录日志（gopanel_login_log 只回答「谁登录了」）分工不同，本表回答
 // 「谁做了什么、从哪来、成没成」，覆盖三类事件：
 //
 //   - write  面板写操作（POST/PUT/PATCH/DELETE，由中间件自动采集）
@@ -54,7 +54,7 @@ const (
 	OperationActionUnspecified    = `other`           // 未归类（兜底）
 )
 
-// OperationLog 操作日志（nging_operation_log）
+// OperationLog 操作日志（gopanel_operation_log）
 type OperationLog struct {
 	Id        uint   `gorm:"primaryKey;column:id" json:"id"`                                                                                   // 主键ID
 	Category  string `gorm:"size:20;not null;default:'';index:idx_oplog_category;index:idx_oplog_category_created,priority:1" json:"category"` // 事件分类（write/login/block）
@@ -75,4 +75,4 @@ type OperationLog struct {
 }
 
 // TableName 表名
-func (OperationLog) TableName() string { return `nging_operation_log` }
+func (OperationLog) TableName() string { return `gopanel_operation_log` }

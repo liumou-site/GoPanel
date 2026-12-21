@@ -14,7 +14,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
-// 安全码存储位置（沿用框架自带的 nging_kv 表，与安全入口/IP 白名单一致）
+// 安全码存储位置（沿用框架自带的 gopanel_kv 表，与安全入口/IP 白名单一致）
 const (
 	securityKVKey  = `system.ssh_bastion_security`
 	securityKVType = `system`

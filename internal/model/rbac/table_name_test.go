@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// 新 RBAC 表名是当前实现规范；与旧 nging_user_role* 明确区分。
+// 新 RBAC 表名是当前实现规范；与旧 gopanel_user_role* 明确区分。
 func TestTableNames(t *testing.T) {
 	cases := []struct {
 		name string

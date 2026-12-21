@@ -5,7 +5,7 @@
 //
 //   - 写库与联网分离：EnsureOfficialRepo 只做本地落库与标记写入，
 //     SyncRepoAsync 负责后台拉取内容，无外网环境不阻塞启动；
-//   - 仅预置一次：以 nging_kv 标记守卫，用户删除该仓库源后不再自动重建。
+//   - 仅预置一次：以 gopanel_kv 标记守卫，用户删除该仓库源后不再自动重建。
 package service
 
 import (

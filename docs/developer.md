@@ -168,7 +168,7 @@ CI 二进制构建原先默认带 `-tags db_sqlite`，该空开关已于 2026-10
 `backend/service/config_path.go` 统一解析 nginx / caddy 的配置目录与站点(html)目录，
 取值优先级：**自定义配置 > 自动探测（存在即采用） > 内置默认值**。
 
-- 自定义配置落库 `nging_kv`（键 `system.config_path`，与安全入口同一机制），
+- 自定义配置落库 `gopanel_kv`（键 `system.config_path`，与安全入口同一机制），
   内存缓存避免每次请求查库
 - 自动探测候选由 `AutoDetectCandidates(serverKind, pathKind)` 给出，`DetectPath`
   返回首个真实存在的候选；全部不存在时回退 `defaultPaths()`，保证首次部署可用

@@ -18,39 +18,39 @@
 
 package nging
 
-// nging_user.go 用户体系框架表的 GORM 模型（替代 install.sql 建表）。
+// gopanel_user.go 用户体系框架表的 GORM 模型（替代 install.sql 建表）。
 //
 // 字段名与 webcore dbschema 保持一致（session 契约与 StructToForm 回填依赖），
 // 表名/列名保留 nging_ 前缀与蛇形列名（webcore 框架层经桥接读写同表）。
 // 原 MySQL DDL 的 enum 列统一用定长 string 表达（框架写入 'Y'/'N' 等枚举值）。
 
-// User 用户（nging_user）
+// User 用户（gopanel_user）
 type User struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id"`                                       // 主键ID
-	Username    string `gorm:"size:60;not null;uniqueIndex:idx_nging_user_username" json:"username"` // 用户名
-	Email       string `gorm:"size:50;not null;default:''" json:"email"`                             // 邮箱地址
-	Mobile      string `gorm:"size:15;not null;default:''" json:"mobile"`                            // 手机号
-	Password    string `gorm:"size:64;not null;default:''" json:"-"`                                 // 登录密码（bcrypt 密文，json:- 不输出）
-	SafePwd     string `gorm:"column:safe_pwd;size:64;not null;default:''" json:"-"`                 // 安全码（密文，json:- 不输出）
-	SessionId   string `gorm:"column:session_id;size:64;not null;default:''" json:"-"`               // 会话ID
-	Avatar      string `gorm:"size:200;not null;default:''" json:"avatar"`                           // 头像URL
-	Gender      string `gorm:"size:6;not null;default:'secret'" json:"gender"`                       // 性别（secret/male/female）
-	LastLogin   uint   `gorm:"column:last_login;not null;default:0" json:"last_login"`               // 最近登录时间（Unix 秒）
-	LastIp      string `gorm:"column:last_ip;size:150;not null;default:''" json:"last_ip"`           // 最近登录IP
-	LoginFails  uint   `gorm:"column:login_fails;not null;default:0" json:"login_fails"`             // 连续登录失败次数
-	Disabled    string `gorm:"size:1;not null;default:'N'" json:"disabled"`                          // 是否禁用（Y/N）
-	Online      string `gorm:"size:1;not null;default:'N'" json:"online"`                            // 是否在线（Y/N）
-	AuthVersion uint   `gorm:"column:auth_version;not null;default:1" json:"-"`                      // 认证版本，改密/禁用时递增以吊销旧会话
-	Created     uint   `gorm:"not null;default:0" json:"created"`                                    // 创建时间（Unix 秒）
-	Updated     uint   `gorm:"not null;default:0" json:"updated"`                                    // 更新时间（Unix 秒）
-	FileSize    uint64 `gorm:"column:file_size;not null;default:0" json:"file_size"`                 // 文件总大小（字节）
-	FileNum     uint64 `gorm:"column:file_num;not null;default:0" json:"file_num"`                   // 文件数量
+	Id          uint   `gorm:"primaryKey;column:id" json:"id"`                                         // 主键ID
+	Username    string `gorm:"size:60;not null;uniqueIndex:idx_gopanel_user_username" json:"username"` // 用户名
+	Email       string `gorm:"size:50;not null;default:''" json:"email"`                               // 邮箱地址
+	Mobile      string `gorm:"size:15;not null;default:''" json:"mobile"`                              // 手机号
+	Password    string `gorm:"size:64;not null;default:''" json:"-"`                                   // 登录密码（bcrypt 密文，json:- 不输出）
+	SafePwd     string `gorm:"column:safe_pwd;size:64;not null;default:''" json:"-"`                   // 安全码（密文，json:- 不输出）
+	SessionId   string `gorm:"column:session_id;size:64;not null;default:''" json:"-"`                 // 会话ID
+	Avatar      string `gorm:"size:200;not null;default:''" json:"avatar"`                             // 头像URL
+	Gender      string `gorm:"size:6;not null;default:'secret'" json:"gender"`                         // 性别（secret/male/female）
+	LastLogin   uint   `gorm:"column:last_login;not null;default:0" json:"last_login"`                 // 最近登录时间（Unix 秒）
+	LastIp      string `gorm:"column:last_ip;size:150;not null;default:''" json:"last_ip"`             // 最近登录IP
+	LoginFails  uint   `gorm:"column:login_fails;not null;default:0" json:"login_fails"`               // 连续登录失败次数
+	Disabled    string `gorm:"size:1;not null;default:'N'" json:"disabled"`                            // 是否禁用（Y/N）
+	Online      string `gorm:"size:1;not null;default:'N'" json:"online"`                              // 是否在线（Y/N）
+	AuthVersion uint   `gorm:"column:auth_version;not null;default:1" json:"-"`                        // 认证版本，改密/禁用时递增以吊销旧会话
+	Created     uint   `gorm:"not null;default:0" json:"created"`                                      // 创建时间（Unix 秒）
+	Updated     uint   `gorm:"not null;default:0" json:"updated"`                                      // 更新时间（Unix 秒）
+	FileSize    uint64 `gorm:"column:file_size;not null;default:0" json:"file_size"`                   // 文件总大小（字节）
+	FileNum     uint64 `gorm:"column:file_num;not null;default:0" json:"file_num"`                     // 文件数量
 }
 
 // TableName 表名
-func (User) TableName() string { return `nging_user` }
+func (User) TableName() string { return `gopanel_user` }
 
-// LoginLog 登录日志（nging_login_log；webcore 登录链写入）
+// LoginLog 登录日志（gopanel_login_log；webcore 登录链写入）
 type LoginLog struct {
 	Id         uint   `gorm:"primaryKey;column:id" json:"id"`                                                                              // 主键ID
 	OwnerType  string `gorm:"column:owner_type;size:30;not null;default:''" json:"owner_type"`                                             // 所有者类型
@@ -69,4 +69,4 @@ type LoginLog struct {
 }
 
 // TableName 表名
-func (LoginLog) TableName() string { return `nging_login_log` }
+func (LoginLog) TableName() string { return `gopanel_login_log` }

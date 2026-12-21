@@ -1,4 +1,4 @@
-// Package operationlog 操作日志（nging_operation_log）仓储。
+// Package operationlog 操作日志（gopanel_operation_log）仓储。
 //
 // 与登录日志仓储同构：分页参数显式传入（不依赖 gin 上下文），
 // 排序固定 created DESC（审计视角永远先看最近发生的事）。

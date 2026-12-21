@@ -13,11 +13,11 @@ func TestTableNames(t *testing.T) {
 		got  string
 		want string
 	}{
-		{"CodeVerification", (CodeVerification{}).TableName(), "nging_code_verification"},
-		{"User", (User{}).TableName(), "nging_user"},
-		{"LoginLog", (LoginLog{}).TableName(), "nging_login_log"},
-		{"SendingLog", (SendingLog{}).TableName(), "nging_sending_log"},
-		{"OperationLog", (OperationLog{}).TableName(), "nging_operation_log"},
+		{"CodeVerification", (CodeVerification{}).TableName(), "gopanel_code_verification"},
+		{"User", (User{}).TableName(), "gopanel_user"},
+		{"LoginLog", (LoginLog{}).TableName(), "gopanel_login_log"},
+		{"SendingLog", (SendingLog{}).TableName(), "gopanel_sending_log"},
+		{"OperationLog", (OperationLog{}).TableName(), "gopanel_operation_log"},
 	}
 	for _, tc := range cases {
 		if strings.Compare(tc.got, tc.want) != 0 {

@@ -44,8 +44,8 @@
 
 ### 2.2 历史兼容结论
 
-- **必须保留的契约**：`nging_*` 表名（尤其 `nging_user`、`nging_login_log`、`nging_operation_log`、`nging_code_verification`、`nging_sending_log`）、环境变量别名、安装向导 `/api/setup`、DNSPod 经典通道、`ip -j rule` 双 JSON 形态、Docker 版本门槛。
-- **可以清理的死代码**：`nging_config`、`nging_task`、`nging_task_group`、`nging_task_log`、`nging_user_role`、`nging_user_role_permission`、`nging_user_oauth` 七张表及其模型；以及未接线的 Casbin RBAC（若产品确认长期单管理员）。
+- **必须保留的契约**：`nging_*` 表名（尤其 `gopanel_user`、`gopanel_login_log`、`gopanel_operation_log`、`gopanel_code_verification`、`gopanel_sending_log`）、环境变量别名、安装向导 `/api/setup`、DNSPod 经典通道、`ip -j rule` 双 JSON 形态、Docker 版本门槛。
+- **可以清理的死代码**：`gopanel_config`、`gopanel_task`、`gopanel_task_group`、`gopanel_task_log`、`gopanel_user_role`、`gopanel_user_role_permission`、`gopanel_user_oauth` 七张表及其模型；以及未接线的 Casbin RBAC（若产品确认长期单管理员）。
 - **不能恢复的硬切**：历史 SHA256 密码、`enc:v1` 密文与明文安全码。它们是开发阶段明确决策，应补升级 runbook，而不是加回兼容分支。
 - **文档纠偏**：`docs/design-spec-violations.md` 中“HostNode token 随响应输出”已不成立，当前 `View` 只返回 `has_api_key`；不要按旧报告重复改代码。
 
@@ -550,9 +550,9 @@
 
 - `internal/store/migrate.go:58-129`：`migrateModels` 返回 56 个模型，启动时逐表 `AutoMigrate`（`AutoMigrate` 调用点共 7 处，主路径在此）。
 - `migrate.go:115-128` 仍包含：
-  - `nging_user_role`、`nging_user_role_permission`、`nging_user_oauth`
-  - `nging_config`
-  - `nging_task`、`nging_task_group`、`nging_task_log`
+  - `gopanel_user_role`、`gopanel_user_role_permission`、`gopanel_user_oauth`
+  - `gopanel_config`
+  - `gopanel_task`、`gopanel_task_group`、`gopanel_task_log`
 - 这些模型除 `migrate.go` 与 `model/nging/table_name_test.go` 外，未发现业务读写引用（见 H2）。
 - 设计文档 `docs/remove-webcore-refactor-plan.md:95,134` 曾规划 `golang-migrate`，当前代码没有该依赖。
 
@@ -623,9 +623,9 @@
 | 项 | 现状/证据 | 判定 | 处置 |
 |---|---|---|---|
 | `nging_*` 表名 | `model/nging/*.go` 的 `TableName`；`table_name_test.go` 逐个钉住 | **数据库契约，保留** | 不改表名；可在文档中说明“nging 是历史前缀，不是待删代码” |
-| `nging_config` | 仅 `migrate.go:123` 引用，无业务读写 | **死表** | 从新装迁移移除；旧库保留/后续显式 prune |
-| `nging_task` / `nging_task_group` / `nging_task_log` | 仅 `migrate.go:126-128` 引用；新任务用 `taskdata.Task` + 文件日志 | **死表** | 同上；旧任务历史如要保留，先导出/归档再删 |
-| `nging_user_role` / `nging_user_role_permission` / `nging_user_oauth` | 仅迁移与未接线 RBAC 引用 | **条件死表** | 若确认长期单管理员：删模型/迁移/casbin；若要做多用户：先接线 RBAC 再保留 |
+| `gopanel_config` | 仅 `migrate.go:123` 引用，无业务读写 | **死表** | 从新装迁移移除；旧库保留/后续显式 prune |
+| `gopanel_task` / `gopanel_task_group` / `gopanel_task_log` | 仅 `migrate.go:126-128` 引用；新任务用 `taskdata.Task` + 文件日志 | **死表** | 同上；旧任务历史如要保留，先导出/归档再删 |
+| `gopanel_user_role` / `gopanel_user_role_permission` / `gopanel_user_oauth` | 仅迁移与未接线 RBAC 引用 | **条件死表** | 若确认长期单管理员：删模型/迁移/casbin；若要做多用户：先接线 RBAC 再保留 |
 | `internal/auth/rbac.go` | 文件头明确“尚未接入路由中间件”；全仓无 Enforcer 调用；`Info` 固定返回 `roles:["all"]` | **半成品/假安全** | 产品决策：单管理员则删除；多用户则实现 Authz 中间件 + 路由权限表 + 测试 |
 | `GOPANEL_SERVER_PORT` / `GOPANEL_SYS_ENV` | `config/env.go:16-23`；`bindings.go:31-32` 别名优先 | **部署契约，保留** | 至少保留到下一个 major；启动日志可提示“别名已弃用，推荐 GOPANEL_SERVER_PORT/GOPANEL_SYS_ENV” |
 | `GOPANEL_DB_DATABASE` / `GOPANEL_DB_DATABASE` | `env.go:36-39`；`bindings.go:47-48` 按 DB 类型决定优先级 | **部署契约，保留** | 同上；补接线契约测试，避免优先级回退 |
@@ -775,7 +775,7 @@ npm run build
 ## 11. 待产品决策 / 本轮未做
 
 1. **RBAC**：删除半成品还是正式接线？这决定 3 张角色表与 casbin 依赖的去留。
-2. **死表数据**：`nging_task*` 是否保留旧任务历史？若要保留，先导出归档，不能直接 drop。
+2. **死表数据**：`gopanel_task*` 是否保留旧任务历史？若要保留，先导出归档，不能直接 drop。
 3. **PostgreSQL TLS 默认**：默认 `verify-full` 会让部分自签/IP 直连用户升级后失败；是否提供 `verify-ca` 选项、是否保留“显式跳过校验”逃生门，需要产品确认。
 4. **验证码可用性**：强制验证码后，验证码服务故障会阻断登录；是否接受 503 短暂不可用，还是做本地备用挑战。
 5. **Compose 多引擎**：是产品上只支持默认引擎（加提示），还是要全引擎聚合（改列表/操作键）？

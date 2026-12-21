@@ -1,6 +1,6 @@
 // safe_entry_store.go 安全入口的持久化与内存缓存。
 //
-// 存储位置为框架自带的 nging_kv 数据表（与 IP 白名单同一机制）；
+// 存储位置为框架自带的 gopanel_kv 数据表（与 IP 白名单同一机制）；
 // 内存缓存用于避免中间件每次请求都查库。
 package safeentry
 

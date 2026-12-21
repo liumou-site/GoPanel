@@ -1,6 +1,6 @@
 // Package rbac RBAC 角色与授权策略模型。
 //
-// 与历史 webcore 的 nging_user_role* 表彻底分离：旧表在启动迁移时清理，
+// 与历史 webcore 的 gopanel_user_role* 表彻底分离：旧表在启动迁移时清理，
 // 当前授权体系只使用 auth_role / auth_role_permission / auth_user_role。
 package rbac
 

@@ -5,7 +5,7 @@
 //	面板「本机接入」表单          PUT /api/nodeagent/self
 //	子节点上执行的接入命令         gopanel -node-join=<地址>
 //
-// 存储：地址（明文）与申请信息（申请凭据加密）落在 nging_kv 的 nodeagent 组下，
+// 存储：地址（明文）与申请信息（申请凭据加密）落在 gopanel_kv 的 nodeagent 组下，
 // 见 internal/model/nodeagent 的 KVKey* 常量。API Key 由主节点审批通过后下发。
 package nodeagent
 

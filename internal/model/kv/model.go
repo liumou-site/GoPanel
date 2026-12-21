@@ -11,7 +11,7 @@
 // 前端 SPA 按小写字段名读取；Go 模板直接访问结构体字段，互不影响。
 package kv
 
-// KV 系统键值对（对应框架 nging_kv 数据表，IP 白名单、安全入口等配置存于此）。
+// KV 系统键值对（对应框架 gopanel_kv 数据表，IP 白名单、安全入口等配置存于此）。
 type KV struct {
 	Id           uint   `gorm:"primaryKey;column:id" json:"id"`                      // 主键ID
 	Key          string `gorm:"column:key;size:60;index" json:"key"`                 // 公钥记录
@@ -26,4 +26,4 @@ type KV struct {
 }
 
 // TableName 表名
-func (KV) TableName() string { return `nging_kv` }
+func (KV) TableName() string { return `gopanel_kv` }

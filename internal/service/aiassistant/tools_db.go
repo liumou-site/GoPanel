@@ -34,7 +34,7 @@ var (
 	// dbExplainAnalyze EXPLAIN ANALYZE 会真实执行内部语句，一律拒绝。
 	dbExplainAnalyze = regexp.MustCompile(`(?i)^explain\s+(query\s+plan\s+)?analyze\b`)
 	// dbSensitiveTables 敏感表 / 元数据表：禁止 AI 直接查询凭据、会话、权限等数据。
-	dbSensitiveTables = regexp.MustCompile(`(?i)\b(?:from|join)\s+[\x60"\[]?(?:nging_user|nging_user_token|nging_login_log|nging_operation_log|nging_kv|rbac_[a-z_]+|api_key[a-z_]*|user|users|user_token|session|sessions|token|tokens|secret[a-z_]*|password[a-z_]*|credential[a-z_]*|sqlite_master|sqlite_schema|sqlite_temp_master)\b`)
+	dbSensitiveTables = regexp.MustCompile(`(?i)\b(?:from|join)\s+[\x60"\[]?(?:gopanel_user|gopanel_user_token|gopanel_login_log|gopanel_operation_log|gopanel_kv|rbac_[a-z_]+|api_key[a-z_]*|user|users|user_token|session|sessions|token|tokens|secret[a-z_]*|password[a-z_]*|credential[a-z_]*|sqlite_master|sqlite_schema|sqlite_temp_master)\b`)
 	// dbSystemPragma 表值 PRAGMA 函数（可读取表结构等元数据）一并拦截。
 	dbSystemPragma = regexp.MustCompile(`(?i)\bpragma_[a-z_]+\s*\(`)
 	// dbHasLimit 已带 LIMIT 的查询不再追加上限（交给行数上限兜底）。

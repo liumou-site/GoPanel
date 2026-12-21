@@ -22,7 +22,7 @@ func mockCert(notAfter time.Time, ips []net.IP, dns []string) *x509.Certificate 
 	return &x509.Certificate{NotAfter: notAfter, IPAddresses: ips, DNSNames: dns}
 }
 
-// newTestDB 证书源走 KV（nging_kv），测试内建独立 sqlite 库。
+// newTestDB 证书源走 KV（gopanel_kv），测试内建独立 sqlite 库。
 func newTestDB(t *testing.T) {
 	t.Helper()
 	dbPath := filepath.ToSlash(filepath.Join(t.TempDir(), "tlscert.db"))
