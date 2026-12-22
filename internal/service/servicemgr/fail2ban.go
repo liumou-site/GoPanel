@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // Fail2banOverview 查询全部 jail 的封禁概览（fail2ban 未安装时返回 ErrNotFound）。
@@ -28,7 +29,8 @@ func (s *Service) Fail2banOverview() (*servicemgrdata.Fail2banOverview, error) {
 	}
 	out, err := s.run(bin, "status")
 	if err != nil {
-		return nil, fmt.Errorf("读取 Fail2ban 状态失败（服务未运行或权限不足）: %w", err)
+		return nil, gcsexec.ErrorWithOutput(
+			fmt.Errorf("读取 Fail2ban 状态失败（服务未运行或权限不足）: %w", err), out)
 	}
 	names := parseJailList(out)
 	if len(names) == 0 {

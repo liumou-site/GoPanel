@@ -69,12 +69,19 @@ func (r *composeRunner) runInTask(ctx context.Context, timeout time.Duration, ar
 		if gcsexec.IsNotFound(res) {
 			return fmt.Errorf(`宿主环境缺少可用的 compose 命令: %w`, res.Err)
 		}
+		cmdline := tasksvc.CommandLine(bin, args...)
 		if gcsexec.IsTimeout(res) {
-			return fmt.Errorf(`命令 %s 执行超时（%s）`, tasksvc.CommandLine(bin, args...), timeout)
+			return composeCommandError(fmt.Errorf(`命令 %s 执行超时（%s）`, cmdline, timeout), res.Output)
 		}
-		return fmt.Errorf(`命令 %s 执行失败: %w`, tasksvc.CommandLine(bin, args...), res.Err)
+		return composeCommandError(fmt.Errorf(`命令 %s 执行失败: %w`, cmdline, res.Err), res.Output)
 	}
 	return nil
+}
+
+// composeCommandError 给命令执行失败的错误补充命令输出尾部，便于任务失败原文
+// 直接看到实际错误原因（而非只有 exit status 1）；无输出时原样返回。
+func composeCommandError(err error, output string) error {
+	return gcsexec.ErrorWithOutput(err, output)
 }
 
 // build 组装最终命令：可执行文件 + 参数（含 nerdctl --address / DOCKER_HOST 环境前缀）。
@@ -153,10 +160,11 @@ func (r *composeRunner) runCtx(ctx context.Context, timeout time.Duration, name 
 		if gcsexec.IsNotFound(res) {
 			return out, errComposeUnavailable
 		}
+		cmdline := tasksvc.CommandLine(name, args...)
 		if gcsexec.IsTimeout(res) {
-			return out, fmt.Errorf(`命令执行超时（%s）`, timeout)
+			return out, composeCommandError(fmt.Errorf(`命令 %s 执行超时（%s）`, cmdline, timeout), out)
 		}
-		return out, res.Err
+		return out, composeCommandError(fmt.Errorf(`命令 %s 执行失败: %w`, cmdline, res.Err), out)
 	}
 	return out, nil
 }

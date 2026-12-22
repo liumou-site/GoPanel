@@ -14,6 +14,9 @@ var (
 	// sysRun 执行系统命令（带超时），返回合并输出与错误
 	sysRun = func(name string, args ...string) (string, error) {
 		res := gcsexec.Run(15, name, args...)
-		return res.Output, res.Err
+		if res.Err != nil {
+			return res.Output, gcsexec.ErrorWithOutput(res.Err, res.Output)
+		}
+		return res.Output, nil
 	}
 )

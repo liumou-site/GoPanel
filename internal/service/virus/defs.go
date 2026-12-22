@@ -22,6 +22,7 @@ import (
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	virusdata "cnb.cool/liumou178/GoPanel/internal/model/virus"
 	"cnb.cool/liumou178/GoPanel/internal/service/container"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
@@ -84,7 +85,8 @@ func (s *Service) defsUpdateStep(settings *virusdata.Setting) tasksvc.StepFunc {
 				}
 			}
 			if runErr != nil {
-				return fmt.Errorf(`freshclam 执行失败: %v`, runErr)
+				return gcsexec.ErrorWithOutput(
+					fmt.Errorf(`freshclam 执行失败: %w`, runErr), string(out))
 			}
 		default:
 			return fmt.Errorf(`不支持的引擎形态: %s`, target.Mode)

@@ -63,7 +63,7 @@ func (s *Service) run(name string, args ...string) (string, error) {
 	}
 	res := gcsexec.Run(int(timeout/time.Second), name, args...)
 	if res.Err != nil {
-		return ``, res.Err
+		return ``, gcsexec.ErrorWithOutput(res.Err, res.Output)
 	}
 	return strings.TrimSpace(res.Output), nil
 }

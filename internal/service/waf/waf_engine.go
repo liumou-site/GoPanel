@@ -104,7 +104,8 @@ func (s *Service) InstallEngine() (string, error) {
 	res := gcsexec.RunScript(600, gcsexec.ScriptSpec{Script: script})
 	output := strings.TrimSpace(res.Output)
 	if res.Err != nil {
-		return output, fmt.Errorf(`引擎安装失败（详见日志）：%s`, res.Err)
+		return output, gcsexec.ErrorWithOutput(
+			fmt.Errorf(`引擎安装失败（详见任务日志）：%w`, res.Err), output)
 	}
 	_ = os.WriteFile(engineVersionFile(), []byte(`coraza-nginx (nginx dynamic module)`+"\n"), 0o640) // #nosec G306 -- coraza 版本标记文件，不含敏感信息
 	return output, nil

@@ -12,7 +12,12 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
+
+// streamErrorTailLines 失败错误信息里保留的输出尾部行数（完整输出已写任务日志）。
+const streamErrorTailLines = 20
 
 // StreamLogger 流式执行所需的最小日志接口（*Runner 天然满足，便于单测注入）。
 type StreamLogger interface {
@@ -51,15 +56,25 @@ func RunStreamed(ctx context.Context, log StreamLogger, argv []string, env []str
 	_ = pw.Close() // 写端由子进程持有，父进程读端扫完即收
 	scanner := bufio.NewScanner(pr)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	tail := make([]string, 0, streamErrorTailLines)
 	for scanner.Scan() {
-		log.Logf(`%s`, scanner.Text())
+		line := scanner.Text()
+		log.Logf(`%s`, line)
+		if trimmed := strings.TrimSpace(line); strings.Compare(trimmed, ``) != 0 {
+			tail = append(tail, trimmed)
+			if len(tail) > streamErrorTailLines {
+				tail = tail[len(tail)-streamErrorTailLines:]
+			}
+		}
 	}
 	scanErr := scanner.Err()
 	waitErr := cmd.Wait()
 	_ = pr.Close()
 	if waitErr != nil {
-		// 完整命令随错误一起回传：任务失败的结论里就能看到是哪条命令挂的
-		return fmt.Errorf(`命令 %s 执行失败: %w`, cmdline, waitErr)
+		// 完整命令与输出尾部随错误回传：任务失败的结论里就能看到是哪条命令、
+		// 因为什么实际原因挂了，而不是只有 exit status N。
+		return gcsexec.ErrorWithOutput(fmt.Errorf(`命令 %s 执行失败: %w`, cmdline, waitErr),
+			strings.Join(tail, "\n"))
 	}
 	return scanErr
 }

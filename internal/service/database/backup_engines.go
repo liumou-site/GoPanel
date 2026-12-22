@@ -7,6 +7,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -162,6 +163,10 @@ func (b *BackupService) backupMongo(item *database.Database, dbName, fileBase st
 	args = append(args, `--config`, cfgFile)
 	out, err := exec.Command(`mongodump`, args[1:]...).Output()
 	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && len(exitErr.Stderr) > 0 {
+			return ``, fmt.Errorf(`mongodump 执行失败: %w（%s）`, err, trimOutput(exitErr.Stderr))
+		}
 		return ``, err
 	}
 	return writeBackupFile(fileBase+`.gz`, out)

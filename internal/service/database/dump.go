@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 )
 
 // gzipCommandOutput 执行命令并把其 stdout 经 gzip 压缩后返回。
@@ -27,6 +28,8 @@ func gzipCommandOutput(name string, args, env []string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
 		if _, ok := err.(*exec.Error); ok {
 			return nil, fmt.Errorf(`未找到 %s：请在本机安装数据库客户端工具`, name)
@@ -47,6 +50,9 @@ func gzipCommandOutput(name string, args, env []string) ([]byte, error) {
 		return nil, gzErr
 	}
 	if waitErr != nil {
+		if detail := strings.TrimSpace(stderr.String()); strings.Compare(detail, ``) != 0 {
+			return nil, fmt.Errorf(`%s 执行失败: %w（%s）`, name, waitErr, trimOutput([]byte(detail)))
+		}
 		return nil, fmt.Errorf(`%s 执行失败: %w`, name, waitErr)
 	}
 	return buf.Bytes(), nil

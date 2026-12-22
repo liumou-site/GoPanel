@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
 	"gopkg.in/yaml.v3"
@@ -104,7 +105,7 @@ func storeNetworkNameExists(ctx context.Context, r *tasksvc.Runner, name string)
 	)
 	res := r.Exec(ctx, storeOfficialNetworkTimeout, `docker`, args...)
 	if res.Err != nil {
-		return false, res.Err
+		return false, gcsexec.ErrorWithOutput(res.Err, res.Output)
 	}
 	return strings.Compare(strings.TrimSpace(res.Output), name) == 0, nil
 }

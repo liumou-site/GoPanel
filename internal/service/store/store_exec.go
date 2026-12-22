@@ -71,16 +71,18 @@ func runStoreCompose(timeout int, workDir string, args ...string) (string, error
 	}
 	composePath := filepath.Join(workDir, `compose.yaml`)
 	fullArgs := append([]string{`compose`, `-f`, composePath}, args...)
-	res := gcsexec.Run(timeout, `docker`, storeDockerArgs(fullArgs...)...)
+	dockerArgs := storeDockerArgs(fullArgs...)
+	res := gcsexec.Run(timeout, `docker`, dockerArgs...)
 	out := res.Output
 	if res.Err != nil {
+		command := tasksvc.CommandLine(`docker`, dockerArgs...)
 		if gcsexec.IsTimeout(res) {
-			return out, fmt.Errorf(`docker compose 执行超时（%d 秒）`, timeout)
+			return out, composeErrWithOutput(fmt.Errorf(`命令 %s 执行超时（%d 秒）`, command, timeout), out)
 		}
 		if gcsexec.IsNotFound(res) {
 			return out, fmt.Errorf(`宿主环境缺少 docker compose 命令，无法执行`)
 		}
-		return out, res.Err
+		return out, composeErrWithOutput(fmt.Errorf(`命令 %s 执行失败: %w`, command, res.Err), out)
 	}
 	return out, nil
 }
@@ -113,12 +115,12 @@ func runStoreComposeFileInTask(ctx context.Context, r *tasksvc.Runner, p storeCo
 	if res.Err != nil {
 		command := tasksvc.CommandLine(`docker`, dockerArgs...)
 		if gcsexec.IsTimeout(res) {
-			return out, fmt.Errorf(`命令 %s 执行超时（%d 秒）`, command, storeComposeTimeout)
+			return out, composeErrWithOutput(fmt.Errorf(`命令 %s 执行超时（%d 秒）`, command, storeComposeTimeout), out)
 		}
 		if gcsexec.IsNotFound(res) {
 			return out, fmt.Errorf(`宿主环境缺少 docker compose 命令，无法执行`)
 		}
-		return out, fmt.Errorf(`命令 %s 执行失败: %w`, command, res.Err)
+		return out, composeErrWithOutput(fmt.Errorf(`命令 %s 执行失败: %w`, command, res.Err), out)
 	}
 	return out, nil
 }
@@ -208,13 +210,17 @@ func removeStoreImages(workDir string) string {
 	return line
 }
 
-// composeErrWithOutput 把命令输出附加到错误信息（截断，避免撑爆接口响应）
+// composeErrWithOutput 把命令输出附加到错误信息（截断，避免撑爆接口响应）。
+// 幂等：错误里已带命令输出（如 runStoreCompose 已合并过）时不重复追加。
 func composeErrWithOutput(err error, out string) error {
 	if err == nil {
 		return nil
 	}
 	detail := strings.TrimSpace(out)
 	if strings.Compare(detail, ``) == 0 {
+		return err
+	}
+	if strings.Contains(err.Error(), `命令输出:`) {
 		return err
 	}
 	return fmt.Errorf(`%v\n命令输出:\n%s`, err, truncateStoreOutput(detail))

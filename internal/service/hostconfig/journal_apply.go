@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // sizeValueRE 合法的 systemd 容量字面量：数字（可带小数）+ 可选单位
@@ -156,8 +158,9 @@ func writeJournalDropIn(path, maxUse, keepFree string) error {
 func restartJournald() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if _, err := execContext(ctx, `systemctl`, `restart`, `systemd-journald`); err != nil {
-		return fmt.Errorf(`重启 systemd-journald 失败（可用 systemctl status systemd-journald 排查）: %w`, err)
+	if out, err := execContext(ctx, `systemctl`, `restart`, `systemd-journald`); err != nil {
+		return gcsexec.ErrorWithOutput(
+			fmt.Errorf(`重启 systemd-journald 失败（可用 systemctl status systemd-journald 排查）: %w`, err), out)
 	}
 	return nil
 }
