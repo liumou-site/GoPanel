@@ -26,7 +26,6 @@ import (
 	gormlogger "gorm.io/gorm/logger"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
-	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
 	"cnb.cool/liumou178/GoPanel/internal/store"
@@ -189,11 +188,8 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 	username, password := splitPasswordSpec(opts.spec)
 	specifiedUser := strings.Compare(username, ``) != 0
 
-	db, err := store.Open(cfg.DB)
-	if err != nil {
-		_, _ = fmt.Fprintf(os.Stdout, "无法重置密码：数据库连接失败（%v）\n", err)
-		_, _ = fmt.Fprintf(os.Stdout, "数据库摘要: %s\n", cfg.DB.Summary())
-		_, _ = fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_DB_* / DB_* 环境变量或 /etc/gopanel/config.toml 的 db 段后重试")
+	db := openPasswordDB(cfg)
+	if db == nil {
 		return 0
 	}
 	defer func() {
@@ -278,20 +274,4 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 	}
 	_, _ = fmt.Fprintln(os.Stdout, "提示: 请妥善保管新密码；登录地址与安全入口保持不变")
 	return 0
-}
-
-// resolveResetTarget 确定重置目标：指定用户名时精确查找，否则取创始人（最早创建的用户）。
-func resolveResetTarget(repo *user.Repo, username string) (*ngingdata.User, error) {
-	if strings.Compare(username, "") != 0 {
-		u, err := repo.GetByUsername(username)
-		if err != nil {
-			return nil, fmt.Errorf("用户 %q 不存在", username)
-		}
-		return u, nil
-	}
-	u, err := repo.FirstUser()
-	if err != nil {
-		return nil, fmt.Errorf("未找到任何用户")
-	}
-	return u, nil
 }
