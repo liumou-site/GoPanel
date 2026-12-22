@@ -27,7 +27,7 @@ type Task struct {
 	CurrentStep       string `gorm:"column:current_step;size:200" json:"current_step"`        // 当前步骤名
 	Progress          int    `gorm:"column:progress" json:"progress"`                         // 进度 0-100（按步骤数折算）
 	Result            string `gorm:"column:result;size:500" json:"result"`                    // 成功摘要（如「证书 example.com 有效期至 …」），用于通知与前端展示
-	ErrorMsg          string `gorm:"column:error_msg;size:500" json:"error_msg"`              // 失败原因
+	ErrorMsg          string `gorm:"column:error_msg;type:text" json:"error_msg"`             // 失败原因（完整原文，可能包含完整命令输出）
 	ArtifactPath      string `gorm:"column:artifact_path;size:500" json:"-"`                  // 任务产物绝对路径（仅服务端下载用，不向前端暴露路径）
 	ArtifactExpiresAt uint   `gorm:"-" json:"artifact_expires_at,omitempty"`                  // 产物过期时间（Unix 秒，查询时由文件 mtime + 保留策略计算）
 	Logs              string `gorm:"column:logs;type:text" json:"logs,omitempty"`             // 任务日志尾部片段（完整日志见日志文件）

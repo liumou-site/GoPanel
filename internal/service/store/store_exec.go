@@ -210,7 +210,7 @@ func removeStoreImages(workDir string) string {
 	return line
 }
 
-// composeErrWithOutput 把命令输出附加到错误信息（截断，避免撑爆接口响应）。
+// composeErrWithOutput 把完整命令输出附加到错误信息。
 // 幂等：错误里已带命令输出（如 runStoreCompose 已合并过）时不重复追加。
 func composeErrWithOutput(err error, out string) error {
 	if err == nil {
@@ -223,7 +223,7 @@ func composeErrWithOutput(err error, out string) error {
 	if strings.Contains(err.Error(), `命令输出:`) {
 		return err
 	}
-	return fmt.Errorf(`%v\n命令输出:\n%s`, err, truncateStoreOutput(detail))
+	return fmt.Errorf(`%v\n命令输出:\n%s`, err, detail)
 }
 
 // joinStoreLogs 拼接安装/卸载日志段落（自动去掉首尾空白并按段换行分隔）

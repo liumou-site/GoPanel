@@ -29,16 +29,10 @@ func TestComposeCommandErrorEmptyOutput(t *testing.T) {
 	}
 }
 
-func TestComposeCommandErrorKeepsTailOnly(t *testing.T) {
+func TestComposeCommandErrorKeepsFullOutput(t *testing.T) {
 	long := `HEAD_UNIQUE_PREFIX` + strings.Repeat(`A`, 500) + strings.Repeat(`b`, 300) + `TAIL_ERROR_MARKER`
 	err := composeCommandError(errors.New(`exit status 1`), long)
-	if err == nil || !strings.Contains(err.Error(), `TAIL_ERROR_MARKER`) {
-		t.Fatalf("超长输出应保留末尾错误现场: %v", err)
-	}
-	if strings.Contains(err.Error(), `HEAD_UNIQUE_PREFIX`) || strings.Contains(err.Error(), `AAAA`) {
-		t.Fatalf("超长输出应截掉前段: %v", err)
-	}
-	if !strings.Contains(err.Error(), `前略`) {
-		t.Fatalf("截断时应提示前略: %v", err)
+	if err == nil || !strings.Contains(err.Error(), `TAIL_ERROR_MARKER`) || !strings.Contains(err.Error(), `HEAD_UNIQUE_PREFIX`) {
+		t.Fatalf("超长输出应完整保留: %v", err)
 	}
 }

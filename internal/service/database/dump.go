@@ -84,12 +84,7 @@ func gunzipCommandInput(file, name string, args, env []string) error {
 	return nil
 }
 
-// trimOutput 截断命令输出，避免超长日志。
+// trimOutput 返回命令输出原文（去首尾空白，不截断）。
 func trimOutput(out []byte) string {
-	const maxLen = 500
-	s := string(out)
-	if len(s) > maxLen {
-		return s[:maxLen] + `…`
-	}
-	return s
+	return strings.TrimSpace(string(out))
 }

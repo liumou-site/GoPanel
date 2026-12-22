@@ -233,14 +233,11 @@ func runUserInitCommandAsUser(u *user.User, runtimeDir, name string, args ...str
 	return userInitRunCommand(`runuser`, append(base, args...)...)
 }
 
-// userInitOutputSuffix 把命令输出截断为错误后缀，避免超长错误消息。
+// userInitOutputSuffix 把命令输出附加为错误后缀（完整输出，不截断）。
 func userInitOutputSuffix(out string) string {
 	trimmed := strings.TrimSpace(out)
 	if strings.Compare(trimmed, ``) == 0 {
 		return ``
-	}
-	if len(trimmed) > 300 {
-		trimmed = trimmed[:300] + `…`
 	}
 	return `（输出：` + trimmed + `）`
 }

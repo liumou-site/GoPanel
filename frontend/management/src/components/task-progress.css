@@ -29,6 +29,9 @@
 .task-progress-error {
   color: var(--danger);
   word-break: break-all;
+  white-space: pre-wrap;
+  max-height: 200px;
+  overflow: auto;
 }
 
 .task-progress-logs {

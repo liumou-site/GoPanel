@@ -16,15 +16,15 @@ func TestErrorWithOutput(t *testing.T) {
 		t.Fatalf("无输出应原样返回错误: %v", err)
 	}
 	err := ErrorWithOutput(base, "stderr detail\n")
+	if !errors.Is(err, base) {
+		t.Fatalf("应保留原始错误包装链: %v", err)
+	}
 	if !strings.Contains(err.Error(), `exit status 1`) || !strings.Contains(err.Error(), `stderr detail`) {
 		t.Fatalf("应包含错误与输出: %v", err)
 	}
 	long := `HEAD_MARKER` + strings.Repeat(`a`, 600) + `TAIL_MARKER`
 	err = ErrorWithOutput(base, long)
-	if !strings.Contains(err.Error(), `TAIL_MARKER`) || !strings.Contains(err.Error(), `前略`) {
-		t.Fatalf("超长输出应保留末尾并标记前略: %v", err)
-	}
-	if strings.Contains(err.Error(), `HEAD_MARKER`) {
-		t.Fatalf("超长输出应截断前段: %v", err)
+	if !strings.Contains(err.Error(), `HEAD_MARKER`) || !strings.Contains(err.Error(), `TAIL_MARKER`) {
+		t.Fatalf("应返回完整命令输出（不截断）: %v", err)
 	}
 }
