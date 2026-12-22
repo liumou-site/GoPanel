@@ -10,7 +10,7 @@ export interface InstalledParam {
   value: string;
 }
 
-/** 去掉值两侧成对的引号（与后端 dotenv 写入口径对应） */
+/** 去掉值两侧成对的引号并还原转义（与后端 envfile.Unquote 口径对应） */
 function unquote(value: string): string {
   if (value.length < 2) {
     return value;
@@ -20,7 +20,49 @@ function unquote(value: string): string {
   if (first !== last || (first !== '"' && first !== "'")) {
     return value;
   }
-  return value.slice(1, -1);
+  const inner = value.slice(1, -1);
+  if (first === "'") {
+    return inner;
+  }
+  return inner.replace(
+    /\\(n|r|"|\\|\$)|\$\$/g,
+    (match: string, escaped: string | undefined) => {
+      if (match === "$$") {
+        return "$";
+      }
+      switch (escaped) {
+        case "n":
+          return "\n";
+        case "r":
+          return "\r";
+        case '"':
+          return '"';
+        case "\\":
+          return "\\";
+        case "$":
+          return "$";
+        default:
+          return match;
+      }
+    },
+  );
+}
+
+/** 按 dotenv / docker compose 规则给值加引号（生成可粘贴回 .env 的文本） */
+export function quoteEnvValue(value: string): string {
+  if (!value) {
+    return "";
+  }
+  if (!/[ \t\n\r"'#$`\\]/.test(value)) {
+    return value;
+  }
+  const escaped = value
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, "\\n")
+    .replace(/\r/g, "\\r")
+    .replace(/\$/g, () => "\\$");
+  return `"${escaped}"`;
 }
 
 /** 解析 KEY=VALUE 文本为变量条目（去重、保序） */

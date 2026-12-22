@@ -157,31 +157,14 @@ func storeVariablesOf(vars map[string]string) []StoreVariable {
 	return list
 }
 
-// RenderStoreTemplate 渲染 ${VAR} 模板；未定义的变量渲染为空字符串
+// RenderStoreTemplate 渲染 ${VAR} / ${VAR:-default} 等 compose 变量占位；
+// 未定义且无默认值的变量渲染为空字符串，$$ 输出字面量 $。
 func RenderStoreTemplate(text string, vars map[string]string) string {
-	if !strings.Contains(text, `${`) {
+	if !strings.Contains(text, `$`) {
 		return text
 	}
-	var sb strings.Builder
-	sb.Grow(len(text))
-	for i := 0; i < len(text); {
-		start := strings.Index(text[i:], `${`)
-		if start < 0 {
-			sb.WriteString(text[i:])
-			break
-		}
-		sb.WriteString(text[i : i+start])
-		rest := text[i+start+2:]
-		end := strings.Index(rest, `}`)
-		if end < 0 {
-			sb.WriteString(text[i+start:])
-			break
-		}
-		key := strings.TrimSpace(rest[:end])
-		sb.WriteString(storeVarString(vars[key]))
-		i += start + 2 + end + 1
-	}
-	return sb.String()
+	rendered, _, _ := expandStoreTemplate(text, vars, false)
+	return rendered
 }
 
 // StoreComposeTemplate 说明（编排文件的变量处理约定）：
@@ -220,9 +203,6 @@ func CheckStoreRequired(spec *StoreAppSpec, values map[string]string, custom map
 	}
 	return ValidateStoreValuesCustom(options, values, custom)
 }
-
-// storeVarString 变量值转字符串（nil 视为空）
-func storeVarString(v string) string { return v }
 
 // isBoolLiteral 判断是否为布尔字面量
 func isBoolLiteral(v string) bool {

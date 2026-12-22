@@ -85,6 +85,39 @@ func Keys(content string) []string {
 	return keys
 }
 
+// rawLineComposeSafe 判断 .env 原始行按 docker compose 解析后是否与面板取值一致。
+// 双引号值里的裸 $（非 $$ / \$）会被 compose 插值；未加引号的 $ 同样会被插值。
+// 单引号值 compose 不做插值，视为安全。
+func rawLineComposeSafe(raw string) bool {
+	line := strings.TrimSpace(raw)
+	line = strings.TrimPrefix(line, `export `)
+	idx := strings.Index(line, `=`)
+	if idx < 0 {
+		return false
+	}
+	value := strings.TrimSpace(line[idx+1:])
+	if len(value) >= 2 && value[0] == '\'' && value[len(value)-1] == '\'' {
+		return true
+	}
+	if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
+		inner := value[1 : len(value)-1]
+		for i := 0; i < len(inner); i++ {
+			switch inner[i] {
+			case '\\':
+				i++
+			case '$':
+				if i+1 < len(inner) && inner[i+1] == '$' {
+					i++
+					continue
+				}
+				return false
+			}
+		}
+		return true
+	}
+	return !strings.Contains(value, `$`)
+}
+
 // Merge 把 kv 合并进已有 .env 文本：
 // 同名键就地覆盖，缺失键追加到末尾，已有注释 / 空行 / 未知键原样保留。
 // 返回合并后的文本与本次写入的键（升序）。
@@ -107,8 +140,10 @@ func Merge(existing string, kv map[string]string) (string, []string) {
 			continue
 		}
 		delete(remaining, item.Key)
-		// 已存在且值相同：原样保留，保住用户写的注释与排版
-		if strings.Compare(item.Value, value) == 0 {
+		// 已存在且值相同且 compose 语义安全：原样保留，保住用户写的注释与排版。
+		// 旧版本写出的双引号值未转义 $（如 "p@ss$word"）会被 compose 当作插值，
+		// 必须按新规范重写为 "p@ss$$word"，否则面板与容器读到不同取值。
+		if strings.Compare(item.Value, value) == 0 && rawLineComposeSafe(item.Raw) {
 			lines = append(lines, item.Raw)
 			continue
 		}

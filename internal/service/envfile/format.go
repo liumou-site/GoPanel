@@ -28,11 +28,15 @@ func Quote(value string) string {
 	if !strings.ContainsAny(value, " \t\n\r\"'#$`\\") {
 		return value
 	}
+	// docker compose 读取双引号值时会把 $VAR / ${VAR} 当作插值；用 \$ 转义
+	// 既是 compose 认可的写法，也兼容 systemd EnvironmentFile（二进制应用），
+	// 避免 "p@ss$word" 被 compose 插值成 "p@ss" 导致面板与容器取值不一致。
 	replaced := strings.NewReplacer(
 		"\\", "\\\\",
 		"\"", "\\\"",
 		"\n", "\\n",
 		"\r", "\\r",
+		"$", "\\$",
 	)
 	return `"` + replaced.Replace(value) + `"`
 }
@@ -50,7 +54,15 @@ func Unquote(value string) string {
 	if first == '\'' {
 		return inner
 	}
-	replaced := strings.NewReplacer("\\n", "\n", "\\r", "\r", "\\\"", "\"", "\\\\", "\\")
+	// 与 Quote 对应：还原转义字符，并把 compose 字面量写法 $$ / \$ 还原为 $。
+	replaced := strings.NewReplacer(
+		"\\n", "\n",
+		"\\r", "\r",
+		"\\\"", "\"",
+		"\\\\", "\\",
+		"$$", "$",
+		"\\$", "$",
+	)
 	return replaced.Replace(inner)
 }
 

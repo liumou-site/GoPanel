@@ -22,6 +22,7 @@ import (
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	storeapprepo "cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
 	storeinstalledrepo "cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 )
 
 // StoreUpgradeResult 一键更新受理结果：后台任务创建即返回，进度在任务中心查看。
@@ -180,20 +181,12 @@ func storeUpgradeCustomOptions(spec *StoreAppSpec, values map[string]string) []s
 	return out
 }
 
-// storeInstalledVarMap 解析安装记录的 KEY=VALUE 行（值可含 =，只按首个 = 切分）
+// storeInstalledVarMap 解析安装记录的 KEY=VALUE 行（兼容引号与转义，按统一 envfile 口径）。
 func storeInstalledVarMap(raw string) map[string]string {
 	out := map[string]string{}
-	for _, line := range strings.Split(raw, "\n") {
-		line = strings.TrimSpace(line)
-		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
-			continue
-		}
-		key, value, ok := strings.Cut(line, `=`)
-		if !ok {
-			continue
-		}
-		if key = strings.TrimSpace(key); strings.Compare(key, ``) != 0 {
-			out[key] = value
+	for _, item := range envfile.Parse(raw) {
+		if strings.Compare(item.Key, ``) != 0 {
+			out[item.Key] = item.Value
 		}
 	}
 	return out

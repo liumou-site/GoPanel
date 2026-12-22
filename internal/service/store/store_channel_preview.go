@@ -74,76 +74,23 @@ func (s *StoreService) PreviewStoreChannelImageTag(app *storedata.App, channel s
 	}, nil
 }
 
-// storeUnresolvedVars 取出引用但尚无取值的变量名（去重、保序）。
-// 变量引用可能嵌套（值里还含 ${}），逐轮展开模板引用的名字集合，
-// 直到不再引入新名字；最终过滤掉已有取值的键即为「未解析」。
+// storeUnresolvedVars 取出渲染后仍缺失的变量名（去重、保序）。
+// 带默认值的 ${VAR:-default} 在变量缺失时不记为未解析；默认值里引用
+// 的其他变量若缺失会继续记录（与 compose 插值语义一致）。
 func storeUnresolvedVars(template string, vars map[string]string) []string {
-	pending := storeVarRefs(template)
-	seen := map[string]bool{}
-	unresolved := make([]string, 0)
-	for len(pending) > 0 {
-		name := pending[0]
-		pending = pending[1:]
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		value, ok := vars[name]
-		if !ok || strings.Compare(strings.TrimSpace(value), ``) == 0 {
-			unresolved = append(unresolved, name)
-			continue
-		}
-		// 已有取值：该值本身可能又引用别的变量，继续展开
-		pending = append(pending, storeVarRefs(value)...)
-	}
+	_, _, unresolved := expandStoreTemplate(template, vars, true)
 	return unresolved
-}
-
-// storeVarRefs 提取文本里的 ${VAR} 引用名（去重、保序）
-func storeVarRefs(text string) []string {
-	out := make([]string, 0)
-	seen := map[string]bool{}
-	for i := 0; i < len(text); i++ {
-		start := strings.Index(text[i:], `${`)
-		if start < 0 {
-			break
-		}
-		start += i
-		rest := text[start+2:]
-		end := strings.Index(rest, `}`)
-		if end < 0 {
-			break
-		}
-		name := strings.TrimSpace(rest[:end])
-		if strings.Compare(name, ``) != 0 && !seen[name] {
-			seen[name] = true
-			out = append(out, name)
-		}
-		i = start + 1
-	}
-	return out
 }
 
 // storeRelevantVars 取出镜像模板真正引用到的变量取值（去重、按名升序）。
 // 只回显参与拼地址的键：整张变量表含密码等敏感参数，不该出现在预览响应里。
 func storeRelevantVars(template string, vars map[string]string) []StoreVariable {
-	names := make([]string, 0)
-	seen := map[string]bool{}
-	pending := storeVarRefs(template)
-	for len(pending) > 0 {
-		name := pending[0]
-		pending = pending[1:]
-		if seen[name] {
-			continue
+	_, used, _ := expandStoreTemplate(template, vars, true)
+	names := make([]string, 0, len(used))
+	for name := range used {
+		if strings.Compare(strings.TrimSpace(vars[name]), ``) != 0 {
+			names = append(names, name)
 		}
-		seen[name] = true
-		value, ok := vars[name]
-		if !ok || strings.Compare(strings.TrimSpace(value), ``) == 0 {
-			continue
-		}
-		names = append(names, name)
-		// 值里可能再引用别的变量（嵌套），一并向内展开
-		pending = append(pending, storeVarRefs(value)...)
 	}
 	sort.Strings(names)
 	out := make([]StoreVariable, 0, len(names))

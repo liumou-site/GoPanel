@@ -66,7 +66,8 @@ func (s *StoreService) startStoreCompose(ctx context.Context, r *tasksvc.Runner,
 func formatStoreVars(values []StoreVariable) []string {
 	out := make([]string, 0, len(values))
 	for _, v := range values {
-		out = append(out, v.Key+`=`+v.Value)
+		// 快照与 .env 共用同一套引号/转义规则，前端 parseEnvPairs 可无损还原特殊字符。
+		out = append(out, envfile.Format(v.Key, v.Value))
 	}
 	return out
 }

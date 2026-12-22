@@ -65,6 +65,7 @@ func TestWriteComposeCreateVars(t *testing.T) {
 		`TLS_KEY_FILE`: `/data/certs/key.pem`,
 		`PORT`:         `8080`,
 		`GREETING`:     `hello world`,
+		`PASSWORD`:     `p@ss$word`,
 	}
 	if err := writeComposeCreateVars(project, vars); err != nil {
 		t.Fatalf("写入变量失败: %v", err)
@@ -88,10 +89,14 @@ func TestWriteComposeCreateVars(t *testing.T) {
 		`TLS_KEY_FILE=/data/certs/key.pem`,
 		`PORT=8080`,
 		`GREETING="hello world"`,
+		`PASSWORD="p@ss\$word"`,
 	} {
 		if !strings.Contains(content, want) {
 			t.Fatalf(".env 缺少 %q:\n%s", want, content)
 		}
+	}
+	if got, ok := envfile.Lookup(content, `PASSWORD`); !ok || strings.Compare(got, `p@ss$word`) != 0 {
+		t.Fatalf("读取变量值应与填报一致，实际 %q ok=%v", got, ok)
 	}
 	examplePath := filepath.Join(dir, envfile.ExampleFileName)
 	// #nosec G304 -- 测试内固定模板文件

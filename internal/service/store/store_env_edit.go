@@ -111,7 +111,7 @@ func (s *StoreService) SaveInstalledEnv(id uint, content string) error {
 	pairs := make([]string, 0, len(entries))
 	for _, item := range entries {
 		if strings.Compare(item.Key, ``) != 0 {
-			pairs = append(pairs, item.Key+`=`+item.Value)
+			pairs = append(pairs, envfile.Format(item.Key, item.Value))
 		}
 	}
 	installed.Vars = strings.Join(pairs, "\n")

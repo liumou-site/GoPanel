@@ -60,7 +60,7 @@ func TestParseAndLookup(t *testing.T) {
 }
 
 func TestQuoteRoundTrip(t *testing.T) {
-	for _, value := range []string{``, `plain`, `127.0.0.1`, `a b`, `p#ss`, `say "hi"`, `p\wd`, "line1\nline2"} {
+	for _, value := range []string{``, `plain`, `127.0.0.1`, `a b`, `p#ss`, `say "hi"`, `p\wd`, "line1\nline2", `p@ss$word`, `a$$b`, `\$HOME`} {
 		got := Unquote(Quote(value))
 		if strings.Compare(got, value) != 0 {
 			t.Errorf(`Quote/Unquote 往返失败：%q → %q`, value, got)
@@ -69,8 +69,48 @@ func TestQuoteRoundTrip(t *testing.T) {
 	if strings.Compare(Quote(`plain`), `plain`) != 0 {
 		t.Errorf(`普通值不应加引号，实际 %q`, Quote(`plain`))
 	}
+	if strings.Compare(Quote(`p@ss$word`), `"p@ss\$word"`) != 0 {
+		t.Errorf(`含 $ 的值应做 compose / systemd 兼容转义，实际 %q`, Quote(`p@ss$word`))
+	}
 	if !strings.HasPrefix(Quote(`a b`), `"`) {
 		t.Errorf(`含空格的值应加引号，实际 %q`, Quote(`a b`))
+	}
+}
+
+func TestUnquoteComposeDollarEscapes(t *testing.T) {
+	cases := map[string]string{
+		`"p@ss$$word"`: `p@ss$word`,
+		`"p@ss\$word"`: `p@ss$word`,
+		`"say \"hi\""`: `say "hi"`,
+		`"p\\wd"`:      `p\wd`,
+		`'p@ss$word'`:  `p@ss$word`,
+	}
+	for raw, want := range cases {
+		if got := Unquote(raw); strings.Compare(got, want) != 0 {
+			t.Errorf(`Unquote(%s) = %q，期望 %q`, raw, got, want)
+		}
+	}
+}
+
+func TestMergeRewritesLegacyUnescapedDollar(t *testing.T) {
+	existing := "A=\"p@ss$word\"\nB='p@ss$word'\nC=\"p@ss$$word\"\nD=p@ss$word\n"
+	out, written := Merge(existing, map[string]string{
+		`A`: `p@ss$word`,
+		`B`: `p@ss$word`,
+		`C`: `p@ss$word`,
+		`D`: `p@ss$word`,
+	})
+	want := "A=\"p@ss\\$word\"\nB='p@ss$word'\nC=\"p@ss$$word\"\nD=\"p@ss\\$word\"\n"
+	if strings.Compare(out, want) != 0 {
+		t.Fatalf("旧不安全写法应被重写为 compose 安全格式：\n got: %q\nwant: %q", out, want)
+	}
+	if len(written) != 2 || written[0] != `A` || written[1] != `D` {
+		t.Fatalf("仅不安全行应记为写入，实际 %v", written)
+	}
+	// 结果再次合并应保持不变（幂等）
+	again, againWritten := Merge(out, map[string]string{`A`: `p@ss$word`, `B`: `p@ss$word`, `C`: `p@ss$word`, `D`: `p@ss$word`})
+	if strings.Compare(again, out) != 0 || len(againWritten) != 0 {
+		t.Fatalf("修复后应幂等：out=%q written=%v", again, againWritten)
 	}
 }
 

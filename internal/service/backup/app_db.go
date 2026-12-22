@@ -15,24 +15,15 @@ import (
 	databasemodel "cnb.cool/liumou178/GoPanel/internal/model/database"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	dbrepo "cnb.cool/liumou178/GoPanel/internal/repository/database"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 )
 
-// parseAppEnv 解析 .env / Vars 文本为键值表。
+// parseAppEnv 解析 .env / Vars 文本为键值表（统一 envfile 口径，还原引号转义）。
 func parseAppEnv(content string) map[string]string {
 	vars := make(map[string]string, 16)
-	for _, line := range strings.Split(content, "\n") {
-		line = strings.TrimSpace(line)
-		if strings.Compare(line, ``) == 0 || strings.HasPrefix(line, `#`) {
-			continue
-		}
-		key, value, ok := strings.Cut(line, `=`)
-		if !ok {
-			continue
-		}
-		key = strings.TrimSpace(key)
-		value = strings.Trim(strings.TrimSpace(value), `"'`)
-		if strings.Compare(key, ``) != 0 {
-			vars[key] = value
+	for _, item := range envfile.Parse(content) {
+		if strings.Compare(item.Key, ``) != 0 {
+			vars[item.Key] = item.Value
 		}
 	}
 	return vars

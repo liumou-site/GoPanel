@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { getStoreInstalledEnv } from "@/api/storeInstalled";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { copyToClipboard } from "@/utils/clipboard";
-import { parseEnvPairs } from "./installedParams";
+import { parseEnvPairs, quoteEnvValue } from "./installedParams";
 import "./storeParams.css";
 
 interface Props {
@@ -140,7 +140,7 @@ export default function InstalledParamsModal({ item, onClose }: Props) {
 function formatEnvText(rows: Array<{ key: string; value: string }>): string {
   return rows
     .filter((row) => row.key)
-    .map((row) => `${row.key}=${row.value}`)
+    .map((row) => `${row.key}=${quoteEnvValue(row.value)}`)
     .join("\n");
 }
 
