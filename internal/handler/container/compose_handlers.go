@@ -9,6 +9,7 @@ import (
 
 	containermodel "cnb.cool/liumou178/GoPanel/internal/model/container"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 
 	"github.com/gin-gonic/gin"
 
@@ -38,7 +39,13 @@ func (h *Handler) ComposeCreate(c *gin.Context) {
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
-	taskID, err := h.svc.CreateComposeFor(req.Name, req.Content, req.Endpoint, req.Engine)
+	taskID, err := h.svc.CreateComposeWithOptions(containersvc.ComposeCreateOptions{
+		Name:      req.Name,
+		Content:   req.Content,
+		Endpoint:  req.Endpoint,
+		Engine:    req.Engine,
+		Variables: req.Variables,
+	})
 	switch {
 	case err == nil:
 		response.Success(c, "操作成功", taskdata.TaskNameStartResponse{Name: strings.TrimSpace(req.Name), TaskID: taskID})

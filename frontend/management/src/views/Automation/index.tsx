@@ -3,7 +3,6 @@ import { Col, Row } from "antd";
 import PageTitle from "@/components/PageTitle";
 import RunnerLinkPanel from "./RunnerLinkPanel";
 import StoreAutoUpdatePanel from "./StoreAutoUpdatePanel";
-import UpdateRecordsPanel from "./UpdateRecordsPanel";
 
 export default function AutomationIndex() {
   return (
@@ -15,9 +14,6 @@ export default function AutomationIndex() {
         </Col>
         <Col span={24}>
           <StoreAutoUpdatePanel />
-        </Col>
-        <Col span={24}>
-          <UpdateRecordsPanel />
         </Col>
       </Row>
     </div>

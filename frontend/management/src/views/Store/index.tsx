@@ -1,29 +1,27 @@
-/**
- * 应用商店页：应用市场 / 仓库源 / 已安装 / 离线安装 / 商店设置 / GitHub 加速。
- */
+/** 应用商店页：应用市场 / 仓库源 / 已安装 / 更新记录 / 离线安装 / 商店设置 / GitHub 加速。 */
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Tabs, Modal, message } from "antd";
+import { Tabs } from "antd";
 import PageTitle from "@/components/PageTitle";
-import TaskProgress from "@/components/TaskProgress";
 import type { StoreAppItem } from "@/types/store/response";
 import { useStore } from "@/hooks/useStore";
-import InstallDrawer from "./InstallDrawer";
 import InstalledPanel from "./InstalledPanel";
 import GithubAccelPanel from "./GithubAccelPanel";
 import OfflinePanel from "./OfflinePanel";
 import RepoPanel from "./RepoPanel";
 import StoreMarket from "./StoreMarket";
+import StoreOverlays from "./StoreOverlays";
 import StoreOverviewStats from "./StoreOverview";
 import StoreSettingsPanel from "./StoreSettingsPanel";
+import UpdateRecordsPanel from "./UpdateRecordsPanel";
 import "./store.css";
-import { taskFailureMessage } from "@/utils/error";
 
 /** 标签页键（用于校验 URL 的 tab 参数，非法值回退应用市场） */
 const STORE_TAB_KEYS = [
   "market",
   "repos",
   "installed",
+  "updates",
   "offline",
   "settings",
   "github-accel",
@@ -246,6 +244,11 @@ export default function ManagerStore() {
             ),
           },
           {
+            key: "updates",
+            label: "更新记录",
+            children: <UpdateRecordsPanel />,
+          },
+          {
             key: "offline",
             label: "离线安装",
             children: (
@@ -267,34 +270,18 @@ export default function ManagerStore() {
           },
         ]}
       />
-      <InstallDrawer
-        app={drawerApp}
-        open={!!drawerApp}
-        onClose={() => setDrawerApp(null)}
+      <StoreOverlays
+        drawerApp={drawerApp}
+        onCloseDrawer={() => setDrawerApp(null)}
         onInstalled={store.refreshAll}
+        syncTaskId={store.syncTaskId}
+        onCancelSync={() => store.setSyncTaskId("")}
+        onSyncDone={() => {
+          void store.refreshAll();
+          // 仓库源表格的最后更新时间由同步任务回写，任务完成后需重载
+          setReposRefresh((v) => v + 1);
+        }}
       />
-      <Modal
-        open={!!store.syncTaskId}
-        title="同步应用仓库"
-        footer={null}
-        width={640}
-        onCancel={() => store.setSyncTaskId("")}
-        destroyOnHidden
-      >
-        <TaskProgress
-          key={store.syncTaskId}
-          taskId={store.syncTaskId}
-          subject="同步仓库"
-          runningHint="正在后台拉取仓库源与应用清单，可关闭本窗口稍后在「任务中心」查看"
-          onSuccess={(task) => {
-            void store.refreshAll();
-            // 仓库源表格的最后更新时间由同步任务回写，任务完成后需重载
-            setReposRefresh((v) => v + 1);
-            message.success(task.result || "仓库同步完成");
-          }}
-          onFail={(task) => message.error(taskFailureMessage(task))}
-        />
-      </Modal>
     </div>
   );
 }

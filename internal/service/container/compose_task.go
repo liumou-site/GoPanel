@@ -34,11 +34,12 @@ const composeConfigTimeout = 60 * time.Second
 
 // composeTaskContext 单次编排更新任务的步骤间共享数据（闭包持有，串行执行无竞态）
 type composeTaskContext struct {
-	project    string       // 项目名
-	content    string       // 校验后的 compose YAML 内容
-	configPath string       // 配置文件宿主机路径
-	target     EngineTarget // 目标引擎（compose CLI 与镜像拉取都落到该端点）
-	images     []string     // 解析出的镜像清单
+	project    string            // 项目名
+	content    string            // 校验后的 compose YAML 内容
+	configPath string            // 配置文件宿主机路径
+	target     EngineTarget      // 目标引擎（compose CLI 与镜像拉取都落到该端点）
+	images     []string          // 解析出的镜像清单
+	variables  map[string]string // 创建时配置的变量（写入项目目录 .env）
 	// strictPull 更新路径为 true：拉取失败不得回退本地旧镜像，必须先拉取成功
 	// 才能重建容器。创建编排仍允许安装语义的本地兜底。
 	strictPull bool

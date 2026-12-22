@@ -23,6 +23,8 @@ export function createDockerCompose(data: {
   content: string;
   endpoint?: string;
   engine?: string;
+  /** 编排变量（写入项目目录 .env） */
+  variables?: Record<string, string>;
 }) {
   return request<{ name: string; task_id: string }>({
     url: "/manager/container/compose_create",

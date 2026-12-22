@@ -23001,6 +23001,13 @@ const docTemplate = `{
                 "name": {
                     "description": "编排项目名（小写字母数字开头，即目录名）",
                     "type": "string"
+                },
+                "variables": {
+                    "description": "编排变量（写入项目目录 .env）",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 }
             }
         },

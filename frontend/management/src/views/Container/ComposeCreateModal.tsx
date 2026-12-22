@@ -1,9 +1,17 @@
-/** 创建自定义编排弹窗：项目名 + compose YAML（默认模板），提交后任务化执行 */
+/** 创建自定义编排弹窗：项目名 + compose YAML（默认模板）+ 自动提取的变量配置，提交后任务化执行 */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Form, Input, message, Modal } from "antd";
 import { createDockerCompose } from "@/api/container_compose";
 import { reportError } from "@/utils/error";
+import ComposeVariablesField from "./ComposeVariablesField";
+import {
+  buildComposeVariables,
+  extractComposeVariables,
+  rowsFromExtracted,
+  syncComposeVarRows,
+  type ComposeVarRow,
+} from "./composeVariables";
 
 /** 新建编排的默认模板（最小可启动示例） */
 export const COMPOSE_TEMPLATE = `services:
@@ -45,9 +53,35 @@ export default function ComposeCreateModal({
 }: ComposeCreateModalProps) {
   const [form] = Form.useForm<CreateFormValues>();
   const [submitting, setSubmitting] = useState(false);
+  const [varRows, setVarRows] = useState<ComposeVarRow[]>(() =>
+    rowsFromExtracted(extractComposeVariables(COMPOSE_TEMPLATE)),
+  );
+  const content = Form.useWatch("content", form) ?? COMPOSE_TEMPLATE;
+
+  // 每次打开重置变量行（表单字段由 destroyOnHidden + initialValues 重置）
+  useEffect(() => {
+    if (!open) return;
+    setVarRows(rowsFromExtracted(extractComposeVariables(COMPOSE_TEMPLATE)));
+  }, [open]);
+
+  // 编排内容变化时重新提取变量，同时保留用户已修改的值与手动添加的行
+  useEffect(() => {
+    if (!open) return;
+    setVarRows((prev) => syncComposeVarRows(prev, content));
+  }, [content, open]);
 
   const submit = async () => {
-    const values = await form.validateFields();
+    let values: CreateFormValues;
+    try {
+      values = await form.validateFields();
+    } catch {
+      return;
+    }
+    const { variables, error } = buildComposeVariables(varRows);
+    if (error) {
+      message.error(error);
+      return;
+    }
     setSubmitting(true);
     try {
       const { name, task_id } = await createDockerCompose({
@@ -55,6 +89,7 @@ export default function ComposeCreateModal({
         content: values.content,
         endpoint,
         engine,
+        variables,
       });
       message.success("编排创建任务已提交");
       onCreated(name, task_id);
@@ -73,7 +108,9 @@ export default function ComposeCreateModal({
       onOk={submit}
       okText="创建并启动"
       confirmLoading={submitting}
-      width={680}
+      width={1040}
+      centered
+      styles={{ body: { maxHeight: "72vh", overflowY: "auto" } }}
       destroyOnHidden
       mask={{ closable: false }}
     >
@@ -115,16 +152,18 @@ export default function ComposeCreateModal({
         <Form.Item
           name="content"
           label="编排内容（docker-compose.yml）"
+          style={{ marginBottom: 12 }}
           rules={[{ required: true, message: "请输入编排内容" }]}
         >
           <Input.TextArea
             className="pm-mono"
-            rows={14}
+            rows={16}
             spellCheck={false}
             styles={{ textarea: { fontSize: 12 } }}
           />
         </Form.Item>
       </Form>
+      <ComposeVariablesField rows={varRows} onChange={setVarRows} />
     </Modal>
   );
 }

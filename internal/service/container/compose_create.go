@@ -18,6 +18,7 @@ import (
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	"cnb.cool/liumou178/GoPanel/internal/util"
 
@@ -183,6 +184,12 @@ func taskStepCreateComposeDir(tc *composeTaskContext) tasksvc.StepFunc {
 			return fmt.Errorf(`写入编排文件失败: %v`, err)
 		}
 		r.Logf(`编排文件已写入：%s`, tc.configPath)
+		if err := writeComposeCreateVars(tc.project, tc.variables); err != nil {
+			return err
+		}
+		if len(tc.variables) > 0 {
+			r.Logf(`环境变量已写入：%s（%d 项）`, envfile.ManualEnvPath(composeCustomDir(tc.project)), len(tc.variables))
+		}
 		return nil
 	}
 }
