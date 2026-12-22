@@ -203,7 +203,7 @@ func newFlagSet() *flag.FlagSet {
 	fs.String("se", "", "打印当前安全访问入口 URL；=URL 兼作站点地址前缀（域名 / 反代部署），=on 等布尔写法视为裸标志")
 	fs.String("sr", "", "重置安全入口随机路径并打印新入口；=URL 兼作站点地址前缀")
 	fs.String("sd", "", "关闭安全入口（登录页恢复常规地址，忘记入口时的兜底出口；实时生效，无需重启服务）")
-	fs.String("rp", "", "重置后台密码：不带值随机重置并打印；=<新密码> 或 =<用户名>:<新密码>（8-64 位，两类字符）")
+	fs.String("rp", "", "重置后台密码：不带值随机重置并打印；=<新密码> 或 =<用户名>:<新密码>（8-64 位，两类字符）；非 SQLite 数据库会从终端读取数据库密码")
 	fs.String("rsc", "", "重置宿主机终端安全码：不带值清除（回落 IP 白名单）；=<新安全码> 直接覆盖（4-64 位）")
 	fs.String("upgrade", "", "检查更新并下载（缺省动作）；=check 只检查；=cancel 取消待生效包；=force 强制重装当前通道最新发布")
 	fs.Bool("install", false, "注册 systemd 服务（gopanel.service）并启动：写 unit + daemon-reload + enable（开机自启）+ start（需要 Linux root + systemd）")
