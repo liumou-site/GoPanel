@@ -17,8 +17,13 @@ func (s *Service) ListMysqlUsers(instanceUuid string) ([]*database.MysqlUserView
 	if err != nil {
 		return nil, err
 	}
+	defer executor.Close()
 	users, err := executor.ListUsers()
 	if err != nil {
+		return nil, err
+	}
+	// 实时账号缺失本地记录时补录，确保改密/编辑/删除等操作始终能取到 uuid
+	if err := s.syncMysqlUserRecords(item, users); err != nil {
 		return nil, err
 	}
 	// 合并本地描述信息（按 username@host 映射本地账号 uuid）
@@ -28,12 +33,12 @@ func (s *Service) ListMysqlUsers(instanceUuid string) ([]*database.MysqlUserView
 	}
 	metaMap := map[string]*database.DatabaseUser{}
 	for _, m := range metas {
-		metaMap[m.Username+`@`+m.Host] = m
+		metaMap[userMetaKey(m.Username, m.Host)] = m
 	}
 	views := make([]*database.MysqlUserView, 0, len(users))
 	for _, u := range users {
 		view := &database.MysqlUserView{Username: u.Username, Host: u.Host}
-		if meta, ok := metaMap[u.Username+`@`+u.Host]; ok {
+		if meta, ok := metaMap[userMetaKey(u.Username, u.Host)]; ok {
 			view.Uuid = meta.Uuid
 			view.Description = meta.Description
 			view.IsDelete = meta.IsDelete
@@ -53,6 +58,7 @@ func (s *Service) ListMysqlGrants(instanceUuid string) ([]*database.MysqlGrantVi
 	if err != nil {
 		return nil, err
 	}
+	defer executor.Close()
 	grants, err := executor.ListGrants()
 	if err != nil {
 		return nil, err
@@ -64,12 +70,12 @@ func (s *Service) ListMysqlGrants(instanceUuid string) ([]*database.MysqlGrantVi
 	}
 	metaMap := map[string]string{}
 	for _, m := range metas {
-		metaMap[m.Username+`@`+m.Host] = m.Uuid
+		metaMap[userMetaKey(m.Username, m.Host)] = m.Uuid
 	}
 	views := make([]*database.MysqlGrantView, 0, len(grants))
 	for _, g := range grants {
 		views = append(views, &database.MysqlGrantView{
-			DBName: g.Database, UserUuid: metaMap[g.Username+`@`+g.Host],
+			DBName: g.Database, UserUuid: metaMap[userMetaKey(g.Username, g.Host)],
 		})
 	}
 	return views, nil
@@ -88,6 +94,7 @@ func (s *Service) CreateMysqlUser(req *database.MysqlUserCreate) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.CreateUserOnly(req.Username, req.Host, req.Password); err != nil {
 		return err
 	}
@@ -127,15 +134,15 @@ func (s *Service) UpdateMysqlUser(req *database.MysqlUserUpdate) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.RenameUser(meta.Username, meta.Host, req.NewHost); err != nil {
 		return err
 	}
-	// 迁移本地账号记录（删旧建新，保留 uuid 需另行更新）
+	// 更新本地账号记录（按主键保存，保留 uuid 与关联授权）
 	meta.Host = req.NewHost
 	if strings.Compare(req.Description, ``) != 0 {
 		meta.Description = req.Description
 	}
-	meta.Id = 0
 	return s.user.Save(meta)
 }
 
@@ -153,6 +160,7 @@ func (s *Service) ChangeMysqlUserPassword(req *database.MysqlUserPassword) error
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.ChangePassword(meta.Username, meta.Host, req.Password); err != nil {
 		return err
 	}
@@ -174,6 +182,7 @@ func (s *Service) DeleteMysqlUser(req *database.MysqlUserDelete) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.DropUser(meta.Username, meta.Host); err != nil {
 		return err
 	}
@@ -238,6 +247,7 @@ func (s *Service) ListMysqlGrantSummary(instanceUuid string, dbNames []string) (
 	if err != nil {
 		return nil, err
 	}
+	defer executor.Close()
 	grants, err := executor.ListGrants()
 	if err != nil {
 		return nil, err

@@ -126,6 +126,29 @@ func (r *Repo) HasRunningByResource(typ string, resourceUuid string) (bool, erro
 	return count > 0, err
 }
 
+// GetRunningByResource 查询指定资源当前运行中的任务（不存在返回 nil, nil）。
+// 用于安装中的已安装记录反查当前安装任务 ID，供前端重新打开进度弹窗。
+func (r *Repo) GetRunningByResource(typ string, resourceUuid string) (*taskdata.Task, error) {
+	if strings.Compare(strings.TrimSpace(resourceUuid), ``) == 0 {
+		return nil, nil
+	}
+	dbx, err := r.db()
+	if err != nil {
+		return nil, err
+	}
+	var m taskdata.Task
+	err = dbx.Omit(`logs`, `commands`).
+		Where(`type = ? AND resource_uuid = ? AND status = ?`, typ, resourceUuid, taskdata.StatusRunning).
+		Order(`created DESC`).First(&m).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &m, nil
+}
+
 // MarkRunningFailed 启动恢复：把全部 running 任务置为 failed（面板重启中断）
 func (r *Repo) MarkRunningFailed(reason string) (int64, error) {
 	dbx, err := r.db()

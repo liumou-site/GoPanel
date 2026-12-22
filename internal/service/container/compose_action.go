@@ -87,9 +87,26 @@ func (s *Service) ComposeDelete(project string, removeFiles, removeDir bool) err
 	return s.ComposeDeleteAt(project, removeFiles, removeDir, ``)
 }
 
+// ComposeDeleteOptions 删除编排项目的勾选选项（参数结构体，控制函数参数个数）。
+type ComposeDeleteOptions struct {
+	Project      string // 编排项目名
+	RemoveFiles  bool   // 同时删除编排配置文件
+	RemoveDir    bool   // 同时删除编排目录（仅面板管理的编排）
+	RemoveImages bool   // 同时删除编排声明的镜像（仍被其他容器使用的自动保留）
+	Endpoint     string // 目标引擎端点（留空=默认引擎）
+}
+
 // ComposeDeleteAt 在指定引擎上删除编排项目。
 func (s *Service) ComposeDeleteAt(project string, removeFiles, removeDir bool, endpoint string) error {
-	target, err := composeTarget(endpoint)
+	return s.ComposeDeleteWithOptions(ComposeDeleteOptions{
+		Project: project, RemoveFiles: removeFiles, RemoveDir: removeDir, Endpoint: endpoint,
+	})
+}
+
+// ComposeDeleteWithOptions 按完整选项删除编排项目。
+func (s *Service) ComposeDeleteWithOptions(opts ComposeDeleteOptions) error {
+	project := opts.Project
+	target, err := composeTarget(opts.Endpoint)
 	if err != nil {
 		return err
 	}
@@ -100,57 +117,65 @@ func (s *Service) ComposeDeleteAt(project string, removeFiles, removeDir bool, e
 		return err
 	}
 	defer func() { _ = cli.Close() }()
-	configs, workDirs, count, err := removeComposeContainers(ctx, cli, project)
+	configs, workDirs, containerImages, count, err := removeComposeContainers(ctx, cli, project)
 	if err != nil {
 		return err
 	}
 	if count == 0 {
-		// 无容器（自定义编排尚未启动 / 容器已被外部删除）：仅删文件/目录
-		if !removeFiles && !removeDir {
+		// 无容器（自定义编排尚未启动 / 容器已被外部删除）：仅删文件/目录/镜像
+		if !opts.RemoveFiles && !opts.RemoveDir && !opts.RemoveImages {
 			return fmt.Errorf(`编排项目 %s 不存在或已无容器`, project)
 		}
-		if configs, workDirs, err = s.composeOrphanTargets(project, endpoint); err != nil {
+		if configs, workDirs, err = s.composeOrphanTargets(project, opts.Endpoint); err != nil {
 			return err
 		}
 	}
-	if removeFiles {
+	if opts.RemoveImages {
+		refs := composeDeleteImageRefs(configs, target, containerImages)
+		removeComposeImages(ctx, cli, project, refs)
+	}
+	if opts.RemoveFiles {
 		if err := removeComposeConfigFiles(project, configs); err != nil {
 			return err
 		}
 	}
 	logger.Info(`编排容器已清理`, zap.String(`project`, project), zap.Int(`containers`, count))
 	s.InvalidateInfo()
-	if !removeDir {
+	if !opts.RemoveDir {
 		return nil
 	}
 	return removeComposeDirs(project, workDirs)
 }
 
 // removeComposeContainers 停止并删除项目下所有容器，同时收集配置文件和目录。
-func removeComposeContainers(ctx context.Context, cli *client.Client, project string) (configs, workDirs map[string]struct{}, count int, err error) {
+func removeComposeContainers(ctx context.Context, cli *client.Client, project string) (configs, workDirs, images map[string]struct{}, count int, err error) {
 	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		logger.Error(`查询编排项目容器失败`, zap.String(`project`, project), zap.Error(err))
-		return nil, nil, 0, err
+		return nil, nil, nil, 0, err
 	}
 	configs = map[string]struct{}{}
 	workDirs = map[string]struct{}{}
+	images = map[string]struct{}{}
 	for _, c := range containers.Items {
 		if strings.Compare(c.Labels[composeLabelProject], project) != 0 {
 			continue
 		}
 		count++
+		if image := strings.TrimSpace(c.Image); strings.Compare(image, ``) != 0 {
+			images[image] = struct{}{}
+		}
 		if strings.Compare(string(c.State), `running`) == 0 {
 			if _, serr := cli.ContainerStop(ctx, c.ID, client.ContainerStopOptions{}); serr != nil {
 				logger.Error(`编排容器停止失败`,
 					zap.String(`project`, project), zap.String(`container`, c.ID), zap.Error(serr))
-				return nil, nil, 0, serr
+				return nil, nil, nil, 0, serr
 			}
 		}
 		if _, rerr := cli.ContainerRemove(ctx, c.ID, client.ContainerRemoveOptions{Force: true}); rerr != nil {
 			logger.Error(`编排容器删除失败`,
 				zap.String(`project`, project), zap.String(`container`, c.ID), zap.Error(rerr))
-			return nil, nil, 0, rerr
+			return nil, nil, nil, 0, rerr
 		}
 		for _, f := range strings.Split(c.Labels[composeLabelConfigFiles], `,`) {
 			if f = strings.TrimSpace(f); strings.Compare(f, ``) != 0 {
@@ -161,7 +186,7 @@ func removeComposeContainers(ctx context.Context, cli *client.Client, project st
 			workDirs[wd] = struct{}{}
 		}
 	}
-	return configs, workDirs, count, nil
+	return configs, workDirs, images, count, nil
 }
 
 // composeOrphanTargets 无容器项目的删除目标：配置文件路径 + 面板工作目录。

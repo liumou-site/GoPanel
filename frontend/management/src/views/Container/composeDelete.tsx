@@ -2,10 +2,10 @@
  * 编排删除确认对话框（自 ComposeTab 拆分）
  *
  * 容器总是清理（等效 docker compose stop + rm）；删除粒度按勾选决定：
- *  - 面板管理的编排：「删除编排配置文件」「删除编排目录（含数据）」两个
- *    独立勾选，均默认不勾；
+ *  - 面板管理的编排：「删除编排配置文件」「删除编排目录（含数据）」「删除关联
+ *    镜像」三个独立勾选，均默认不勾；
  *  - 外部导入的编排：仅「删除编排配置文件（目录内其他文件仍保留）」勾选，
- *    编排目录永不动。
+ *    编排目录永不动；关联镜像同样可选删除。
  */
 import { Checkbox } from "antd";
 import { DeleteOutlined } from "@ant-design/icons";
@@ -21,6 +21,7 @@ export function confirmComposeDelete(
 ) {
   const removeFiles = { current: false };
   const removeDir = { current: false };
+  const removeImages = { current: false };
   appModal().confirm({
     title: `确认删除编排「${project.name}」？`,
     icon: <DeleteOutlined />,
@@ -31,7 +32,7 @@ export function confirmComposeDelete(
         </p>
         {project.is_managed ? (
           <>
-            <p>该编排由面板管理，可按需删除编排文件与编排目录。</p>
+            <p>该编排由面板管理，可按需删除编排文件、编排目录与关联镜像。</p>
             <Checkbox
               defaultChecked={false}
               onChange={(e) => {
@@ -64,6 +65,14 @@ export function confirmComposeDelete(
             </Checkbox>
           </>
         )}
+        <Checkbox
+          defaultChecked={false}
+          onChange={(e) => {
+            removeImages.current = e.target.checked;
+          }}
+        >
+          同时删除关联镜像（仍被其他容器使用的自动保留）
+        </Checkbox>
       </div>
     ),
     okText: "确认删除",
@@ -75,6 +84,7 @@ export function confirmComposeDelete(
           project.name,
           removeFiles.current,
           removeDir.current,
+          removeImages.current,
           project.endpoint,
         );
         message.success("编排已删除");

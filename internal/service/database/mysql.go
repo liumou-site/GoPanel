@@ -92,11 +92,7 @@ func (e *mysqlExec) QueryRows(query string, args ...interface{}) ([][]string, er
 		}
 		row := make([]string, len(cols))
 		for i, v := range vals {
-			if v == nil {
-				row[i] = ``
-			} else {
-				row[i] = fmt.Sprintf(`%v`, v)
-			}
+			row[i] = queryCellString(v)
 		}
 		result = append(result, row)
 	}

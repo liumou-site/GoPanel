@@ -25,9 +25,12 @@ const ENCODINGS = ["UTF8", "UTF8MB4", "LATIN1", "SQL_ASCII"];
 export default function PgDBs({
   instance,
   instanceName,
+  onDataChanged,
 }: {
   instance: string;
   instanceName: string;
+  /** 建库（含同时建用户）成功后通知外层刷新用户列表 */
+  onDataChanged?: () => void;
 }) {
   const [rows, setRows] = useState<PostgresqlDBView[]>([]);
   const [total, setTotal] = useState(0);
@@ -81,6 +84,7 @@ export default function PgDBs({
       message.success("建库成功");
       closeModal();
       load();
+      onDataChanged?.();
     } catch (err) {
       if ((err as { errorFields?: unknown }).errorFields) return;
       message.error(reportError(err, "建库失败"));

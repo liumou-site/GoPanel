@@ -41,6 +41,7 @@ func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]
 	}
 	views := storedata.NewInstalledViews(rows)
 	s.fillInstalledAppMeta(views)
+	fillInstalledInstallTasks(views)
 	for _, v := range views {
 		v.WorkDirAbs = absStorePath(v.WorkDir)
 	}

@@ -95,6 +95,17 @@ func TestTaskRepo(t *testing.T) {
 	if running, err := repo.HasRunningByResource(taskdata.TypeUpgrade, "res-2"); err != nil || running {
 		t.Fatalf("HasRunningByResource 应为 false: %v %v", running, err)
 	}
+	// GetRunningByResource：返回资源当前运行中的任务，不存在返回 nil
+	runningTask, err := repo.GetRunningByResource(taskdata.TypeApp, "res-1")
+	if err != nil || runningTask == nil || strings.Compare(runningTask.Id, "t-2") != 0 {
+		t.Fatalf("GetRunningByResource 应返回 t-2: %+v %v", runningTask, err)
+	}
+	if none, err := repo.GetRunningByResource(taskdata.TypeApp, "missing"); err != nil || none != nil {
+		t.Fatalf("无运行任务应返回 nil: %+v %v", none, err)
+	}
+	if none, err := repo.GetRunningByResource(taskdata.TypeApp, "  "); err != nil || none != nil {
+		t.Fatalf("空资源键应返回 nil: %+v %v", none, err)
+	}
 
 	// MarkRunningFailed
 	if n, err := repo.MarkRunningFailed("面板重启"); err != nil || n != 1 {

@@ -30,6 +30,8 @@ export interface StoreInstalledItem {
   vars: string;
   /** 下行数据：安装状态（installed / installed:edited / installing / failed） */
   status: string;
+  /** 下行数据：安装中的后台任务 ID（仅 status=installing 且任务仍在运行时返回） */
+  install_task_id?: string;
   /** 下行数据：安装日志 */
   logs: string;
   /** 下行数据：安装人 */

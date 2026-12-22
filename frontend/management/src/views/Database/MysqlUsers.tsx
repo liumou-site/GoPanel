@@ -12,7 +12,7 @@ import {
   Table,
   message,
 } from "antd";
-import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { PlusOutlined, ReloadOutlined, SyncOutlined } from "@ant-design/icons";
 import {
   changeMysqlUserPassword,
   createMysqlUser,
@@ -20,11 +20,20 @@ import {
   listMysqlUsers,
   updateMysqlUser,
 } from "@/api/database_mysql";
+import { syncDatabaseUsers } from "@/api/database";
 import type { MysqlUserView } from "@/types/database/response_engines";
 
-export default function MysqlUsers({ instance }: { instance: string }) {
+export default function MysqlUsers({
+  instance,
+  refreshKey = 0,
+}: {
+  instance: string;
+  /** 外部数据变化（如建库同时建账号）时递增，触发账号列表重新加载 */
+  refreshKey?: number;
+}) {
   const [rows, setRows] = useState<MysqlUserView[]>([]);
   const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [mode, setMode] = useState<"create" | "password" | "edit" | null>(null);
   const [target, setTarget] = useState<MysqlUserView | null>(null);
   const [saving, setSaving] = useState(false);
@@ -45,7 +54,20 @@ export default function MysqlUsers({ instance }: { instance: string }) {
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
+
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      await syncDatabaseUsers("mysql", instance);
+      message.success("同步完成");
+      load();
+    } catch (err) {
+      message.error(reportError(err, "同步失败"));
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const openModal = (
     m: "create" | "password" | "edit",
@@ -152,7 +174,10 @@ export default function MysqlUsers({ instance }: { instance: string }) {
 
   return (
     <div>
-      <Space style={{ marginBottom: 12 }}>
+      <Space style={{ marginBottom: 12 }} wrap>
+        <Button icon={<SyncOutlined />} loading={syncing} onClick={sync}>
+          同步实例内账号
+        </Button>
         <Button icon={<ReloadOutlined />} onClick={load}>
           刷新
         </Button>

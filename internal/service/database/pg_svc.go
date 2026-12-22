@@ -71,6 +71,7 @@ func (s *Service) CreatePgDB(req *database.PostgresqlDBCreate) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.CreateDatabase(req.Name); err != nil {
 		return err
 	}
@@ -115,6 +116,7 @@ func (s *Service) DeletePgDB(req *database.PostgresqlDBDelete) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.DropDatabase(req.Name); err != nil && !req.ForceDelete {
 		return err
 	}
@@ -136,6 +138,7 @@ func (s *Service) SyncPgFromRemote(instanceUuid string) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	dbs, err := executor.SyncDatabases()
 	if err != nil {
 		return err

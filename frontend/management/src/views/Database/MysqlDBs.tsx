@@ -12,9 +12,12 @@ import MysqlDBCreateModal from "./MysqlDBCreateModal";
 export default function MysqlDBs({
   instance,
   instanceName,
+  onDataChanged,
 }: {
   instance: string;
   instanceName: string;
+  /** 建库（含同时建账号）成功后通知外层刷新账号列表 */
+  onDataChanged?: () => void;
 }) {
   const [rows, setRows] = useState<MysqlDBView[]>([]);
   const [total, setTotal] = useState(0);
@@ -154,7 +157,10 @@ export default function MysqlDBs({
         open={createOpen}
         form={createForm}
         onCancel={() => setCreateOpen(false)}
-        onDone={load}
+        onDone={() => {
+          load();
+          onDataChanged?.();
+        }}
       />
     </div>
   );

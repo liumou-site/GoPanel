@@ -1,5 +1,5 @@
 /** PostgreSQL 标签页：实例选择 + 库/用户 */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Select, Space, Button, Tabs } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useInstances } from "./useInstances";
@@ -9,6 +9,8 @@ import PgUsers from "./PgUsers";
 export default function PgTab() {
   const { options, selected, setSelected, selectedOption, loading, reload } =
     useInstances();
+  /** 建库同时建用户后递增，驱动已挂载的用户列表重新加载 */
+  const [usersRefresh, setUsersRefresh] = useState(0);
 
   const pgOptions = useMemo(
     () => options.filter((o) => o.type === "postgresql"),
@@ -54,13 +56,16 @@ export default function PgTab() {
                 <PgDBs
                   instance={effective}
                   instanceName={selectedOption?.name ?? ""}
+                  onDataChanged={() => setUsersRefresh((v) => v + 1)}
                 />
               ),
             },
             {
               key: "users",
               label: "用户",
-              children: <PgUsers instance={effective} />,
+              children: (
+                <PgUsers instance={effective} refreshKey={usersRefresh} />
+              ),
             },
           ]}
         />

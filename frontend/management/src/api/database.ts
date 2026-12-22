@@ -105,6 +105,15 @@ export function syncDatabaseList(type: DatabaseType, instanceUuid: string) {
   });
 }
 
+/** 同步实例内实际用户到面板记录（补齐缺失的本地账号元数据） */
+export function syncDatabaseUsers(type: DatabaseType, instanceUuid: string) {
+  return request<void>({
+    url: `/manager/database/sync_users/${type}`,
+    method: "POST",
+    params: { instance_uuid: instanceUuid },
+  });
+}
+
 /** 数据库实例监控（按实例采集；不区分实例来源，指标随数据库类型变化） */
 export function listDatabaseMonitor() {
   return request<DatabaseMonitor[]>({

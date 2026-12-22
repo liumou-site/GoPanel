@@ -81,6 +81,7 @@ type taskRepoInterface interface {
 	Delete(id string) error
 	CountRunning() (int64, error)
 	HasRunningByResource(typ string, resourceUuid string) (bool, error)
+	GetRunningByResource(typ string, resourceUuid string) (*taskdata.Task, error)
 	MarkRunningFailed(reason string) (int64, error)
 }
 

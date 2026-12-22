@@ -69,6 +69,7 @@ export default function InstalledCard({
   onParams,
   onExport,
   onUpgrade,
+  onInstallProgress,
 }: {
   item: StoreInstalledItem; /** 已安装应用数据（必填） */
   accessAddress: string; /** 系统设置的访问地址（端口跳转 URL 拼接，空=回退当前主机） */
@@ -81,6 +82,7 @@ export default function InstalledCard({
   onParams: (item: StoreInstalledItem) => void; // 安装参数变量回调（必填）
   onExport: (item: StoreInstalledItem) => void; // 导出离线安装包回调（必填）
   onUpgrade: (item: StoreInstalledItem) => void; // 一键更新回调（仅可升级时调用）
+  onInstallProgress: (item: StoreInstalledItem) => void; // 查看当前安装任务进度回调
 }) {
   const [iconBroken, setIconBroken] = useState(false);
   /** 安装任务进行中：容器还没有，电源操作与详情暂不可用 */
@@ -112,7 +114,15 @@ export default function InstalledCard({
           </Tooltip>
           <span className="store-installed-tags">
             {installing ? (
-              <Tag color="processing">安装中</Tag>
+              <Tooltip title="点击查看当前安装任务进度与实时输出">
+                <Tag
+                  color="processing"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => onInstallProgress(item)}
+                >
+                  安装中
+                </Tag>
+              </Tooltip>
             ) : (
               runStateTag(item.run_state)
             )}
@@ -260,8 +270,12 @@ export default function InstalledCard({
         </Tooltip>
       </div>
       {installing ? (
-        <div className="store-installed-dur">
-          安装任务在后台执行，可在「任务中心」查看实时进度或强制终止
+        <div
+          className="store-installed-dur"
+          style={{ cursor: "pointer" }}
+          onClick={() => onInstallProgress(item)}
+        >
+          安装任务在后台执行，点击「安装中」查看实时进度或强制终止
         </div>
       ) : null}
       <InstalledActions

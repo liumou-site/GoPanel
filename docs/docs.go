@@ -5283,6 +5283,42 @@ const docTemplate = `{
                 }
             }
         },
+        "/database/sync_users/{type}": {
+            "post": {
+                "description": "将实例内实际存在的账号/用户同步到面板记录（补齐缺失的本地账号元数据）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "同步数据库用户",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "数据库类型(mysql/postgresql)",
+                        "name": "type",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "实例UUID",
+                        "name": "instance_uuid",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/database/terminal": {
             "get": {
                 "description": "通过一次性票据建立 WebSocket 通道，桥接宿主机 PTY 或容器内数据库命令行客户端（凭据自动登录）",
@@ -8156,7 +8192,7 @@ const docTemplate = `{
         },
         "/manager/container/compose_delete": {
             "post": {
-                "description": "停止并删除项目下所有容器（等效 docker compose stop + rm，总是执行）；remove_files=1 时删除编排配置文件（面板管理的编排默认删除，外部编排默认保留）；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内）",
+                "description": "停止并删除项目下所有容器（等效 docker compose stop + rm，总是执行）；remove_files=1 时删除编排配置文件（面板管理的编排默认删除，外部编排默认保留）；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内）；remove_images=1 时同时删除编排声明的镜像（仍被其他容器使用的自动保留）",
                 "produces": [
                     "application/json"
                 ],
@@ -8188,6 +8224,12 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "1=同时删除编排目录（仅面板管理的编排）",
                         "name": "remove_dir",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1=同时删除编排关联镜像（仍被其他容器使用的自动保留）",
+                        "name": "remove_images",
                         "in": "query"
                     }
                 ],
@@ -28629,6 +28671,10 @@ const docTemplate = `{
                 },
                 "image_ref": {
                     "description": "有更新的镜像引用（仅 Docker）",
+                    "type": "string"
+                },
+                "install_task_id": {
+                    "description": "InstallTaskId 安装中的后台任务 ID（仅 status=installing 且任务仍在运行时返回，\n供已安装卡片点击「安装中」重新打开安装进度弹窗）",
                     "type": "string"
                 },
                 "installed_at": {

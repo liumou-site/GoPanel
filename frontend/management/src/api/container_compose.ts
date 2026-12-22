@@ -64,11 +64,12 @@ export function recreateDockerCompose(
   });
 }
 
-/** 删除编排：清理容器（总是）；编排文件与编排目录按勾选删除 */
+/** 删除编排：清理容器（总是）；编排文件、编排目录与关联镜像按勾选删除 */
 export function deleteDockerCompose(
   name: string,
   removeFiles = false,
   removeDir = false,
+  removeImages = false,
   endpoint?: string,
 ) {
   return request<void>({
@@ -78,6 +79,7 @@ export function deleteDockerCompose(
       name,
       remove_files: removeFiles ? 1 : 0,
       remove_dir: removeDir ? 1 : 0,
+      remove_images: removeImages ? 1 : 0,
       endpoint: endpoint || undefined,
     },
   });

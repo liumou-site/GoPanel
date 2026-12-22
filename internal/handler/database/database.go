@@ -44,6 +44,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`containers`, h.Containers)
 	g.GET(`monitor`, h.Monitor)
 	g.POST(`sync/:type`, h.Sync)
+	g.POST(`sync_users/:type`, h.SyncUsers)
 	g.GET(`backups`, h.Backups)
 	g.POST(`backup`, h.Backup)
 	g.POST(`recover`, h.Recover)

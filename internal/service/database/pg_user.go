@@ -15,8 +15,13 @@ func (s *Service) ListPgUsers(instanceUuid string) ([]*database.PostgresqlUserVi
 	if err != nil {
 		return nil, err
 	}
+	defer executor.Close()
 	users, err := executor.ListUsers()
 	if err != nil {
+		return nil, err
+	}
+	// 实时用户缺失本地记录时补录，确保改密/删除等操作始终能取到 uuid
+	if err := s.syncPgUserRecords(item, users); err != nil {
 		return nil, err
 	}
 	metas, err := s.user.List(item.Type, item.Uuid, ``)
@@ -49,6 +54,7 @@ func (s *Service) CreatePgUser(req *database.PostgresqlUserCreate) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.CreateUserOnly(req.Username, req.Password); err != nil {
 		return err
 	}
@@ -79,6 +85,7 @@ func (s *Service) ChangePgUserPassword(req *database.PostgresqlUserPassword) err
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.ChangePassword(meta.Username, req.Password); err != nil {
 		return err
 	}
@@ -100,6 +107,7 @@ func (s *Service) ChangePgUserPrivileges(req *database.PostgresqlPrivileges) err
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.ChangePrivileges(meta.Username, req.SuperUser); err != nil {
 		return err
 	}
@@ -120,6 +128,7 @@ func (s *Service) DeletePgUser(req *database.PostgresqlUserDelete) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.DropUser(meta.Username); err != nil {
 		return err
 	}

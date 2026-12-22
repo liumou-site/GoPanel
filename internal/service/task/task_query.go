@@ -93,6 +93,16 @@ func (s *Service) LogsPage(id string, offset int64) (tasklog.Chunk, error) {
 	return chunk, nil
 }
 
+// RunningByResource 查询指定资源当前运行中的任务（不存在返回 nil, nil）。
+func (s *Service) RunningByResource(typ, resourceUuid string) (*taskdata.Task, error) {
+	m, err := taskRepo().GetRunningByResource(typ, resourceUuid)
+	if err != nil {
+		return nil, err
+	}
+	stampServerTime(m)
+	return m, nil
+}
+
 // Delete 删除任务记录（运行中的任务不可删除，先取消）；任务日志文件一并清理
 func (s *Service) Delete(id string) error {
 	m, err := taskRepo().GetBy(id)

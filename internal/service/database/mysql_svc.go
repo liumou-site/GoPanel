@@ -72,12 +72,13 @@ func (s *Service) CreateMysqlDB(req *database.MysqlDBCreate) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.CreateDatabase(req.Name, req.Format, req.Collation); err != nil {
 		return err
 	}
 	userUuid := ``
+	permission := req.Permission
 	if strings.Compare(req.Username, ``) != 0 {
-		permission := req.Permission
 		if strings.Compare(permission, ``) == 0 {
 			permission = `%`
 		}
@@ -102,7 +103,7 @@ func (s *Service) CreateMysqlDB(req *database.MysqlDBCreate) error {
 	record := &database.DatabaseMysql{
 		Name: req.Name, From: item.From, InstanceUuid: item.Uuid,
 		Format: req.Format, Collation: req.Collation,
-		UserUuid: userUuid, Permission: req.Permission, Description: req.Description,
+		UserUuid: userUuid, Permission: permission, Description: req.Description,
 	}
 	if strings.Compare(req.Password, ``) != 0 {
 		record.Password, _ = encryptValue(req.Password)
@@ -120,6 +121,7 @@ func (s *Service) DeleteMysqlDB(req *database.MysqlDBDelete) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	if err := executor.DropDatabase(req.Name); err != nil && !req.ForceDelete {
 		return err
 	}
@@ -141,6 +143,7 @@ func (s *Service) SyncMysqlFromRemote(instanceUuid string) error {
 	if err != nil {
 		return err
 	}
+	defer executor.Close()
 	dbs, err := executor.SyncDatabases()
 	if err != nil {
 		return err

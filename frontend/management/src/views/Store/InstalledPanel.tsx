@@ -36,6 +36,8 @@ export default function InstalledPanel({
   const [acting, setActing] = useState<Record<number, string>>({});
   /** 更新检测后台任务 ID：任务期间打开进度弹窗，关闭后任务仍在后台执行 */
   const [checkTaskId, setCheckTaskId] = useState("");
+  /** 安装中应用的后台任务 ID：点击卡片「安装中」打开进度弹窗看实时输出 */
+  const [installTaskId, setInstallTaskId] = useState("");
   const [detail, setDetail] = useState<StoreInstalledDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [logsItem, setLogsItem] = useState<StoreInstalledItem | null>(null);
@@ -173,6 +175,13 @@ export default function InstalledPanel({
                 onParams={setParamsItem}
                 onExport={setExportItem}
                 onUpgrade={setUpgradeItem}
+                onInstallProgress={(record) => {
+                  if (!record.install_task_id) {
+                    message.warning("未找到进行中的安装任务，请刷新列表后重试");
+                    return;
+                  }
+                  setInstallTaskId(record.install_task_id);
+                }}
               />
             ))}
           </div>
@@ -244,6 +253,37 @@ export default function InstalledPanel({
           }}
           onFail={(task) => message.error(taskFailureMessage(task))}
         />
+      </Modal>
+      <Modal
+        open={!!installTaskId}
+        title="安装任务进度"
+        footer={null}
+        width={720}
+        onCancel={() => {
+          setInstallTaskId("");
+          list.refresh();
+          onChanged();
+        }}
+        destroyOnHidden
+      >
+        {installTaskId ? (
+          <TaskProgress
+            key={installTaskId}
+            taskId={installTaskId}
+            subject="安装"
+            runningHint="正在后台安装，可关闭本窗口稍后在「任务中心」查看实时进度或强制终止"
+            onSuccess={(task) => {
+              list.refresh();
+              onChanged();
+              message.success(task.result || "安装完成");
+            }}
+            onFail={(task) => {
+              list.refresh();
+              onChanged();
+              message.error(taskFailureMessage(task));
+            }}
+          />
+        ) : null}
       </Modal>
     </>
   );

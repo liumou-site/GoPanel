@@ -121,16 +121,17 @@ func (h *Handler) ComposeLogs(c *gin.Context) {
 	response.Success(c, "操作成功", view)
 }
 
-// ComposeDelete 删除编排项目（容器清理 + 删除编排文件，可选删除编排目录）。
+// ComposeDelete 删除编排项目（容器清理 + 删除编排文件，可选删除编排目录与镜像）。
 //
 // @Summary 删除编排
-// @Description 停止并删除项目下所有容器（等效 docker compose stop + rm，总是执行）；remove_files=1 时删除编排配置文件（面板管理的编排默认删除，外部编排默认保留）；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内）
+// @Description 停止并删除项目下所有容器（等效 docker compose stop + rm，总是执行）；remove_files=1 时删除编排配置文件（面板管理的编排默认删除，外部编排默认保留）；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内）；remove_images=1 时同时删除编排声明的镜像（仍被其他容器使用的自动保留）
 // @Tags container
 // @Produce json
 // @Param name query string true "项目名"
 // @Param endpoint query string false "项目所属引擎端点（留空=默认引擎）"
 // @Param remove_files query int false "1=同时删除编排配置文件（外部编排默认 0 保留）"
 // @Param remove_dir query int false "1=同时删除编排目录（仅面板管理的编排）"
+// @Param remove_images query int false "1=同时删除编排关联镜像（仍被其他容器使用的自动保留）"
 // @Success 200 {object} response.Response "操作成功"
 // @Router /manager/container/compose_delete [post]
 func (h *Handler) ComposeDelete(c *gin.Context) {
@@ -141,7 +142,14 @@ func (h *Handler) ComposeDelete(c *gin.Context) {
 	}
 	removeFiles := strings.Compare(c.Query("remove_files"), `1`) == 0
 	removeDir := strings.Compare(c.Query("remove_dir"), `1`) == 0
-	if err := h.svc.ComposeDeleteAt(name, removeFiles, removeDir, c.Query(`endpoint`)); err != nil {
+	removeImages := strings.Compare(c.Query("remove_images"), `1`) == 0
+	if err := h.svc.ComposeDeleteWithOptions(containersvc.ComposeDeleteOptions{
+		Project:      name,
+		RemoveFiles:  removeFiles,
+		RemoveDir:    removeDir,
+		RemoveImages: removeImages,
+		Endpoint:     c.Query(`endpoint`),
+	}); err != nil {
 		httperr.Internal(c, err)
 		return
 	}

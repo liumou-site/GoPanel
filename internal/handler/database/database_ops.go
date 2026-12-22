@@ -65,6 +65,39 @@ func (h *Handler) Sync(c *gin.Context) {
 	response.Success(c, "操作成功", nil)
 }
 
+// SyncUsers 同步用户列表（mysql/postgresql）。
+//
+// @Summary 同步数据库用户
+// @Description 将实例内实际存在的账号/用户同步到面板记录（补齐缺失的本地账号元数据）
+// @Tags database
+// @Produce json
+// @Param type path string true "数据库类型(mysql/postgresql)"
+// @Param instance_uuid query string true "实例UUID"
+// @Success 200 {object} response.Response "操作成功"
+// @Router /database/sync_users/{type} [post]
+func (h *Handler) SyncUsers(c *gin.Context) {
+	instanceUuid := c.Query("instance_uuid")
+	if strings.Compare(instanceUuid, ``) == 0 {
+		response.BadRequest(c, "实例UUID不能为空")
+		return
+	}
+	var err error
+	switch c.Param("type") {
+	case "mysql", "mariadb":
+		err = h.svc.SyncMysqlUsersFromRemote(instanceUuid)
+	case "postgresql":
+		err = h.svc.SyncPgUsersFromRemote(instanceUuid)
+	default:
+		response.BadRequest(c, "不支持的数据库类型")
+		return
+	}
+	if err != nil {
+		httperr.Internal(c, err)
+		return
+	}
+	response.Success(c, "操作成功", nil)
+}
+
 // Backups 备份文件列表。
 //
 // @Summary 备份文件列表

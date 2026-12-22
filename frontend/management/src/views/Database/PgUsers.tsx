@@ -14,7 +14,7 @@ import {
   Tag,
   message,
 } from "antd";
-import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { PlusOutlined, ReloadOutlined, SyncOutlined } from "@ant-design/icons";
 import {
   changePgPrivileges,
   changePgUserPassword,
@@ -22,11 +22,20 @@ import {
   deletePgUser,
   listPgUsers,
 } from "@/api/database_nosql";
+import { syncDatabaseUsers } from "@/api/database";
 import type { PostgresqlUserView } from "@/types/database/response_engines";
 
-export default function PgUsers({ instance }: { instance: string }) {
+export default function PgUsers({
+  instance,
+  refreshKey = 0,
+}: {
+  instance: string;
+  /** 外部数据变化（如建库同时建用户）时递增，触发用户列表重新加载 */
+  refreshKey?: number;
+}) {
   const [rows, setRows] = useState<PostgresqlUserView[]>([]);
   const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [mode, setMode] = useState<"create" | "password" | null>(null);
   const [target, setTarget] = useState<PostgresqlUserView | null>(null);
   const [saving, setSaving] = useState(false);
@@ -47,7 +56,20 @@ export default function PgUsers({ instance }: { instance: string }) {
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
+
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      await syncDatabaseUsers("postgresql", instance);
+      message.success("同步完成");
+      load();
+    } catch (err) {
+      message.error(reportError(err, "同步失败"));
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const submit = async () => {
     try {
@@ -155,7 +177,10 @@ export default function PgUsers({ instance }: { instance: string }) {
 
   return (
     <div>
-      <Space style={{ marginBottom: 12 }}>
+      <Space style={{ marginBottom: 12 }} wrap>
+        <Button icon={<SyncOutlined />} loading={syncing} onClick={sync}>
+          同步实例内用户
+        </Button>
         <Button icon={<ReloadOutlined />} onClick={load}>
           刷新
         </Button>

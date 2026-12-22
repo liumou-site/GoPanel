@@ -115,6 +115,9 @@ type InstalledView struct {
 	// ProxyURLs 反向代理访问地址（应用端口自动创建的上游被站点绑定时给出，
 	// SSL 启用为 https；与端口直连访问方式并存）
 	ProxyURLs []string `json:"proxy_urls"`
+	// InstallTaskId 安装中的后台任务 ID（仅 status=installing 且任务仍在运行时返回，
+	// 供已安装卡片点击「安装中」重新打开安装进度弹窗）
+	InstallTaskId string `json:"install_task_id"`
 }
 
 // NewInstalledView 由实体构建已安装记录视图。
