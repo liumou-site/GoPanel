@@ -1,13 +1,14 @@
 // Package mcp GoPanel 的 MCP（Model Context Protocol）端点。
 //
-// 传输：Streamable HTTP（无状态 JSON-RPC），客户端 POST /api/mcp。
+// 传输：Streamable HTTP（无状态 JSON-RPC 2.0），客户端 POST /api/mcp。
 // 鉴权：复用系统 API Key（X-API-Key 头或 Authorization: Bearer <key>），
 // 与面板其它外部接入一致地受「API Key 开关 + 每 Key IP 白名单 + 安全入口」约束。
-// 工具：panel_overview（面板只读概览）/ db_query（API Key 禁用）/ api_request
-// （按 Key 业务权限经内部调用守卫校验），与 AI 助手对话内的数据工具共用实现。
+// 工具：panel_overview（面板只读概览）/ db_query / api_request（只读 GET）/
+// app_logs / container_logs / notifications / panel_api（MCP 管理接口，需显式开启）。
 package mcp
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -70,9 +71,19 @@ func New() *Handler { return &Handler{svc: aiassistantsvc.NewService()} }
 func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(``, h.Handle)
 	g.POST(`/`, h.Handle)
+	g.GET(``, h.MethodNotAllowed)
+	g.GET(`/`, h.MethodNotAllowed)
 }
 
-// Handle 处理一次 JSON-RPC 调用（无状态：不维护会话与 SSE）。
+// MethodNotAllowed 无状态 JSON-RPC 端点不提供 SSE 流订阅，GET 明确返回 405。
+func (h *Handler) MethodNotAllowed(c *gin.Context) {
+	c.Header(`Allow`, `POST`)
+	writeRPC(c, http.StatusMethodNotAllowed, &rpcResponse{Error: &rpcError{
+		Code: errInvalid, Message: `MCP 端点仅支持 POST JSON-RPC（无状态 Streamable HTTP）`,
+	}})
+}
+
+// Handle 处理一次 JSON-RPC 调用（无状态：不维护会话与 SSE；兼容单请求与批量请求）。
 func (h *Handler) Handle(c *gin.Context) {
 	uid, keyID := h.authIdentity(c)
 	if strings.Compare(uid, ``) == 0 {
@@ -81,41 +92,63 @@ func (h *Handler) Handle(c *gin.Context) {
 		}})
 		return
 	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
+	raw, err := c.GetRawData()
+	if err != nil {
+		writeRPC(c, http.StatusBadRequest, &rpcResponse{Error: &rpcError{
+			Code: errParse, Message: `读取请求体失败：` + err.Error(),
+		}})
+		return
+	}
+	raw = bytes.TrimSpace(raw)
+	if len(raw) == 0 {
+		writeRPC(c, http.StatusBadRequest, &rpcResponse{Error: &rpcError{
+			Code: errParse, Message: `请求体为空`,
+		}})
+		return
+	}
+	if raw[0] == '[' {
+		h.handleBatch(c, uid, keyID, raw)
+		return
+	}
 	req := &rpcRequest{}
-	if err := c.ShouldBindJSON(req); err != nil {
+	if err = json.Unmarshal(raw, req); err != nil {
 		writeRPC(c, http.StatusBadRequest, &rpcResponse{Error: &rpcError{
 			Code: errParse, Message: `请求体不是合法的 JSON-RPC：` + err.Error(),
 		}})
 		return
 	}
-	if len(req.ID) == 0 { // 通知类消息：无 ID，接受但不响应
+	if resp, notification := h.processRPC(uid, keyID, req); notification {
 		c.Status(http.StatusAccepted)
 		return
+	} else {
+		writeRPC(c, http.StatusOK, resp)
+	}
+}
+
+// processRPC 执行单条请求；notification=true 表示无 ID 通知、不写响应。
+func (h *Handler) processRPC(uid, keyID string, req *rpcRequest) (*rpcResponse, bool) {
+	if len(req.ID) == 0 {
+		return nil, true
 	}
 	if strings.Compare(req.JSONRPC, ``) != 0 && strings.Compare(req.JSONRPC, `2.0`) != 0 {
-		writeRPC(c, http.StatusOK, &rpcResponse{ID: req.ID, Error: &rpcError{
+		return &rpcResponse{ID: req.ID, Error: &rpcError{
 			Code: errInvalid, Message: `jsonrpc 字段必须为 "2.0"`,
-		}})
-		return
+		}}, false
 	}
 	result, rpcErr := h.dispatch(uid, keyID, req.Method, req.Params)
 	if rpcErr != nil {
-		writeRPC(c, http.StatusOK, &rpcResponse{ID: req.ID, Error: rpcErr})
-		return
+		return &rpcResponse{ID: req.ID, Error: rpcErr}, false
 	}
-	writeRPC(c, http.StatusOK, &rpcResponse{ID: req.ID, Result: result})
+	return &rpcResponse{ID: req.ID, Result: result}, false
 }
 
 // dispatch 分发 JSON-RPC 方法。
 func (h *Handler) dispatch(uid, keyID, method string, params json.RawMessage) (any, *rpcError) {
 	switch method {
 	case `initialize`:
-		return map[string]any{
-			`protocolVersion`: protocolVersion,
-			`capabilities`:    map[string]any{`tools`: map[string]any{}},
-			`serverInfo`:      map[string]any{`name`: serverName, `version`: panelVersion()},
-		}, nil
-	case `notifications/initialized`, `initialized`:
+		return h.initializeResult(params), nil
+	case `notifications/initialized`, `initialized`, `notifications/cancelled`:
 		return map[string]any{}, nil
 	case `ping`:
 		return map[string]any{}, nil
@@ -154,9 +187,14 @@ func (h *Handler) authIdentity(c *gin.Context) (uid, keyID string) {
 
 // writeRPC 统一写 JSON-RPC 响应（错误也走统一信封便于排障）。
 func writeRPC(c *gin.Context, status int, resp *rpcResponse) {
+	writeJSON(c, status, resp)
+}
+
+// writeJSON 写 JSON 响应；编码失败时补充错误日志。
+func writeJSON(c *gin.Context, status int, payload any) {
 	c.Header(`Content-Type`, `application/json; charset=utf-8`)
 	c.Status(status)
-	if err := json.NewEncoder(c.Writer).Encode(resp); err != nil {
+	if err := json.NewEncoder(c.Writer).Encode(payload); err != nil {
 		_ = c.Error(err)
 		httperr.Failure(c, "MCP 响应编码失败", err)
 	}

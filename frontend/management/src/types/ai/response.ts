@@ -86,6 +86,7 @@ export interface AiToolSettings {
   api_query_enabled: boolean;
   logs_view_enabled: boolean;
   direct_action_enabled: boolean;
+  mcp_manage_enabled: boolean;
   mcp_endpoint: string;
 }
 
@@ -95,6 +96,7 @@ export interface AiToolSettingsRequest {
   api_query_enabled?: boolean;
   logs_view_enabled?: boolean;
   direct_action_enabled?: boolean;
+  mcp_manage_enabled?: boolean;
 }
 
 /** 后端重新封装后的统一 SSE 事件，前端只认这一套格式 */

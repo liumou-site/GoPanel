@@ -1,7 +1,8 @@
 /**
  * AI 数据工具权限卡片：db_query（只读 SQL）、api_request（GET 面板接口）、
- * logs_view（任务/容器日志与通知）与 direct_action（命令免逐条审批直接执行），
- * 以及外部 AI 工具（MCP）接入地址。开关默认关闭，打开后立即生效。
+ * logs_view（任务/容器日志与通知）、direct_action（命令免逐条审批直接执行）
+ * 与 mcp_manage（MCP 管理接口），以及外部 AI 工具（MCP）接入地址。
+ * 开关默认关闭，打开后立即生效。
  */
 import { useEffect, useState } from "react";
 import { Card, Space, Switch, Tag, Typography, message } from "antd";
@@ -10,6 +11,13 @@ import { reportError } from "@/utils/error";
 import type { AiToolSettings } from "@/types/ai";
 
 const { Text } = Typography;
+
+type ToolSwitchField =
+  | "db_query_enabled"
+  | "api_query_enabled"
+  | "logs_view_enabled"
+  | "direct_action_enabled"
+  | "mcp_manage_enabled";
 
 export default function ToolPermissionCard() {
   const [settings, setSettings] = useState<AiToolSettings | null>(null);
@@ -27,14 +35,7 @@ export default function ToolPermissionCard() {
     void reload();
   }, []);
 
-  const toggle = async (
-    field:
-      | "db_query_enabled"
-      | "api_query_enabled"
-      | "logs_view_enabled"
-      | "direct_action_enabled",
-    on: boolean,
-  ) => {
+  const toggle = async (field: ToolSwitchField, on: boolean) => {
     setSaving(true);
     try {
       setSettings(await saveAiToolSettings({ [field]: on }));
@@ -48,11 +49,7 @@ export default function ToolPermissionCard() {
 
   const row = (
     label: string,
-    field:
-      | "db_query_enabled"
-      | "api_query_enabled"
-      | "logs_view_enabled"
-      | "direct_action_enabled",
+    field: ToolSwitchField,
     desc: string,
     warning?: boolean,
   ) => (
@@ -89,6 +86,12 @@ export default function ToolPermissionCard() {
           "允许 AI 查询面板接口",
           "api_query_enabled",
           "仅 GET 读取类接口；鉴权、文件内容、终端、备份与导出下载类接口始终禁止",
+        )}
+        {row(
+          "允许 MCP 管理面板",
+          "mcp_manage_enabled",
+          "开启后，具备 mcp:write 权限的 API Key 可通过 MCP 调用容器、应用商店、站点、证书、DNS、策略、任务与数据库等业务管理接口；文件、系统设置、API Key、备份与终端/导出等敏感接口始终禁止",
+          true,
         )}
         {row(
           "允许 AI 查看日志与通知",

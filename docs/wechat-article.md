@@ -118,9 +118,9 @@ MySQL / MariaDB / PostgreSQL / Redis / Valkey / MongoDB。
 这是整个面板里最「新派」的一块：
 
 - **AI 运维助手**：绑定已有 AI 平台账户，对话里能带面板上下文（当前面板概览、指定文件内容），可以执行命令、查数据库、调接口——数据工具的权限单独开关
-- **MCP 端点**：面板本身就是一个 MCP Server，走 Streamable HTTP（`POST /api/mcp`），复用系统 API Key 鉴权，受「API Key 开关 + 每 Key IP 白名单 + 安全入口」三重约束。暴露三个工具：`panel_overview`（面板只读概览）、`db_query`、`api_request`（后两个有独立权限开关）
+- **MCP 端点**：面板本身就是一个 MCP Server，走 Streamable HTTP（`POST /api/mcp`，JSON-RPC 2.0，兼容 2024-11-05 / 2025-03-26 / 2025-06-18，支持批量请求），复用系统 API Key 鉴权，受「API Key 开关 + 每 Key IP 白名单 + 安全入口」三重约束。除 `panel_overview`、`db_query`、`api_request`、日志/通知等只读工具外，管理员开启「允许 MCP 管理面板」并给 Key 勾选 `mcp:write` 与业务权限后，可通过 `panel_api` 管理容器、应用商店、站点、证书、DNS、策略与任务等业务接口（文件/系统设置/API Key/备份/终端等敏感域始终禁止）
 
-也就是说，Claude Desktop、Cursor 这类支持 MCP 的客户端，配一个地址就能问我这台服务器现在什么状况。
+也就是说，Claude Desktop、Cursor 这类支持 MCP 的客户端，配一个地址既能查询服务器状况，也能在授权范围内完成应用安装、容器与站点等日常管理。
 
 ### ⚙️ 系统管理
 

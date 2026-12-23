@@ -22427,6 +22427,9 @@ const docTemplate = `{
                 },
                 "logs_view_enabled": {
                     "type": "boolean"
+                },
+                "mcp_manage_enabled": {
+                    "type": "boolean"
                 }
             }
         },
@@ -22448,6 +22451,9 @@ const docTemplate = `{
                 "mcp_endpoint": {
                     "description": "MCP 接入地址（供外部 AI 工具配置）",
                     "type": "string"
+                },
+                "mcp_manage_enabled": {
+                    "type": "boolean"
                 }
             }
         },

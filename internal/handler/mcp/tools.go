@@ -22,7 +22,7 @@ type mcpTool struct {
 // listTools 组装工具清单：panel_overview 常驻，数据工具按权限开关透出；
 // API Key 额外按业务权限过滤，避免暴露 Key 无权调用的工具。
 func (h *Handler) listTools(keyID string) map[string]any {
-	tools := make([]mcpTool, 0, 6)
+	tools := make([]mcpTool, 0, 8)
 	if strings.Compare(keyID, ``) == 0 || apikey.Authorize(keyID, `dashboard`, `read`) {
 		tools = append(tools, mcpTool{
 			Name:        panelOverviewTool,
@@ -32,6 +32,9 @@ func (h *Handler) listTools(keyID string) map[string]any {
 				`properties`: map[string]any{},
 			},
 		})
+	}
+	if h.svc.MCPManageAvailable() && (strings.Compare(keyID, ``) == 0 || apikey.Authorize(keyID, `mcp`, `write`)) {
+		tools = append(tools, panelAPIToolDef())
 	}
 	for _, def := range h.svc.ToolDefs() {
 		if strings.Compare(keyID, ``) != 0 && !mcpToolVisible(keyID, def.Function.Name) {
@@ -79,6 +82,12 @@ func (h *Handler) callTool(uid, keyID string, params json.RawMessage) (any, *rpc
 			return errorResult(`API Key 缺少 dashboard:read 权限，无法读取面板概览`), nil
 		}
 		return textResult(h.overviewText()), nil
+	case panelAPITool:
+		args, err := json.Marshal(req.Arguments)
+		if err != nil {
+			return nil, &rpcError{Code: errInvalid, Message: `arguments 序列化失败：` + err.Error()}
+		}
+		return h.callPanelAPI(uid, keyID, args)
 	case aiassistantsvc.ToolDBQuery, aiassistantsvc.ToolAPIQuery,
 		aiassistantsvc.ToolAppLogs, aiassistantsvc.ToolContainerLogs, aiassistantsvc.ToolNotifications:
 		args, err := json.Marshal(req.Arguments)

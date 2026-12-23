@@ -176,6 +176,8 @@ definitions:
         type: boolean
       logs_view_enabled:
         type: boolean
+      mcp_manage_enabled:
+        type: boolean
     type: object
   aiassistant.ToolSettingsView:
     properties:
@@ -190,6 +192,8 @@ definitions:
       mcp_endpoint:
         description: MCP 接入地址（供外部 AI 工具配置）
         type: string
+      mcp_manage_enabled:
+        type: boolean
     type: object
   apikey.Permission:
     properties:

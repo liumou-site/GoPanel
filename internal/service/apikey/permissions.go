@@ -46,7 +46,7 @@ var scopeOptions = []ScopeOption{
 	{Resource: `dnsaccount`, Label: `DNS 账号`, Description: `DNS 服务商账号与解析记录`, Actions: []string{`read`, `write`}},
 	{Resource: `store`, Label: `应用商店`, Description: `应用检索、安装与卸载`, Actions: []string{`read`, `write`}},
 	{Resource: `assetpack`, Label: `资源包`, Description: `资源包上传与安装`, Actions: []string{`read`, `write`}},
-	{Resource: `mcp`, Label: `MCP 外部工具`, Description: `允许外部 AI 调用 MCP；工具仍受本 Key 业务权限限制`, Actions: []string{`read`}},
+	{Resource: `mcp`, Label: `MCP 外部工具`, Description: `允许外部 AI 通过 MCP 接入；write 允许调用 MCP 管理接口，仍受本 Key 业务权限限制`, Actions: []string{`read`, `write`}},
 }
 
 // Catalog 返回业务权限目录的副本，避免调用方修改进程内配置。

@@ -40,6 +40,9 @@ func (s *Service) SaveToolSettings(req *aidata.SaveToolSettingsRequest) (*aidata
 	if req.DirectActionEnabled != nil {
 		st.DirectActionEnabled = *req.DirectActionEnabled
 	}
+	if req.MCPManageEnabled != nil {
+		st.MCPManageEnabled = *req.MCPManageEnabled
+	}
 	raw, err := json.Marshal(st)
 	if err != nil {
 		return nil, err
@@ -58,7 +61,13 @@ func (s *Service) ToolSettingsView() *aidata.ToolSettingsView {
 		APIQueryEnabled:     st.APIQueryEnabled,
 		LogsViewEnabled:     st.LogsViewEnabled,
 		DirectActionEnabled: st.DirectActionEnabled,
+		MCPManageEnabled:    st.MCPManageEnabled,
 	}
+}
+
+// MCPManageAvailable 返回 MCP 管理（写操作）开关是否开启。
+func (s *Service) MCPManageAvailable() bool {
+	return s.ToolSettings().MCPManageEnabled
 }
 
 // ToolAvailability 返回各工具是否可用（对话工具声明与 MCP tools/list 共用）。
