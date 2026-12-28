@@ -88,14 +88,13 @@ github.com/alibabacloud-go/alibabacloud-gateway-pop v0.1.8/go.mod h1:toJKJDwnYuQ
 github.com/alibabacloud-go/alibabacloud-gateway-spi v0.0.4/go.mod h1:sCavSAvdzOjul4cEqeVtvlSaSScfNsTQ+46HwlTL1hc=
 github.com/alibabacloud-go/alibabacloud-gateway-spi v0.0.5 h1:zE8vH9C7JiZLNJJQ5OwjU9mSi4T9ef9u3BURT6LCLC8=
 github.com/alibabacloud-go/alibabacloud-gateway-spi v0.0.5/go.mod h1:tWnyE9AjF8J8qqLk645oUmVUnFybApTQWklQmi5tY6g=
-github.com/alibabacloud-go/alidns-20150109/v5 v5.6.1 h1:8VFr+kjsEHlZ4nNLFDlQuXP0Tx3A68aPZrOm5hErggg=
-github.com/alibabacloud-go/alidns-20150109/v5 v5.6.1/go.mod h1:1tXuCJoXdeAY9uBxgJ6ZLbv+SOe/4SJhUMSNCz9pOng=
+github.com/alibabacloud-go/alidns-20150109/v5 v5.6.2 h1:FDabhaO0NgSmP1SL5vJ/GAMCXyMd8hd3F9m4KlVwPq8=
+github.com/alibabacloud-go/alidns-20150109/v5 v5.6.2/go.mod h1:zg48mEXiXQCso934hQSKxzQLGxOZ/QWrZ+ubztbY9LM=
 github.com/alibabacloud-go/cas-20200407/v4 v4.8.0 h1:+kNdCMv/NBidpI5MZpZ4iDZegYo0AnqkG7jQd3oM7xE=
 github.com/alibabacloud-go/cas-20200407/v4 v4.8.0/go.mod h1:9MgyH4r15t5ZsH7Xws1sGiJza21X8fHGd99BjzY1mUI=
 github.com/alibabacloud-go/darabonba-array v0.1.0/go.mod h1:BLKxr0brnggqOJPqT09DFJ8g3fsDshapUD3C3aOEFaI=
 github.com/alibabacloud-go/darabonba-encode-util v0.0.2/go.mod h1:JiW9higWHYXm7F4PKuMgEUETNZasrDM6vqVr/Can7H8=
 github.com/alibabacloud-go/darabonba-map v0.0.2/go.mod h1:28AJaX8FOE/ym8OUFWga+MtEzBunJwQGceGQlvaPGPc=
-github.com/alibabacloud-go/darabonba-openapi/v2 v2.2.4/go.mod h1:eHjVxrT9g8uVYN/nyAwOFQEfkVA154ChiqRc2XnNKYU=
 github.com/alibabacloud-go/darabonba-openapi/v2 v2.2.6/go.mod h1:O+qGSBYUcOgmitM3VduREGtzlPjHIFH9W0a7WdKmrp4=
 github.com/alibabacloud-go/darabonba-openapi/v2 v2.2.7 h1:V36tAMKQLjBW2beQpzoLSTtUPdRkkG68jnw9lPB1N1o=
 github.com/alibabacloud-go/darabonba-openapi/v2 v2.2.7/go.mod h1:oph8DLDSMQSUt6QFLHKnDh/V64HIa+twaOpcRf3iPS4=
@@ -115,7 +114,6 @@ github.com/alibabacloud-go/tea v1.1.11/go.mod h1:/tmnEaQMyb4Ky1/5D+SE1BAsa5zj/Ke
 github.com/alibabacloud-go/tea v1.1.17/go.mod h1:nXxjm6CIFkBhwW4FQkNrolwbfon8Svy6cujmKFUq98A=
 github.com/alibabacloud-go/tea v1.1.20/go.mod h1:nXxjm6CIFkBhwW4FQkNrolwbfon8Svy6cujmKFUq98A=
 github.com/alibabacloud-go/tea v1.2.2/go.mod h1:CF3vOzEMAG+bR4WOql8gc2G9H3EkH3ZLAQdpmpXMgwk=
-github.com/alibabacloud-go/tea v1.5.2/go.mod h1:hgSs82CkOiehSQMoiFN79dL6zsGX7pVGvnn9SIEs8/0=
 github.com/alibabacloud-go/tea v1.5.3/go.mod h1:hgSs82CkOiehSQMoiFN79dL6zsGX7pVGvnn9SIEs8/0=
 github.com/alibabacloud-go/tea v1.5.4 h1:hNi2Mz/jGW4fGWLeao4h2iAzUh+ED5NnTeV/4kx/ymg=
 github.com/alibabacloud-go/tea v1.5.4/go.mod h1:hgSs82CkOiehSQMoiFN79dL6zsGX7pVGvnn9SIEs8/0=
