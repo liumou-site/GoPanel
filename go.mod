@@ -21,7 +21,7 @@ require (
 	cnb.cool/liuyi178/library/response v1.6.0
 	cnb.cool/liuyi178/ssh-guardian v1.5.10
 	github.com/alexedwards/scs/v2 v2.9.0
-	github.com/alibabacloud-go/alidns-20150109/v5 v5.6.1
+	github.com/alibabacloud-go/alidns-20150109/v5 v5.6.2
 	github.com/alibabacloud-go/cas-20200407/v4 v4.8.0
 	github.com/alibabacloud-go/darabonba-openapi/v2 v2.2.7
 	github.com/alibabacloud-go/tea v1.5.4
