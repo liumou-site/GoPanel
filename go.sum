@@ -747,8 +747,8 @@ github.com/tailscale/tscert v0.0.0-20251216020129-aea342f6d747 h1:RnBbFMmodYzhC6
 github.com/tailscale/tscert v0.0.0-20251216020129-aea342f6d747/go.mod h1:ejPAJui3kVK4u5TgMtqtXlWf5HnKh9fLy5kvpaeuas0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.206/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.230/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.237 h1:J8K3xFOmF8KfrNdmc7goKZGhc/lFsbmOoiJ5dZwkmF0=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.237/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.240 h1:Z1EHdFTIhrPlVbshvRmEhSMb8MejXhlCBPYSIfWCtzM=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.240/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dnspod v1.3.230 h1:lBBQS+MPT6tJBvI2MkghcjWgAjEbYqhN/YrayRlJONs=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dnspod v1.3.230/go.mod h1:/tRCSvSVfEIFFW3dJ+tQT/SGjINAxPiuicLstxTLFyA=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssl v1.3.206 h1:63G5mlyCe9mVB8Uq6Z5YteSIP55xD8gY5nl2mErYqBM=
