@@ -35,7 +35,7 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/eino-contrib/jsonschema v1.0.3
 	github.com/emmansun/gmsm v0.45.6
-	github.com/gin-gonic/gin v1.12.0
+	github.com/gin-gonic/gin v1.13.0
 	github.com/glebarez/sqlite v1.11.0
 	github.com/go-git/go-git/v5 v5.19.5
 	github.com/go-sql-driver/mysql v1.11.0
