@@ -14,7 +14,7 @@ replace github.com/fatedier/golib => github.com/fatedier/golib v0.2.0
 
 require (
 	cnb.cool/cnb/sdk/go-cnb v1.29.15
-	cnb.cool/liuyi178/library/gcs v1.1.9
+	cnb.cool/liuyi178/library/gcs v1.1.10
 	cnb.cool/liuyi178/library/glpm v1.1.5
 	cnb.cool/liuyi178/library/glsm v1.3.0
 	cnb.cool/liuyi178/library/license v1.4.5
