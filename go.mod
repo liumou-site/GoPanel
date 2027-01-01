@@ -23,7 +23,7 @@ require (
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alibabacloud-go/alidns-20150109/v5 v5.6.1
 	github.com/alibabacloud-go/cas-20200407/v4 v4.8.0
-	github.com/alibabacloud-go/darabonba-openapi/v2 v2.2.7
+	github.com/alibabacloud-go/darabonba-openapi/v2 v2.2.8
 	github.com/alibabacloud-go/tea v1.5.4
 	github.com/caddyserver/caddy/v2 v2.11.9
 	github.com/casbin/casbin/v3 v3.12.0
